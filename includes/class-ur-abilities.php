@@ -143,8 +143,9 @@ class UR_Abilities {
 					continue;
 				}
 
-				$confirm    = ! empty( $ability['confirm'] );
-				$properties = $ability['input'] ?? array();
+				$confirm     = ! empty( $ability['confirm'] );
+				$properties  = $ability['input'] ?? array();
+				$changes_off = UR_Abilities_Access::changes_off( $level );
 
 				if ( $confirm ) {
 					$properties['confirm_token'] = UR_Abilities_Safety::token_schema();
@@ -162,7 +163,7 @@ class UR_Abilities {
 					'user-registration/' . $name,
 					array(
 						'label'               => $ability['label'],
-						'description'         => $ability['description'],
+						'description'         => $changes_off ? __( 'Not available now: ', 'user-registration' ) . UR_Abilities_Access::changes_off_message() . ' ' . $ability['description'] : $ability['description'],
 						'category'            => 'user-registration',
 						'input_schema'        => $input,
 						'output_schema'       => $confirm ? UR_Abilities_Safety::output_schema( $ability['output'] ) : $ability['output'],
@@ -171,7 +172,11 @@ class UR_Abilities {
 							$level,
 							UR_Abilities_Role::wrap_permission(
 								$name,
-								function ( $args = null ) use ( $slug, $area, $ability ) {
+								function ( $args = null ) use ( $slug, $area, $ability, $changes_off ) {
+									if ( $changes_off ) {
+										return UR_Abilities_Access::changes_off_error();
+									}
+
 									$locked = self::plan_error( $slug, $area );
 
 									return is_wp_error( $locked ) ? $locked : call_user_func( $ability['permission'], $args );

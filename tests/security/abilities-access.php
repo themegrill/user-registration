@@ -173,7 +173,7 @@ security_assert( false === UR_Abilities_Access::can_change(), 'A stored value th
 
 $default = abilities_with();
 security_assert( in_array( 'list-forms', $default, true ) && in_array( 'list-coupons', $default, true ), 'Read abilities of every module are available by default' );
-security_assert( ! in_array( 'update-coupon', $default, true ) && ! in_array( 'delete-coupon', $default, true ) && ! in_array( 'update-settings', $default, true ), 'Changing and deleting abilities are hidden by default' );
+security_assert( in_array( 'update-coupon', $default, true ) && in_array( 'delete-coupon', $default, true ) && in_array( 'update-settings', $default, true ), 'Changing and deleting abilities stay visible by default, so the AI can say why it cannot use them' );
 abilities_with();
 $writers = array_filter(
 	$GLOBALS['registered'],
@@ -181,7 +181,16 @@ $writers = array_filter(
 		return false === $ability['meta']['annotations']['readonly'];
 	}
 );
-security_assert( array() === $writers, 'Every ability the AI sees by default only reads' );
+$refused = array_filter(
+	$writers,
+	function ( $ability ) {
+		$answer = $ability['permission_callback']( array() );
+
+		// This test has a bare WP_Error, so the error code and message are checked in abilities-write-actions.
+		return is_wp_error( $answer ) && 0 === strpos( $ability['description'], 'Not available now: Changes are switched off' ) && false !== strpos( $ability['description'], 'Allow changes' );
+	}
+);
+security_assert( ! empty( $writers ) && count( $refused ) === count( $writers ), 'By default every ability that changes things refuses to run and says that Allow changes is off' );
 
 // Allow changes opens every changing ability, but only in the chosen modules.
 $write = abilities_with( array( $changes => 'yes' ) );
@@ -195,7 +204,7 @@ $some = abilities_with(
 security_assert( in_array( 'update-coupon', $some, true ) && in_array( 'list-members', $some, true ), 'A chosen module gets read and change' );
 security_assert( ! in_array( 'list-forms', $some, true ) && ! in_array( 'update-settings', $some, true ) && ! in_array( 'get-settings', $some, true ), 'A module that is not chosen is hidden completely, reading included' );
 $reading = abilities_with( array( $modules => array( 'coupons' ) ) );
-security_assert( in_array( 'list-coupons', $reading, true ) && ! in_array( 'update-coupon', $reading, true ) && ! in_array( 'list-forms', $reading, true ), 'A chosen module alone is read only' );
+security_assert( in_array( 'list-coupons', $reading, true ) && in_array( 'update-coupon', $reading, true ) && ! in_array( 'list-forms', $reading, true ), 'A chosen module alone is read only: its changing abilities refuse, and other modules stay hidden' );
 security_assert( array() === abilities_with( array( $modules => array() ) ), 'Choosing no module hides everything' );
 security_assert( array() === abilities_with( array( $modules => '' ) ), 'An empty stored value also hides everything, it never opens everything' );
 $odd = abilities_with( array( $modules => array( 'coupons', array( 'x' ), 5 ) ) );

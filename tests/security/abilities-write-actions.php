@@ -174,7 +174,8 @@ $at_write  = register_at( 'write' );
 $at_delete = register_at( 'delete' );
 security_assert( array() === $at_off, 'No module chosen hides every ability' );
 foreach ( $changing as $name => $entry ) {
-	security_assert( ! isset( $at_read[ $name ] ), $name . ' is hidden while changes are not allowed' );
+	$refused = isset( $at_read[ $name ] ) ? $at_read[ $name ]['permission_callback']( array() ) : null;
+	security_assert( is_wp_error( $refused ) && 'ur_abilities_changes_off' === $refused->get_error_code(), $name . ' says changes are off while they are not allowed' );
 	security_assert( isset( $at_write[ $name ] ), $name . ' is there once changes are allowed' );
 	security_assert( isset( $at_delete[ $name ] ), $name . ' is there once changes are allowed, deleting included' );
 }

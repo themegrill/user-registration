@@ -45,8 +45,10 @@ class UR_Abilities_Access {
 	}
 
 	/**
-	 * Whether an ability is available to AI assistants: its module is chosen, and it only reads or changes are allowed.
-	 * Making changes and deleting both sit under the one changes switch, and the ones that ask first still do.
+	 * Whether an ability is available to AI assistants: its module is chosen.
+	 *
+	 * An ability that changes or deletes things stays visible while changes are off, so the AI can say why it cannot
+	 * do it, but it refuses to run. See changes_off() and changes_off_error().
 	 *
 	 * @since xx.xx.xx
 	 *
@@ -57,7 +59,42 @@ class UR_Abilities_Access {
 	 * @return bool
 	 */
 	public static function is_enabled( $slug, $name, $level, $area = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed, VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		return in_array( sanitize_key( $slug ), self::modules(), true ) && ( 'read' === $level || self::can_change() );
+		return in_array( sanitize_key( $slug ), self::modules(), true );
+	}
+
+	/**
+	 * Whether an ability of this level is refused because the admin has not allowed changes.
+	 * Making changes and deleting both sit under the one changes switch, and the ones that ask first still do.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param string $level `read`, `write` or `delete`.
+	 * @return bool
+	 */
+	public static function changes_off( $level ) {
+		return 'read' !== $level && ! self::can_change();
+	}
+
+	/**
+	 * Say that changes are off, in words an AI assistant can pass on to the person it works for.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @return WP_Error
+	 */
+	public static function changes_off_error() {
+		return new WP_Error( 'ur_abilities_changes_off', self::changes_off_message(), array( 'status' => 403 ) );
+	}
+
+	/**
+	 * The sentence that says changes are off.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @return string
+	 */
+	public static function changes_off_message() {
+		return __( 'Changes are switched off, so AI assistants can only read on this site. The site owner can turn on Allow changes under Settings, Advanced, AI Integration.', 'user-registration' );
 	}
 
 	/**

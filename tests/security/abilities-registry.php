@@ -142,7 +142,7 @@ $original = array(
 );
 security_assert( $original === array_values( array_intersect( $core, $original ) ), 'The existing abilities keep their names and order' );
 foreach ( $GLOBALS['registered'] as $name => $ability ) {
-	security_assert( true === $ability['meta']['annotations']['readonly'] && false === $ability['meta']['annotations']['destructive'], $name . ' only reads while its area is on Read only' );
+	security_assert( ( true === $ability['meta']['annotations']['readonly'] && false === $ability['meta']['annotations']['destructive'] ) || 0 === strpos( $ability['description'], 'Not available now' ), $name . ' only reads while changes are off, or says it is not available' );
 }
 // With changes allowed, the core abilities that count for the addon check below.
 $GLOBALS['options']['user_registration_ability_allow_changes'] = 'yes';
