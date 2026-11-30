@@ -272,6 +272,9 @@ $connect_js                 = file_get_contents( dirname( __DIR__, 2 ) . '/asset
 security_assert( false !== strpos( $connect_php, 'wp_ajax_ur_ai_connect_adapter' ) && 1 === preg_match( '/function ajax_adapter\(\) \{\s+self::guard\(\);/', $connect_php ), 'The install request checks the nonce and the permission first' );
 security_assert( false !== strpos( $connect_php, "'direct' !== get_filesystem_method()" ) && false !== strpos( $connect_php, 'releases/latest/download/mcp-adapter.zip' ), 'It installs the latest release, and only where plugins can be written directly' );
 security_assert( 1 === preg_match( '/ur-ai-fix.*?window\.confirm\(/s', $connect_js ), 'The button asks before it installs' );
+// The Connect panel is a field with no id. The settings save loop skips such a field, so it cannot reuse the value of the one before it.
+$saver = file_get_contents( dirname( __DIR__, 2 ) . '/includes/admin/class-ur-admin-settings.php' );
+security_assert( false !== strpos( str_replace( "\r\n", "\n", $saver ), 'null === $option[' . chr( 39 ) . 'id' . chr( 39 ) . "] ) {\n\t\t\t\t\tcontinue;" ), 'A field without an id is skipped when settings are saved' );
 $ready = UR_Abilities_Connect::checks_summary( UR_Abilities_Connect::checks() );
 security_assert( true === $ready['ok'] && 'Your site is ready' === $ready['text'], 'When every check passes the summary says the site is ready, so the list can stay folded away' );
 $source = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-connect.php' );

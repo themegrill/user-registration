@@ -1966,6 +1966,12 @@ class UR_Admin_Settings {
 					continue; // Skip the regular processing for color-group
 				}
 
+				// A field without an id, such as the Connect MCP panel, holds nothing to save. Without this it would reuse the
+				// value of the field before it.
+				if ( ! isset( $option['id'] ) || null === $option['id'] ) {
+					continue;
+				}
+
 				// Get posted value.
 				if ( isset( $option['id'] ) && null !== $option['id'] ) {
 					if ( strstr( $option['id'], '[' ) ) {
