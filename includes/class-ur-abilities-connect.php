@@ -18,6 +18,12 @@ class UR_Abilities_Connect {
 	/** Route of the MCP Adapter's default server. */
 	const ROUTE = 'mcp/mcp-adapter-default-server';
 
+	/** Main file of the MCP Adapter plugin, inside the plugins folder. */
+	const ADAPTER_FILE = 'mcp-adapter/mcp-adapter.php';
+
+	/** Where the latest release of the MCP Adapter plugin, by the WordPress project, is downloaded from. */
+	const ADAPTER_ZIP = 'https://github.com/WordPress/mcp-adapter/releases/latest/download/mcp-adapter.zip';
+
 	/** Hook the Connect card and its requests. */
 	public static function init() {
 		add_filter( 'user_registration_settings_advanced_ai_integration', array( __CLASS__, 'add_settings' ), 15 );
@@ -26,6 +32,7 @@ class UR_Abilities_Connect {
 		add_action( 'wp_ajax_ur_ai_connect_check', array( __CLASS__, 'ajax_check' ) );
 		add_action( 'wp_ajax_ur_ai_connect_revoke', array( __CLASS__, 'ajax_revoke' ) );
 		add_action( 'wp_ajax_ur_ai_connect_remove', array( __CLASS__, 'ajax_remove' ) );
+		add_action( 'wp_ajax_ur_ai_connect_adapter', array( __CLASS__, 'ajax_adapter' ) );
 	}
 
 	/**
@@ -286,7 +293,7 @@ class UR_Abilities_Connect {
 
 		$routes  = rest_get_server()->get_routes();
 		$secure  = is_ssl() || in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
-		$adapter = is_plugin_active( 'mcp-adapter/mcp-adapter.php' ) && isset( $routes[ '/' . self::ROUTE ] );
+		$adapter = is_plugin_active( self::ADAPTER_FILE ) && isset( $routes[ '/' . self::ROUTE ] );
 
 		return array(
 			array(
@@ -300,6 +307,7 @@ class UR_Abilities_Connect {
 				'label' => __( 'MCP Adapter plugin is active and answering', 'user-registration' ),
 				'ok'    => $adapter,
 				'fix'   => __( 'Install and activate the MCP Adapter plugin.', 'user-registration' ),
+				'do'    => $adapter ? '' : self::adapter_step(),
 			),
 			array(
 				'id'    => 'secure',
@@ -332,6 +340,89 @@ class UR_Abilities_Connect {
 				'fix'   => __( 'Generate a password in the Connect MCP tab.', 'user-registration' ),
 			),
 		);
+	}
+
+	/**
+	 * Say what can be done about a missing MCP Adapter from this screen.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @return string install, activate, or an empty string when nothing can be done here.
+	 */
+	private static function adapter_step() {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return '';
+		}
+
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		if ( ! array_key_exists( self::ADAPTER_FILE, get_plugins() ) ) {
+			return current_user_can( 'install_plugins' ) && current_user_can( 'activate_plugins' ) && wp_is_file_mod_allowed( 'ur_ai_install_adapter' ) ? 'install' : '';
+		}
+
+		return ! is_plugin_active( self::ADAPTER_FILE ) && current_user_can( 'activate_plugins' ) ? 'activate' : '';
+	}
+
+	/**
+	 * Install the latest MCP Adapter plugin when it is missing, and activate it.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function install_adapter() {
+		if ( 'install' === self::adapter_step() ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+
+			// Only a plugin that can be written without asking for FTP details is installed from here.
+			if ( 'direct' !== get_filesystem_method() ) {
+				return new WP_Error( 'ur_ai_adapter_filesystem', __( 'This site cannot install plugins by itself. Install the MCP Adapter plugin from the Plugins screen.', 'user-registration' ) );
+			}
+
+			$skin     = new WP_Ajax_Upgrader_Skin();
+			$upgrader = new Plugin_Upgrader( $skin );
+			$result   = $upgrader->install( self::ADAPTER_ZIP );
+
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+
+			if ( $skin->get_errors()->has_errors() ) {
+				return $skin->get_errors();
+			}
+
+			if ( ! $result ) {
+				return new WP_Error( 'ur_ai_adapter_install', __( 'The MCP Adapter plugin could not be installed. Install it from the Plugins screen.', 'user-registration' ) );
+			}
+
+			wp_clean_plugins_cache();
+		}
+
+		if ( ! function_exists( 'activate_plugin' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			return new WP_Error( 'ur_ai_adapter_permission', __( 'You do not have permission to activate plugins.', 'user-registration' ) );
+		}
+
+		return is_plugin_active( self::ADAPTER_FILE ) ? true : self::activate_adapter();
+	}
+
+	/**
+	 * Activate the MCP Adapter plugin.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @return true|WP_Error
+	 */
+	private static function activate_adapter() {
+		$activated = activate_plugin( self::ADAPTER_FILE );
+
+		return is_wp_error( $activated ) ? $activated : true;
 	}
 
 	/**
@@ -562,10 +653,28 @@ class UR_Abilities_Connect {
 		$html = '';
 
 		foreach ( $checks as $check ) {
-			$html .= '<li class="' . ( $check['ok'] ? 'is-ok' : 'is-bad' ) . '"><span class="ur-ai-connect__mark" aria-hidden="true">' . ( $check['ok'] ? '&#10003;' : '&#10005;' ) . '</span><span>' . esc_html( $check['label'] ) . ( $check['ok'] ? '' : ' <em>' . esc_html( $check['fix'] ) . '</em>' ) . '</span></li>';
+			$html .= '<li class="' . ( $check['ok'] ? 'is-ok' : 'is-bad' ) . '"><span class="ur-ai-connect__mark" aria-hidden="true">' . ( $check['ok'] ? '&#10003;' : '&#10005;' ) . '</span><span>' . esc_html( $check['label'] ) . ( $check['ok'] ? '' : ' <em>' . esc_html( $check['fix'] ) . '</em>' . self::fix_button( $check ) ) . '</span></li>';
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Make the button that fixes a check from this screen, when it has a fix.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $check A check.
+	 * @return string Escaped markup, empty when there is nothing to press.
+	 */
+	private static function fix_button( $check ) {
+		if ( empty( $check['do'] ) ) {
+			return '';
+		}
+
+		$label = 'activate' === $check['do'] ? __( 'Activate', 'user-registration' ) : __( 'Install and activate', 'user-registration' );
+
+		return '<button type="button" class="button button-small ur-ai-fix" data-do="' . esc_attr( $check['do'] ) . '">' . esc_html( $label ) . '</button>';
 	}
 
 	/**
@@ -598,7 +707,7 @@ class UR_Abilities_Connect {
 			. '.ur-ai-connect__label{display:block;margin-bottom:4px;font-weight:500}.ur-ai-connect input[type=text]{width:100%;margin:0;box-sizing:border-box}'
 			. '.ur-ai-connect__checks{margin:0;padding:0;list-style:none}'
 			. '.ur-ai-connect__checks li{display:flex;gap:10px;align-items:baseline;padding:3px 0}.ur-ai-connect__checks .is-ok .ur-ai-connect__mark{color:#4cc741;font-weight:700}.ur-ai-connect__checks .is-bad .ur-ai-connect__mark{color:#ff4f55;font-weight:700}'
-			. '.ur-ai-connect__checks em{display:block;font-style:normal;color:#646a7a;font-size:12px}.ur-ai-connect__last{margin-left:10px;color:#646a7a}'
+			. '.ur-ai-connect__checks .ur-ai-fix{margin:6px 0 0;display:table}.ur-ai-connect__checks em{display:block;font-style:normal;color:#646a7a;font-size:12px}.ur-ai-connect__last{margin-left:10px;color:#646a7a}'
 			. '.ur-ai-connect h4 .ur-ai-connect__recheck{margin:0 0 0 auto;font-weight:400}'
 			. '.ur-ai-busy{pointer-events:none}.ur-ai-busy::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:urAiSpin .7s linear infinite;vertical-align:-2px;box-sizing:border-box}.ur-ai-conn li.is-removing{opacity:.55;pointer-events:none}'
 			. '@keyframes urAiSpin{to{transform:rotate(360deg)}}.ur-ai-connect__checks .is-loading .ur-ai-connect__mark{position:relative;color:transparent;width:12px;height:12px;flex:none}'
@@ -632,20 +741,22 @@ class UR_Abilities_Connect {
 				'asks'     => self::prompts(),
 				'copyIcon' => self::copy_icon(),
 				'i18n'     => array(
-					'copied'     => __( 'Copied', 'user-registration' ),
-					'copy'       => __( 'Copy', 'user-registration' ),
-					'failed'     => __( 'Something went wrong. Try again.', 'user-registration' ),
+					'copied'          => __( 'Copied', 'user-registration' ),
+					'copy'            => __( 'Copy', 'user-registration' ),
+					'failed'          => __( 'Something went wrong. Try again.', 'user-registration' ),
+					'confirmInstall'  => __( 'Install the latest MCP Adapter plugin and activate it? It is made by the WordPress project and is downloaded from github.com/WordPress/mcp-adapter to your site.', 'user-registration' ),
+					'confirmActivate' => __( 'Activate the MCP Adapter plugin?', 'user-registration' ),
 					/* translators: %s: name of the AI app. */
-					'title'      => __( 'Connect %s through MCP', 'user-registration' ),
-					'confirm'    => __( 'Remove every AI password? Apps already connected stop working until you make a new one.', 'user-registration' ),
-					'confirmOne' => __( 'Remove this password? The app using it stops working until you make a new one.', 'user-registration' ),
-					'ready'      => __( 'Your site is ready', 'user-registration' ),
+					'title'           => __( 'Connect %s through MCP', 'user-registration' ),
+					'confirm'         => __( 'Remove every AI password? Apps already connected stop working until you make a new one.', 'user-registration' ),
+					'confirmOne'      => __( 'Remove this password? The app using it stops working until you make a new one.', 'user-registration' ),
+					'ready'           => __( 'Your site is ready', 'user-registration' ),
 					/* translators: %d: number of checks that did not pass. */
-					'attention1' => __( '1 thing needs attention', 'user-registration' ),
+					'attention1'      => __( '1 thing needs attention', 'user-registration' ),
 					/* translators: %d: number of checks that did not pass. */
-					'attentionN' => __( '%d things need attention', 'user-registration' ),
-					'checking'   => __( 'Checking...', 'user-registration' ),
-					'removed'    => __( 'Removed.', 'user-registration' ),
+					'attentionN'      => __( '%d things need attention', 'user-registration' ),
+					'checking'        => __( 'Checking...', 'user-registration' ),
+					'removed'         => __( 'Removed.', 'user-registration' ),
 				),
 			)
 		);
@@ -697,6 +808,19 @@ class UR_Abilities_Connect {
 				'last'   => self::last_call_text(),
 			)
 		);
+	}
+
+	/** Install and activate the MCP Adapter plugin, and say it is done. */
+	public static function ajax_adapter() {
+		self::guard();
+
+		$result = self::install_adapter();
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => wp_strip_all_tags( $result->get_error_message() ) ), 400 );
+		}
+
+		wp_send_json_success( array( 'message' => __( 'The MCP Adapter plugin is installed and active.', 'user-registration' ) ) );
 	}
 
 	/** Remove every AI password. */

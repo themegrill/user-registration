@@ -89,6 +89,7 @@ $flags   = array(
 	'apps'    => true,
 	'ssl'     => true,
 	'plugin'  => true,
+	'listed'  => true,
 	'enabled' => true,
 	'abilities' => array( 'user-registration/list-forms' ),
 );
@@ -159,6 +160,12 @@ function rest_get_server() {
 }
 function is_plugin_active( $plugin ) {
 	return $GLOBALS['flags']['plugin'];
+}
+function get_plugins() {
+	return $GLOBALS['flags']['listed'] ? array( 'mcp-adapter/mcp-adapter.php' => array() ) : array();
+}
+function wp_is_file_mod_allowed() {
+	return true;
 }
 function is_ssl() {
 	return $GLOBALS['flags']['ssl'];
@@ -245,6 +252,26 @@ security_assert( ! $checks['user']['ok'] && '' !== $checks['user']['fix'], 'With
 UR_Abilities_Connect::create_connection( 'Claude' );
 $checks = by_id( UR_Abilities_Connect::checks() );
 security_assert( $checks['user']['ok'] && $checks['adapter']['ok'] && $checks['secure']['ok'] && $checks['enabled']['ok'] && $checks['visible']['ok'], 'With everything in place every check passes' );
+security_assert( '' === $checks['adapter']['do'], 'A working adapter has nothing to install' );
+
+// A missing adapter can be installed from the check, a switched-off one only activated, and only by someone who may.
+$GLOBALS['flags']['plugin'] = false;
+$GLOBALS['flags']['listed'] = false;
+$GLOBALS['caps']          = array( 'install_plugins', 'activate_plugins' );
+$missing                    = by_id( UR_Abilities_Connect::checks() );
+security_assert( 'install' === $missing['adapter']['do'], 'A missing adapter offers to install and activate it' );
+$GLOBALS['flags']['listed'] = true;
+$off                        = by_id( UR_Abilities_Connect::checks() );
+security_assert( 'activate' === $off['adapter']['do'], 'An adapter that is installed but off offers to activate it' );
+$GLOBALS['caps'] = array();
+$denied         = by_id( UR_Abilities_Connect::checks() );
+security_assert( '' === $denied['adapter']['do'], 'Someone who may not install plugins gets no button' );
+$GLOBALS['flags']['plugin'] = true;
+$connect_php                = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-connect.php' );
+$connect_js                 = file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/admin/ai-connect.js' );
+security_assert( false !== strpos( $connect_php, 'wp_ajax_ur_ai_connect_adapter' ) && 1 === preg_match( '/function ajax_adapter\(\) \{\s+self::guard\(\);/', $connect_php ), 'The install request checks the nonce and the permission first' );
+security_assert( false !== strpos( $connect_php, "'direct' !== get_filesystem_method()" ) && false !== strpos( $connect_php, 'releases/latest/download/mcp-adapter.zip' ), 'It installs the latest release, and only where plugins can be written directly' );
+security_assert( 1 === preg_match( '/ur-ai-fix.*?window\.confirm\(/s', $connect_js ), 'The button asks before it installs' );
 $ready = UR_Abilities_Connect::checks_summary( UR_Abilities_Connect::checks() );
 security_assert( true === $ready['ok'] && 'Your site is ready' === $ready['text'], 'When every check passes the summary says the site is ready, so the list can stay folded away' );
 $source = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-connect.php' );

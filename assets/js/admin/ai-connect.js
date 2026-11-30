@@ -365,6 +365,40 @@
 			});
 	});
 
+	// Install and activate, or only activate, the MCP Adapter plugin, after asking.
+	$(document).on("click", ".ur-ai-fix", function () {
+		var button = $(this);
+
+		if (!window.confirm("activate" === button.data("do") ? i18n.confirmActivate : i18n.confirmInstall)) {
+			return;
+		}
+
+		var row = button.closest("li");
+
+		button.addClass("ur-ai-busy").prop("disabled", true);
+		row.find("em").text("");
+		post("ur_ai_connect_adapter")
+			.done(function (response) {
+				if (!response.success) {
+					row.find("em").text(message(response));
+					return;
+				}
+
+				// A plugin that was just switched on answers from the next request, so check again.
+				post("ur_ai_connect_check").done(function (checked) {
+					if (checked.success) {
+						applyState(checked.data);
+					}
+				});
+			})
+			.fail(function (xhr) {
+				row.find("em").text(message(xhr.responseJSON));
+			})
+			.always(function () {
+				button.removeClass("ur-ai-busy").prop("disabled", false);
+			});
+	});
+
 	$(document).on("click", ".ur-ai-remove-one", function () {
 		if (!window.confirm(i18n.confirmOne)) {
 			return;
