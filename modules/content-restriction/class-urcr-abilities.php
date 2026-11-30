@@ -390,7 +390,7 @@ class URCR_Abilities {
 	 * @return bool
 	 */
 	public static function needs_confirmation( $input ) {
-		$current = ! empty( $input['id'] ) ? self::rule_content( $input['id'] ) : array();
+		$current = ! empty( $input['id'] ) ? (array) self::rule_content( $input['id'] ) : array();
 		$enabled = array_key_exists( 'enabled', $input ) ? (bool) $input['enabled'] : ( $current ? urcr_is_access_rule_enabled( $current ) : true );
 
 		$was_on = $current && urcr_is_access_rule_enabled( $current );
@@ -607,10 +607,10 @@ class URCR_Abilities {
 	}
 
 	/**
-	 * Read a rule's stored content, or an empty array when it is not a live rule.
+	 * Read a rule's stored content.
 	 *
 	 * @param int $id Rule ID.
-	 * @return array
+	 * @return array|null An empty array when it is not a live rule, null when the rule exists but its saved content cannot be read.
 	 */
 	private static function rule_content( $id ) {
 		$post = get_post( $id );
@@ -619,9 +619,16 @@ class URCR_Abilities {
 			return array();
 		}
 
-		$content = json_decode( $post->post_content, true );
+		// Rules saved by some sites carry extra slashes, so the plain text and the unslashed text are both tried.
+		foreach ( array( (string) $post->post_content, wp_unslash( (string) $post->post_content ) ) as $text ) {
+			$content = json_decode( $text, true );
 
-		return is_array( $content ) ? $content : array( 'enabled' => false );
+			if ( is_array( $content ) ) {
+				return $content;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -635,6 +642,11 @@ class URCR_Abilities {
 			'enabled'                   => true,
 			'is_advanced_logic_enabled' => false,
 		);
+
+		// Never start from an empty rule: saving it would wipe the conditions and targets and switch the rule off.
+		if ( null === $content ) {
+			return self::invalid( __( 'The saved content of this rule could not be read, so nothing was changed. Edit it on the Content Access Rules screen.', 'user-registration' ) );
+		}
 
 		if ( ! empty( $input['id'] ) && ! $content ) {
 			return self::not_found();

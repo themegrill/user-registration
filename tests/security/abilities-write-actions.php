@@ -311,3 +311,36 @@ $urcr_text = str_replace( "\r\n", "\n", file_get_contents( dirname( __DIR__, 2 )
 $core_text = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities.php' );
 security_assert( 3 === substr_count( $urcr_text, 'site-wide restriction message' ), 'The message field and both rule abilities say a custom message is the rule\'s own' );
 security_assert( false !== strpos( $core_text, 'user_registration_content_restriction_message' ) && false !== strpos( $core_text, 'only change the site-wide content restriction message' ) || false !== strpos( $core_text, 'Only change the site-wide content restriction message' ), 'The setting ability says to change the site-wide message only when asked' );
+
+// A rule whose saved content cannot be read is never rebuilt from nothing. That would wipe its conditions and targets and
+// switch it off. Content saved with extra slashes is still read.
+if ( ! function_exists( 'wp_kses_post' ) ) {
+	function wp_kses_post( $value ) {
+		return $value;
+	}
+}
+$whole = wp_json_encode(
+	array(
+		'enabled'         => true,
+		'access_control'  => 'restrict',
+		'target_contents' => array( array( 'type' => 'wp_pages', 'value' => array( '2' ) ) ),
+		'actions'         => array( array( 'type' => 'message', 'message' => 'old', 'access_control' => 'restrict' ) ),
+	)
+);
+$GLOBALS['rule_posts'][44] = (object) array(
+	'post_type'    => 'urcr_access_rule',
+	'post_status'  => 'publish',
+	'post_content' => addslashes( $whole ),
+);
+$GLOBALS['rule_posts'][45] = (object) array(
+	'post_type'    => 'urcr_access_rule',
+	'post_status'  => 'publish',
+	'post_content' => 'not json at all',
+);
+$content_for = new ReflectionMethod( 'URCR_Abilities', 'content_for' );
+$content_for->setAccessible( true );
+$new_action = array( 'type' => 'message', 'message' => 'Custom text' );
+$kept       = $content_for->invoke( null, array( 'id' => 44, 'action' => $new_action ) );
+security_assert( is_array( $kept ) && true === $kept['enabled'] && 'restrict' === $kept['access_control'] && 'wp_pages' === $kept['target_contents'][0]['type'] && 'Custom text' === $kept['actions'][0]['message'], 'A rule saved with extra slashes keeps its targets and its state when only the message changes' );
+$refused = $content_for->invoke( null, array( 'id' => 45, 'action' => $new_action ) );
+security_assert( is_wp_error( $refused ), 'A rule that cannot be read is refused instead of being rebuilt from an empty one' );
