@@ -2081,6 +2081,20 @@ class UR_Abilities_Data {
 			$order = array_keys( $prices );
 		}
 
+		// An upgrade path only takes plans that are turned on. A plan that is off would drop out of it without a word.
+		$off = array();
+
+		foreach ( $values['plan_ids'] as $plan_id ) {
+			if ( 'publish' !== get_post( $plan_id )->post_status ) {
+				$off[] = $plan_id;
+			}
+		}
+
+		if ( $off ) {
+			/* translators: %s: the names of the plans that are turned off. */
+			return self::invalid_plan( sprintf( __( 'An upgrade group only takes plans that are turned on. Turn on %s, or leave it out of the group.', 'user-registration' ), self::plan_names( $off ) ) );
+		}
+
 		$sorted_ids = $values['plan_ids'];
 		$sorted_in  = $order;
 		sort( $sorted_ids );
@@ -2183,7 +2197,9 @@ class UR_Abilities_Data {
 		);
 
 		if ( $current ) {
-			$post_data['ID'] = $current->ID;
+			// The service compares this with the ID it reads from the database, which is text, so a number would make
+			// the group's own name look taken. The screen posts it as text too.
+			$post_data['ID'] = (string) $current->ID;
 		}
 
 		// The screen saves a group that holds one plan at a time with no mode.
@@ -2204,6 +2220,13 @@ class UR_Abilities_Data {
 			);
 
 			$paths = ( new \WPEverest\URMembership\Admin\Services\UpgradeMembershipService() )->fetch_upgrade_paths( $plans, 'manual' );
+
+			if ( count( $paths ) !== count( $values['upgrade_order'] ) ) {
+				$left_out = array_values( array_diff( $values['upgrade_order'], array_map( 'intval', array_keys( $paths ) ) ) );
+
+				/* translators: %s: the names of the plans. */
+				return new WP_Error( 'ur_abilities_group_failed', sprintf( __( 'The upgrade path cannot include %s, so nothing was saved. Leave it out of the group, or check the plan on the Memberships screen.', 'user-registration' ), self::plan_names( $left_out ) ), array( 'status' => 409 ) );
+			}
 
 			$meta['upgrade_type']  = $values['upgrade_type'];
 			$meta['upgrade_path']  = wp_json_encode( $paths );

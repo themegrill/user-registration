@@ -291,6 +291,7 @@ namespace {
 	plan_post( 11, 'Gold', 'paid', array( 'role' => 'subscriber', 'amount' => '20', 'payment_gateways' => array( 'stripe' => array( 'status' => 'on', 'product_id' => 'prod_SECRET', 'price_id' => 'price_SECRET' ), 'bank' => array( 'status' => 'off' ) ) ), array( 'description' => 'The <b>gold</b> plan' ) );
 	plan_post( 12, 'Monthly', 'subscription', array( 'role' => 'editor', 'amount' => '9.5', 'subscription' => array( 'value' => 1, 'duration' => 'month' ), 'trial_status' => 'on', 'trial_data' => array( 'value' => 7, 'duration' => 'day' ), 'payment_gateways' => array( 'paypal' => array( 'status' => 'on', 'email' => 'owner@example.com' ) ) ) );
 	plan_post( 13, 'Old', 'free', array(), array( 'status' => 'trash' ) );
+	plan_post( 15, 'Paused', 'paid', array( 'amount' => '30' ), array( 'status' => 'draft' ) );
 	$posts[14] = (object) array( 'ID' => 14, 'post_type' => 'post', 'post_status' => 'publish', 'post_title' => 'Not a plan', 'post_content' => '' );
 
 	$posts[50] = (object) array( 'ID' => 50, 'post_type' => 'ur_membership_groups', 'post_status' => 'publish', 'post_title' => 'Tiers', 'post_content' => json_encode( array( 'description' => 'Choose one', 'status' => true ) ) );
@@ -465,6 +466,11 @@ namespace {
 		fresh();
 		security_assert( 'ur_abilities_invalid_plan' === code( UR_Abilities_Data::create_membership_group( $bad ) ) && array() === $group_in, 'An upgrade group needs two plans, an order that lists each once and a known type: ' . wp_json_encode( $bad ) );
 	}
+	fresh();
+	security_assert( 'ur_abilities_invalid_plan' === code( UR_Abilities_Data::create_membership_group( array( 'name' => 'Paused ladder', 'plan_ids' => array( 10, 15 ), 'mode' => 'upgrade' ) ) ) && array() === $group_in, 'An upgrade group refuses a plan that is turned off, which would drop out of the path without a word' );
+	UR_Abilities_Data::update_membership_group( array( 'id' => 50, 'name' => 'Tiers 3' ) );
+	security_assert( is_string( $group_in[0]['post_data']['ID'] ), 'The group ID is sent as text, as the screen sends it, because the service compares it with the ID read from the database' );
+	UR_Abilities_Data::update_membership_group( array( 'id' => 50, 'name' => 'Tiers' ) );
 	$read = UR_Abilities_Data::get_membership_group( array( 'id' => 50 ) );
 	security_assert( 'single' === $read['mode'] && '' === $read['upgrade_type'] && array() === $read['upgrade_order'], 'A group saved with no mode reads as single' );
 
@@ -494,6 +500,6 @@ namespace {
 	security_assert( false !== strpos( $text, 'Change the plan group "Tiers"' ) && false !== strpos( $text, 'mode from single to multiple' ) && false !== strpos( $text, 'plans from "Free", "Gold" to "Gold"' ) && false !== strpos( $text, 'turned off' ), 'The group preview lists each change as from and to' );
 	$updated = UR_Abilities_Data::update_membership_group( array( 'id' => 50, 'plan_ids' => array( 11 ), 'enabled' => false ) );
 	$sent    = $group_in[0];
-	security_assert( 50 === $sent['post_data']['ID'] && 'Tiers' === $sent['post_data']['name'] && 'Choose one' === $sent['post_data']['description'] && false === $sent['post_data']['status'] && array( 11 ) === $sent['post_meta_data']['memberships'] && '' === $sent['post_meta_data']['mode'], 'A group change sends the group ID and keeps what was not sent, and a one-at-a-time group is saved with no mode like the screen does' );
+	security_assert( '50' === $sent['post_data']['ID'] && 'Tiers' === $sent['post_data']['name'] && 'Choose one' === $sent['post_data']['description'] && false === $sent['post_data']['status'] && array( 11 ) === $sent['post_meta_data']['memberships'] && '' === $sent['post_meta_data']['mode'], 'A group change sends the group ID and keeps what was not sent, and a one-at-a-time group is saved with no mode like the screen does' );
 	security_assert( array( 11 ) === $updated['plan_ids'] && false === $updated['enabled'], 'What comes back is the changed group' );
 }
