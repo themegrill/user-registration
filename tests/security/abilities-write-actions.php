@@ -300,3 +300,8 @@ foreach ( array( '/includes/class-ur-abilities.php', '/modules/content-restricti
 $plan_php = file_get_contents( dirname( __DIR__, 2 ) . '/modules/membership/includes/Admin/Services/MembershipService.php' );
 security_assert( 2 === substr_count( $plan_php, '$this->restore_plan( $before );' ), 'Both Stripe failures, an answer without success and an exception, put the plan back' );
 security_assert( 1 === preg_match( '/snapshot_plan\( \$data \);\s+\$updated_id = wp_insert_post\(/', $plan_php ), 'The plan is remembered right before it is saved' );
+
+// The Content rules area is always listed. The rules engine and the restriction load without the module, and every
+// membership keeps a rule, so a site with the module off still has rules the AI should see.
+$urcr_php = file_get_contents( dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-abilities.php' );
+security_assert( false === strpos( $urcr_php, "ur_check_module_activation( 'content-restriction' )" ), 'The Content rules area does not wait for the Content Restriction module' );

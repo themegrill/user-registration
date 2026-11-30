@@ -23,7 +23,8 @@ class URCR_Abilities {
 	const ACTION_TYPES = array( 'message', 'redirect', 'local_page' );
 
 	/**
-	 * Add the area while the Content Restriction module is on.
+	 * Add the area. The rules engine and the restriction on the site load whether or not the Content Restriction module is
+	 * on, and memberships keep a rule each, so the AI can always see the rules.
 	 *
 	 * @since xx.xx.xx
 	 */
@@ -40,7 +41,7 @@ class URCR_Abilities {
 	 * @return array
 	 */
 	public static function add_area( $areas ) {
-		if ( ! class_exists( 'UR_Abilities' ) || ! ur_check_module_activation( 'content-restriction' ) ) {
+		if ( ! class_exists( 'UR_Abilities' ) ) {
 			return $areas;
 		}
 
