@@ -42,7 +42,14 @@ test.describe("membership pricing page setting @fresh", () => {
     // The empty state can only be asserted on an instance with no plans at all.
     test.skip((await planRowCount(page)) > 0, "instance already has membership plans");
 
+    // A saved pricing page keeps the selector visible so it can be changed or cleared; start without one.
     await openPagesSettings(page);
+    if (await page.locator(PRICING_SELECT).count()) {
+      await page.locator(PRICING_SELECT).selectOption({ index: 0 });
+      await page.locator("input[name=save]").click();
+      await page.waitForLoadState("domcontentloaded");
+      await openPagesSettings(page);
+    }
     await expect(page.locator("#wpbody-content")).toContainText(NOTICE_TEXT);
     await expect(page.locator(PRICING_SELECT)).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Create a membership/ })).toHaveAttribute(
