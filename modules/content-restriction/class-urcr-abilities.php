@@ -135,7 +135,7 @@ class URCR_Abilities {
 					'message'      => array(
 						'type'        => 'string',
 						'maxLength'   => 5000,
-						'description' => 'The rule\'s own message for visitors who are kept out, used with type message. Put any custom message here. It applies to this rule only and leaves the site-wide restriction message alone.',
+						'description' => 'The rule\'s own message for visitors who are kept out, used with type message. Put any custom message here. It applies to this rule only and leaves the site-wide restriction message alone. For sign up and log in buttons use the smart tags {{sign_up}} and {{log_in}}, with the button text in text, for example {{sign_up text="Join now"}}. Do not write links or buttons as HTML for them.',
 					),
 					'redirect_url' => array(
 						'type'      => 'string',
@@ -208,7 +208,7 @@ class URCR_Abilities {
 				),
 				'create-content-rule'     => array(
 					'label'       => __( 'Create content rule', 'user-registration' ),
-					'description' => __( 'Create a content access rule, like the Content Access Rules screen. A rule that is on shows a preview first, because it changes who can see the pages it covers. For a custom message to visitors who are kept out, set the rule\'s own message: action type message with the text in message. That message belongs to this rule only. Do not change the site-wide restriction message setting for it.', 'user-registration' ),
+					'description' => __( 'Create a content access rule, like the Content Access Rules screen. A rule that is on shows a preview first, because it changes who can see the pages it covers. For a custom message to visitors who are kept out, set the rule\'s own message: action type message with the text in message. That message belongs to this rule only. Do not change the site-wide restriction message setting for it. For sign up and log in buttons in the message use the smart tags {{sign_up}} and {{log_in}}, with the button text in text, for example {{sign_up text="Join now"}}. Do not write links for them.', 'user-registration' ),
 					'level'       => 'write',
 					'confirm'     => array( __CLASS__, 'needs_confirmation' ),
 					'input'       => $fields,
@@ -220,7 +220,7 @@ class URCR_Abilities {
 				),
 				'update-content-rule'     => array(
 					'label'       => __( 'Update content rule', 'user-registration' ),
-					'description' => __( 'Change a content access rule, like the Content Access Rules screen. Only the given parts change. Changing a rule that is on, or leaving it on, shows a preview first. To change the message visitors see for this rule, give action type message with the new text in message. That is the rule\'s own message. Do not change the site-wide restriction message setting for it.', 'user-registration' ),
+					'description' => __( 'Change a content access rule, like the Content Access Rules screen. Only the given parts change. Changing a rule that is on, or leaving it on, shows a preview first. To change the message visitors see for this rule, give action type message with the new text in message. That is the rule\'s own message. Do not change the site-wide restriction message setting for it. For sign up and log in buttons use the smart tags {{sign_up}} and {{log_in}}, with the button text in text, for example {{log_in text="Sign in"}}. Do not write links for them.', 'user-registration' ),
 					'level'       => 'write',
 					'confirm'     => array( __CLASS__, 'needs_confirmation' ),
 					'input'       => array( 'id' => $id ) + $fields,

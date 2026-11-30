@@ -363,3 +363,7 @@ security_assert( is_array( $repaired ) && false === $repaired['enabled'] && 'wp_
 $urcr_src = str_replace( "\r\n", "\n", file_get_contents( dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-abilities.php' ) );
 security_assert( false !== strpos( $urcr_src, "has_filter( 'content_save_pre', 'wp_filter_post_kses' )" ) && false !== strpos( $urcr_src, 'kses_remove_filters();' ) && false !== strpos( $urcr_src, 'kses_init_filters();' ), 'The rules API saves without the HTML filter, and puts it back afterwards' );
 security_assert( false !== strpos( $urcr_src, "wp_kses_post( \$action['message'] ?? '' )" ), 'The message is still cleaned with wp_kses_post()' );
+
+// Buttons in a restriction message are the existing smart tags, not links.
+$urcr_tags = str_replace( "\r\n", "\n", file_get_contents( dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-abilities.php' ) );
+security_assert( 3 === substr_count( $urcr_tags, '{{sign_up}} and {{log_in}}' ) && false !== strpos( $urcr_tags, 'text="Join now"' ), 'The message field and both rule abilities point to the sign up and log in smart tags and say not to write links' );
