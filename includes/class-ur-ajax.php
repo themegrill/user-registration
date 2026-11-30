@@ -1940,8 +1940,8 @@ class UR_AJAX {
 		$license_plan = $license_plan . ' plan';
 		$license_plan = trim( $license_plan );
 
-		$plus_and_above_plan  = 'plus plan';
-		$all_paid_tiers = array( 'plus', 'professional', 'personal', 'themegrill agency' );
+		$plus_and_above_plan = 'plus plan';
+		$all_paid_tiers      = array( 'plus', 'professional', 'personal', 'themegrill agency' );
 
 		if ( 'themegrill agency plan' === $license_plan || 'professional plan' === $license_plan ) {
 			$license_plan = $plus_and_above_plan;
