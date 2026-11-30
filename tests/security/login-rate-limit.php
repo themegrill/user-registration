@@ -17,8 +17,25 @@ $GLOBALS['mock_locks']      = array();
 
 $GLOBALS['mock_stale_cache'] = array();
 
+$GLOBALS['mock_ext_cache'] = false;
+
 function wp_using_ext_object_cache() {
-	return false;
+	return $GLOBALS['mock_ext_cache'];
+}
+
+function get_transient_fresh( $key ) {
+	$stale                       = $GLOBALS['mock_stale_cache'];
+	$GLOBALS['mock_stale_cache'] = array();
+	$value                       = get_transient( $key );
+	$GLOBALS['mock_stale_cache'] = $stale;
+	return $value;
+}
+
+function wp_cache_get( $key, $group = '', $force = false ) {
+	if ( 'transient' !== $group ) {
+		return false;
+	}
+	return $force ? get_transient_fresh( $key ) : get_transient( $key );
 }
 
 function wp_cache_delete( $key, $group = '' ) {
@@ -493,3 +510,13 @@ set_transient(
 );
 $GLOBALS['mock_stale_cache'][ $lock_key ] = $stale_zero;
 security_assert( true === UR_Login_Rate_Limiter::finalize_failed_attempt( 'race_user_2', $lock_ip ), 'Locked lockout transition ignores stale cached counter' );
+
+// 12c. Persistent object cache: the locked read must force a cache-server read, not reuse the request's in-process copy (pro#2129).
+$GLOBALS['mock_ext_cache'] = true;
+$ext_ip                    = '203.0.113.212';
+$ext_key                   = UR_Login_Rate_Limiter::IP_KEY_PREFIX . md5( $ext_ip );
+set_transient( $ext_key, array_merge( $stale_zero, array( 'attempts' => 2 ) ), 900 );
+$GLOBALS['mock_stale_cache'][ $ext_key ] = $stale_zero;
+UR_Login_Rate_Limiter::consume_attempt( 'ext_user', $ext_ip );
+security_assert( 3 === get_transient_fresh( $ext_key )['attempts'], 'Locked read with a persistent object cache keeps the concurrent increment' );
+$GLOBALS['mock_ext_cache'] = false;

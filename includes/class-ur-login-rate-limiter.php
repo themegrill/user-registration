@@ -558,14 +558,21 @@ class UR_Login_Rate_Limiter {
 	 * @return array{attempts: int, lockouts: int, locked_until: int}
 	 */
 	private static function get_bucket_state( $key, $fresh = false ) {
-		if ( $fresh && ! ( function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache() ) ) {
-			// Without a persistent cache, transients are options cached per request; another request may have written since.
-			wp_cache_delete( '_transient_' . $key, 'options' );
-			wp_cache_delete( '_transient_timeout_' . $key, 'options' );
-			wp_cache_delete( 'notoptions', 'options' );
-		}
+		$ext_cache = function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache();
 
-		$raw = get_transient( $key );
+		if ( $fresh && $ext_cache ) {
+			// Force a cache-server read: get_transient() would return this request's in-process copy.
+			$raw = wp_cache_get( $key, 'transient', true );
+		} else {
+			if ( $fresh ) {
+				// Without a persistent cache, transients are options cached per request; another request may have written since.
+				wp_cache_delete( '_transient_' . $key, 'options' );
+				wp_cache_delete( '_transient_timeout_' . $key, 'options' );
+				wp_cache_delete( 'notoptions', 'options' );
+			}
+
+			$raw = get_transient( $key );
+		}
 
 		if ( ! is_array( $raw ) ) {
 			return array(
