@@ -1375,7 +1375,7 @@ class UR_Abilities {
 					),
 				),
 				'abilities'   => array(
-					'list-settings'  => array(
+					'list-settings'      => array(
 						'label'       => __( 'List settings', 'user-registration' ),
 						'description' => __( 'List the global settings from the plugin\'s settings pages, with where each is shown, its value and its choices. Secrets such as payment keys only say whether they are set. Filter by tab or by words.', 'user-registration' ),
 						'input'       => array(
@@ -1396,7 +1396,7 @@ class UR_Abilities {
 						'permission'  => array( __CLASS__, 'settings_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'list_settings' ),
 					),
-					'get-setting'    => array(
+					'get-setting'        => array(
 						'label'       => __( 'Get setting', 'user-registration' ),
 						'description' => __( 'Read one global setting by its ID.', 'user-registration' ),
 						'input'       => array( 'id' => $setting_id ),
@@ -1405,7 +1405,32 @@ class UR_Abilities {
 						'permission'  => array( __CLASS__, 'settings_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'get_setting' ),
 					),
-					'update-setting' => array(
+					'get-site-assistant' => array(
+						'label'       => __( 'Get Site Assistant checklist', 'user-registration' ),
+						'description' => __( 'Read the Site Assistant checklist: the setup steps of the plugin, such as registration being switched on, a default form, the required pages, emails, a test email, spam protection and payment setup. Each step says whether it is done and what is missing. It only reads, nothing is changed, and secrets such as payment keys are never shown.', 'user-registration' ),
+						'input'       => array(),
+						'output'      => self::object_schema(
+							array(
+								'pending'  => $count,
+								'all_done' => array( 'type' => 'boolean' ),
+								'page_url' => $string,
+								'steps'    => array(
+									'type'  => 'array',
+									'items' => self::object_schema(
+										array(
+											'id'     => $string,
+											'label'  => $string,
+											'done'   => array( 'type' => 'boolean' ),
+											'detail' => $string,
+										)
+									),
+								),
+							)
+						),
+						'permission'  => array( __CLASS__, 'settings_permission' ),
+						'execute'     => array( 'UR_Abilities_Data', 'get_site_assistant' ),
+					),
+					'update-setting'     => array(
 						'label'       => __( 'Update setting', 'user-registration' ),
 						'description' => __( 'Change one global setting, with the same checks and cleaning as saving the settings screen. Only change the site-wide content restriction message (user_registration_content_restriction_message) when the person asks to change that site-wide message. For a message on one content rule, use update-content-rule with action type message instead. The value must fit the setting: true or false for a switch, one of the choices for a list, a page ID for a page. Secrets, the license and tools cannot be changed. Settings that affect logging in, roles or pages show a preview first.', 'user-registration' ),
 						'level'       => 'write',

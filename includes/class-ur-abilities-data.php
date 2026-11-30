@@ -3518,6 +3518,70 @@ class UR_Abilities_Data {
 	}
 
 	/**
+	 * Read the Site Assistant checklist from the same data the Site Assistant screen shows.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @return array|WP_Error
+	 */
+	public static function get_site_assistant() {
+		if ( ! function_exists( 'ur_get_site_assistant_data' ) ) {
+			return new WP_Error( 'ur_abilities_unavailable', __( 'The Site Assistant is not available on this site.', 'user-registration' ), array( 'status' => 404 ) );
+		}
+
+		$data  = ur_get_site_assistant_data();
+		$steps = array();
+		$add   = function ( $id, $label, $done, $detail ) use ( &$steps ) {
+			$steps[] = array(
+				'id'     => $id,
+				'label'  => $label,
+				'done'   => (bool) $done,
+				'detail' => wp_strip_all_tags( (string) $detail ),
+			);
+		};
+
+		$add( 'registration', __( 'Anyone can register', 'user-registration' ), ! empty( $data['users_can_register'] ), ! empty( $data['users_can_register'] ) ? __( 'Registration is switched on.', 'user-registration' ) : __( 'Registration is switched off in WordPress, under Settings, General, Anyone can register.', 'user-registration' ) );
+		$add( 'default_form', __( 'Default registration form', 'user-registration' ), ! empty( $data['has_default_form'] ), ! empty( $data['has_default_form'] ) ? __( 'A default registration form exists.', 'user-registration' ) : __( 'No default registration form is set.', 'user-registration' ) );
+
+		$missing = array();
+
+		foreach ( (array) ( $data['missing_pages'] ?? array() ) as $page ) {
+			$missing[] = (string) ( $page['name'] ?? '' );
+		}
+
+		$add( 'required_pages', __( 'Required pages', 'user-registration' ), ! $missing, $missing ? sprintf( /* translators: %s: page names. */ __( 'Missing: %s.', 'user-registration' ), implode( ', ', $missing ) ) : __( 'Every required page is set.', 'user-registration' ) );
+
+		$unlinked = (int) ( $data['unlinked_users_count'] ?? 0 );
+		$add( 'unlinked_users', __( 'Existing users linked to a form', 'user-registration' ), ! empty( $data['unlinked_users_handled'] ) || 0 === $unlinked, $unlinked ? sprintf( /* translators: %d: number of users. */ _n( '%d user is not linked to a registration form.', '%d users are not linked to a registration form.', $unlinked, 'user-registration' ), $unlinked ) : __( 'Every user is linked to a form.', 'user-registration' ) );
+		$add( 'emails', __( 'Emails are switched on', 'user-registration' ), ! empty( $data['disabled_emails_handled'] ), ! empty( $data['disabled_emails_handled'] ) ? __( 'Emails are switched on.', 'user-registration' ) : __( 'Emails are disabled in the email settings.', 'user-registration' ) );
+		$add( 'test_email', __( 'Test email sent', 'user-registration' ), ! empty( $data['test_email_sent'] ), ! empty( $data['test_email_sent'] ) ? __( 'A test email was sent successfully.', 'user-registration' ) : __( 'No test email has been sent yet.', 'user-registration' ) );
+		$add( 'spam_protection', __( 'Spam protection', 'user-registration' ), ! empty( $data['spam_protection_handled'] ), ! empty( $data['spam_protection_handled'] ) ? __( 'Spam protection is set up or was skipped.', 'user-registration' ) : __( 'Spam protection is not set up yet.', 'user-registration' ) );
+
+		$connections = array();
+
+		foreach ( (array) ( $data['payment_connections'] ?? array() ) as $connection ) {
+			$connections[] = wp_strip_all_tags( (string) ( $connection['name'] ?? '' ) ) . ': ' . ( ! empty( $connection['is_connected'] ) ? __( 'connected', 'user-registration' ) : __( 'not connected', 'user-registration' ) );
+		}
+
+		$add( 'payment_setup', __( 'Payment setup', 'user-registration' ), ! empty( $data['payment_setup_handled'] ), $connections ? implode( '; ', $connections ) . '.' : ( ! empty( $data['payment_setup_handled'] ) ? __( 'Payment setup is done or was skipped.', 'user-registration' ) : __( 'Payment is not set up yet.', 'user-registration' ) ) );
+
+		if ( ! empty( $data['membership_enabled'] ) ) {
+			$add( 'membership_field', __( 'Membership field in the default form', 'user-registration' ), ! empty( $data['membership_field_handled'] ), ! empty( $data['membership_field_handled'] ) ? __( 'The default form has the membership field, or this step was skipped.', 'user-registration' ) : __( 'The default form has no membership field yet.', 'user-registration' ) );
+		}
+
+		$add( 'legacy_payment_fields', __( 'Old payment fields', 'user-registration' ), ! empty( $data['legacy_payment_fields_handled'] ), ! empty( $data['legacy_payment_fields_handled'] ) ? __( 'No form uses the old payment fields, or this was dismissed.', 'user-registration' ) : __( 'Some forms still use the old payment fields.', 'user-registration' ) );
+
+		$pending = count( $steps ) - count( array_filter( array_column( $steps, 'done' ) ) );
+
+		return array(
+			'pending'  => $pending,
+			'all_done' => 0 === $pending,
+			'page_url' => admin_url( 'admin.php?page=user-registration-dashboard' ),
+			'steps'    => $steps,
+		);
+	}
+
+	/**
 	 * Describe what changing a setting would do.
 	 *
 	 * @since xx.xx.xx

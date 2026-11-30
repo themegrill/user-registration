@@ -235,6 +235,16 @@ namespace {
 		}
 	}
 
+	if ( ! function_exists( 'admin_url' ) ) {
+		function admin_url( $path = '' ) {
+			return 'https://example.com/wp-admin/' . $path;
+		}
+	}
+
+	function ur_get_site_assistant_data() {
+		return $GLOBALS['site_assistant'];
+	}
+
 	/** The gateways set up in Settings, Payment, for a site that takes payment through them. */
 	function urm_get_all_active_payment_gateways( $type = 'paid' ) {
 		return $GLOBALS['site_gateways'];
@@ -473,6 +483,30 @@ namespace {
 	UR_Abilities_Data::update_membership_group( array( 'id' => 50, 'name' => 'Tiers' ) );
 	$read = UR_Abilities_Data::get_membership_group( array( 'id' => 50 ) );
 	security_assert( 'single' === $read['mode'] && '' === $read['upgrade_type'] && array() === $read['upgrade_order'], 'A group saved with no mode reads as single' );
+
+	// Site Assistant: the checklist reads the same data the screen shows, step by step, and nothing secret.
+	$site_assistant = array(
+		'users_can_register'            => true,
+		'has_default_form'              => true,
+		'missing_pages'                 => array( array( 'name' => 'Login Page', 'option' => 'user_registration_login_page_id' ) ),
+		'unlinked_users_handled'        => false,
+		'unlinked_users_count'          => 2,
+		'disabled_emails_handled'       => true,
+		'test_email_sent'               => false,
+		'spam_protection_handled'       => true,
+		'payment_setup_handled'         => true,
+		'payment_connections'           => array( 'stripe' => array( 'name' => 'Stripe', 'is_connected' => true, 'secret' => 'sk_live_SECRET' ) ),
+		'membership_enabled'            => false,
+		'membership_field_handled'      => true,
+		'legacy_payment_fields_handled' => true,
+	);
+	$assistant = UR_Abilities_Data::get_site_assistant();
+	$by_id     = array_column( $assistant['steps'], null, 'id' );
+	security_assert( 3 === $assistant['pending'] && false === $assistant['all_done'] && ! isset( $by_id['membership_field'] ), 'The checklist counts the steps that are not done, and leaves out the membership field step while the membership module is off' );
+	security_assert( false === $by_id['required_pages']['done'] && false !== strpos( $by_id['required_pages']['detail'], 'Login Page' ) && false === $by_id['test_email']['done'] && true === $by_id['registration']['done'], 'Each step says whether it is done and what is missing' );
+	security_assert( false !== strpos( $by_id['payment_setup']['detail'], 'Stripe: connected' ) && false === strpos( json_encode( $assistant ), 'SECRET' ), 'Payment steps name the gateways and whether they are connected, and never show a key' );
+	$site_assistant['membership_enabled'] = true;
+	security_assert( isset( array_column( UR_Abilities_Data::get_site_assistant()['steps'], null, 'id' )['membership_field'] ), 'The membership field step shows while the membership module is on' );
 
 	// Payment gateways: a new site takes them from Settings, Payment. An older site keeps a switch on each plan.
 	$options['urm_is_new_installation'] = 1;
