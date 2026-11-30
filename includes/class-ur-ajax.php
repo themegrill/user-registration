@@ -1940,16 +1940,16 @@ class UR_AJAX {
 		$license_plan = $license_plan . ' plan';
 		$license_plan = trim( $license_plan );
 
-		if ( 'themegrill agency plan' === $license_plan || 'professional plan' === $license_plan || 'plus plan' === $license_plan ) {
-			$license_plan = 'themegrill agency plan or professional plan or plus plan';
+		if ( 'themegrill agency plan' === $license_plan || 'professional plan' === $license_plan ) {
+			$license_plan = 'plus plan';
 		}
 		if ( strtolower( $plan ) === $license_plan ) {
-			if ( 'themegrill agency plan or professional plan or plus plan' === $license_plan ) {
+			if ( 'plus plan' === $license_plan ) {
 				$plan_list = array( 'plus', 'professional', 'personal', 'themegrill agency' );
 			} else {
 				$plan_list = array( 'personal' );
 			}
-		} elseif ( strtolower( $plan ) === 'personal plan' && 'themegrill agency plan or professional plan or plus plan' === $license_plan ) {
+		} elseif ( strtolower( $plan ) === 'personal plan' && 'plus plan' === $license_plan ) {
 			$plan_list = array( 'plus', 'professional', 'personal', 'themegrill agency' );
 		} else {
 			$plan_list = array();

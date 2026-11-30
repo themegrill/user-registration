@@ -538,7 +538,7 @@ class UR_Admin_Assets {
 					'user_registration_locked_form_fields_notice_nonce' => wp_create_nonce( 'locked_form_fields_notice_nonce' ),
 					'lock_message'                        => __( 'is a premium field', 'user-registration' ),
 					/* translators: %field%: Field Label %plan%: License Plan. */
-					'unlock_message'                      => __( '%field% field is locked. Upgrade to <strong>%plan%</strong> to unlock this field.', 'user-registration' ),
+					'unlock_message'                      => __( '%field% is available on the <strong>%plan%</strong> and above. Upgrade now to unlock the field.', 'user-registration' ),
 					'license_activation_required_title'   => __( 'License Activation Required', 'user-registration' ),
 					'license_activation_required_message' => __( 'Please activate your <strong>User Registration & Membership License</strong> to use this field', 'user-registration' ),
 					'activation_required_title'           => __( 'Addon Activation Required', 'user-registration' ),
@@ -718,7 +718,7 @@ class UR_Admin_Assets {
 			'i18n_default_cannot_delete_message'          => esc_html__( 'WordPress requires the user to have an email address during registration.', 'user-registration' ),
 			'pro_feature_title'                           => esc_html__( 'is a Pro Feature', 'user-registration' ),
 			'upgrade_message'                             => esc_html__(
-				'We apologize, but %title% is not available with the free version. To access this fantastic features, please consider upgrading to the %plan%.',
+				'%title% is available on the %plan% and above. Upgrade now to unlock this feature.',
 				'user-registration'
 			),
 			'upgrade_plan'                                => esc_html__( 'Upgrade Plan', 'user-registration' ),
