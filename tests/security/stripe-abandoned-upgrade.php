@@ -62,6 +62,7 @@ namespace {
 		}
 		public function delete_order_meta( $conditions ) {
 			$GLOBALS['deleted_order_meta'][] = $conditions;
+			unset( $GLOBALS['order_meta'][ $conditions['order_id'] ][ $conditions['meta_key'] ] );
 		}
 		public function settle_coupon_claim( $order_id, $status ) {
 			$GLOBALS['settled_claims'][] = array( $order_id, $status );
@@ -199,8 +200,11 @@ namespace {
 		'urm_membership_process'         => array( 'upgrade' => array( 100 => array( 'from' => 100, 'to' => 200 ) ) ),
 	);
 
-	$GLOBALS['refund_calls'] = array();
+	$GLOBALS['refund_calls']    = array();
+	$GLOBALS['settled_claims'] = array();
 	$runner->revert_subscription( 42 );
+	security_assert( array( 'sub_new' ) === $GLOBALS['refund_calls'], 'Reverting refunds only the new Stripe subscription, read before its marker is deleted' );
+	security_assert( array( array( 55, 'failed' ) ) === $GLOBALS['settled_claims'], 'Reverting an abandoned upgrade releases its coupon claim' );
 	security_assert( ! in_array( 'sub_old', $GLOBALS['refund_calls'], true ), 'Reverting an unpaid upgrade never refunds or cancels the old Stripe subscription' );
 	security_assert( array( 55 ) === $GLOBALS['deleted_orders'], 'Revert deletes the upgrade\'s own pending order, not the newest order' );
 	security_assert( array() === $GLOBALS['subscription_updates'], 'Revert does not overwrite a subscription row the upgrade never changed' );

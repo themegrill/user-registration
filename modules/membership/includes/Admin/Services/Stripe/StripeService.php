@@ -3953,13 +3953,16 @@ class StripeService {
 		$upgrade_order   = ! empty( $next['order_id'] ) ? $this->orders_repository->retrieve( absint( $next['order_id'] ) ) : $this->members_orders_repository->get_member_orders( $member_id );
 		$last_order      = is_array( $upgrade_order ) ? $upgrade_order : array();
 		$subscription    = $this->members_subscription_repository->retrieve( $subscription_id );
+		$pending_meta    = ! empty( $last_order['ID'] ) ? $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $last_order['ID'], 'urm_pending_stripe_subscription_id' ) : array();
+		$new_stripe_id   = $pending_meta['meta_value'] ?? '';
 
 		if ( 'stripe' === ( $last_order['payment_method'] ?? '' ) && $this->stripe_charge_succeeded( $last_order, $subscription, $last_subscription ) ) {
 			$upgrade_fields = $this->apply_deferred_stripe_upgrade( $member_id, $last_order );
 			if ( empty( $upgrade_fields ) ) {
 				return;
 			}
-			$this->members_subscription_repository->update( $subscription_id, array_merge( $upgrade_fields, array( 'status' => 'active' ) ) );
+			$local_status = '' !== $new_stripe_id ? $this->get_live_local_subscription_status( $new_stripe_id ) : '';
+			$this->members_subscription_repository->update( $subscription_id, array_merge( $upgrade_fields, array( 'status' => '' !== $local_status ? $local_status : 'active' ) ) );
 			if ( ! empty( $last_order['ID'] ) && 'completed' !== ( $last_order['status'] ?? '' ) ) {
 				$this->members_orders_repository->update( $last_order['ID'], array( 'status' => 'completed' ) );
 			}
@@ -3983,6 +3986,7 @@ class StripeService {
 			$this->members_subscription_repository->update( $subscription_id, $restore_fields );
 		}
 		if ( ! empty( $last_order['ID'] ) && 'completed' !== ( $last_order['status'] ?? '' ) ) {
+			$this->orders_repository->settle_coupon_claim( $last_order['ID'], 'failed' );
 			$this->orders_repository->delete_order_meta(
 				array(
 					'order_id' => $last_order['ID'],
@@ -3994,8 +3998,7 @@ class StripeService {
 		$refund_subscription = $subscription;
 		if ( 'subscription' === ( $last_order['order_type'] ?? '' ) ) {
 			// The local row still names the old Stripe subscription, which must never be refunded or cancelled here.
-			$pending_meta                           = ! empty( $last_order['ID'] ) ? $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $last_order['ID'], 'urm_pending_stripe_subscription_id' ) : array();
-			$refund_subscription['subscription_id'] = $pending_meta['meta_value'] ?? '';
+			$refund_subscription['subscription_id'] = $new_stripe_id;
 		}
 		$refund_response = $this->refund( $last_order, $refund_subscription ); // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 
