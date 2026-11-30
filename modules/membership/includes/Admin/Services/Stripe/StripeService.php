@@ -22,6 +22,11 @@ use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 class StripeService {
 
 	/**
+	 * Members checked per run when retrying old-subscription cancellations after paid upgrades.
+	 */
+	private const UPGRADE_RECONCILE_BATCH = 50;
+
+	/**
 	 * Members orders repository instance.
 	 *
 	 * @var MembersOrderRepository
@@ -1463,6 +1468,48 @@ class StripeService {
 	}
 
 	/**
+	 * Retry cancelling the old subscription for upgrades that were paid but never finished cancelling it.
+	 *
+	 * Stripe webhooks and browser requests can fail mid-way, so a scheduled reconcile finishes the job idempotently.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return void
+	 */
+	public function retry_pending_upgrade_cancellations(): void {
+		$member_ids = get_users(
+			array(
+				'meta_key' => 'urm_previous_subscription_data', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'fields'   => 'ID',
+				'number'   => self::UPGRADE_RECONCILE_BATCH,
+			)
+		);
+
+		foreach ( $member_ids as $member_id ) {
+			$member_id = absint( $member_id );
+			$next      = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
+			$previous  = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
+
+			if ( ! is_array( $next ) || ! is_array( $previous ) || 'stripe' !== ( $next['payment_method'] ?? '' ) || ! empty( $next['delayed_until'] ) || empty( $previous['ID'] ) ) {
+				continue;
+			}
+
+			$order = $this->orders_repository->retrieve( absint( $next['order_id'] ?? 0 ) );
+			if ( empty( $order ) || 'completed' !== ( $order['status'] ?? '' ) ) {
+				continue;
+			}
+
+			// A row still on the old Stripe subscription means the upgrade was not applied, so that subscription is the live plan.
+			$current = $this->members_subscription_repository->retrieve( $previous['ID'] );
+			if ( empty( $current ) || ( $current['subscription_id'] ?? '' ) === ( $previous['subscription_id'] ?? '' ) ) {
+				continue;
+			}
+
+			$this->cancel_previous_upgrade_subscription( $member_id );
+		}
+	}
+
+	/**
 	 * Confirm with Stripe that a subscription is active or trialing before access is provisioned for it.
 	 *
 	 * @since x.x.x
@@ -1498,7 +1545,9 @@ class StripeService {
 
 		$previous_order       = json_decode( get_user_meta( $member_id, 'urm_previous_order_data', true ), true );
 		$subscription_service = new SubscriptionService();
-		$cancel_result       = $subscription_service->cancel_subscription( is_array( $previous_order ) ? $previous_order : array(), $previous_subscription, true );
+		$cancel_result        = empty( $previous_subscription['subscription_id'] )
+			? array( 'status' => true )
+			: $subscription_service->cancel_subscription( is_array( $previous_order ) ? $previous_order : array(), $previous_subscription, true );
 		if ( empty( $cancel_result['status'] ) ) {
 			// Keep the upgrade meta so the cancellation can be retried or reconciled instead of losing track of the old subscription.
 			PaymentGatewayLogging::log_error( 'stripe', sprintf( '[Member ID #%d] Upgrade paid but the previous subscription could not be cancelled; cancel it in Stripe or retry.', $member_id ) );

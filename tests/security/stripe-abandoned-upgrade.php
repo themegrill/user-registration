@@ -38,6 +38,17 @@ namespace {
 		public static function log_error( $gateway, $message, $context = array() ) {}
 	}
 
+	class SubscriptionService {
+		public function cancel_subscription( $order, $subscription, $force = false ) {
+			$GLOBALS['cancel_calls'][] = $subscription['subscription_id'] ?? null;
+			return array( 'status' => ! empty( $GLOBALS['cancel_ok'] ) );
+		}
+	}
+
+	function get_users( $args ) {
+		return $GLOBALS['reconcile_users'];
+	}
+
 	class MembersService {
 		public function maybe_grant_pending_role( $user_id ) {}
 	}
@@ -113,6 +124,7 @@ namespace {
 			public $members_orders_repository;
 			public $members_subscription_repository;
 			public $orders_repository;
+			const UPGRADE_RECONCILE_BATCH = 50;
 			public function __construct() {
 				$this->members_orders_repository       = new MembersOrderRepository();
 				$this->members_subscription_repository = new MembersSubscriptionRepository();
@@ -126,6 +138,7 @@ namespace {
 			' . security_function( $stripe_file, 'revert_subscription' ) . '
 			' . security_function( $stripe_file, 'apply_deferred_stripe_upgrade' ) . '
 			' . security_function( $stripe_file, 'cancel_previous_upgrade_subscription' ) . '
+			' . security_function( $stripe_file, 'retry_pending_upgrade_cancellations' ) . '
 		}'
 	);
 
@@ -233,6 +246,39 @@ namespace {
 	);
 	$frontend->clear_upgrade_data();
 	security_assert( array() === $GLOBALS['deleted_orders'], 'A fresh in-flight Stripe upgrade order is not deleted by a page load' );
+
+	// 8. The reconcile retries a failed old-subscription cancel, keeps meta on failure, and never cancels a live plan.
+	$paid_upgrade_meta = array(
+		'urm_previous_subscription_data' => json_encode( $old_sub ),
+		'urm_previous_order_data'        => json_encode( array( 'ID' => 12, 'payment_method' => 'stripe' ) ),
+		'urm_next_subscription_data'     => json_encode( array( 'payment_method' => 'stripe', 'order_id' => 77 ) ),
+	);
+	$upgraded_sub      = array_merge( $old_sub, array( 'subscription_id' => 'sub_new', 'item_id' => 200 ) );
+	$GLOBALS['reconcile_users'] = array( 42 );
+	$GLOBALS['orders'][77]      = array( 'ID' => 77, 'status' => 'completed' );
+
+	$GLOBALS['user_meta'][42]  = $paid_upgrade_meta;
+	$GLOBALS['local_subscription'] = $upgraded_sub;
+	$GLOBALS['cancel_calls']   = array();
+	$GLOBALS['cancel_ok']      = false;
+	$runner->retry_pending_upgrade_cancellations();
+	security_assert( array( 'sub_old' ) === $GLOBALS['cancel_calls'], 'Reconcile retries cancelling the old subscription of a paid upgrade' );
+	security_assert( ! empty( $GLOBALS['user_meta'][42]['urm_previous_subscription_data'] ), 'Upgrade meta is kept when the old subscription cancel fails' );
+
+	$GLOBALS['cancel_ok'] = true;
+	$runner->retry_pending_upgrade_cancellations();
+	security_assert( empty( $GLOBALS['user_meta'][42]['urm_previous_subscription_data'] ), 'Upgrade meta is cleared once the old subscription is cancelled' );
+
+	$GLOBALS['user_meta'][42]  = $paid_upgrade_meta;
+	$GLOBALS['cancel_calls']   = array();
+	$GLOBALS['orders'][77]['status'] = 'pending';
+	$runner->retry_pending_upgrade_cancellations();
+	security_assert( array() === $GLOBALS['cancel_calls'], 'Reconcile leaves an unpaid upgrade alone' );
+
+	$GLOBALS['orders'][77]['status'] = 'completed';
+	$GLOBALS['local_subscription']   = $old_sub;
+	$runner->retry_pending_upgrade_cancellations();
+	security_assert( array() === $GLOBALS['cancel_calls'], 'Reconcile never cancels a subscription the local row still points to' );
 
 	security_assert( ! empty( $GLOBALS['user_meta'][42]['urm_next_subscription_data'] ), 'Scheduled delayed upgrade metadata is preserved' );
 }
