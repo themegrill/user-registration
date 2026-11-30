@@ -103,7 +103,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 									'desc_tip'  => true,
 									'field-key' => 'lost-password',
 								),
-								'none' === UR_Settings_Membership::get_instance()->get_membership_plan_state() ? array(
+								ur_check_module_activation( 'membership' ) && 'none' === UR_Settings_Membership::get_instance()->get_membership_plan_state() ? array(
 									'title'    => __( 'Membership Pricing Page', 'user-registration' ),
 									'desc'     => sprintf(
 										/* translators: %s - Admin URL to create a new membership plan */
