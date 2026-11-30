@@ -25,6 +25,34 @@ class UR_Abilities_Common {
 	}
 
 	/**
+	 * Run a save with the HTML filter of post content turned off, then turn it back on.
+	 *
+	 * Forms and content rules are stored as JSON in the post content. For a user without the unfiltered_html right, such as the
+	 * AI user, WordPress rewrites the quotes inside any HTML in that JSON and breaks it, for example a Terms label with a link.
+	 * What the AI sends is cleaned before it is saved, so the filter is left off for this one save only.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param callable $callback What saves the post.
+	 * @return mixed What the callback returns.
+	 */
+	public static function save_without_html_filter( $callback ) {
+		$filtered = function_exists( 'kses_remove_filters' ) && false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+
+		if ( $filtered ) {
+			kses_remove_filters();
+		}
+
+		try {
+			return call_user_func( $callback );
+		} finally {
+			if ( $filtered ) {
+				kses_init_filters();
+			}
+		}
+	}
+
+	/**
 	 * Check optional Y-m-d dates are real and in ascending order.
 	 *
 	 * @param array  $input    Validated input.

@@ -594,22 +594,13 @@ class URCR_Abilities {
 			$request->set_param( $key, $value );
 		}
 
-		// A rule is saved as JSON in the post content. The HTML filter that runs for a user without the unfiltered_html right,
-		// such as the AI user, rewrites quotes inside HTML in the message and breaks that JSON. The message is already
-		// cleaned with wp_kses_post() when the rule is built, so the filter is left off for this one save.
-		$filtered = function_exists( 'kses_remove_filters' ) && false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
-
-		if ( $filtered ) {
-			kses_remove_filters();
-		}
-
-		try {
-			$response = call_user_func( array( 'URCR_Content_Access_Rules', $method ), $request );
-		} finally {
-			if ( $filtered ) {
-				kses_init_filters();
+		// A rule is saved as JSON in the post content, which the HTML filter for the AI user would break. The message is
+		// already cleaned with wp_kses_post() when the rule is built.
+		$response = UR_Abilities_Common::save_without_html_filter(
+			function () use ( $method, $request ) {
+				return call_user_func( array( 'URCR_Content_Access_Rules', $method ), $request );
 			}
-		}
+		);
 
 		$data = $response instanceof WP_REST_Response ? $response->get_data() : array();
 

@@ -286,7 +286,7 @@ class UR_Abilities_Plans {
 				'orderby'        => 'ID',
 				'order'          => 'DESC',
 				'posts_per_page' => $page['per_page'] + 1,
-				'paged'          => $page['page'],
+				'offset'         => ( $page['page'] - 1 ) * $page['per_page'],
 				'no_found_rows'  => true,
 			)
 		);
@@ -634,7 +634,8 @@ class UR_Abilities_Plans {
 		$money   = false;
 
 		foreach ( $labels as $field => $label ) {
-			if ( (string) $before[ $field ] === (string) $values[ $field ] || ( is_bool( $before[ $field ] ) && $before[ $field ] === $values[ $field ] ) ) {
+			// The stored price can read 10.00 where the new one reads 10, so prices are compared as numbers.
+			if ( (string) $before[ $field ] === (string) $values[ $field ] || ( is_bool( $before[ $field ] ) && $before[ $field ] === $values[ $field ] ) || ( 'amount' === $field && (float) $before[ $field ] === (float) $values[ $field ] ) ) {
 				continue;
 			}
 

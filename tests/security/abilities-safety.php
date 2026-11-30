@@ -152,7 +152,7 @@ add_filter(
 
 function abilities_registered( $options ) {
 	$GLOBALS['registered'] = array();
-	$GLOBALS['options']    = $options;
+	$GLOBALS['options']    = $options + array( UR_Abilities_Access::MODULES_OPTION => array_keys( UR_Abilities::get_areas() ) );
 	UR_Abilities::register_abilities();
 	return $GLOBALS['registered'];
 }

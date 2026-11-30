@@ -182,7 +182,7 @@ namespace {
 		$all = array_values( array_filter( $GLOBALS['posts'], function ( $p ) use ( $args ) { return $args['post_type'] === $p->post_type; } ) );
 		usort( $all, function ( $a, $b ) { return $b->ID - $a->ID; } );
 
-		return array_slice( $all, ( $args['paged'] - 1 ) * ( $args['posts_per_page'] - 1 ), $args['posts_per_page'] );
+		return array_slice( $all, $args['offset'] ?? 0, $args['posts_per_page'] );
 	}
 	function clean_post_cache( $id ) {}
 	function wp_strip_all_tags( $s ) {
@@ -373,6 +373,17 @@ namespace {
 	security_assert( false !== strpos( $note, 'Change the plan "Gold"' ) && false !== strpos( $note, 'name from "Gold" to "Gold Plus"' ) && false !== strpos( $note, 'price from "20" to "25"' ) && false !== strpos( $note, 'turned off' ), 'The preview lists each change as from and to' );
 	security_assert( array() === $saves, 'A preview of a change saves nothing' );
 
+	// A price stored as 10.00 is the same as 10, so renaming a plan with members is not refused as a price change.
+	plan_post( 17, 'Ten', 'paid', array( 'role' => 'subscriber', 'amount' => '10.00' ) );
+	$holders[17] = 2;
+	$saves       = array();
+	$renamed     = UR_Abilities_Data::update_membership( array( 'id' => 17, 'name' => 'Ten renamed' ) );
+	security_assert( ! is_wp_error( $renamed ) && 'Ten renamed' === $renamed['name'] && 1 === count( $saves ), 'Renaming a plan whose price is stored as 10.00 is not refused as a price change' );
+	$really = UR_Abilities_Data::update_membership( array( 'id' => 17, 'amount' => 11 ) );
+	security_assert( 'ur_abilities_in_use' === code( $really ), 'A real price change on that plan is still refused while it has members' );
+	unset( $posts[17], $holders[17] );
+	$saves = array();
+
 	$changed = UR_Abilities_Data::update_membership( array( 'id' => 11, 'amount' => 25, 'description' => 'New text' ) );
 	$sent    = $saves[0][1];
 	security_assert( 'update' === $saves[0][0] && 11 === $sent['post_data']['ID'] && 'Gold' === $sent['post_data']['name'] && 'New text' === $sent['post_data']['description'] && '25' === $sent['post_meta_data']['amount'], 'A change sends the plan ID and keeps every value that was not sent' );
@@ -412,6 +423,17 @@ namespace {
 
 	$list = UR_Abilities_Data::list_membership_groups( array( 'page' => 1, 'per_page' => 20 ) );
 	security_assert( 2 === count( $list['items'] ) && 51 === $list['items'][0]['id'] && 'upgrade' === $list['items'][0]['mode'] && array( 10, 11 ) === $list['items'][1]['plan_ids'] && 'Tiers' === $list['items'][1]['name'] && false === $list['has_more'], 'Plan groups are listed newest first with their mode and plans' );
+
+	// Paging: every group appears once, with none skipped at a page boundary.
+	$posts[52] = (object) array( 'ID' => 52, 'post_type' => 'ur_membership_groups', 'post_status' => 'publish', 'post_title' => 'Third', 'post_content' => json_encode( array( 'description' => '', 'status' => true ) ) );
+	$seen      = array();
+	for ( $number = 1; $number <= 3; ++$number ) {
+		$one    = UR_Abilities_Data::list_membership_groups( array( 'page' => $number, 'per_page' => 1 ) );
+		$seen[] = $one['items'][0]['id'];
+		security_assert( 1 === count( $one['items'] ) && ( 3 === $number ? false === $one['has_more'] : true === $one['has_more'] ), 'Page ' . $number . ' of the groups has one group, and says whether another page follows' );
+	}
+	security_assert( array( 52, 51, 50 ) === $seen, 'Paging through the groups returns every group once, none skipped at a page boundary' );
+	unset( $posts[52] );
 
 	fresh();
 	foreach ( array(

@@ -78,6 +78,8 @@ function abilities_after_register( $enabled = true, $site_plan = '' ) {
 	$GLOBALS['registered'] = array();
 	$GLOBALS['enabled']    = $enabled;
 	$GLOBALS['site_plan']  = $site_plan;
+	// These tests look at every area, so every area is chosen. The default of an unsaved list is tested in abilities-access.
+	$GLOBALS['options'][ UR_Abilities_Access::MODULES_OPTION ] = array_keys( UR_Abilities::get_areas() );
 	UR_Abilities::register_abilities();
 	return $GLOBALS['registered'];
 }

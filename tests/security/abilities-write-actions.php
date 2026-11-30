@@ -274,6 +274,13 @@ $data_php = abilities_data_source();
 security_assert( preg_match( "/LOCKED_SETTING_TABS = array\([^)]*'payment'/", $data_php ), 'The Payment tab is never changed by AI' );
 security_assert( false !== strpos( $data_php, 'return ! in_array( $id, $safe, true ) || in_array( $id, $risky, true );' ) && false === strpos( $data_php, "strpos( \$id, 'role' )" ), 'Every setting shows a preview unless it is on the harmless list, not by name' );
 security_assert( preg_match( "/SAFE_SETTINGS = array\(\);/", $data_php ), 'The harmless list starts empty' );
+// A form and a rule are JSON in the post content, which the HTML filter for the AI user breaks when a label holds a link.
+$forms_php = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-forms.php' );
+$rules_php = file_get_contents( dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-abilities.php' );
+$common    = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-common.php' );
+security_assert( false !== strpos( $common, 'kses_remove_filters()' ) && false !== strpos( $common, 'kses_init_filters()' ) && false !== strpos( $common, 'finally {' ), 'The helper turns the HTML filter off for one save and always turns it back on' );
+security_assert( 1 === preg_match( '/save_without_html_filter\(\s*function \(\) use \( \$form \) \{\s*UR_AJAX::save_form_data\(/', $forms_php ) && 1 === preg_match( '/save_without_html_filter\(\s*function \(\) use \( \$title, \$slug \) \{\s*return UR\(\)->form->create\(/', $forms_php ), 'Saving a form field and creating a form from a template both leave the HTML filter off' );
+security_assert( false !== strpos( $rules_php, 'save_without_html_filter(' ) && false === strpos( $rules_php, 'kses_remove_filters' ), 'A content rule is saved through the same helper' );
 $guard_php = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-guard.php' );
 security_assert( false !== strpos( $guard_php, 'user_can( $user, ' . chr( 39 ) . 'manage_options' . chr( 39 ) . ' )' ) && false !== strpos( $guard_php, 'You cannot delete an administrator.' ) && false !== strpos( $data_php, "assert_not_protected_user( \$users[0], 'delete' )" ), 'Deleting an administrator is refused by the central guard, like approve and deny' );
 
@@ -349,7 +356,7 @@ security_assert( is_array( $repaired ) && false === $repaired['enabled'] && 'wp_
 // The rule is stored as JSON. The HTML filter for a user without unfiltered_html, the AI user, rewrites quotes in an HTML
 // message and breaks it, so the rules API runs without that filter and the message is cleaned by wp_kses_post() instead.
 $urcr_src = str_replace( "\r\n", "\n", file_get_contents( dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-abilities.php' ) );
-security_assert( false !== strpos( $urcr_src, "has_filter( 'content_save_pre', 'wp_filter_post_kses' )" ) && false !== strpos( $urcr_src, 'kses_remove_filters();' ) && false !== strpos( $urcr_src, 'kses_init_filters();' ), 'The rules API saves without the HTML filter, and puts it back afterwards' );
+security_assert( false !== strpos( $urcr_src, 'UR_Abilities_Common::save_without_html_filter(' ) && false !== strpos( $urcr_src, "array( 'URCR_Content_Access_Rules', \$method )" ) && false !== strpos( file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-common.php' ), "has_filter( 'content_save_pre', 'wp_filter_post_kses' )" ), 'The rules API saves without the HTML filter, and puts it back afterwards' );
 security_assert( false !== strpos( $urcr_src, "wp_kses_post( \$action['message'] ?? '' )" ), 'The message is still cleaned with wp_kses_post()' );
 
 // Buttons in a restriction message are the existing smart tags, not links.

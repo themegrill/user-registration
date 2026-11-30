@@ -228,7 +228,13 @@ class UR_Abilities_Forms {
 			return UR_Abilities_Error::forbidden( 'ur_ability_plan_required', __( 'This template needs a higher plan. Pick a template marked as available.', 'user-registration' ) );
 		}
 
-		$form_id = UR()->form->create( sanitize_text_field( $input['title'] ), $slug );
+		// The template is saved as JSON in the post content, which the HTML filter for the AI user would break.
+		$title   = sanitize_text_field( $input['title'] );
+		$form_id = UR_Abilities_Common::save_without_html_filter(
+			function () use ( $title, $slug ) {
+				return UR()->form->create( $title, $slug );
+			}
+		);
 
 		if ( ! $form_id || is_wp_error( $form_id ) ) {
 			return UR_Abilities_Error::failed( 'ur_abilities_create_failed', __( 'Something went wrong, please try again later', 'user-registration' ) );
@@ -655,16 +661,23 @@ class UR_Abilities_Forms {
 	 */
 	private static function save_form_layout( $form ) {
 		try {
-			UR_AJAX::save_form_data(
-				array(
-					'form_id'      => $form['post']->ID,
-					'form_name'    => $form['post']->post_title,
-					'form_data'    => $form['rows'],
-					'row_ids'      => $form['row_ids'],
-					'row_data'     => $form['row_data'],
-					'setting_data' => null,
-					'post_status'  => $form['post']->post_status,
-				)
+			// The form is saved as JSON in the post content. An existing label can hold HTML, such as a link in a Terms
+			// checkbox, and the HTML filter for the AI user would rewrite its quotes and break the form. The fields the AI
+			// sends were cleaned when they were set.
+			UR_Abilities_Common::save_without_html_filter(
+				function () use ( $form ) {
+					UR_AJAX::save_form_data(
+						array(
+							'form_id'      => $form['post']->ID,
+							'form_name'    => $form['post']->post_title,
+							'form_data'    => $form['rows'],
+							'row_ids'      => $form['row_ids'],
+							'row_data'     => $form['row_data'],
+							'setting_data' => null,
+							'post_status'  => $form['post']->post_status,
+						)
+					);
+				}
 			);
 		} catch ( Exception $e ) {
 			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_form', wp_strip_all_tags( $e->getMessage() ) );

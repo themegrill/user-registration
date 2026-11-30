@@ -156,16 +156,17 @@ function abilities_with( $options = array() ) {
 $modules = UR_Abilities_Access::MODULES_OPTION;
 $changes = UR_Abilities_Access::WRITE_OPTION;
 
-// Every module, read only, until the admin changes it.
+// The areas of the first version, read only, until the admin changes it.
 $GLOBALS['options'] = array();
-security_assert( array_keys( UR_Abilities::get_areas() ) === UR_Abilities_Access::modules(), 'Every module is chosen until the admin saves the list' );
+security_assert( array( 'forms', 'members', 'memberships', 'payments' ) === UR_Abilities_Access::modules() && UR_Abilities_Access::default_modules() === UR_Abilities_Access::modules(), 'Until the admin saves the list only the areas of the first version are chosen' );
+security_assert( ! in_array( 'settings', UR_Abilities_Access::modules(), true ) && ! in_array( 'modules', UR_Abilities_Access::modules(), true ) && ! in_array( 'coupons', UR_Abilities_Access::modules(), true ), 'An update never opens the areas added later to an AI app that already had access' );
 security_assert( false === UR_Abilities_Access::can_change(), 'Changes are off until the admin turns them on' );
 $GLOBALS['options'][ $changes ] = 'banana';
 security_assert( false === UR_Abilities_Access::can_change(), 'A stored value that is not a clear yes keeps changes off' );
 
 $default = abilities_with();
-security_assert( in_array( 'list-forms', $default, true ) && in_array( 'list-coupons', $default, true ), 'Read abilities of every module are available by default' );
-security_assert( in_array( 'update-coupon', $default, true ) && in_array( 'delete-coupon', $default, true ) && in_array( 'update-settings', $default, true ), 'Changing and deleting abilities stay visible by default, so the AI can say why it cannot use them' );
+security_assert( in_array( 'list-forms', $default, true ) && in_array( 'list-members', $default, true ) && ! in_array( 'list-coupons', $default, true ) && ! in_array( 'get-settings', $default, true ), 'Read abilities of the first version are available by default, and the areas added later are hidden' );
+security_assert( in_array( 'create-membership', $default, true ) && in_array( 'delete-member', $default, true ) && ! in_array( 'update-coupon', $default, true ), 'Changing and deleting abilities of a chosen area stay visible by default, so the AI can say why it cannot use them' );
 abilities_with();
 $writers = array_filter(
 	$GLOBALS['registered'],
@@ -185,7 +186,12 @@ $refused = array_filter(
 security_assert( ! empty( $writers ) && count( $refused ) === count( $writers ), 'By default every ability that changes things refuses to run and says that Allow changes is off' );
 
 // Allow changes opens every changing ability, but only in the chosen modules.
-$write = abilities_with( array( $changes => 'yes' ) );
+$write = abilities_with(
+	array(
+		$modules => array_keys( UR_Abilities::get_areas() ),
+		$changes => 'yes',
+	)
+);
 security_assert( in_array( 'update-coupon', $write, true ) && in_array( 'delete-coupon', $write, true ) && in_array( 'update-settings', $write, true ), 'Allow changes shows changing and deleting abilities of every module' );
 $some = abilities_with(
 	array(
@@ -249,7 +255,7 @@ security_assert( array( $modules, $changes ) === array_keys( $by_id ), 'The card
 security_assert( 'multiselect' === $by_id[ $modules ]['type'] && 'Enabled Abilities' === $by_id[ $modules ]['title'], 'The module list is a multiselect called Enabled Abilities' );
 security_assert( isset( $by_id[ $modules ]['options']['forms'], $by_id[ $modules ]['options']['members'], $by_id[ $modules ]['options']['settings'] ) && 'Coupons' === $by_id[ $modules ]['options']['coupons'], 'Every area, addon areas included, is an option under its own name' );
 security_assert( ! isset( $by_id[ $modules ]['options']['broken'] ) && ! isset( $by_id[ $modules ]['options']['nameless'] ), 'An area without a usable definition is not offered' );
-security_assert( array_keys( $by_id[ $modules ]['options'] ) === $by_id[ $modules ]['default'], 'A new site starts with every module chosen' );
+security_assert( array( 'forms', 'members', 'memberships', 'payments' ) === $by_id[ $modules ]['default'], 'The list starts with the areas of the first version chosen, so an update never opens the later ones' );
 security_assert( 'toggle' === $by_id[ $changes ]['type'] && 'no' === $by_id[ $changes ]['default'], 'Changes are a toggle, off by default' );
 security_assert( 'user_registration_enable_abilities' === $card['display_condition']['field'] && 'yes' === $card['display_condition']['value'], 'The card shows only while AI abilities are switched on' );
 

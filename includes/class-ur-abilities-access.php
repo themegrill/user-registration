@@ -12,6 +12,9 @@ class UR_Abilities_Access {
 	/** Option that stores the modules (ability area slugs) AI assistants can use. Not saved yet means every module. */
 	const MODULES_OPTION = 'user_registration_ability_modules';
 
+	/** The areas the first, read-only version of AI abilities covered. An unsaved list starts with these, so an update never widens access. */
+	const LAUNCH_AREAS = array( 'forms', 'members', 'memberships', 'payments' );
+
 	/** Option that stores whether AI assistants can also make changes in those modules. Off means they only read. */
 	const WRITE_OPTION = 'user_registration_ability_allow_changes';
 
@@ -21,7 +24,7 @@ class UR_Abilities_Access {
 	}
 
 	/**
-	 * Get the modules AI assistants can use. Every module until the admin saves the list.
+	 * Get the modules AI assistants can use. The areas of the first version until the admin saves the list.
 	 *
 	 * @since xx.xx.xx
 	 *
@@ -30,7 +33,19 @@ class UR_Abilities_Access {
 	public static function modules() {
 		$saved = get_option( self::MODULES_OPTION, null );
 
-		return null === $saved ? array_map( 'sanitize_key', array_keys( UR_Abilities::get_areas() ) ) : array_map( 'sanitize_key', array_filter( (array) $saved, 'is_string' ) );
+		return null === $saved ? self::default_modules() : array_map( 'sanitize_key', array_filter( (array) $saved, 'is_string' ) );
+	}
+
+	/**
+	 * The modules chosen before the admin saves the list: the areas AI abilities covered at launch. Areas added later, such as
+	 * settings, modules, content rules and coupons, wait until the admin chooses them.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @return string[] Area slugs.
+	 */
+	public static function default_modules() {
+		return array_values( array_intersect( array_map( 'sanitize_key', array_keys( UR_Abilities::get_areas() ) ), self::LAUNCH_AREAS ) );
 	}
 
 	/**
@@ -136,7 +151,7 @@ class UR_Abilities_Access {
 					'class'    => 'ur-enhanced-select',
 					'css'      => 'min-width: 350px;',
 					'desc_tip' => true,
-					'default'  => array_keys( $options ),
+					'default'  => self::default_modules(),
 					'options'  => $options,
 				),
 				array(
