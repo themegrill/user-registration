@@ -31,6 +31,11 @@ class Frontend {
 	private const FREE_MEMBERSHIP_TYPE = 'free';
 
 	/**
+	 * Seconds an upgrade guard counts as in flight, matching the retry window in SubscriptionService.
+	 */
+	private const UPGRADE_IN_PROGRESS_TTL = 15 * MINUTE_IN_SECONDS;
+
+	/**
 	 * Hook in tabs.
 	 */
 	public function __construct() {
@@ -365,6 +370,15 @@ class Frontend {
 			return;
 		}
 
+		$membership_process = urm_get_membership_process( $user_id );
+		$old_item_id        = absint( $prev_subscription_data['item_id'] ?? 0 );
+		$started_at         = (int) ( $membership_process['upgrade'][ $old_item_id ]['started_at'] ?? 0 );
+
+		// A checkout opened in another tab is still in flight; only a stale upgrade guard means it was abandoned.
+		if ( ( time() - $started_at ) < self::UPGRADE_IN_PROGRESS_TTL ) {
+			return;
+		}
+
 		$order_id          = absint( $next_subscription_data['order_id'] ?? 0 );
 		$orders_repository = new OrdersRepository();
 		$order             = $order_id ? $orders_repository->retrieve( $order_id ) : array();
@@ -385,8 +399,6 @@ class Frontend {
 			delete_user_meta( $user_id, 'urm_previous_order_data' );
 			delete_user_meta( $user_id, 'urm_pending_role' );
 
-			$membership_process = urm_get_membership_process( $user_id );
-			$old_item_id        = absint( $prev_subscription_data['item_id'] ?? 0 );
 			if ( ! empty( $membership_process ) && isset( $membership_process['upgrade'][ $old_item_id ] ) ) {
 				unset( $membership_process['upgrade'][ $old_item_id ] );
 				update_user_meta( $user_id, 'urm_membership_process', $membership_process );

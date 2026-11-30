@@ -134,6 +134,7 @@ namespace {
 
 	eval(
 		'class FrontendAbandonedRunner {
+			const UPGRADE_IN_PROGRESS_TTL = 900;
 			' . security_function( $frontend_file, 'clear_upgrade_data' ) . '
 		}'
 	);
@@ -222,5 +223,16 @@ namespace {
 	);
 	$frontend->clear_upgrade_data();
 	security_assert( array() === $GLOBALS['deleted_orders'], 'Completed delayed upgrade order is preserved' );
+	// 7. A checkout still inside the upgrade guard window (e.g. open in another tab) is never cleaned up.
+	$GLOBALS['orders'][55]    = $order;
+	$GLOBALS['deleted_orders'] = array();
+	$GLOBALS['user_meta'][42] = array(
+		'urm_previous_subscription_data' => json_encode( $old_sub ),
+		'urm_next_subscription_data'     => json_encode( array( 'payment_method' => 'stripe', 'order_id' => 55 ) ),
+		'urm_membership_process'         => array( 'upgrade' => array( 100 => array( 'from' => 100, 'to' => 200, 'started_at' => time() ) ) ),
+	);
+	$frontend->clear_upgrade_data();
+	security_assert( array() === $GLOBALS['deleted_orders'], 'A fresh in-flight Stripe upgrade order is not deleted by a page load' );
+
 	security_assert( ! empty( $GLOBALS['user_meta'][42]['urm_next_subscription_data'] ), 'Scheduled delayed upgrade metadata is preserved' );
 }

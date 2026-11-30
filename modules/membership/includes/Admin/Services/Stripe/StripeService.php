@@ -12,6 +12,7 @@ use WPEverest\URMembership\Admin\Services\EmailService;
 use WPEverest\URMembership\Admin\Services\OrderService;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging;
+use WPEverest\URMembership\Admin\Services\MembersService;
 use WPEverest\URMembership\Admin\Services\UpgradeMembershipService;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 
@@ -1219,6 +1220,7 @@ class StripeService {
 					$member_subscription['ID'],
 					$subscription_update
 				);
+				$member_subscription = array_merge( $member_subscription, $subscription_update );
 
 				if ( $is_upgrading ) {
 					PaymentGatewayLogging::log_general(
@@ -1404,6 +1406,8 @@ class StripeService {
 	/**
 	 * Build subscription column updates from deferred upgrade user meta.
 	 *
+	 * @since x.x.x
+	 *
 	 * @param int    $member_id              Member user ID.
 	 * @param array  $member_order           Order row for the upgrade.
 	 * @param array  $member_subscription    Current local subscription row.
@@ -1414,7 +1418,12 @@ class StripeService {
 		$next_subscription     = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
 		$previous_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
 
-		if ( ! is_array( $next_subscription ) || empty( $next_subscription ) || ! empty( $next_subscription['delayed_until'] ) ) {
+		if ( ! is_array( $next_subscription ) || empty( $next_subscription ) ) {
+			PaymentGatewayLogging::log_error( 'stripe', sprintf( '[Member ID #%d] Upgrade order #%d has no deferred upgrade data to apply.', $member_id, $member_order['ID'] ?? 0 ) );
+			return array();
+		}
+
+		if ( ! empty( $next_subscription['delayed_until'] ) ) {
 			return array();
 		}
 
@@ -1450,6 +1459,8 @@ class StripeService {
 	/**
 	 * Cancel the previous subscription after a non-delayed upgrade payment is confirmed and clear upgrade meta.
 	 *
+	 * @since x.x.x
+	 *
 	 * @param int $member_id Member user ID.
 	 * @return void
 	 */
@@ -1463,7 +1474,10 @@ class StripeService {
 
 		$previous_order       = json_decode( get_user_meta( $member_id, 'urm_previous_order_data', true ), true );
 		$subscription_service = new SubscriptionService();
-		$subscription_service->cancel_subscription( is_array( $previous_order ) ? $previous_order : array(), $previous_subscription, true );
+		$cancel_result       = $subscription_service->cancel_subscription( is_array( $previous_order ) ? $previous_order : array(), $previous_subscription, true );
+		if ( empty( $cancel_result['status'] ) ) {
+			PaymentGatewayLogging::log_error( 'stripe', sprintf( '[Member ID #%d] Upgrade paid but the previous subscription could not be cancelled; cancel it manually in Stripe.', $member_id ) );
+		}
 
 		delete_user_meta( $member_id, 'urm_next_subscription_data' );
 		delete_user_meta( $member_id, 'urm_previous_subscription_data' );
@@ -2178,7 +2192,7 @@ class StripeService {
 						break;
 				}
 
-				if ( $is_upgrading && 'incomplete' === $subscription_status ) {
+				if ( $is_upgrading && 'pending' === $subscription_status ) {
 					// Defer local subscription mutation until 3DS confirmation succeeds.
 					$order_repository->update_order_meta(
 						array(
@@ -2203,6 +2217,7 @@ class StripeService {
 						$member_order['subscription_id'],
 						$subscription_update
 					);
+					$member_subscription = array_merge( $member_subscription, $subscription_update );
 
 					if ( $is_upgrading && empty( $next_subscription['delayed_until'] ) ) {
 						$this->cancel_previous_upgrade_subscription( $member_id );
