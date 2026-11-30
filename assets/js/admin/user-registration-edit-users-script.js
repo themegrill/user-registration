@@ -18,7 +18,7 @@ jQuery(function ($) {
 			) {
 				this.hide_password_input();
 			}
-			$("input.ur-masked-input").each(function () {
+			$("#user-registration-edit-user-body input.ur-masked-input").each(function () {
 				// Trust only the mask string from data-inputmask; never import colorMask or on* options from the DOM.
 				var mask;
 				try {
@@ -35,8 +35,9 @@ jQuery(function ($) {
 						"User Registration: invalid data-inputmask attribute ignored.",
 						e
 					);
+					return;
 				}
-				if ("string" === typeof mask) {
+				if ("string" === typeof mask && mask.length) {
 					$(this).inputmask({
 						mask: mask,
 						importDataAttributes: false,

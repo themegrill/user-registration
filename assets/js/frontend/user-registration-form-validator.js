@@ -1,10 +1,9 @@
 /* global  user_registration_params */
 (function ($) {
 	var user_registration_form_selector;
+	var form_selector_string = ".ur-frontend-form form, form.cart, form.checkout";
 
-	user_registration_form_selector = $(
-		".ur-frontend-form form, form.cart, form.checkout"
-	);
+	user_registration_form_selector = $(form_selector_string);
 
 	var field_selector = "";
 
@@ -53,7 +52,7 @@
 		},
 		init_inputMask: function () {
 			if (typeof $.fn.inputmask !== "undefined") {
-				this.$user_registration.find("input.ur-masked-input").each(function () {
+				$(form_selector_string).find("input.ur-masked-input").each(function () {
 					// Trust only the mask string from data-inputmask; never import colorMask or on* options from the DOM.
 					var mask;
 					try {
@@ -69,8 +68,9 @@
 							"User Registration: invalid data-inputmask attribute ignored.",
 							e
 						);
+						return;
 					}
-					if ("string" === typeof mask) {
+					if ("string" === typeof mask && mask.length) {
 						$(this).inputmask({
 							mask: mask,
 							importDataAttributes: false,
