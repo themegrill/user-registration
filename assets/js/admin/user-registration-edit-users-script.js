@@ -18,9 +18,32 @@ jQuery(function ($) {
 			) {
 				this.hide_password_input();
 			}
-			//add mask to all input mask classes
-			$(".ur-masked-input").inputmask("mask") ||
-				$(".ur-masked-input").inputmask();
+			$("input.ur-masked-input").each(function () {
+				// Trust only the mask string from data-inputmask; never import colorMask or on* options from the DOM.
+				var mask;
+				try {
+					mask = JSON.parse(
+						"{" +
+							(this.getAttribute("data-inputmask") || "").replace(
+								/'/g,
+								'"'
+							) +
+							"}"
+					).mask;
+				} catch (e) {
+					console.warn(
+						"User Registration: invalid data-inputmask attribute ignored.",
+						e
+					);
+				}
+				if ("string" === typeof mask) {
+					$(this).inputmask({
+						mask: mask,
+						importDataAttributes: false,
+						colorMask: false,
+					});
+				}
+			});
 		},
 		switchCountry: function(){
 			$( document ).on( 'change', '.ur-field-address-country', function ( e ) {
