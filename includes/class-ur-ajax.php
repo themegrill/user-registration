@@ -1941,15 +1941,15 @@ class UR_AJAX {
 		$license_plan = trim( $license_plan );
 
 		$plus_and_above_plan  = 'plus plan';
-		$plus_and_above_tiers = array( 'plus', 'professional', 'personal', 'themegrill agency' );
+		$all_paid_tiers = array( 'plus', 'professional', 'personal', 'themegrill agency' );
 
 		if ( 'themegrill agency plan' === $license_plan || 'professional plan' === $license_plan ) {
 			$license_plan = $plus_and_above_plan;
 		}
 		if ( strtolower( $plan ) === $license_plan ) {
-			$plan_list = $plus_and_above_plan === $license_plan ? $plus_and_above_tiers : array( 'personal' );
+			$plan_list = $plus_and_above_plan === $license_plan ? $all_paid_tiers : array( 'personal' );
 		} elseif ( strtolower( $plan ) === 'personal plan' && $plus_and_above_plan === $license_plan ) {
-			$plan_list = $plus_and_above_tiers;
+			$plan_list = $all_paid_tiers;
 		} else {
 			$plan_list = array();
 		}
