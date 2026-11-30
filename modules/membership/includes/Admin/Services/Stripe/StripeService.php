@@ -1427,6 +1427,12 @@ class StripeService {
 			return array();
 		}
 
+		// The meta is per member, so a later attempt may have replaced it; never apply another order's plan.
+		if ( isset( $next_subscription['order_id'] ) && (int) $next_subscription['order_id'] !== (int) ( $member_order['ID'] ?? 0 ) ) {
+			PaymentGatewayLogging::log_error( 'stripe', sprintf( '[Member ID #%d] Deferred upgrade data belongs to another order than #%d; not applied.', $member_id, $member_order['ID'] ?? 0 ) );
+			return array();
+		}
+
 		$prepare_context = $next_subscription;
 		if ( empty( $prepare_context['subscription_data'] ) && is_array( $previous_subscription ) ) {
 			$prepare_context['subscription_data'] = $previous_subscription;
@@ -2194,6 +2200,12 @@ class StripeService {
 
 				if ( $is_upgrading && 'pending' === $subscription_status ) {
 					// Defer local subscription mutation until 3DS confirmation succeeds.
+					$order_repository->delete_order_meta(
+						array(
+							'order_id' => $member_order['ID'],
+							'meta_key' => 'urm_pending_stripe_subscription_id',
+						)
+					);
 					$order_repository->update_order_meta(
 						array(
 							'order_id'   => $member_order['ID'],
@@ -2295,6 +2307,12 @@ class StripeService {
 
 				if ( $is_upgrading ) {
 					// Keep the existing subscription active on the old plan until 3DS succeeds.
+					$order_repository->delete_order_meta(
+						array(
+							'order_id' => $member_order['ID'],
+							'meta_key' => 'urm_pending_stripe_subscription_id',
+						)
+					);
 					$order_repository->update_order_meta(
 						array(
 							'order_id'   => $member_order['ID'],
