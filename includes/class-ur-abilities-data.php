@@ -15,6 +15,16 @@ class UR_Abilities_Data {
 	/** Setting field types AI assistants may change. */
 	const SETTING_TYPES = array( 'text', 'textarea', 'email', 'number', 'select', 'radio-group', 'multiselect', 'toggle', 'checkbox', 'single_select_page', 'color', 'tinymce' );
 
+	/** Modules and addons AI assistants never turn on or off: the payment gateways. */
+	const PROTECTED_MODULES = array(
+		'payments',
+		'user-registration-payments',
+		'user-registration-stripe',
+		'user-registration-paypal',
+		'user-registration-authorize-net',
+		'user-registration-mollie',
+	);
+
 	/** Settings tabs that are never changed by AI: the license, payments (where money goes) and tools that act on the whole site at once. */
 	const LOCKED_SETTING_TABS = array( 'license', 'payment', 'import_export', 'tools' );
 
@@ -1317,6 +1327,9 @@ class UR_Abilities_Data {
 			$values['enabled'] ? __( 'turned on', 'user-registration' ) : __( 'turned off', 'user-registration' )
 		);
 
+		/* translators: %s: the role members get. */
+		$text .= ' ' . sprintf( __( 'Members who join or are given this plan get the %s role.', 'user-registration' ), $values['role'] );
+
 		// Only a plan that costs something is created in Stripe, and only when Stripe is connected.
 		if ( 'free' !== $values['type'] ) {
 			if ( self::gateways_from_site() ) {
@@ -1670,6 +1683,14 @@ class UR_Abilities_Data {
 		$values['description'] = (string) $values['description'];
 		$values['enabled']     = (bool) $values['enabled'];
 		$values['role']        = '' === (string) $values['role'] ? 'subscriber' : sanitize_key( (string) $values['role'] );
+
+		// Anyone who joins or is given the plan gets this role, so it can never be one with admin-level rights. A plan the
+		// admin already set up on the plan screen keeps its role as long as the request does not change it.
+		$role_changes = ! $current || ( array_key_exists( 'role', $input ) && sanitize_key( (string) $input['role'] ) !== (string) self::plan_detail( $current )['role'] );
+
+		if ( $role_changes && ur_registration_role_is_privileged( $values['role'] ) ) {
+			return self::invalid_plan( __( 'A plan cannot give a role with admin-level rights, or a role that does not exist. Choose a role such as subscriber.', 'user-registration' ) );
+		}
 
 		if ( '' === $values['name'] ) {
 			return self::invalid_plan( __( 'A plan needs a name.', 'user-registration' ) );
@@ -3406,8 +3427,11 @@ class UR_Abilities_Data {
 			return new WP_Error( 'ur_abilities_not_found', __( 'Module or addon not found. List them to see the slugs.', 'user-registration' ), array( 'status' => 404 ) );
 		}
 
-		// Payment gateways carry keys and money settings, so they stay with the admin.
-		if ( preg_match( '/stripe|paypal|authorize|payments/', $entry['slug'] ) ) {
+		// Payment gateways carry keys and money settings, so they stay with the admin. The list names each gateway, so one
+		// whose slug has none of the usual words, such as Mollie, is covered too, and an addon can add its own.
+		$protected = (array) apply_filters( 'user_registration_ability_protected_modules', self::PROTECTED_MODULES );
+
+		if ( in_array( $entry['slug'], $protected, true ) || preg_match( '/stripe|paypal|authorize|mollie|payments/', $entry['slug'] ) ) {
 			return new WP_Error( 'ur_abilities_module_protected', __( 'Payment gateways are turned on and off on the Modules and Addons screen, not by AI assistants.', 'user-registration' ), array( 'status' => 403 ) );
 		}
 

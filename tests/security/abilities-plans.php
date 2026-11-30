@@ -245,6 +245,11 @@ namespace {
 		return $GLOBALS['site_assistant'];
 	}
 
+	/** Roles with admin-level rights, and a role that does not exist, which the check refuses. */
+	function ur_registration_role_is_privileged( $role ) {
+		return in_array( $role, array( 'administrator', 'ghost' ), true );
+	}
+
 	/** The gateways set up in Settings, Payment, for a site that takes payment through them. */
 	function urm_get_all_active_payment_gateways( $type = 'paid' ) {
 		return $GLOBALS['site_gateways'];
@@ -483,6 +488,21 @@ namespace {
 	UR_Abilities_Data::update_membership_group( array( 'id' => 50, 'name' => 'Tiers' ) );
 	$read = UR_Abilities_Data::get_membership_group( array( 'id' => 50 ) );
 	security_assert( 'single' === $read['mode'] && '' === $read['upgrade_type'] && array() === $read['upgrade_order'], 'A group saved with no mode reads as single' );
+
+	// A plan cannot give a role with admin-level rights, whatever the request says. The plan screen is not touched.
+	fresh();
+	foreach ( array( 'administrator', 'ghost' ) as $bad_role ) {
+		$refused = UR_Abilities_Data::create_membership( array( 'name' => 'Boss', 'type' => 'free', 'role' => $bad_role ) );
+		security_assert( 'ur_abilities_invalid_plan' === code( $refused ) && array() === $saves, 'A new plan cannot give the role ' . $bad_role );
+	}
+	$updated = UR_Abilities_Data::update_membership( array( 'id' => 10, 'role' => 'administrator' ) );
+	security_assert( 'ur_abilities_invalid_plan' === code( $updated ) && array() === $saves, 'A plan cannot be changed to give an admin-level role' );
+	plan_post( 16, 'Staff', 'free', array( 'role' => 'administrator', 'amount' => 0 ) );
+	$kept_role = UR_Abilities_Data::preview_update_membership( array( 'id' => 16, 'description' => 'Set up on the plan screen' ) );
+	security_assert( ! is_wp_error( $kept_role ), 'A plan the admin already set to a privileged role can still be edited when the role is not touched' );
+	$same_role = UR_Abilities_Data::preview_update_membership( array( 'id' => 16, 'role' => 'administrator', 'description' => 'Same role' ) );
+	security_assert( ! is_wp_error( $same_role ), 'Sending the role it already has is not a change of role' );
+	security_assert( false !== strpos( UR_Abilities_Data::preview_create_membership( array( 'name' => 'Silver', 'type' => 'free', 'role' => 'editor' ) ), 'get the editor role' ), 'The create preview says which role members get' );
 
 	// Site Assistant: the checklist reads the same data the screen shows, step by step, and nothing secret.
 	$site_assistant = array(

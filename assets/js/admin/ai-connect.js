@@ -360,6 +360,9 @@
 					notice(i18n.removed);
 				}
 			})
+			.fail(function (xhr) {
+				notice(message(xhr.responseJSON));
+			})
 			.always(function () {
 				link.removeClass("ur-ai-busy").prop("disabled", false);
 			});
@@ -429,6 +432,9 @@
 					selectApp(current);
 					notice(i18n.removed);
 				}
+			})
+			.fail(function (xhr) {
+				notice(message(xhr.responseJSON));
 			})
 			.always(function () {
 				row.removeClass("is-removing");

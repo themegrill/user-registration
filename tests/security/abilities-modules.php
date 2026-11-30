@@ -156,6 +156,8 @@ function fresh_modules() {
 		UR_Modules::module( 'user-registration-advanced-fields', 'Advanced Fields', 'addon', 'inactive', array( 'personal', 'plus', 'professional', 'themegrill agency' ) ),
 		UR_Modules::module( 'user-registration-file-upload', 'File Upload', 'addon', 'not-installed', array( 'personal', 'plus', 'professional', 'themegrill agency' ) ),
 		UR_Modules::module( 'user-registration-paypal-addon', 'PayPal addon', 'addon', 'inactive', array( 'free' ) ),
+		UR_Modules::module( 'user-registration-mollie', 'Mollie', 'addon', 'inactive', array( 'personal', 'plus', 'professional', 'themegrill agency' ) ),
+		UR_Modules::module( 'user-registration-authorize-net', 'Authorize.Net', 'addon', 'inactive', array( 'personal', 'plus', 'professional', 'themegrill agency' ) ),
 	);
 }
 
@@ -167,7 +169,7 @@ function items_by_slug( $page ) {
 fresh_modules();
 $page  = UR_Abilities_Data::list_modules( array() );
 $items = items_by_slug( $page );
-security_assert( 8 === count( $page['items'] ) && false === $page['has_more'], 'Every module and addon is listed' );
+security_assert( 10 === count( $page['items'] ) && false === $page['has_more'], 'Every module and addon is listed' );
 security_assert( 'module' === $items['user-registration-calculations']['type'] && 'addon' === $items['user-registration-file-upload']['type'], 'A feature is a module, and addons stay addons' );
 security_assert( 'Calculations' === $items['user-registration-calculations']['name'], 'A name has its markup removed' );
 security_assert( 'plus' === $items['user-registration-calculations']['required_plan'] && 'personal' === $items['user-registration-coupon']['required_plan'] && 'free' === $items['user-registration-membership']['required_plan'], 'The lowest plan that includes it is named' );
@@ -188,7 +190,7 @@ $GLOBALS['site_plan'] = '';
 
 // Filters and paging.
 $addons = UR_Abilities_Data::list_modules( array( 'type' => 'addon' ) );
-security_assert( 3 === count( $addons['items'] ) && array( 'addon' ) === array_unique( array_column( $addons['items'], 'type' ) ), 'The list can be limited to addons' );
+security_assert( 5 === count( $addons['items'] ) && array( 'addon' ) === array_unique( array_column( $addons['items'], 'type' ) ), 'The list can be limited to addons' );
 $active = UR_Abilities_Data::list_modules( array( 'status' => 'active' ) );
 security_assert( array( 'user-registration-membership' ) === array_column( $active['items'], 'slug' ), 'The list can be limited to a status' );
 $first = UR_Abilities_Data::list_modules(
@@ -199,11 +201,11 @@ $first = UR_Abilities_Data::list_modules(
 );
 $last  = UR_Abilities_Data::list_modules(
 	array(
-		'page'     => 3,
+		'page'     => 4,
 		'per_page' => 3,
 	)
 );
-security_assert( 3 === count( $first['items'] ) && true === $first['has_more'] && 2 === count( $last['items'] ) && false === $last['has_more'], 'The list is paged and says when there is more' );
+security_assert( 3 === count( $first['items'] ) && true === $first['has_more'] && 1 === count( $last['items'] ) && false === $last['has_more'], 'The list is paged and says when there is more' );
 
 // Turning one on.
 fresh_modules();
@@ -227,7 +229,7 @@ security_assert( is_wp_error( $paid ) && 'ur_ability_plan_required' === $paid->c
 $unknown = UR_Abilities_Data::enable_module( array( 'slug' => 'nope' ) );
 security_assert( is_wp_error( $unknown ) && 'ur_abilities_not_found' === $unknown->code && 404 === $unknown->data['status'], 'An unknown slug is a 404' );
 
-foreach ( array( 'user-registration-stripe', 'user-registration-paypal-addon' ) as $payment ) {
+foreach ( array( 'user-registration-stripe', 'user-registration-paypal-addon', 'user-registration-mollie', 'user-registration-authorize-net' ) as $payment ) {
 	$protected = UR_Abilities_Data::enable_module( array( 'slug' => $payment ) );
 	$off       = UR_Abilities_Data::disable_module( array( 'slug' => $payment ) );
 	$preview   = UR_Abilities_Data::preview_disable_module( array( 'slug' => $payment ) );

@@ -271,7 +271,26 @@ $GLOBALS['flags']['plugin'] = true;
 $connect_php                = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-connect.php' );
 $connect_js                 = file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/admin/ai-connect.js' );
 security_assert( false !== strpos( $connect_php, 'wp_ajax_ur_ai_connect_adapter' ) && 1 === preg_match( '/function ajax_adapter\(\) \{\s+self::guard\(\);/', $connect_php ), 'The install request checks the nonce and the permission first' );
-security_assert( false !== strpos( $connect_php, "'direct' !== get_filesystem_method()" ) && false !== strpos( $connect_php, 'releases/latest/download/mcp-adapter.zip' ), 'It installs the latest release, and only where plugins can be written directly' );
+security_assert( false !== strpos( $connect_php, "'direct' !== get_filesystem_method()" ) && false !== strpos( $connect_php, 'releases/download/v0.7.2/mcp-adapter.zip' ) && false === strpos( $connect_php, 'releases/latest' ), 'It installs one pinned release, not the newest, and only where plugins can be written directly' );
+security_assert( 64 === strlen( UR_Abilities_Connect::ADAPTER_SHA256 ) && '0.7.2' === UR_Abilities_Connect::ADAPTER_VERSION && false !== strpos( $connect_php, "add_filter( 'upgrader_pre_download'" ) && false !== strpos( $connect_php, "remove_filter( 'upgrader_pre_download'" ), 'The download is checked against a SHA-256 for this install only' );
+
+// A download that is not the pinned file is deleted and refused, and another package is left alone.
+if ( ! function_exists( 'wp_delete_file' ) ) {
+	function wp_delete_file( $file ) {
+		@unlink( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+	}
+}
+if ( ! function_exists( 'download_url' ) ) {
+	function download_url( $url ) {
+		$file = tempnam( sys_get_temp_dir(), 'urai' );
+		file_put_contents( $file, 'not the adapter' );
+
+		return $file;
+	}
+}
+$bad_download = UR_Abilities_Connect::verify_adapter_download( false, UR_Abilities_Connect::ADAPTER_ZIP );
+security_assert( is_wp_error( $bad_download ), 'A download that does not match the SHA-256 is refused' );
+security_assert( 'untouched' === UR_Abilities_Connect::verify_adapter_download( 'untouched', 'https://example.com/other.zip' ), 'Another package is left to the upgrader' );
 security_assert( 1 === preg_match( '/ur-ai-fix.*?window\.confirm\(/s', $connect_js ), 'The button asks before it installs' );
 security_assert( false !== strpos( $connect_js, 'ur-ai-show-connect' ) && false !== strpos( file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/admin/ai-tabs.js' ), 'ur-ai-show-connect' ), 'The user check button asks the tabs to open Connect MCP' );
 // The Connect panel is a field with no id. The settings save loop skips such a field, so it cannot reuse the value of the one before it.

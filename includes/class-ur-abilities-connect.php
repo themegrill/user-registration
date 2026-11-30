@@ -21,8 +21,14 @@ class UR_Abilities_Connect {
 	/** Main file of the MCP Adapter plugin, inside the plugins folder. */
 	const ADAPTER_FILE = 'mcp-adapter/mcp-adapter.php';
 
-	/** Where the latest release of the MCP Adapter plugin, by the WordPress project, is downloaded from. */
-	const ADAPTER_ZIP = 'https://github.com/WordPress/mcp-adapter/releases/latest/download/mcp-adapter.zip';
+	/** The release of the MCP Adapter plugin, by the WordPress project, that is installed from here. */
+	const ADAPTER_VERSION = '0.7.2';
+
+	/** Where that release is downloaded from. A fixed version, not the newest one, so what is installed is known. */
+	const ADAPTER_ZIP = 'https://github.com/WordPress/mcp-adapter/releases/download/v0.7.2/mcp-adapter.zip';
+
+	/** The SHA-256 of that release's zip file, which GitHub also lists for it. The download is checked against it. */
+	const ADAPTER_SHA256 = 'baab734f26bd347a87947d141bb0728a8594ab7f17af03d2ae2e95e31d828b5b';
 
 	/** Hook the Connect card and its requests. */
 	public static function init() {
@@ -386,7 +392,14 @@ class UR_Abilities_Connect {
 
 			$skin     = new WP_Ajax_Upgrader_Skin();
 			$upgrader = new Plugin_Upgrader( $skin );
-			$result   = $upgrader->install( self::ADAPTER_ZIP );
+
+			add_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_adapter_download' ), 10, 2 );
+
+			try {
+				$result = $upgrader->install( self::ADAPTER_ZIP );
+			} finally {
+				remove_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_adapter_download' ), 10 );
+			}
 
 			if ( is_wp_error( $result ) ) {
 				return $result;
@@ -412,6 +425,37 @@ class UR_Abilities_Connect {
 		}
 
 		return is_plugin_active( self::ADAPTER_FILE ) ? true : self::activate_adapter();
+	}
+
+	/**
+	 * Download the pinned MCP Adapter zip and check its SHA-256 before WordPress unpacks it.
+	 *
+	 * Hooked to upgrader_pre_download for this one install and for no other package.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param bool|string|WP_Error $reply   What the upgrader would do, false to download it itself.
+	 * @param string               $package Address of the package.
+	 * @return string|WP_Error|bool The downloaded and checked file, an error, or the reply of another package untouched.
+	 */
+	public static function verify_adapter_download( $reply, $package ) {
+		if ( self::ADAPTER_ZIP !== $package ) {
+			return $reply;
+		}
+
+		$file = download_url( $package );
+
+		if ( is_wp_error( $file ) ) {
+			return $file;
+		}
+
+		if ( ! hash_equals( self::ADAPTER_SHA256, (string) hash_file( 'sha256', $file ) ) ) {
+			wp_delete_file( $file );
+
+			return new WP_Error( 'ur_ai_adapter_checksum', __( 'The MCP Adapter download did not match the expected file, so it was not installed. Install the plugin from the Plugins screen.', 'user-registration' ) );
+		}
+
+		return $file;
 	}
 
 	/**
@@ -751,7 +795,8 @@ class UR_Abilities_Connect {
 					'copied'          => __( 'Copied', 'user-registration' ),
 					'copy'            => __( 'Copy', 'user-registration' ),
 					'failed'          => __( 'Something went wrong. Try again.', 'user-registration' ),
-					'confirmInstall'  => __( 'Install the latest MCP Adapter plugin and activate it? It is made by the WordPress project and is downloaded from github.com/WordPress/mcp-adapter to your site.', 'user-registration' ),
+					/* translators: %s: version of the MCP Adapter plugin. */
+					'confirmInstall'  => sprintf( __( 'Install the MCP Adapter plugin, version %s, and activate it? It is made by the WordPress project and is downloaded from github.com/WordPress/mcp-adapter to your site.', 'user-registration' ), self::ADAPTER_VERSION ),
 					'confirmActivate' => __( 'Activate the MCP Adapter plugin?', 'user-registration' ),
 					/* translators: %s: name of the AI app. */
 					'title'           => __( 'Connect %s through MCP', 'user-registration' ),
