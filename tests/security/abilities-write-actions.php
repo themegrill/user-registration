@@ -344,3 +344,22 @@ $kept       = $content_for->invoke( null, array( 'id' => 44, 'action' => $new_ac
 security_assert( is_array( $kept ) && true === $kept['enabled'] && 'restrict' === $kept['access_control'] && 'wp_pages' === $kept['target_contents'][0]['type'] && 'Custom text' === $kept['actions'][0]['message'], 'A rule saved with extra slashes keeps its targets and its state when only the message changes' );
 $refused = $content_for->invoke( null, array( 'id' => 45, 'action' => $new_action ) );
 security_assert( is_wp_error( $refused ), 'A rule that cannot be read is refused instead of being rebuilt from an empty one' );
+
+// A rule that cannot be read is repaired only by giving the whole rule, and it comes back switched off.
+$repaired = $content_for->invoke(
+	null,
+	array(
+		'id'         => 45,
+		'access'     => 'restrict',
+		'conditions' => array(),
+		'targets'    => array( array( 'type' => 'wp_pages', 'values' => array( 2 ) ) ),
+		'action'     => $new_action,
+	)
+);
+security_assert( is_array( $repaired ) && false === $repaired['enabled'] && 'wp_pages' === $repaired['target_contents'][0]['type'] && 'Custom text' === $repaired['actions'][0]['message'], 'Giving the whole rule repairs one that cannot be read, and it comes back switched off' );
+
+// The rule is stored as JSON. The HTML filter for a user without unfiltered_html, the AI user, rewrites quotes in an HTML
+// message and breaks it, so the rules API runs without that filter and the message is cleaned by wp_kses_post() instead.
+$urcr_src = str_replace( "\r\n", "\n", file_get_contents( dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-abilities.php' ) );
+security_assert( false !== strpos( $urcr_src, "has_filter( 'content_save_pre', 'wp_filter_post_kses' )" ) && false !== strpos( $urcr_src, 'kses_remove_filters();' ) && false !== strpos( $urcr_src, 'kses_init_filters();' ), 'The rules API saves without the HTML filter, and puts it back afterwards' );
+security_assert( false !== strpos( $urcr_src, "wp_kses_post( \$action['message'] ?? '' )" ), 'The message is still cleaned with wp_kses_post()' );

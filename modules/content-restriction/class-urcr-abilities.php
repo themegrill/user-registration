@@ -594,8 +594,24 @@ class URCR_Abilities {
 			$request->set_param( $key, $value );
 		}
 
-		$response = call_user_func( array( 'URCR_Content_Access_Rules', $method ), $request );
-		$data     = $response instanceof WP_REST_Response ? $response->get_data() : array();
+		// A rule is saved as JSON in the post content. The HTML filter that runs for a user without the unfiltered_html right,
+		// such as the AI user, rewrites quotes inside HTML in the message and breaks that JSON. The message is already
+		// cleaned with wp_kses_post() when the rule is built, so the filter is left off for this one save.
+		$filtered = function_exists( 'kses_remove_filters' ) && false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+
+		if ( $filtered ) {
+			kses_remove_filters();
+		}
+
+		try {
+			$response = call_user_func( array( 'URCR_Content_Access_Rules', $method ), $request );
+		} finally {
+			if ( $filtered ) {
+				kses_init_filters();
+			}
+		}
+
+		$data = $response instanceof WP_REST_Response ? $response->get_data() : array();
 
 		if ( empty( $data['success'] ) ) {
 			$status = $response instanceof WP_REST_Response ? $response->get_status() : 500;
@@ -643,9 +659,18 @@ class URCR_Abilities {
 			'is_advanced_logic_enabled' => false,
 		);
 
-		// Never start from an empty rule: saving it would wipe the conditions and targets and switch the rule off.
+		// Never start from an empty rule by accident: saving it would wipe the conditions and targets and switch the rule off.
+		// A rule that cannot be read can only be repaired by giving the whole rule, so nothing is lost without being asked.
 		if ( null === $content ) {
-			return self::invalid( __( 'The saved content of this rule could not be read, so nothing was changed. Edit it on the Content Access Rules screen.', 'user-registration' ) );
+			if ( ! isset( $input['access'], $input['conditions'], $input['targets'], $input['action'] ) ) {
+				return self::invalid( __( 'The saved content of this rule could not be read, so nothing was changed. To repair it, give the whole rule again: access, conditions, targets and action. It comes back switched off, so switch it on after checking it. Or edit it on the Content Access Rules screen.', 'user-registration' ) );
+			}
+
+			// The old state is lost with the content, so the rule comes back switched off until it is switched on again.
+			$content = array(
+				'enabled'                   => false,
+				'is_advanced_logic_enabled' => false,
+			);
 		}
 
 		if ( ! empty( $input['id'] ) && ! $content ) {
