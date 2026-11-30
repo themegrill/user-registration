@@ -3844,7 +3844,13 @@ class StripeService {
 		if ( ! empty( $last_order ) && 'completed' !== ( $last_order['status'] ?? '' ) ) {
 			$this->members_orders_repository->delete_member_order( $member_id, false );
 		}
-		$refund_response = $this->refund( $last_order, $subscription ); // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		$refund_subscription = $subscription;
+		if ( 'subscription' === ( $last_order['order_type'] ?? '' ) ) {
+			// The local row still names the old Stripe subscription, which must never be refunded or cancelled here.
+			$pending_meta                           = ! empty( $last_order['ID'] ) ? $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $last_order['ID'], 'urm_pending_stripe_subscription_id' ) : array();
+			$refund_subscription['subscription_id'] = $pending_meta['meta_value'] ?? '';
+		}
+		$refund_response = $this->refund( $last_order, $refund_subscription ); // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 
 		delete_user_meta( $member_id, 'urm_previous_subscription_data' );
 		delete_user_meta( $member_id, 'urm_next_subscription_data' );

@@ -1,0 +1,226 @@
+<?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Multiple WordPress test doubles share this fixture.
+/**
+ * Regression: an abandoned Stripe plan change before payment must leave the member Active on the old plan,
+ * must not cancel the old Stripe subscription prematurely, and must clean up stale upgrade state when
+ * the member returns to the site.
+ *
+ * Runs the real `StripeService::stripe_charge_succeeded()`, `StripeService::revert_subscription()`, and
+ * `Frontend::clear_upgrade_data()` along with structural checks on `PaymentService::build_response()` and
+ * `SubscriptionService::upgrade_membership_under_lock()`.
+ *
+ * @package UserRegistration/Tests
+ */
+
+// Test doubles and fixture inputs intentionally bypass production-only conventions.
+// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Files.FileName.InvalidClassFileName, Generic.Files.OneObjectStructurePerFile.MultipleFound, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound
+
+namespace Stripe {
+	class Subscription {
+		public static function retrieve( $id ) {
+			return $GLOBALS['stripe_subscriptions'][ $id ] ?? (object) array( 'status' => 'incomplete' );
+		}
+	}
+	class PaymentIntent {
+		public static function retrieve( $id ) {
+			return $GLOBALS['stripe_intents'][ $id ] ?? (object) array( 'status' => 'requires_payment_method' );
+		}
+	}
+}
+
+namespace Stripe\Exception {
+	class ApiErrorException extends \Exception {}
+}
+
+namespace {
+	require __DIR__ . '/bootstrap.php';
+
+	class PaymentGatewayLogging {
+		public static function log_error( $gateway, $message, $context = array() ) {}
+	}
+
+	class MembersService {
+		public function maybe_grant_pending_role( $user_id ) {}
+	}
+
+	class OrdersRepository {
+		public function retrieve( $id ) {
+			return $GLOBALS['orders'][ $id ] ?? array();
+		}
+		public function get_order_meta_by_order_id_and_meta_key( $order_id, $meta_key ) {
+			return $GLOBALS['order_meta'][ $order_id ][ $meta_key ] ?? array();
+		}
+		public function settle_coupon_claim( $order_id, $status ) {
+			$GLOBALS['settled_claims'][] = array( $order_id, $status );
+		}
+		public function delete( $id ) {
+			$GLOBALS['deleted_orders'][] = $id;
+			unset( $GLOBALS['orders'][ $id ] );
+		}
+	}
+
+	class MembersOrderRepository {
+		public function get_member_orders( $member_id ) {
+			return $GLOBALS['latest_order'];
+		}
+		public function delete_member_order( $member_id, $all = true ) {
+			$GLOBALS['deleted_member_orders'][] = array( $member_id, $all );
+		}
+		public function update( $id, $data ) {}
+	}
+
+	class MembersSubscriptionRepository {
+		public function get_member_subscription( $user_id ) {
+			return $GLOBALS['local_subscription'];
+		}
+		public function retrieve( $id ) {
+			return $GLOBALS['local_subscription'];
+		}
+		public function update( $id, $data ) {
+			$GLOBALS['subscription_updates'][] = array( $id, $data );
+		}
+	}
+
+	function wp_doing_ajax() {
+		return ! empty( $GLOBALS['doing_ajax'] );
+	}
+	function wp_doing_cron() {
+		return false;
+	}
+	function get_current_user_id() {
+		return 42;
+	}
+	function get_user_meta( $user_id, $key, $single = false ) {
+		return $GLOBALS['user_meta'][ $user_id ][ $key ] ?? '';
+	}
+	function update_user_meta( $user_id, $key, $val ) {
+		$GLOBALS['user_meta'][ $user_id ][ $key ] = $val;
+		return true;
+	}
+	function delete_user_meta( $user_id, $key ) {
+		unset( $GLOBALS['user_meta'][ $user_id ][ $key ] );
+		$GLOBALS['deleted_user_meta'][] = $key;
+		return true;
+	}
+	function urm_get_membership_process( $user_id ) {
+		return $GLOBALS['user_meta'][ $user_id ]['urm_membership_process'] ?? array();
+	}
+
+	$stripe_file   = 'modules/membership/includes/Admin/Services/Stripe/StripeService.php';
+	$frontend_file = 'modules/membership/includes/Frontend/Frontend.php';
+
+	eval(
+		'class StripeAbandonedRunner {
+			public $members_orders_repository;
+			public $members_subscription_repository;
+			public $orders_repository;
+			public function __construct() {
+				$this->members_orders_repository       = new MembersOrderRepository();
+				$this->members_subscription_repository = new MembersSubscriptionRepository();
+				$this->orders_repository               = new OrdersRepository();
+			}
+			public function refund( $order, $subscription ) { $GLOBALS["refund_calls"][] = $subscription["subscription_id"] ?? null; return array( "status" => false ); }
+			public function check_charge( $order, $subscription, $prev ) {
+				return $this->stripe_charge_succeeded( $order, $subscription, $prev );
+			}
+			' . security_function( $stripe_file, 'stripe_charge_succeeded' ) . '
+			' . security_function( $stripe_file, 'revert_subscription' ) . '
+			' . security_function( $stripe_file, 'apply_deferred_stripe_upgrade' ) . '
+			' . security_function( $stripe_file, 'cancel_previous_upgrade_subscription' ) . '
+		}'
+	);
+
+	// Register StripeService alias so Frontend::clear_upgrade_data() instantiates our harness.
+	class_alias( 'StripeAbandonedRunner', 'StripeService' );
+
+	eval(
+		'class FrontendAbandonedRunner {
+			' . security_function( $frontend_file, 'clear_upgrade_data' ) . '
+		}'
+	);
+
+	// 1. Structural: PaymentService::build_response() defers Stripe upgrades to urm_next_subscription_data.
+	$build_response = security_function( 'modules/membership/includes/Admin/Services/PaymentService.php', 'build_response' );
+	security_assert( false !== strpos( $build_response, "'stripe' === \$this->payment_method" ), 'PaymentService::build_response defers local subscription updates for Stripe' );
+
+	// 2. Structural: SubscriptionService::upgrade_membership_under_lock() does not cancel Stripe subscriptions before payment.
+	$upgrade_lock = security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'upgrade_membership_under_lock' );
+	security_assert( false !== strpos( $upgrade_lock, "'stripe' !== \$payment_method" ), 'SubscriptionService defers cancelling the old Stripe subscription until payment succeeds' );
+
+	// 3. stripe_charge_succeeded() must not mistake the still-active old subscription (sub_old) for a paid upgrade.
+	$GLOBALS['stripe_subscriptions'] = array(
+		'sub_old' => (object) array( 'status' => 'active' ),
+		'sub_new' => (object) array( 'status' => 'incomplete' ),
+	);
+	$GLOBALS['order_meta'] = array();
+	$runner = new StripeAbandonedRunner();
+
+	$old_sub = array( 'ID' => 10, 'item_id' => 100, 'subscription_id' => 'sub_old', 'status' => 'active' );
+	$order   = array( 'ID' => 55, 'order_type' => 'subscription', 'payment_method' => 'stripe', 'status' => 'pending', 'transaction_id' => 'urm_123' );
+	security_assert( false === $runner->check_charge( $order, $old_sub, $old_sub ), 'Active sub_old is not mistaken for a succeeded upgrade charge' );
+
+	$GLOBALS['order_meta'][55]['urm_pending_stripe_subscription_id'] = array( 'meta_value' => 'sub_new' );
+	security_assert( false === $runner->check_charge( $order, $old_sub, $old_sub ), 'Incomplete sub_new is not treated as succeeded' );
+
+	$GLOBALS['stripe_subscriptions']['sub_new'] = (object) array( 'status' => 'active' );
+	security_assert( true === $runner->check_charge( $order, $old_sub, $old_sub ), 'Active sub_new is recognized as succeeded' );
+
+	// 4. revert_subscription() when unpaid deletes pending order and clears all upgrade markers.
+	$GLOBALS['stripe_subscriptions']['sub_new'] = (object) array( 'status' => 'incomplete' );
+	$GLOBALS['local_subscription']    = $old_sub;
+	$GLOBALS['latest_order']          = $order;
+	$GLOBALS['deleted_member_orders'] = array();
+	$GLOBALS['deleted_user_meta']     = array();
+	$GLOBALS['subscription_updates']  = array();
+	$GLOBALS['user_meta'][42]         = array(
+		'urm_previous_subscription_data' => json_encode( $old_sub ),
+		'urm_next_subscription_data'     => json_encode( array( 'payment_method' => 'stripe', 'order_id' => 55 ) ),
+		'urm_previous_order_data'        => json_encode( array( 'ID' => 12 ) ),
+		'urm_pending_role'               => array( 'role' => 'new_role' ),
+		'urm_membership_process'         => array( 'upgrade' => array( 100 => array( 'from' => 100, 'to' => 200 ) ) ),
+	);
+
+	$GLOBALS['refund_calls'] = array();
+	$runner->revert_subscription( 42 );
+	security_assert( ! in_array( 'sub_old', $GLOBALS['refund_calls'], true ), 'Reverting an unpaid upgrade never refunds or cancels the old Stripe subscription' );
+	security_assert( 1 === count( $GLOBALS['deleted_member_orders'] ), 'Unpaid upgrade pending order is deleted on revert' );
+	security_assert( in_array( 'urm_next_subscription_data', $GLOBALS['deleted_user_meta'], true ), 'urm_next_subscription_data is cleared on revert' );
+	security_assert( in_array( 'urm_pending_role', $GLOBALS['deleted_user_meta'], true ), 'urm_pending_role is cleared on revert' );
+	security_assert( empty( $GLOBALS['user_meta'][42]['urm_membership_process']['upgrade'][100] ), 'Upgrade process lock is released on revert' );
+
+	// 5. Frontend::clear_upgrade_data() ignores AJAX requests and cleans abandoned pre-payment Stripe upgrades on normal page loads.
+	$GLOBALS['orders'][55]        = $order;
+	$GLOBALS['order_meta']        = array();
+	$GLOBALS['deleted_orders']    = array();
+	$GLOBALS['settled_claims']    = array();
+	$GLOBALS['deleted_user_meta'] = array();
+	$GLOBALS['user_meta'][42]     = array(
+		'urm_previous_subscription_data' => json_encode( $old_sub ),
+		'urm_next_subscription_data'     => json_encode( array( 'payment_method' => 'stripe', 'order_id' => 55 ) ),
+		'urm_previous_order_data'        => json_encode( array( 'ID' => 12 ) ),
+		'urm_pending_role'               => array( 'role' => 'new_role' ),
+		'urm_membership_process'         => array( 'upgrade' => array( 100 => array( 'from' => 100, 'to' => 200 ) ) ),
+	);
+
+	$frontend          = new FrontendAbandonedRunner();
+	$GLOBALS['doing_ajax'] = true;
+	$frontend->clear_upgrade_data();
+	security_assert( array() === $GLOBALS['deleted_orders'], 'clear_upgrade_data() does not run during AJAX requests' );
+
+	$GLOBALS['doing_ajax'] = false;
+	$frontend->clear_upgrade_data();
+	security_assert( array( 55 ) === $GLOBALS['deleted_orders'], 'Abandoned pre-payment Stripe pending order is deleted on frontend return' );
+	security_assert( array( array( 55, 'failed' ) ) === $GLOBALS['settled_claims'], 'Coupon claim on abandoned upgrade order is released' );
+	security_assert( empty( $GLOBALS['user_meta'][42]['urm_membership_process']['upgrade'][100] ), 'Upgrade process lock is released on frontend return' );
+
+	// 6. Frontend::clear_upgrade_data() preserves completed delayed upgrades.
+	$GLOBALS['orders'][66]        = array( 'ID' => 66, 'status' => 'completed', 'payment_method' => 'stripe' );
+	$GLOBALS['deleted_orders']    = array();
+	$GLOBALS['user_meta'][42]     = array(
+		'urm_previous_subscription_data' => json_encode( $old_sub ),
+		'urm_next_subscription_data'     => json_encode( array( 'payment_method' => 'stripe', 'order_id' => 66, 'delayed_until' => '2026-12-30 00:00:00' ) ),
+		'urm_membership_process'         => array( 'upgrade' => array( 100 => array( 'from' => 100, 'to' => 200 ) ) ),
+	);
+	$frontend->clear_upgrade_data();
+	security_assert( array() === $GLOBALS['deleted_orders'], 'Completed delayed upgrade order is preserved' );
+	security_assert( ! empty( $GLOBALS['user_meta'][42]['urm_next_subscription_data'] ), 'Scheduled delayed upgrade metadata is preserved' );
+}
