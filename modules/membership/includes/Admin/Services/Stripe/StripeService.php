@@ -1463,6 +1463,24 @@ class StripeService {
 	}
 
 	/**
+	 * Confirm with Stripe that a subscription is active or trialing before access is provisioned for it.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $stripe_subscription_id Stripe subscription ID.
+	 * @return bool
+	 */
+	private function is_stripe_subscription_live( string $stripe_subscription_id ): bool {
+		try {
+			$stripe_subscription = \Stripe\Subscription::retrieve( $stripe_subscription_id );
+			return in_array( $stripe_subscription->status, array( 'active', 'trialing' ), true );
+		} catch ( \Stripe\Exception\ApiErrorException $e ) {
+			PaymentGatewayLogging::log_error( 'stripe', 'Failed to verify Stripe subscription status: ' . $e->getMessage() );
+			return false;
+		}
+	}
+
+	/**
 	 * Cancel the previous subscription after a non-delayed upgrade payment is confirmed and clear upgrade meta.
 	 *
 	 * @since x.x.x
@@ -1482,7 +1500,9 @@ class StripeService {
 		$subscription_service = new SubscriptionService();
 		$cancel_result       = $subscription_service->cancel_subscription( is_array( $previous_order ) ? $previous_order : array(), $previous_subscription, true );
 		if ( empty( $cancel_result['status'] ) ) {
-			PaymentGatewayLogging::log_error( 'stripe', sprintf( '[Member ID #%d] Upgrade paid but the previous subscription could not be cancelled; cancel it manually in Stripe.', $member_id ) );
+			// Keep the upgrade meta so the cancellation can be retried or reconciled instead of losing track of the old subscription.
+			PaymentGatewayLogging::log_error( 'stripe', sprintf( '[Member ID #%d] Upgrade paid but the previous subscription could not be cancelled; cancel it in Stripe or retry.', $member_id ) );
+			return;
 		}
 
 		delete_user_meta( $member_id, 'urm_next_subscription_data' );
@@ -2802,6 +2822,9 @@ class StripeService {
 				$pending_order = $this->orders_repository->retrieve( $pending_order_id );
 				$pending_sub   = ! empty( $pending_order['subscription_id'] ) ? $this->members_subscription_repository->retrieve( $pending_order['subscription_id'] ) : array();
 				if ( ! empty( $pending_order ) && ! empty( $pending_sub ) ) {
+					if ( ! $this->is_stripe_subscription_live( $subscription_id ) ) {
+						return;
+					}
 					$member_id      = absint( $pending_order['user_id'] );
 					$payment_intent = $this->get_invoice_payment_intent_id( $event['data']['object'] );
 					$upgrade_fields = $this->apply_deferred_stripe_upgrade( $member_id, $pending_order, $pending_sub, $subscription_id );
