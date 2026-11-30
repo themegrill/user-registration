@@ -54,3 +54,23 @@ if ( ! function_exists( 'wp_generate_uuid4' ) ) {
 
 require_once dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-error.php';
 require_once dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-guard.php';
+
+// The ability callbacks live in one class per area. The facade UR_Abilities_Data hands each call to its area.
+foreach ( array( 'common', 'forms', 'members', 'plans', 'subscriptions', 'modules', 'site-settings' ) as $abilities_area ) {
+	require_once dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-' . $abilities_area . '.php';
+}
+
+/**
+ * The source of every ability area, for the tests that read it as text.
+ *
+ * @return string
+ */
+function abilities_data_source() {
+	$source = '';
+
+	foreach ( array( 'data', 'common', 'forms', 'members', 'plans', 'subscriptions', 'modules', 'site-settings' ) as $area ) {
+		$source .= file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-' . $area . '.php' );
+	}
+
+	return $source;
+}

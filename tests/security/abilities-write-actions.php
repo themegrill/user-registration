@@ -270,7 +270,7 @@ security_assert( true === URCR_Abilities::needs_confirmation( array( 'id' => 43,
 security_assert( true === URCR_Abilities::needs_confirmation( array( 'id' => 43, 'targets' => $one_page ) ), 'Changing a rule that is on needs a confirmation' );
 
 // Settings and deletes live in a class that is stubbed here, so these read its source.
-$data_php = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-data.php' );
+$data_php = abilities_data_source();
 security_assert( preg_match( "/LOCKED_SETTING_TABS = array\([^)]*'payment'/", $data_php ), 'The Payment tab is never changed by AI' );
 security_assert( false !== strpos( $data_php, 'return ! in_array( $id, $safe, true ) || in_array( $id, $risky, true );' ) && false === strpos( $data_php, "strpos( \$id, 'role' )" ), 'Every setting shows a preview unless it is on the harmless list, not by name' );
 security_assert( preg_match( "/SAFE_SETTINGS = array\(\);/", $data_php ), 'The harmless list starts empty' );

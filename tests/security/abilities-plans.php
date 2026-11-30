@@ -350,7 +350,7 @@ namespace {
 	$service_error = '';
 
 	// The privileged-role rule lives in the shared code, so nothing here can bypass it.
-	$source = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-data.php' );
+	$source = abilities_data_source();
 	security_assert( false === strpos( $source, 'wp_insert_post' ) && false === strpos( $source, 'add_post_meta' ) && false === strpos( $source, 'update_post_meta( $plan' ), 'The abilities never write a plan themselves: they hand it to the shared save code' );
 
 	// Previews.

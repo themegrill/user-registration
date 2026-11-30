@@ -119,7 +119,7 @@ security_assert( is_wp_error( UR_Abilities_Guard::assert_not_protected_user( $se
 security_assert( 403 === UR_Abilities_Guard::assert_not_protected_user( $admin, 'delete' )->status(), 'A protected member answers 403' );
 
 // Every ability goes through the guard: taking it out of a place fails here.
-$data = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-data.php' );
+$data = abilities_data_source();
 security_assert( false !== strpos( $data, 'UR_Abilities_Guard::assert_role_allowed( $values[' . chr( 39 ) . 'role' . chr( 39 ) . '] )' ), 'A plan role goes through the guard' );
 security_assert( false !== strpos( $data, 'UR_Abilities_Guard::assert_module_changeable( $entry[' . chr( 39 ) . 'slug' . chr( 39 ) . '] )' ), 'Turning a module on or off goes through the guard' );
 security_assert( false !== strpos( $data, "assert_not_protected_user( \$users[0], 'status' )" ) && false !== strpos( $data, "assert_not_protected_user( \$users[0], 'delete' )" ), 'Approving, denying and deleting a member go through the guard' );

@@ -19,7 +19,7 @@ require __DIR__ . '/abilities-bootstrap.php';
 
 $functions = '';
 foreach ( array( 'membership_unavailable', 'not_found', 'date_range_error' ) as $name ) {
-	$functions .= 'public static ' . security_function( 'includes/class-ur-abilities-data.php', $name ) . "\n";
+	$functions .= 'public static ' . security_function( 'includes/class-ur-abilities-common.php', $name ) . "\n";
 }
 eval( 'class AbilitiesErrorRunner { ' . $functions . ' }' );
 
@@ -71,4 +71,4 @@ foreach ( array_merge( glob( dirname( __DIR__, 2 ) . '/includes/class-ur-abiliti
 security_assert( $errors >= 2, 'The status check saw the errors that carry extra data' );
 
 // The ability files make their errors with the factory.
-security_assert( substr_count( file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-data.php' ), 'UR_Abilities_Error::' ) >= 60, 'The data class makes its errors with the factory' );
+security_assert( substr_count( abilities_data_source(), 'UR_Abilities_Error::' ) >= 60, 'The data class makes its errors with the factory' );
