@@ -394,15 +394,31 @@ class Frontend {
 
 			$orders_repository->settle_coupon_claim( $order_id, 'failed' );
 			$orders_repository->delete( $order_id );
-			delete_user_meta( $user_id, 'urm_next_subscription_data' );
-			delete_user_meta( $user_id, 'urm_previous_subscription_data' );
-			delete_user_meta( $user_id, 'urm_previous_order_data' );
-			delete_user_meta( $user_id, 'urm_pending_role' );
+			$this->release_stripe_upgrade_state( $user_id, $old_item_id );
+		} elseif ( empty( $order ) || 'failed' === ( $order['status'] ?? '' ) ) {
+			$this->release_stripe_upgrade_state( $user_id, $old_item_id );
+		}
+	}
 
-			if ( ! empty( $membership_process ) && isset( $membership_process['upgrade'][ $old_item_id ] ) ) {
-				unset( $membership_process['upgrade'][ $old_item_id ] );
-				update_user_meta( $user_id, 'urm_membership_process', $membership_process );
-			}
+	/**
+	 * Drop the stored upgrade snapshots and release the upgrade guard for a member.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $user_id     Member user ID.
+	 * @param int $old_item_id Membership ID the member is upgrading from.
+	 * @return void
+	 */
+	private function release_stripe_upgrade_state( $user_id, $old_item_id ) {
+		delete_user_meta( $user_id, 'urm_next_subscription_data' );
+		delete_user_meta( $user_id, 'urm_previous_subscription_data' );
+		delete_user_meta( $user_id, 'urm_previous_order_data' );
+		delete_user_meta( $user_id, 'urm_pending_role' );
+
+		$membership_process = urm_get_membership_process( $user_id );
+		if ( ! empty( $membership_process ) && isset( $membership_process['upgrade'][ $old_item_id ] ) ) {
+			unset( $membership_process['upgrade'][ $old_item_id ] );
+			update_user_meta( $user_id, 'urm_membership_process', $membership_process );
 		}
 	}
 

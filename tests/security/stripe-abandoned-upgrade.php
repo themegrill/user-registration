@@ -60,6 +60,9 @@ namespace {
 		public function get_order_meta_by_order_id_and_meta_key( $order_id, $meta_key ) {
 			return $GLOBALS['order_meta'][ $order_id ][ $meta_key ] ?? array();
 		}
+		public function delete_order_meta( $conditions ) {
+			$GLOBALS['deleted_order_meta'][] = $conditions;
+		}
 		public function settle_coupon_claim( $order_id, $status ) {
 			$GLOBALS['settled_claims'][] = array( $order_id, $status );
 		}
@@ -149,6 +152,7 @@ namespace {
 		'class FrontendAbandonedRunner {
 			const UPGRADE_IN_PROGRESS_TTL = 900;
 			' . security_function( $frontend_file, 'clear_upgrade_data' ) . '
+			' . security_function( $frontend_file, 'release_stripe_upgrade_state' ) . '
 		}'
 	);
 
@@ -181,8 +185,10 @@ namespace {
 	// 4. revert_subscription() when unpaid deletes pending order and clears all upgrade markers.
 	$GLOBALS['stripe_subscriptions']['sub_new'] = (object) array( 'status' => 'incomplete' );
 	$GLOBALS['local_subscription']    = $old_sub;
-	$GLOBALS['latest_order']          = $order;
-	$GLOBALS['deleted_member_orders'] = array();
+	$GLOBALS['latest_order']          = array( 'ID' => 99, 'order_type' => 'subscription', 'payment_method' => 'stripe', 'status' => 'completed', 'transaction_id' => 'pi_renewal' );
+	$GLOBALS['orders'][55]            = $order;
+	$GLOBALS['deleted_orders']        = array();
+	$GLOBALS['deleted_order_meta']    = array();
 	$GLOBALS['deleted_user_meta']     = array();
 	$GLOBALS['subscription_updates']  = array();
 	$GLOBALS['user_meta'][42]         = array(
@@ -196,7 +202,9 @@ namespace {
 	$GLOBALS['refund_calls'] = array();
 	$runner->revert_subscription( 42 );
 	security_assert( ! in_array( 'sub_old', $GLOBALS['refund_calls'], true ), 'Reverting an unpaid upgrade never refunds or cancels the old Stripe subscription' );
-	security_assert( 1 === count( $GLOBALS['deleted_member_orders'] ), 'Unpaid upgrade pending order is deleted on revert' );
+	security_assert( array( 55 ) === $GLOBALS['deleted_orders'], 'Revert deletes the upgrade\'s own pending order, not the newest order' );
+	security_assert( array() === $GLOBALS['subscription_updates'], 'Revert does not overwrite a subscription row the upgrade never changed' );
+	security_assert( 1 === count( $GLOBALS['deleted_order_meta'] ), 'Revert drops the pending Stripe subscription marker' );
 	security_assert( in_array( 'urm_next_subscription_data', $GLOBALS['deleted_user_meta'], true ), 'urm_next_subscription_data is cleared on revert' );
 	security_assert( in_array( 'urm_pending_role', $GLOBALS['deleted_user_meta'], true ), 'urm_pending_role is cleared on revert' );
 	security_assert( empty( $GLOBALS['user_meta'][42]['urm_membership_process']['upgrade'][100] ), 'Upgrade process lock is released on revert' );
@@ -236,6 +244,7 @@ namespace {
 	);
 	$frontend->clear_upgrade_data();
 	security_assert( array() === $GLOBALS['deleted_orders'], 'Completed delayed upgrade order is preserved' );
+	security_assert( ! empty( $GLOBALS['user_meta'][42]['urm_next_subscription_data'] ), 'Scheduled delayed upgrade metadata is preserved' );
 	// 7. A checkout still inside the upgrade guard window (e.g. open in another tab) is never cleaned up.
 	$GLOBALS['orders'][55]    = $order;
 	$GLOBALS['deleted_orders'] = array();
@@ -280,5 +289,22 @@ namespace {
 	$runner->retry_pending_upgrade_cancellations();
 	security_assert( array() === $GLOBALS['cancel_calls'], 'Reconcile never cancels a subscription the local row still points to' );
 
-	security_assert( ! empty( $GLOBALS['user_meta'][42]['urm_next_subscription_data'] ), 'Scheduled delayed upgrade metadata is preserved' );
+	// 9. A stale snapshot whose order is already gone is cleaned up on a page load.
+	$GLOBALS['orders']        = array();
+	$GLOBALS['user_meta'][42] = array(
+		'urm_previous_subscription_data' => json_encode( $old_sub ),
+		'urm_next_subscription_data'     => json_encode( array( 'payment_method' => 'stripe', 'order_id' => 55 ) ),
+		'urm_membership_process'         => array( 'upgrade' => array( 100 => array( 'from' => 100, 'to' => 200 ) ) ),
+	);
+	$frontend->clear_upgrade_data();
+	security_assert( empty( $GLOBALS['user_meta'][42]['urm_next_subscription_data'] ), 'Upgrade meta is cleared when its order no longer exists' );
+
+	// 10. The old subscription is never cancelled while the local row still uses it, whichever path asks.
+	$GLOBALS['user_meta'][42]       = $paid_upgrade_meta;
+	$GLOBALS['local_subscription']  = $old_sub;
+	$GLOBALS['cancel_calls']        = array();
+	$GLOBALS['cancel_ok']           = true;
+	$runner->cancel_previous_upgrade_subscription( 42 );
+	security_assert( array() === $GLOBALS['cancel_calls'], 'Cancel helper refuses to cancel the subscription the local row still uses' );
+	security_assert( ! empty( $GLOBALS['user_meta'][42]['urm_previous_subscription_data'] ), 'Upgrade meta is kept when the cancel is refused' );
 }
