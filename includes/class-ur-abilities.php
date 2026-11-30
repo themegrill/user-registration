@@ -502,20 +502,30 @@ class UR_Abilities {
 				'trial_period'     => $nullable_string,
 				'role'             => $string,
 				'payment_gateways' => array(
-					'type'  => 'array',
-					'items' => $string,
+					'type'        => 'array',
+					'items'       => $string,
+					'description' => 'The gateways members can pay with for this plan. A new site uses the gateways set up in Settings, Payment, for every plan. A site that existed before keeps a gateway switch on each plan.',
+				),
+				'gateways_from'    => array(
+					'type'        => 'string',
+					'description' => 'site: payment_gateways are the gateways set up in Settings, Payment. plan: they are switched on for this plan. Empty for a free plan.',
 				),
 				'active_members'   => $count,
 			)
 		);
 		$group_detail    = self::object_schema(
 			array(
-				'id'          => $id,
-				'name'        => $string,
-				'description' => $string,
-				'enabled'     => array( 'type' => 'boolean' ),
-				'mode'        => $string,
-				'plan_ids'    => array(
+				'id'            => $id,
+				'name'          => $string,
+				'description'   => $string,
+				'enabled'       => array( 'type' => 'boolean' ),
+				'mode'          => $string,
+				'plan_ids'      => array(
+					'type'  => 'array',
+					'items' => $id,
+				),
+				'upgrade_type'  => $string,
+				'upgrade_order' => array(
 					'type'  => 'array',
 					'items' => $id,
 				),
@@ -560,25 +570,37 @@ class UR_Abilities {
 			'role'             => $key,
 		);
 		$group_fields    = array(
-			'name'        => array(
+			'name'          => array(
 				'type'      => 'string',
 				'minLength' => 1,
 				'maxLength' => 200,
 			),
-			'description' => array(
+			'description'   => array(
 				'type'      => 'string',
 				'maxLength' => 500,
 			),
-			'enabled'     => array( 'type' => 'boolean' ),
-			'mode'        => array(
-				'type' => 'string',
-				'enum' => array( 'single', 'multiple' ),
+			'enabled'       => array( 'type' => 'boolean' ),
+			'mode'          => array(
+				'type'        => 'string',
+				'enum'        => array( 'single', 'multiple', 'upgrade' ),
+				'description' => 'single: a member holds one of the plans. multiple: several at once. upgrade: one at a time, and members can move up to the plans above theirs.',
 			),
-			'plan_ids'    => array(
+			'plan_ids'      => array(
 				'type'     => 'array',
 				'items'    => $id,
 				'minItems' => 1,
 				'maxItems' => 50,
+			),
+			'upgrade_type'  => array(
+				'type'        => 'string',
+				'enum'        => array( 'full', 'pro-rata' ),
+				'description' => 'Only for mode upgrade. full: the member pays the full price of the new plan. pro-rata: the member pays the difference for the time left. Defaults to full.',
+			),
+			'upgrade_order' => array(
+				'type'        => 'array',
+				'items'       => $id,
+				'maxItems'    => 50,
+				'description' => 'Only for mode upgrade. Every plan of the group once, from the lowest plan to the highest. Members can upgrade to the plans after theirs. Leave out to order them from the cheapest to the most expensive.',
 			),
 		);
 		$subscription    = self::object_schema(
@@ -1131,7 +1153,7 @@ class UR_Abilities {
 					),
 					'get-membership'          => array(
 						'label'       => __( 'Get membership plan', 'user-registration' ),
-						'description' => __( 'Read one membership plan in full: name, description, whether it is on, type, price, billing period, free trial, the role members get, which payment gateways are on for it and how many members it has.', 'user-registration' ),
+						'description' => __( 'Read one membership plan in full: name, description, whether it is on, type, price, billing period, free trial, the role members get, the payment gateways members can pay with for it (the ones set up in Settings, Payment on a new site, the ones switched on for the plan on an older one) and how many members it has.', 'user-registration' ),
 						'input'       => array( 'id' => $id ),
 						'required'    => array( 'id' ),
 						'output'      => $plan_detail,
@@ -1146,9 +1168,18 @@ class UR_Abilities {
 						'permission'  => array( __CLASS__, 'members_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'list_membership_groups' ),
 					),
+					'get-membership-group'    => array(
+						'label'       => __( 'Get plan group', 'user-registration' ),
+						'description' => __( 'Read one plan group in full: its name, description, whether it is on, its mode (single, multiple or upgrade), its plans and, for an upgrade group, the upgrade type and the order of the plans from the lowest to the highest. Needs Pro with a Plus or higher plan and the Membership Groups module.', 'user-registration' ),
+						'input'       => array( 'id' => $id ),
+						'required'    => array( 'id' ),
+						'output'      => $group_detail,
+						'permission'  => array( __CLASS__, 'members_permission' ),
+						'execute'     => array( 'UR_Abilities_Data', 'get_membership_group' ),
+					),
 					'create-membership'       => array(
 						'label'       => __( 'Create membership plan', 'user-registration' ),
-						'description' => __( 'Create a membership plan, like Add New on the Memberships screen. type is free, paid (one payment) or subscription (billed every billing_interval billing_period, which needs Pro). A paid plan needs an amount above 0. A subscription may have a free trial. The payment gateways for the plan are chosen on the plan screen. If Stripe is connected, the plan is created there too. Shows a preview first.', 'user-registration' ),
+						'description' => __( 'Create a membership plan, like Add New on the Memberships screen. type is free, paid (one payment) or subscription (billed every billing_interval billing_period, which needs Pro). A paid plan needs an amount above 0. A subscription may have a free trial. On a new site members pay through the gateways set up in Settings, Payment, so a plan needs no gateway of its own. On a site that existed before, the gateways are chosen on the plan screen. If Stripe is connected, the plan is created there too. Shows a preview first.', 'user-registration' ),
 						'level'       => 'write',
 						'confirm'     => true,
 						'input'       => $plan_fields,
@@ -1172,7 +1203,7 @@ class UR_Abilities {
 					),
 					'create-membership-group' => array(
 						'label'       => __( 'Create plan group', 'user-registration' ),
-						'description' => __( 'Create a plan group from existing plans, like Add New on the Membership Groups screen. mode is single (a member holds one of its plans) or multiple (several at once). Upgrade groups are set up on the screen. Needs Pro with a Plus or higher plan and the Membership Groups module. Shows a preview first.', 'user-registration' ),
+						'description' => __( 'Create a plan group from existing plans, like Add New on the Membership Groups screen. mode is single (a member holds one of its plans) or multiple (several at once). Use mode upgrade, with upgrade_type and upgrade_order, for a group where members can move up to higher plans. Needs Pro with a Plus or higher plan and the Membership Groups module. Shows a preview first.', 'user-registration' ),
 						'level'       => 'write',
 						'confirm'     => true,
 						'input'       => $group_fields,
@@ -1184,7 +1215,7 @@ class UR_Abilities {
 					),
 					'update-membership-group' => array(
 						'label'       => __( 'Change plan group', 'user-registration' ),
-						'description' => __( 'Change a plan group, like Save on the Membership Groups screen. Send only what should change. plan_ids replaces the whole list of plans. Groups in upgrade mode are changed on the screen. Needs Pro with a Plus or higher plan and the Membership Groups module. Shows a preview first.', 'user-registration' ),
+						'description' => __( 'Change a plan group, like Save on the Membership Groups screen. Send only what should change. plan_ids replaces the whole list of plans. To make or change an upgrade group, send mode upgrade with upgrade_type and upgrade_order. Needs Pro with a Plus or higher plan and the Membership Groups module. Shows a preview first.', 'user-registration' ),
 						'level'       => 'write',
 						'confirm'     => true,
 						'input'       => array( 'id' => $id ) + $group_fields,

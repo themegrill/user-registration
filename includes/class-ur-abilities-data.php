@@ -1319,9 +1319,17 @@ class UR_Abilities_Data {
 
 		// Only a plan that costs something is created in Stripe, and only when Stripe is connected.
 		if ( 'free' !== $values['type'] ) {
-			$text .= ' ' . ( function_exists( 'urm_is_payment_gateway_configured' ) && urm_is_payment_gateway_configured( 'stripe' )
-				? __( 'Stripe is connected, so the plan is created there too.', 'user-registration' )
-				: __( 'The payment gateways for the plan are chosen on the plan screen.', 'user-registration' ) );
+			if ( self::gateways_from_site() ) {
+				$ready = function_exists( 'urm_get_all_active_payment_gateways' ) ? array_values( urm_get_all_active_payment_gateways( $values['type'] ) ) : array();
+				$text .= ' ' . ( $ready
+					/* translators: %s: gateways that are set up, for example Stripe, PayPal. */
+					? sprintf( __( 'Payment is taken through the gateways set up in Settings, Payment: %s.', 'user-registration' ), implode( ', ', $ready ) )
+					: __( 'No payment gateway is set up yet. Set one up in Settings, Payment, so members can pay.', 'user-registration' ) );
+			} else {
+				$text .= ' ' . ( function_exists( 'urm_is_payment_gateway_configured' ) && urm_is_payment_gateway_configured( 'stripe' )
+					? __( 'Stripe is connected, so the plan is created there too.', 'user-registration' )
+					: __( 'The payment gateways for the plan are chosen on the plan screen.', 'user-registration' ) );
+			}
 		}
 
 		return $text;
@@ -1437,6 +1445,30 @@ class UR_Abilities_Data {
 	}
 
 	/**
+	 * Read one plan group in full.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	public static function get_membership_group( $input ) {
+		$ready = self::groups_ready();
+
+		if ( is_wp_error( $ready ) ) {
+			return $ready;
+		}
+
+		$group = get_post( $input['id'] );
+
+		if ( ! $group || 'ur_membership_groups' !== $group->post_type || 'trash' === $group->post_status ) {
+			return self::not_found();
+		}
+
+		return self::group_detail( $group );
+	}
+
+	/**
 	 * Describe the plan group a create request would make.
 	 *
 	 * @since xx.xx.xx
@@ -1456,7 +1488,10 @@ class UR_Abilities_Data {
 			__( 'Create a new plan group called "%1$s" holding %2$s, where members may hold %3$s, like Add New on the Membership Groups screen.', 'user-registration' ),
 			$values['name'],
 			self::plan_names( $values['plan_ids'] ),
-			'multiple' === $values['mode'] ? __( 'several of its plans at once', 'user-registration' ) : __( 'one of its plans', 'user-registration' )
+			'multiple' === $values['mode'] ? __( 'several of its plans at once', 'user-registration' ) : ( 'upgrade' === $values['mode']
+				/* translators: 1: the upgrade type, 2: the plans from the lowest to the highest. */
+				? sprintf( __( 'one of its plans, and can upgrade to the plans above it (%1$s upgrade, from the lowest to the highest: %2$s)', 'user-registration' ), $values['upgrade_type'], self::plan_names( $values['upgrade_order'] ) )
+				: __( 'one of its plans', 'user-registration' ) )
 		);
 	}
 
@@ -1536,6 +1571,19 @@ class UR_Abilities_Data {
 	}
 
 	/**
+	 * Whether the plans of this site take payment through the gateways set up in Settings, Payment.
+	 *
+	 * New sites do. Only sites that existed before keep a gateway switch on each plan.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @return bool
+	 */
+	private static function gateways_from_site() {
+		return ur_string_to_bool( get_option( 'urm_is_new_installation', '' ) );
+	}
+
+	/**
 	 * Describe a plan with the same fields the plan screen has, minus the payment keys.
 	 *
 	 * @param WP_Post $plan Plan.
@@ -1550,10 +1598,18 @@ class UR_Abilities_Data {
 		$members    = ( new \WPEverest\URMembership\Admin\Repositories\MembershipRepository() )->count_members_by_membership( 'active' );
 		$gateways   = array();
 		$gateway_on = isset( $meta['payment_gateways'] ) && is_array( $meta['payment_gateways'] ) ? $meta['payment_gateways'] : array();
+		$from_site  = self::gateways_from_site();
 
-		foreach ( $gateway_on as $key => $gateway ) {
-			if ( is_array( $gateway ) && 'on' === ( $gateway['status'] ?? '' ) ) {
-				$gateways[] = (string) $key;
+		if ( 'free' === $type ) {
+			$gateways = array();
+		} elseif ( $from_site && function_exists( 'urm_get_all_active_payment_gateways' ) ) {
+			// A new site takes payment through the gateways set up in Settings, Payment, for every plan.
+			$gateways = array_map( 'strval', array_keys( urm_get_all_active_payment_gateways( '' !== $type ? $type : 'paid' ) ) );
+		} else {
+			foreach ( $gateway_on as $key => $gateway ) {
+				if ( is_array( $gateway ) && 'on' === ( $gateway['status'] ?? '' ) ) {
+					$gateways[] = (string) $key;
+				}
 			}
 		}
 
@@ -1571,6 +1627,7 @@ class UR_Abilities_Data {
 			'trial_period'     => $trial ? (string) $meta['trial_data']['duration'] : null,
 			'role'             => isset( $meta['role'] ) ? (string) $meta['role'] : '',
 			'payment_gateways' => $gateways,
+			'gateways_from'    => 'free' === $type ? '' : ( $from_site ? 'site' : 'plan' ),
 			'active_members'   => isset( $members[ $plan->ID ] ) ? (int) $members[ $plan->ID ] : 0,
 		);
 	}
@@ -1910,14 +1967,19 @@ class UR_Abilities_Data {
 	private static function group_detail( $group ) {
 		$content = json_decode( wp_unslash( $group->post_content ), true );
 		$plans   = json_decode( wp_unslash( (string) get_post_meta( $group->ID, 'urmg_memberships', true ) ), true );
+		$mode    = (string) get_post_meta( $group->ID, 'urmg_mode', true );
+		$path    = json_decode( wp_unslash( (string) get_post_meta( $group->ID, 'urmg_upgrade_path', true ) ), true );
 
 		return array(
-			'id'          => (int) $group->ID,
-			'name'        => wp_strip_all_tags( $group->post_title ),
-			'description' => wp_strip_all_tags( (string) ( $content['description'] ?? '' ) ),
-			'enabled'     => ! empty( $content['status'] ),
-			'mode'        => (string) get_post_meta( $group->ID, 'urmg_mode', true ),
-			'plan_ids'    => is_array( $plans ) ? array_values( array_map( 'intval', $plans ) ) : array(),
+			'id'            => (int) $group->ID,
+			'name'          => wp_strip_all_tags( $group->post_title ),
+			'description'   => wp_strip_all_tags( (string) ( $content['description'] ?? '' ) ),
+			'enabled'       => ! empty( $content['status'] ),
+			// The Membership Groups screen stores a group that holds one plan at a time with no mode at all.
+			'mode'          => '' === $mode ? 'single' : $mode,
+			'plan_ids'      => is_array( $plans ) ? array_values( array_map( 'intval', $plans ) ) : array(),
+			'upgrade_type'  => 'upgrade' === $mode ? (string) get_post_meta( $group->ID, 'urmg_upgrade_type', true ) : '',
+			'upgrade_order' => 'upgrade' === $mode && is_array( $path ) ? array_values( array_map( 'intval', array_keys( $path ) ) ) : array(),
 		);
 	}
 
@@ -1936,14 +1998,16 @@ class UR_Abilities_Data {
 		}
 
 		$values = $current ? self::group_detail( $current ) : array(
-			'name'        => '',
-			'description' => '',
-			'enabled'     => true,
-			'mode'        => 'single',
-			'plan_ids'    => array(),
+			'name'          => '',
+			'description'   => '',
+			'enabled'       => true,
+			'mode'          => 'single',
+			'plan_ids'      => array(),
+			'upgrade_type'  => 'full',
+			'upgrade_order' => array(),
 		);
 
-		foreach ( array( 'name', 'description', 'enabled', 'mode', 'plan_ids' ) as $field ) {
+		foreach ( array( 'name', 'description', 'enabled', 'mode', 'plan_ids', 'upgrade_type', 'upgrade_order' ) as $field ) {
 			if ( array_key_exists( $field, $input ) ) {
 				$values[ $field ] = $input[ $field ];
 			}
@@ -1958,8 +2022,8 @@ class UR_Abilities_Data {
 			return self::invalid_plan( __( 'A plan group needs a name.', 'user-registration' ) );
 		}
 
-		if ( ! in_array( $values['mode'], array( 'single', 'multiple' ), true ) ) {
-			return self::invalid_plan( __( 'The mode must be single (one plan at a time) or multiple (several plans at once). Upgrade groups are set up on the Membership Groups screen.', 'user-registration' ) );
+		if ( ! in_array( $values['mode'], array( 'single', 'multiple', 'upgrade' ), true ) ) {
+			return self::invalid_plan( __( 'The mode must be single (one plan at a time), multiple (several plans at once) or upgrade (one plan at a time, and members can move up to the next plans).', 'user-registration' ) );
 		}
 
 		if ( ! $values['plan_ids'] ) {
@@ -1978,6 +2042,55 @@ class UR_Abilities_Data {
 			/* translators: %s: plan IDs. */
 			return self::invalid_plan( sprintf( __( 'No plan with the ID %s. List the plans first to find their IDs.', 'user-registration' ), implode( ', ', $missing ) ) );
 		}
+
+		if ( 'upgrade' !== $values['mode'] ) {
+			$values['upgrade_type']  = '';
+			$values['upgrade_order'] = array();
+
+			return $values;
+		}
+
+		if ( count( $values['plan_ids'] ) < 2 ) {
+			return self::invalid_plan( __( 'An upgrade group needs at least two plans, so members have something to move up to.', 'user-registration' ) );
+		}
+
+		$values['upgrade_type'] = '' === (string) $values['upgrade_type'] ? 'full' : (string) $values['upgrade_type'];
+
+		if ( ! in_array( $values['upgrade_type'], array( 'full', 'pro-rata' ), true ) ) {
+			return self::invalid_plan( __( 'The upgrade type must be full (the full price of the new plan) or pro-rata (the price difference for the time left).', 'user-registration' ) );
+		}
+
+		$order = array_values( array_unique( array_map( 'absint', (array) $values['upgrade_order'] ) ) );
+
+		if ( ! $order ) {
+			// With no order given, the plans go from the cheapest to the most expensive, so each one upgrades to the dearer ones.
+			$prices = array();
+
+			foreach ( $values['plan_ids'] as $plan_id ) {
+				$prices[ $plan_id ] = (float) ( self::plan_meta( get_post( $plan_id ) )['amount'] ?? 0 );
+			}
+
+			uksort(
+				$prices,
+				function ( $a, $b ) use ( $prices ) {
+					$by_price = $prices[ $a ] <=> $prices[ $b ];
+
+					return 0 !== $by_price ? $by_price : $a <=> $b;
+				}
+			);
+			$order = array_keys( $prices );
+		}
+
+		$sorted_ids = $values['plan_ids'];
+		$sorted_in  = $order;
+		sort( $sorted_ids );
+		sort( $sorted_in );
+
+		if ( $sorted_ids !== $sorted_in ) {
+			return self::invalid_plan( __( 'upgrade_order must list every plan of the group once, from the lowest plan to the highest.', 'user-registration' ) );
+		}
+
+		$values['upgrade_order'] = $order;
 
 		return $values;
 	}
@@ -2003,10 +2116,6 @@ class UR_Abilities_Data {
 
 		$before = self::group_detail( $group );
 
-		if ( 'upgrade' === $before['mode'] ) {
-			return new WP_Error( 'ur_abilities_unsupported', __( 'This group uses upgrade mode, with its own upgrade paths. Change it on the Membership Groups screen.', 'user-registration' ), array( 'status' => 409 ) );
-		}
-
 		$values = self::group_values( $input, $group );
 
 		if ( is_wp_error( $values ) ) {
@@ -2031,6 +2140,16 @@ class UR_Abilities_Data {
 		if ( $before['mode'] !== $values['mode'] ) {
 			/* translators: 1: the old mode, 2: the new mode. */
 			$changes[] = sprintf( __( 'mode from %1$s to %2$s', 'user-registration' ), $before['mode'], $values['mode'] );
+		}
+
+		if ( $before['upgrade_type'] !== $values['upgrade_type'] && '' !== $values['upgrade_type'] ) {
+			/* translators: 1: the old upgrade type, 2: the new one. */
+			$changes[] = sprintf( __( 'upgrade type from %1$s to %2$s', 'user-registration' ), '' === $before['upgrade_type'] ? __( 'none', 'user-registration' ) : $before['upgrade_type'], $values['upgrade_type'] );
+		}
+
+		if ( $before['upgrade_order'] !== $values['upgrade_order'] && $values['upgrade_order'] ) {
+			/* translators: %s: the plans from the lowest to the highest. */
+			$changes[] = sprintf( __( 'upgrade order (lowest to highest) %s', 'user-registration' ), self::plan_names( $values['upgrade_order'] ) );
 		}
 
 		if ( $before['plan_ids'] !== $values['plan_ids'] ) {
@@ -2067,16 +2186,37 @@ class UR_Abilities_Data {
 			$post_data['ID'] = $current->ID;
 		}
 
+		// The screen saves a group that holds one plan at a time with no mode.
+		$meta = array(
+			'memberships' => $values['plan_ids'],
+			'mode'        => 'single' === $values['mode'] ? '' : $values['mode'],
+		);
+
+		if ( 'upgrade' === $values['mode'] ) {
+			// The same path builder the screen asks for, given the plans from the lowest to the highest.
+			$plans = ( new \WPEverest\URMembership\Admin\Repositories\MembershipRepository() )->get_multiple_membership_by_ID( $values['upgrade_order'], false );
+
+			usort(
+				$plans,
+				function ( $a, $b ) use ( $values ) {
+					return array_search( (int) $a['ID'], $values['upgrade_order'], true ) <=> array_search( (int) $b['ID'], $values['upgrade_order'], true );
+				}
+			);
+
+			$paths = ( new \WPEverest\URMembership\Admin\Services\UpgradeMembershipService() )->fetch_upgrade_paths( $plans, 'manual' );
+
+			$meta['upgrade_type']  = $values['upgrade_type'];
+			$meta['upgrade_path']  = wp_json_encode( $paths );
+			$meta['upgrade_order'] = wp_json_encode( array_keys( $paths ) );
+		}
+
 		// The service reads what the screen posts, which WordPress has slashed, so give it the same.
 		$result = ( new \WPEverest\URMembership\Admin\Services\MembershipGroupService() )->create_membership_groups(
 			wp_slash(
 				wp_json_encode(
 					array(
 						'post_data'      => $post_data,
-						'post_meta_data' => array(
-							'memberships' => $values['plan_ids'],
-							'mode'        => $values['mode'],
-						),
+						'post_meta_data' => $meta,
 					)
 				)
 			)

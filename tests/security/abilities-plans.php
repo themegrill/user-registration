@@ -74,6 +74,24 @@ namespace WPEverest\URMembership\Admin\Services {
 		}
 	}
 
+	class UpgradeMembershipService {
+		/** A path for each plan to the plans after it, as the real service builds it for a given order. */
+		public function fetch_upgrade_paths( $plans, $process ) {
+			$GLOBALS['path_process'] = $process;
+			$paths                   = array();
+
+			foreach ( $plans as $index => $plan ) {
+				$paths[ $plan['ID'] ] = array();
+
+				foreach ( array_slice( $plans, $index + 1 ) as $next ) {
+					$paths[ $plan['ID'] ][] = array( 'membership_id' => $next['ID'] );
+				}
+			}
+
+			return $paths;
+		}
+	}
+
 	class MembershipGroupService {
 		public static function is_available() {
 			return ! empty( $GLOBALS['groups_on'] );
@@ -108,6 +126,12 @@ namespace WPEverest\URMembership\Admin\Services {
 				'urmg_mode'        => $data['post_meta_data']['mode'],
 			);
 
+			foreach ( array( 'upgrade_type', 'upgrade_path' ) as $key ) {
+				if ( isset( $data['post_meta_data'][ $key ] ) ) {
+					$GLOBALS['meta'][ $id ][ 'urmg_' . $key ] = $data['post_meta_data'][ $key ];
+				}
+			}
+
 			return array(
 				'status'              => true,
 				'membership_group_id' => $id,
@@ -122,6 +146,17 @@ namespace WPEverest\URMembership\Admin\Repositories {
 	class MembershipRepository {
 		public function count_members_by_membership( $status ) {
 			return $GLOBALS['holders'];
+		}
+
+		/** The plans in the order the database gives them, which is not the order asked for. */
+		public function get_multiple_membership_by_ID( $ids, $order = true ) {
+			$plans = array();
+
+			foreach ( array_reverse( $ids ) as $id ) {
+				$plans[] = array( 'ID' => (int) $id );
+			}
+
+			return $plans;
 		}
 	}
 }
@@ -194,6 +229,17 @@ namespace {
 		return 1 === $number ? $single : $plural;
 	}
 
+	if ( ! function_exists( 'ur_string_to_bool' ) ) {
+		function ur_string_to_bool( $value ) {
+			return in_array( $value, array( true, 1, '1', 'yes', 'true' ), true );
+		}
+	}
+
+	/** The gateways set up in Settings, Payment, for a site that takes payment through them. */
+	function urm_get_all_active_payment_gateways( $type = 'paid' ) {
+		return $GLOBALS['site_gateways'];
+	}
+
 	require dirname( __DIR__, 2 ) . '/includes/class-ur-abilities.php';
 	require dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-data.php';
 
@@ -225,8 +271,10 @@ namespace {
 		$GLOBALS['saves']      = array();
 		$GLOBALS['group_in']   = array();
 		$GLOBALS['service_error'] = '';
+		$GLOBALS['path_process']  = '';
 	}
 
+	$site_gateways = array( 'stripe' => 'Stripe', 'paypal' => 'PayPal' );
 	$posts        = array();
 	$meta         = array();
 	$saves        = array();
@@ -394,16 +442,58 @@ namespace {
 	security_assert( $group['id'] >= 700 && 'multiple' === $group['mode'] && array( 11, 10 ) === $group['plan_ids'] && 'He said "hi"' === $group['name'], 'What comes back is the group as saved' );
 	security_assert( false !== strpos( UR_Abilities_Data::preview_create_membership_group( array( 'name' => 'Tiers 2', 'plan_ids' => array( 10, 11 ), 'mode' => 'single' ) ), '"Free", "Gold"' ) && false !== strpos( UR_Abilities_Data::preview_create_membership_group( array( 'name' => 'Tiers 2', 'plan_ids' => array( 10, 11 ), 'mode' => 'multiple' ) ), 'several of its plans at once' ), 'The group preview names the plans and says what the mode means' );
 
+	// Upgrade groups: the mode, the type and the order, the way the screen sends them.
+	fresh();
+	$up = UR_Abilities_Data::create_membership_group( array( 'name' => 'Ladder', 'plan_ids' => array( 11, 10 ), 'mode' => 'upgrade' ) );
+	$sent = $group_in[0];
+	security_assert( 'upgrade' === $sent['post_meta_data']['mode'] && 'full' === $sent['post_meta_data']['upgrade_type'], 'An upgrade group defaults to the full price' );
+	security_assert( array( 10, 11 ) === array_keys( json_decode( $sent['post_meta_data']['upgrade_path'], true ) ) && array( 10, 11 ) === json_decode( $sent['post_meta_data']['upgrade_order'], true ), 'With no order given the plans go from the cheapest to the dearest, even if the database lists them the other way' );
+	security_assert( 'upgrade' === $up['mode'] && 'full' === $up['upgrade_type'] && array( 10, 11 ) === $up['upgrade_order'], 'What comes back is the upgrade group with its type and order' );
+	fresh();
+	UR_Abilities_Data::create_membership_group( array( 'name' => 'Ladder 2', 'plan_ids' => array( 10, 11 ), 'mode' => 'upgrade', 'upgrade_type' => 'pro-rata', 'upgrade_order' => array( 11, 10 ) ) );
+	$sent = $group_in[0];
+	security_assert( 'pro-rata' === $sent['post_meta_data']['upgrade_type'] && array( 11, 10 ) === json_decode( $sent['post_meta_data']['upgrade_order'], true ), 'The order and the type that were asked for are used' );
+	fresh();
+	UR_Abilities_Data::create_membership_group( array( 'name' => 'One by one', 'plan_ids' => array( 10, 11 ), 'mode' => 'single' ) );
+	security_assert( '' === $group_in[0]['post_meta_data']['mode'] && ! isset( $group_in[0]['post_meta_data']['upgrade_type'] ), 'A group of one plan at a time is saved with no mode, as the screen saves it, and no upgrade settings' );
+	foreach ( array(
+		array( 'name' => 'U', 'plan_ids' => array( 10 ), 'mode' => 'upgrade' ),
+		array( 'name' => 'U', 'plan_ids' => array( 10, 11 ), 'mode' => 'upgrade', 'upgrade_order' => array( 10 ) ),
+		array( 'name' => 'U', 'plan_ids' => array( 10, 11 ), 'mode' => 'upgrade', 'upgrade_order' => array( 10, 12 ) ),
+		array( 'name' => 'U', 'plan_ids' => array( 10, 11 ), 'mode' => 'upgrade', 'upgrade_type' => 'partial' ),
+	) as $bad ) {
+		fresh();
+		security_assert( 'ur_abilities_invalid_plan' === code( UR_Abilities_Data::create_membership_group( $bad ) ) && array() === $group_in, 'An upgrade group needs two plans, an order that lists each once and a known type: ' . wp_json_encode( $bad ) );
+	}
+	$read = UR_Abilities_Data::get_membership_group( array( 'id' => 50 ) );
+	security_assert( 'single' === $read['mode'] && '' === $read['upgrade_type'] && array() === $read['upgrade_order'], 'A group saved with no mode reads as single' );
+
+	// Payment gateways: a new site takes them from Settings, Payment. An older site keeps a switch on each plan.
+	$options['urm_is_new_installation'] = 1;
+	$new_gold = UR_Abilities_Data::get_membership( array( 'id' => 11 ) );
+	$new_free = UR_Abilities_Data::get_membership( array( 'id' => 10 ) );
+	security_assert( array( 'stripe', 'paypal' ) === $new_gold['payment_gateways'] && 'site' === $new_gold['gateways_from'], 'On a new site a paid plan shows the gateways set up in Settings, Payment, not the empty switches of the plan' );
+	security_assert( array() === $new_free['payment_gateways'] && '' === $new_free['gateways_from'], 'A free plan has no gateway' );
+	$site_gateways = array();
+	security_assert( array() === UR_Abilities_Data::get_membership( array( 'id' => 11 ) )['payment_gateways'], 'With no gateway set up in Settings, Payment, a new site shows none' );
+	unset( $options['urm_is_new_installation'] );
+	$old_gold = UR_Abilities_Data::get_membership( array( 'id' => 11 ) );
+	security_assert( array( 'stripe' ) === $old_gold['payment_gateways'] && 'plan' === $old_gold['gateways_from'], 'An older site shows the gateways switched on for the plan' );
+	$site_gateways = array( 'stripe' => 'Stripe', 'paypal' => 'PayPal' );
+
 	// Changing a group.
 	fresh();
 	security_assert( 'ur_abilities_no_change' === code( UR_Abilities_Data::preview_update_membership_group( array( 'id' => 50, 'name' => 'Tiers', 'plan_ids' => array( 10, 11 ) ) ) ), 'A group change that changes nothing says so' );
-	$unsupported = UR_Abilities_Data::update_membership_group( array( 'id' => 51, 'name' => 'Renamed' ) );
-	security_assert( 'ur_abilities_unsupported' === code( $unsupported ) && 409 === status( $unsupported ) && array() === $group_in, 'A group in upgrade mode is left to the screen, and nothing is saved' );
+	// A group in upgrade mode is changed like any other, and keeps its upgrade settings.
+	$kept = UR_Abilities_Data::update_membership_group( array( 'id' => 51, 'name' => 'Renamed' ) );
+	$sent = $group_in[0];
+	security_assert( 'upgrade' === $sent['post_meta_data']['mode'] && 'full' === $sent['post_meta_data']['upgrade_type'] && 'manual' === $GLOBALS['path_process'] && 'upgrade' === $kept['mode'], 'An upgrade group is changed like any other and keeps its mode' );
+	fresh();
 	security_assert( 'ur_abilities_not_found' === code( UR_Abilities_Data::update_membership_group( array( 'id' => 11, 'name' => 'X' ) ) ) && 'ur_abilities_not_found' === code( UR_Abilities_Data::update_membership_group( array( 'id' => 999, 'name' => 'X' ) ) ), 'Only a plan group can be changed here' );
 	$text = UR_Abilities_Data::preview_update_membership_group( array( 'id' => 50, 'plan_ids' => array( 11 ), 'mode' => 'multiple', 'enabled' => false ) );
 	security_assert( false !== strpos( $text, 'Change the plan group "Tiers"' ) && false !== strpos( $text, 'mode from single to multiple' ) && false !== strpos( $text, 'plans from "Free", "Gold" to "Gold"' ) && false !== strpos( $text, 'turned off' ), 'The group preview lists each change as from and to' );
 	$updated = UR_Abilities_Data::update_membership_group( array( 'id' => 50, 'plan_ids' => array( 11 ), 'enabled' => false ) );
 	$sent    = $group_in[0];
-	security_assert( 50 === $sent['post_data']['ID'] && 'Tiers' === $sent['post_data']['name'] && 'Choose one' === $sent['post_data']['description'] && false === $sent['post_data']['status'] && array( 11 ) === $sent['post_meta_data']['memberships'] && 'single' === $sent['post_meta_data']['mode'], 'A group change sends the group ID and keeps what was not sent' );
+	security_assert( 50 === $sent['post_data']['ID'] && 'Tiers' === $sent['post_data']['name'] && 'Choose one' === $sent['post_data']['description'] && false === $sent['post_data']['status'] && array( 11 ) === $sent['post_meta_data']['memberships'] && '' === $sent['post_meta_data']['mode'], 'A group change sends the group ID and keeps what was not sent, and a one-at-a-time group is saved with no mode like the screen does' );
 	security_assert( array( 11 ) === $updated['plan_ids'] && false === $updated['enabled'], 'What comes back is the changed group' );
 }
