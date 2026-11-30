@@ -60,10 +60,12 @@ test.describe("membership pricing page setting @fresh", () => {
     await page.getByRole("button", { name: "Publish" }).click();
     await page.waitForURL(/page=user-registration-membership(?!.*action=add_new)/, { timeout: 30_000 });
 
-    await openPagesSettings(page);
-    await expect(page.locator(PRICING_SELECT)).toHaveCount(1);
-    await expect(page.locator("#wpbody-content")).not.toContainText(NOTICE_TEXT);
-
-    await deletePlan(page, name);
+    try {
+      await openPagesSettings(page);
+      await expect(page.locator(PRICING_SELECT)).toHaveCount(1);
+      await expect(page.locator("#wpbody-content")).not.toContainText(NOTICE_TEXT);
+    } finally {
+      await deletePlan(page, name);
+    }
   });
 });
