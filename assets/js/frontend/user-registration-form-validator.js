@@ -53,7 +53,7 @@
 		},
 		init_inputMask: function () {
 			if (typeof $.fn.inputmask !== "undefined") {
-				$(".ur-frontend-form input.ur-masked-input").each(function () {
+				this.$user_registration.find("input.ur-masked-input").each(function () {
 					// Trust only the mask string from data-inputmask; never import colorMask or on* options from the DOM.
 					var mask;
 					try {
@@ -76,6 +76,10 @@
 							importDataAttributes: false,
 							colorMask: false,
 						});
+					} else if (this.hasAttribute("data-inputmask")) {
+						console.warn(
+							"User Registration: data-inputmask without a string mask ignored."
+						);
 					}
 				});
 			}

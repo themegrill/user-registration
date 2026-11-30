@@ -42,6 +42,10 @@ jQuery(function ($) {
 						importDataAttributes: false,
 						colorMask: false,
 					});
+				} else if (this.hasAttribute("data-inputmask")) {
+					console.warn(
+						"User Registration: data-inputmask without a string mask ignored."
+					);
 				}
 			});
 		},
