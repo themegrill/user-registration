@@ -1376,7 +1376,7 @@ class UR_Abilities {
 					),
 					'update-setting' => array(
 						'label'       => __( 'Update setting', 'user-registration' ),
-						'description' => __( 'Change one global setting, with the same checks and cleaning as saving the settings screen. The value must fit the setting: true or false for a switch, one of the choices for a list, a page ID for a page. Secrets, the license and tools cannot be changed. Settings that affect logging in, roles or pages show a preview first.', 'user-registration' ),
+						'description' => __( 'Change one global setting, with the same checks and cleaning as saving the settings screen. Only change the site-wide content restriction message (user_registration_content_restriction_message) when the person asks to change that site-wide message. For a message on one content rule, use update-content-rule with action type message instead. The value must fit the setting: true or false for a switch, one of the choices for a list, a page ID for a page. Secrets, the license and tools cannot be changed. Settings that affect logging in, roles or pages show a preview first.', 'user-registration' ),
 						'level'       => 'write',
 						'confirm'     => array( 'UR_Abilities_Data', 'setting_needs_confirmation' ),
 						'input'       => array(

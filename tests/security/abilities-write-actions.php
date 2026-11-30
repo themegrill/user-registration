@@ -305,3 +305,9 @@ security_assert( 1 === preg_match( '/snapshot_plan\( \$data \);\s+\$updated_id =
 // membership keeps a rule, so a site with the module off still has rules the AI should see.
 $urcr_php = file_get_contents( dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-abilities.php' );
 security_assert( false === strpos( $urcr_php, "ur_check_module_activation( 'content-restriction' )" ), 'The Content rules area does not wait for the Content Restriction module' );
+
+// A custom message goes on the rule itself. The site-wide restriction message changes only when the person asks for that.
+$urcr_text = str_replace( "\r\n", "\n", file_get_contents( dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-abilities.php' ) );
+$core_text = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities.php' );
+security_assert( 3 === substr_count( $urcr_text, 'site-wide restriction message' ), 'The message field and both rule abilities say a custom message is the rule\'s own' );
+security_assert( false !== strpos( $core_text, 'user_registration_content_restriction_message' ) && false !== strpos( $core_text, 'only change the site-wide content restriction message' ) || false !== strpos( $core_text, 'Only change the site-wide content restriction message' ), 'The setting ability says to change the site-wide message only when asked' );
