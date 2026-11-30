@@ -328,13 +328,13 @@ class URCR_Abilities {
 		$post = get_post( $input['post_id'] );
 
 		if ( ! $post || 'trash' === $post->post_status ) {
-			return new WP_Error( 'ur_abilities_not_found', __( 'Page or post not found.', 'user-registration' ), array( 'status' => 404 ) );
+			return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'Page or post not found.', 'user-registration' ) );
 		}
 
 		$user_id = isset( $input['user_id'] ) ? (int) $input['user_id'] : 0;
 
 		if ( $user_id && ! get_userdata( $user_id ) ) {
-			return new WP_Error( 'ur_abilities_not_found', __( 'User not found.', 'user-registration' ), array( 'status' => 404 ) );
+			return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'User not found.', 'user-registration' ) );
 		}
 
 		$asker = get_current_user_id();
@@ -616,7 +616,7 @@ class URCR_Abilities {
 		if ( empty( $data['success'] ) ) {
 			$status = $response instanceof WP_REST_Response ? $response->get_status() : 500;
 
-			return new WP_Error( 404 === $status ? 'ur_abilities_not_found' : 'ur_abilities_rule_failed', wp_strip_all_tags( (string) ( $data['message'] ?? __( 'The rule could not be saved.', 'user-registration' ) ) ), array( 'status' => $status ) );
+			return UR_Abilities_Error::make( 404 === $status ? 'ur_abilities_not_found' : 'ur_abilities_rule_failed', wp_strip_all_tags( (string) ( $data['message'] ?? __( 'The rule could not be saved.', 'user-registration' ) ) ), $status );
 		}
 
 		return $data;
@@ -937,7 +937,7 @@ class URCR_Abilities {
 	 * @return WP_Error
 	 */
 	private static function invalid( $message ) {
-		return new WP_Error( 'ur_abilities_invalid_input', $message, array( 'status' => 400 ) );
+		return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', $message );
 	}
 
 	/**
@@ -946,7 +946,7 @@ class URCR_Abilities {
 	 * @return WP_Error
 	 */
 	private static function not_found() {
-		return new WP_Error( 'ur_abilities_not_found', __( 'Content rule not found.', 'user-registration' ), array( 'status' => 404 ) );
+		return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'Content rule not found.', 'user-registration' ) );
 	}
 }
 

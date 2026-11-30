@@ -22,25 +22,7 @@ mkdir( $plugins_dir . '/user-registration-advanced-fields', 0777, true );
 file_put_contents( $plugins_dir . '/user-registration-advanced-fields/user-registration-advanced-fields.php', '<?php' );
 define( 'WP_PLUGIN_DIR', $plugins_dir );
 
-class WP_Error {
-	public $code;
-	public $message;
-	public $data;
-
-	public function __construct( $code = '', $message = '', $data = '' ) {
-		$this->code    = $code;
-		$this->message = $message;
-		$this->data    = $data;
-	}
-
-	public function get_error_code() {
-		return $this->code;
-	}
-
-	public function get_error_data() {
-		return $this->data;
-	}
-}
+require __DIR__ . '/abilities-bootstrap.php';
 
 class WP_REST_Response {
 	private $data;

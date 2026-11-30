@@ -15,16 +15,6 @@ class UR_Abilities_Data {
 	/** Setting field types AI assistants may change. */
 	const SETTING_TYPES = array( 'text', 'textarea', 'email', 'number', 'select', 'radio-group', 'multiselect', 'toggle', 'checkbox', 'single_select_page', 'color', 'tinymce' );
 
-	/** Modules and addons AI assistants never turn on or off: the payment gateways. */
-	const PROTECTED_MODULES = array(
-		'payments',
-		'user-registration-payments',
-		'user-registration-stripe',
-		'user-registration-paypal',
-		'user-registration-authorize-net',
-		'user-registration-mollie',
-	);
-
 	/** Settings tabs that are never changed by AI: the license, payments (where money goes) and tools that act on the whole site at once. */
 	const LOCKED_SETTING_TABS = array( 'license', 'payment', 'import_export', 'tools' );
 
@@ -130,7 +120,7 @@ class UR_Abilities_Data {
 		$row_data = json_decode( $form['row_data'], true );
 
 		if ( ! empty( $row_data ) ) {
-			return new WP_Error( 'ur_abilities_invalid_form', __( 'This form has rows with their own settings, such as repeater rows or row conditions. Change its layout in the form builder.', 'user-registration' ), array( 'status' => 409 ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_invalid_form', __( 'This form has rows with their own settings, such as repeater rows or row conditions. Change its layout in the form builder.', 'user-registration' ) );
 		}
 
 		$fields = array();
@@ -161,7 +151,7 @@ class UR_Abilities_Data {
 
 					if ( isset( $placed[ $name ] ) ) {
 						/* translators: %s: field name. */
-						return new WP_Error( 'ur_abilities_invalid_input', sprintf( __( 'The %s field is placed more than once. Each field goes in one place.', 'user-registration' ), $name ), array( 'status' => 400 ) );
+						return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', sprintf( __( 'The %s field is placed more than once. Each field goes in one place.', 'user-registration' ), $name ) );
 					}
 
 					$placed[ $name ] = true;
@@ -178,7 +168,7 @@ class UR_Abilities_Data {
 
 		if ( $missing ) {
 			/* translators: %s: list of field names. */
-			return new WP_Error( 'ur_abilities_invalid_input', sprintf( __( 'Place every field of the form. Missing: %s. To drop a field, remove it first.', 'user-registration' ), implode( ', ', $missing ) ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', sprintf( __( 'Place every field of the form. Missing: %s. To drop a field, remove it first.', 'user-registration' ), implode( ', ', $missing ) ) );
 		}
 
 		$form['rows']    = $rows;
@@ -268,7 +258,7 @@ class UR_Abilities_Data {
 		if ( ! $query->get_results() ) {
 			return $page;
 		}
-		return new WP_Error( 'ur_abilities_member_limit', __( 'More than 10000 members to filter. Add a form_id to narrow the list.', 'user-registration' ), array( 'status' => 400 ) );
+		return UR_Abilities_Error::invalid( 'ur_abilities_member_limit', __( 'More than 10000 members to filter. Add a form_id to narrow the list.', 'user-registration' ) );
 	}
 
 	/**
@@ -430,7 +420,7 @@ class UR_Abilities_Data {
 		$start = DateTimeImmutable::createFromFormat( '!Y-m-d', $from, new DateTimeZone( 'UTC' ) );
 		$end   = DateTimeImmutable::createFromFormat( '!Y-m-d', $to, new DateTimeZone( 'UTC' ) );
 		if ( ! $start || ! $end || $start->format( 'Y-m-d' ) !== $from || $end->format( 'Y-m-d' ) !== $to || $end < $start || $start->diff( $end )->days > 365 ) {
-			return new WP_Error( 'ur_abilities_date_range', __( 'Use valid dates in ascending order spanning at most 366 days.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_date_range', __( 'Use valid dates in ascending order spanning at most 366 days.', 'user-registration' ) );
 		}
 		$args = array(
 			'date_from' => $from,
@@ -617,7 +607,7 @@ class UR_Abilities_Data {
 		$manager = new UR_Admin_User_Manager( $user );
 
 		if ( ! $manager->is_email_pending() ) {
-			return new WP_Error( 'ur_abilities_not_email_pending', __( 'This member is not waiting for email confirmation.', 'user-registration' ), array( 'status' => 409 ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_not_email_pending', __( 'This member is not waiting for email confirmation.', 'user-registration' ) );
 		}
 
 		ur_resend_verification_email( $user->ID );
@@ -645,15 +635,15 @@ class UR_Abilities_Data {
 			return self::not_found();
 		}
 
-		$manager = new UR_Admin_User_Manager( $users[0] );
+		$allowed = UR_Abilities_Guard::assert_not_protected_user( $users[0], 'status' );
 
-		if ( ! $manager->can_status_be_changed_by( get_current_user_id() ) ) {
-			return new WP_Error( 'ur_abilities_forbidden', __( 'You cannot change the status of this member, for example your own account or another admin.', 'user-registration' ), array( 'status' => 403 ) );
+		if ( is_wp_error( $allowed ) ) {
+			return $allowed;
 		}
 
 		if ( '' !== $target && self::status( $users[0] ) === $target ) {
 			/* translators: %s: approved or denied. */
-			return new WP_Error( 'ur_abilities_no_change', sprintf( __( 'This member is already %s.', 'user-registration' ), $target ), array( 'status' => 409 ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_no_change', sprintf( __( 'This member is already %s.', 'user-registration' ), $target ) );
 		}
 
 		return $users[0];
@@ -690,7 +680,7 @@ class UR_Abilities_Data {
 		$start = DateTimeImmutable::createFromFormat( '!Y-m-d', $from, new DateTimeZone( 'UTC' ) );
 		$end   = DateTimeImmutable::createFromFormat( '!Y-m-d', $to, new DateTimeZone( 'UTC' ) );
 		if ( ! $start || ! $end || $start->format( 'Y-m-d' ) !== $from || $end->format( 'Y-m-d' ) !== $to || $end < $start || $start->diff( $end )->days > 92 ) {
-			return new WP_Error( 'ur_abilities_date_range', __( 'Use valid dates in ascending order spanning at most 93 days.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_date_range', __( 'Use valid dates in ascending order spanning at most 93 days.', 'user-registration' ) );
 		}
 		$args = self::member_query( $input );
 		// Statistics count form registrations, excluding membership-only accounts.
@@ -714,7 +704,7 @@ class UR_Abilities_Data {
 		$query               = new WP_User_Query( $args );
 		$total               = (int) $query->get_total();
 		if ( $total > 10000 ) {
-			return new WP_Error( 'ur_abilities_stats_limit', __( 'More than 10000 registrations match. Narrow the dates or specify a form.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_stats_limit', __( 'More than 10000 registrations match. Narrow the dates or specify a form.', 'user-registration' ) );
 		}
 		$groups              = array();
 		$args['number']      = 500;
@@ -884,12 +874,12 @@ class UR_Abilities_Data {
 			}
 			$date = DateTimeImmutable::createFromFormat( '!Y-m-d', $input[ $key ] );
 			if ( ! $date || $date->format( 'Y-m-d' ) !== $input[ $key ] ) {
-				return new WP_Error( 'ur_abilities_date_range', __( 'Use valid dates with the start date on or before the end date.', 'user-registration' ), array( 'status' => 400 ) );
+				return UR_Abilities_Error::invalid( 'ur_abilities_date_range', __( 'Use valid dates with the start date on or before the end date.', 'user-registration' ) );
 			}
 			$dates[] = $input[ $key ];
 		}
 		if ( 2 === count( $dates ) && $dates[0] > $dates[1] ) {
-			return new WP_Error( 'ur_abilities_date_range', __( 'Use valid dates with the start date on or before the end date.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_date_range', __( 'Use valid dates with the start date on or before the end date.', 'user-registration' ) );
 		}
 		return null;
 	}
@@ -1058,7 +1048,7 @@ class UR_Abilities_Data {
 		}
 
 		if ( empty( $result['status'] ) ) {
-			return new WP_Error( 'ur_abilities_cancel_failed', wp_strip_all_tags( $result['message'] ?? __( 'The subscription could not be cancelled.', 'user-registration' ) ), array( 'status' => 502 ) );
+			return UR_Abilities_Error::make( 'ur_abilities_cancel_failed', wp_strip_all_tags( $result['message'] ?? __( 'The subscription could not be cancelled.', 'user-registration' ) ), 502 );
 		}
 
 		return self::subscription_by_id( $input['id'] );
@@ -1153,7 +1143,7 @@ class UR_Abilities_Data {
 		$result = ( new \WPEverest\URMembership\Admin\Services\MembershipService() )->delete_membership( $plan->ID );
 
 		return empty( $result['status'] )
-			? new WP_Error( 'ur_abilities_delete_failed', wp_strip_all_tags( $result['message'] ?? '' ), array( 'status' => 409 ) )
+			? UR_Abilities_Error::conflict( 'ur_abilities_delete_failed', wp_strip_all_tags( $result['message'] ?? '' ) )
 			: self::deleted( $plan->ID, __( 'Plan deleted.', 'user-registration' ) );
 	}
 
@@ -1192,7 +1182,7 @@ class UR_Abilities_Data {
 
 		return ( new \WPEverest\URMembership\Admin\Repositories\MembershipGroupRepository() )->delete( $group->ID )
 			? self::deleted( $group->ID, __( 'Plan group deleted.', 'user-registration' ) )
-			: new WP_Error( 'ur_abilities_delete_failed', __( 'Sorry! There was an unexpected error while deleting the membership group.', 'user-registration' ), array( 'status' => 500 ) );
+			: UR_Abilities_Error::failed( 'ur_abilities_delete_failed', __( 'Sorry! There was an unexpected error while deleting the membership group.', 'user-registration' ) );
 	}
 
 	/**
@@ -1259,24 +1249,21 @@ class UR_Abilities_Data {
 			return self::not_found();
 		}
 
-		if ( ! ( new UR_Admin_User_Manager( $users[0] ) )->can_be_deleted() ) {
-			return new WP_Error( 'ur_abilities_forbidden', __( 'You cannot delete this member, for example your own account.', 'user-registration' ), array( 'status' => 403 ) );
-		}
+		$allowed = UR_Abilities_Guard::assert_not_protected_user( $users[0], 'delete' );
 
-		// Like approve and deny, never remove an administrator: that could lock everyone out of the site.
-		if ( user_can( $users[0], 'manage_options' ) ) {
-			return new WP_Error( 'ur_abilities_forbidden', __( 'You cannot delete an administrator.', 'user-registration' ), array( 'status' => 403 ) );
+		if ( is_wp_error( $allowed ) ) {
+			return $allowed;
 		}
 
 		$has_content = UR_Admin_User_Manager::users_have_content( array( $users[0]->ID ) );
 		$reassign    = $has_content && ! empty( $input['content_to'] ) ? (int) $input['content_to'] : null;
 
 		if ( $has_content && ! $reassign && empty( $input['delete_content'] ) ) {
-			return new WP_Error( 'ur_abilities_content_choice', __( 'This member owns posts or links. Give them to another user with content_to, or set delete_content to true to delete them.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_content_choice', __( 'This member owns posts or links. Give them to another user with content_to, or set delete_content to true to delete them.', 'user-registration' ) );
 		}
 
 		if ( $reassign && ( $reassign === $users[0]->ID || ! get_userdata( $reassign ) ) ) {
-			return new WP_Error( 'ur_abilities_invalid_user', __( 'content_to must be another existing user.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_user', __( 'content_to must be another existing user.', 'user-registration' ) );
 		}
 
 		return array(
@@ -1366,7 +1353,7 @@ class UR_Abilities_Data {
 		$result = ( new \WPEverest\URMembership\Admin\Services\MembershipService() )->create_membership_plan( self::plan_editor_data( $values, null ) );
 
 		if ( empty( $result['status'] ) ) {
-			return new WP_Error( 'ur_abilities_create_failed', wp_strip_all_tags( $result['message'] ?? '' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_create_failed', wp_strip_all_tags( $result['message'] ?? '' ) );
 		}
 
 		return self::plan_detail( get_post( $result['membership_id'] ) );
@@ -1413,7 +1400,7 @@ class UR_Abilities_Data {
 		$result = ( new \WPEverest\URMembership\Admin\Services\MembershipService() )->update_membership_plan( self::plan_editor_data( $change['values'], $change['plan'] ) );
 
 		if ( empty( $result['status'] ) ) {
-			return new WP_Error( 'ur_abilities_update_failed', wp_strip_all_tags( $result['message'] ?? '' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_update_failed', wp_strip_all_tags( $result['message'] ?? '' ) );
 		}
 
 		clean_post_cache( $change['plan']->ID );
@@ -1688,8 +1675,12 @@ class UR_Abilities_Data {
 		// admin already set up on the plan screen keeps its role as long as the request does not change it.
 		$role_changes = ! $current || ( array_key_exists( 'role', $input ) && sanitize_key( (string) $input['role'] ) !== (string) self::plan_detail( $current )['role'] );
 
-		if ( $role_changes && ur_registration_role_is_privileged( $values['role'] ) ) {
-			return self::invalid_plan( __( 'A plan cannot give a role with admin-level rights, or a role that does not exist. Choose a role such as subscriber.', 'user-registration' ) );
+		if ( $role_changes ) {
+			$allowed = UR_Abilities_Guard::assert_role_allowed( $values['role'] );
+
+			if ( is_wp_error( $allowed ) ) {
+				return $allowed;
+			}
 		}
 
 		if ( '' === $values['name'] ) {
@@ -1805,7 +1796,7 @@ class UR_Abilities_Data {
 		}
 
 		if ( ! $changes ) {
-			return new WP_Error( 'ur_abilities_no_change', __( 'Nothing would change. The plan already has these values.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_no_change', __( 'Nothing would change. The plan already has these values.', 'user-registration' ) );
 		}
 
 		if ( $money ) {
@@ -1813,7 +1804,7 @@ class UR_Abilities_Data {
 
 			if ( $holding ) {
 				/* translators: %d: number of members. */
-				return new WP_Error( 'ur_abilities_in_use', sprintf( _n( '%d member has an active, pending or trial subscription to this plan, so its price, type, billing period and trial cannot change. Make a new plan for new members instead. The name, description, role and on or off can still change.', '%d members have an active, pending or trial subscription to this plan, so its price, type, billing period and trial cannot change. Make a new plan for new members instead. The name, description, role and on or off can still change.', $holding, 'user-registration' ), $holding ), array( 'status' => 409 ) );
+				return UR_Abilities_Error::conflict( 'ur_abilities_in_use', sprintf( _n( '%d member has an active, pending or trial subscription to this plan, so its price, type, billing period and trial cannot change. Make a new plan for new members instead. The name, description, role and on or off can still change.', '%d members have an active, pending or trial subscription to this plan, so its price, type, billing period and trial cannot change. Make a new plan for new members instead. The name, description, role and on or off can still change.', $holding, 'user-registration' ), $holding ) );
 			}
 		}
 
@@ -1959,7 +1950,7 @@ class UR_Abilities_Data {
 	 * @return WP_Error
 	 */
 	private static function invalid_plan( $message ) {
-		return new WP_Error( 'ur_abilities_invalid_plan', $message, array( 'status' => 400 ) );
+		return UR_Abilities_Error::invalid( 'ur_abilities_invalid_plan', $message );
 	}
 
 	/**
@@ -1973,7 +1964,7 @@ class UR_Abilities_Data {
 		}
 
 		if ( ! \WPEverest\URMembership\Admin\Services\MembershipGroupService::is_available() ) {
-			return new WP_Error( 'ur_ability_plan_required', __( 'Membership groups need Pro with a Plus or higher plan and the Membership Groups module turned on.', 'user-registration' ), array( 'status' => 403 ) );
+			return UR_Abilities_Error::forbidden( 'ur_ability_plan_required', __( 'Membership groups need Pro with a Plus or higher plan and the Membership Groups module turned on.', 'user-registration' ) );
 		}
 
 		return true;
@@ -2193,7 +2184,7 @@ class UR_Abilities_Data {
 		}
 
 		if ( ! $changes ) {
-			return new WP_Error( 'ur_abilities_no_change', __( 'Nothing would change. The group already has these values.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_no_change', __( 'Nothing would change. The group already has these values.', 'user-registration' ) );
 		}
 
 		return array(
@@ -2246,7 +2237,7 @@ class UR_Abilities_Data {
 				$left_out = array_values( array_diff( $values['upgrade_order'], array_map( 'intval', array_keys( $paths ) ) ) );
 
 				/* translators: %s: the names of the plans. */
-				return new WP_Error( 'ur_abilities_group_failed', sprintf( __( 'The upgrade path cannot include %s, so nothing was saved. Leave it out of the group, or check the plan on the Memberships screen.', 'user-registration' ), self::plan_names( $left_out ) ), array( 'status' => 409 ) );
+				return UR_Abilities_Error::conflict( 'ur_abilities_group_failed', sprintf( __( 'The upgrade path cannot include %s, so nothing was saved. Leave it out of the group, or check the plan on the Memberships screen.', 'user-registration' ), self::plan_names( $left_out ) ) );
 			}
 
 			$meta['upgrade_type']  = $values['upgrade_type'];
@@ -2267,7 +2258,7 @@ class UR_Abilities_Data {
 		);
 
 		if ( empty( $result['status'] ) ) {
-			return new WP_Error( 'ur_abilities_group_failed', wp_strip_all_tags( $result['message'] ?? __( 'The group could not be saved.', 'user-registration' ) ), array( 'status' => 409 ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_group_failed', wp_strip_all_tags( $result['message'] ?? __( 'The group could not be saved.', 'user-registration' ) ) );
 		}
 
 		clean_post_cache( $result['membership_group_id'] );
@@ -2319,7 +2310,7 @@ class UR_Abilities_Data {
 
 		if ( $blocking ) {
 			/* translators: %d: number of members. */
-			return new WP_Error( 'ur_abilities_in_use', sprintf( _n( '%d member has an active, pending or trial subscription to this plan. Expire, cancel or move them first.', '%d members have an active, pending or trial subscription to this plan. Expire, cancel or move them first.', $blocking, 'user-registration' ), $blocking ), array( 'status' => 409 ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_in_use', sprintf( _n( '%d member has an active, pending or trial subscription to this plan. Expire, cancel or move them first.', '%d members have an active, pending or trial subscription to this plan. Expire, cancel or move them first.', $blocking, 'user-registration' ), $blocking ) );
 		}
 
 		return $plan;
@@ -2337,7 +2328,7 @@ class UR_Abilities_Data {
 		}
 
 		if ( ! \WPEverest\URMembership\Admin\Services\MembershipGroupService::is_available() ) {
-			return new WP_Error( 'ur_ability_plan_required', __( 'Membership groups need Pro with a Plus or higher plan and the Membership Groups module turned on.', 'user-registration' ), array( 'status' => 403 ) );
+			return UR_Abilities_Error::forbidden( 'ur_ability_plan_required', __( 'Membership groups need Pro with a Plus or higher plan and the Membership Groups module turned on.', 'user-registration' ) );
 		}
 
 		$group = get_post( $input['id'] );
@@ -2350,7 +2341,7 @@ class UR_Abilities_Data {
 
 		if ( '' != $form_id ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual -- Same check as the Membership Groups screen.
 			/* translators: %s: form ID. */
-			return new WP_Error( 'ur_abilities_in_use', sprintf( __( 'This group is used in registration form #%s. Remove it from the form first.', 'user-registration' ), $form_id ), array( 'status' => 409 ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_in_use', sprintf( __( 'This group is used in registration form #%s. Remove it from the form first.', 'user-registration' ), $form_id ) );
 		}
 
 		return $group;
@@ -2426,7 +2417,7 @@ class UR_Abilities_Data {
 
 		foreach ( $existing['items'] as $subscription ) {
 			if ( in_array( $subscription->status, array( 'active', 'trial', 'pending' ), true ) ) {
-				return new WP_Error( 'ur_abilities_no_change', __( 'This member already has this plan. Extend the subscription instead.', 'user-registration' ), array( 'status' => 409 ) );
+				return UR_Abilities_Error::conflict( 'ur_abilities_no_change', __( 'This member already has this plan. Extend the subscription instead.', 'user-registration' ) );
 			}
 		}
 
@@ -2436,7 +2427,7 @@ class UR_Abilities_Data {
 			$expiry = ! empty( $input['expiry_date'] ) ? $input['expiry_date'] : \WPEverest\URMembership\Admin\Services\SubscriptionService::get_expiry_date( current_time( 'Y-m-d' ), $meta['subscription']['duration'] ?? '', $meta['subscription']['value'] ?? 1 );
 
 			if ( ! $expiry || $expiry <= current_time( 'Y-m-d' ) ) {
-				return new WP_Error( 'ur_abilities_invalid_date', __( 'Give an expiry date after today for this recurring plan.', 'user-registration' ), array( 'status' => 400 ) );
+				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_date', __( 'Give an expiry date after today for this recurring plan.', 'user-registration' ) );
 			}
 		}
 
@@ -2468,7 +2459,7 @@ class UR_Abilities_Data {
 
 		// Lifetime plans store an empty or all-zero expiry date.
 		if ( strtotime( $subscription['expiry_date'] ) <= 0 ) {
-			return new WP_Error( 'ur_abilities_no_change', __( 'This subscription has no end date, so it cannot be extended.', 'user-registration' ), array( 'status' => 409 ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_no_change', __( 'This subscription has no end date, so it cannot be extended.', 'user-registration' ) );
 		}
 
 		$order   = ( new \WPEverest\URMembership\Admin\Repositories\OrdersRepository() )->get_order_by_subscription( $input['id'] );
@@ -2476,11 +2467,11 @@ class UR_Abilities_Data {
 
 		if ( ! in_array( $gateway, array( '', 'bank', 'manual', 'free' ), true ) ) {
 			/* translators: %s: payment gateway, for example stripe. */
-			return new WP_Error( 'ur_abilities_gateway_billed', sprintf( __( 'This subscription is billed by %s, which would still charge on the old date. Change it in the payment gateway instead.', 'user-registration' ), $gateway ), array( 'status' => 409 ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_gateway_billed', sprintf( __( 'This subscription is billed by %s, which would still charge on the old date. Change it in the payment gateway instead.', 'user-registration' ), $gateway ) );
 		}
 
 		if ( $input['expiry_date'] <= gmdate( 'Y-m-d', strtotime( $subscription['expiry_date'] ) ) ) {
-			return new WP_Error( 'ur_abilities_invalid_date', __( 'The new expiry date must be later than the current one.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_date', __( 'The new expiry date must be later than the current one.', 'user-registration' ) );
 		}
 
 		return $subscription;
@@ -2521,11 +2512,11 @@ class UR_Abilities_Data {
 
 		if ( ! in_array( $subscription['status'], array( 'active', 'trial' ), true ) ) {
 			/* translators: %s: subscription status. */
-			return new WP_Error( 'ur_abilities_no_change', sprintf( __( 'This subscription is %s, so it cannot be changed.', 'user-registration' ), $subscription['status'] ), array( 'status' => 409 ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_no_change', sprintf( __( 'This subscription is %s, so it cannot be changed.', 'user-registration' ), $subscription['status'] ) );
 		}
 
 		if ( get_user_meta( $subscription['member_id'], 'urm_pending_cancel_' . $id, true ) ) {
-			return new WP_Error( 'ur_abilities_no_change', __( 'This subscription is already set to cancel.', 'user-registration' ), array( 'status' => 409 ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_no_change', __( 'This subscription is already set to cancel.', 'user-registration' ) );
 		}
 
 		return $subscription;
@@ -2603,7 +2594,7 @@ class UR_Abilities_Data {
 	 */
 	public static function create_form( $input ) {
 		if ( ! ur_can_create_registration_form() ) {
-			return new WP_Error( 'ur_abilities_forbidden', __( 'Multiple registration forms cannot be created. Turn on the Multiple Registration module first.', 'user-registration' ), array( 'status' => 403 ) );
+			return UR_Abilities_Error::forbidden( 'ur_abilities_forbidden', __( 'Multiple registration forms cannot be created. Turn on the Multiple Registration module first.', 'user-registration' ) );
 		}
 
 		$slug     = isset( $input['template'] ) ? $input['template'] : 'blank';
@@ -2616,17 +2607,17 @@ class UR_Abilities_Data {
 		}
 
 		if ( ! $template ) {
-			return new WP_Error( 'ur_abilities_not_found', __( 'Form template not found. List the templates to see the slugs.', 'user-registration' ), array( 'status' => 404 ) );
+			return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'Form template not found. List the templates to see the slugs.', 'user-registration' ) );
 		}
 
 		if ( ! self::template_available( $template ) ) {
-			return new WP_Error( 'ur_ability_plan_required', __( 'This template needs a higher plan. Pick a template marked as available.', 'user-registration' ), array( 'status' => 403 ) );
+			return UR_Abilities_Error::forbidden( 'ur_ability_plan_required', __( 'This template needs a higher plan. Pick a template marked as available.', 'user-registration' ) );
 		}
 
 		$form_id = UR()->form->create( sanitize_text_field( $input['title'] ), $slug );
 
 		if ( ! $form_id || is_wp_error( $form_id ) ) {
-			return new WP_Error( 'ur_abilities_create_failed', __( 'Something went wrong, please try again later', 'user-registration' ), array( 'status' => 500 ) );
+			return UR_Abilities_Error::failed( 'ur_abilities_create_failed', __( 'Something went wrong, please try again later', 'user-registration' ) );
 		}
 
 		// The admin opens a new form in the builder; an AI-made form waits as a draft, with the asked title, for the admin to publish.
@@ -2662,13 +2653,13 @@ class UR_Abilities_Data {
 		}
 
 		if ( ! in_array( $input['type'], self::field_types(), true ) ) {
-			return new WP_Error( 'ur_abilities_invalid_type', __( 'This field type is not available here. Pro fields need Pro, and password fields cannot be added.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_type', __( 'This field type is not available here. Pro fields need Pro, and password fields cannot be added.', 'user-registration' ) );
 		}
 
 		$class = ur_load_form_field_class( $input['type'] );
 
 		if ( ! $class || ! class_exists( $class ) ) {
-			return new WP_Error( 'ur_abilities_invalid_type', __( 'This field type is not available here.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_type', __( 'This field type is not available here.', 'user-registration' ) );
 		}
 
 		$field_class = $class::get_instance();
@@ -2682,7 +2673,7 @@ class UR_Abilities_Data {
 		if ( in_array( $field_name, $taken, true ) ) {
 			if ( ! preg_match( '/_\d+$/', $field_name ) ) {
 				/* translators: %s: field type. */
-				return new WP_Error( 'ur_abilities_no_change', sprintf( __( 'This form already has a %s field.', 'user-registration' ), $input['type'] ), array( 'status' => 409 ) );
+				return UR_Abilities_Error::conflict( 'ur_abilities_no_change', sprintf( __( 'This form already has a %s field.', 'user-registration' ), $input['type'] ) );
 			}
 
 			$base = preg_replace( '/_\d+$/', '', $field_name );
@@ -2981,8 +2972,8 @@ class UR_Abilities_Data {
 
 		// Same ladder as the template screen: a Personal template works on every paid plan, a Plus one from Plus up.
 		$ladder = array(
-			'personal' => array( 'personal', 'plus', 'professional', 'agency' ),
-			'plus'     => array( 'plus', 'professional', 'agency' ),
+			UR_Abilities::PLAN_PERSONAL => array( UR_Abilities::PLAN_PERSONAL, UR_Abilities::PLAN_PLUS, UR_Abilities::PLAN_PROFESSIONAL, UR_Abilities::LICENSE_AGENCY ),
+			UR_Abilities::PLAN_PLUS     => array( UR_Abilities::PLAN_PLUS, UR_Abilities::PLAN_PROFESSIONAL, UR_Abilities::LICENSE_AGENCY ),
 		);
 
 		foreach ( (array) ( $template->plan ?? array() ) as $plan ) {
@@ -3019,7 +3010,7 @@ class UR_Abilities_Data {
 		$rows = json_decode( $post->post_content );
 
 		if ( ! is_array( $rows ) || empty( $rows ) || ! is_array( $rows[0] ) || empty( $rows[0] ) ) {
-			return new WP_Error( 'ur_abilities_invalid_form', __( 'This form has no fields layout to change. Open it in the form builder first.', 'user-registration' ), array( 'status' => 409 ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_invalid_form', __( 'This form has no fields layout to change. Open it in the form builder first.', 'user-registration' ) );
 		}
 
 		return array(
@@ -3062,7 +3053,7 @@ class UR_Abilities_Data {
 				)
 			);
 		} catch ( Exception $e ) {
-			return new WP_Error( 'ur_abilities_invalid_form', wp_strip_all_tags( $e->getMessage() ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_form', wp_strip_all_tags( $e->getMessage() ) );
 		}
 
 		return self::get_form( array( 'id' => $form['post']->ID ) );
@@ -3079,11 +3070,11 @@ class UR_Abilities_Data {
 		$settings = $field->general_setting;
 
 		if ( isset( $input['required'] ) && in_array( $settings->field_name ?? '', ur_get_required_fields(), true ) ) {
-			return new WP_Error( 'ur_abilities_no_change', __( 'This field is always required.', 'user-registration' ), array( 'status' => 409 ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_no_change', __( 'This field is always required.', 'user-registration' ) );
 		}
 
 		if ( isset( $input['options'] ) && ! isset( $settings->options ) ) {
-			return new WP_Error( 'ur_abilities_invalid_input', __( 'Only dropdown, radio and checkbox fields have choices.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'Only dropdown, radio and checkbox fields have choices.', 'user-registration' ) );
 		}
 
 		foreach ( array( 'label', 'placeholder', 'description' ) as $key ) {
@@ -3152,7 +3143,7 @@ class UR_Abilities_Data {
 	 * @return WP_Error
 	 */
 	private static function field_not_found() {
-		return new WP_Error( 'ur_abilities_not_found', __( 'Field not found in this form. Read the form to see its field names.', 'user-registration' ), array( 'status' => 404 ) );
+		return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'Field not found in this form. Read the form to see its field names.', 'user-registration' ) );
 	}
 
 	/**
@@ -3183,7 +3174,7 @@ class UR_Abilities_Data {
 			array_filter(
 				array_keys( ur_get_default_admin_roles() ),
 				function ( $role ) {
-					return ! ur_registration_role_is_privileged( $role );
+					return UR_Abilities_Guard::role_allowed( $role );
 				}
 			)
 		);
@@ -3205,11 +3196,11 @@ class UR_Abilities_Data {
 		$settings = (array) $input['settings'];
 
 		if ( empty( $settings ) ) {
-			return new WP_Error( 'ur_abilities_no_change', __( 'Give at least one setting to change.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_no_change', __( 'Give at least one setting to change.', 'user-registration' ) );
 		}
 
 		$invalid = function ( $message ) {
-			return new WP_Error( 'ur_abilities_invalid_input', $message, array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', $message );
 		};
 
 		if ( isset( $settings['login_option'] ) && ! array_key_exists( $settings['login_option'], ur_login_option() ) ) {
@@ -3291,7 +3282,7 @@ class UR_Abilities_Data {
 		if ( 'addon' === $entry['type'] ) {
 			// Installing downloads and runs code, so only an addon that is already on the site is switched on.
 			if ( 'not-installed' === $entry['status'] || ! file_exists( WP_PLUGIN_DIR . '/' . $plugin ) ) {
-				return new WP_Error( 'ur_abilities_addon_not_installed', __( 'This addon is not installed on the site. Install it from the Addons screen first, because AI assistants cannot install plugins.', 'user-registration' ), array( 'status' => 400 ) );
+				return UR_Abilities_Error::invalid( 'ur_abilities_addon_not_installed', __( 'This addon is not installed on the site. Install it from the Addons screen first, because AI assistants cannot install plugins.', 'user-registration' ) );
 			}
 
 			$status = UR_Modules::ur_install_addons( $entry['slug'], $entry['name'], $plugin );
@@ -3300,7 +3291,7 @@ class UR_Abilities_Data {
 		}
 
 		if ( empty( $status['success'] ) ) {
-			return new WP_Error( 'ur_abilities_module_failed', ! empty( $status['errorMessage'] ) && is_string( $status['errorMessage'] ) ? $status['errorMessage'] : __( 'It could not be turned on. Try again later.', 'user-registration' ), array( 'status' => 500 ) );
+			return UR_Abilities_Error::failed( 'ur_abilities_module_failed', ! empty( $status['errorMessage'] ) && is_string( $status['errorMessage'] ) ? $status['errorMessage'] : __( 'It could not be turned on. Try again later.', 'user-registration' ) );
 		}
 
 		$fresh = self::module_find( $entry['slug'] );
@@ -3360,7 +3351,7 @@ class UR_Abilities_Data {
 				? __( 'You have multiple registration forms, so you can\'t deactivate the module.', 'user-registration' )
 				: __( 'It could not be turned off. Try again later.', 'user-registration' );
 
-			return new WP_Error( 'ur_abilities_module_failed', $message, array( 'status' => 'user-registration-multiple-registration' === $entry['slug'] ? 400 : 500 ) );
+			return UR_Abilities_Error::make( 'ur_abilities_module_failed', $message, 'user-registration-multiple-registration' === $entry['slug'] ? 400 : 500 );
 		}
 
 		$fresh = self::module_find( $entry['slug'] );
@@ -3389,7 +3380,7 @@ class UR_Abilities_Data {
 				'name'          => wp_strip_all_tags( (string) ( $item->title ?? $item->name ?? $item->slug ) ),
 				'type'          => 'addon' === ( $item->type ?? '' ) ? 'addon' : 'module',
 				'status'        => in_array( $item->status ?? '', array( 'active', 'not-installed' ), true ) ? $item->status : 'inactive',
-				'required_plan' => self::lowest_plan( $plans ),
+				'required_plan' => UR_Abilities::lowest_plan( $plans ),
 				'available'     => UR_Abilities::plan_allows( $plans ),
 				'plans'         => $plans,
 			);
@@ -3424,15 +3415,13 @@ class UR_Abilities_Data {
 		$entry = self::module_find( $slug );
 
 		if ( ! $entry ) {
-			return new WP_Error( 'ur_abilities_not_found', __( 'Module or addon not found. List them to see the slugs.', 'user-registration' ), array( 'status' => 404 ) );
+			return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'Module or addon not found. List them to see the slugs.', 'user-registration' ) );
 		}
 
-		// Payment gateways carry keys and money settings, so they stay with the admin. The list names each gateway, so one
-		// whose slug has none of the usual words, such as Mollie, is covered too, and an addon can add its own.
-		$protected = (array) apply_filters( 'user_registration_ability_protected_modules', self::PROTECTED_MODULES );
+		$changeable = UR_Abilities_Guard::assert_module_changeable( $entry['slug'] );
 
-		if ( in_array( $entry['slug'], $protected, true ) || preg_match( '/stripe|paypal|authorize|mollie|payments/', $entry['slug'] ) ) {
-			return new WP_Error( 'ur_abilities_module_protected', __( 'Payment gateways are turned on and off on the Modules and Addons screen, not by AI assistants.', 'user-registration' ), array( 'status' => 403 ) );
+		if ( is_wp_error( $changeable ) ) {
+			return $changeable;
 		}
 
 		return $entry;
@@ -3446,22 +3435,6 @@ class UR_Abilities_Data {
 	 */
 	private static function module_output( $entry ) {
 		return array_diff_key( $entry, array( 'plans' => true ) );
-	}
-
-	/**
-	 * Name the lowest plan that includes something.
-	 *
-	 * @param array $plans Plan slugs.
-	 * @return string
-	 */
-	private static function lowest_plan( $plans ) {
-		foreach ( array( 'free', 'personal', 'plus', 'professional', 'themegrill agency' ) as $plan ) {
-			if ( in_array( $plan, $plans, true ) ) {
-				return $plan;
-			}
-		}
-
-		return 'free';
 	}
 
 	/**
@@ -3550,7 +3523,7 @@ class UR_Abilities_Data {
 	 */
 	public static function get_site_assistant() {
 		if ( ! function_exists( 'ur_get_site_assistant_data' ) ) {
-			return new WP_Error( 'ur_abilities_unavailable', __( 'The Site Assistant is not available on this site.', 'user-registration' ), array( 'status' => 404 ) );
+			return UR_Abilities_Error::not_found( 'ur_abilities_unavailable', __( 'The Site Assistant is not available on this site.', 'user-registration' ) );
 		}
 
 		$data  = ur_get_site_assistant_data();
@@ -3648,7 +3621,7 @@ class UR_Abilities_Data {
 		$value = UR_Admin_Settings::sanitize_setting_value( $change['field'], $input['value'], $input['id'] );
 
 		if ( null === $value ) {
-			return new WP_Error( 'ur_abilities_invalid_input', __( 'This value cannot be saved for this setting.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'This value cannot be saved for this setting.', 'user-registration' ) );
 		}
 
 		UR_Admin_Settings::update_setting_options( array( $input['id'] => $value ) );
@@ -3761,13 +3734,13 @@ class UR_Abilities_Data {
 		$item  = self::setting( $input['id'], $entry );
 
 		if ( null === $item || ! $item['editable'] ) {
-			return new WP_Error( 'ur_abilities_forbidden', __( 'AI assistants cannot change this setting. Secrets, the license, tools and some field types are left to the settings screen.', 'user-registration' ), array( 'status' => 403 ) );
+			return UR_Abilities_Error::forbidden( 'ur_abilities_forbidden', __( 'AI assistants cannot change this setting. Secrets, the license, tools and some field types are left to the settings screen.', 'user-registration' ) );
 		}
 
 		$error = self::setting_value_error( $field, $input['value'] );
 
 		if ( '' !== $error ) {
-			return new WP_Error( 'ur_abilities_invalid_input', $error, array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', $error );
 		}
 
 		// The settings screen checks a whole section at once, so check the new value alongside the section's current values.
@@ -3783,7 +3756,7 @@ class UR_Abilities_Data {
 		$page_error              = UR_Admin_Settings::get_save_error( apply_filters( 'user_registration_settings_prevent_default_login', $section ) );
 
 		if ( '' !== $page_error ) {
-			return new WP_Error( 'ur_abilities_invalid_input', $page_error, array( 'status' => 400 ) );
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', $page_error );
 		}
 
 		return array(
@@ -3851,9 +3824,7 @@ class UR_Abilities_Data {
 		if ( $options && ! array_diff( $options, array_keys( wp_roles()->roles ) ) ) {
 			foreach ( $values as $role ) {
 				// Blocking the dashboard only locks people out when the role runs the site, so only that is refused there.
-				$locked_out = 'user_registration_general_setting_disabled_user_roles' === $field['id'] ? ( get_role( $role ) && get_role( $role )->has_cap( 'manage_options' ) ) : ur_registration_role_is_privileged( $role );
-
-				if ( $locked_out ) {
+				if ( ! UR_Abilities_Guard::role_allowed( $role, 'user_registration_general_setting_disabled_user_roles' === $field['id'] ? 'block_login' : 'assign' ) ) {
 					return __( 'Admin-level roles are never allowed here.', 'user-registration' );
 				}
 			}
@@ -3868,7 +3839,7 @@ class UR_Abilities_Data {
 	 * @return WP_Error
 	 */
 	private static function setting_not_found() {
-		return new WP_Error( 'ur_abilities_not_found', __( 'Setting not found. List the settings to see their IDs.', 'user-registration' ), array( 'status' => 404 ) );
+		return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'Setting not found. List the settings to see their IDs.', 'user-registration' ) );
 	}
 
 	/**
@@ -3886,7 +3857,7 @@ class UR_Abilities_Data {
 	 * @return WP_Error
 	 */
 	private static function membership_unavailable() {
-		return new WP_Error( 'ur_abilities_membership_disabled', __( 'Membership is not enabled on this site.', 'user-registration' ), array( 'status' => 403 ) );
+		return UR_Abilities_Error::forbidden( 'ur_abilities_membership_disabled', __( 'Membership is not enabled on this site.', 'user-registration' ) );
 	}
 
 	/**
@@ -3895,6 +3866,7 @@ class UR_Abilities_Data {
 	 * @return WP_Error
 	 */
 	private static function pro_only() {
+		// The status sits in the error data with the upgrade link, so this one is built by hand.
 		return new WP_Error(
 			'ur_ability_plan_required',
 			__( 'Subscription type is a paid feature.', 'user-registration' ),
@@ -3918,6 +3890,6 @@ class UR_Abilities_Data {
 	 * @return WP_Error
 	 */
 	private static function not_found() {
-		return new WP_Error( 'ur_abilities_not_found', __( 'Registration record not found.', 'user-registration' ), array( 'status' => 404 ) );
+		return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'Registration record not found.', 'user-registration' ) );
 	}
 }

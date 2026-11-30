@@ -18,6 +18,49 @@ class UR_Abilities_Activity {
 	const SOURCE = 'user-registration-ai';
 
 	/**
+	 * The id of the AI request being served.
+	 *
+	 * @var string
+	 */
+	private static $request_id = '';
+
+	/**
+	 * The id of this AI request. It is written to the log, handed out with a preview and added to an error, so one request can
+	 * be followed from the AI app to the log.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @return string
+	 */
+	public static function request_id() {
+		if ( '' === self::$request_id ) {
+			self::$request_id = wp_generate_uuid4();
+		}
+
+		return self::$request_id;
+	}
+
+	/**
+	 * Add the request id to an error, so the AI app can quote it.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param mixed $result What an ability or a permission check returned.
+	 * @return mixed The same result.
+	 */
+	public static function tag_error( $result ) {
+		if ( is_wp_error( $result ) ) {
+			$data               = $result->get_error_data();
+			$data               = is_array( $data ) ? $data : array();
+			$data['request_id'] = self::request_id();
+
+			$result->add_data( $data );
+		}
+
+		return $result;
+	}
+
+	/**
 	 * Wrap a permission check so a refused call is recorded.
 	 *
 	 * @since xx.xx.xx
@@ -43,7 +86,7 @@ class UR_Abilities_Activity {
 				);
 			}
 
-			return $result;
+			return self::tag_error( $result );
 		};
 	}
 
@@ -87,7 +130,7 @@ class UR_Abilities_Activity {
 				) + self::describe( $result )
 			);
 
-			return $result;
+			return self::tag_error( $result );
 		};
 	}
 
@@ -109,6 +152,7 @@ class UR_Abilities_Activity {
 			'targets'     => substr( (string) ( $entry['targets'] ?? '' ), 0, 255 ),
 			'items'       => isset( $entry['items'] ) ? (int) $entry['items'] : null,
 			'duration_ms' => (int) ( $entry['duration_ms'] ?? 0 ),
+			'request_id'  => self::request_id(),
 		);
 
 		self::note_call( $row );
@@ -126,7 +170,7 @@ class UR_Abilities_Activity {
 		 *
 		 * @since xx.xx.xx
 		 *
-		 * @param array $row user_id, app, ability, level, outcome, code, targets (ids), items and duration_ms. It
+		 * @param array $row user_id, app, ability, level, outcome, code, targets (ids), items, duration_ms and request_id. It
 		 *                   holds no member details.
 		 */
 		do_action( 'user_registration_ai_activity_logged', $row );
@@ -169,6 +213,7 @@ class UR_Abilities_Activity {
 				$row['targets'],
 				null === $row['items'] ? '' : $row['items'] . ' items',
 				$row['duration_ms'] . ' ms',
+				'request ' . $row['request_id'],
 			),
 			'strlen'
 		);

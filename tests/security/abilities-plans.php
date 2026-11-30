@@ -164,29 +164,7 @@ namespace WPEverest\URMembership\Admin\Repositories {
 namespace {
 	require __DIR__ . '/bootstrap.php';
 
-	class WP_Error {
-		private $code;
-		private $message;
-		private $data;
-
-		public function __construct( $code = '', $message = '', $data = '' ) {
-			$this->code    = $code;
-			$this->message = $message;
-			$this->data    = $data;
-		}
-
-		public function get_error_code() {
-			return $this->code;
-		}
-
-		public function get_error_message() {
-			return $this->message;
-		}
-
-		public function get_error_data() {
-			return $this->data;
-		}
-	}
+	require __DIR__ . '/abilities-bootstrap.php';
 
 	function is_wp_error( $thing ) {
 		return $thing instanceof WP_Error;
@@ -493,10 +471,10 @@ namespace {
 	fresh();
 	foreach ( array( 'administrator', 'ghost' ) as $bad_role ) {
 		$refused = UR_Abilities_Data::create_membership( array( 'name' => 'Boss', 'type' => 'free', 'role' => $bad_role ) );
-		security_assert( 'ur_abilities_invalid_plan' === code( $refused ) && array() === $saves, 'A new plan cannot give the role ' . $bad_role );
+		security_assert( 'ur_abilities_role_not_allowed' === code( $refused ) && array() === $saves, 'A new plan cannot give the role ' . $bad_role );
 	}
 	$updated = UR_Abilities_Data::update_membership( array( 'id' => 10, 'role' => 'administrator' ) );
-	security_assert( 'ur_abilities_invalid_plan' === code( $updated ) && array() === $saves, 'A plan cannot be changed to give an admin-level role' );
+	security_assert( 'ur_abilities_role_not_allowed' === code( $updated ) && array() === $saves, 'A plan cannot be changed to give an admin-level role' );
 	plan_post( 16, 'Staff', 'free', array( 'role' => 'administrator', 'amount' => 0 ) );
 	$kept_role = UR_Abilities_Data::preview_update_membership( array( 'id' => 16, 'description' => 'Set up on the plan screen' ) );
 	security_assert( ! is_wp_error( $kept_role ), 'A plan the admin already set to a privileged role can still be edited when the role is not touched' );

@@ -46,6 +46,7 @@ class UR_Abilities_Safety {
 						'message'            => array( 'type' => 'string' ),
 						'preview'            => array( 'type' => 'string' ),
 						'confirm_token'      => array( 'type' => 'string' ),
+						'request_id'         => array( 'type' => 'string' ),
 						'expires_in'         => array( 'type' => 'integer' ),
 					)
 				),
@@ -94,7 +95,7 @@ class UR_Abilities_Safety {
 		}
 
 		if ( ! is_string( $preview ) || '' === $preview ) {
-			return new WP_Error( 'ur_ability_preview_failed', __( 'The preview could not be made, so nothing was run.', 'user-registration' ), array( 'status' => 500 ) );
+			return UR_Abilities_Error::failed( 'ur_ability_preview_failed', __( 'The preview could not be made, so nothing was run.', 'user-registration' ) );
 		}
 
 		/**
@@ -110,8 +111,9 @@ class UR_Abilities_Safety {
 		set_transient(
 			self::TRANSIENT_PREFIX . $token,
 			array(
-				'request' => self::fingerprint( $name, $input ),
-				'user'    => get_current_user_id(),
+				'request'    => self::fingerprint( $name, $input ),
+				'user'       => get_current_user_id(),
+				'request_id' => UR_Abilities_Activity::request_id(),
 			),
 			$ttl
 		);
@@ -121,6 +123,7 @@ class UR_Abilities_Safety {
 			'message'            => __( 'Nothing has changed yet. To go ahead, run the same request again with this confirm_token.', 'user-registration' ),
 			'preview'            => $preview,
 			'confirm_token'      => $token,
+			'request_id'         => UR_Abilities_Activity::request_id(),
 			'expires_in'         => $ttl,
 		);
 	}
@@ -128,8 +131,8 @@ class UR_Abilities_Safety {
 	/**
 	 * Run the ability once, only for the request and the user the code was made for.
 	 *
-	 * The code is read and then deleted, so two confirmations arriving at the same instant could both pass. They come from
-	 * the same user for the same request, so the effect is the same request running twice.
+	 * The code is claimed by deleting it. A delete removes the row for only one of two confirmations arriving at the same
+	 * instant, so only that one runs.
 	 *
 	 * @param string $name    Ability name.
 	 * @param array  $ability Ability definition.
@@ -141,11 +144,12 @@ class UR_Abilities_Safety {
 		$key    = self::TRANSIENT_PREFIX . $token;
 		$stored = get_transient( $key );
 
-		// A code works once, even when the request below turns out to be a different one.
-		delete_transient( $key );
+		// A code works once, even when the request below turns out to be a different one. Only the request that deletes the
+		// row has claimed it.
+		$claimed = delete_transient( $key );
 
-		if ( ! is_array( $stored ) || (int) get_current_user_id() !== (int) $stored['user'] || ! hash_equals( (string) $stored['request'], self::fingerprint( $name, $input ) ) ) {
-			return new WP_Error( 'ur_ability_confirm_invalid', __( 'The confirmation is missing, expired, already used or made for a different request. Ask again to get a new preview.', 'user-registration' ), array( 'status' => 400 ) );
+		if ( ! $claimed || ! is_array( $stored ) || (int) get_current_user_id() !== (int) $stored['user'] || ! hash_equals( (string) $stored['request'], self::fingerprint( $name, $input ) ) ) {
+			return UR_Abilities_Error::invalid( 'ur_ability_confirm_invalid', __( 'The confirmation is missing, expired, already used or made for a different request. Ask again to get a new preview.', 'user-registration' ) );
 		}
 
 		return call_user_func( $ability['execute'], $input );

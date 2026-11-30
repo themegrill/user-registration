@@ -14,42 +14,7 @@
 
 require __DIR__ . '/bootstrap.php';
 
-class WP_Error {
-	/**
-	 * Error code.
-	 *
-	 * @var string
-	 */
-	public $code;
-
-	/**
-	 * Error message.
-	 *
-	 * @var string
-	 */
-	public $message;
-
-	/**
-	 * Error data.
-	 *
-	 * @var mixed
-	 */
-	public $data;
-
-	public function __construct( $code = '', $message = '', $data = '' ) {
-		$this->code    = $code;
-		$this->message = $message;
-		$this->data    = $data;
-	}
-
-	public function get_error_code() {
-		return $this->code;
-	}
-
-	public function get_error_data() {
-		return $this->data;
-	}
-}
+require __DIR__ . '/abilities-bootstrap.php';
 
 class UR_Abilities_Data {
 	public static function __callStatic( $name, $args ) {
@@ -144,6 +109,17 @@ security_assert( $original === array_values( array_intersect( $core, $original )
 foreach ( $GLOBALS['registered'] as $name => $ability ) {
 	security_assert( ( true === $ability['meta']['annotations']['readonly'] && false === $ability['meta']['annotations']['destructive'] ) || 0 === strpos( $ability['description'], 'Not available now' ), $name . ' only reads while changes are off, or says it is not available' );
 }
+// Every ability, whoever adds it, has the same safety path: a logged permission check and run, a label and both schemas.
+// A new ability that skips the wrapper fails here without a test of its own.
+foreach ( $GLOBALS['registered'] as $name => $ability ) {
+	foreach ( array( 'permission_callback', 'execute_callback' ) as $key ) {
+		$scope = $ability[ $key ] instanceof Closure ? ( new ReflectionFunction( $ability[ $key ] ) )->getClosureScopeClass() : null;
+		security_assert( $scope && 'UR_Abilities_Activity' === $scope->getName(), $name . ' has its ' . $key . ' wrapped by the activity log' );
+	}
+	security_assert( 'object' === ( $ability['input_schema']['type'] ?? '' ) && ! empty( $ability['output_schema'] ) && '' !== trim( (string) $ability['label'] ) && '' !== trim( (string) $ability['description'] ), $name . ' has a label, a description and both schemas' );
+	security_assert( isset( $ability['meta']['annotations']['readonly'], $ability['meta']['annotations']['destructive'] ), $name . ' says whether it only reads and whether it destroys' );
+}
+
 // With changes allowed, the core abilities that count for the addon check below.
 $GLOBALS['options']['user_registration_ability_allow_changes'] = 'yes';
 $core = array_keys( abilities_after_register() );

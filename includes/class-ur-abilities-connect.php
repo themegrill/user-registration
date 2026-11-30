@@ -105,7 +105,7 @@ class UR_Abilities_Connect {
 	 */
 	public static function create_connection( $app_name ) {
 		if ( ! wp_is_application_passwords_available() ) {
-			return new WP_Error( 'ur_ai_app_passwords_off', __( 'Application passwords are turned off on this site. Your host or a security plugin may have turned them off.', 'user-registration' ), array( 'status' => 400 ) );
+			return UR_Abilities_Error::make( 'ur_ai_app_passwords_off', __( 'Application passwords are turned off on this site. Your host or a security plugin may have turned them off.', 'user-registration' ), 400 );
 		}
 
 		UR_Abilities_Role::ensure_role();

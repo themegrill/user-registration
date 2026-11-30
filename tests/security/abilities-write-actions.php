@@ -15,23 +15,7 @@
 
 require __DIR__ . '/bootstrap.php';
 
-class WP_Error {
-	public $code;
-	public $data;
-
-	public function __construct( $code = '', $message = '', $data = '' ) {
-		$this->code = $code;
-		$this->data = $data;
-	}
-
-	public function get_error_code() {
-		return $this->code;
-	}
-
-	public function get_error_data() {
-		return $this->data;
-	}
-}
+require __DIR__ . '/abilities-bootstrap.php';
 
 class UR_Abilities_Data {
 	public static function __callStatic( $name, $args ) {
@@ -106,7 +90,10 @@ function get_transient( $key ) {
 	return $GLOBALS['transients'][ $key ][0] ?? false;
 }
 function delete_transient( $key ) {
+	$had = isset( $GLOBALS['transients'][ $key ] );
 	unset( $GLOBALS['transients'][ $key ] );
+
+	return $had;
 }
 function wp_register_ability( $name, $args ) {
 	$GLOBALS['registered'][ $name ] = $args;
@@ -287,7 +274,8 @@ $data_php = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abili
 security_assert( preg_match( "/LOCKED_SETTING_TABS = array\([^)]*'payment'/", $data_php ), 'The Payment tab is never changed by AI' );
 security_assert( false !== strpos( $data_php, 'return ! in_array( $id, $safe, true ) || in_array( $id, $risky, true );' ) && false === strpos( $data_php, "strpos( \$id, 'role' )" ), 'Every setting shows a preview unless it is on the harmless list, not by name' );
 security_assert( preg_match( "/SAFE_SETTINGS = array\(\);/", $data_php ), 'The harmless list starts empty' );
-security_assert( false !== strpos( $data_php, 'user_can( $users[0], ' . chr( 39 ) . 'manage_options' . chr( 39 ) . ' )' ) && false !== strpos( $data_php, 'You cannot delete an administrator.' ), 'Deleting an administrator is refused, like approve and deny' );
+$guard_php = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-guard.php' );
+security_assert( false !== strpos( $guard_php, 'user_can( $user, ' . chr( 39 ) . 'manage_options' . chr( 39 ) . ' )' ) && false !== strpos( $guard_php, 'You cannot delete an administrator.' ) && false !== strpos( $data_php, "assert_not_protected_user( \$users[0], 'delete' )" ), 'Deleting an administrator is refused by the central guard, like approve and deny' );
 
 // No ability may declare an admin right in its caps: the AI user is lent every declared right, so it would pass every
 // per-object check, including the guards that keep plan abilities from changing roles.

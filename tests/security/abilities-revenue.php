@@ -16,23 +16,7 @@
 require __DIR__ . '/bootstrap.php';
 require __DIR__ . '/abilities-activity-stubs.php';
 
-class WP_Error {
-	public $code;
-	public $data;
-
-	public function __construct( $code = '', $message = '', $data = '' ) {
-		$this->code = $code;
-		$this->data = $data;
-	}
-
-	public function get_error_code() {
-		return $this->code;
-	}
-
-	public function get_error_data() {
-		return $this->data;
-	}
-}
+require __DIR__ . '/abilities-bootstrap.php';
 
 eval(
 	'namespace WPEverest\URMembership\Admin\Repositories;

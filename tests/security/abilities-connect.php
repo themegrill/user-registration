@@ -14,23 +14,7 @@
 
 require __DIR__ . '/bootstrap.php';
 
-class WP_Error {
-	private $code;
-	private $message;
-
-	public function __construct( $code = '', $message = '' ) {
-		$this->code    = $code;
-		$this->message = $message;
-	}
-
-	public function get_error_code() {
-		return $this->code;
-	}
-
-	public function get_error_message() {
-		return $this->message;
-	}
-}
+require __DIR__ . '/abilities-bootstrap.php';
 
 class WP_User {
 	public $ID;

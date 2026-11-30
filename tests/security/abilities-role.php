@@ -15,13 +15,7 @@
 
 require __DIR__ . '/bootstrap.php';
 
-class WP_Error {
-	public $code;
-
-	public function __construct( $code = '' ) {
-		$this->code = $code;
-	}
-}
+require __DIR__ . '/abilities-bootstrap.php';
 
 class WP_User {
 	public $roles;

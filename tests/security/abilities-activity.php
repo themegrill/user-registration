@@ -14,23 +14,7 @@
 
 require __DIR__ . '/bootstrap.php';
 
-class WP_Error {
-	private $code;
-	private $data;
-
-	public function __construct( $code = '', $message = '', $data = '' ) {
-		$this->code = $code;
-		$this->data = $data;
-	}
-
-	public function get_error_code() {
-		return $this->code;
-	}
-
-	public function get_error_data() {
-		return $this->data;
-	}
-}
+require __DIR__ . '/abilities-bootstrap.php';
 
 $actions = array();
 $user_id = 3;
@@ -63,7 +47,7 @@ $result = $read( array( 'page' => 1 ) );
 list( $level, $line, $source ) = last_line();
 security_assert( 3 === count( $result['items'] ), 'The ability still returns its result untouched' );
 security_assert( 1 === logged_count() && 'info' === $level && 'user-registration-ai' === $source, 'A finished read is one info line under the AI source' );
-security_assert( 1 === preg_match( '/^AI \[READ\] list-memberships by user 3: success, 3 items, \d+ ms$/', $line ), 'The line names the level as a label, then the ability, user, result, item count and time' );
+security_assert( 1 === preg_match( '/^AI \[READ\] list-memberships by user 3: success, 3 items, \d+ ms, request [0-9a-f-]{36}$/', $line ), 'The line names the level as a label, then the ability, user, result, item count and time' );
 security_assert( false === strpos( $line, 'Paid Membership' ) && false === strpos( $line, 'Free' ), 'What the ability returned is never written' );
 
 // Ids are written, names and other values are not.
@@ -109,7 +93,7 @@ $allowed = UR_Abilities_Activity::wrap_permission(
 security_assert( false === $refuse( array( 'id' => 5 ) ) && true === $allowed(), 'The permission result is passed on untouched' );
 list( $level, $line ) = last_line();
 security_assert( $before + 1 === logged_count(), 'An allowed permission check writes nothing, the run itself is recorded' );
-security_assert( 'warning' === $level && 1 === preg_match( '/^AI \[WRITE\] update-member by user 3: refused, forbidden, id:5, \d+ ms$/', $line ), 'A refused call is a warning with the reason' );
+security_assert( 'warning' === $level && 1 === preg_match( '/^AI \[WRITE\] update-member by user 3: refused, forbidden, id:5, \d+ ms, request [0-9a-f-]{36}$/', $line ), 'A refused call is a warning with the reason' );
 
 $locked = UR_Abilities_Activity::wrap_permission(
 	'list-coupons',
@@ -191,7 +175,7 @@ security_assert( 'error' === $level && false !== strpos( $line, 'error, exceptio
 // The entry is handed to the hook without member details.
 $row = end( $GLOBALS['actions']['user_registration_ai_activity_logged'] )[0];
 security_assert( 3 === $row['user_id'] && 'list-orders' === $row['ability'] && 'error' === $row['outcome'], 'The hook receives the entry' );
-security_assert( array( 'user_id', 'app', 'ability', 'level', 'outcome', 'code', 'targets', 'items', 'duration_ms' ) === array_keys( $row ), 'The entry has only the allowed fields' );
+security_assert( array( 'user_id', 'app', 'ability', 'level', 'outcome', 'code', 'targets', 'items', 'duration_ms', 'request_id' ) === array_keys( $row ), 'The entry has only the allowed fields' );
 
 // The label tells a read from a change at a glance.
 $remove = UR_Abilities_Activity::wrap_execute(
@@ -248,3 +232,9 @@ security_assert( $no_app_before, 'A call that did not come through an applicatio
 $logger = security_function( 'includes/class-ur-logger.php', 'log' );
 security_assert( false === strpos( $logger, 'user-registration-ai' ) && false !== strpos( $logger, 'user_registration_enable_log' ), 'The logger holds back the AI source while Enable Log is off' );
 security_assert( 'user-registration-ai' === UR_Abilities_Activity::SOURCE, 'Every AI line is written under the AI source' );
+
+// One id follows a request through the log, the preview and an error.
+$tagged = UR_Abilities_Activity::tag_error( new WP_Error( 'ur_abilities_forbidden', 'No', array( 'status' => 403 ) ) );
+security_assert( 403 === $tagged->get_error_data()['status'] && UR_Abilities_Activity::request_id() === $tagged->get_error_data()['request_id'], 'An error keeps its status and gains the request id' );
+security_assert( 'fine' === UR_Abilities_Activity::tag_error( 'fine' ), 'A result that is not an error is left alone' );
+security_assert( UR_Abilities_Activity::request_id() === UR_Abilities_Activity::request_id() && 1 === preg_match( '/^[0-9a-f-]{36}$/', UR_Abilities_Activity::request_id() ), 'The id stays the same for the whole request' );

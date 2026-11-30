@@ -14,23 +14,7 @@
 
 require __DIR__ . '/bootstrap.php';
 
-class WP_Error {
-	public $code;
-	public $data;
-
-	public function __construct( $code = '', $message = '', $data = '' ) {
-		$this->code = $code;
-		$this->data = $data;
-	}
-
-	public function get_error_code() {
-		return $this->code;
-	}
-
-	public function get_error_data() {
-		return $this->data;
-	}
-}
+require __DIR__ . '/abilities-bootstrap.php';
 
 class UR_Abilities_Data {
 	public static function __callStatic( $name, $args ) {
@@ -108,7 +92,11 @@ function get_transient( $key ) {
 	return $GLOBALS['transients'][ $key ][0] ?? false;
 }
 function delete_transient( $key ) {
+	$had = isset( $GLOBALS['transients'][ $key ] );
 	unset( $GLOBALS['transients'][ $key ] );
+
+	// A request that deletes a row another request deleted at the same instant finds nothing to delete.
+	return $had && ( $GLOBALS['lose_race'] ?? '' ) !== $key;
 }
 function wp_register_ability( $name, $args ) {
 	$GLOBALS['registered'][ $name ] = $args;
@@ -205,6 +193,23 @@ $again = $cancel(
 );
 security_assert( is_wp_error( $again ) && 'ur_ability_confirm_invalid' === $again->code && 400 === $again->data['status'], 'A used code is refused' );
 security_assert( 1 === count( Addon_Abilities::$runs ), 'A used code runs nothing' );
+
+// One id follows a request: it is handed out with the preview and added to the error.
+security_assert( UR_Abilities_Activity::request_id() === $first['request_id'], 'The preview carries the id of the request' );
+security_assert( UR_Abilities_Activity::request_id() === $again->data['request_id'], 'An error carries the id of the request' );
+security_assert( UR_Abilities_Activity::request_id() === $GLOBALS['transients'][ UR_Abilities_Safety::TRANSIENT_PREFIX . $cancel( array( 'member' => 'Ana' ) )['confirm_token'] ][0]['request_id'], 'The id is stored with the code' );
+
+// The code is claimed by deleting it. A request that read the code but lost the delete to another request is refused.
+$raced = $cancel( array( 'member' => 'Ana' ) );
+$GLOBALS['lose_race'] = UR_Abilities_Safety::TRANSIENT_PREFIX . $raced['confirm_token'];
+$lost = $cancel(
+	array(
+		'member'        => 'Ana',
+		'confirm_token' => $raced['confirm_token'],
+	)
+);
+unset( $GLOBALS['lose_race'] );
+security_assert( is_wp_error( $lost ) && 'ur_ability_confirm_invalid' === $lost->code && 1 === count( Addon_Abilities::$runs ), 'A code another request already claimed runs nothing' );
 
 // A code only works for the exact request.
 $other = $cancel( array( 'member' => 'Ana' ) );

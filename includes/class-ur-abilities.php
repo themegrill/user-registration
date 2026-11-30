@@ -12,6 +12,19 @@ class UR_Abilities {
 	/** Billing and trial periods a plan can use, as the plan editor offers them. */
 	const PLAN_PERIODS = array( 'day', 'week', 'month', 'year' );
 
+	/** The plan slugs of the feature lists, defined once so a name cannot drift between files. */
+	const PLAN_FREE         = 'free';
+	const PLAN_PERSONAL     = 'personal';
+	const PLAN_PLUS         = 'plus';
+	const PLAN_PROFESSIONAL = 'professional';
+	const PLAN_AGENCY       = 'themegrill agency';
+
+	/** The Agency license names itself this in the license lookup, and PLAN_AGENCY in the feature lists. */
+	const LICENSE_AGENCY = 'agency';
+
+	/** The plans from the lowest to the highest. */
+	const PLAN_LADDER = array( self::PLAN_FREE, self::PLAN_PERSONAL, self::PLAN_PLUS, self::PLAN_PROFESSIONAL, self::PLAN_AGENCY );
+
 	/** Attach lazy hooks; older WordPress versions never invoke them. */
 	public static function init() {
 		add_action( 'wp_abilities_api_categories_init', array( __CLASS__, 'register_category' ) );
@@ -264,7 +277,7 @@ class UR_Abilities {
 	public static function plan_allows( $plans ) {
 		$plans = array_filter( array_map( 'trim', array_map( 'strtolower', (array) $plans ) ) );
 
-		if ( empty( $plans ) || in_array( 'free', $plans, true ) ) {
+		if ( empty( $plans ) || in_array( self::PLAN_FREE, $plans, true ) ) {
 			return true;
 		}
 
@@ -273,7 +286,7 @@ class UR_Abilities {
 		$site_plan = ! empty( $license->item_plan ) ? trim( strtolower( $license->item_plan ) ) : '';
 
 		// The Agency license is named agency in the license and themegrill agency in the feature lists.
-		return in_array( $site_plan, $plans, true ) || ( 'agency' === $site_plan && in_array( 'themegrill agency', $plans, true ) );
+		return in_array( $site_plan, $plans, true ) || ( self::LICENSE_AGENCY === $site_plan && in_array( self::PLAN_AGENCY, $plans, true ) );
 	}
 
 	/**
@@ -290,10 +303,10 @@ class UR_Abilities {
 		$plans       = array_values( array_filter( array_map( 'trim', array_map( 'strtolower', (array) $plans ) ) ) );
 		$recommended = self::lowest_plan( $plans );
 		$names       = array(
-			'personal'          => __( 'Personal', 'user-registration' ),
-			'plus'              => __( 'Plus', 'user-registration' ),
-			'professional'      => __( 'Professional', 'user-registration' ),
-			'themegrill agency' => __( 'Agency', 'user-registration' ),
+			self::PLAN_PERSONAL     => __( 'Personal', 'user-registration' ),
+			self::PLAN_PLUS         => __( 'Plus', 'user-registration' ),
+			self::PLAN_PROFESSIONAL => __( 'Professional', 'user-registration' ),
+			self::PLAN_AGENCY       => __( 'Agency', 'user-registration' ),
 		);
 		$url         = ur_utm_url(
 			'https://wpuserregistration.com/upgrade/',
@@ -331,13 +344,13 @@ class UR_Abilities {
 	public static function lowest_plan( $plans ) {
 		$plans = array_map( 'strtolower', (array) $plans );
 
-		foreach ( array( 'free', 'personal', 'plus', 'professional', 'themegrill agency' ) as $plan ) {
+		foreach ( self::PLAN_LADDER as $plan ) {
 			if ( in_array( $plan, $plans, true ) ) {
 				return $plan;
 			}
 		}
 
-		return 'free';
+		return self::PLAN_FREE;
 	}
 
 	/**

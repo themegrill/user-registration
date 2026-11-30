@@ -16,15 +16,7 @@
 
 require __DIR__ . '/bootstrap.php';
 
-class WP_Error {
-	public function get_error_code() {
-		return 'code';
-	}
-
-	public function get_error_data() {
-		return '';
-	}
-}
+require __DIR__ . '/abilities-bootstrap.php';
 
 class UR_Abilities_Data {
 	public static function __callStatic( $name, $args ) {

@@ -83,7 +83,7 @@ class UR_Abilities_Access {
 	 * @return WP_Error
 	 */
 	public static function changes_off_error() {
-		return new WP_Error( 'ur_abilities_changes_off', self::changes_off_message(), array( 'status' => 403 ) );
+		return UR_Abilities_Error::forbidden( 'ur_abilities_changes_off', self::changes_off_message() );
 	}
 
 	/**
