@@ -14,6 +14,7 @@ use WPEverest\URMembership\Admin\Services\MembershipService;
 use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 use WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository;
 use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
+use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -320,13 +321,21 @@ class Frontend {
 	}
 
 	/**
-	 * clear_upgrade_data
-	 * If Paypal payment fails then clear meta's so user can try again
+	 * Clear stale upgrade state when an unconfirmed PayPal or Stripe upgrade is abandoned.
 	 *
 	 * @return void
 	 */
 	public function clear_upgrade_data() {
-		$user_id              = get_current_user_id();
+		// Never clear in-flight upgrade meta during AJAX, REST, or cron requests.
+		if ( wp_doing_ajax() || wp_doing_cron() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return;
+		}
+
+		$user_id = get_current_user_id();
+		if ( ! $user_id ) {
+			return;
+		}
+
 		$subscription_service = new MembersSubscriptionRepository();
 		$user_subscription    = $subscription_service->get_member_subscription( $user_id );
 		if ( empty( $user_subscription ) ) {
@@ -335,15 +344,52 @@ class Frontend {
 		$next_subscription_data = json_decode( get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );
 		$prev_subscription_data = json_decode( get_user_meta( $user_id, 'urm_previous_subscription_data', true ), true );
 
-		if ( ! empty( $next_subscription_data ) && empty( $next_subscription_data['delayed_until'] ) && ! empty( $next_subscription_data['payment_method'] ) && ( 'paypal' === $next_subscription_data['payment_method'] ) ) {
+		if ( empty( $next_subscription_data ) || empty( $next_subscription_data['payment_method'] ) ) {
+			return;
+		}
 
-			if ( $prev_subscription_data['status'] === 'active' ) {
+		if ( empty( $next_subscription_data['delayed_until'] ) && 'paypal' === $next_subscription_data['payment_method'] ) {
+
+			if ( isset( $prev_subscription_data['status'] ) && 'active' === $prev_subscription_data['status'] ) {
 				$membership_process = urm_get_membership_process( $user_id );
 
 				if ( ! empty( $membership_process ) && isset( $membership_process['upgrade'][ $prev_subscription_data['item_id'] ] ) ) {
 					unset( $membership_process['upgrade'][ $prev_subscription_data['item_id'] ] );
 					update_user_meta( $user_id, 'urm_membership_process', $membership_process );
 				}
+			}
+			return;
+		}
+
+		if ( 'stripe' !== $next_subscription_data['payment_method'] ) {
+			return;
+		}
+
+		$order_id          = absint( $next_subscription_data['order_id'] ?? 0 );
+		$orders_repository = new OrdersRepository();
+		$order             = $order_id ? $orders_repository->retrieve( $order_id ) : array();
+
+		if ( ! empty( $order ) && 'pending' === ( $order['status'] ?? '' ) ) {
+			$pending_sub = $orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'urm_pending_stripe_subscription_id' );
+			$has_pi      = ! empty( $order['transaction_id'] ) && 0 === strpos( (string) $order['transaction_id'], 'pi_' );
+
+			if ( ! empty( $pending_sub['meta_value'] ) || $has_pi ) {
+				( new StripeService() )->revert_subscription( $user_id );
+				return;
+			}
+
+			$orders_repository->settle_coupon_claim( $order_id, 'failed' );
+			$orders_repository->delete( $order_id );
+			delete_user_meta( $user_id, 'urm_next_subscription_data' );
+			delete_user_meta( $user_id, 'urm_previous_subscription_data' );
+			delete_user_meta( $user_id, 'urm_previous_order_data' );
+			delete_user_meta( $user_id, 'urm_pending_role' );
+
+			$membership_process = urm_get_membership_process( $user_id );
+			$old_item_id        = absint( $prev_subscription_data['item_id'] ?? 0 );
+			if ( ! empty( $membership_process ) && isset( $membership_process['upgrade'][ $old_item_id ] ) ) {
+				unset( $membership_process['upgrade'][ $old_item_id ] );
+				update_user_meta( $user_id, 'urm_membership_process', $membership_process );
 			}
 		}
 	}
