@@ -338,6 +338,8 @@ class UR_Abilities_Connect {
 				'label' => __( 'A user for the AI exists, with a password', 'user-registration' ),
 				'ok'    => (bool) $has_pass,
 				'fix'   => __( 'Generate a password in the Connect MCP tab.', 'user-registration' ),
+				// The button takes you to the Connect MCP tab, which only opens while the master switch is on.
+				'do'    => $has_pass || ! ur_option_checked( 'user_registration_enable_abilities', false ) ? '' : 'connect',
 			),
 		);
 	}
@@ -548,10 +550,10 @@ class UR_Abilities_Connect {
 					<p id="ur-ai-panel-intro"></p>
 					<label class="ur-ai-consent">
 						<input type="checkbox" id="ur-ai-consent" />
-						<span id="ur-ai-consent-text" data-alt="<?php echo esc_attr( self::consent_text( __( 'Generate password', 'user-registration' ) ) ); ?>"><?php echo wp_kses( self::consent_text( __( 'Generate prompt', 'user-registration' ) ), array( 'strong' => array() ) ); ?></span>
+						<span id="ur-ai-consent-text" data-alt="<?php echo esc_attr( self::consent_text( __( 'Generate', 'user-registration' ) ) ); ?>"><?php echo wp_kses( self::consent_text( __( 'Generate', 'user-registration' ) ), array( 'strong' => array() ) ); ?></span>
 					</label>
 					<div class="ur-ai-panel__actions">
-						<button type="button" class="button button-primary" id="ur-ai-create" data-alt="<?php esc_attr_e( 'Generate password', 'user-registration' ); ?>" disabled><?php esc_html_e( 'Generate prompt', 'user-registration' ); ?></button>
+						<button type="button" class="button button-primary" id="ur-ai-create" data-alt="<?php esc_attr_e( 'Generate', 'user-registration' ); ?>" disabled><?php esc_html_e( 'Generate', 'user-registration' ); ?></button>
 						<button type="button" class="ur-ai-link" id="ur-ai-manual-toggle" data-alt="<?php esc_attr_e( 'Back to the prompt', 'user-registration' ); ?>"><?php esc_html_e( 'Prefer manual configuration?', 'user-registration' ); ?></button>
 					</div>
 					<p class="description" id="ur-ai-once" hidden><?php esc_html_e( 'The password is shown once. Copy it now. The app name shows in the activity log.', 'user-registration' ); ?></p>
@@ -672,7 +674,12 @@ class UR_Abilities_Connect {
 			return '';
 		}
 
-		$label = 'activate' === $check['do'] ? __( 'Activate', 'user-registration' ) : __( 'Install and activate', 'user-registration' );
+		$labels = array(
+			'activate' => __( 'Activate', 'user-registration' ),
+			'install'  => __( 'Install and activate', 'user-registration' ),
+			'connect'  => __( 'Go to Connect MCP', 'user-registration' ),
+		);
+		$label  = $labels[ $check['do'] ] ?? '';
 
 		return '<button type="button" class="button button-small ur-ai-fix" data-do="' . esc_attr( $check['do'] ) . '">' . esc_html( $label ) . '</button>';
 	}
@@ -791,8 +798,8 @@ class UR_Abilities_Connect {
 				'checks'      => self::checks_html( self::checks() ),
 				'connections' => self::connections_html(),
 				'consent'     => array(
-					'prompt'   => self::consent_text( __( 'Generate prompt', 'user-registration' ) ),
-					'password' => self::consent_text( __( 'Generate password', 'user-registration' ) ),
+					'prompt'   => self::consent_text( __( 'Generate', 'user-registration' ) ),
+					'password' => self::consent_text( __( 'Generate', 'user-registration' ) ),
 				),
 			)
 		);

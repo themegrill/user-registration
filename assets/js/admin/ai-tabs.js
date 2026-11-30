@@ -107,6 +107,11 @@
 			show(parseInt($(this).attr("data-tab"), 10));
 		});
 
+		// Other parts of the page, such as the site checks, can ask for the Connect MCP tab.
+		$(document).on("ur-ai-show-connect", function () {
+			show(1);
+		});
+
 		$(document).on("change", "#" + cfg.switchId, function () {
 			if (!switchOn()) {
 				active = 0;

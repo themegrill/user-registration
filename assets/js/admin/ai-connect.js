@@ -366,7 +366,7 @@
 	});
 
 	// Install and activate, or only activate, the MCP Adapter plugin, after asking.
-	$(document).on("click", ".ur-ai-fix", function () {
+	$(document).on("click", '.ur-ai-fix[data-do="install"], .ur-ai-fix[data-do="activate"]', function () {
 		var button = $(this);
 
 		if (!window.confirm("activate" === button.data("do") ? i18n.confirmActivate : i18n.confirmInstall)) {
@@ -397,6 +397,20 @@
 			.always(function () {
 				button.removeClass("ur-ai-busy").prop("disabled", false);
 			});
+	});
+
+	// The user check has no password to show, so its button opens the Connect MCP tab and points at the next step: the
+	// Generate button, or the box to tick first while that button is still off.
+	$(document).on("click", '.ur-ai-fix[data-do="connect"]', function () {
+		setPop(false);
+		$(document).trigger("ur-ai-show-connect");
+
+		var target = $("#ur-ai-create").prop("disabled") ? $("#ur-ai-consent") : $("#ur-ai-create");
+
+		if (target.length) {
+			target[0].scrollIntoView({ block: "center" });
+			target.trigger("focus");
+		}
 	});
 
 	$(document).on("click", ".ur-ai-remove-one", function () {
