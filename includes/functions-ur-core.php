@@ -5432,8 +5432,10 @@ if ( ! function_exists( 'ur_get_premium_settings_tab' ) ) {
 						/* translators: %s: License Plan Name. */
 						$description = sprintf( __( 'You have been subscribed to %s plan. Please upgrade to higher plans to use this feature.', 'user-registration' ), ucfirst( $license_plan ) );
 						$settings['sections']['premium_setting_section']['before_desc'] = $description;
-						$upgradable_plans                                        = implode( 'plan, ', $detail['plan'] );
-						$settings['sections']['premium_setting_section']['desc'] = sprintf( __( 'To unlock this setting, consider upgrading to %s', 'user-registration' ), $upgradable_plans );
+						// Plan arrays are ordered lowest first and keep legacy tiers for license matching only.
+						$lowest_plan = ucfirst( (string) reset( $detail['plan'] ) ) . ' Plan';
+						/* translators: 1: Setting name, 2: Lowest plan name. */
+						$settings['sections']['premium_setting_section']['desc'] = sprintf( __( '%1$s is available on the %2$s and above. Upgrade now to unlock this setting.', 'user-registration' ), $detail['label'], $lowest_plan );
 					} else {
 						$plugin_name = $detail['name'];
 						$action      = '';
