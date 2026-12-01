@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -42,41 +43,91 @@ test.describe("deactivation popup close @fresh", () => {
 
 	/**
 	 * pro#1950 & pro#2110 — Loader::$labels is shared by every ThemeGrill SDK product.
-	 * URM must not mutate Loader::$labels globally on init (which leaks URM's heading
-	 * and reasons into other SDK plugins like Everest Forms). Instead, URM snapshots
-	 * and merges its labels only during its own popup render, then restores them.
+	 * Exercises UR_SDK_Deactivation_Feedback at runtime to verify:
+	 * 1. Loading the class (and running any init hooks) does not mutate Loader::$labels.
+	 * 2. deactivate_options() applies URM's heading and merges URM's options while keeping other keys (e.g. id6).
+	 * 3. The disclosure-labels filter restores the exact prior Loader::$labels (and unsets keys that were absent).
+	 * 4. The admin_head fallback restores Loader::$labels if the disclosure filter does not fire.
 	 */
 	test("URM scopes SDK uninstall label overrides to its own popup render @fresh @admin", async () => {
-		const php = await readFile(
-			path.join(root, "includes/admin/class-ur-sdk-deactivation-feedback.php"),
-			"utf8",
-		);
+		const classFile = path.join(root, "includes/admin/class-ur-sdk-deactivation-feedback.php");
+		const phpScript = [
+			"namespace ThemeGrillSDK {",
+			"  class Loader {",
+			"    public static $labels = array(",
+			"      'uninstall' => array(",
+			"        'heading_plugin' => \"What's wrong?\",",
+			"        'options' => array(",
+			"          'id3'   => array('title' => 'I found a better plugin', 'placeholder' => \"What's the plugin's name?\"),",
+			"          'id4'   => array('title' => 'I could not get the plugin to work', 'placeholder' => 'What problem are you experiencing?'),",
+			"          'id5'   => array('title' => 'I no longer need the plugin', 'placeholder' => 'If you could improve one thing about our product, what would it be?'),",
+			"          'id6'   => array('title' => \"It's a temporary deactivation. I'm just debugging an issue.\", 'placeholder' => 'What problem are you experiencing?'),",
+			"          'id999' => array('title' => 'Other', 'placeholder' => 'What can we do better?'),",
+			"        ),",
+			"      ),",
+			"    );",
+			"  }",
+			"}",
+			"namespace {",
+			"  define('ABSPATH', __DIR__ . '/');",
+			"  define('UR_PLUGIN_BASENAME', 'user-registration/user-registration.php');",
+			"  $hooks = array('filter' => array(), 'action' => array());",
+			"  function __($text) { return $text; }",
+			"  function add_filter($tag, $cb, $prio = 10) { global $hooks; $hooks['filter'][$tag][] = $cb; }",
+			"  function add_action($tag, $cb, $prio = 10) { global $hooks; $hooks['action'][$tag][] = $cb; }",
+			"  require $argv[1];",
+			"  $baseline = \\ThemeGrillSDK\\Loader::$labels;",
+			"  foreach ($hooks['action']['init'] ?? array() as $cb) { call_user_func($cb); }",
+			"  $afterInit = \\ThemeGrillSDK\\Loader::$labels;",
+			"  $options = array();",
+			"  foreach ($hooks['filter']['user_registration_feedback_deactivate_options'] ?? array() as $cb) { $options = call_user_func($cb, $options); }",
+			"  $duringRender = \\ThemeGrillSDK\\Loader::$labels;",
+			"  $disclosure = array();",
+			"  foreach ($hooks['filter']['user-registration_themeGrill_sdk_disclosure_content_labels'] ?? array() as $cb) { $disclosure = call_user_func($cb, $disclosure); }",
+			"  $afterRestore = \\ThemeGrillSDK\\Loader::$labels;",
+			"  \\ThemeGrillSDK\\Loader::$labels['uninstall'] = array();",
+			"  foreach ($hooks['filter']['user_registration_feedback_deactivate_options'] ?? array() as $cb) { call_user_func($cb, array()); }",
+			"  foreach ($hooks['filter']['user-registration_themeGrill_sdk_disclosure_content_labels'] ?? array() as $cb) { call_user_func($cb, array()); }",
+			"  $afterUnsetRestore = \\ThemeGrillSDK\\Loader::$labels['uninstall'];",
+			"  \\ThemeGrillSDK\\Loader::$labels = $baseline;",
+			"  foreach ($hooks['filter']['user_registration_feedback_deactivate_options'] ?? array() as $cb) { call_user_func($cb, array()); }",
+			"  foreach ($hooks['action']['admin_head'] ?? array() as $cb) { call_user_func($cb); }",
+			"  $afterFallback = \\ThemeGrillSDK\\Loader::$labels;",
+			"  echo json_encode(array(",
+			"    'baseline' => $baseline,",
+			"    'afterInit' => $afterInit,",
+			"    'duringRender' => $duringRender,",
+			"    'afterRestore' => $afterRestore,",
+			"    'afterUnsetRestore' => $afterUnsetRestore,",
+			"    'afterFallback' => $afterFallback,",
+			"  ));",
+			"}",
+		].join("\n");
 
+		const raw = execFileSync("php", ["-r", phpScript, classFile], { encoding: "utf8" });
+		const result = JSON.parse(raw);
+
+		expect(result.afterInit, "init must not mutate shared Loader::$labels").toEqual(result.baseline);
+		expect(result.duringRender.uninstall.heading_plugin).toBe(
+			"Why are you parting ways with the URM plugin?",
+		);
+		expect(result.duringRender.uninstall.options.id3.title).toBe("Found bugs or errors");
+		expect(result.duringRender.uninstall.options.id4.title).toBe(
+			"Too complex or confusing to use",
+		);
 		expect(
-			php,
-			"must not globally patch Loader::$labels on init",
-		).not.toMatch(/add_action\(\s*'init'/);
-
-		const applyMethod = php.match(
-			/function\s+apply_urm_sdk_labels\s*\(\s*\)\s*\{[\s\S]*?\n\t\t\}/,
+			result.duringRender.uninstall.options.id6.title,
+			"other SDK products' option keys must stay merged, not replaced",
+		).toBe("It's a temporary deactivation. I'm just debugging an issue.");
+		expect(result.afterRestore, "disclosure filter must restore exact prior Loader::$labels").toEqual(
+			result.baseline,
 		);
-		expect(applyMethod, "apply_urm_sdk_labels() must exist").not.toBeNull();
-
-		const applyBody = applyMethod![0];
-		const assignments = [
-			...applyBody.matchAll(/Loader::\$labels\['uninstall'\]\['options'\]\s*=(?!=)\s*([^;]+);/g),
-		];
-		expect(assignments.length, "shared options must be written exactly once in apply").toBe(1);
 		expect(
-			assignments[0][1],
-			"existing labels must be the first array_merge argument so other products keep theirs",
-		).toMatch(/^array_merge\(\s*\\?ThemeGrillSDK\\Loader::\$labels\['uninstall'\]\['options'\]\s*,/);
-
-		expect(php, "must restore shared labels after URM popup renders").toMatch(
-			/\$this->plugin_slug\s*\.\s*'_themeGrill_sdk_disclosure_content_labels'/,
-		);
-		expect(php, "must restore heading_plugin and options from snapshot").toMatch(
-			/Loader::\$labels\['uninstall'\]\['heading_plugin'\]\s*=\s*\$this->original_sdk_labels\['heading_plugin'\]/,
+			result.afterUnsetRestore,
+			"restore must unset keys that did not exist before URM rendered",
+		).toEqual([]);
+		expect(result.afterFallback, "admin_head fallback must restore Loader::$labels").toEqual(
+			result.baseline,
 		);
 	});
 });

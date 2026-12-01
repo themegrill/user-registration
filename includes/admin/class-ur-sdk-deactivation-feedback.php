@@ -35,6 +35,7 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		/**
 		 * Snapshot of shared ThemeGrill SDK uninstall labels while URM's popup renders.
 		 *
+		 * @since x.x.x
 		 * @var array|null
 		 */
 		private $original_sdk_labels = null;
@@ -149,6 +150,7 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		 * Scoping the override to URM's render prevents leaking URM's heading and reasons into
 		 * other plugins' deactivation popups (e.g. Everest Forms, Magazine Blocks).
 		 *
+		 * @since x.x.x
 		 * @return void
 		 */
 		private function apply_urm_sdk_labels() {
@@ -157,9 +159,12 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 			}
 
 			if ( null === $this->original_sdk_labels ) {
+				$uninstall_labels          = isset( \ThemeGrillSDK\Loader::$labels['uninstall'] ) && is_array( \ThemeGrillSDK\Loader::$labels['uninstall'] ) ? \ThemeGrillSDK\Loader::$labels['uninstall'] : array();
 				$this->original_sdk_labels = array(
-					'heading_plugin' => isset( \ThemeGrillSDK\Loader::$labels['uninstall']['heading_plugin'] ) ? \ThemeGrillSDK\Loader::$labels['uninstall']['heading_plugin'] : '',
-					'options'        => isset( \ThemeGrillSDK\Loader::$labels['uninstall']['options'] ) && is_array( \ThemeGrillSDK\Loader::$labels['uninstall']['options'] ) ? \ThemeGrillSDK\Loader::$labels['uninstall']['options'] : array(),
+					'has_heading_plugin' => array_key_exists( 'heading_plugin', $uninstall_labels ),
+					'heading_plugin'     => array_key_exists( 'heading_plugin', $uninstall_labels ) ? $uninstall_labels['heading_plugin'] : null,
+					'has_options'        => array_key_exists( 'options', $uninstall_labels ),
+					'options'            => array_key_exists( 'options', $uninstall_labels ) ? $uninstall_labels['options'] : null,
 				);
 			}
 
@@ -198,6 +203,7 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		 * Hooked to `{slug}_themeGrill_sdk_disclosure_content_labels`, which runs inside
 		 * UninstallFeedback::render_plugin_feedback_popup() right after render_options_list().
 		 *
+		 * @since x.x.x
 		 * @param array $disclosure_labels Disclosure labels passed through the filter.
 		 * @return array
 		 */
@@ -210,6 +216,7 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		/**
 		 * Restore shared SDK labels if they were patched and not yet restored.
 		 *
+		 * @since x.x.x
 		 * @return void
 		 */
 		public function restore_sdk_labels_fallback() {
@@ -217,9 +224,19 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 				return;
 			}
 
-			\ThemeGrillSDK\Loader::$labels['uninstall']['heading_plugin'] = $this->original_sdk_labels['heading_plugin'];
-			\ThemeGrillSDK\Loader::$labels['uninstall']['options']        = $this->original_sdk_labels['options'];
-			$this->original_sdk_labels                                    = null;
+			if ( $this->original_sdk_labels['has_heading_plugin'] ) {
+				\ThemeGrillSDK\Loader::$labels['uninstall']['heading_plugin'] = $this->original_sdk_labels['heading_plugin'];
+			} else {
+				unset( \ThemeGrillSDK\Loader::$labels['uninstall']['heading_plugin'] );
+			}
+
+			if ( $this->original_sdk_labels['has_options'] ) {
+				\ThemeGrillSDK\Loader::$labels['uninstall']['options'] = $this->original_sdk_labels['options'];
+			} else {
+				unset( \ThemeGrillSDK\Loader::$labels['uninstall']['options'] );
+			}
+
+			$this->original_sdk_labels = null;
 		}
 	}
 
