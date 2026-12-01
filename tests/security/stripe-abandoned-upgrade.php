@@ -17,12 +17,24 @@
 namespace Stripe {
 	class Subscription {
 		public static function retrieve( $id ) {
+			if ( ! empty( $GLOBALS['stripe_down'] ) ) {
+				throw new \Stripe\Exception\ApiErrorException( 'down' );
+			}
 			return $GLOBALS['stripe_subscriptions'][ $id ] ?? (object) array( 'status' => 'incomplete' );
 		}
 	}
 	class PaymentIntent {
+		public $status;
 		public static function retrieve( $id ) {
-			return $GLOBALS['stripe_intents'][ $id ] ?? (object) array( 'status' => 'requires_payment_method' );
+			if ( ! empty( $GLOBALS['stripe_down'] ) ) {
+				throw new \Stripe\Exception\ApiErrorException( 'down' );
+			}
+			$intent         = new self();
+			$intent->status = $GLOBALS['stripe_intents'][ $id ]->status ?? 'requires_payment_method';
+			return $intent;
+		}
+		public function cancel() {
+			$GLOBALS['intent_cancels'][] = true;
 		}
 	}
 }
@@ -129,6 +141,11 @@ namespace {
 			public $members_subscription_repository;
 			public $orders_repository;
 			const UPGRADE_RECONCILE_BATCH = 50;
+			const CHARGE_PAID = "paid";
+			const CHARGE_UNPAID = "unpaid";
+			const CHARGE_UNKNOWN = "unknown";
+			const CANCELABLE_INTENT_STATUSES = array( "requires_payment_method", "requires_confirmation", "requires_action", "requires_capture" );
+			public function cancel_subscription( $order, $subscription, $force = false ) { $GLOBALS["new_sub_cancels"][] = $subscription["subscription_id"]; return array( "status" => ! empty( $GLOBALS["cancel_ok"] ) ); }
 			public function __construct() {
 				$this->members_orders_repository       = new MembersOrderRepository();
 				$this->members_subscription_repository = new MembersSubscriptionRepository();
@@ -136,9 +153,10 @@ namespace {
 			}
 			public function refund( $order, $subscription ) { $GLOBALS["refund_calls"][] = $subscription["subscription_id"] ?? null; return array( "status" => false ); }
 			public function check_charge( $order, $subscription, $prev ) {
-				return $this->stripe_charge_succeeded( $order, $subscription, $prev );
+				return $this->get_upgrade_charge_state( $order, $subscription, $prev );
 			}
-			' . security_function( $stripe_file, 'stripe_charge_succeeded' ) . '
+			' . security_function( $stripe_file, 'get_upgrade_charge_state' ) . '
+			' . security_function( $stripe_file, 'cancel_unpaid_upgrade_payment' ) . '
 			' . security_function( $stripe_file, 'revert_subscription' ) . '
 			' . security_function( $stripe_file, 'apply_deferred_stripe_upgrade' ) . '
 			' . security_function( $stripe_file, 'cancel_previous_upgrade_subscription' ) . '
@@ -175,13 +193,13 @@ namespace {
 
 	$old_sub = array( 'ID' => 10, 'item_id' => 100, 'subscription_id' => 'sub_old', 'status' => 'active' );
 	$order   = array( 'ID' => 55, 'order_type' => 'subscription', 'payment_method' => 'stripe', 'status' => 'pending', 'transaction_id' => 'urm_123' );
-	security_assert( false === $runner->check_charge( $order, $old_sub, $old_sub ), 'Active sub_old is not mistaken for a succeeded upgrade charge' );
+	security_assert( 'unpaid' === $runner->check_charge( $order, $old_sub, $old_sub ), 'Active sub_old is not mistaken for a succeeded upgrade charge' );
 
 	$GLOBALS['order_meta'][55]['urm_pending_stripe_subscription_id'] = array( 'meta_value' => 'sub_new' );
-	security_assert( false === $runner->check_charge( $order, $old_sub, $old_sub ), 'Incomplete sub_new is not treated as succeeded' );
+	security_assert( 'unpaid' === $runner->check_charge( $order, $old_sub, $old_sub ), 'Incomplete sub_new is not treated as succeeded' );
 
 	$GLOBALS['stripe_subscriptions']['sub_new'] = (object) array( 'status' => 'active' );
-	security_assert( true === $runner->check_charge( $order, $old_sub, $old_sub ), 'Active sub_new is recognized as succeeded' );
+	security_assert( 'paid' === $runner->check_charge( $order, $old_sub, $old_sub ), 'Active sub_new is recognized as succeeded' );
 
 	// 4. revert_subscription() when unpaid deletes pending order and clears all upgrade markers.
 	$GLOBALS['stripe_subscriptions']['sub_new'] = (object) array( 'status' => 'incomplete' );
@@ -201,11 +219,14 @@ namespace {
 	);
 
 	$GLOBALS['refund_calls']    = array();
-	$GLOBALS['settled_claims'] = array();
+	$GLOBALS['new_sub_cancels'] = array();
+	$GLOBALS['cancel_ok']       = true;
+	$GLOBALS['settled_claims']  = array();
 	$runner->revert_subscription( 42 );
-	security_assert( array( 'sub_new' ) === $GLOBALS['refund_calls'], 'Reverting refunds only the new Stripe subscription, read before its marker is deleted' );
+	security_assert( array( 'sub_new' ) === $GLOBALS['new_sub_cancels'], 'Reverting an unpaid upgrade cancels only the new Stripe subscription, read before its marker is deleted' );
+	security_assert( array() === $GLOBALS['refund_calls'], 'Reverting an unpaid upgrade never goes through refund(), which skips an unpaid invoice' );
 	security_assert( array( array( 55, 'failed' ) ) === $GLOBALS['settled_claims'], 'Reverting an abandoned upgrade releases its coupon claim' );
-	security_assert( ! in_array( 'sub_old', $GLOBALS['refund_calls'], true ), 'Reverting an unpaid upgrade never refunds or cancels the old Stripe subscription' );
+	security_assert( ! in_array( 'sub_old', $GLOBALS['new_sub_cancels'], true ), 'Reverting an unpaid upgrade never cancels the old Stripe subscription' );
 	security_assert( array( 55 ) === $GLOBALS['deleted_orders'], 'Revert deletes the upgrade\'s own pending order, not the newest order' );
 	security_assert( array() === $GLOBALS['subscription_updates'], 'Revert does not overwrite a subscription row the upgrade never changed' );
 	security_assert( 1 === count( $GLOBALS['deleted_order_meta'] ), 'Revert drops the pending Stripe subscription marker' );
@@ -311,4 +332,50 @@ namespace {
 	$runner->cancel_previous_upgrade_subscription( 42 );
 	security_assert( array() === $GLOBALS['cancel_calls'], 'Cancel helper refuses to cancel the subscription the local row still uses' );
 	security_assert( ! empty( $GLOBALS['user_meta'][42]['urm_previous_subscription_data'] ), 'Upgrade meta is kept when the cancel is refused' );
+
+	// 11. A Stripe API error is "unknown", not "unpaid": the cleanup must leave the order, marker and upgrade meta for a later visit.
+	$unpaid_meta                   = array(
+		'urm_previous_subscription_data' => json_encode( $old_sub ),
+		'urm_next_subscription_data'     => json_encode( array( 'payment_method' => 'stripe', 'order_id' => 55 ) ),
+		'urm_membership_process'         => array( 'upgrade' => array( 100 => array( 'from' => 100, 'to' => 200 ) ) ),
+	);
+	$GLOBALS['stripe_subscriptions']['sub_new'] = (object) array( 'status' => 'incomplete' );
+	$GLOBALS['order_meta']         = array( 55 => array( 'urm_pending_stripe_subscription_id' => array( 'meta_value' => 'sub_new' ) ) );
+	$GLOBALS['orders']             = array( 55 => $order );
+	$GLOBALS['local_subscription'] = $old_sub;
+	$GLOBALS['user_meta'][42]      = $unpaid_meta;
+	$GLOBALS['deleted_orders']     = array();
+	$GLOBALS['new_sub_cancels']    = array();
+	$GLOBALS['stripe_down']        = true;
+	security_assert( 'unknown' === $runner->check_charge( $order, $old_sub, $old_sub ), 'A Stripe API error is reported as unknown, not unpaid' );
+	$runner->revert_subscription( 42 );
+	$GLOBALS['stripe_down'] = false;
+	security_assert( array() === $GLOBALS['deleted_orders'] && array() === $GLOBALS['new_sub_cancels'], 'An unknown payment state deletes nothing and cancels nothing' );
+	security_assert( ! empty( $GLOBALS['user_meta'][42]['urm_next_subscription_data'] ), 'Upgrade meta survives an unknown payment state so a later visit can retry' );
+
+	// 12. An unpaid upgrade cancels the new Stripe subscription (or PaymentIntent) itself, and keeps its state if Stripe refuses.
+	$GLOBALS['cancel_ok'] = false;
+	$runner->revert_subscription( 42 );
+	security_assert( array( 'sub_new' ) === $GLOBALS['new_sub_cancels'], 'Unpaid upgrade cancels the new Stripe subscription directly' );
+	security_assert( array() === $GLOBALS['deleted_orders'] && ! empty( $GLOBALS['user_meta'][42]['urm_next_subscription_data'] ), 'A refused cancel keeps the order and upgrade meta for a retry' );
+
+	$one_time                             = array( 'ID' => 56, 'order_type' => 'paid', 'payment_method' => 'stripe', 'status' => 'pending', 'transaction_id' => 'pi_open' );
+	$GLOBALS['stripe_intents']['pi_open'] = (object) array( 'status' => 'requires_action' );
+	$GLOBALS['intent_cancels']            = array();
+	$GLOBALS['orders'][56]                = $one_time;
+	$GLOBALS['order_meta']                = array();
+	$GLOBALS['user_meta'][42]             = array(
+		'urm_previous_subscription_data' => json_encode( $old_sub ),
+		'urm_next_subscription_data'     => json_encode( array( 'payment_method' => 'stripe', 'order_id' => 56 ) ),
+	);
+	$runner->revert_subscription( 42 );
+	security_assert( array( true ) === $GLOBALS['intent_cancels'], 'Unpaid one-time upgrade cancels its open PaymentIntent' );
+	security_assert( in_array( 56, $GLOBALS['deleted_orders'], true ), 'One-time upgrade order is deleted once its PaymentIntent is cancelled' );
+
+	// 13. Structural: the 100%-coupon schedule branch applies the deferred plan change, and a stale attempt cannot write its subscription id.
+	$create_sub = security_function( $stripe_file, 'create_subscription' );
+	$schedule   = substr( $create_sub, (int) strpos( $create_sub, 'Store the schedule id' ), 1800 );
+	security_assert( false !== strpos( $schedule, 'apply_deferred_stripe_upgrade' ) && false !== strpos( $schedule, 'cancel_previous_upgrade_subscription' ), 'A 100% coupon plan change applies the deferred fields and cancels the previous subscription' );
+	security_assert( false !== strpos( $create_sub, 'if ( ! $is_upgrading || ! empty( $upgrade_fields )' ), 'A superseded upgrade writes no subscription id onto the row' );
+
 }

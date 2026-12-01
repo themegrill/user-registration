@@ -27,6 +27,18 @@ class StripeService {
 	private const UPGRADE_RECONCILE_BATCH = 50;
 
 	/**
+	 * Outcomes of checking with Stripe whether an upgrade payment was taken; unknown means Stripe could not be reached.
+	 */
+	private const CHARGE_PAID    = 'paid';
+	private const CHARGE_UNPAID  = 'unpaid';
+	private const CHARGE_UNKNOWN = 'unknown';
+
+	/**
+	 * PaymentIntent statuses Stripe still allows to be cancelled.
+	 */
+	private const CANCELABLE_INTENT_STATUSES = array( 'requires_payment_method', 'requires_confirmation', 'requires_action', 'requires_capture' );
+
+	/**
 	 * Members orders repository instance.
 	 *
 	 * @var MembersOrderRepository
@@ -1975,13 +1987,20 @@ class StripeService {
 						)
 					);
 
+					$schedule_update = array(
+						'subscription_id' => sanitize_text_field( $schedule->id ),
+						'status'          => 'active',
+					);
+					$upgrade_fields  = $is_upgrading ? $this->apply_deferred_stripe_upgrade( $member_id, $member_order, $schedule->id ) : array();
+
 					$this->members_subscription_repository->update(
 						$member_order['subscription_id'],
-						array(
-							'subscription_id' => sanitize_text_field( $schedule->id ),
-							'status'          => 'active',
-						)
+						array_merge( $upgrade_fields, $schedule_update )
 					);
+
+					if ( ! empty( $upgrade_fields ) ) {
+						$this->cancel_previous_upgrade_subscription( $member_id );
+					}
 
 					$this->sendEmail( $member_order['ID'], $member_subscription, $membership_metas, $member_id, $response );
 
@@ -2311,11 +2330,14 @@ class StripeService {
 						$subscription_update = array_merge( $upgrade_fields, $subscription_update );
 					}
 
-					$this->members_subscription_repository->update(
-						$member_order['subscription_id'],
-						$subscription_update
-					);
-					$member_subscription = array_merge( $member_subscription, $subscription_update );
+					// Without deferred fields (and not a delayed upgrade) the saved change belongs to another membership or attempt, so this row must not take the new subscription id.
+					if ( ! $is_upgrading || ! empty( $upgrade_fields ) || ! empty( $next_subscription['delayed_until'] ) ) {
+						$this->members_subscription_repository->update(
+							$member_order['subscription_id'],
+							$subscription_update
+						);
+						$member_subscription = array_merge( $member_subscription, $subscription_update );
+					}
 
 					if ( $is_upgrading && ! empty( $upgrade_fields ) && empty( $next_subscription['delayed_until'] ) ) {
 						$this->cancel_previous_upgrade_subscription( $member_id );
@@ -2601,7 +2623,7 @@ class StripeService {
 			$stripe_subscription = \Stripe\Subscription::retrieve( $stripe_subscription_id );
 
 			// Already canceled at Stripe: nothing left to stop, so this counts as success.
-			if ( $force_cancel && $stripe_subscription && 'canceled' === $stripe_subscription->status ) {
+			if ( $force_cancel && $stripe_subscription && in_array( $stripe_subscription->status, array( 'canceled', 'incomplete_expired' ), true ) ) {
 				$response['status'] = true;
 
 				return $response;
@@ -3956,7 +3978,14 @@ class StripeService {
 		$pending_meta    = ! empty( $last_order['ID'] ) ? $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $last_order['ID'], 'urm_pending_stripe_subscription_id' ) : array();
 		$new_stripe_id   = $pending_meta['meta_value'] ?? '';
 
-		if ( 'stripe' === ( $last_order['payment_method'] ?? '' ) && $this->stripe_charge_succeeded( $last_order, $subscription, $last_subscription ) ) {
+		$charge_state = 'stripe' === ( $last_order['payment_method'] ?? '' ) ? $this->get_upgrade_charge_state( $last_order, $subscription, $last_subscription ) : self::CHARGE_UNPAID;
+
+		// Stripe being unreachable says nothing about payment, so keep everything for a later visit to retry.
+		if ( self::CHARGE_UNKNOWN === $charge_state ) {
+			return;
+		}
+
+		if ( self::CHARGE_PAID === $charge_state ) {
 			$upgrade_fields = $this->apply_deferred_stripe_upgrade( $member_id, $last_order );
 			if ( empty( $upgrade_fields ) ) {
 				return;
@@ -3974,6 +4003,11 @@ class StripeService {
 				unset( $membership_process['upgrade'][ $current_membership_id ] );
 				update_user_meta( $member_id, 'urm_membership_process', $membership_process );
 			}
+			return;
+		}
+
+		// Stop the unpaid new charge first so a late 3DS completion cannot bill the member after this cleanup.
+		if ( 'stripe' === ( $last_order['payment_method'] ?? '' ) && ! $this->cancel_unpaid_upgrade_payment( $last_order, $new_stripe_id ) ) {
 			return;
 		}
 
@@ -3995,12 +4029,6 @@ class StripeService {
 			);
 			$this->orders_repository->delete( $last_order['ID'] );
 		}
-		$refund_subscription = $subscription;
-		if ( 'subscription' === ( $last_order['order_type'] ?? '' ) ) {
-			// The local row still names the old Stripe subscription, which must never be refunded or cancelled here.
-			$refund_subscription['subscription_id'] = $new_stripe_id;
-		}
-		$refund_response = $this->refund( $last_order, $refund_subscription ); // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 
 		delete_user_meta( $member_id, 'urm_previous_subscription_data' );
 		delete_user_meta( $member_id, 'urm_next_subscription_data' );
@@ -4016,14 +4044,14 @@ class StripeService {
 	}
 
 	/**
-	 * Verify whether the new upgrade payment actually succeeded on Stripe before reverting.
+	 * Ask Stripe whether the new upgrade payment was taken before reverting.
 	 *
 	 * @param array $order                 Latest order row.
 	 * @param array $subscription          Current local subscription row.
 	 * @param array $previous_subscription Snapshot from urm_previous_subscription_data.
-	 * @return bool
+	 * @return string One of the CHARGE_* constants; CHARGE_UNKNOWN when Stripe could not be reached.
 	 */
-	private function stripe_charge_succeeded( $order, $subscription, $previous_subscription = array() ) {
+	private function get_upgrade_charge_state( $order, $subscription, $previous_subscription = array() ) {
 		try {
 			if ( 'subscription' === ( $order['order_type'] ?? '' ) ) {
 				$pending_meta          = ! empty( $order['ID'] ) ? $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order['ID'], 'urm_pending_stripe_subscription_id' ) : array();
@@ -4037,18 +4065,56 @@ class StripeService {
 				}
 				if ( ! empty( $new_subscription_id ) ) {
 					$stripe_subscription = \Stripe\Subscription::retrieve( $new_subscription_id );
-					return in_array( $stripe_subscription->status, array( 'active', 'trialing' ), true );
+					return in_array( $stripe_subscription->status, array( 'active', 'trialing' ), true ) ? self::CHARGE_PAID : self::CHARGE_UNPAID;
 				}
-				return false;
+				return self::CHARGE_UNPAID;
 			}
 			if ( ! empty( $order['transaction_id'] ) && 0 === strpos( (string) $order['transaction_id'], 'pi_' ) ) {
 				$intent = \Stripe\PaymentIntent::retrieve( $order['transaction_id'] );
-				return 'succeeded' === $intent->status;
+				return 'succeeded' === $intent->status ? self::CHARGE_PAID : self::CHARGE_UNPAID;
 			}
 		} catch ( \Stripe\Exception\ApiErrorException $e ) {
 			PaymentGatewayLogging::log_error( 'stripe', 'Failed to verify Stripe charge before revert: ' . $e->getMessage() );
+			return self::CHARGE_UNKNOWN;
 		}
-		return false;
+		return self::CHARGE_UNPAID;
+	}
+
+	/**
+	 * Stop the unpaid Stripe charge of an abandoned upgrade so it can never be completed later.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array  $order         Upgrade order row.
+	 * @param string $new_stripe_id New Stripe subscription ID from the order's pending marker, if any.
+	 * @return bool False when Stripe could not be reached or refused, so the caller keeps its state and retries later.
+	 */
+	private function cancel_unpaid_upgrade_payment( array $order, string $new_stripe_id ): bool {
+		if ( 'subscription' === ( $order['order_type'] ?? '' ) ) {
+			if ( '' === $new_stripe_id ) {
+				return true;
+			}
+			$cancelled = $this->cancel_subscription( $order, array( 'subscription_id' => $new_stripe_id ), true );
+			if ( empty( $cancelled['status'] ) ) {
+				PaymentGatewayLogging::log_error( 'stripe', sprintf( 'Abandoned upgrade order #%d: could not cancel the unpaid Stripe subscription; will retry.', $order['ID'] ?? 0 ) );
+			}
+			return ! empty( $cancelled['status'] );
+		}
+
+		if ( empty( $order['transaction_id'] ) || 0 !== strpos( (string) $order['transaction_id'], 'pi_' ) ) {
+			return true;
+		}
+
+		try {
+			$intent = \Stripe\PaymentIntent::retrieve( $order['transaction_id'] );
+			if ( in_array( $intent->status, self::CANCELABLE_INTENT_STATUSES, true ) ) {
+				$intent->cancel();
+			}
+		} catch ( \Stripe\Exception\ApiErrorException $e ) {
+			PaymentGatewayLogging::log_error( 'stripe', 'Failed to cancel the unpaid upgrade payment: ' . $e->getMessage() );
+			return false;
+		}
+		return true;
 	}
 
 	/**
