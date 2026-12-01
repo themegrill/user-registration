@@ -3889,13 +3889,20 @@
 					e.preventDefault();
 
 					var $this = $(this);
+					var extractErrorMessage = function (payload) {
+						if (!payload || !payload.data) {
+							return "";
+						}
+						return typeof payload.data === "string"
+							? payload.data
+							: payload.data.message || "";
+					};
 					var showReactivateError = function (message) {
 						var fallbackMessage =
 							(urmf_data.labels && urmf_data.labels.i18n_reactivate_error) ||
 							(urmf_data.labels && urmf_data.labels.network_error) ||
 							"Could not reactivate your membership. Please try again.";
-						if ($(".user-registration-page .notice-container").length === 0) {
-							$(".user-registration-membership-notice__container").remove();
+						if ($(".user-registration-membership-notice__container").length === 0) {
 							var noticeHtml =
 								'<div class="user-registration-membership-notice__container"><div class="ur-toaster urm-error user-registration-membership-notice__red"><span class="user-registration-membership-notice__message"></span><button type="button" class="user-registration-membership__close_notice" aria-label="' +
 								((urmf_data.labels && urmf_data.labels.i18n_dismiss) || "Dismiss") +
@@ -3934,20 +3941,13 @@
 						},
 						success: function (response) {
 							if (!response || !response.success) {
-								showReactivateError(
-									response && response.data && response.data.message
-								);
+								showReactivateError(extractErrorMessage(response));
 							} else {
 								location.reload();
 							}
 						},
 						error: function (xhr) {
-							var errorMessage =
-								xhr &&
-								xhr.responseJSON &&
-								xhr.responseJSON.data &&
-								xhr.responseJSON.data.message;
-							showReactivateError(errorMessage);
+							showReactivateError(extractErrorMessage(xhr && xhr.responseJSON));
 						},
 						complete: function () {
 							ur_membership_frontend_utils.remove_spinner($this);

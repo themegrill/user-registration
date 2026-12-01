@@ -302,6 +302,18 @@ namespace {
 	assert_true( true === $res['status'], 'Stripe active cancel_at_period_end returns status=true' );
 	assert_true( 1 === count( \Stripe\Subscription::$updated_calls ) && false === \Stripe\Subscription::$updated_calls[0][1]['cancel_at_period_end'], 'Stripe update called with cancel_at_period_end=false' );
 
+	// 3b. Stripe trialing + cancel_at_period_end=true also reactivates cleanly.
+	\Stripe\Subscription::$updated_calls    = array();
+	\Stripe\Subscription::$retrieve_handler = function ( $id ) {
+		return (object) array(
+			'id'                   => $id,
+			'status'               => 'trialing',
+			'cancel_at_period_end' => true,
+		);
+	};
+	$res = $stripe->reactivate_subscription( 'sub_trialing_pending_cancel' );
+	assert_true( true === $res['status'] && 1 === count( \Stripe\Subscription::$updated_calls ), 'Stripe trialing cancel_at_period_end reactivates' );
+
 	// 4. Stripe update() throwing ApiErrorException is caught cleanly.
 	\Stripe\Subscription::$update_handler = function () {
 		throw new \Stripe\Exception\ApiErrorException( 'Stripe API error on update' );

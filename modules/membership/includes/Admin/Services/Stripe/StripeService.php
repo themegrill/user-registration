@@ -2447,7 +2447,7 @@ class StripeService {
 			$subscription = \Stripe\Subscription::retrieve( $subscription_id );
 
 			if ( isset( $subscription->id ) ) {
-				if ( 'active' === $subscription->status ) {
+				if ( 'canceled' !== $subscription->status && ( 'active' === $subscription->status || true === $subscription->cancel_at_period_end ) ) {
 					if ( true === $subscription->cancel_at_period_end ) {
 						\Stripe\Subscription::update(
 							$subscription_id,
@@ -2456,18 +2456,6 @@ class StripeService {
 							)
 						);
 					}
-
-					return array(
-						'status'  => true,
-						'message' => __( 'Subscription reactivated successfully.', 'user-registration' ),
-					);
-				} elseif ( 'canceled' !== $subscription->status && true === $subscription->cancel_at_period_end ) {
-					\Stripe\Subscription::update(
-						$subscription_id,
-						array(
-							'cancel_at_period_end' => false,
-						)
-					);
 
 					return array(
 						'status'  => true,

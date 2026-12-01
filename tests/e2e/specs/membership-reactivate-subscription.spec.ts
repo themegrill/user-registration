@@ -15,10 +15,10 @@ test.describe("subscription reactivation regression @fresh @membership", () => {
       timeout: 30_000,
     });
     expect(result.stderr, "PHP warnings/errors must fail the regression").toBe("");
-    expect(result.stdout.trim()).toBe("20 assertions passed");
+    expect(result.stdout.trim()).toBe("21 assertions passed");
   });
 
-  test("Reactivate button shows error toast on JSON refusal and HTTP 500 responses @fresh @membership", async ({
+  test("Reactivate button shows error toast on JSON refusal, string error, and HTTP 500 responses @fresh @membership", async ({
     page,
   }) => {
     const jqueryPath = path.join(root, "node_modules/jquery/dist/jquery.min.js");
@@ -31,7 +31,7 @@ test.describe("subscription reactivation regression @fresh @membership", () => {
       fs.readFile(frontendJsPath, "utf8"),
     ]);
 
-    let ajaxMode: "refusal" | "http500" = "refusal";
+    let ajaxMode: "refusal" | "stringError" | "http500" = "refusal";
 
     await page.route("https://reactivate-test.local/**", async (route) => {
       const url = route.request().url();
@@ -46,6 +46,18 @@ test.describe("subscription reactivation regression @fresh @membership", () => {
                 message:
                   "This subscription has been permanently cancelled and cannot be reactivated. Please purchase the plan again to re-subscribe.",
               },
+            }),
+          });
+          return;
+        }
+
+        if (ajaxMode === "stringError") {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              success: false,
+              data: "Wrong request.",
             }),
           });
           return;
@@ -66,6 +78,7 @@ test.describe("subscription reactivation regression @fresh @membership", () => {
 <html>
   <body>
     <div class="user-registration-page">
+      <div class="notice-container"></div>
       <a class="reactivate-membership-button" href="#" data-id="296">Reactivate</a>
     </div>
   </body>
@@ -95,7 +108,7 @@ test.describe("subscription reactivation regression @fresh @membership", () => {
     });
     await page.addScriptTag({ content: frontendJsCode });
 
-    // Case 1: JSON error response (e.g. permanently cancelled Stripe subscription).
+    // Case 1: JSON error response renders even when .notice-container already exists.
     ajaxMode = "refusal";
     await page.locator(".reactivate-membership-button").click();
     const message = page.locator(".user-registration-membership-notice__message");
@@ -106,7 +119,13 @@ test.describe("subscription reactivation regression @fresh @membership", () => {
     await page.locator(".user-registration-membership__close_notice").click();
     await expect(page.locator(".user-registration-membership-notice__container")).toBeHidden();
 
-    // Case 2: Non-2xx HTTP 500 response shows generic fallback message instead of failing silently.
+    // Case 2: Plain-string wp_send_json_error() payload displays the server message.
+    ajaxMode = "stringError";
+    await page.locator(".reactivate-membership-button").click();
+    await expect(message).toHaveText("Wrong request.");
+    await expect(page.locator(".reactivate-membership-button")).not.toBeDisabled();
+
+    // Case 3: Non-2xx HTTP 500 response shows generic fallback message instead of failing silently.
     ajaxMode = "http500";
     await page.locator(".reactivate-membership-button").click();
     await expect(message).toContainText(
