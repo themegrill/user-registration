@@ -612,7 +612,12 @@ class URCR_Frontend {
 							$restriction_handled = apply_filters( 'urcr_restrict_page', false, $access_rule, $post );
 
 							if ( ! $restriction_handled ) {
-								urcr_apply_content_restriction( $access_rule['actions'], $post );
+								// The blog index renders the loop posts, never the Posts page's own content.
+								if ( is_home() && absint( get_option( 'page_for_posts' ) ) === $post_id ) {
+									$this->apply_loop_content_restriction( $access_rule );
+								} else {
+									urcr_apply_content_restriction( $access_rule['actions'], $post );
+								}
 							}
 
 							do_action( 'urcr_post_content_restriction_applied', $access_rule, $post );
