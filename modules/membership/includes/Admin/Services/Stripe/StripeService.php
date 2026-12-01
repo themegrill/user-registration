@@ -2425,77 +2425,100 @@ class StripeService {
 	}
 
 	/**
-	 * Reactivates stripe subscription if it has been soft cancelled.
+	 * Reactivates a Stripe subscription if it has been soft-cancelled (cancel_at_period_end).
 	 *
-	 * @param string $subscription_id Stripe's Subscription Id.
+	 * @param string $subscription_id Stripe's Subscription ID.
 	 *
-	 * @return array $response array Response with status flag and message.
+	 * @return array Response with status flag and message.
 	 */
 	public function reactivate_subscription( $subscription_id ) {
-		$response           = array(
+		$response = array(
 			'status' => false,
 		);
-		$subscription       = \Stripe\Subscription::retrieve( $subscription_id );
-		$local_subscription = $this->members_subscription_repository->get_subscription_by_subscription_id_meta( $subscription_id );
-		if ( isset( $subscription->id ) ) {
 
-			if ( 'active' === $subscription->status ) {
+		if ( empty( $subscription_id ) ) {
+			return array(
+				'status'  => false,
+				'message' => __( 'Subscription could not be found in Stripe. Please purchase the plan again or contact support.', 'user-registration' ),
+			);
+		}
 
-				if ( true === $subscription->cancel_at_period_end ) {
+		try {
+			$subscription = \Stripe\Subscription::retrieve( $subscription_id );
+
+			if ( isset( $subscription->id ) ) {
+				if ( 'active' === $subscription->status ) {
+					if ( true === $subscription->cancel_at_period_end ) {
+						\Stripe\Subscription::update(
+							$subscription_id,
+							array(
+								'cancel_at_period_end' => false,
+							)
+						);
+					}
+
+					return array(
+						'status'  => true,
+						'message' => __( 'Subscription reactivated successfully.', 'user-registration' ),
+					);
+				} elseif ( 'canceled' !== $subscription->status && true === $subscription->cancel_at_period_end ) {
 					\Stripe\Subscription::update(
 						$subscription_id,
 						array(
 							'cancel_at_period_end' => false,
 						)
 					);
-				}
 
-				return array(
-					'status'  => true,
-					'message' => __( 'Subscription reactivated successfully.', 'user-registration' ),
-				);
-			} elseif ( 'canceled' !== $subscription->status && true === $subscription->cancel_at_period_end ) {
-				\Stripe\Subscription::update(
-					$subscription_id,
-					array(
-						'cancel_at_period_end' => false,
+					return array(
+						'status'  => true,
+						'message' => __( 'Subscription reactivated successfully.', 'user-registration' ),
+					);
+				} else {
+					PaymentGatewayLogging::log_general(
+						'stripe',
+						'Subscription not reactivable' . "\n" . wp_json_encode(
+							array(
+								'subscription_id'     => $subscription_id,
+								'subscription_status' => $subscription->status,
+								'event_type'          => 'reactivation_failed',
+							),
+							JSON_PRETTY_PRINT
+						),
+						'info'
+					);
+
+					$response['message'] = ( 'canceled' === $subscription->status )
+						? __( 'This subscription has been permanently cancelled and cannot be reactivated. Please purchase the plan again to re-subscribe.', 'user-registration' )
+						: __( 'This subscription cannot be reactivated. Please purchase the plan again or contact support.', 'user-registration' );
+				}
+			} else {
+				PaymentGatewayLogging::log_error(
+					'stripe',
+					'Subscription not found in Stripe' . "\n" . wp_json_encode(
+						array(
+							'error_code'      => 'SUBSCRIPTION_NOT_FOUND_IN_STRIPE',
+							'subscription_id' => $subscription_id,
+						),
+						JSON_PRETTY_PRINT
 					)
 				);
 
-				return array(
-					'status'  => true,
-					'message' => __( 'Subscription reactivated successfully.', 'user-registration' ),
-				);
-			} else {
-				PaymentGatewayLogging::log_general(
-					'stripe',
-					'Subscription not reactivable' . "\n" . wp_json_encode(
-						array(
-							'subscription_id'     => $subscription_id,
-							'subscription_status' => $subscription->status,
-							'event_type'          => 'reactivation_failed',
-						),
-						JSON_PRETTY_PRINT
-					),
-					'info'
-				);
+				$response['message'] = __( 'Subscription could not be found in Stripe. Please purchase the plan again or contact support.', 'user-registration' );
 			}
-		} else {
+		} catch ( \Stripe\Exception\ApiErrorException $e ) {
 			PaymentGatewayLogging::log_error(
 				'stripe',
-				'Subscription not found in Stripe' . "\n" . wp_json_encode(
+				'Failed to reactivate Stripe subscription' . "\n" . wp_json_encode(
 					array(
-						'error_code'      => 'SUBSCRIPTION_NOT_FOUND_IN_STRIPE',
+						'error_code'      => 'STRIPE_REACTIVATION_ERROR',
 						'subscription_id' => $subscription_id,
+						'error_message'   => $e->getMessage(),
 					),
 					JSON_PRETTY_PRINT
 				)
 			);
-			wp_send_json_error(
-				array(
-					'message' => __( 'Error reactivating the stripe subscription.', 'user-registration' ),
-				)
-			);
+
+			$response['message'] = __( 'Could not reactivate your Stripe subscription. Please purchase the plan again or contact support.', 'user-registration' );
 		}
 
 		return $response;

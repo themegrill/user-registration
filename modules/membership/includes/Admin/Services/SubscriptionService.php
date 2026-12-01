@@ -233,19 +233,25 @@ class SubscriptionService {
 				return apply_filters( 'user_registration_membership_cancel_subscription', array( 'status' => false ), $order, $subscription, $force_cancel );
 		}
 	}
+	/**
+	 * Reactivate a subscription with its payment gateway.
+	 *
+	 * @param array $order        Order data associated with the subscription.
+	 * @param array $subscription Subscription data.
+	 *
+	 * @return array Status flag and optional error message.
+	 */
 	public function reactivate_subscription( $order, $subscription ) {
 		$logger   = ur_get_logger();
 		$response = array( 'status' => false );
-		switch ( $order['payment_method'] ) {
+		switch ( $order['payment_method'] ?? '' ) {
 			case 'paypal':
 				$paypal_service = new NewPaypalService();
 				$logger->notice( 'PayPal reactivation Reached', array( 'source' => 'urm-reactivation-log' ) );
 				return $paypal_service->reactivate_subscription( $subscription['subscription_id'] );
-				break;
 			case 'stripe':
 				$stripe_service = new StripeService();
 				return $stripe_service->reactivate_subscription( $subscription['subscription_id'] );
-				break;
 			case 'bank':
 				return array( 'status' => true );
 			default:
