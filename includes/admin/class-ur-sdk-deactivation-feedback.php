@@ -154,12 +154,12 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		 * @return void
 		 */
 		private function apply_urm_sdk_labels() {
-			if ( ! class_exists( 'ThemeGrillSDK\Loader' ) ) {
+			if ( ! class_exists( 'ThemeGrillSDK\Loader' ) || ! isset( \ThemeGrillSDK\Loader::$labels['uninstall'] ) || ! is_array( \ThemeGrillSDK\Loader::$labels['uninstall'] ) ) {
 				return;
 			}
 
 			if ( null === $this->original_sdk_labels ) {
-				$uninstall_labels          = isset( \ThemeGrillSDK\Loader::$labels['uninstall'] ) && is_array( \ThemeGrillSDK\Loader::$labels['uninstall'] ) ? \ThemeGrillSDK\Loader::$labels['uninstall'] : array();
+				$uninstall_labels          = \ThemeGrillSDK\Loader::$labels['uninstall'];
 				$this->original_sdk_labels = array(
 					'has_heading_plugin' => array_key_exists( 'heading_plugin', $uninstall_labels ),
 					'heading_plugin'     => array_key_exists( 'heading_plugin', $uninstall_labels ) ? $uninstall_labels['heading_plugin'] : null,
@@ -220,7 +220,8 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		 * @return void
 		 */
 		public function restore_sdk_labels_fallback() {
-			if ( null === $this->original_sdk_labels || ! class_exists( 'ThemeGrillSDK\Loader' ) ) {
+			if ( null === $this->original_sdk_labels || ! class_exists( 'ThemeGrillSDK\Loader' ) || ! isset( \ThemeGrillSDK\Loader::$labels['uninstall'] ) || ! is_array( \ThemeGrillSDK\Loader::$labels['uninstall'] ) ) {
+				$this->original_sdk_labels = null;
 				return;
 			}
 
