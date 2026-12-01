@@ -20,6 +20,9 @@ namespace Stripe {
 			if ( ! empty( $GLOBALS['stripe_down'] ) ) {
 				throw new \Stripe\Exception\ApiErrorException( 'down' );
 			}
+			if ( ! empty( $GLOBALS['stripe_sequence'][ $id ] ) ) {
+				return (object) array( 'status' => array_shift( $GLOBALS['stripe_sequence'][ $id ] ) );
+			}
 			return $GLOBALS['stripe_subscriptions'][ $id ] ?? (object) array( 'status' => 'incomplete' );
 		}
 	}
@@ -157,6 +160,7 @@ namespace {
 			}
 			' . security_function( $stripe_file, 'get_upgrade_charge_state' ) . '
 			' . security_function( $stripe_file, 'cancel_unpaid_upgrade_payment' ) . '
+			' . security_function( $stripe_file, 'get_live_local_subscription_status' ) . '
 			' . security_function( $stripe_file, 'revert_subscription' ) . '
 			' . security_function( $stripe_file, 'apply_deferred_stripe_upgrade' ) . '
 			' . security_function( $stripe_file, 'cancel_previous_upgrade_subscription' ) . '
@@ -378,4 +382,20 @@ namespace {
 	security_assert( false !== strpos( $schedule, 'apply_deferred_stripe_upgrade' ) && false !== strpos( $schedule, 'cancel_previous_upgrade_subscription' ), 'A 100% coupon plan change applies the deferred fields and cancels the previous subscription' );
 	security_assert( false !== strpos( $create_sub, 'if ( ! $is_upgrading || ! empty( $upgrade_fields )' ), 'A superseded upgrade writes no subscription id onto the row' );
 
+	// 11. If the member finishes 3DS between the payment check and the cancel, the paid subscription is kept, not cancelled.
+	$GLOBALS['stripe_sequence']['sub_new'] = array( 'incomplete', 'active' );
+	$GLOBALS['order_meta'][55]['urm_pending_stripe_subscription_id'] = array( 'meta_value' => 'sub_new' );
+	$GLOBALS['orders'][55]           = $order;
+	$GLOBALS['local_subscription']   = $old_sub;
+	$GLOBALS['latest_order']         = $order;
+	$GLOBALS['new_sub_cancels']      = array();
+	$GLOBALS['deleted_orders']       = array();
+	$GLOBALS['cancel_ok']            = true;
+	$GLOBALS['user_meta'][42]        = array(
+		'urm_previous_subscription_data' => json_encode( $old_sub ),
+		'urm_next_subscription_data'     => json_encode( array( 'payment_method' => 'stripe', 'order_id' => 55 ) ),
+	);
+	$runner->revert_subscription( 42 );
+	security_assert( array() === $GLOBALS['new_sub_cancels'], 'A subscription paid just before the cancel is not cancelled' );
+	security_assert( array() === $GLOBALS['deleted_orders'], 'The order is kept so the next visit can complete the paid upgrade' );
 }

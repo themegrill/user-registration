@@ -4094,6 +4094,10 @@ class StripeService {
 			if ( '' === $new_stripe_id ) {
 				return true;
 			}
+			// Paid since the check: leave it, so the next visit completes the upgrade instead of cancelling a paid subscription.
+			if ( '' !== $this->get_live_local_subscription_status( $new_stripe_id ) ) {
+				return false;
+			}
 			$cancelled = $this->cancel_subscription( $order, array( 'subscription_id' => $new_stripe_id ), true );
 			if ( empty( $cancelled['status'] ) ) {
 				PaymentGatewayLogging::log_error( 'stripe', sprintf( 'Abandoned upgrade order #%d: could not cancel the unpaid Stripe subscription; will retry.', $order['ID'] ?? 0 ) );
