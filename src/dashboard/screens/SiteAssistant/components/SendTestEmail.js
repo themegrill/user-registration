@@ -82,6 +82,14 @@ const SendTestEmail = ({ isOpen, onToggle, onEmailSent, numbering }) => {
 				setLastError("");
 				setSentWhileDisabled(Boolean(result.data?.emails_disabled));
 				setFeedbackState("sent");
+			} else if (result.data?.code === "invalid_email") {
+				toast({
+					title: __("Invalid Email", "user-registration"),
+					description: result.data?.message,
+					status: "error",
+					duration: 3000,
+					isClosable: true
+				});
 			} else {
 				const errText =
 					result.data?.raw_error ||

@@ -40,15 +40,10 @@
 	function sprintf(template) {
 		const args = Array.prototype.slice.call(arguments, 1);
 		let idx = 0;
-		return String(template || "")
-			.replace(/%(\d+)\$[sd]/g, function (_, pos) {
-				const argIndex = parseInt(pos, 10) - 1;
-				return args[argIndex] !== undefined ? args[argIndex] : "";
-			})
-			.replace(/%[sd]/g, function () {
-				const val = args[idx++];
-				return val !== undefined ? val : "";
-			});
+		return String(template || "").replace(/%(?:(\d+)\$)?[sd]/g, function (_, pos) {
+			const val = pos ? args[parseInt(pos, 10) - 1] : args[idx++];
+			return val !== undefined ? val : "";
+		});
 	}
 
 	function cleanErr(msg) {
@@ -847,7 +842,8 @@
 
 		postAjax("user_registration_email_health_status", {
 			security: config.nonce,
-			issue: state.report.incoming_issue || ""
+			issue: state.report.incoming_issue || "",
+			recheck: opts.manual ? 1 : 0
 		})
 			.done(function (res) {
 				if (res && res.success && res.data && res.data.report) {

@@ -582,6 +582,8 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		/**
 		 * Get non-PII Email Health usage and SMTP snapshot data.
 		 *
+		 * @since x.x.x
+		 *
 		 * @return array<string, mixed>
 		 */
 		public function get_email_health_data() {

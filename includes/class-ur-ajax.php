@@ -621,7 +621,7 @@ class UR_AJAX {
 					'message'         => __( 'Test email was sent successfully! Please check your inbox to make sure it is delivered.', 'user-registration' ),
 					'email'           => $email,
 					'emails_disabled' => $emails_disabled,
-					'report'          => UR_Email_Health::get_report(),
+					'report'          => UR_Email_Health::get_report( '', UR_Email_Health::PROBE_SKIP ),
 				)
 			);
 		} else {
@@ -638,7 +638,7 @@ class UR_AJAX {
 					'message'         => sprintf( __( 'Test email was unsuccessful! %s', 'user-registration' ), $error_message ),
 					'raw_error'       => $raw_error,
 					'emails_disabled' => $emails_disabled,
-					'report'          => UR_Email_Health::get_report( 'failed' ),
+					'report'          => UR_Email_Health::get_report( 'failed', UR_Email_Health::PROBE_SKIP ),
 				)
 			);
 		}
@@ -646,6 +646,8 @@ class UR_AJAX {
 
 	/**
 	 * Confirm test email delivery and mark the Site Assistant step complete.
+	 *
+	 * @since x.x.x
 	 *
 	 * @return void
 	 */
@@ -662,7 +664,7 @@ class UR_AJAX {
 		wp_send_json_success(
 			array(
 				'message' => __( 'Test email delivery confirmed.', 'user-registration' ),
-				'report'  => UR_Email_Health::get_report(),
+				'report'  => UR_Email_Health::get_report( '', UR_Email_Health::PROBE_SKIP ),
 			)
 		);
 	}
@@ -3040,6 +3042,8 @@ class UR_AJAX {
 	/**
 	 * Return the current Email Health diagnostic report.
 	 *
+	 * @since x.x.x
+	 *
 	 * @return void
 	 */
 	public static function email_health_status() {
@@ -3051,15 +3055,19 @@ class UR_AJAX {
 
 		$issue = isset( $_POST['issue'] ) ? UR_Email_Health::sanitize_incoming_issue( wp_unslash( $_POST['issue'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
+		$probe_mode = ! empty( $_POST['recheck'] ) ? UR_Email_Health::PROBE_REFRESH : UR_Email_Health::PROBE_CACHED; // phpcs:ignore WordPress.Security.NonceVerification
+
 		wp_send_json_success(
 			array(
-				'report' => UR_Email_Health::get_report( $issue ),
+				'report' => UR_Email_Health::get_report( $issue, $probe_mode ),
 			)
 		);
 	}
 
 	/**
 	 * Apply a 1-click Email Health fix and return the refreshed diagnostic report.
+	 *
+	 * @since x.x.x
 	 *
 	 * @return void
 	 */
@@ -3122,13 +3130,15 @@ class UR_AJAX {
 		wp_send_json_success(
 			array(
 				'message' => $message,
-				'report'  => UR_Email_Health::get_report( $issue ),
+				'report'  => UR_Email_Health::get_report( $issue, UR_Email_Health::PROBE_SKIP ),
 			)
 		);
 	}
 
 	/**
 	 * Install and activate SmartSMTP from WordPress.org when no other SMTP plugin is active.
+	 *
+	 * @since x.x.x
 	 *
 	 * @return void
 	 */
@@ -3174,7 +3184,7 @@ class UR_AJAX {
 			wp_send_json_success(
 				array(
 					'message' => __( 'SmartSMTP activated.', 'user-registration' ),
-					'report'  => UR_Email_Health::get_report( $issue ),
+					'report'  => UR_Email_Health::get_report( $issue, UR_Email_Health::PROBE_SKIP ),
 				)
 			);
 		}
@@ -3235,7 +3245,7 @@ class UR_AJAX {
 		wp_send_json_success(
 			array(
 				'message' => __( 'SmartSMTP installed & activated.', 'user-registration' ),
-				'report'  => UR_Email_Health::get_report( $issue ),
+				'report'  => UR_Email_Health::get_report( $issue, UR_Email_Health::PROBE_SKIP ),
 			)
 		);
 	}

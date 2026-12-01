@@ -1737,6 +1737,12 @@ jQuery(function ($) {
 							);
 						}
 					});
+				} else if (json && json.data && "invalid_email" === json.data.code) {
+					$fbSlot.html(
+						'<div class="ur-eh-fb-bar is-err notice-error" role="alert"><div class="ur-eh-fb-copy"><div class="ur-eh-fb-desc">' +
+							escHtml(json.data.message) +
+							"</div></div></div>"
+					);
 				} else {
 					var rawErr = String((json && json.data && (json.data.raw_error || json.data.message)) || (i18n.failed_fallback || "Your server could not send the email.")).trim();
 					if (rawErr && !/[.!?]$/.test(rawErr)) {

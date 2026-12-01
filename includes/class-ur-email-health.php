@@ -17,6 +17,8 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 
 	/**
 	 * UR_Email_Health Class.
+	 *
+	 * @since x.x.x
 	 */
 	class UR_Email_Health {
 
@@ -40,6 +42,41 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @var string
 		 */
 		const STATS_OPTION = 'user_registration_email_health_stats';
+
+		/**
+		 * Transient key for the cached third-party mail transport probe result.
+		 *
+		 * @var string
+		 */
+		const PROBE_TRANSIENT = 'user_registration_email_health_probe';
+
+		/**
+		 * Lifetime in seconds of the stored probe result before it is re-run.
+		 *
+		 * @var int
+		 */
+		const PROBE_TTL = DAY_IN_SECONDS;
+
+		/**
+		 * Probe mode: reuse the stored result, running the probe only when none is stored.
+		 *
+		 * @var string
+		 */
+		const PROBE_CACHED = 'cached';
+
+		/**
+		 * Probe mode: ignore the stored result and run the probe now (explicit Re-check).
+		 *
+		 * @var string
+		 */
+		const PROBE_REFRESH = 'refresh';
+
+		/**
+		 * Probe mode: reuse the stored result and never run third-party callbacks.
+		 *
+		 * @var string
+		 */
+		const PROBE_SKIP = 'skip';
 
 		/**
 		 * Known third-party SMTP / transactional mail plugins.
@@ -159,15 +196,18 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Build the full Email Health diagnostic report.
 		 *
+		 * @since x.x.x
+		 *
 		 * @param string $incoming_issue Optional issue context ('spam' | 'not_received' | 'failed').
+		 * @param string $probe_mode     One of the PROBE_* constants controlling third-party callback probing.
 		 * @return array<string, mixed>
 		 */
-		public static function get_report( $incoming_issue = '' ) {
+		public static function get_report( $incoming_issue = '', $probe_mode = self::PROBE_CACHED ) {
 			$incoming_issue  = self::sanitize_incoming_issue( $incoming_issue );
 			$site_domain     = self::get_site_domain();
 			$admin_email     = (string) get_option( 'admin_email', '' );
 			$recent_failures = self::get_recent_failures();
-			$smtp            = self::detect_smtp( $recent_failures );
+			$smtp            = self::detect_smtp( $recent_failures, $probe_mode );
 			$from_address    = self::get_from_address_info( $site_domain, $admin_email );
 			$confirmation         = self::get_email_confirmation_info();
 			$emails_disabled      = ur_option_checked( 'user_registration_email_setting_disable_email' );
@@ -192,6 +232,8 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 
 		/**
 		 * Record an email delivery failure for Email Health independent of notice dismissals.
+		 *
+		 * @since x.x.x
 		 *
 		 * @param string $error_message Failure message captured from wp_mail_failed or fallback.
 		 * @param string $source        Failure origin ('test' | 'registration' | 'mail').
@@ -228,6 +270,8 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Clear stored Email Health and legacy mail failure telemetry.
 		 *
+		 * @since x.x.x
+		 *
 		 * @return void
 		 */
 		public static function clear_failures() {
@@ -236,16 +280,21 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		}
 
 		/**
-		 * Reset the per-request third-party probe cache.
+		 * Reset the per-request and stored third-party probe caches.
+		 *
+		 * @since x.x.x
 		 *
 		 * @return void
 		 */
 		public static function reset_probe_cache() {
 			self::$probe_cache = null;
+			delete_transient( self::PROBE_TRANSIENT );
 		}
 
 		/**
 		 * Compute the sidebar indicator state for Email Health using only lightweight options and transients.
+		 *
+		 * @since x.x.x
 		 *
 		 * @param string $incoming_issue Optional incoming issue context.
 		 * @return string 'critical' | 'warning' | ''
@@ -290,6 +339,8 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 				if ( ! $primary['configured'] || count( $active_known ) > 1 ) {
 					$has_warning = true;
 				}
+			} elseif ( '' !== self::probe_third_party_transport( self::PROBE_SKIP )['probe_error'] ) {
+				return 'critical';
 			}
 
 			if ( $has_warning || '' !== $incoming_issue ) {
@@ -302,11 +353,13 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Detect active SMTP / transactional mail transport configuration.
 		 *
+		 * @since x.x.x
+		 *
 		 * @param array|string $recent_failures Recent failure telemetry array (or legacy error string).
-		 * @param bool         $run_probe       Whether to probe third-party phpmailer_init hooks.
+		 * @param string|bool  $probe_mode      One of the PROBE_* constants; false is treated as PROBE_SKIP.
 		 * @return array<string, mixed>
 		 */
-		public static function detect_smtp( $recent_failures = array(), $run_probe = true ) {
+		public static function detect_smtp( $recent_failures = array(), $probe_mode = self::PROBE_CACHED ) {
 			if ( ! function_exists( 'is_plugin_active' ) ) {
 				require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			}
@@ -363,12 +416,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 				);
 			}
 
-			$probe = $run_probe ? self::probe_third_party_transport() : array(
-				'owner'             => '',
-				'force_from'        => false,
-				'probe_error'       => '',
-				'probe_error_owner' => '',
-			);
+			$probe = self::probe_third_party_transport( false === $probe_mode ? self::PROBE_SKIP : $probe_mode );
 			if ( '' !== $probe['owner'] ) {
 				return array(
 					'status'                  => 'other-smtp',
@@ -906,27 +954,62 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		}
 
 		/**
-		 * Probe pluggable wp_mail(), pre_wp_mail, and phpmailer_init callbacks once per request.
+		 * Resolve the third-party mail transport, reusing a stored result unless a refresh is requested.
+		 *
+		 * @param string $probe_mode One of the PROBE_* constants.
+		 * @return array<string, mixed>
+		 */
+		private static function probe_third_party_transport( $probe_mode = self::PROBE_CACHED ) {
+			if ( self::PROBE_REFRESH !== $probe_mode ) {
+				if ( null !== self::$probe_cache ) {
+					return self::$probe_cache;
+				}
+
+				$stored = get_transient( self::PROBE_TRANSIENT );
+				if ( is_array( $stored ) && isset( $stored['owner'], $stored['force_from'], $stored['probe_error'], $stored['probe_error_owner'] ) ) {
+					self::$probe_cache = $stored;
+					return $stored;
+				}
+
+				if ( self::PROBE_SKIP === $probe_mode ) {
+					return self::get_empty_probe_result();
+				}
+			}
+
+			$result = self::run_transport_probe();
+
+			set_transient( self::PROBE_TRANSIENT, $result, self::PROBE_TTL );
+			self::$probe_cache = $result;
+
+			return $result;
+		}
+
+		/**
+		 * Default probe result meaning no third-party transport was detected.
 		 *
 		 * @return array<string, mixed>
 		 */
-		private static function probe_third_party_transport() {
-			if ( null !== self::$probe_cache ) {
-				return self::$probe_cache;
-			}
-
-			$result = array(
+		private static function get_empty_probe_result() {
+			return array(
 				'owner'             => '',
 				'force_from'        => false,
 				'probe_error'       => '',
 				'probe_error_owner' => '',
 			);
+		}
+
+		/**
+		 * Inspect pluggable wp_mail(), pre_wp_mail, and phpmailer_init callbacks against a throwaway mailer.
+		 *
+		 * @return array<string, mixed>
+		 */
+		private static function run_transport_probe() {
+			$result = self::get_empty_probe_result();
 
 			$replacement = self::wp_mail_replacement_owner();
 			if ( '' !== $replacement ) {
 				$result['owner']      = $replacement;
 				$result['force_from'] = self::has_external_wp_mail_from_filter();
-				self::$probe_cache    = $result;
 				return $result;
 			}
 
@@ -934,13 +1017,11 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 			if ( '' !== $diverter ) {
 				$result['owner']      = $diverter;
 				$result['force_from'] = self::has_external_wp_mail_from_filter();
-				self::$probe_cache    = $result;
 				return $result;
 			}
 
 			global $wp_filter;
 			if ( empty( $wp_filter['phpmailer_init'] ) || ! isset( $wp_filter['phpmailer_init']->callbacks ) ) {
-				self::$probe_cache = $result;
 				return $result;
 			}
 
@@ -973,7 +1054,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 							} elseif ( self::has_external_wp_mail_from_filter() ) {
 								$result['force_from'] = true;
 							}
-							self::$probe_cache = $result;
 							return $result;
 						}
 					} catch ( Throwable $e ) {
@@ -985,7 +1065,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 				}
 			}
 
-			self::$probe_cache = $result;
 			return $result;
 		}
 
@@ -1377,6 +1456,8 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Sanitize incoming issue query/request parameter.
 		 *
+		 * @since x.x.x
+		 *
 		 * @param string $issue Raw issue identifier.
 		 * @return string
 		 */
@@ -1423,6 +1504,8 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 
 		/**
 		 * Print a defensive scroll helper on the SmartSMTP setup screen when opened from UR Email Health.
+		 *
+		 * @since x.x.x
 		 *
 		 * @return void
 		 */
@@ -1568,6 +1651,8 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Record an allowlisted Email Health event into the non-autoloaded stats option when tracking is opted in.
 		 *
+		 * @since x.x.x
+		 *
 		 * @param string $event   Event slug ('visit' | 'smart_smtp_installed').
 		 * @param string $context Optional entry issue context ('failed' | 'not_received' | 'spam').
 		 * @return void
@@ -1606,6 +1691,8 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Return non-sensitive Email Health adoption and abstract issue-category data when tracking is opted in.
 		 *
+		 * @since x.x.x
+		 *
 		 * @return array<string, mixed>
 		 */
 		public static function get_tracking_stats() {
@@ -1619,7 +1706,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 
 			$stats        = self::get_stored_stats();
 			$failures     = self::get_recent_failures();
-			$smtp         = self::detect_smtp( $failures, false );
+			$smtp         = self::detect_smtp( $failures, self::PROBE_SKIP );
 			$smtp_status  = isset( $smtp['status'] ) ? (string) $smtp['status'] : 'none';
 			$smart_active = is_plugin_active( 'smart-smtp/smart-smtp.php' );
 			$from_info    = self::get_from_address_info( self::get_site_domain(), (string) get_option( 'admin_email', '' ) );
