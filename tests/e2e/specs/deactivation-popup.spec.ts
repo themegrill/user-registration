@@ -41,30 +41,42 @@ test.describe("deactivation popup close @fresh", () => {
 	});
 
 	/**
-	 * pro#1950 — Loader::$labels is shared by every ThemeGrill SDK product.
-	 * Replacing its uninstall options drops other products' ids (Everest Forms'
-	 * id6) and fatals the Plugins page on PHP 8, so URM's labels must be merged.
+	 * pro#1950 & pro#2110 — Loader::$labels is shared by every ThemeGrill SDK product.
+	 * URM must not mutate Loader::$labels globally on init (which leaks URM's heading
+	 * and reasons into other SDK plugins like Everest Forms). Instead, URM snapshots
+	 * and merges its labels only during its own popup render, then restores them.
 	 */
-	test("URM merges, not replaces, the shared SDK uninstall labels @fresh @admin", async () => {
+	test("URM scopes SDK uninstall label overrides to its own popup render @fresh @admin", async () => {
 		const php = await readFile(
 			path.join(root, "includes/admin/class-ur-sdk-deactivation-feedback.php"),
 			"utf8",
 		);
-		const method = php.match(
-			/function\s+patch_sdk_labels_after_init\s*\(\s*\)\s*\{[\s\S]*?\n\t\t\}/,
+
+		expect(
+			php,
+			"must not globally patch Loader::$labels on init",
+		).not.toMatch(/add_action\(\s*'init'/);
+
+		const applyMethod = php.match(
+			/function\s+apply_urm_sdk_labels\s*\(\s*\)\s*\{[\s\S]*?\n\t\t\}/,
 		);
+		expect(applyMethod, "apply_urm_sdk_labels() must exist").not.toBeNull();
 
-		expect(method, "patch_sdk_labels_after_init() must exist").not.toBeNull();
-
-		const body = method![0];
+		const applyBody = applyMethod![0];
 		const assignments = [
-			...body.matchAll(/Loader::\$labels\['uninstall'\]\['options'\]\s*=(?!=)\s*([^;]+);/g),
+			...applyBody.matchAll(/Loader::\$labels\['uninstall'\]\['options'\]\s*=(?!=)\s*([^;]+);/g),
 		];
-
-		expect(assignments.length, "shared options must be written exactly once").toBe(1);
+		expect(assignments.length, "shared options must be written exactly once in apply").toBe(1);
 		expect(
 			assignments[0][1],
 			"existing labels must be the first array_merge argument so other products keep theirs",
 		).toMatch(/^array_merge\(\s*\\?ThemeGrillSDK\\Loader::\$labels\['uninstall'\]\['options'\]\s*,/);
+
+		expect(php, "must restore shared labels after URM popup renders").toMatch(
+			/\$this->plugin_slug\s*\.\s*'_themeGrill_sdk_disclosure_content_labels'/,
+		);
+		expect(php, "must restore heading_plugin and options from snapshot").toMatch(
+			/Loader::\$labels\['uninstall'\]\['heading_plugin'\]\s*=\s*\$this->original_sdk_labels\['heading_plugin'\]/,
+		);
 	});
 });
