@@ -35,6 +35,8 @@ class WP_Query {
 }
 function add_action( $hook, $callback ) {}
 function add_filter( $hook, $callback, $priority = 10, $args = 1 ) {}
+function wp_doing_ajax() {
+	return ! empty( $GLOBALS['doing_ajax'] ); }
 function is_admin() {
 	return ! empty( $GLOBALS['is_admin'] ); }
 function get_current_user_id() {
@@ -85,7 +87,11 @@ security_assert( ! isset( $query->query_vars['post__not_in'] ) && ! $GLOBALS['sc
 $GLOBALS['is_admin'] = true;
 $query               = listing( array( 'search' => true ) );
 security_assert( ! isset( $query->query_vars['post__not_in'] ), 'Admin searches are left alone' );
-$GLOBALS['is_admin'] = false;
+$GLOBALS['doing_ajax'] = true;
+$query                  = listing( array( 'search' => true ) );
+security_assert( array( 2, 4 ) === $query->get( 'post__not_in' ), 'A search run through admin-ajax for the front end is still excluded' );
+$GLOBALS['doing_ajax'] = false;
+$GLOBALS['is_admin']   = false;
 
 define( 'REST_REQUEST', true );
 $query = listing( array( 'search' => true ) );

@@ -61,7 +61,7 @@ class URCR_Syndication_Restriction {
 	public static function exclude_restricted_posts( $query ) {
 		static $scanning = false;
 
-		if ( $scanning || is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ! $query instanceof WP_Query || $query->is_comment_feed() || ( ! $query->is_search() && ! $query->is_feed() ) ) {
+		if ( $scanning || ( is_admin() && ! wp_doing_ajax() ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ! $query instanceof WP_Query || $query->is_comment_feed() || ( ! $query->is_search() && ! $query->is_feed() ) ) {
 			return;
 		}
 

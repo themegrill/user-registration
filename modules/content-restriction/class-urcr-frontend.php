@@ -94,7 +94,7 @@ class URCR_Frontend {
 
 		wp_update_post(
 			array(
-				'ID'           => $document->get_main_id(),
+				'ID'           => $document->get_post()->ID, // The saved post itself, as Elementor does, so an autosave never rewrites the live page.
 				'post_content' => $plain_text,
 			)
 		);
