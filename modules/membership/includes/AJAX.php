@@ -907,9 +907,24 @@ class AJAX {
 		$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $selected_membership_id, $membership_process['multiple'] );
 		$is_renewing            = absint( $member_latest_order['item_id'] ?? 0 ) === $current_membership_id && ! empty( $membership_process['renew'] ) && in_array( $current_membership_id, $membership_process['renew'] );
 
-		if ( ! $has_pending_order && ! $is_upgrading && ! $is_renewing && ! $is_purchasing_multiple ) {
+		$payment_status  = sanitize_text_field( wp_unslash( $_POST['payment_status'] ?? '' ) );
+		$payment_result  = isset( $_POST['payment_result'] ) && is_array( $_POST['payment_result'] ) ? $_POST['payment_result'] : array();
+		$submitted_pi_id = sanitize_text_field( wp_unslash( $payment_result['paymentIntent']['id'] ?? '' ) );
+		if ( '' === $submitted_pi_id || 0 === strpos( $submitted_pi_id, 'sub_' ) ) {
+			$submitted_pi_id = sanitize_text_field( wp_unslash( $payment_result['latest_invoice']['payment_intent']['id'] ?? '' ) );
+		}
+		// A Stripe invoice webhook can finish a 3DS signup before the browser's confirm_payment arrives; let it through to session/Stripe verification so auto-login and redirect still succeed.
+		$is_webhook_completed_order = 'succeeded' === $payment_status
+			&& '' !== $submitted_pi_id
+			&& ! empty( $member_latest_order )
+			&& 'completed' === ( $member_latest_order['status'] ?? '' )
+			&& 'stripe' === ( $member_latest_order['payment_method'] ?? '' )
+			&& ! empty( $member_latest_order['transaction_id'] )
+			&& hash_equals( (string) $member_latest_order['transaction_id'], $submitted_pi_id );
+
+		if ( ! $has_pending_order && ! $is_webhook_completed_order && ! $is_upgrading && ! $is_renewing && ! $is_purchasing_multiple ) {
 			// The failed attempt already discarded the pending registration; show the card error instead of a generic one.
-			$failed_message = 'failed' === sanitize_text_field( wp_unslash( $_POST['payment_status'] ?? '' ) ) && ! empty( $_POST['payment_result']['error']['message'] ) ? sanitize_text_field( wp_unslash( $_POST['payment_result']['error']['message'] ) ) : '';
+			$failed_message = 'failed' === $payment_status && ! empty( $payment_result['error']['message'] ) ? sanitize_text_field( wp_unslash( $payment_result['error']['message'] ) ) : '';
 
 			wp_send_json_error(
 				array(
@@ -936,7 +951,6 @@ class AJAX {
 			}
 		}
 		$stripe_service = new StripeService();
-		$payment_status = sanitize_text_field( $_POST['payment_status'] );
 
 		$update_stripe_order = $stripe_service->update_order( $_POST );
 

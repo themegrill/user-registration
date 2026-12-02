@@ -9,6 +9,7 @@ use WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository;
 use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 use WPEverest\URMembership\Admin\Services\CouponService;
 use WPEverest\URMembership\Admin\Services\EmailService;
+use WPEverest\URMembership\Admin\Services\MembersService;
 use WPEverest\URMembership\Admin\Services\OrderService;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging;
@@ -2185,12 +2186,13 @@ class StripeService {
 				$three_ds2_source = $payment_intent->next_action->use_stripe_sdk->three_d_secure_2_source ?? '';
 			}
 
+			$pi_id = '';
+			if ( ! empty( $payment_intent ) ) {
+				$pi_id = is_string( $payment_intent ) ? $payment_intent : ( $payment_intent->id ?? '' );
+			}
+
 			if ( 'active' === $subscription_status || 'trialing' === $subscription_status || ( 'incomplete' === $subscription_status && ! empty( $three_ds2_source ) ) ) {
-				$status = ( 'incomplete' === $subscription_status && ! empty( $three_ds2_source ) ) ? 'pending' : 'completed';
-				$pi_id  = '';
-				if ( ! empty( $payment_intent ) ) {
-					$pi_id = is_string( $payment_intent ) ? $payment_intent : ( $payment_intent->id ?? '' );
-				}
+				$status         = ( 'incomplete' === $subscription_status && ! empty( $three_ds2_source ) ) ? 'pending' : 'completed';
 				$transaction_id = ! empty( $pi_id ) ? $pi_id : $subscription->id;
 				$this->members_orders_repository->update(
 					$member_order['ID'],
@@ -2293,6 +2295,17 @@ class StripeService {
 					),
 					'notice'
 				);
+
+				// Persist the PaymentIntent ID even for non-3DS2 incomplete subscriptions so confirm_payment() and webhooks match the order.
+				if ( ! empty( $pi_id ) ) {
+					$this->members_orders_repository->update(
+						$member_order['ID'],
+						array(
+							'status'         => 'pending',
+							'transaction_id' => sanitize_text_field( $pi_id ),
+						)
+					);
+				}
 
 				$this->members_subscription_repository->update(
 					$member_order['subscription_id'],
@@ -2655,6 +2668,7 @@ class StripeService {
 		}
 		switch ( $event['type'] ) {
 			case 'invoice.payment_succeeded':
+			case 'invoice.paid':
 				$this->handle_succeeded_invoice( $event, $subscription_id );
 				break;
 			case 'invoice.payment_failed':
@@ -2741,11 +2755,13 @@ class StripeService {
 	 * @return void
 	 */
 	public function handle_succeeded_invoice( $event, $subscription_id ) {
+		$webhook_type = ! empty( $event['type'] ) ? $event['type'] : 'invoice.payment_succeeded';
+
 		PaymentGatewayLogging::log_webhook_received(
 			'stripe',
 			'Invoice payment succeeded webhook received',
 			array(
-				'webhook_type'    => 'invoice.payment_succeeded',
+				'webhook_type'    => $webhook_type,
 				'subscription_id' => $subscription_id,
 				'event_id'        => $event['id'] ?? 'unknown',
 			)
@@ -2757,7 +2773,7 @@ class StripeService {
 				'Subscription ID is null in webhook' . "\n" . wp_json_encode(
 					array(
 						'error_code'   => 'NULL_SUBSCRIPTION_ID',
-						'webhook_type' => 'invoice.payment_succeeded',
+						'webhook_type' => $webhook_type,
 					),
 					JSON_PRETTY_PRINT
 				)
@@ -2909,6 +2925,29 @@ class StripeService {
 			}
 		} else {
 			$order_id = $existing_order['ID'] ?? $existing_order['id'] ?? '';
+			// Complete an initial 3DS or previously failed order matched by its PaymentIntent ID.
+			if ( ! empty( $order_id ) && in_array( $existing_order['status'] ?? '', array( 'pending', 'failed' ), true ) ) {
+				$order_repository->update(
+					$order_id,
+					array(
+						'status' => 'completed',
+					)
+				);
+				PaymentGatewayLogging::log_general(
+					'stripe',
+					'Pending order completed via invoice webhook' . "\n" . wp_json_encode(
+						array(
+							'event_type'      => 'existing_order_completed_by_webhook',
+							'order_id'        => $order_id,
+							'old_status'      => $existing_order['status'] ?? '',
+							'subscription_id' => $current_subscription['sub_id'],
+							'transaction_id'  => $payment_intent_id,
+						),
+						JSON_PRETTY_PRINT
+					),
+					'notice'
+				);
+			}
 		}
 
 		if ( $order_created ) {
@@ -2988,6 +3027,10 @@ class StripeService {
 
 		// The renewal above stamps dates from today, so the invoice's own billing period is written last to win.
 		$this->members_subscription_repository->update( $current_subscription['sub_id'], $subscription_update );
+
+		if ( 'active' === $subscription_status && class_exists( MembersService::class ) ) {
+			( new MembersService() )->maybe_grant_pending_role( absint( $member_id ) );
+		}
 
 		if ( $is_replay ) {
 			return;
@@ -3154,7 +3197,11 @@ class StripeService {
 				'member_id'       => $member_id,
 			)
 		);
-		delete_transient( 'urm_pending_login_' . $member_id );
+		// Keep pending-login transient while Stripe still has retries or 3DS confirmation pending on the initial payment.
+		$awaiting_initial_retry = 'pending' === ( $current_subscription['status'] ?? '' ) && ! empty( $event['data']['object']['next_payment_attempt'] );
+		if ( ! $awaiting_initial_retry ) {
+			delete_transient( 'urm_pending_login_' . $member_id );
+		}
 	}
 
 	/**
@@ -3184,7 +3231,7 @@ class StripeService {
 		$order = $this->orders_repository->get_order_by_transaction_id( $payment_intent_id );
 
 		$order_id = ( ! empty( $order ) && isset( $order['ID'] ) ) ? $order['ID'] : ( isset( $order['id'] ) ? $order['id'] : null );
-		if ( $order_id ) {
+		if ( $order_id && ! in_array( $order['status'] ?? '', array( 'completed', 'refunded' ), true ) ) {
 			$this->orders_repository->update(
 				$order_id,
 				array(
@@ -3199,8 +3246,10 @@ class StripeService {
 					'payment_intent_id' => $payment_intent_id,
 				)
 			);
+			if ( ! empty( $order['user_id'] ) ) {
+				delete_transient( 'urm_pending_login_' . $order['user_id'] );
+			}
 		}
-		delete_transient( 'urm_pending_login_' . $order['user_id'] );
 	}
 
 	/**
@@ -5175,10 +5224,21 @@ class StripeService {
 			)
 		);
 
-		$count_created = 0;
-		$count_linked  = 0;
-		$count_skipped = 0;
-		$seen_invoices = array();
+		$count_created    = 0;
+		$count_linked     = 0;
+		$count_skipped    = 0;
+		$seen_invoices    = array();
+		$activate_pending = function ( array $subscription_row ): void {
+			if ( 'pending' === ( $subscription_row['status'] ?? '' ) ) {
+				$this->members_subscription_repository->update(
+					$subscription_row['ID'],
+					array( 'status' => 'active' )
+				);
+			}
+			if ( class_exists( MembersService::class ) && ! empty( $subscription_row['user_id'] ) ) {
+				( new MembersService() )->maybe_grant_pending_role( absint( $subscription_row['user_id'] ) );
+			}
+		};
 
 		foreach ( $events->autoPagingIterator() as $event ) {
 			$invoice_data    = $event->data->object->toArray();
@@ -5236,6 +5296,8 @@ class StripeService {
 							continue;
 						}
 
+						$activate_pending( $membership_subscription );
+
 						++$count_linked;
 						$logger->info(
 							sprintf( '[Backfill][Stripe][Payments] Linked PaymentIntent %s to existing order %d (subscription %s)', $payment_intent_id, $unlinked_order['ID'], $subscription_id ),
@@ -5289,6 +5351,29 @@ class StripeService {
 					++$count_created;
 					$logger->info(
 						sprintf( '[Backfill][Stripe][Payments] Created missing order for PaymentIntent %s (subscription %s)', $payment_intent_id, $subscription_id ),
+						array( 'source' => 'urm-missed-payment-backfill' )
+					);
+				} elseif ( in_array( $payment['status'] ?? '', array( 'pending', 'failed' ), true ) ) {
+					$completed = $this->orders_repository->update(
+						$payment['ID'],
+						array( 'status' => 'completed' )
+					);
+
+					if ( false === $completed ) {
+						$this->backfill_failed = true;
+						$logger->error(
+							sprintf( '[Backfill][Stripe][Payments] Could not complete order %d for PaymentIntent %s', $payment['ID'], $payment_intent_id ),
+							array( 'source' => 'urm-missed-payment-backfill' )
+						);
+						++$count_skipped;
+						continue;
+					}
+
+					$activate_pending( $membership_subscription );
+
+					++$count_linked;
+					$logger->info(
+						sprintf( '[Backfill][Stripe][Payments] Completed pending order %d for PaymentIntent %s (subscription %s)', $payment['ID'], $payment_intent_id, $subscription_id ),
 						array( 'source' => 'urm-missed-payment-backfill' )
 					);
 				} else {
