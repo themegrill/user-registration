@@ -44,9 +44,11 @@ class PaymentService {
 			$membership_meta['coupon'] = $data['coupon'];
 		}
 		if ( isset( $data['upgrade'] ) && $data['upgrade'] && empty( $data['team_id'] ) ) {
-			$membership_meta['amount']                       = $data['chargeable_amount'];
+			// A missing or malformed amount falls back to the plan's own stored price, never to a lower or unchecked value.
+			$is_valid_amount                                 = isset( $data['chargeable_amount'] ) && is_numeric( $data['chargeable_amount'] ) && (float) $data['chargeable_amount'] >= 0;
+			$membership_meta['amount']                       = $is_valid_amount ? $data['chargeable_amount'] : ( $membership_meta['amount'] ?? 0 );
 			$membership_meta['upgrade']                      = true;
-			$membership_meta['remaining_subscription_value'] = $data['remaining_subscription_value'];
+			$membership_meta['remaining_subscription_value'] = $data['remaining_subscription_value'] ?? 0;
 			$membership_meta['trial_status']                 = ( isset( $data['trial_status'] ) && 'on' == ( $data['trial_status'] ) ) ? $data['trial_status'] : ( isset( $membership_meta['trial_status'] ) ? $membership_meta['trial_status'] : '' );
 		}
 		if ( isset( $data['team_id'] ) && ! empty( $data['team_id'] ) ) {

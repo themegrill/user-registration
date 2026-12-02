@@ -483,8 +483,110 @@ jQuery(function ($) {
 		}
 	});
 
-	ur_init_tooltips($(".user-registration-help-tip"));
+	ur_init_tooltips(
+		$(
+			".user-registration .user-registration-help-tip, .ur-frontend-form .user-registration-help-tip"
+		)
+	);
 });
+
+/**
+ * Tags and attributes a tooltip may keep; anything else is reduced to its text.
+ */
+var UR_TOOLTIP_ALLOWED_HTML = {
+	a: ["href", "title", "target", "rel"],
+	b: [],
+	br: [],
+	button: ["type", "class"],
+	code: [],
+	div: ["class"],
+	em: [],
+	i: [],
+	li: [],
+	ol: [],
+	p: [],
+	small: [],
+	span: ["class"],
+	strong: [],
+	ul: []
+};
+
+var UR_TOOLTIP_DROPPED_TAGS = ["script", "style", "iframe", "object", "embed", "template"];
+
+var UR_TOOLTIP_SAFE_PROTOCOLS = ["http:", "https:", "mailto:", "tel:"];
+
+/**
+ * Check that a link target uses a protocol a tooltip may link to.
+ *
+ * @param {String} href Link target.
+ * @return {Boolean}
+ */
+function ur_is_safe_tooltip_href(href) {
+	try {
+		return (
+			-1 !==
+			UR_TOOLTIP_SAFE_PROTOCOLS.indexOf(
+				new URL(href, window.location.href).protocol
+			)
+		);
+	} catch (e) {
+		return false;
+	}
+}
+
+/**
+ * Reduce tooltip markup to the allowlisted tags and attributes.
+ *
+ * The markup is parsed into an inert document, so nothing in it runs or loads while it is cleaned.
+ *
+ * @param {String} html Tooltip markup.
+ * @return {String} Markup that is safe to render as HTML.
+ */
+function ur_sanitize_tooltip_html(html) {
+	var doc = new DOMParser().parseFromString(String(html), "text/html");
+
+	(function clean(parent) {
+		Array.prototype.slice.call(parent.childNodes).forEach(function (node) {
+			if (node.nodeType !== 1) {
+				return;
+			}
+
+			var tag = node.tagName.toLowerCase();
+
+			if (UR_TOOLTIP_DROPPED_TAGS.indexOf(tag) !== -1) {
+				parent.removeChild(node);
+				return;
+			}
+
+			clean(node);
+
+			if (!Object.prototype.hasOwnProperty.call(UR_TOOLTIP_ALLOWED_HTML, tag)) {
+				parent.replaceChild(
+					doc.createTextNode(node.textContent),
+					node
+				);
+				return;
+			}
+
+			Array.prototype.slice.call(node.attributes).forEach(function (attr) {
+				var name = attr.name.toLowerCase();
+
+				if (
+					UR_TOOLTIP_ALLOWED_HTML[tag].indexOf(name) === -1 ||
+					("href" === name && !ur_is_safe_tooltip_href(attr.value))
+				) {
+					node.removeAttribute(attr.name);
+				}
+			});
+
+			if ("a" === tag && node.hasAttribute("target")) {
+				node.setAttribute("rel", "noopener noreferrer");
+			}
+		});
+	})(doc.body);
+
+	return doc.body.innerHTML;
+}
 
 /**
  * Set tooltips for specified elements.
@@ -502,11 +604,12 @@ function ur_init_tooltips($elements, options) {
 			position: "bottom",
 			contentAsHTML: true,
 			functionInit: function (instance, helper) {
-				var $origin = jQuery(helper.origin),
-					dataTip = $origin.attr("data-tip");
+				// Tooltipster falls back to the title attribute, so that markup is cleaned too.
+				var tip =
+					jQuery(helper.origin).attr("data-tip") || instance.content();
 
-				if (dataTip) {
-					instance.content(dataTip);
+				if ("string" === typeof tip && tip) {
+					instance.content(ur_sanitize_tooltip_html(tip));
 				}
 			}
 		};

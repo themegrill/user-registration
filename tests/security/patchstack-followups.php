@@ -1,0 +1,98 @@
+<?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- WordPress test doubles share this fixture.
+/**
+ * Isolated regressions for the Patchstack follow-ups: preview capability, upgrade price guard, notice shortcodes.
+ *
+ * @package UserRegistration/Tests
+ */
+
+// WordPress test doubles intentionally use minimal declarations.
+// phpcs:disable WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid, WordPress.DB.SlowDBQuery.slow_db_query_meta_value, WordPress.WP.AlternativeFunctions.json_encode_json_encode, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound, Squiz.PHP.Eval.Discouraged, Squiz.Commenting.ClassComment, Squiz.Commenting.FunctionComment, Squiz.Commenting.VariableComment, Generic.Files.OneObjectStructurePerFile, Universal.Files.SeparateFunctionsFromOO, Generic.CodeAnalysis.UnusedFunctionParameter, WordPress.PHP.YodaConditions.NotYoda, WordPress.WP.GlobalVariablesOverride.Prohibited, Generic.Formatting.MultipleStatementAlignment, Generic.Classes.DuplicateClassName, WordPress.Security.NonceVerification.Recommended
+
+require __DIR__ . '/bootstrap.php';
+
+function is_user_logged_in() {
+	return true; }
+function is_admin() {
+	return false; }
+function add_filter( $hook, $callback, $priority = 10, $args = 1 ) {
+	$GLOBALS['hooks'][] = $hook; }
+function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
+	$GLOBALS['hooks'][] = $hook; }
+
+$preview_file = 'includes/class-ur-preview.php';
+eval(
+	'class UR_Preview_Harness {
+		public static function is_login_preview() { return false; }
+		public function edit_form_link() {}
+		public function pre_get_posts() {}
+		public function template_include() {}
+		public function handle_login_preview() {}
+		public function handle_email_preview() {}
+		public function form_preview_title() {}
+		public function form_preview_content() {}
+		public function ur_form_preview_template() {}
+		' . security_function( $preview_file, 'init' ) . '
+		' . security_function( $preview_file, 'handle_preview' ) . '
+	}'
+);
+
+// 1. A logged in visitor without the management capability cannot switch the front end into form preview.
+$_GET['ur_preview']  = 'true';
+$GLOBALS['caps']     = array();
+$GLOBALS['hooks']    = array();
+$preview             = new UR_Preview_Harness();
+$preview->init();
+security_assert( ! in_array( 'template_redirect', $GLOBALS['hooks'], true ), 'Preview hooks are not registered without manage_user_registration' );
+security_assert( ! in_array( 'pre_get_posts', $GLOBALS['hooks'], true ), 'Preview query changes are not registered without manage_user_registration' );
+
+$GLOBALS['hooks'] = array();
+$_GET['form_id']  = '1';
+$preview->handle_preview();
+security_assert( array() === $GLOBALS['hooks'], 'handle_preview() does nothing without manage_user_registration' );
+
+// 2. A manager keeps the preview.
+$GLOBALS['caps']  = array( 'manage_user_registration' );
+$GLOBALS['hooks'] = array();
+$preview->init();
+security_assert( in_array( 'template_redirect', $GLOBALS['hooks'], true ), 'Managers still get the form preview hooks' );
+$GLOBALS['hooks'] = array();
+$preview->handle_preview();
+security_assert( in_array( 'template_include', $GLOBALS['hooks'], true ), 'Managers still get the preview template' );
+unset( $_GET['ur_preview'], $_GET['form_id'] );
+
+// 3. The upgrade price never comes from a missing or malformed chargeable_amount.
+class MembershipRepository {
+	public function get_single_membership_by_ID( $id ) {
+		return array( 'meta_value' => wp_json_encode( array( 'amount' => '50', 'type' => 'subscription' ) ) ); }
+}
+function wp_json_encode( $data ) {
+	return json_encode( $data ); }
+
+$payment_file = 'modules/membership/includes/Admin/Services/PaymentService.php';
+eval( 'class Payment_Service_Harness { ' . security_function( $payment_file, 'get_payment_data' ) . ' }' );
+$payment = new Payment_Service_Harness();
+
+$base = array(
+	'membership'                   => 5,
+	'upgrade'                      => true,
+	'remaining_subscription_value' => 3,
+);
+
+security_assert( '12.50' === $payment->get_payment_data( $base + array( 'chargeable_amount' => '12.50' ) )['amount'], 'A server computed upgrade amount is used as given' );
+security_assert( '0' === $payment->get_payment_data( $base + array( 'chargeable_amount' => '0' ) )['amount'], 'A fully credited upgrade keeps its zero amount' );
+foreach ( array( 'missing' => null, 'negative' => '-5', 'text' => 'abc', 'array' => array( '1' ), 'empty' => '' ) as $label => $bad ) {
+	$data = $base;
+	if ( null !== $bad ) {
+		$data['chargeable_amount'] = $bad; }
+	security_assert( '50' === $payment->get_payment_data( $data )['amount'], 'A ' . $label . ' chargeable_amount falls back to the plan price' );
+}
+$no_credit = $base;
+unset( $no_credit['remaining_subscription_value'] );
+security_assert( 0 === $payment->get_payment_data( $no_credit + array( 'chargeable_amount' => '10' ) )['remaining_subscription_value'], 'A missing remaining_subscription_value defaults without a notice' );
+security_assert( '50' === $payment->get_payment_data( array( 'membership' => 5, 'chargeable_amount' => '1' ) )['amount'], 'Without upgrade the client amount is never read' );
+
+// 4. The logged-in notice passes the display name through ur_escape_shortcodes() before escaping it.
+$shortcodes = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-shortcodes.php' );
+security_assert( false !== strpos( $shortcodes, '$display_name = ur_escape_shortcodes( ! empty( $user->data->display_name )' ), 'The display name is shortcode escaped before it is printed' );
+eval( security_function( 'includes/functions-ur-core.php', 'ur_escape_shortcodes' ) );
+security_assert( '&#91;urcr_restrict&#93;secret&#91;/urcr_restrict&#93;' === ur_escape_shortcodes( '[urcr_restrict]secret[/urcr_restrict]' ), 'Shortcode brackets in a display name become entities' );

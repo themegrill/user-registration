@@ -29,7 +29,7 @@ class UR_Preview {
 	 */
 	public function init() {
 		if ( is_user_logged_in() && ! is_admin() ) {
-			if ( isset( $_GET['ur_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( isset( $_GET['ur_preview'] ) && current_user_can( 'manage_user_registration' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				add_filter( 'edit_post_link', array( $this, 'edit_form_link' ) );
 				add_action( 'pre_get_posts', array( $this, 'pre_get_posts' ) );
 				add_filter( 'home_template_hierarchy', array( $this, 'template_include' ) );
@@ -107,7 +107,7 @@ class UR_Preview {
 	 * Handles the preview of form.
 	 */
 	public function handle_preview() {
-		if ( ! is_user_logged_in() ) {
+		if ( ! is_user_logged_in() || ! current_user_can( 'manage_user_registration' ) ) {
 			return;
 		}
 		if ( isset( $_GET['form_id'] ) && isset( $_GET['ur-style-customizer'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended

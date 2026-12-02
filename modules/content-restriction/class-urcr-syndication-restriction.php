@@ -73,7 +73,9 @@ class URCR_Syndication_Restriction {
 	 */
 	public static function filter_feed_content( $content ) {
 		global $post;
-		return urcr_is_content_access_granted( $post ) ? $content : '';
+
+		// Elementor keeps a plain copy of every restricted section in post_content, which a feed prints as is.
+		return urcr_is_content_access_granted( $post ) && ! urcr_is_elementor_section_denied( $post ) ? $content : '';
 	}
 
 	/**

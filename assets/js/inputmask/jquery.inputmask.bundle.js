@@ -1099,8 +1099,11 @@
             }
             function renderColorMask(input, caretPos, clear) {
                 var test, testPos, ndxIntlzr, maskTemplate = [], isStatic = !1, pos = 0;
+                function escapeEntry(value) {
+                    return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+                }
                 function setEntry(entry) {
-                    if (entry === undefined && (entry = ""), isStatic || null !== test.fn && testPos.input !== undefined) if (isStatic && (null !== test.fn && testPos.input !== undefined || "" === test.def)) {
+                    if (entry === undefined && (entry = ""), entry = escapeEntry(entry), isStatic || null !== test.fn && testPos.input !== undefined) if (isStatic && (null !== test.fn && testPos.input !== undefined || "" === test.def)) {
                         isStatic = !1;
                         var mtl = maskTemplate.length;
                         maskTemplate[mtl - 1] = maskTemplate[mtl - 1] + "</span>", maskTemplate.push(entry);
