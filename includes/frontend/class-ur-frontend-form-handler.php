@@ -241,6 +241,11 @@ class UR_Frontend_Form_Handler {
 				)
 			);
 
+			// Core's login and reset flows hash the slashed password, so slash it here to match.
+			if ( isset( $userdata['user_pass'] ) ) {
+				$userdata['user_pass'] = wp_slash( $userdata['user_pass'] );
+			}
+
 			$user_id = wp_insert_user( $userdata ); // Insert user data in users table.
 
 			if ( is_wp_error( $user_id ) ) {
@@ -355,6 +360,7 @@ class UR_Frontend_Form_Handler {
 					}
 				} elseif ( 'auto_login' === $login_option ) {
 					delete_transient( 'urm_pending_login_' . $user_id );
+					ur_clear_pending_member_session( $user_id );
 					wp_clear_auth_cookie();
 					$remember = apply_filters( 'user_registration_autologin_remember_user', false );
 					wp_set_auth_cookie( $user_id, $remember );
@@ -545,15 +551,13 @@ class UR_Frontend_Form_Handler {
 
 		// Arm the payment gate from the saved form, not the request, so omitting the membership field cannot skip it. UR-4811.
 		if ( 'payment' === $login_option && function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) ) {
-			$hidden_fields = isset( $_POST['urcl_hide_fields'] ) ? (array) json_decode( wp_unslash( $_POST['urcl_hide_fields'] ), true ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			foreach ( ur_get_form_fields( $form_id ) as $form_field ) {
 				if ( 'membership' !== $form_field->field_key ) {
 					continue;
 				}
 
-				// Only a membership field the admin made conditional can be hidden, which leaves a plain account with nothing to pay.
-				$is_conditional = isset( $form_field->advance_setting->enable_conditional_logic ) && ur_string_to_bool( $form_field->advance_setting->enable_conditional_logic );
-				if ( ! $is_conditional || ! in_array( $form_field->general_setting->field_name, $hidden_fields, true ) ) {
+				// Only a membership field with conditional logic (its own or its row's) can be hidden, which leaves a plain account with nothing to pay.
+				if ( ! ur_is_field_hidden_by_conditional_logic( $form_field, $form_id ) ) {
 					update_user_meta( $user_id, 'ur_requires_payment', 'yes' );
 				}
 				break;
@@ -566,13 +570,8 @@ class UR_Frontend_Form_Handler {
 		$login_option = ur_get_user_login_option( $user_id );
 
 		if ( ! empty( $_POST['membership_type'] ) ) {
-			$hash = hash_hmac(
-				'sha256',
-				(string) $user_id,
-				wp_salt( 'auth' )
-			);
+			$hash = ur_start_pending_member_session( $user_id );
 
-			set_transient( 'urm_pending_login_' . $user_id, $hash, 2 * HOUR_IN_SECONDS );
 			// Bind the pending nopriv payment/auto-login flow to this browser session.
 			setcookie(
 				'urm_pending_login_' . $user_id,
