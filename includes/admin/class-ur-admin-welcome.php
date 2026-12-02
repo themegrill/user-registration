@@ -113,6 +113,8 @@ class UR_Admin_Welcome {
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title><?php esc_html_e( 'User Registration & Membership – Welcome', 'user-registration' ); ?></title>
 			<?php
+			// Core still hooks the deprecated print_emoji_styles on wp_print_styles, which raises a notice here.
+			remove_action( 'wp_print_styles', 'print_emoji_styles' );
 			wp_print_styles();
 			wp_print_head_scripts();
 			?>
