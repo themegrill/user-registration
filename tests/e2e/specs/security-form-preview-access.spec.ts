@@ -109,6 +109,10 @@ test("form and email previews are limited to registration managers @fresh @admin
     const subscriberDenied = await subscriberPage.goto(bare);
     expect(subscriberDenied?.status()).toBe(403);
     expect(await subscriberPage.content()).not.toContain(secret);
+    const subscriberForm = await subscriberPage.goto(`/?ur_preview=1&form_id=${formId}`);
+    expect(subscriberForm?.status()).toBe(403);
+    const subscriberEmail = await subscriberPage.goto("/?ur_email_preview=admin_email");
+    expect(subscriberEmail?.status()).toBe(403);
     await subscriberContext.close();
   } finally {
     await page.goto("/wp-admin/");

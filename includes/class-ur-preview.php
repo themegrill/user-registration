@@ -44,7 +44,7 @@ class UR_Preview {
 
 		if ( isset( $_GET['ur_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			if ( ! self::current_user_can_preview( self::FORM_PREVIEW_NONCE ) ) {
-				add_action( 'template_redirect', array( $this, 'deny_preview_access' ) );
+				add_action( 'template_redirect', array( $this, 'deny_preview_access' ), 1 );
 				return;
 			}
 
@@ -69,7 +69,7 @@ class UR_Preview {
 
 		if ( isset( $_GET['ur_email_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			if ( ! self::current_user_can_preview( self::EMAIL_PREVIEW_NONCE ) ) {
-				add_action( 'template_redirect', array( $this, 'deny_preview_access' ) );
+				add_action( 'template_redirect', array( $this, 'deny_preview_access' ), 1 );
 				return;
 			}
 
@@ -188,7 +188,7 @@ class UR_Preview {
 	 * @param string $link Link.
 	 */
 	public function edit_form_link( $link ) {
-		$form_id       = isset( $_GET['form_id'] ) ? absint( $_GET['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$form_id       = self::get_requested_form_id();
 		$edit_form_url = add_query_arg(
 			array(
 				'page'              => 'add-new-registration',
@@ -226,7 +226,7 @@ class UR_Preview {
 	 * Handles the preview of form.
 	 */
 	public function handle_preview() {
-		if ( ! is_user_logged_in() ) {
+		if ( ! self::current_user_can_preview( self::FORM_PREVIEW_NONCE ) ) {
 			return;
 		}
 		if ( isset( $_GET['form_id'] ) && isset( $_GET['ur-style-customizer'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -328,14 +328,18 @@ class UR_Preview {
 			)
 		);
 
+		$can_preview = self::current_user_can_preview( self::FORM_PREVIEW_NONCE );
+
 		ob_start();
-		if ( self::current_user_can_preview( self::FORM_PREVIEW_NONCE ) ) {
+		if ( $can_preview ) {
 			self::generate_form_preview();
 		}
 
 		$form_content = ob_get_clean();
 		ob_start();
-		self::side_panel_content();
+		if ( $can_preview ) {
+			self::side_panel_content();
+		}
 
 		$side_panel_content = ob_get_clean();
 		$template           = ur_get_template(
