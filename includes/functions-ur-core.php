@@ -289,6 +289,25 @@ function ur_sanitize_tooltip( $var ) {
 }
 
 /**
+ * Sanitize tooltip markup, keeping links and post-safe formatting, for a data-tip attribute.
+ *
+ * Entities are decoded first and the result is re-encoded with double encoding, so encoded markup
+ * can not come back to life when the browser decodes the attribute for Tooltipster. A < that can not
+ * start a tag is kept as text, so tips like "Must be < 10" are not eaten by kses.
+ *
+ * @param string $tip Tooltip text or HTML.
+ *
+ * @return string Attribute-safe value; do not pass it through esc_attr().
+ * @since x.x.x
+ */
+function ur_sanitize_tip_html( $tip ) {
+	$tip = html_entity_decode( (string) $tip, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8' );
+	$tip = preg_replace( '/<(?![a-zA-Z\/!])/', '&lt;', $tip );
+
+	return htmlspecialchars( wp_kses_post( $tip ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
+}
+
+/**
  * Format dimensions for display.
  *
  * @param array $dimensions Array of dimensions.
@@ -349,6 +368,118 @@ function ur_string_to_array( $string, $delimiter = ',' ) {
  */
 function ur_string_to_bool( $string ) {
 	return is_bool( $string ) ? $string : ( ( 'yes' === $string || 'on' === $string || 1 === $string || 'true' === $string || '1' === $string || 'today' === $string || 'range' === $string ) ? true : ( null === $string ? '0' : false ) );
+}
+
+/**
+ * Gets the names a form field can be listed under in `urcl_hide_fields`.
+ *
+ * The template names a field by its advanced name first and its general name second, so either can be what the browser sends.
+ *
+ * @since x.x.x
+ *
+ * @param object $field Form field object.
+ *
+ * @return string[]
+ */
+function ur_get_field_names_for_conditional_logic( $field ) {
+	$names = array(
+		isset( $field->advance_setting->field_name ) ? $field->advance_setting->field_name : '',
+		isset( $field->general_setting->field_name ) ? $field->general_setting->field_name : '',
+	);
+
+	return array_values(
+		array_filter(
+			$names,
+			static function ( $name ) {
+				return is_string( $name ) && '' !== $name;
+			}
+		)
+	);
+}
+
+/**
+ * Gets the names of the fields that sit inside a row with conditional logic enabled.
+ *
+ * @since x.x.x
+ *
+ * @param int $form_id Form ID.
+ *
+ * @return string[]
+ */
+function ur_get_conditional_row_field_names( $form_id ) {
+	static $cache = array();
+
+	$form_id = absint( $form_id );
+
+	if ( 0 === $form_id ) {
+		return array();
+	}
+
+	if ( isset( $cache[ $form_id ] ) ) {
+		return $cache[ $form_id ];
+	}
+
+	$field_names         = array();
+	$row_data            = json_decode( (string) get_post_meta( $form_id, 'user_registration_form_row_data', true ) );
+	$row_ids             = json_decode( (string) get_post_meta( $form_id, 'user_registration_form_row_ids', true ) );
+	$conditional_row_ids = array();
+
+	foreach ( is_array( $row_data ) ? $row_data : array() as $single_row_data ) {
+		if ( isset( $single_row_data->row_id, $single_row_data->conditional_logic_enabled ) && ur_string_to_bool( $single_row_data->conditional_logic_enabled ) ) {
+			$conditional_row_ids[] = absint( $single_row_data->row_id );
+		}
+	}
+
+	$rows = empty( $conditional_row_ids ) ? array() : UR()->form->get_form( $form_id, array( 'content_only' => true ) );
+
+	foreach ( is_array( $rows ) ? $rows : array() as $index => $grids ) {
+		$row_id = ( is_array( $row_ids ) && isset( $row_ids[ $index ] ) ) ? absint( $row_ids[ $index ] ) : $index;
+
+		if ( ! in_array( $row_id, $conditional_row_ids, true ) ) {
+			continue;
+		}
+
+		foreach ( is_iterable( $grids ) ? $grids : array() as $grid ) {
+			foreach ( is_iterable( $grid ) ? $grid : array() as $row_field ) {
+				$field_names = array_merge( $field_names, ur_get_field_names_for_conditional_logic( $row_field ) );
+			}
+		}
+	}
+
+	$cache[ $form_id ] = $field_names;
+
+	return $field_names;
+}
+
+/**
+ * Checks whether the request marks a field as hidden by conditional logic the form really has.
+ *
+ * The client-sent `urcl_hide_fields` list is only honoured for a field that has conditional logic enabled itself or sits in a row that does.
+ *
+ * @since x.x.x
+ *
+ * @param object $field   Form field object.
+ * @param int    $form_id Form ID, needed to find rows with conditional logic.
+ *
+ * @return bool
+ */
+function ur_is_field_hidden_by_conditional_logic( $field, $form_id = 0 ) {
+	$field_names = ur_get_field_names_for_conditional_logic( $field );
+
+	if ( empty( $field_names ) || ! isset( $_POST['urcl_hide_fields'] ) || ! is_string( $_POST['urcl_hide_fields'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		return false;
+	}
+
+	// Without the assoc flag a JSON object decodes to an object, so only a real list passes is_array().
+	$hidden_fields = json_decode( wp_unslash( $_POST['urcl_hide_fields'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+	if ( ! is_array( $hidden_fields ) || empty( array_intersect( $field_names, array_filter( $hidden_fields, 'is_string' ) ) ) ) {
+		return false;
+	}
+
+	$has_logic = isset( $field->advance_setting->enable_conditional_logic ) && ur_string_to_bool( $field->advance_setting->enable_conditional_logic );
+
+	return $has_logic || array() !== array_intersect( $field_names, ur_get_conditional_row_field_names( $form_id ) );
 }
 
 /**
@@ -486,6 +617,42 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 }
 
 /**
+ * Checks whether a query key refers to a plugin-owned login error transient.
+ *
+ * @since x.x.x
+ *
+ * @param string $error_key Sanitized error transient key.
+ * @return bool
+ */
+function ur_is_valid_login_error_key( $error_key ) {
+	$prefix = 'ur_login_error_';
+	return is_string( $error_key ) && 0 === strpos( $error_key, $prefix ) && strlen( $error_key ) > strlen( $prefix );
+}
+
+/**
+ * Drops invalid ?urm_error= query values before the login template renders,
+ * protecting sites with outdated theme overrides of myaccount/form-login.php.
+ *
+ * @since x.x.x
+ *
+ * @param string $template_name Template name being rendered.
+ * @return void
+ */
+function ur_sanitize_login_error_query_param( $template_name ) {
+	if ( 'myaccount/form-login.php' !== $template_name || ! isset( $_GET['urm_error'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		return;
+	}
+
+	$error_key = is_string( $_GET['urm_error'] ) ? sanitize_text_field( wp_unslash( $_GET['urm_error'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+	// Unset non-plugin transient keys before any overridden login template can read or delete them.
+	if ( ! ur_is_valid_login_error_key( $error_key ) ) {
+		unset( $_GET['urm_error'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	}
+}
+add_action( 'user_registration_before_template_part', 'ur_sanitize_login_error_query_param', 1 );
+
+/**
  * Locate a template and return the path for inclusion.
  *
  * This is the load order:
@@ -535,20 +702,20 @@ function ur_locate_template( $template_name, $template_path = '', $default_path 
 /**
  * Display a UserRegistration help tip.
  *
+ * Scripts and event handlers are always removed. When $allow_html is true only basic formatting tags
+ * without attributes are kept; when false, post-safe HTML such as links is kept.
+ *
  * @param string $tip Help tip text.
- * @param bool   $allow_html Allow sanitized HTML if true or escape.
+ * @param bool   $allow_html True for the strict formatting-only allow-list, false for post-safe HTML.
  * @param string $classname Classname.
  *
  * @return string
  */
 function ur_help_tip( $tip, $allow_html = false, $classname = 'user-registration-help-tip' ) {
-	if ( $allow_html ) {
-		$tip = ur_sanitize_tooltip( $tip );
-	} else {
-		$tip = esc_attr( $tip );
-	}
+	// Tooltipster renders the decoded data-tip as HTML, so sanitise the markup before it reaches the attribute.
+	$tip = $allow_html ? ur_sanitize_tooltip( $tip ) : ur_sanitize_tip_html( $tip );
 
-	return sprintf( '<span class="%s" data-tip="%s"></span>', $classname, $tip );
+	return sprintf( '<span class="%s" data-tip="%s"></span>', esc_attr( $classname ), $tip );
 }
 
 function ur_render_premium_feature_gate_template( $args = array() ) {
@@ -4368,41 +4535,109 @@ if ( ! function_exists( 'ur_file_get_contents' ) ) {
 
 if ( ! function_exists( 'crypt_the_string' ) ) {
 	/**
-	 * Encrypt/Decrypt the provided string.
-	 * Encrypt while setting token and updating to database, decrypt while comparing the stored token.
+	 * Encrypt or decrypt a string using authenticated encryption (AES-256-CBC + HMAC-SHA256).
+	 * Uses a fresh random IV per encryption and verifies the HMAC before decrypting.
 	 *
-	 * @param string $string String to encrypt/decrypt.
-	 * @param string $action Encrypt/decrypt action. 'e' for encrypt and 'd' for decrypt.
+	 * @param string $string       String to encrypt/decrypt.
+	 * @param string $action       Encrypt/decrypt action. 'e' for encrypt and 'd' for decrypt.
+	 * @param bool   $allow_legacy Optional. Allow decrypting legacy pre-v2 tokens when the caller independently authenticates the token (e.g. via hash_equals against stored user meta). Default false.
 	 *
-	 * @return string Encrypted/Decrypted string.
+	 * @return string|false Encrypted/decrypted string, or false on failure or tampering.
 	 */
-	function crypt_the_string( $string, $action = 'e' ) {
-		$secret_key = get_option( 'ur_secret_key' );
-		$secret_iv  = get_option( 'ur_secret_iv' );
+	function crypt_the_string( $string, $action = 'e', $allow_legacy = false ) {
+		if ( ! function_exists( 'openssl_encrypt' ) || ! function_exists( 'openssl_decrypt' ) ) {
+			return false;
+		}
 
-		if ( empty( $secret_key ) || empty( $secret_iv ) ) {
+		$secret_key = get_option( 'ur_secret_key' );
+
+		if ( empty( $secret_key ) ) {
 			$secret_key = ur_generate_random_key();
-			$secret_iv  = ur_generate_random_key();
 			update_option( 'ur_secret_key', $secret_key );
-			update_option( 'ur_secret_iv', $secret_iv );
 		}
 
 		$output         = false;
 		$encrypt_method = 'AES-256-CBC';
-		$key            = hash( 'sha256', $secret_key );
-		$iv             = substr( hash( 'sha256', $secret_iv ), 0, 16 );
+		$enc_key        = hash_hmac( 'sha256', 'ur-enc-v2', $secret_key, true );
+		$mac_key        = hash_hmac( 'sha256', 'ur-mac-v2', $secret_key, true );
 
-		if ( 'e' == $action ) {
-			if ( function_exists( 'openssl_encrypt' ) ) {
-				$output = base64_encode( openssl_encrypt( $string, $encrypt_method, $key, 0, $iv ) );
-			} else {
-				$output = base64_encode( $string );
+		if ( 'e' === $action ) {
+			$iv = false;
+
+			if ( function_exists( 'random_bytes' ) ) {
+				try {
+					$iv = random_bytes( 16 );
+				} catch ( Exception $e ) {
+					$iv = false;
+				}
 			}
-		} elseif ( 'd' == $action ) {
-			if ( function_exists( 'openssl_decrypt' ) ) {
-				$output = openssl_decrypt( base64_decode( $string ), $encrypt_method, $key, 0, $iv );
-			} else {
-				$output = base64_decode( $string );
+
+			if ( false === $iv && function_exists( 'openssl_random_pseudo_bytes' ) ) {
+				$strong = false;
+				$bytes  = openssl_random_pseudo_bytes( 16, $strong );
+
+				if ( false !== $bytes && $strong ) {
+					$iv = $bytes;
+				}
+			}
+
+			if ( false === $iv || 16 !== strlen( $iv ) ) {
+				return false;
+			}
+
+			$ciphertext = openssl_encrypt( (string) $string, $encrypt_method, $enc_key, OPENSSL_RAW_DATA, $iv );
+
+			if ( false === $ciphertext ) {
+				return false;
+			}
+
+			$mac    = hash_hmac( 'sha256', 'v2' . $iv . $ciphertext, $mac_key, true );
+			$output = 'v2.' . rtrim( strtr( base64_encode( $iv . $mac . $ciphertext ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		} elseif ( 'd' === $action ) {
+			if ( ! is_string( $string ) || '' === $string ) {
+				return false;
+			}
+
+			if ( 0 === strpos( $string, 'v2.' ) ) {
+				$encoded = strtr( substr( $string, 3 ), '-_', '+/' );
+				$pad     = strlen( $encoded ) % 4;
+				if ( $pad > 0 ) {
+					$encoded .= str_repeat( '=', 4 - $pad );
+				}
+
+				$raw = base64_decode( $encoded, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+
+				if ( false === $raw || strlen( $raw ) < 64 ) {
+					return false;
+				}
+
+				$iv         = substr( $raw, 0, 16 );
+				$mac        = substr( $raw, 16, 32 );
+				$ciphertext = substr( $raw, 48 );
+				$expected   = hash_hmac( 'sha256', 'v2' . $iv . $ciphertext, $mac_key, true );
+
+				// Verify MAC before decrypting to reject tampered ciphertext and prevent padding oracles.
+				if ( ! hash_equals( $expected, $mac ) ) {
+					return false;
+				}
+
+				$output = openssl_decrypt( $ciphertext, $encrypt_method, $enc_key, OPENSSL_RAW_DATA, $iv );
+			} elseif ( $allow_legacy ) {
+				$secret_iv = get_option( 'ur_secret_iv' );
+
+				if ( empty( $secret_iv ) ) {
+					return false;
+				}
+
+				$decoded = base64_decode( $string, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+
+				if ( false === $decoded ) {
+					return false;
+				}
+
+				$legacy_key = hash( 'sha256', $secret_key );
+				$legacy_iv  = substr( hash( 'sha256', $secret_iv ), 0, 16 );
+				$output     = openssl_decrypt( $decoded, $encrypt_method, $legacy_key, 0, $legacy_iv );
 			}
 		}
 
@@ -4626,18 +4861,37 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 		}
 
 		if ( ! is_numeric( $upload_file ) ) {
-			$upload = ur_maybe_unserialize( crypt_the_string( $upload_file, 'd' ) );
-			$logger = ur_get_logger();
+			$decrypted = crypt_the_string( $upload_file, 'd' );
+			$upload    = false !== $decrypted ? ur_maybe_unserialize( $decrypted ) : false;
+			$logger    = ur_get_logger();
 
-			if ( ! isset( $upload['file_name'], $upload['file_path'], $upload['file_extension'] ) || ! file_exists( $upload['file_path'] ) ) {
+			if ( ! is_array( $upload ) || ! isset( $upload['file_name'], $upload['file_path'], $upload['file_extension'] ) || ! is_string( $upload['file_name'] ) || ! is_string( $upload['file_path'] ) || ! is_string( $upload['file_extension'] ) ) {
+				$logger->warning( sprintf( 'Profile picture not saved for user %d: invalid upload token.', $user_id ), array( 'source' => 'user-registration' ) );
+				return false;
+			}
+
+			$raw_tmp_dir      = rtrim( ur_get_tmp_dir(), '/\\' );
+			$expected_tmp_dir = is_link( $raw_tmp_dir ) ? false : realpath( $raw_tmp_dir );
+			$real_source_path = realpath( $upload['file_path'] );
+
+			if ( false === $expected_tmp_dir || false === $real_source_path || ! is_file( $real_source_path ) || is_link( $upload['file_path'] ) ) {
 				$logger->warning( sprintf( 'Profile picture not saved for user %d: the uploaded file is no longer available.', $user_id ), array( 'source' => 'user-registration' ) );
 				return false;
 			}
 
+			$expected_tmp_root   = rtrim( $expected_tmp_dir, DIRECTORY_SEPARATOR );
+			$expected_tmp_prefix = $expected_tmp_root . DIRECTORY_SEPARATOR;
+
+			// Confirm the resolved source path stays inside the plugin temp-upload directory regardless of token contents.
+			if ( 0 !== strpos( $real_source_path, $expected_tmp_prefix ) || dirname( $real_source_path ) !== $expected_tmp_root || basename( $real_source_path ) !== $upload['file_name'] ) {
+				$logger->warning( sprintf( 'Profile picture not saved for user %d: unexpected upload path.', $user_id ), array( 'source' => 'user-registration' ) );
+				return false;
+			}
+
 			if ( function_exists( 'mime_content_type' ) ) {
-				$upload_file_type = mime_content_type( $upload['file_path'] );
+				$upload_file_type = mime_content_type( $real_source_path );
 			} else {
-				$upload_file_info = wp_check_filetype( $upload['file_path'] );
+				$upload_file_info = wp_check_filetype( $real_source_path );
 				$upload_file_type = ! empty( $upload_file_info ) ? $upload_file_info['type'] : '';
 			}
 
@@ -4646,17 +4900,12 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 				return false;
 			}
 
-			if ( basename( $upload['file_path'] ) !== $upload['file_name'] ) {
-				$logger->warning( sprintf( 'Profile picture not saved for user %d: unexpected upload path.', $user_id ), array( 'source' => 'user-registration' ) );
-				return false;
-			}
-
 			$upload_path = $upload_path . '/';
 			$file_name   = wp_unique_filename( $upload_path, $upload['file_name'] );
 			$file_path   = $upload_path . sanitize_file_name( $file_name );
 			$filetype    = wp_check_filetype( basename( $file_name ), null );
 
-			if ( ! rename( $upload['file_path'], $file_path ) ) {
+			if ( ! rename( $real_source_path, $file_path ) ) {
 				$logger->warning( sprintf( 'Profile picture not saved for user %d: could not move the file into %s.', $user_id, $upload_path ), array( 'source' => 'user-registration' ) );
 				return false;
 			}
@@ -4679,7 +4928,9 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 				return false;
 			}
 
-			include_once ABSPATH . 'wp-admin/includes/image.php';
+			if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
+				include_once ABSPATH . 'wp-admin/includes/image.php';
+			}
 			wp_update_attachment_metadata( $attachment_id, wp_generate_attachment_metadata( $attachment_id, $file_path ) );
 		} else {
 			// A numeric value is sent when the user keeps their existing profile picture
@@ -5432,8 +5683,10 @@ if ( ! function_exists( 'ur_get_premium_settings_tab' ) ) {
 						/* translators: %s: License Plan Name. */
 						$description = sprintf( __( 'You have been subscribed to %s plan. Please upgrade to higher plans to use this feature.', 'user-registration' ), ucfirst( $license_plan ) );
 						$settings['sections']['premium_setting_section']['before_desc'] = $description;
-						$upgradable_plans                                        = implode( 'plan, ', $detail['plan'] );
-						$settings['sections']['premium_setting_section']['desc'] = sprintf( __( 'To unlock this setting, consider upgrading to %s', 'user-registration' ), $upgradable_plans );
+						// Plan arrays are ordered lowest first and keep legacy tiers for license matching only.
+						$lowest_plan = ucfirst( (string) reset( $detail['plan'] ) ) . ' Plan';
+						/* translators: 1: Setting name, 2: Lowest plan name. */
+						$settings['sections']['premium_setting_section']['desc'] = sprintf( __( '%1$s is available on the %2$s and above. Upgrade now to unlock this setting.', 'user-registration' ), $detail['label'], $lowest_plan );
 					} else {
 						$plugin_name = $detail['name'];
 						$action      = '';
@@ -6437,23 +6690,135 @@ if ( ! function_exists( 'ur_get_ip_address' ) ) {
 	/**
 	 * Get current user IP Address.
 	 *
-	 * @return string
+	 * X-Forwarded-For / X-Real-IP are honored only when the immediate peer (REMOTE_ADDR) is listed in
+	 * the `user_registration_trusted_proxies` filter. X-Forwarded-For is read right to left, skipping
+	 * trusted proxies, so a client-supplied leftmost entry is never used. Anything invalid falls back
+	 * to REMOTE_ADDR.
+	 *
+	 * @since x.x.x Forwarded headers require a trusted proxy.
+	 *
+	 * @return string Valid IP address, or an empty string when REMOTE_ADDR is missing or invalid.
 	 */
 	function ur_get_ip_address() {
-		if ( isset( $_SERVER['HTTP_X_REAL_IP'] ) ) { // WPCS: input var ok, CSRF ok.
-			return sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_REAL_IP'] ) );  // WPCS: input var ok, CSRF ok.
-		} elseif ( isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) { // WPCS: input var ok, CSRF ok.
-			// Proxy servers can send through this header like this: X-Forwarded-For: client1, proxy1, proxy2
-			// Make sure we always only send through the first IP in the list which should always be the client IP.
-			$forwarded_ip = trim( current( preg_split( '/,/', sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) ) ) ); // WPCS: input var ok, CSRF ok.
-			// Remove the port from '<IPv4>:<port>', '[<IPv6>]' and '[<IPv6>]:<port>' while leaving bare IPv4/IPv6 intact.
-			$forwarded_ip = preg_replace( '/([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\:.*|\[([^]]+)\].*/', '$1$2', $forwarded_ip );
-			return (string) rest_is_ip_address( $forwarded_ip );
-		} elseif ( isset( $_SERVER['REMOTE_ADDR'] ) ) { // @codingStandardsIgnoreLine
-			return sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ); // @codingStandardsIgnoreLine
+		$remote_addr = isset( $_SERVER['REMOTE_ADDR'] ) ? rest_is_ip_address( sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) ) : false; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+		if ( ! $remote_addr ) {
+			return '';
 		}
 
-		return '';
+		// Packed binary form, so equivalent IPv6 spellings and IPv4-mapped IPv6 (::ffff:a.b.c.d) match plain IPv4.
+		$pack = static function ( $ip ) {
+			$packed = inet_pton( $ip );
+
+			return 16 === strlen( $packed ) && 0 === strncmp( $packed, "\0\0\0\0\0\0\0\0\0\0\xff\xff", 12 ) ? substr( $packed, 12 ) : $packed;
+		};
+
+		$trusted_proxies = array();
+
+		/**
+		 * Filters the IPs or CIDR ranges of reverse proxies trusted to set X-Forwarded-For / X-Real-IP.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param string[] $trusted_proxies Trusted proxy IPs or CIDRs (IPv4 or IPv6). Default empty: no proxy is trusted.
+		 */
+		foreach ( (array) apply_filters( 'user_registration_trusted_proxies', array() ) as $proxy ) {
+			if ( ! is_string( $proxy ) ) {
+				continue;
+			}
+
+			$entry = trim( $proxy );
+
+			if ( false === strpos( $entry, '/' ) ) {
+				if ( rest_is_ip_address( $entry ) ) {
+					$packed            = $pack( $entry );
+					$trusted_proxies[] = array( $packed, str_repeat( "\xff", strlen( $packed ) ) );
+				}
+				continue;
+			}
+
+			$parts = explode( '/', $entry );
+			if ( 2 !== count( $parts ) || ! preg_match( '/^\d+$/', trim( $parts[1] ) ) ) {
+				continue;
+			}
+
+			$subnet_ip = rest_is_ip_address( trim( $parts[0] ) );
+			if ( ! $subnet_ip ) {
+				continue;
+			}
+
+			$raw_subnet = inet_pton( $subnet_ip );
+			$prefix     = (int) trim( $parts[1] );
+
+			// Normalize IPv4-mapped IPv6 CIDRs (::ffff:a.b.c.d/96..128) to 4-byte IPv4 so they match $pack().
+			if ( 16 === strlen( $raw_subnet ) && 0 === strncmp( $raw_subnet, "\0\0\0\0\0\0\0\0\0\0\xff\xff", 12 ) ) {
+				if ( $prefix < 96 || $prefix > 128 ) {
+					continue;
+				}
+				$raw_subnet = substr( $raw_subnet, 12 );
+				$prefix    -= 96;
+			}
+
+			$max_bits = 8 * strlen( $raw_subnet );
+			if ( $prefix < 0 || $prefix > $max_bits ) {
+				continue;
+			}
+
+			$full_bytes = intdiv( $prefix, 8 );
+			$rem_bits   = $prefix % 8;
+			$mask       = str_repeat( "\xff", $full_bytes );
+			if ( $rem_bits > 0 ) {
+				$mask .= chr( ( 0xff << ( 8 - $rem_bits ) ) & 0xff );
+			}
+			$mask              = str_pad( $mask, strlen( $raw_subnet ), "\x00" );
+			$trusted_proxies[] = array( $raw_subnet & $mask, $mask );
+		}
+
+		$is_trusted = static function ( $ip ) use ( $pack, $trusted_proxies ) {
+			$packed = $pack( $ip );
+
+			foreach ( $trusted_proxies as $rule ) {
+				if ( strlen( $packed ) === strlen( $rule[0] ) && ( $packed & $rule[1] ) === $rule[0] ) {
+					return true;
+				}
+			}
+
+			return false;
+		};
+
+		if ( ! $is_trusted( $remote_addr ) ) {
+			return $remote_addr;
+		}
+
+		if ( isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
+			$hops = array_reverse( explode( ',', sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) ) );
+
+			foreach ( $hops as $hop ) {
+				// Remove the port from '<IPv4>:<port>', '[<IPv6>]' and '[<IPv6>]:<port>' while leaving bare IPv4/IPv6 intact.
+				$hop_ip = rest_is_ip_address( preg_replace( '/([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\:.*|\[([^]]+)\].*/', '$1$2', trim( $hop ) ) );
+
+				if ( ! $hop_ip ) {
+					return $remote_addr;
+				}
+
+				if ( ! $is_trusted( $hop_ip ) ) {
+					return $hop_ip;
+				}
+			}
+
+			// Do not fall through to X-Real-IP when every X-Forwarded-For hop was a trusted proxy.
+			return $remote_addr;
+		}
+
+		if ( isset( $_SERVER['HTTP_X_REAL_IP'] ) ) {
+			$real_ip = rest_is_ip_address( sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_REAL_IP'] ) ) );
+
+			if ( $real_ip ) {
+				return $real_ip;
+			}
+		}
+
+		return $remote_addr;
 	}
 }
 
@@ -6790,31 +7155,17 @@ if ( ! function_exists( 'user_registration_conditional_user_meta_filter' ) ) {
 	 * @since 3.0.4
 	 */
 	function user_registration_conditional_user_meta_filter( $valid_form_data, $user_id, $form_id ) {
-		if ( $user_id <= 0 ) {
+		if ( $user_id <= 0 || ! isset( $_POST['urcl_hide_fields'] ) ) { //phpcs:ignore.
 			return $valid_form_data;
 		}
 
-		$field_name   = '';
-		$hidden_field = isset( $_POST['urcl_hide_fields'] ) ? ur_clean( $_POST['urcl_hide_fields'] ) : array(); //phpcs:ignore.
+		$is_registration = isset( $_POST['action'] ) && 'user_registration_user_form_submit' === $_POST['action']; //phpcs:ignore.
+		$key_prefix      = $is_registration ? '' : 'user_registration_';
 
-		if ( empty( $hidden_field ) ) {
-			return $valid_form_data;
-		}
-
-		$hidden_array_field = json_decode( stripslashes( $hidden_field ) );
-
-		if ( isset( $_POST['action'] ) && 'user_registration_user_form_submit' === $_POST['action'] ) { //phpcs:ignore.
-			foreach ( $hidden_array_field as $field ) {
-				$field_name = $field;
-				if ( in_array( $field_name, array_keys( $valid_form_data ) ) ) {
-					unset( $valid_form_data[ $field_name ] );
-				}
-			}
-		} else {
-			foreach ( $hidden_array_field as $field ) {
-				$field_name = 'user_registration_' . $field;
-				if ( in_array( $field_name, array_keys( $valid_form_data ) ) ) {
-					unset( $valid_form_data[ $field_name ] );
+		foreach ( ur_get_form_field_data( $form_id ) as $form_field ) {
+			if ( ur_is_field_hidden_by_conditional_logic( $form_field, $form_id ) ) {
+				foreach ( ur_get_field_names_for_conditional_logic( $form_field ) as $field_name ) {
+					unset( $valid_form_data[ $key_prefix . $field_name ] );
 				}
 			}
 		}
@@ -6825,30 +7176,6 @@ if ( ! function_exists( 'user_registration_conditional_user_meta_filter' ) ) {
 
 add_filter( 'user_registration_before_user_meta_update', 'user_registration_conditional_user_meta_filter', 10, 3 );
 add_filter( 'user_registration_before_save_profile_details', 'user_registration_conditional_user_meta_filter', 10, 3 );
-
-if ( ! function_exists( 'ur_get_ip_address' ) ) {
-	/**
-	 * Get current user IP Address.
-	 *
-	 * @return string
-	 */
-	function ur_get_ip_address() {
-		if ( isset( $_SERVER['HTTP_X_REAL_IP'] ) ) { // WPCS: input var ok, CSRF ok.
-			return sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_REAL_IP'] ) );  // WPCS: input var ok, CSRF ok.
-		} elseif ( isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) { // WPCS: input var ok, CSRF ok.
-			// Proxy servers can send through this header like this: X-Forwarded-For: client1, proxy1, proxy2.
-			// Make sure we always only send through the first IP in the list which should always be the client IP.
-			$forwarded_ip = trim( current( preg_split( '/,/', sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) ) ) ); // WPCS: input var ok, CSRF ok.
-			// Remove the port from '<IPv4>:<port>', '[<IPv6>]' and '[<IPv6>]:<port>' while leaving bare IPv4/IPv6 intact.
-			$forwarded_ip = preg_replace( '/([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\:.*|\[([^]]+)\].*/', '$1$2', $forwarded_ip );
-			return (string) rest_is_ip_address( $forwarded_ip );
-		} elseif ( isset( $_SERVER['REMOTE_ADDR'] ) ) { // @codingStandardsIgnoreLine
-			return sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ); // @codingStandardsIgnoreLine
-		}
-
-		return '';
-	}
-}
 
 if ( ! function_exists( 'ur_get_all_page_slugs' ) ) {
 	/**
@@ -7250,7 +7577,7 @@ if ( ! function_exists( 'user_registration_validate_form_field_data' ) ) {
 
 			$validations = $form_validator->get_field_validations( $single_field_key );
 
-			if ( $form_validator->is_field_required( $single_form_field, $form_data ) ) {
+			if ( $form_validator->is_field_required( $single_form_field, $form_data, $form_id ) ) {
 				array_unshift( $validations, 'required' );
 			}
 
@@ -7410,9 +7737,7 @@ if ( ! function_exists( 'user_registration_validate_edit_profile_form_field_data
 
 			$required = isset( $single_form_field->general_setting->required ) ? $single_form_field->general_setting->required : false;
 
-			$urcl_hide_fields = isset( $_POST['urcl_hide_fields'] ) ? (array) json_decode( stripslashes( $_POST['urcl_hide_fields'] ), true ) : array(); //phpcs:ignore;
-
-			if ( ! in_array( $single_field_name, $urcl_hide_fields, true ) && ur_string_to_bool( $required ) ) {
+			if ( ! ur_is_field_hidden_by_conditional_logic( $single_form_field, $form_id ) && ur_string_to_bool( $required ) ) {
 				array_unshift( $validations, 'required' );
 			}
 
@@ -9326,7 +9651,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'ActiveCampaign', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => 'AfapJxM9klk',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-activecampaign/user-registration-activecampaign.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => ! empty( get_option( 'ur_activecampaign_accounts', array() ) ) ? true : false,
@@ -9338,7 +9663,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'MailerLite', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '4f1lGgFuJx4',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-mailerlite/user-registration-mailerlite.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => ! empty( get_option( 'ur_mailerlite_accounts', array() ) ) ? true : false,
@@ -9350,7 +9675,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'Klaviyo', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => 'nKOMqrkNK3Y',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-klaviyo/user-registration-klaviyo.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => ! empty( get_option( 'ur_klaviyo_accounts', array() ) ) ? true : false,
@@ -9374,7 +9699,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'Zapier', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => 'zxl2nsXyOmw',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-zapier/user-registration-zapier.php' ),
 				'display'      => array( 'form_settings' ),
 				'connected'    => ! empty( get_option( 'ur_zapier_accounts', array() ) ) ? true : false,
@@ -9386,7 +9711,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'MailPoet', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '4uFlZoXlye4',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-mailpoet/user-registration-mailpoet.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => ur_string_to_bool( get_option( 'user_registration_integrations_mailpoet_connection', false ) ),
@@ -9398,7 +9723,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'ConvertKit', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-convertkit/user-registration-convertkit.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => is_plugin_active( 'user-registration-convertkit/user-registration-convertkit.php' ) && ! empty( get_option( 'ur_convertkit_accounts', array() ) ) ? true : false,
@@ -9410,7 +9735,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'Brevo', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-brevo/user-registration-brevo.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => is_plugin_active( 'user-registration-brevo/user-registration-brevo.php' ) && ur_string_to_bool( get_option( 'user_registration_integrations_brevo_connection', false ) ),
@@ -9422,7 +9747,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'Salesforce', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-salesforce/user-registration-salesforce.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => is_plugin_active( 'user-registration-salesforce/user-registration-salesforce.php' ) && ! empty( get_option( 'ur_salesforce_accounts', array() ) ) ? true : false,
@@ -12173,6 +12498,11 @@ if ( ! function_exists( 'urm_update_user_profile_data' ) ) {
 					}
 					continue;
 				}
+			}
+
+			// Self-service password changes must go through the Change Password flow, never profile save.
+			if ( 'user_pass' === $new_key && ( get_current_user_id() === (int) $user_id || ! current_user_can( 'edit_user', (int) $user_id ) ) ) {
+				continue;
 			}
 
 			if ( in_array( $new_key, ur_get_user_table_fields() ) ) {

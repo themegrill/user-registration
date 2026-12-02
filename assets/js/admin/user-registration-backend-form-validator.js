@@ -48,11 +48,6 @@
 				}
 			});
 		},
-		init_inputMask: function () {
-			if (typeof $.fn.inputmask !== "undefined") {
-				$(".ur-masked-input").inputmask();
-			}
-		},
 		init_tooltipster: function () {
 			if (typeof tooltipster !== "undefined") {
 				var tooltipster_args = {

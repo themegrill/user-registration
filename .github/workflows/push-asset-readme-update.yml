@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - update/push-to-trunk
+  workflow_dispatch:
 jobs:
   master:
     name: Push to trunk
