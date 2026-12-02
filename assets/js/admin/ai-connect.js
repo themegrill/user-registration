@@ -130,13 +130,14 @@
 	// popover, so the list is there when wanted and out of the way otherwise.
 	function updateSummary() {
 		var bad = $("#ur-ai-checks").children(".is-bad").length;
-		var text = i18n.ready;
+		var warn = $("#ur-ai-checks").children(".is-warn").length;
+		var text = warn ? i18n.readyWarn : i18n.ready;
 
 		if (bad) {
 			text = 1 === bad ? i18n.attention1 : i18n.attentionN.replace("%d", bad);
 		}
 
-		$("#ur-ai-ready-status").removeClass("is-ok is-bad is-loading").addClass(bad ? "is-bad" : "is-ok").text(text);
+		$("#ur-ai-ready-status").removeClass("is-ok is-warn is-bad is-loading").addClass(bad ? "is-bad" : warn ? "is-warn" : "is-ok").text(text);
 	}
 
 	function setPop(open) {
@@ -276,8 +277,8 @@
 
 		// Open the popover so every row is seen spinning, and say so in the status.
 		setPop(true);
-		$("#ur-ai-ready-status").removeClass("is-ok is-bad").addClass("is-loading").text(i18n.checking);
-		list.children().removeClass("is-ok is-bad").addClass("is-loading");
+		$("#ur-ai-ready-status").removeClass("is-ok is-warn is-bad").addClass("is-loading").text(i18n.checking);
+		list.children().removeClass("is-ok is-warn is-bad").addClass("is-loading");
 
 		function settle(data) {
 			var rows = $("<ul>").html(data.checks).children();
@@ -393,6 +394,31 @@
 						applyState(checked.data);
 					}
 				});
+			})
+			.fail(function (xhr) {
+				row.find("em").text(message(xhr.responseJSON));
+			})
+			.always(function () {
+				button.removeClass("ur-ai-busy").prop("disabled", false);
+			});
+	});
+
+	// Turn on Enable Log from the warning row, after asking, so the AI actions are recorded.
+	$(document).on("click", '.ur-ai-fix[data-do="log"]', function () {
+		var button = $(this);
+
+		if (!window.confirm(i18n.confirmLog)) {
+			return;
+		}
+
+		var row = button.closest("li");
+
+		button.addClass("ur-ai-busy").prop("disabled", true);
+		post("ur_ai_connect_log")
+			.done(function (response) {
+				if (response.success) {
+					applyState(response.data);
+				}
 			})
 			.fail(function (xhr) {
 				row.find("em").text(message(xhr.responseJSON));

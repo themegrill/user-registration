@@ -905,10 +905,14 @@ class UR_Abilities {
 						'level'       => 'write',
 						'input'       => array(
 							'title'    => $label,
-							'template' => $key + array( 'default' => 'blank' ),
+							'template' => array(
+								'maxLength' => 100,
+								'default'   => 'blank',
+							) + $key,
 						),
 						'required'    => array( 'title' ),
 						'output'      => $detail,
+						'caps'        => array( 'read_private_user_registrations' ),
 						'permission'  => array( __CLASS__, 'forms_write_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'create_form' ),
 					),

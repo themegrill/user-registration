@@ -75,6 +75,7 @@ $flags   = array(
 	'plugin'  => true,
 	'listed'  => true,
 	'enabled' => true,
+	'log'     => true,
 	'abilities' => array( 'user-registration/list-forms' ),
 );
 
@@ -160,8 +161,8 @@ function wp_get_environment_type() {
 function wp_get_abilities() {
 	return array_fill_keys( $GLOBALS['flags']['abilities'], true );
 }
-function ur_option_checked() {
-	return $GLOBALS['flags']['enabled'];
+function ur_option_checked( $name = '' ) {
+	return 'user_registration_enable_log' === $name ? $GLOBALS['flags']['log'] : $GLOBALS['flags']['enabled'];
 }
 // The WordPress 6.9 check looks for the Abilities API.
 function wp_register_ability() {}
@@ -231,7 +232,7 @@ security_assert( 4 === $removed && array() === WP_Application_Passwords::get_use
 
 // The check says what is ready and what is not.
 $checks = by_id( UR_Abilities_Connect::checks() );
-security_assert( array( 'wordpress', 'adapter', 'secure', 'passwords', 'enabled', 'visible', 'user' ) === array_keys( $checks ), 'The check covers WordPress, the adapter, the address, passwords, the switch, the abilities and the user' );
+security_assert( array( 'wordpress', 'adapter', 'secure', 'passwords', 'enabled', 'visible', 'user', 'log' ) === array_keys( $checks ), 'The check covers WordPress, the adapter, the address, passwords, the switch, the abilities, the user and the log' );
 security_assert( ! $checks['user']['ok'] && '' !== $checks['user']['fix'], 'Without a password the user check fails with a fix' );
 security_assert( 'connect' === $checks['user']['do'], 'Without a password the user check offers to go to the Connect MCP tab' );
 UR_Abilities_Connect::create_connection( 'Claude' );
@@ -398,3 +399,20 @@ $bad_nonce = ajax_outcome( 'ajax_create', array( 'manage_options', 'create_users
 security_assert( false === $GLOBALS['passwords_changed'] && 'nonce' === $bad_nonce->data, 'A request with a wrong nonce is refused' );
 $revoke_denied = ajax_outcome( 'ajax_revoke', array(), 'valid' );
 security_assert( false === $GLOBALS['passwords_changed'] && 403 === $revoke_denied->status, 'Removing the passwords needs the same rights' );
+
+// The log check is a warning, not a failure: the site is ready with it off, and the button turns Enable Log on.
+$GLOBALS['flags']['abilities'] = array( 'user-registration/list-forms' );
+$GLOBALS['flags']['log']       = false;
+$no_log                        = by_id( UR_Abilities_Connect::checks() );
+security_assert( ! $no_log['log']['ok'] && ! empty( $no_log['log']['warn'] ) && 'log' === $no_log['log']['do'], 'With Enable Log off the log check warns and offers to turn it on' );
+$warned = UR_Abilities_Connect::checks_summary( array( array( "ok" => true ), $no_log["log"] ) );
+security_assert( true === $warned['ok'] && true === $warned['warn'] && 'Your site is ready, with a warning' === $warned['text'], 'A warning alone still leaves the site ready' );
+$mixed = UR_Abilities_Connect::checks_summary( array( array( 'ok' => false, 'warn' => true ), array( 'ok' => false ) ) );
+security_assert( false === $mixed['ok'] && '1 thing needs attention' === $mixed['text'], 'A real failure next to a warning still counts, and the warning does not' );
+$html = new ReflectionMethod( 'UR_Abilities_Connect', 'checks_html' );
+$html->setAccessible( true );
+security_assert( false !== strpos( $html->invoke( null, array( $no_log["log"] ) ), 'class="is-warn"' ), 'The warning row is drawn as a warning, not as a failed check' );
+$log_denied = ajax_outcome( 'ajax_log', array(), 'valid' );
+security_assert( 403 === $log_denied->status && ! isset( $GLOBALS["writes"]["user_registration_enable_log"] ), 'Turning logging on needs the same rights as the other buttons' );
+ajax_outcome( 'ajax_log', array( 'manage_options' ), 'valid' );
+security_assert( "yes" === ( $GLOBALS["writes"]["user_registration_enable_log"] ?? "" ), 'The button switches Enable Log on' );

@@ -233,8 +233,8 @@ class URCR_Frontend {
 
 						if ( ( true === $should_allow_access && 'access' === $access_control ) || ( false == $should_allow_access && 'restrict' === $access_control ) ) {
 							$access_granted = true;
-						} elseif ( ( true === $should_allow_access && 'restrict' === $access_control ) || ( false == $should_allow_access && 'access' === $access_control ) ) {
-
+						} elseif ( null === $restriction_rule && ( ( true === $should_allow_access && 'restrict' === $access_control ) || ( false == $should_allow_access && 'access' === $access_control ) ) ) {
+							// Rules come newest first, so the first one that keeps the visitor out decides what they see.
 							$restriction_rule = $access_rule;
 						}
 					}

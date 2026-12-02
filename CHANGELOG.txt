@@ -2,6 +2,7 @@
 * Feature  - AI assistants can read membership plans, subscriptions and payments.
 * Enhance  - AI assistants can filter members by approval status and email verification.
 * Add      - Enable AI Abilities setting under Advanced > Others.
+* Fix      - The newest whole-site content rule decides what a restricted visitor sees.
 * Fix      - Membership tax is now worked out on the server at checkout.
 * Fix      - Failed renewals no longer move the billing date forward.
 * Fix      - Comments on restricted content are hidden from the REST API.

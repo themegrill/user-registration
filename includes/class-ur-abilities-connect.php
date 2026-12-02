@@ -39,6 +39,7 @@ class UR_Abilities_Connect {
 		add_action( 'wp_ajax_ur_ai_connect_revoke', array( __CLASS__, 'ajax_revoke' ) );
 		add_action( 'wp_ajax_ur_ai_connect_remove', array( __CLASS__, 'ajax_remove' ) );
 		add_action( 'wp_ajax_ur_ai_connect_adapter', array( __CLASS__, 'ajax_adapter' ) );
+		add_action( 'wp_ajax_ur_ai_connect_log', array( __CLASS__, 'ajax_log' ) );
 	}
 
 	/**
@@ -347,6 +348,15 @@ class UR_Abilities_Connect {
 				// The button takes you to the Connect MCP tab, which only opens while the master switch is on.
 				'do'    => $has_pass || ! ur_option_checked( 'user_registration_enable_abilities', false ) ? '' : 'connect',
 			),
+			array(
+				'id'    => 'log',
+				'label' => __( 'AI actions are recorded in the log', 'user-registration' ),
+				'ok'    => ur_option_checked( 'user_registration_enable_log', false ),
+				'fix'   => __( 'The AI works without it, but nothing is recorded. Switch on Enable Log to keep a record of what it reads, changes and deletes.', 'user-registration' ),
+				'do'    => 'log',
+				// A warning, not a failure: the site is ready either way.
+				'warn'  => true,
+			),
 		);
 	}
 
@@ -580,7 +590,7 @@ class UR_Abilities_Connect {
 					$checks  = self::checks();
 					$summary = self::checks_summary( $checks );
 					?>
-					<button type="button" class="ur-ai-ready__status <?php echo $summary['ok'] ? 'is-ok' : 'is-bad'; ?>" id="ur-ai-ready-status" aria-haspopup="true" aria-expanded="false" aria-controls="ur-ai-ready-pop"><?php echo esc_html( $summary['text'] ); ?></button>
+					<button type="button" class="ur-ai-ready__status <?php echo $summary['ok'] ? ( ! empty( $summary['warn'] ) ? 'is-warn' : 'is-ok' ) : 'is-bad'; ?>" id="ur-ai-ready-status" aria-haspopup="true" aria-expanded="false" aria-controls="ur-ai-ready-pop"><?php echo esc_html( $summary['text'] ); ?></button>
 					<div class="ur-ai-ready__pop" id="ur-ai-ready-pop" role="dialog" aria-label="<?php esc_attr_e( 'Site checks', 'user-registration' ); ?>" hidden>
 						<div class="ur-ai-ready__pophead"><strong><?php esc_html_e( 'Site checks', 'user-registration' ); ?></strong><button type="button" class="button button-small" id="ur-ai-check"><?php esc_html_e( 'Check again', 'user-registration' ); ?></button></div>
 						<ul class="ur-ai-connect__checks" id="ur-ai-checks"><?php echo self::checks_html( $checks ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built and escaped in checks_html(). ?></ul>
@@ -666,19 +676,20 @@ class UR_Abilities_Connect {
 	 * @return array ok (whether everything passed) and text.
 	 */
 	public static function checks_summary( $checks ) {
-		$failed = count(
-			array_filter(
-				$checks,
-				function ( $check ) {
-					return empty( $check['ok'] );
-				}
-			)
+		$missing = array_filter(
+			$checks,
+			function ( $check ) {
+				return empty( $check['ok'] );
+			}
 		);
+		$warned  = count( array_filter( $missing, array( __CLASS__, 'is_warning' ) ) );
+		$failed  = count( $missing ) - $warned;
 
 		if ( 0 === $failed ) {
 			return array(
 				'ok'   => true,
-				'text' => __( 'Your site is ready', 'user-registration' ),
+				'warn' => $warned > 0,
+				'text' => $warned > 0 ? __( 'Your site is ready, with a warning', 'user-registration' ) : __( 'Your site is ready', 'user-registration' ),
 			);
 		}
 
@@ -699,10 +710,24 @@ class UR_Abilities_Connect {
 		$html = '';
 
 		foreach ( $checks as $check ) {
-			$html .= '<li class="' . ( $check['ok'] ? 'is-ok' : 'is-bad' ) . '"><span class="ur-ai-connect__mark" aria-hidden="true">' . ( $check['ok'] ? '&#10003;' : '&#10005;' ) . '</span><span>' . esc_html( $check['label'] ) . ( $check['ok'] ? '' : ' <em>' . esc_html( $check['fix'] ) . '</em>' . self::fix_button( $check ) ) . '</span></li>';
+			$state = $check['ok'] ? 'is-ok' : ( self::is_warning( $check ) ? 'is-warn' : 'is-bad' );
+			$mark  = $check['ok'] ? '&#10003;' : ( 'is-warn' === $state ? '!' : '&#10005;' );
+			$html .= '<li class="' . $state . '"><span class="ur-ai-connect__mark" aria-hidden="true">' . $mark . '</span><span>' . esc_html( $check['label'] ) . ( $check['ok'] ? '' : ' <em>' . esc_html( $check['fix'] ) . '</em>' . self::fix_button( $check ) ) . '</span></li>';
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Tell whether a check is only a warning: the site is ready even while it does not pass.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $check A check.
+	 * @return bool
+	 */
+	private static function is_warning( $check ) {
+		return ! empty( $check['warn'] );
 	}
 
 	/**
@@ -722,6 +747,7 @@ class UR_Abilities_Connect {
 			'activate' => __( 'Activate', 'user-registration' ),
 			'install'  => __( 'Install and activate', 'user-registration' ),
 			'connect'  => __( 'Go to Connect MCP', 'user-registration' ),
+			'log'      => __( 'Turn on logging', 'user-registration' ),
 		);
 		$label  = $labels[ $check['do'] ] ?? '';
 
@@ -758,6 +784,7 @@ class UR_Abilities_Connect {
 			. '.ur-ai-connect__label{display:block;margin-bottom:4px;font-weight:500}.ur-ai-connect input[type=text]{width:100%;margin:0;box-sizing:border-box}'
 			. '.ur-ai-connect__checks{margin:0;padding:0;list-style:none}'
 			. '.ur-ai-connect__checks li{display:flex;gap:10px;align-items:baseline;padding:3px 0}.ur-ai-connect__checks .is-ok .ur-ai-connect__mark{color:#4cc741;font-weight:700}.ur-ai-connect__checks .is-bad .ur-ai-connect__mark{color:#ff4f55;font-weight:700}'
+			. '.ur-ai-connect__checks .is-warn .ur-ai-connect__mark{color:#dba617;font-weight:700}.ur-ai-ready__status.is-warn{color:#8a6100;border-color:#f0dca0;background:#fffaf0}.ur-ai-ready__status.is-warn::before{content:"!";margin-right:8px;font-weight:700}'
 			. '.ur-ai-connect__checks .ur-ai-fix{margin:6px 0 0;display:table}.ur-ai-connect__checks em{display:block;font-style:normal;color:#646a7a;font-size:12px}.ur-ai-connect__last{margin-left:10px;color:#646a7a}'
 			. '.ur-ai-connect h4 .ur-ai-connect__recheck{margin:0 0 0 auto;font-weight:400}'
 			. '.ur-ai-busy{pointer-events:none}.ur-ai-busy::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:urAiSpin .7s linear infinite;vertical-align:-2px;box-sizing:border-box}.ur-ai-conn li.is-removing{opacity:.55;pointer-events:none}'
@@ -798,6 +825,8 @@ class UR_Abilities_Connect {
 					/* translators: %s: version of the MCP Adapter plugin. */
 					'confirmInstall'  => sprintf( __( 'Install the MCP Adapter plugin, version %s, and activate it? It is made by the WordPress project and is downloaded from github.com/WordPress/mcp-adapter to your site.', 'user-registration' ), self::ADAPTER_VERSION ),
 					'confirmActivate' => __( 'Activate the MCP Adapter plugin?', 'user-registration' ),
+					'readyWarn'       => __( 'Your site is ready, with a warning', 'user-registration' ),
+					'confirmLog'     => __( 'Switch on Enable Log? Plugin logs are then written, including the AI actions.', 'user-registration' ),
 					/* translators: %s: name of the AI app. */
 					'title'           => __( 'Connect %s through MCP', 'user-registration' ),
 					'confirm'         => __( 'Remove every AI password? Apps already connected stop working until you make a new one.', 'user-registration' ),
@@ -873,6 +902,20 @@ class UR_Abilities_Connect {
 		}
 
 		wp_send_json_success( array( 'message' => __( 'The MCP Adapter plugin is installed and active.', 'user-registration' ) ) );
+	}
+
+	/** Switch on the general Enable Log setting, so the AI log is written, and run the checks again. */
+	public static function ajax_log() {
+		self::guard();
+
+		update_option( 'user_registration_enable_log', 'yes' );
+
+		wp_send_json_success(
+			array(
+				'checks' => self::checks_html( self::checks() ),
+				'last'   => self::last_call_text(),
+			)
+		);
 	}
 
 	/** Remove every AI password. */
