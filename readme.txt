@@ -28,7 +28,7 @@ User Registration & Membership (URM) helps you monetize your site by creating me
 
 [👉 Get Started Today](https://wpuserregistration.com/?utm_source=wporg&utm_medium=readme&utm_campaign=urm-free)
 
-[👉 Try Our Demo](https://app.instawp.io/launch?d=v2&s=user-registration-and-membership-pro)
+[👉 Try Our Demo](https://app.instawp.io/launch?s=urm-pro-snapshot&d=v2)
 
 ==Complete Membership Solution==
 
@@ -739,3 +739,4 @@ information and activities.
 * Fix      - Admin unable to access content when restricting all content while using the whole site restrict.
 
 [See changelog for all versions](https://raw.githubusercontent.com/wpeverest/user-registration/master/CHANGELOG.txt).
+

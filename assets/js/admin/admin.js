@@ -142,8 +142,9 @@ jQuery(function ($) {
 						user_registration_locked_form_fields_notice_params.user_registration_locked_form_fields_notice_nonce
 				},
 				success: function (response) {
+					var video = "";
 					if (video_id !== "") {
-						var video =
+						video =
 							'<div style="width: 535px; height: 300px;"><iframe width="100%" height="100%" frameborder="0" src="https://www.youtube.com/embed/' +
 							video_id +
 							'" rel="1" allowfullscreen></iframe></div><br>';

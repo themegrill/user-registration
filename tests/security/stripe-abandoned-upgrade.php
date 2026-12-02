@@ -154,6 +154,7 @@ namespace {
 				$this->members_subscription_repository = new MembersSubscriptionRepository();
 				$this->orders_repository               = new OrdersRepository();
 			}
+			public static function get_stripe_settings() { return array(); }
 			public function refund( $order, $subscription ) { $GLOBALS["refund_calls"][] = $subscription["subscription_id"] ?? null; return array( "status" => false ); }
 			public function check_charge( $order, $subscription, $prev ) {
 				return $this->get_upgrade_charge_state( $order, $subscription, $prev );
