@@ -27,12 +27,12 @@ eval(
 		public function pre_get_posts() {}
 		public function template_include() {}
 		public function handle_login_preview() {}
-		public function handle_email_preview() {}
 		public function form_preview_title() {}
 		public function form_preview_content() {}
 		public function ur_form_preview_template() {}
 		' . security_function( $preview_file, 'init' ) . '
 		' . security_function( $preview_file, 'handle_preview' ) . '
+		' . security_function( $preview_file, 'handle_email_preview' ) . '
 	}'
 );
 
@@ -59,6 +59,19 @@ $GLOBALS['hooks'] = array();
 $preview->handle_preview();
 security_assert( in_array( 'template_include', $GLOBALS['hooks'], true ), 'Managers still get the preview template' );
 unset( $_GET['ur_preview'], $_GET['form_id'] );
+
+// 2b. The email template preview needs the same capability.
+$_GET['ur_email_preview'] = 'admin_email';
+$GLOBALS['caps']          = array();
+$GLOBALS['hooks']         = array();
+$preview->init();
+security_assert( ! in_array( 'template_include', $GLOBALS['hooks'], true ), 'The email preview is not registered without manage_user_registration' );
+security_assert( null === $preview->handle_email_preview(), 'handle_email_preview() returns early without manage_user_registration' );
+$GLOBALS['caps']  = array( 'manage_user_registration' );
+$GLOBALS['hooks'] = array();
+$preview->init();
+security_assert( in_array( 'template_include', $GLOBALS['hooks'], true ), 'Managers still get the email preview' );
+unset( $_GET['ur_email_preview'] );
 
 // 3. The upgrade price never comes from a missing or malformed chargeable_amount.
 class MembershipRepository {

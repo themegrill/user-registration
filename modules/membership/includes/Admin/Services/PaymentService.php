@@ -44,7 +44,7 @@ class PaymentService {
 			$membership_meta['coupon'] = $data['coupon'];
 		}
 		if ( isset( $data['upgrade'] ) && $data['upgrade'] && empty( $data['team_id'] ) ) {
-			// A missing or malformed amount falls back to the plan's own stored price, never to a lower or unchecked value.
+			// Only the format is validated here: a missing or malformed amount falls back to the plan's stored price. The amount itself is computed on the server by the callers.
 			$is_valid_amount                                 = isset( $data['chargeable_amount'] ) && is_numeric( $data['chargeable_amount'] ) && is_finite( (float) $data['chargeable_amount'] ) && (float) $data['chargeable_amount'] >= 0;
 			$membership_meta['amount']                       = $is_valid_amount ? $data['chargeable_amount'] : ( $membership_meta['amount'] ?? 0 );
 			$membership_meta['upgrade']                      = true;

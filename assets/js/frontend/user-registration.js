@@ -3474,18 +3474,39 @@ function convert_to_array($object) {
 var UR_TOOLTIP_ALLOWED_HTML = {
 	a: ["href", "title", "target", "rel"],
 	b: [],
+	blockquote: [],
 	br: [],
 	button: ["type", "class"],
 	code: [],
 	div: ["class"],
 	em: [],
+	h1: [],
+	h2: [],
+	h3: [],
+	h4: [],
+	h5: [],
+	h6: [],
+	hr: [],
 	i: [],
+	img: ["src", "alt", "width", "height"],
+	label: [],
 	li: [],
 	ol: [],
 	p: [],
+	pre: [],
 	small: [],
 	span: ["class"],
 	strong: [],
+	sub: [],
+	sup: [],
+	table: [],
+	tbody: [],
+	td: ["colspan", "rowspan"],
+	tfoot: [],
+	th: ["colspan", "rowspan"],
+	thead: [],
+	tr: [],
+	u: [],
 	ul: []
 };
 
@@ -3496,14 +3517,15 @@ var UR_TOOLTIP_SAFE_PROTOCOLS = ["http:", "https:", "mailto:", "tel:"];
 /**
  * Check that a link target uses a protocol a tooltip may link to.
  *
- * @param {String} href Link target.
+ * @param {String} href Link or image target.
+ * @param {Array} [protocols] Allowed protocols, defaults to the link protocols.
  * @return {Boolean}
  */
-function ur_is_safe_tooltip_href(href) {
+function ur_is_safe_tooltip_href(href, protocols) {
 	try {
 		return (
 			-1 !==
-			UR_TOOLTIP_SAFE_PROTOCOLS.indexOf(
+			(protocols || UR_TOOLTIP_SAFE_PROTOCOLS).indexOf(
 				new URL(href, window.location.href).protocol
 			)
 		);
@@ -3551,14 +3573,23 @@ function ur_sanitize_tooltip_html(html) {
 
 				if (
 					UR_TOOLTIP_ALLOWED_HTML[tag].indexOf(name) === -1 ||
-					("href" === name && !ur_is_safe_tooltip_href(attr.value))
+					("href" === name && !ur_is_safe_tooltip_href(attr.value)) ||
+					("src" === name && !ur_is_safe_tooltip_href(attr.value, ["http:", "https:"]))
 				) {
 					node.removeAttribute(attr.name);
 				}
 			});
 
+			// Keep the author's rel values and add the ones a new tab needs.
 			if ("a" === tag && node.hasAttribute("target")) {
-				node.setAttribute("rel", "noopener noreferrer");
+				var rel = (node.getAttribute("rel") || "").split(/\s+/).filter(Boolean);
+
+				["noopener", "noreferrer"].forEach(function (token) {
+					if (rel.indexOf(token) === -1) {
+						rel.push(token);
+					}
+				});
+				node.setAttribute("rel", rel.join(" "));
 			}
 		});
 	})(doc.body);
