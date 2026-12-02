@@ -2803,15 +2803,7 @@ class StripeService {
 		// terminal; everything else — including expired after a late renewal — becomes active.
 		$subscription_status = ( 'canceled' === ( $current_subscription['status'] ?? '' ) ) ? 'canceled' : 'active';
 
-		$member_id = $current_subscription['user_id'];
-
-		// A renewal or 3D Secure upgrade left the old subscription running; stop it now that the new one is paid.
-		$replaced_subscription = get_user_meta( absint( $member_id ), 'urm_stripe_replaced_subscription', true );
-		if ( is_array( $replaced_subscription ) && ( $replaced_subscription['new'] ?? '' ) === $subscription_id ) {
-			$this->stop_replaced_subscription( $replaced_subscription['old'] ?? '', $subscription_id, $member_id, 'active' );
-		}
-
-		$this->cancel_replaced_subscription_for_paid_upgrade( absint( $member_id ), $current_subscription, $subscription_id );
+		$member_id     = $current_subscription['user_id'];
 		$membership_id = $current_subscription['item_id'];
 		$invoice_id    = $event['data']['object']['id'];
 		try {
@@ -2833,42 +2825,9 @@ class StripeService {
 		}
 		$invoice_amount = isset( $event['data']['object']['amount_paid'] ) ? (int) $event['data']['object']['amount_paid'] : (int) ( $event['data']['object']['amount_due'] ?? 0 );
 
-		// $0 invoices (typical first trial invoice) have no payment_intent. Skip duplicate order
-		// creation, but still sync dates/status from Stripe — otherwise a renewal invoice that
-		// arrives without a PI leaves the member expired while Stripe stays active (inflowmind Mika).
-		// A trial or pending subscription keeps its status and expiry until its first paid invoice.
-		if ( empty( $payment_intent_id ) ) {
-			$keeps_trial_state = in_array( $current_subscription['status'] ?? '', array( 'trial', 'pending' ), true );
-
-			if ( $keeps_trial_state ) {
-				$log_message = 'Skipping order creation for zero-amount trial invoice';
-				$log_event   = 'invoice_without_payment_intent_trial_kept';
-			} else {
-				$this->sync_local_subscription_from_stripe( $subscription_id, $current_subscription, $subscription_status );
-
-				$log_message = 'Skipping order creation for invoice without payment_intent; local subscription synced from Stripe';
-				$log_event   = 'invoice_without_payment_intent_synced';
-			}
-
-			PaymentGatewayLogging::log_general(
-				'stripe',
-				$log_message . "\n" . wp_json_encode(
-					array(
-						'event_type'      => $log_event,
-						'subscription_id' => $subscription_id,
-						'invoice_id'      => $invoice_id,
-						'member_id'       => $member_id,
-						'amount_paid'     => $invoice_amount,
-					),
-					JSON_PRETTY_PRINT
-				),
-				'notice'
-			);
-			return;
-		}
-
-		// Serialize concurrent invoice.payment_succeeded / invoice.paid deliveries for the same PaymentIntent.
-		$lock_name     = 'urm_stripe_inv_' . md5( $payment_intent_id );
+		// Serialize concurrent invoice.payment_succeeded / invoice.paid deliveries for the same PaymentIntent or $0 invoice.
+		$lock_key      = ! empty( $payment_intent_id ) ? $payment_intent_id : $invoice_id;
+		$lock_name     = 'urm_stripe_inv_' . md5( (string) $lock_key );
 		$has_lock_api  = method_exists( $this->members_subscription_repository, 'acquire_lock' )
 			&& method_exists( $this->members_subscription_repository, 'release_lock' );
 		$lock_acquired = false;
@@ -2890,6 +2849,21 @@ class StripeService {
 				);
 				wp_die();
 			}
+			if ( null === $lock_result ) {
+				PaymentGatewayLogging::log_general(
+					'stripe',
+					'Invoice webhook lock unavailable; continuing without serialization' . "\n" . wp_json_encode(
+						array(
+							'event_type'        => 'invoice_lock_unavailable',
+							'subscription_id'   => $subscription_id,
+							'invoice_id'        => $invoice_id,
+							'payment_intent_id' => $payment_intent_id,
+						),
+						JSON_PRETTY_PRINT
+					),
+					'warning'
+				);
+			}
 			$lock_acquired = true === $lock_result;
 		}
 
@@ -2900,7 +2874,55 @@ class StripeService {
 			}
 		};
 
+		// Centralized abort helper ensures the lock is always released before wp_die() exits.
+		$abort_invoice_webhook = function ( string $message, array $context ) use ( $release_invoice_lock ): void {
+			PaymentGatewayLogging::log_error(
+				'stripe',
+				$message . "\n" . wp_json_encode( $context, JSON_PRETTY_PRINT )
+			);
+			$release_invoice_lock();
+			wp_die();
+		};
+
 		try {
+			// Stop replaced subscriptions inside the lock so concurrent invoice deliveries do not race on remote cancels.
+			$replaced_subscription = get_user_meta( absint( $member_id ), 'urm_stripe_replaced_subscription', true );
+			if ( is_array( $replaced_subscription ) && ( $replaced_subscription['new'] ?? '' ) === $subscription_id ) {
+				$this->stop_replaced_subscription( $replaced_subscription['old'] ?? '', $subscription_id, $member_id, 'active' );
+			}
+
+			$this->cancel_replaced_subscription_for_paid_upgrade( absint( $member_id ), $current_subscription, $subscription_id );
+
+			// Skip order creation for $0 invoices while keeping trial/pending state intact until the first paid invoice.
+			if ( empty( $payment_intent_id ) ) {
+				$keeps_trial_state = in_array( $current_subscription['status'] ?? '', array( 'trial', 'pending' ), true );
+
+				if ( $keeps_trial_state ) {
+					$log_message = 'Skipping order creation for zero-amount trial invoice';
+					$log_event   = 'invoice_without_payment_intent_trial_kept';
+				} else {
+					$this->sync_local_subscription_from_stripe( $subscription_id, $current_subscription, $subscription_status );
+
+					$log_message = 'Skipping order creation for invoice without payment_intent; local subscription synced from Stripe';
+					$log_event   = 'invoice_without_payment_intent_synced';
+				}
+
+				PaymentGatewayLogging::log_general(
+					'stripe',
+					$log_message . "\n" . wp_json_encode(
+						array(
+							'event_type'      => $log_event,
+							'subscription_id' => $subscription_id,
+							'invoice_id'      => $invoice_id,
+							'member_id'       => $member_id,
+							'amount_paid'     => $invoice_amount,
+						),
+						JSON_PRETTY_PRINT
+					),
+					'notice'
+				);
+				return;
+			}
 			// Create new order.
 			$order_info = array(
 				'membership_data' => array(
@@ -2930,20 +2952,15 @@ class StripeService {
 						)
 					);
 					if ( false === $order_updated ) {
-						PaymentGatewayLogging::log_error(
-							'stripe',
-							'Failed to link and complete existing order via invoice webhook' . "\n" . wp_json_encode(
-								array(
-									'error_code'      => 'INVOICE_ORDER_UPDATE_FAILED',
-									'order_id'        => $existing_by_subscription['ID'],
-									'subscription_id' => $current_subscription['sub_id'],
-									'transaction_id'  => $payment_intent_id,
-								),
-								JSON_PRETTY_PRINT
+						$abort_invoice_webhook(
+							'Failed to link and complete existing order via invoice webhook',
+							array(
+								'error_code'      => 'INVOICE_ORDER_UPDATE_FAILED',
+								'order_id'        => $existing_by_subscription['ID'],
+								'subscription_id' => $current_subscription['sub_id'],
+								'transaction_id'  => $payment_intent_id,
 							)
 						);
-						$release_invoice_lock();
-						wp_die();
 					}
 					PaymentGatewayLogging::log_general(
 						'stripe',
@@ -2984,21 +3001,16 @@ class StripeService {
 						)
 					);
 					if ( false === $order_updated ) {
-						PaymentGatewayLogging::log_error(
-							'stripe',
-							'Failed to complete pending order via invoice webhook' . "\n" . wp_json_encode(
-								array(
-									'error_code'      => 'INVOICE_ORDER_UPDATE_FAILED',
-									'order_id'        => $order_id,
-									'old_status'      => $existing_order['status'] ?? '',
-									'subscription_id' => $current_subscription['sub_id'],
-									'transaction_id'  => $payment_intent_id,
-								),
-								JSON_PRETTY_PRINT
+						$abort_invoice_webhook(
+							'Failed to complete pending order via invoice webhook',
+							array(
+								'error_code'      => 'INVOICE_ORDER_UPDATE_FAILED',
+								'order_id'        => $order_id,
+								'old_status'      => $existing_order['status'] ?? '',
+								'subscription_id' => $current_subscription['sub_id'],
+								'transaction_id'  => $payment_intent_id,
 							)
 						);
-						$release_invoice_lock();
-						wp_die();
 					}
 					PaymentGatewayLogging::log_general(
 						'stripe',
@@ -3097,21 +3109,16 @@ class StripeService {
 			// The renewal above stamps dates from today, so the invoice's own billing period is written last to win.
 			$subscription_updated = $this->members_subscription_repository->update( $current_subscription['sub_id'], $subscription_update );
 			if ( false === $subscription_updated ) {
-				PaymentGatewayLogging::log_error(
-					'stripe',
-					'Failed to update subscription status via invoice webhook' . "\n" . wp_json_encode(
-						array(
-							'error_code'          => 'INVOICE_SUBSCRIPTION_UPDATE_FAILED',
-							'subscription_id'     => $subscription_id,
-							'local_subscription'  => $current_subscription['sub_id'],
-							'subscription_status' => $subscription_status,
-							'member_id'           => $member_id,
-						),
-						JSON_PRETTY_PRINT
+				$abort_invoice_webhook(
+					'Failed to update subscription status via invoice webhook',
+					array(
+						'error_code'          => 'INVOICE_SUBSCRIPTION_UPDATE_FAILED',
+						'subscription_id'     => $subscription_id,
+						'local_subscription'  => $current_subscription['sub_id'],
+						'subscription_status' => $subscription_status,
+						'member_id'           => $member_id,
 					)
 				);
-				$release_invoice_lock();
-				wp_die();
 			}
 
 			if ( 'active' === $subscription_status && class_exists( MembersService::class ) ) {
@@ -5315,13 +5322,26 @@ class StripeService {
 
 		$count_created    = 0;
 		$count_linked     = 0;
+		$count_completed  = 0;
+		$count_activated  = 0;
 		$count_skipped    = 0;
 		$seen_invoices    = array();
-		$activate_pending = function ( array $subscription_row, string $stripe_sub_id ) use ( $logger ): bool {
+		$activate_pending = function ( array $subscription_row, string $stripe_sub_id, array $invoice_data ) use ( $logger ): bool {
 			if ( 'pending' === ( $subscription_row['status'] ?? '' ) ) {
+				$update_data    = array( 'status' => 'active' );
+				$invoice_period = $this->get_invoice_period( $invoice_data );
+				if ( ! empty( $invoice_period['end'] ) ) {
+					$next_billing_date = gmdate( 'Y-m-d 00:00:00', $invoice_period['end'] );
+					$update_data       = array(
+						'start_date'        => gmdate( 'Y-m-d 00:00:00', $invoice_period['start'] ),
+						'next_billing_date' => $next_billing_date,
+						'expiry_date'       => $next_billing_date,
+					) + $update_data;
+				}
+
 				$activated = $this->members_subscription_repository->update(
 					$subscription_row['ID'],
-					array( 'status' => 'active' )
+					$update_data
 				);
 
 				if ( false === $activated ) {
@@ -5395,7 +5415,7 @@ class StripeService {
 							continue;
 						}
 
-						if ( ! $activate_pending( $membership_subscription, $subscription_id ) ) {
+						if ( ! $activate_pending( $membership_subscription, $subscription_id, $invoice_data ) ) {
 							++$count_skipped;
 							continue;
 						}
@@ -5450,7 +5470,7 @@ class StripeService {
 						continue;
 					}
 
-					if ( ! $activate_pending( $membership_subscription, $subscription_id ) ) {
+					if ( ! $activate_pending( $membership_subscription, $subscription_id, $invoice_data ) ) {
 						++$count_skipped;
 						continue;
 					}
@@ -5476,23 +5496,23 @@ class StripeService {
 						continue;
 					}
 
-					if ( ! $activate_pending( $membership_subscription, $subscription_id ) ) {
+					if ( ! $activate_pending( $membership_subscription, $subscription_id, $invoice_data ) ) {
 						++$count_skipped;
 						continue;
 					}
 
-					++$count_linked;
+					++$count_completed;
 					$logger->info(
 						sprintf( '[Backfill][Stripe][Payments] Completed pending order %d for PaymentIntent %s (subscription %s)', $payment['ID'], $payment_intent_id, $subscription_id ),
 						array( 'source' => 'urm-missed-payment-backfill' )
 					);
 				} elseif ( 'pending' === ( $membership_subscription['status'] ?? '' ) ) {
-					if ( ! $activate_pending( $membership_subscription, $subscription_id ) ) {
+					if ( ! $activate_pending( $membership_subscription, $subscription_id, $invoice_data ) ) {
 						++$count_skipped;
 						continue;
 					}
 
-					++$count_linked;
+					++$count_activated;
 					$logger->info(
 						sprintf( '[Backfill][Stripe][Payments] Activated pending subscription %d for already-completed PaymentIntent %s (subscription %s)', $membership_subscription['ID'], $payment_intent_id, $subscription_id ),
 						array( 'source' => 'urm-missed-payment-backfill' )
@@ -5508,10 +5528,12 @@ class StripeService {
 		$logger->info(
 			'[Backfill][Stripe][Payments] Done.' . "\n" . wp_json_encode(
 				array(
-					'event_type'     => 'backfill_done',
-					'orders_created' => $count_created,
-					'orders_linked'  => $count_linked,
-					'skipped'        => $count_skipped,
+					'event_type'              => 'backfill_done',
+					'orders_created'          => $count_created,
+					'orders_linked'           => $count_linked,
+					'orders_completed'        => $count_completed,
+					'subscriptions_activated' => $count_activated,
+					'skipped'                 => $count_skipped,
 				),
 				JSON_PRETTY_PRINT
 			),

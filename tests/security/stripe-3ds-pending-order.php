@@ -271,7 +271,9 @@ namespace {
 				$this->members_subscription_repository = new SubscriptionRepoDouble();
 				$this->membership_repository           = new MembershipRepoDouble();
 			}
-			private function cancel_replaced_subscription_for_paid_upgrade( int $member_id, array $paid, string $sub_id ): void {}
+			private function cancel_replaced_subscription_for_paid_upgrade( int $member_id, array $paid, string $sub_id ): void {
+				$GLOBALS["replaced_cancel_calls"][] = $sub_id;
+			}
 			private function stop_replaced_subscription( $old, $new, $member_id, $status ) {}
 			private function sync_local_subscription_from_stripe( $sub_id, $current, $status ) {}
 			public function handle_scheduled_subscription_started( $event ) {}
@@ -319,6 +321,7 @@ namespace {
 		$GLOBALS['lock_acquire_ok']     = true;
 		$GLOBALS['locks_acquired']      = array();
 		$GLOBALS['locks_released']      = array();
+		$GLOBALS['replaced_cancel_calls'] = array();
 		$GLOBALS['subscriptions_db']    = array();
 		$GLOBALS['membership_lookup']   = array();
 		$GLOBALS['backfill_sub_lookup'] = array();
@@ -610,6 +613,35 @@ namespace {
 	);
 	security_assert( false === $res_lock->success && 500 === $res_lock->status, 'Lock contention in handle_succeeded_invoice() aborts with 500 so Stripe retries' );
 	security_assert( 'pending' === $GLOBALS['subscriptions_db'][85]['status'] && array() === $GLOBALS['orders_created'], 'Lock contention prevents concurrent order creation or subscription mutation' );
+	security_assert( array() === $GLOBALS['replaced_cancel_calls'], 'Replaced subscription cancellation does not run before the invoice lock is acquired' );
+
+	// 11b. When GET_LOCK is unavailable (null), handle_succeeded_invoice() logs a warning and still completes cleanly.
+	reset_3ds_fixtures();
+	$GLOBALS['lock_acquire_ok']              = null;
+	$GLOBALS['orders_by_tx']['pi_lock_null'] = array( 'ID' => 118, 'user_id' => 59, 'subscription_id' => 90, 'status' => 'pending' );
+	$GLOBALS['subscriptions_db'][90]         = array( 'ID' => 90, 'user_id' => 59, 'item_id' => 12, 'status' => 'pending', 'expiry_date' => '2026-10-08 00:00:00' );
+	$GLOBALS['membership_lookup']['sub_ln']  = array( 'user_id' => 59, 'item_id' => 12, 'sub_id' => 90, 'status' => 'pending' );
+	$runner->handle_succeeded_invoice(
+		array(
+			'id'   => 'evt_ln',
+			'type' => 'invoice.payment_succeeded',
+			'data' => array(
+				'object' => array(
+					'id'             => 'in_ln',
+					'payment_intent' => 'pi_lock_null',
+					'lines'          => array( 'data' => array( array( 'period' => array( 'start' => PERIOD_START, 'end' => PERIOD_END ) ) ) ),
+				),
+			),
+		),
+		'sub_ln'
+	);
+	$warned_lock = false;
+	foreach ( $GLOBALS['general_logs'] as $entry ) {
+		if ( false !== strpos( $entry, 'invoice_lock_unavailable' ) ) {
+			$warned_lock = true;
+		}
+	}
+	security_assert( $warned_lock && 'active' === $GLOBALS['subscriptions_db'][90]['status'], 'Unavailable GET_LOCK logs a warning and still completes the 3DS subscription' );
 
 	// 12. Failed order update in handle_succeeded_invoice() aborts with 500, releases lock, and does not activate subscription or grant role.
 	reset_3ds_fixtures();
@@ -666,16 +698,22 @@ namespace {
 	security_assert( false === $res_sub_fail->success && 500 === $res_sub_fail->status, 'Failed subscription write in handle_succeeded_invoice() aborts with 500 for retry' );
 	security_assert( array() === $GLOBALS['granted_roles'] && $GLOBALS['locks_acquired'] === $GLOBALS['locks_released'], 'Failed subscription write skips role grant and releases invoice lock' );
 
-	// 14. Backfill creating a missing order for a pending subscription activates it and grants pending role.
+	// 14. Backfill creating a missing order for a pending subscription activates it, syncs billing dates, and grants pending role.
 	reset_3ds_fixtures();
 	$GLOBALS['backfill_sub_lookup']['sub_bf_create'] = array( 'ID' => 88, 'user_id' => 57, 'item_id' => 12, 'status' => 'pending' );
 	$GLOBALS['subscriptions_db'][88]                 = $GLOBALS['backfill_sub_lookup']['sub_bf_create'];
 	$GLOBALS['stripe_invoices']                      = array(
-		array( 'id' => 'in_bf_create', 'subscription' => 'sub_bf_create', 'payment_intent' => 'pi_bf_create' ),
+		array(
+			'id'             => 'in_bf_create',
+			'subscription'   => 'sub_bf_create',
+			'payment_intent' => 'pi_bf_create',
+			'lines'          => array( 'data' => array( array( 'period' => array( 'start' => PERIOD_START, 'end' => PERIOD_END ) ) ) ),
+		),
 	);
 	$create_runner = new Stripe3dsPendingRunner();
 	$create_runner->run_missed_payment_backfill( PERIOD_START );
 	security_assert( 1 === count( $GLOBALS['orders_created'] ) && 'active' === $GLOBALS['subscriptions_db'][88]['status'], 'Backfill activates pending subscription after creating a missing order' );
+	security_assert( '2026-11-08 00:00:00' === ( $GLOBALS['subscriptions_db'][88]['expiry_date'] ?? '' ) && '2026-11-08 00:00:00' === ( $GLOBALS['subscriptions_db'][88]['next_billing_date'] ?? '' ), 'Backfill syncs expiry_date and next_billing_date from invoice period when activating pending subscription' );
 	security_assert( array( 57 ) === $GLOBALS['granted_roles'] && false === $create_runner->has_backfill_failure(), 'Backfill grants pending role after creating a missing order' );
 
 	// 15. Backfill flags failure if pending subscription activation fails, and recovers on the next run even though the order is already completed.
