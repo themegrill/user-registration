@@ -45,7 +45,7 @@ class PaymentService {
 		}
 		if ( isset( $data['upgrade'] ) && $data['upgrade'] && empty( $data['team_id'] ) ) {
 			// A missing or malformed amount falls back to the plan's own stored price, never to a lower or unchecked value.
-			$is_valid_amount                                 = isset( $data['chargeable_amount'] ) && is_numeric( $data['chargeable_amount'] ) && (float) $data['chargeable_amount'] >= 0;
+			$is_valid_amount                                 = isset( $data['chargeable_amount'] ) && is_numeric( $data['chargeable_amount'] ) && is_finite( (float) $data['chargeable_amount'] ) && (float) $data['chargeable_amount'] >= 0;
 			$membership_meta['amount']                       = $is_valid_amount ? $data['chargeable_amount'] : ( $membership_meta['amount'] ?? 0 );
 			$membership_meta['upgrade']                      = true;
 			$membership_meta['remaining_subscription_value'] = $data['remaining_subscription_value'] ?? 0;

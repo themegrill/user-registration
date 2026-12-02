@@ -80,7 +80,7 @@ $base = array(
 
 security_assert( '12.50' === $payment->get_payment_data( $base + array( 'chargeable_amount' => '12.50' ) )['amount'], 'A server computed upgrade amount is used as given' );
 security_assert( '0' === $payment->get_payment_data( $base + array( 'chargeable_amount' => '0' ) )['amount'], 'A fully credited upgrade keeps its zero amount' );
-foreach ( array( 'missing' => null, 'negative' => '-5', 'text' => 'abc', 'array' => array( '1' ), 'empty' => '' ) as $label => $bad ) {
+foreach ( array( 'missing' => null, 'negative' => '-5', 'text' => 'abc', 'array' => array( '1' ), 'empty' => '', 'infinite' => '1e309' ) as $label => $bad ) {
 	$data = $base;
 	if ( null !== $bad ) {
 		$data['chargeable_amount'] = $bad; }

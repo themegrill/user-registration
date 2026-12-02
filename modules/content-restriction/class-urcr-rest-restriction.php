@@ -436,6 +436,11 @@ class URCR_REST_Restriction {
 			);
 		}
 
+		// WooCommerce returns the product body as plain strings instead of rendered objects.
+		if ( isset( $data['description'] ) && is_string( $data['description'] ) ) {
+			$data['description'] = '';
+		}
+
 		$response->set_data( $data );
 
 		return $response;
@@ -463,7 +468,7 @@ class URCR_REST_Restriction {
 
 		$is_product = in_array( $post->post_type, array( 'product', 'product_variation' ), true );
 		if ( $is_product ? self::is_product_access_granted( $post ) : urcr_is_content_access_granted( $post ) ) {
-			return $is_product ? $response : self::redact_denied_elementor_sections( $response, $post, $request );
+			return self::redact_denied_elementor_sections( $response, $post, $request );
 		}
 
 		// Products have many sensitive fields; retain only the identifier in core collections.

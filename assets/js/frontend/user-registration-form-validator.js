@@ -94,11 +94,13 @@
 					position: "bottom",
 					contentAsHTML: true,
 					functionInit: function (instance, helper) {
-						var $origin = jQuery(helper.origin),
-							dataTip = $origin.attr("data-tip");
+						// Tooltipster falls back to the title attribute, so that markup is cleaned too.
+						var tip =
+							jQuery(helper.origin).attr("data-tip") ||
+							instance.content();
 
-						if (dataTip) {
-							instance.content(dataTip);
+						if ("string" === typeof tip && tip) {
+							instance.content(ur_sanitize_tooltip_html(tip));
 						}
 					}
 				};

@@ -6,7 +6,7 @@
  */
 
 // WordPress test doubles intentionally use minimal declarations.
-// phpcs:disable Squiz.Commenting.ClassComment, Squiz.Commenting.FunctionComment, Squiz.Commenting.VariableComment, Generic.Files.OneObjectStructurePerFile, Universal.Files.SeparateFunctionsFromOO, Generic.CodeAnalysis.UnusedFunctionParameter, WordPress.PHP.YodaConditions.NotYoda, WordPress.WP.GlobalVariablesOverride.Prohibited, Generic.Formatting.MultipleStatementAlignment, Generic.Classes.DuplicateClassName
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound, Squiz.Commenting.ClassComment, Squiz.Commenting.FunctionComment, Squiz.Commenting.VariableComment, Generic.Files.OneObjectStructurePerFile, Universal.Files.SeparateFunctionsFromOO, Generic.CodeAnalysis.UnusedFunctionParameter, WordPress.PHP.YodaConditions.NotYoda, WordPress.WP.GlobalVariablesOverride.Prohibited, Generic.Formatting.MultipleStatementAlignment, Generic.Classes.DuplicateClassName
 
 require __DIR__ . '/bootstrap.php';
 
@@ -14,6 +14,7 @@ class WP_Post {
 	public $ID;
 	public $post_type = 'page';
 	public $post_excerpt;
+	public $post_parent = 0;
 	public function __construct( $id, $excerpt = '' ) {
 		$this->ID           = $id;
 		$this->post_excerpt = $excerpt; }
@@ -90,3 +91,14 @@ security_assert( '<p>SECRET_SECTION</p>' === rest_page( new WP_Post( 1 ), 'edit'
 $GLOBALS['elementor_denied'] = array( 3 );
 $page                        = rest_page( new WP_Post( 3 ) );
 security_assert( '' === $page['content']['rendered'] && true === $page['content']['protected'] && '' === $page['excerpt']['rendered'], 'A fully restricted post is still redacted' );
+
+// 6. A readable WooCommerce product with a denied Elementor section loses its plain string description.
+$GLOBALS['elementor_denied'] = array( 9 );
+$product                     = new WP_Post( 9 );
+$product->post_type          = 'product';
+$product->post_parent        = 0;
+$response                    = URCR_REST_Restriction::restrict_response( new WP_REST_Response( array( 'id' => 9, 'description' => 'SECRET_SECTION', 'sku' => 'A1' ) ), $product, new WP_REST_Request() )->get_data();
+security_assert( '' === $response['description'] && 'A1' === $response['sku'], 'A readable product loses the restricted section text but keeps its other fields' );
+$GLOBALS['elementor_denied'] = array();
+$response                    = URCR_REST_Restriction::restrict_response( new WP_REST_Response( array( 'id' => 9, 'description' => 'PUBLIC' ) ), $product, new WP_REST_Request() )->get_data();
+security_assert( 'PUBLIC' === $response['description'], 'A product without a denied section keeps its description' );

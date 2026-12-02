@@ -100,12 +100,14 @@ security_assert( 'SECRET' === URCR_Syndication_Restriction::filter_elementor_exc
 
 // A full text feed prints post_content, so it follows the same decision as the excerpt.
 $GLOBALS['post'] = $GLOBALS['posts'][1];
-security_assert( 'SECRET' === URCR_Syndication_Restriction::filter_feed_content( 'SECRET' ), 'An allowed visitor keeps the feed content' );
+security_assert( 'SECRET' === URCR_Syndication_Restriction::filter_elementor_feed_content( 'SECRET' ), 'An allowed visitor keeps the feed content' );
 $GLOBALS['current_user']     = 0;
 $GLOBALS['shortcode_allows'] = false;
-security_assert( '' === URCR_Syndication_Restriction::filter_feed_content( 'SECRET' ), 'Restricted section text is blanked from the feed content' );
+security_assert( '' === URCR_Syndication_Restriction::filter_elementor_feed_content( 'SECRET' ), 'Restricted section text is blanked from the feed content' );
+$GLOBALS['post'] = $GLOBALS['posts'][3];
+security_assert( 'Hand written teaser' === URCR_Syndication_Restriction::filter_feed_content( 'Hand written teaser' ), 'The excerpt feed keeps a hand written excerpt' );
 $GLOBALS['post'] = $GLOBALS['posts'][2];
-security_assert( 'public' === URCR_Syndication_Restriction::filter_feed_content( 'public' ), 'A post without a restricted section keeps its feed content' );
+security_assert( 'public' === URCR_Syndication_Restriction::filter_elementor_feed_content( 'public' ), 'A post without a restricted section keeps its feed content' );
 $GLOBALS['current_user']     = 7;
 $GLOBALS['shortcode_allows'] = true;
 
