@@ -73,7 +73,7 @@ class URCR_Frontend {
 	 * @param \Elementor\Core\Base\Document $document Document that was just saved.
 	 */
 	public function strip_restricted_sections_from_saved_content( $document ) {
-		if ( ! class_exists( '\Elementor\Plugin' ) || ! is_object( $document ) ) {
+		if ( ! class_exists( '\Elementor\Plugin' ) || ! is_object( $document ) || ! $document->get_post() ) {
 			return;
 		}
 

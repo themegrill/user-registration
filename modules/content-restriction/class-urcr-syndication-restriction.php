@@ -67,8 +67,12 @@ class URCR_Syndication_Restriction {
 
 		// The scan runs its own WP_Query, which would otherwise come back here.
 		$scanning = true;
-		$args     = URCR_REST_Restriction::exclude_restricted_posts( $query->query_vars, null );
-		$scanning = false;
+
+		try {
+			$args = URCR_REST_Restriction::exclude_restricted_posts( $query->query_vars, null );
+		} finally {
+			$scanning = false;
+		}
 
 		foreach ( array( 'post__in', 'post__not_in' ) as $var ) {
 			if ( isset( $args[ $var ] ) && $args[ $var ] !== $query->get( $var ) ) {

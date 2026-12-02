@@ -15,6 +15,9 @@ class WP_Query {
 	public $query_vars = array();
 	public $flags      = array();
 	public function __construct( $args = array() ) {
+		if ( ! empty( $GLOBALS['scan_throws'] ) && isset( $args['fields'] ) ) {
+			throw new RuntimeException( 'scan failed' );
+		}
 		if ( isset( $args['fields'] ) ) {
 			$GLOBALS['scans'][] = $args;
 			$this->posts        = $GLOBALS['matching_posts'];
@@ -93,7 +96,16 @@ security_assert( array( 2, 4 ) === $query->get( 'post__not_in' ), 'A search run 
 $GLOBALS['doing_ajax'] = false;
 $GLOBALS['is_admin']   = false;
 
+// A scan that throws must not leave the re-entrancy guard on, or every later search would skip the exclusion.
+$GLOBALS['scan_throws'] = true;
+try {
+	listing( array( 'search' => true ) );
+} catch ( RuntimeException $e ) {
+	$GLOBALS['scan_throws'] = false;
+}
+$query = listing( array( 'search' => true ) );
+security_assert( array( 2, 4 ) === $query->get( 'post__not_in' ), 'A failed scan does not disable the exclusion for later queries' );
+
 define( 'REST_REQUEST', true );
 $query = listing( array( 'search' => true ) );
 security_assert( ! isset( $query->query_vars['post__not_in'] ) && ! $GLOBALS['scans'], 'REST queries are excluded by the REST controller, so they are not scanned twice' );
-
