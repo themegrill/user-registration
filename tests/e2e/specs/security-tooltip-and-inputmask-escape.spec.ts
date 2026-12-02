@@ -105,3 +105,31 @@ test("The colour mask never writes mask text into the page as HTML (isolated bro
   expect(result.evil.text).toContain("<img");
   expect(result.phone).toBe("(555) 123-4567");
 });
+
+/** The real ur_init_tooltips, cut from the shipped script. */
+function initTooltipsSource(): string {
+  const source = fs.readFileSync(path.join(root, "assets/js/frontend/my-account.js"), "utf8");
+  const start = source.indexOf("function ur_init_tooltips");
+  const end = source.indexOf("\n}\n", start);
+  expect(start, "ur_init_tooltips found in my-account.js").toBeGreaterThan(-1);
+  return source.slice(start, end + 3);
+}
+
+test("A data-tooltip-content attribute is never parsed as HTML by the tooltip library (isolated browser) @fresh @security", async ({ page }) => {
+  await blankPage(page);
+  await page.addScriptTag({ path: path.join(root, "node_modules/jquery/dist/jquery.min.js") });
+  await page.addScriptTag({ path: path.join(root, "assets/js/tooltipster/tooltipster.bundle.js") });
+  await page.addScriptTag({ content: sanitizerSource() });
+  await page.addScriptTag({ content: initTooltipsSource() });
+
+  const pwn = await page.evaluate(async () => {
+    const w = window as unknown as { jQuery: (s: string) => unknown; ur_init_tooltips: (e: unknown) => void; __pwn?: number };
+    document.body.innerHTML =
+      '<span class="user-registration-help-tip" data-tooltip-content="&lt;img src=x onerror=window.__pwn=1&gt;">a</span>';
+    w.ur_init_tooltips(w.jQuery(".user-registration-help-tip"));
+    await new Promise((r) => setTimeout(r, 500));
+    return w.__pwn ?? 0;
+  });
+
+  expect(pwn).toBe(0);
+});

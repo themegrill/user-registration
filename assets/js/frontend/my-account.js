@@ -522,10 +522,8 @@ function ur_init_tooltips($elements, options) {
 			});
 		}
 
-		if ("string" === typeof $elements) {
-			jQuery($elements).tooltipster(args);
-		} else {
-			$elements.tooltipster(args);
-		}
+		// Tooltipster passes this attribute to $(), which parses markup, so drop it first.
+		var $targets = "string" === typeof $elements ? jQuery($elements) : $elements;
+		$targets.removeAttr("data-tooltip-content").tooltipster(args);
 	}
 }
