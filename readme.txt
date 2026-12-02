@@ -739,3 +739,4 @@ information and activities.
 * Fix      - Admin unable to access content when restricting all content while using the whole site restrict.
 
 [See changelog for all versions](https://raw.githubusercontent.com/wpeverest/user-registration/master/CHANGELOG.txt).
+
