@@ -161,6 +161,9 @@ namespace {
 			return $GLOBALS['subscriptions_db'][ $id ] ?? array();
 		}
 		public function update( $id, $data ) {
+			if ( false === $GLOBALS['sub_update_ok'] ) {
+				return false;
+			}
 			$GLOBALS['sub_updates'][] = array( 'id' => $id, 'data' => $data );
 			if ( isset( $GLOBALS['subscriptions_db'][ $id ] ) ) {
 				$GLOBALS['subscriptions_db'][ $id ] = array_merge( $GLOBALS['subscriptions_db'][ $id ], $data );
@@ -179,6 +182,14 @@ namespace {
 					}
 				}
 			}
+			return 1;
+		}
+		public function acquire_lock( $name, $timeout = 5 ) {
+			$GLOBALS['locks_acquired'][] = $name;
+			return $GLOBALS['lock_acquire_ok'];
+		}
+		public function release_lock( $name ) {
+			$GLOBALS['locks_released'][] = $name;
 			return 1;
 		}
 	}
@@ -243,7 +254,7 @@ namespace {
 	$stripe_file = 'modules/membership/includes/Admin/Services/Stripe/StripeService.php';
 	$ajax_file   = 'modules/membership/includes/AJAX.php';
 
-	$methods = '';
+	$methods = 'public static ' . security_function( $stripe_file, 'get_handled_webhook_events' );
 	foreach ( array( 'handle_webhook', 'handle_succeeded_invoice', 'handle_failed_invoice', 'handle_failed_payment_intent', 'run_missed_payment_backfill', 'get_invoice_payment_intent_id', 'get_invoice_period', 'extract_stripe_id', 'is_renewing_membership', 'has_backfill_failure' ) as $method ) {
 		$methods .= security_function( $stripe_file, $method );
 	}
@@ -304,6 +315,10 @@ namespace {
 		$GLOBALS['orders_created']      = array();
 		$GLOBALS['order_updates']       = array();
 		$GLOBALS['order_update_ok']     = true;
+		$GLOBALS['sub_update_ok']       = true;
+		$GLOBALS['lock_acquire_ok']     = true;
+		$GLOBALS['locks_acquired']      = array();
+		$GLOBALS['locks_released']      = array();
 		$GLOBALS['subscriptions_db']    = array();
 		$GLOBALS['membership_lookup']   = array();
 		$GLOBALS['backfill_sub_lookup'] = array();
@@ -564,4 +579,120 @@ namespace {
 	$create_sub = security_function( $stripe_file, 'create_subscription' );
 	$incomplete = substr( $create_sub, (int) strpos( $create_sub, "elseif ( 'incomplete' === \$subscription_status )" ) );
 	security_assert( false !== strpos( $incomplete, "'transaction_id' => sanitize_text_field( \$pi_id )" ), 'Incomplete subscriptions without 3DS2 source still persist PaymentIntent transaction_id' );
+
+	// 10. get_handled_webhook_events() registers both invoice.payment_succeeded and invoice.paid.
+	$handled_events = Stripe3dsPendingRunner::get_handled_webhook_events();
+	security_assert( in_array( 'invoice.payment_succeeded', $handled_events, true ) && in_array( 'invoice.paid', $handled_events, true ), 'get_handled_webhook_events() includes both invoice.payment_succeeded and invoice.paid' );
+
+	// 11. Per-PaymentIntent lock in handle_succeeded_invoice() prevents concurrent duplicate writes and always releases the lock.
+	reset_3ds_fixtures();
+	$GLOBALS['lock_acquire_ok']              = false;
+	$GLOBALS['orders_by_tx']['pi_lock_busy'] = array( 'ID' => 114, 'user_id' => 54, 'subscription_id' => 85, 'status' => 'pending' );
+	$GLOBALS['subscriptions_db'][85]         = array( 'ID' => 85, 'user_id' => 54, 'item_id' => 12, 'status' => 'pending', 'expiry_date' => '2026-10-08 00:00:00' );
+	$GLOBALS['membership_lookup']['sub_lck'] = array( 'user_id' => 54, 'item_id' => 12, 'sub_id' => 85, 'status' => 'pending' );
+	$res_lock                                = security_response(
+		function () use ( $runner ) {
+			$runner->handle_succeeded_invoice(
+				array(
+					'id'   => 'evt_lck',
+					'type' => 'invoice.paid',
+					'data' => array(
+						'object' => array(
+							'id'             => 'in_lck',
+							'payment_intent' => 'pi_lock_busy',
+							'lines'          => array( 'data' => array( array( 'period' => array( 'start' => PERIOD_START, 'end' => PERIOD_END ) ) ) ),
+						),
+					),
+				),
+				'sub_lck'
+			);
+		}
+	);
+	security_assert( false === $res_lock->success && 500 === $res_lock->status, 'Lock contention in handle_succeeded_invoice() aborts with 500 so Stripe retries' );
+	security_assert( 'pending' === $GLOBALS['subscriptions_db'][85]['status'] && array() === $GLOBALS['orders_created'], 'Lock contention prevents concurrent order creation or subscription mutation' );
+
+	// 12. Failed order update in handle_succeeded_invoice() aborts with 500, releases lock, and does not activate subscription or grant role.
+	reset_3ds_fixtures();
+	$GLOBALS['order_update_ok']              = false;
+	$GLOBALS['orders_by_tx']['pi_upd_fail']  = array( 'ID' => 115, 'user_id' => 55, 'subscription_id' => 86, 'status' => 'pending' );
+	$GLOBALS['subscriptions_db'][86]         = array( 'ID' => 86, 'user_id' => 55, 'item_id' => 12, 'status' => 'pending', 'expiry_date' => '2026-10-08 00:00:00' );
+	$GLOBALS['membership_lookup']['sub_uf']  = array( 'user_id' => 55, 'item_id' => 12, 'sub_id' => 86, 'status' => 'pending' );
+	$res_ord_fail                            = security_response(
+		function () use ( $runner ) {
+			$runner->handle_succeeded_invoice(
+				array(
+					'id'   => 'evt_uf',
+					'type' => 'invoice.payment_succeeded',
+					'data' => array(
+						'object' => array(
+							'id'             => 'in_uf',
+							'payment_intent' => 'pi_upd_fail',
+							'lines'          => array( 'data' => array( array( 'period' => array( 'start' => PERIOD_START, 'end' => PERIOD_END ) ) ) ),
+						),
+					),
+				),
+				'sub_uf'
+			);
+		}
+	);
+	security_assert( false === $res_ord_fail->success && 500 === $res_ord_fail->status, 'Failed order write in handle_succeeded_invoice() aborts with 500 for retry' );
+	security_assert( 'pending' === $GLOBALS['subscriptions_db'][86]['status'] && array() === $GLOBALS['granted_roles'], 'Failed order write leaves subscription pending and skips role grant' );
+	security_assert( $GLOBALS['locks_acquired'] === $GLOBALS['locks_released'] && 1 === count( $GLOBALS['locks_released'] ), 'Invoice lock is released when order write fails' );
+
+	// 13. Failed subscription update in handle_succeeded_invoice() aborts with 500, releases lock, and skips role grant.
+	reset_3ds_fixtures();
+	$GLOBALS['sub_update_ok']                = false;
+	$GLOBALS['orders_by_tx']['pi_sub_fail']  = array( 'ID' => 116, 'user_id' => 56, 'subscription_id' => 87, 'status' => 'pending' );
+	$GLOBALS['subscriptions_db'][87]         = array( 'ID' => 87, 'user_id' => 56, 'item_id' => 12, 'status' => 'pending', 'expiry_date' => '2026-10-08 00:00:00' );
+	$GLOBALS['membership_lookup']['sub_sf']  = array( 'user_id' => 56, 'item_id' => 12, 'sub_id' => 87, 'status' => 'pending' );
+	$res_sub_fail                            = security_response(
+		function () use ( $runner ) {
+			$runner->handle_succeeded_invoice(
+				array(
+					'id'   => 'evt_sf',
+					'type' => 'invoice.payment_succeeded',
+					'data' => array(
+						'object' => array(
+							'id'             => 'in_sf',
+							'payment_intent' => 'pi_sub_fail',
+							'lines'          => array( 'data' => array( array( 'period' => array( 'start' => PERIOD_START, 'end' => PERIOD_END ) ) ) ),
+						),
+					),
+				),
+				'sub_sf'
+			);
+		}
+	);
+	security_assert( false === $res_sub_fail->success && 500 === $res_sub_fail->status, 'Failed subscription write in handle_succeeded_invoice() aborts with 500 for retry' );
+	security_assert( array() === $GLOBALS['granted_roles'] && $GLOBALS['locks_acquired'] === $GLOBALS['locks_released'], 'Failed subscription write skips role grant and releases invoice lock' );
+
+	// 14. Backfill creating a missing order for a pending subscription activates it and grants pending role.
+	reset_3ds_fixtures();
+	$GLOBALS['backfill_sub_lookup']['sub_bf_create'] = array( 'ID' => 88, 'user_id' => 57, 'item_id' => 12, 'status' => 'pending' );
+	$GLOBALS['subscriptions_db'][88]                 = $GLOBALS['backfill_sub_lookup']['sub_bf_create'];
+	$GLOBALS['stripe_invoices']                      = array(
+		array( 'id' => 'in_bf_create', 'subscription' => 'sub_bf_create', 'payment_intent' => 'pi_bf_create' ),
+	);
+	$create_runner = new Stripe3dsPendingRunner();
+	$create_runner->run_missed_payment_backfill( PERIOD_START );
+	security_assert( 1 === count( $GLOBALS['orders_created'] ) && 'active' === $GLOBALS['subscriptions_db'][88]['status'], 'Backfill activates pending subscription after creating a missing order' );
+	security_assert( array( 57 ) === $GLOBALS['granted_roles'] && false === $create_runner->has_backfill_failure(), 'Backfill grants pending role after creating a missing order' );
+
+	// 15. Backfill flags failure if pending subscription activation fails, and recovers on the next run even though the order is already completed.
+	reset_3ds_fixtures();
+	$GLOBALS['sub_update_ok']                       = false;
+	$GLOBALS['backfill_sub_lookup']['sub_bf_retry'] = array( 'ID' => 89, 'user_id' => 58, 'item_id' => 12, 'status' => 'pending' );
+	$GLOBALS['subscriptions_db'][89]                = $GLOBALS['backfill_sub_lookup']['sub_bf_retry'];
+	$GLOBALS['orders_by_tx']['pi_bf_retry']         = array( 'ID' => 117, 'user_id' => 58, 'subscription_id' => 89, 'status' => 'pending' );
+	$GLOBALS['stripe_invoices']                     = array(
+		array( 'id' => 'in_bf_retry', 'subscription' => 'sub_bf_retry', 'payment_intent' => 'pi_bf_retry' ),
+	);
+	$retry_fail_runner = new Stripe3dsPendingRunner();
+	$retry_fail_runner->run_missed_payment_backfill( PERIOD_START );
+	security_assert( true === $retry_fail_runner->has_backfill_failure() && array() === $GLOBALS['granted_roles'], 'Backfill flags failure and skips role grant when pending subscription activation fails' );
+
+	$GLOBALS['sub_update_ok'] = true;
+	$retry_ok_runner          = new Stripe3dsPendingRunner();
+	$retry_ok_runner->run_missed_payment_backfill( PERIOD_START );
+	security_assert( 'active' === $GLOBALS['subscriptions_db'][89]['status'] && array( 58 ) === $GLOBALS['granted_roles'] && false === $retry_ok_runner->has_backfill_failure(), 'Backfill retry activates still-pending subscription when order was already completed' );
 }
