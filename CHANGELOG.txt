@@ -1,3 +1,6 @@
+= 5.3.4    - Unreleased =
+* Fix      - A canceled subscription now reactivates only when the payment gateway confirms it. Old PayPal Standard subscriptions without REST credentials can no longer be reactivated.
+
 = 5.3.3    - 27/11/2026 =
 * Fix      - Images in admin notices now show correctly.
 
