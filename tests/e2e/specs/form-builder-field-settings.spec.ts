@@ -40,7 +40,12 @@ test.describe("form builder @fresh", () => {
    */
   test("form preview page is not forced into Quirks Mode @fresh @registration", async ({ page }) => {
     const formId = await firstFormId(page);
-    await page.goto(`/?ur_preview=true&form_id=${formId}`);
+    await page.goto("/wp-admin/admin.php?page=user-registration");
+    const preview = page.locator(`a[href*="ur_preview"][href*="form_id=${formId}"]`);
+    await expect(preview).toHaveAttribute("href", /_wpnonce=/);
+    const href = await preview.getAttribute("href");
+    expect(href).toBeTruthy();
+    await page.goto(href!);
 
     const compatMode = await page.evaluate(() => document.compatMode);
     expect(compatMode, "the form preview page rendered in Quirks Mode").toBe("CSS1Compat");

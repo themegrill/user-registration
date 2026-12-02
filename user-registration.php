@@ -350,6 +350,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 			include_once UR_ABSPATH . 'includes/class-ur-smart-tags.php'; // User Approval class.
 			include_once UR_ABSPATH . 'includes/class-ur-emailer.php';
 			include_once UR_ABSPATH . 'includes/class-ur-ajax.php';
+			include_once UR_ABSPATH . 'includes/class-ur-preview.php';
 			include_once UR_ABSPATH . 'includes/class-ur-query.php';
 			include_once UR_ABSPATH . 'includes/class-ur-email-confirmation.php';
 			include_once UR_ABSPATH . 'includes/class-ur-email-approval.php';
@@ -469,7 +470,6 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 			include_once UR_ABSPATH . 'includes/class-ur-form-handler.php';                   // Form Handlers.
 			include_once UR_ABSPATH . 'includes/class-ur-frontend-scripts.php';               // Frontend Scripts.
 			include_once UR_ABSPATH . 'includes/frontend/class-ur-frontend.php';
-			include_once UR_ABSPATH . 'includes/class-ur-preview.php';
 		}
 
 		/**
