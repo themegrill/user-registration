@@ -439,13 +439,7 @@ class UR_Admin_Assets {
 				),
 				'add_new'                                  => esc_html__( 'Add New', 'user-registration' ),
 				'max_upload_size_ini'                      => wp_max_upload_size() / 1024,
-				'ur_preview'                               => add_query_arg(
-					array(
-						'ur_preview' => 'true',
-						'form_id'    => $form_id,
-					),
-					home_url()
-				),
+				'ur_preview'                               => UR_Preview::get_form_preview_url( $form_id ),
 				'ur_placeholder'                           => UR()->plugin_url() . '/assets/images/UR-placeholder.png',
 				'ur_user_list_table'             => admin_url( 'users.php?ur_specific_form_user=' . $form_id . '&ur_user_filter_action=Filter' ), //phpcs:ignore;
 				'user_registration_very_weak_password_info' => esc_html__( 'Minimum one letter', 'user-registration' ),

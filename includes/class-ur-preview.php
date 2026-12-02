@@ -18,6 +18,16 @@ defined( 'ABSPATH' ) || exit;
 class UR_Preview {
 
 	/**
+	 * Nonce action for the registration form preview URL.
+	 */
+	const FORM_PREVIEW_NONCE = 'ur_form_preview';
+
+	/**
+	 * Nonce action for the email preview URL.
+	 */
+	const EMAIL_PREVIEW_NONCE = 'ur_email_preview';
+
+	/**
 	 * Constructor
 	 */
 	public function __construct() {
@@ -28,26 +38,43 @@ class UR_Preview {
 	 * Init hook function.
 	 */
 	public function init() {
-		if ( is_user_logged_in() && ! is_admin() ) {
-			if ( isset( $_GET['ur_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				add_filter( 'edit_post_link', array( $this, 'edit_form_link' ) );
-				add_action( 'pre_get_posts', array( $this, 'pre_get_posts' ) );
-				add_filter( 'home_template_hierarchy', array( $this, 'template_include' ) );
-				add_filter( 'frontpage_template_hierarchy', array( $this, 'template_include' ) );
-				add_action( 'template_redirect', array( $this, 'handle_preview' ) );
-				add_filter( 'astra_remove_entry_header_content', '__return_true' ); // Need to remove in next version, If astra release the patches.
+		if ( is_admin() ) {
+			return;
+		}
 
-			} elseif ( self::is_login_preview() ) {
-				add_action( 'pre_get_posts', array( $this, 'pre_get_posts' ) );
-				add_action( 'template_redirect', array( $this, 'handle_login_preview' ) );
-				add_filter( 'home_template_hierarchy', array( $this, 'template_include' ) );
-				add_filter( 'frontpage_template_hierarchy', array( $this, 'template_include' ) );
-				add_filter( 'astra_remove_entry_header_content', '__return_true' ); // Need to remove in next version, If astra release the patches.
-
-			} elseif ( isset( $_GET['ur_email_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				add_filter( 'template_include', array( $this, 'handle_email_preview' ), PHP_INT_MAX );
-				add_filter( 'astra_remove_entry_header_content', '__return_true' ); // Need to remove in next version, If astra release the patches.
+		if ( isset( $_GET['ur_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( ! self::current_user_can_preview( self::FORM_PREVIEW_NONCE ) ) {
+				add_action( 'template_redirect', array( $this, 'deny_preview_access' ) );
+				return;
 			}
+
+			add_action( 'template_redirect', array( $this, 'enforce_form_preview_post_type' ), 1 );
+			add_filter( 'edit_post_link', array( $this, 'edit_form_link' ) );
+			add_action( 'pre_get_posts', array( $this, 'pre_get_posts' ) );
+			add_filter( 'home_template_hierarchy', array( $this, 'template_include' ) );
+			add_filter( 'frontpage_template_hierarchy', array( $this, 'template_include' ) );
+			add_action( 'template_redirect', array( $this, 'handle_preview' ) );
+			add_filter( 'astra_remove_entry_header_content', '__return_true' ); // Need to remove in next version, If astra release the patches.
+			return;
+		}
+
+		if ( self::is_login_preview() ) {
+			add_action( 'pre_get_posts', array( $this, 'pre_get_posts' ) );
+			add_action( 'template_redirect', array( $this, 'handle_login_preview' ) );
+			add_filter( 'home_template_hierarchy', array( $this, 'template_include' ) );
+			add_filter( 'frontpage_template_hierarchy', array( $this, 'template_include' ) );
+			add_filter( 'astra_remove_entry_header_content', '__return_true' ); // Need to remove in next version, If astra release the patches.
+			return;
+		}
+
+		if ( isset( $_GET['ur_email_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( ! self::current_user_can_preview( self::EMAIL_PREVIEW_NONCE ) ) {
+				add_action( 'template_redirect', array( $this, 'deny_preview_access' ) );
+				return;
+			}
+
+			add_filter( 'template_include', array( $this, 'handle_email_preview' ), PHP_INT_MAX );
+			add_filter( 'astra_remove_entry_header_content', '__return_true' ); // Need to remove in next version, If astra release the patches.
 		}
 	}
 
@@ -61,6 +88,98 @@ class UR_Preview {
 			&& is_user_logged_in()
 			&& current_user_can( 'manage_user_registration' )
 			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'ur_login_preview' );
+	}
+
+	/**
+	 * Whether the current user may open a preview protected by this nonce action.
+	 *
+	 * @param string $nonce_action Nonce action.
+	 * @return bool
+	 */
+	private static function current_user_can_preview( $nonce_action ) {
+		if ( ! is_user_logged_in() || ! current_user_can( 'manage_user_registration' ) ) {
+			return false;
+		}
+
+		$nonce = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+		if ( '' === $nonce ) {
+			return false;
+		}
+
+		return (bool) wp_verify_nonce( $nonce, $nonce_action );
+	}
+
+	/**
+	 * Registration form id requested for preview, or 0 when it is missing or not a single id.
+	 *
+	 * @return int
+	 */
+	private static function get_requested_form_id() {
+		if ( ! isset( $_GET['form_id'] ) || ! is_scalar( $_GET['form_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return 0;
+		}
+
+		return absint( wp_unslash( $_GET['form_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	}
+
+	/**
+	 * Stop a preview request the current user is not allowed to open.
+	 *
+	 * @return void
+	 */
+	public function deny_preview_access() {
+		wp_die(
+			esc_html__( 'Sorry, you are not allowed to preview this.', 'user-registration' ),
+			esc_html__( 'Forbidden', 'user-registration' ),
+			array( 'response' => 403 )
+		);
+	}
+
+	/**
+	 * Stop the form preview unless the requested id is a registration form.
+	 *
+	 * @return void
+	 */
+	public function enforce_form_preview_post_type() {
+		$form_id = self::get_requested_form_id();
+
+		if ( ! $form_id || 'user_registration' !== get_post_type( $form_id ) ) {
+			$this->deny_preview_access();
+		}
+	}
+
+	/**
+	 * Front-end URL for a registration form preview.
+	 *
+	 * @param int $form_id Form id.
+	 * @return string
+	 */
+	public static function get_form_preview_url( $form_id ) {
+		return add_query_arg(
+			array(
+				'ur_preview' => 'true',
+				'form_id'    => absint( $form_id ),
+				'_wpnonce'   => wp_create_nonce( self::FORM_PREVIEW_NONCE ),
+			),
+			home_url( '/' )
+		);
+	}
+
+	/**
+	 * Front-end URL for an email preview.
+	 *
+	 * @param string $email_id Email setting id.
+	 * @return string
+	 */
+	public static function get_email_preview_url( $email_id ) {
+		return add_query_arg(
+			array(
+				'ur_email_preview' => $email_id,
+				'_wpnonce'         => wp_create_nonce( self::EMAIL_PREVIEW_NONCE ),
+			),
+			home_url( '/' )
+		);
 	}
 
 	/**
@@ -127,9 +246,9 @@ class UR_Preview {
 	 * @return string
 	 */
 	public static function form_preview_title( $title ) {
-		$form_id   = isset( $_GET['form_id'] ) ? absint( $_GET['form_id'] ) : 0 ; // @codingStandardsIgnoreLine
+		$form_id = self::get_requested_form_id();
 
-		if ( $form_id && in_the_loop() ) {
+		if ( $form_id && 'user_registration' === get_post_type( $form_id ) && in_the_loop() ) {
 			$form_data = UR()->form->get_form( $form_id );
 
 			if ( ! empty( $form_data ) ) {
@@ -148,9 +267,14 @@ class UR_Preview {
 	 * @return string
 	 */
 	public function form_preview_content( $content ) {
-		$form_id = isset( $_GET['form_id'] ) ? absint( $_GET['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$form_id = self::get_requested_form_id();
 
 		remove_filter( 'the_content', array( $this, 'form_preview_content' ) );
+
+		if ( ! $form_id || 'user_registration' !== get_post_type( $form_id ) || ! self::current_user_can_preview( self::FORM_PREVIEW_NONCE ) ) {
+			return $content;
+		}
+
 		if ( function_exists( 'apply_shortcodes' ) ) {
 			$content = apply_shortcodes( '[user_registration_form id="' . $form_id . '"]' );
 		} else {
@@ -190,7 +314,7 @@ class UR_Preview {
 			'user_registration_form_preview',
 			array(
 				'ajax_url'           => admin_url( 'admin-ajax.php' ),
-				'form_preview_nonce' => wp_create_nonce( 'ur_form_preview_nonce' ),
+				'form_preview_nonce' => current_user_can( 'manage_user_registration' ) ? wp_create_nonce( 'ur_form_preview_nonce' ) : '',
 				'pro_upgrade_link'   => esc_url(
 					ur_utm_url(
 						'https://wpuserregistration.com/upgrade/',
@@ -205,7 +329,7 @@ class UR_Preview {
 		);
 
 		ob_start();
-		if ( is_user_logged_in() && isset( $_GET['form_id'] ) ) {
+		if ( self::current_user_can_preview( self::FORM_PREVIEW_NONCE ) ) {
 			self::generate_form_preview();
 		}
 
@@ -230,29 +354,27 @@ class UR_Preview {
 	 * @since 4.0
 	 */
 	public static function generate_form_preview() {
-		if ( ! is_user_logged_in() ) {
+		$form_id = self::get_requested_form_id();
+
+		if ( ! self::current_user_can_preview( self::FORM_PREVIEW_NONCE ) || ! $form_id || 'user_registration' !== get_post_type( $form_id ) ) {
 			return;
 		}
-		if ( isset( $_GET['form_id'] ) ) {
-			$form_id = absint( $_GET['form_id'] );// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-			$html  = '';
-			$html .= '<div class="ur-preview-content">';
-			$html .= '<span class="ur-form-preview-title">';
-			$html .= esc_html( get_the_title( $form_id ) );
-			$html .= '</span>';
+		$html  = '';
+		$html .= '<div class="ur-preview-content">';
+		$html .= '<span class="ur-form-preview-title">';
+		$html .= esc_html( get_the_title( $form_id ) );
+		$html .= '</span>';
 
-			if ( function_exists( 'apply_shortcodes' ) ) {
-				$content = apply_shortcodes( '[user_registration_form id="' . $form_id . '"]' );
-			} else {
-				$content = do_shortcode( '[user_registration_form id="' . $form_id . '"]' );
-			}
-			$html .= $content;
-			$html .= '</div>';
-
-			echo $html;
-
+		if ( function_exists( 'apply_shortcodes' ) ) {
+			$content = apply_shortcodes( '[user_registration_form id="' . $form_id . '"]' );
+		} else {
+			$content = do_shortcode( '[user_registration_form id="' . $form_id . '"]' );
 		}
+		$html .= $content;
+		$html .= '</div>';
+
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	/**
@@ -326,12 +448,13 @@ class UR_Preview {
 	 * @return string
 	 */
 	public function handle_email_preview() {
-		if ( ! is_user_logged_in() ) {
-			return;
+		if ( ! self::current_user_can_preview( self::EMAIL_PREVIEW_NONCE ) ) {
+			$this->deny_preview_access();
 		}
 
 		// Use strict character allowlist to break taint chain (only a-z0-9 and underscore allowed).
-		$option_name    = isset( $_GET['ur_email_preview'] ) ? preg_replace( '/[^a-z0-9_]/', '', strtolower( wp_unslash( $_GET['ur_email_preview'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$raw_option     = isset( $_GET['ur_email_preview'] ) ? sanitize_text_field( wp_unslash( $_GET['ur_email_preview'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$option_name    = preg_replace( '/[^a-z0-9_]/', '', strtolower( $raw_option ) );
 		$email_template = isset( $_GET['ur_email_template'] ) ? sanitize_text_field( wp_unslash( $_GET['ur_email_template'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 		/**
@@ -439,7 +562,8 @@ class UR_Preview {
 				esc_html__( 'Field Visibility', 'user-registration' ),
 			);
 		}
-		$is_theme_style = get_post_meta( absint( $_GET['form_id'] ), 'user_registration_enable_theme_style', true );
+		$form_id        = self::get_requested_form_id();
+		$is_theme_style = get_post_meta( $form_id, 'user_registration_enable_theme_style', true );
 		if ( 'default' === $is_theme_style ) {
 			$checked    = '';
 			$data_theme = 'default';
@@ -455,7 +579,7 @@ class UR_Preview {
 		$html .= '<span class="slider round"></span>';
 		$html .= '</span>';
 		$html .= '</div>';
-		$html .= '<div class="ur-form-preview-save hidden" id="ur-form-save" data-theme="' . $data_theme . '" data-id="' . absint( $_GET['form_id'] ) . '">';
+		$html .= '<div class="ur-form-preview-save hidden" id="ur-form-save" data-theme="' . $data_theme . '" data-id="' . absint( $form_id ) . '">';
 		$html .= '<img src="' . esc_url( UR()->plugin_url() . '/assets/images/save-frame.svg' ) . '" alt="Save">';
 		$html .= '<div class="ur-form-preview-save-title">' . esc_html__( 'Save', 'user-registration' ) . '</div>';
 		$html .= '</div>';

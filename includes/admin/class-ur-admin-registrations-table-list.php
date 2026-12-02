@@ -117,14 +117,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 		}
 		$duplicate_nonce = wp_create_nonce( 'ur_duplicate_post_' . $row->ID );
 		if ( current_user_can( $post_type_object->cap->edit_post, $row->ID ) ) {
-			$preview_link = add_query_arg(
-				array(
-					'ur_preview' => 'true',
-					'form_id'    => absint( $row->ID ),
-
-				),
-				home_url()
-			);
+			$preview_link = UR_Preview::get_form_preview_url( $row->ID );
 
 			$duplicate_link = admin_url( 'admin.php?page=user-registration&action=duplicate&nonce=' . $duplicate_nonce . '&post-id=' . $row->ID );
 

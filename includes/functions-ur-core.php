@@ -7050,12 +7050,7 @@ if ( ! function_exists( 'ur_email_preview_link' ) ) {
 	 * @param string $email_id Email id.
 	 */
 	function ur_email_preview_link( $label, $email_id ) {
-		$url = add_query_arg(
-			array(
-				'ur_email_preview' => $email_id,
-			),
-			home_url()
-		);
+		$url = UR_Preview::get_email_preview_url( $email_id );
 
 		return '<a href="' . esc_url( $url ) . '" aria-label="' . esc_attr( $label ) . '" class="button user-registration-email-preview urm-btn-comp-v7 " style="min-width:70px; ">' . esc_html( $label ) . '</a>';
 	}

@@ -649,14 +649,17 @@ class UR_AJAX {
 	public static function form_preview_save() {
 		check_ajax_referer( 'ur_form_preview_nonce', 'security' );
 
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'manage_user_registration' ) ) {
 			wp_send_json_error( array( 'message' => __( 'You do not have permission.', 'user-registration' ) ) );
-			wp_die( - 1 );
 		}
-		$form_id = isset( $_POST['id'] ) ? sanitize_text_field( $_POST['id'] ) : '';
-		$theme   = isset( $_POST['theme'] ) ? sanitize_text_field( $_POST['theme'] ) : '';
 
-		if ( empty( $form_id ) || empty( $theme ) ) {
+		$form_id = 0;
+		if ( isset( $_POST['id'] ) && is_scalar( $_POST['id'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$form_id = absint( wp_unslash( $_POST['id'] ) );
+		}
+		$theme = isset( $_POST['theme'] ) ? sanitize_text_field( wp_unslash( $_POST['theme'] ) ) : '';
+
+		if ( empty( $form_id ) || empty( $theme ) || 'user_registration' !== get_post_type( $form_id ) ) {
 			wp_send_json_error( array( 'message' => __( 'Insufficient information', 'user-registration' ) ) );
 		}
 
