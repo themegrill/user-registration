@@ -5599,8 +5599,10 @@ if ( ! function_exists( 'ur_get_premium_settings_tab' ) ) {
 						/* translators: %s: License Plan Name. */
 						$description = sprintf( __( 'You have been subscribed to %s plan. Please upgrade to higher plans to use this feature.', 'user-registration' ), ucfirst( $license_plan ) );
 						$settings['sections']['premium_setting_section']['before_desc'] = $description;
-						$upgradable_plans                                        = implode( 'plan, ', $detail['plan'] );
-						$settings['sections']['premium_setting_section']['desc'] = sprintf( __( 'To unlock this setting, consider upgrading to %s', 'user-registration' ), $upgradable_plans );
+						// Plan arrays are ordered lowest first and keep legacy tiers for license matching only.
+						$lowest_plan = ucfirst( (string) reset( $detail['plan'] ) ) . ' Plan';
+						/* translators: 1: Setting name, 2: Lowest plan name. */
+						$settings['sections']['premium_setting_section']['desc'] = sprintf( __( '%1$s is available on the %2$s and above. Upgrade now to unlock this setting.', 'user-registration' ), $detail['label'], $lowest_plan );
 					} else {
 						$plugin_name = $detail['name'];
 						$action      = '';
@@ -9477,7 +9479,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'ActiveCampaign', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => 'AfapJxM9klk',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-activecampaign/user-registration-activecampaign.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => ! empty( get_option( 'ur_activecampaign_accounts', array() ) ) ? true : false,
@@ -9489,7 +9491,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'MailerLite', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '4f1lGgFuJx4',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-mailerlite/user-registration-mailerlite.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => ! empty( get_option( 'ur_mailerlite_accounts', array() ) ) ? true : false,
@@ -9501,7 +9503,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'Klaviyo', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => 'nKOMqrkNK3Y',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-klaviyo/user-registration-klaviyo.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => ! empty( get_option( 'ur_klaviyo_accounts', array() ) ) ? true : false,
@@ -9525,7 +9527,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'Zapier', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => 'zxl2nsXyOmw',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-zapier/user-registration-zapier.php' ),
 				'display'      => array( 'form_settings' ),
 				'connected'    => ! empty( get_option( 'ur_zapier_accounts', array() ) ) ? true : false,
@@ -9537,7 +9539,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'MailPoet', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '4uFlZoXlye4',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-mailpoet/user-registration-mailpoet.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => ur_string_to_bool( get_option( 'user_registration_integrations_mailpoet_connection', false ) ),
@@ -9549,7 +9551,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'ConvertKit', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-convertkit/user-registration-convertkit.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => is_plugin_active( 'user-registration-convertkit/user-registration-convertkit.php' ) && ! empty( get_option( 'ur_convertkit_accounts', array() ) ) ? true : false,
@@ -9561,7 +9563,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'Brevo', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-brevo/user-registration-brevo.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => is_plugin_active( 'user-registration-brevo/user-registration-brevo.php' ) && ur_string_to_bool( get_option( 'user_registration_integrations_brevo_connection', false ) ),
@@ -9573,7 +9575,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'Salesforce', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-salesforce/user-registration-salesforce.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => is_plugin_active( 'user-registration-salesforce/user-registration-salesforce.php' ) && ! empty( get_option( 'ur_salesforce_accounts', array() ) ) ? true : false,

@@ -286,7 +286,7 @@ class UR_Admin_Settings {
 					'unsaved_changes'                    => esc_html__( 'You have some unsaved changes. Please save and try again.', 'user-registration' ),
 					'pro_feature_title'                  => esc_html__( 'is a Pro Feature', 'user-registration' ),
 					'upgrade_message'                    => esc_html__(
-						'We apologize, but %title% is not available with the free version. To access this fantastic features, please consider upgrading to the %plan%.',
+						'%title% is available on the %plan% and above. Upgrade now to unlock this feature.',
 						'user-registration'
 					),
 
