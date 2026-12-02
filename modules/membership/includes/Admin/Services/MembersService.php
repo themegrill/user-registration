@@ -339,16 +339,6 @@ class MembersService {
 			if ( empty( $saved_hash ) ) {
 				return false;
 			}
-
-			$expected_hash = hash_hmac(
-				'sha256',
-				(string) $user_id,
-				wp_salt( 'auth' )
-			);
-
-			if ( ! hash_equals( $expected_hash, $saved_hash ) ) {
-				return false;
-			}
 		} else {
 
 			// Registration stores the slashed password hash, while callers pass the JSON-decoded plain password.
@@ -358,6 +348,7 @@ class MembersService {
 		}
 
 		delete_transient( 'urm_pending_login_' . $user_id );
+		ur_clear_pending_member_session( $user_id );
 		wp_clear_auth_cookie();
 		$remember = apply_filters( 'user_registration_autologin_remember_user', false );
 		wp_set_auth_cookie( $user_id, $remember );
