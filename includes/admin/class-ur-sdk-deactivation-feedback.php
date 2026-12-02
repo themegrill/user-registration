@@ -155,7 +155,6 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 					'pluginUrl'     => ur()->plugin_url() . '/',
 					'logoUrl'       => ur()->plugin_url() . '/assets/images/logo.png',
 					'quickFeedback' => __( 'Quick Feedback', 'user-registration' ),
-					'disclaimer'    => __( '* By submitting this form, you will send us non-sensitive diagnostic data, site URL and email.', 'user-registration' ),
 					'popupId'       => $this->plugin_slug . '_uninstall_feedback_popup',
 				)
 			);

@@ -859,8 +859,8 @@ class AJAX {
 
 	/**
 	 * Verify a logged-out payment confirmation belongs to the browser that created
-	 * this pending registration: the cookie must match the signup transient, or
-	 * (UR-4727) the server-recomputed HMAC when the transient was cleared mid-flow.
+	 * this pending registration: the cookie must match the random token kept in user meta
+	 * at signup; fails closed once that token has expired or been cleared.
 	 *
 	 * @param int $member_id Pending member/user ID.
 	 * @return bool
@@ -869,19 +869,13 @@ class AJAX {
 		$cookie_key   = 'urm_pending_login_' . $member_id;
 		$cookie_token = isset( $_COOKIE[ $cookie_key ] ) ? wp_unslash( $_COOKIE[ $cookie_key ] ) : '';
 
-		if ( empty( $cookie_token ) ) {
+		if ( ! is_string( $cookie_token ) || '' === $cookie_token ) {
 			return false;
 		}
 
-		$saved_hash = get_transient( $cookie_key );
-		if ( ! empty( $saved_hash ) && hash_equals( (string) $saved_hash, (string) $cookie_token ) ) {
-			return true;
-		}
+		$saved_token = ur_get_pending_member_token( $member_id );
 
-		// Fallback: transient gone but the cookie still proves this browser registered.
-		$expected_hash = hash_hmac( 'sha256', (string) $member_id, wp_salt( 'auth' ) );
-
-		return hash_equals( $expected_hash, (string) $cookie_token );
+		return '' !== $saved_token && hash_equals( $saved_token, $cookie_token );
 	}
 
 	public static function confirm_payment() {
@@ -959,10 +953,13 @@ class AJAX {
 					$previous_subscription = json_decode( $previous_subscription, true );
 					$previous_order        = json_decode( get_user_meta( $member_id, 'urm_previous_order_data', true ), true );
 					$subscription_service  = new SubscriptionService();
-					$subscription_service->cancel_subscription( is_array( $previous_order ) ? $previous_order : array(), $previous_subscription, true );
-					delete_user_meta( $member_id, 'urm_next_subscription_data' );
-					delete_user_meta( $member_id, 'urm_previous_subscription_data' );
-					delete_user_meta( $member_id, 'urm_previous_order_data' );
+					$cancel_result = $subscription_service->cancel_subscription( is_array( $previous_order ) ? $previous_order : array(), $previous_subscription, true );
+					if ( ! empty( $cancel_result['status'] ) || empty( $previous_subscription['subscription_id'] ) ) {
+						delete_user_meta( $member_id, 'urm_next_subscription_data' );
+						delete_user_meta( $member_id, 'urm_previous_subscription_data' );
+						delete_user_meta( $member_id, 'urm_previous_order_data' );
+						delete_user_meta( $member_id, 'urm_stripe_replaced_subscription' );
+					}
 				}
 			}
 
@@ -983,6 +980,7 @@ class AJAX {
 			}
 
 			delete_transient( 'urm_pending_login_' . $member_id );
+			ur_clear_pending_member_session( $member_id );
 			$response = array(
 				'message'                => $update_stripe_order['message'] ?? '',
 				'is_upgrading'           => ur_string_to_bool( $is_upgrading ),
@@ -1902,7 +1900,6 @@ class AJAX {
 		$data              = array(
 			'current_subscription_id' => absint( $_POST['current_subscription_id'] ),
 			'selected_membership_id'  => absint( $_POST['selected_membership_id'] ),
-			'current_membership_id'   => absint( $_POST['current_membership_id'] ),
 			'selected_pg'             => sanitize_text_field( $_POST['selected_pg'] ),
 			'ur_authorize_net'        => $ur_authorize_data,
 		);
@@ -1935,9 +1932,11 @@ class AJAX {
 		$response                    = $upgrade_membership_response['response'];
 
 		if ( $response['status'] ) {
-			$selected_pg = $data['selected_pg'];
-			$member_id   = $upgrade_membership_response['extra']['member_id'];
-			$member      = get_userdata( $member_id );
+			// The locked upgrade reports the plan it really upgraded from; the submitted ID is never used.
+			$data['current_membership_id'] = $upgrade_membership_response['extra']['current_membership_id'];
+			$selected_pg                   = $data['selected_pg'];
+			$member_id                     = $upgrade_membership_response['extra']['member_id'];
+			$member                        = get_userdata( $member_id );
 
 			// Get membership type for logging
 			$membership_repository = new MembershipRepository();
@@ -2276,7 +2275,30 @@ class AJAX {
 		$data['start_date'] = date( 'Y-m-d' );
 		$data['username']   = $member->user_login;
 
+		// Refuse a repeat purchase before any coupon use is claimed or order is created, so no live discounted order is left behind.
+		if ( 'free' !== $data['payment_method'] && in_array( $data['selected_membership_id'], urm_get_membership_process( $member_id )['multiple'] ) ) {
+			wp_send_json_error( array( 'message' => __( 'Membership purchase process already initiated.', 'user-registration' ) ) );
+		}
+
+		// Claim the coupon use before the order exists, so concurrent purchases cannot pass its cap.
+		$claimed_coupon = ( new CouponService() )->claim_for_checkout(
+			array(
+				'coupon'        => $data['coupon'] ?? '',
+				'membership_id' => $data['selected_membership_id'],
+			)
+		);
+
+		if ( false === $claimed_coupon ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'This coupon has reached its usage limit.', 'user-registration' ) ) );
+		}
+
 		$response = $membership_service->create_membership_order_and_subscription( $data );
+
+		if ( '' !== $claimed_coupon ) {
+			$orders_repository = new OrdersRepository();
+			$new_order         = empty( $response['status'] ) ? false : $orders_repository->retrieve( $response['order_id'] );
+			$orders_repository->keep_coupon_claim( $claimed_coupon, $new_order );
+		}
 
 		if ( $response['status'] && class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
 			// For free and bank, status is 'active' immediately. For others, it's 'pending'
@@ -2352,6 +2374,8 @@ class AJAX {
 					$membership_process['multiple'][] = $data['selected_membership_id'];
 					update_user_meta( $member_id, 'urm_membership_process', $membership_process );
 				} else {
+					// A concurrent request won the slot after the early check, so end this order instead of leaving a live discounted one.
+					( new OrdersRepository() )->delete( $data['order_id'] );
 					wp_send_json_error(
 						array(
 							'message' => __( 'Membership purchase process already initiated.', 'user-registration' ),
