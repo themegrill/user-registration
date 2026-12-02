@@ -1,0 +1,49 @@
+{
+	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
+	"meta": {
+		"title": "User Registration & Membership demo",
+		"description": "Registration, login and account pages with two free membership plans and a members-only page.",
+		"author": "themegrill",
+		"categories": [
+			"Membership",
+			"Forms"
+		]
+	},
+	"landingPage": "/wp-admin/admin.php?page=urm-demo-start",
+	"preferredVersions": {
+		"php": "8.2",
+		"wp": "latest"
+	},
+	"features": {
+		"networking": true
+	},
+	"login": true,
+	"steps": [
+		{
+			"step": "installPlugin",
+			"pluginData": {
+				"resource": "wordpress.org/plugins",
+				"slug": "user-registration"
+			},
+			"options": {
+				"activate": true
+			}
+		},
+		{
+			"step": "setSiteOptions",
+			"options": {
+				"blogname": "URM Demo",
+				"permalink_structure": "/%postname%/"
+			}
+		},
+		{
+			"step": "writeFile",
+			"path": "/wordpress/wp-content/mu-plugins/urm-demo.php",
+			"data": "<?php\n/**\n * Plugin Name: URM Live Preview helpers\n */\n\nadd_action(\n\t'admin_menu',\n\tfunction () {\n\t\tadd_submenu_page( 'options.php', 'URM Demo', 'URM Demo', 'manage_options', 'urm-demo-start', '__return_null' );\n\t}\n);\n\nadd_action(\n\t'admin_init',\n\tfunction () {\n\t\tif ( isset( $_GET['page'] ) && 'urm-demo-start' === $_GET['page'] ) {\n\t\t\t$form_id = (int) get_option( 'user_registration_default_form_page_id' );\n\t\t\t$target  = $form_id ? 'admin.php?page=add-new-registration&edit-registration=' . $form_id : 'admin.php?page=user-registration';\n\t\t\twp_safe_redirect( admin_url( $target ) );\n\t\t\texit;\n\t\t}\n\t}\n);\n\nadd_action(\n\t'admin_notices',\n\tfunction () {\n\t\tif ( ! current_user_can( 'manage_options' ) ) {\n\t\t\treturn;\n\t\t}\n\t\tprintf(\n\t\t\t'<div class=\"notice notice-info is-dismissible\"><p>%s <a href=\"%s\">%s</a></p></div>',\n\t\t\t'You are logged in as admin on this User Registration &amp; Membership demo. To try sign-up and login as a visitor,',\n\t\t\tesc_url( wp_logout_url( home_url( '/registration/' ) ) ),\n\t\t\t'log out and open the Registration page.'\n\t\t);\n\t}\n);\n"
+		},
+		{
+			"step": "runPHP",
+			"code": "<?php\nrequire '/wordpress/wp-load.php';\n\nwp_set_current_user( 1 );\ndelete_transient( '_ur_activation_redirect' );\n\nfunction urm_demo_request( $method, $route, $params = array() ) {\n\t$request = new WP_REST_Request( $method, '/user-registration/v1/getting-started' . $route );\n\tforeach ( $params as $key => $value ) {\n\t\t$request->set_param( $key, $value );\n\t}\n\t$response = rest_do_request( $request );\n\tif ( $response->is_error() ) {\n\t\terror_log( 'URM demo setup failed at ' . $route . ': ' . wp_json_encode( $response->get_data() ) );\n\t}\n\treturn $response->get_data();\n}\n\nurm_demo_request( 'GET', '' );\nurm_demo_request(\n\t'POST',\n\t'/welcome',\n\tarray(\n\t\t'membership_type'      => 'free_membership',\n\t\t'allow_usage_tracking' => false,\n\t)\n);\n\n$members_page_id = wp_insert_post(\n\tarray(\n\t\t'post_type'    => 'page',\n\t\t'post_status'  => 'publish',\n\t\t'post_title'   => 'Members Only',\n\t\t'post_name'    => 'members-only',\n\t\t'post_content' => \"<!-- wp:paragraph -->\\n<p>You're in. This page is only visible to members on the Community plan.</p>\\n<!-- /wp:paragraph -->\",\n\t)\n);\n\nurm_demo_request(\n\t'POST',\n\t'/memberships',\n\tarray(\n\t\t'memberships' => array(\n\t\t\tarray(\n\t\t\t\t'name'        => 'Basic',\n\t\t\t\t'description' => 'A free account with a profile and the My Account area.',\n\t\t\t\t'type'        => 'free',\n\t\t\t),\n\t\t\tarray(\n\t\t\t\t'name'        => 'Community',\n\t\t\t\t'description' => 'A free plan that also unlocks the Members Only page.',\n\t\t\t\t'type'        => 'free',\n\t\t\t\t'access'      => array(\n\t\t\t\t\tarray(\n\t\t\t\t\t\t'type'  => 'pages',\n\t\t\t\t\t\t'value' => array( $members_page_id ),\n\t\t\t\t\t),\n\t\t\t\t),\n\t\t\t),\n\t\t),\n\t)\n);\n\nurm_demo_request( 'POST', '/finish', array( 'default_user_role' => 'subscriber' ) );\n"
+		}
+	]
+}
