@@ -325,13 +325,11 @@ class URCR_Frontend {
 	 * urcr_apply_content_restriction() flow to mutate.
 	 *
 	 * @param array $restriction_rule The matched restriction rule.
+	 * @param int   $post_id          ID of the page the rule targets, so the same-page redirect guard works. -1 when there is none.
 	 */
-	/**
-	 * Replace post content/excerpt with the restriction message on non-singular loops.
-	 */
-	private function apply_loop_content_restriction( $restriction_rule ) {
+	private function apply_loop_content_restriction( $restriction_rule, $post_id = -1 ) {
 		$placeholder = (object) array(
-			'ID'             => -1,
+			'ID'             => $post_id,
 			'post_title'     => '',
 			'post_content'   => '',
 			'post_excerpt'   => '',
@@ -344,7 +342,33 @@ class URCR_Frontend {
 
 		urcr_apply_content_restriction( $restriction_rule['actions'], $placeholder );
 
-		$styled_content = $placeholder->post_content;
+		$this->replace_loop_content( $placeholder->post_content );
+	}
+
+	/**
+	 * Apply the Posts page's own restriction settings to the blog index loop.
+	 *
+	 * @param mixed   $template  Template.
+	 * @param WP_Post $blog_page The page set as the Posts page.
+	 * @return mixed
+	 */
+	private function apply_loop_basic_restriction( $template, $blog_page ) {
+		$page               = clone $blog_page;
+		$page->post_content = '';
+
+		$template = $this->basic_restrictions_templates( $template, $page );
+
+		$this->replace_loop_content( $page->post_content );
+
+		return $template;
+	}
+
+	/**
+	 * Replace every loop post's content and excerpt with the restriction message.
+	 *
+	 * @param string $styled_content Restriction message. Nothing happens when empty.
+	 */
+	private function replace_loop_content( $styled_content ) {
 		if ( '' === $styled_content ) {
 			return;
 		}
@@ -440,9 +464,8 @@ class URCR_Frontend {
 				return $template;
 			}
 
-			$template = $this->basic_restrictions_templates( $template, $blog_page );
-
-			return $template;
+			// The blog index renders the loop posts, never the Posts page's own content.
+			return $this->apply_loop_basic_restriction( $template, $blog_page );
 		} else {
 			$template_class   = array( 'page-id-' . $blog_page->ID );
 			$custom_templates = apply_filters( 'user_registration_restrict_custom_templates', $template_class );
@@ -614,7 +637,7 @@ class URCR_Frontend {
 							if ( ! $restriction_handled ) {
 								// The blog index renders the loop posts, never the Posts page's own content.
 								if ( is_home() && absint( get_option( 'page_for_posts' ) ) === $post_id ) {
-									$this->apply_loop_content_restriction( $access_rule );
+									$this->apply_loop_content_restriction( $access_rule, $post_id );
 								} else {
 									urcr_apply_content_restriction( $access_rule['actions'], $post );
 								}

@@ -65,6 +65,8 @@ eval(
 	. security_function( $frontend, 'get_all_access_rules' )
 	. ' private '
 	. security_function( $frontend, 'apply_loop_content_restriction' )
+	. ' private '
+	. security_function( $frontend, 'replace_loop_content' )
 	. ' public '
 	. security_function( $frontend, 'advanced_restriction_wc_with_access_rule' )
 	. ' }'
@@ -121,6 +123,7 @@ $result = posts_page_run( true, false );
 security_assert( 'index.php' === $result['template'], 'The theme template is kept on the Posts page' );
 security_assert( 'Members only.' === $result['loop'], 'Loop post content is replaced with the restriction message on the Posts page' );
 security_assert( $result['excerpt'], 'Loop post excerpts are replaced on the Posts page' );
+security_assert( array( 119 ) === $GLOBALS['restricted_ids'], 'The Posts page ID reaches the restriction, so the same-page redirect guard works' );
 
 // Blog index, visitor is a member: posts stay visible.
 $result = posts_page_run( true, true );
