@@ -83,13 +83,13 @@ class UR_Admin_Settings {
 		if ( count( self::$errors ) > 0 ) {
 			foreach ( self::$errors as $key => $error ) {
 				echo '<div id="' . esc_attr( 'message-' . $key ) . '" class="inline error"><p><strong>'
-				. wp_kses_post( $error )  // second layer — defence in depth
+				. wp_kses( $error, self::notice_allowed_html() )
 				. '</strong></p></div>';
 			}
 		} elseif ( count( self::$messages ) > 0 ) {
 			foreach ( self::$messages as $key => $message ) {
 				echo '<div id="' . esc_attr( 'message-' . $key ) . '" class="inline updated"><p><strong>'
-				. wp_kses_post( $message ) // second layer — defence in depth
+				. wp_kses( $message, self::notice_allowed_html() )
 				. '</strong></p></div>';
 			}
 		}
@@ -494,14 +494,36 @@ class UR_Admin_Settings {
 	 * @param string $type Error Type.
 	 */
 	public static function add_error( $text, $type = '' ) {
-		// Sanitize at input — safe HTML tags allowed (links, strong etc. in error messages)
-		$sanitized = wp_kses_post( $text );
+		$sanitized = wp_kses( $text, self::notice_allowed_html() );
 
 		if ( ! empty( $type ) ) {
 			self::$errors[ sanitize_key( $type ) ] = $sanitized;
 		} else {
 			self::$errors[] = $sanitized;
 		}
+	}
+
+	/**
+	 * Markup a settings notice may keep: links and light text formatting, with no class or data attributes.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return array wp_kses allowlist.
+	 */
+	private static function notice_allowed_html() {
+		return array(
+			'a'      => array(
+				'href'   => true,
+				'title'  => true,
+				'target' => true,
+				'rel'    => true,
+			),
+			'strong' => array(),
+			'em'     => array(),
+			'br'     => array(),
+			'p'      => array(),
+			'code'   => array(),
+		);
 	}
 
 	/**

@@ -94,15 +94,25 @@
 					position: "bottom",
 					contentAsHTML: true,
 					functionInit: function (instance, helper) {
-						var $origin = jQuery(helper.origin),
-							dataTip = $origin.attr("data-tip");
+						// Tooltipster falls back to the title attribute, so that markup is cleaned too.
+						var tip =
+							jQuery(helper.origin).attr("data-tip") ||
+							instance.content();
 
-						if (dataTip) {
-							instance.content(dataTip);
+						if ("string" === typeof tip && tip) {
+							// Missing sanitizer: escape to text so contentAsHTML cannot run markup.
+							instance.content(
+								"function" === typeof ur_sanitize_tooltip_html
+									? ur_sanitize_tooltip_html(tip)
+									: jQuery("<div>").text(tip).html()
+							);
 						}
 					}
 				};
-				$(".user-registration-help-tip").tooltipster(tooltipster_args);
+				// Tooltipster passes this attribute to $(), which parses markup, so drop it first.
+				$(".user-registration-help-tip")
+					.removeAttr("data-tooltip-content")
+					.tooltipster(tooltipster_args);
 			}
 		},
 		/**

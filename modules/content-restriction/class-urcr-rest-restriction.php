@@ -397,6 +397,56 @@ class URCR_REST_Restriction {
 	}
 
 	/**
+	 * Blank the body of an otherwise readable post when it holds a restricted Elementor section the visitor cannot read.
+	 *
+	 * Elementor keeps a plain copy of every section in post_content, which REST serves without the render time restriction.
+	 * The edit context is left alone: it needs the edit capability and the block editor reads content.raw from it.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param WP_REST_Response $response Response object.
+	 * @param WP_Post          $post     Post being prepared.
+	 * @param WP_REST_Request  $request  Request object.
+	 *
+	 * @return WP_REST_Response
+	 */
+	private static function redact_denied_elementor_sections( $response, $post, $request ) {
+		if ( ! function_exists( 'urcr_is_elementor_section_denied' ) || ! urcr_is_elementor_section_denied( $post ) || 'edit' === $request->get_param( 'context' ) ) {
+			return $response;
+		}
+
+		$data = $response->get_data();
+
+		if ( ! is_array( $data ) ) {
+			return $response;
+		}
+
+		if ( isset( $data['content'] ) ) {
+			$data['content'] = array(
+				'rendered'  => '',
+				'protected' => true,
+			);
+		}
+
+		// A hand written excerpt is the author's choice; only the one cut from post_content leaks.
+		if ( isset( $data['excerpt'] ) && '' === trim( $post->post_excerpt ) ) {
+			$data['excerpt'] = array(
+				'rendered'  => '',
+				'protected' => true,
+			);
+		}
+
+		// WooCommerce returns the product body as plain strings instead of rendered objects.
+		if ( isset( $data['description'] ) && is_string( $data['description'] ) ) {
+			$data['description'] = '';
+		}
+
+		$response->set_data( $data );
+
+		return $response;
+	}
+
+	/**
 	 * Strip the content of a restricted post from its REST response.
 	 *
 	 * @since 5.2.8
@@ -412,10 +462,13 @@ class URCR_REST_Restriction {
 			return $response;
 		}
 
-		$is_product = in_array( $post->post_type, array( 'product', 'product_variation' ), true );
-		if ( ! function_exists( 'urcr_is_content_access_granted' )
-			|| ( $is_product ? self::is_product_access_granted( $post ) : urcr_is_content_access_granted( $post ) ) ) {
+		if ( ! function_exists( 'urcr_is_content_access_granted' ) ) {
 			return $response;
+		}
+
+		$is_product = in_array( $post->post_type, array( 'product', 'product_variation' ), true );
+		if ( $is_product ? self::is_product_access_granted( $post ) : urcr_is_content_access_granted( $post ) ) {
+			return self::redact_denied_elementor_sections( $response, $post, $request );
 		}
 
 		// Products have many sensitive fields; retain only the identifier in core collections.
