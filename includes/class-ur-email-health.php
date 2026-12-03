@@ -1392,9 +1392,9 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Return a lightweight identifier for the currently active mail transport.
 		 *
-		 * Unconfigured SMTP plugins still send via PHP mail, so they share the
-		 * same slug as no SMTP plugin. Only a connected / configured mailer gets
-		 * its own slug, which keeps prior server-mail failures visible until then.
+		 * SmartSMTP's default mailer and unconfigured third-party SMTP plugins
+		 * still send via PHP mail, so they share the same slug as no SMTP plugin.
+		 * A non-default SmartSMTP type (even incomplete) is a distinct transport.
 		 *
 		 * @return string
 		 */
@@ -1409,22 +1409,13 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 					$provider_type = 'default';
 				}
 
-				// SmartSMTP's default mailer delegates to PHP mail().
+				// Only SmartSMTP's default mailer still sends via PHP mail().
+				// A non-default type (even incomplete) is routed to that mailer by SmartSMTP.
 				if ( 'default' === $provider_type ) {
 					return 'none';
 				}
 
-				$config     = array();
-				$raw_config = get_option( 'smart_smtp_' . $provider_type . '_configuration', array() );
-				if ( is_array( $raw_config ) ) {
-					$config = $raw_config;
-				}
-
-				if ( self::is_smart_smtp_mailer_complete( $provider_type, $config ) ) {
-					return 'smart-smtp:' . $provider_type;
-				}
-
-				return 'none';
+				return 'smart-smtp:' . $provider_type;
 			}
 
 			$active_known = self::get_active_known_smtp_plugins();

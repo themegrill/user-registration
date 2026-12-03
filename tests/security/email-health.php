@@ -104,8 +104,6 @@ $failure_methods = array(
 	'get_recent_failures',
 	'get_active_provider_slug',
 	'clean_failure_message',
-	'is_smart_smtp_mailer_complete',
-	'fallback_smart_smtp_complete',
 	'get_active_known_smtp_plugins',
 	'select_primary_known_smtp',
 	'inspect_known_smtp_plugin',
@@ -152,11 +150,8 @@ $GLOBALS['options'] = array(
 );
 $store_server_failure();
 $incomplete = EmailHealthFailuresUnderTest::get_recent_failures();
-security_assert(
-	2 === (int) $incomplete['count'] && 'Could not instantiate mail function.' === $incomplete['last_error'],
-	'Server-mail failures stay visible while SmartSMTP Gmail setup is incomplete'
-);
-security_assert( 'none' === EmailHealthFailuresUnderTest::get_active_provider_slug(), 'Incomplete SmartSMTP Gmail is still the server-mail transport' );
+security_assert( 0 === (int) $incomplete['count'] && '' === $incomplete['last_error'], 'Server-mail failures clear once SmartSMTP routes to a non-default mailer' );
+security_assert( 'smart-smtp:gmail' === EmailHealthFailuresUnderTest::get_active_provider_slug(), 'Incomplete SmartSMTP Gmail is still the Gmail transport' );
 
 $GLOBALS['options'] = array(
 	'smart_smtp_provider_type'       => 'gmail',
