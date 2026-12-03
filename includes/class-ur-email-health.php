@@ -491,25 +491,11 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 			$status          = 'unconfigured';
 
 			// SmartSMTP's default mailer delegates to PHP mail(), so only non-default providers count as configured SMTP.
-			if ( 'default' !== $provider_type ) {
-				$is_complete = false;
-				if ( class_exists( '\SmartSMTP\Controller\ProviderController' ) ) {
-					try {
-						$controller  = new \SmartSMTP\Controller\ProviderController();
-						$is_complete = (bool) $controller->is_mailer_complete( 'primary', $provider_type );
-					} catch ( Throwable $e ) {
-						$is_complete = self::fallback_smart_smtp_complete( $provider_type, $config );
-					}
+			if ( 'default' !== $provider_type && self::is_smart_smtp_mailer_complete( $provider_type, $config ) ) {
+				if ( 'gmail' === $provider_type ) {
+					$status = self::is_gmail_token_expired( $config, $recent_failures ) ? 'token-expired' : 'connected';
 				} else {
-					$is_complete = self::fallback_smart_smtp_complete( $provider_type, $config );
-				}
-
-				if ( $is_complete ) {
-					if ( 'gmail' === $provider_type ) {
-						$status = self::is_gmail_token_expired( $config, $recent_failures ) ? 'token-expired' : 'connected';
-					} else {
-						$status = 'connected';
-					}
+					$status = 'connected';
 				}
 			}
 
@@ -543,6 +529,30 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 				'can_install_plugins'     => $can_install,
 				'can_activate_plugins'    => $can_activate,
 			);
+		}
+
+		/**
+		 * Whether SmartSMTP's selected primary mailer is complete enough to send.
+		 *
+		 * @param string               $provider_type SmartSMTP provider slug.
+		 * @param array<string, mixed> $config        Stored SmartSMTP provider configuration.
+		 * @return bool
+		 */
+		private static function is_smart_smtp_mailer_complete( $provider_type, $config ) {
+			if ( 'default' === $provider_type || '' === $provider_type ) {
+				return false;
+			}
+
+			if ( class_exists( '\SmartSMTP\Controller\ProviderController' ) ) {
+				try {
+					$controller = new \SmartSMTP\Controller\ProviderController();
+					return (bool) $controller->is_mailer_complete( 'primary', $provider_type );
+				} catch ( Throwable $e ) {
+					return self::fallback_smart_smtp_complete( $provider_type, $config );
+				}
+			}
+
+			return self::fallback_smart_smtp_complete( $provider_type, $config );
 		}
 
 		/**
@@ -1346,7 +1356,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 			$provider        = isset( $failed_data['provider'] ) ? (string) $failed_data['provider'] : '';
 			$active_provider = self::get_active_provider_slug();
 			if ( '' !== $provider && $provider !== $active_provider ) {
-				// Stale errors captured under a prior mail transport must not taint a newly configured provider.
+				// Stale errors from a prior transport must not taint a newly connected / configured provider.
 				return $empty;
 			}
 
@@ -1382,6 +1392,10 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Return a lightweight identifier for the currently active mail transport.
 		 *
+		 * Unconfigured SMTP plugins still send via PHP mail, so they share the
+		 * same slug as no SMTP plugin. Only a connected / configured mailer gets
+		 * its own slug, which keeps prior server-mail failures visible until then.
+		 *
 		 * @return string
 		 */
 		private static function get_active_provider_slug() {
@@ -1391,13 +1405,36 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 
 			if ( is_plugin_active( 'smart-smtp/smart-smtp.php' ) ) {
 				$provider_type = (string) get_option( 'smart_smtp_provider_type', 'default' );
-				return 'smart-smtp:' . ( '' !== $provider_type ? $provider_type : 'default' );
+				if ( '' === $provider_type ) {
+					$provider_type = 'default';
+				}
+
+				// SmartSMTP's default mailer delegates to PHP mail().
+				if ( 'default' === $provider_type ) {
+					return 'none';
+				}
+
+				$config     = array();
+				$raw_config = get_option( 'smart_smtp_' . $provider_type . '_configuration', array() );
+				if ( is_array( $raw_config ) ) {
+					$config = $raw_config;
+				}
+
+				if ( self::is_smart_smtp_mailer_complete( $provider_type, $config ) ) {
+					return 'smart-smtp:' . $provider_type;
+				}
+
+				return 'none';
 			}
 
-			foreach ( self::$known_smtp_plugins as $plugin_file => $plugin_name ) {
-				if ( is_plugin_active( $plugin_file ) ) {
-					return 'other-smtp:' . $plugin_file;
+			$active_known = self::get_active_known_smtp_plugins();
+			if ( ! empty( $active_known ) ) {
+				$primary = self::select_primary_known_smtp( $active_known );
+				if ( ! empty( $primary['configured'] ) ) {
+					return 'other-smtp:' . $primary['file'];
 				}
+
+				return 'none';
 			}
 
 			return 'none';

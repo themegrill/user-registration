@@ -92,3 +92,77 @@ security_assert( 3 === EmailHealthUnderTest::$probe_runs, 'A malformed stored va
 
 EmailHealthUnderTest::reset_probe_cache();
 security_assert( empty( $GLOBALS['transients'] ) && null === EmailHealthUnderTest::$probe_cache, 'reset_probe_cache clears both caches' );
+
+function is_plugin_active( $plugin ) {
+	return in_array( $plugin, $GLOBALS['active_plugins'] ?? array(), true );
+}
+function wp_strip_all_tags( $string ) {
+	return trim( preg_replace( '@<(script|style)[^>]*?>.*?</\\1>@si', '', (string) $string ) );
+}
+
+$failure_methods = array(
+	'get_recent_failures',
+	'get_active_provider_slug',
+	'clean_failure_message',
+	'is_smart_smtp_mailer_complete',
+	'fallback_smart_smtp_complete',
+	'get_active_known_smtp_plugins',
+	'select_primary_known_smtp',
+	'inspect_known_smtp_plugin',
+);
+$code            = 'class EmailHealthFailuresUnderTest {';
+$code           .= 'const FAILURE_TRANSIENT = "user_registration_email_health_failures";';
+$code           .= 'const LEGACY_FAILURE_TRANSIENT = "user_registration_mail_send_failed_count";';
+$code           .= 'public static $known_smtp_plugins = array();';
+foreach ( $failure_methods as $method ) {
+	$code .= 'public static ' . security_function( $file, $method );
+}
+$code .= '}';
+eval( $code );
+
+$store_server_failure = function () {
+	$GLOBALS['transients']['user_registration_email_health_failures'] = array(
+		'failed_count'  => 2,
+		'error_message' => 'Could not instantiate mail function.',
+		'source'        => 'test',
+		'provider'      => 'none',
+		'recorded_at'   => time(),
+	);
+};
+
+$GLOBALS['active_plugins'] = array();
+$GLOBALS['options']        = array();
+$store_server_failure();
+$before = EmailHealthFailuresUnderTest::get_recent_failures();
+security_assert( 2 === (int) $before['count'] && 'Could not instantiate mail function.' === $before['last_error'], 'Server-mail failures are visible with no SMTP plugin' );
+
+$GLOBALS['active_plugins'] = array( 'smart-smtp/smart-smtp.php' );
+$GLOBALS['options']        = array( 'smart_smtp_provider_type' => 'default' );
+$store_server_failure();
+$after_install = EmailHealthFailuresUnderTest::get_recent_failures();
+security_assert(
+	2 === (int) $after_install['count'] && 'Could not instantiate mail function.' === $after_install['last_error'],
+	'Server-mail failures stay visible after SmartSMTP is active but unconfigured'
+);
+security_assert( 'none' === EmailHealthFailuresUnderTest::get_active_provider_slug(), 'Unconfigured SmartSMTP is still the server-mail transport' );
+
+$GLOBALS['options'] = array(
+	'smart_smtp_provider_type'       => 'gmail',
+	'smart_smtp_gmail_configuration' => array(),
+);
+$store_server_failure();
+$incomplete = EmailHealthFailuresUnderTest::get_recent_failures();
+security_assert(
+	2 === (int) $incomplete['count'] && 'Could not instantiate mail function.' === $incomplete['last_error'],
+	'Server-mail failures stay visible while SmartSMTP Gmail setup is incomplete'
+);
+security_assert( 'none' === EmailHealthFailuresUnderTest::get_active_provider_slug(), 'Incomplete SmartSMTP Gmail is still the server-mail transport' );
+
+$GLOBALS['options'] = array(
+	'smart_smtp_provider_type'       => 'gmail',
+	'smart_smtp_gmail_configuration' => array( 'access_token' => 'token' ),
+);
+$store_server_failure();
+$after_connect = EmailHealthFailuresUnderTest::get_recent_failures();
+security_assert( 0 === (int) $after_connect['count'] && '' === $after_connect['last_error'], 'Server-mail failures clear once SmartSMTP has a connected mailer' );
+security_assert( 'smart-smtp:gmail' === EmailHealthFailuresUnderTest::get_active_provider_slug(), 'Connected SmartSMTP is a distinct transport' );
