@@ -211,7 +211,7 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			}
 
 			$order  = $this->orders_repository->get_order_by_subscription( $subscription_id );
-			$result = ( new SubscriptionService() )->reactivate_subscription( $order, $subscription );
+			$result = (array) ( new SubscriptionService() )->reactivate_subscription( $order, $subscription );
 
 			if ( empty( $result['status'] ) ) {
 				return array(

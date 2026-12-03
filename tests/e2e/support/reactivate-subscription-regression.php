@@ -121,7 +121,33 @@ namespace {
 }
 
 namespace Stripe\Exception {
-	class ApiErrorException extends \Exception {}
+	class ApiErrorException extends \Exception {
+		/**
+		 * Stripe error code for the stubbed exception.
+		 *
+		 * @var string
+		 */
+		protected $stripe_code = '';
+
+		/**
+		 * Set the Stripe error code returned by getStripeCode().
+		 *
+		 * @param string $code Stripe error code.
+		 * @return void
+		 */
+		public function setStripeCode( $code ) {
+			$this->stripe_code = (string) $code;
+		}
+
+		/**
+		 * Return the Stripe error code.
+		 *
+		 * @return string
+		 */
+		public function getStripeCode() {
+			return $this->stripe_code;
+		}
+	}
 	class InvalidRequestException extends ApiErrorException {}
 }
 
@@ -314,14 +340,25 @@ namespace {
 	$res = $stripe->reactivate_subscription( 'sub_trialing_pending_cancel' );
 	assert_true( true === $res['status'] && 1 === count( \Stripe\Subscription::$updated_calls ), 'Stripe trialing cancel_at_period_end reactivates' );
 
-	// 4. Stripe update() throwing ApiErrorException is caught cleanly.
+	// 4. Stripe update() throwing a transient ApiErrorException is caught with retry copy.
 	\Stripe\Subscription::$update_handler = function () {
 		throw new \Stripe\Exception\ApiErrorException( 'Stripe API error on update' );
 	};
 	$res = $stripe->reactivate_subscription( 'sub_active_pending_cancel' );
 	assert_true( false === $res['status'], 'Stripe update ApiErrorException returns status=false' );
-	assert_true( ! empty( $res['message'] ), 'Stripe update ApiErrorException returns message' );
+	assert_true( false !== stripos( $res['message'], 'try again later' ), 'Transient Stripe ApiErrorException asks member to retry' );
+	assert_true( false === stripos( $res['message'], 'purchase the plan again' ), 'Transient Stripe ApiErrorException does not push repurchase' );
 	\Stripe\Subscription::$update_handler = null;
+
+	// 4b. Missing Stripe subscription (resource_missing) keeps the purchase-again message.
+	\Stripe\Subscription::$retrieve_handler = function () {
+		$e = new \Stripe\Exception\InvalidRequestException( 'No such subscription: sub_missing' );
+		$e->setStripeCode( 'resource_missing' );
+		throw $e;
+	};
+	$res = $stripe->reactivate_subscription( 'sub_missing' );
+	assert_true( false === $res['status'], 'Missing Stripe subscription returns status=false' );
+	assert_true( false !== stripos( $res['message'], 'purchase the membership again' ), 'Missing Stripe subscription tells member to purchase again' );
 
 	// 5. Empty subscription ID returns status=false immediately.
 	$res = $stripe->reactivate_subscription( '' );
@@ -417,6 +454,24 @@ namespace {
 	$res = $repo->reactivate_subscription_by_id( 101 );
 	assert_true( true === $res['status'], 'Active sub with pending cancel reactivates' );
 	assert_true( empty( $GLOBALS['ur_test_user_meta'][5]['urm_pending_cancel_101'] ), 'Pending cancel meta is deleted' );
+
+	// 9b. Soft-cancel path casts an object gateway response instead of fatalling on PHP 8.
+	$repo->update_calls                                        = array();
+	$repo->mock_subscription['status']                         = 'active';
+	$GLOBALS['ur_test_user_meta'][5]['urm_pending_cancel_101'] = '2027-01-01';
+	\WPEverest\URMembership\Admin\Repositories\OrdersRepository::$mock_order = array(
+		'payment_method' => 'authorize',
+		'status'         => 'completed',
+	);
+	$GLOBALS['ur_test_filters']['urm_reactivate_membership_subscription'] = function () {
+		return (object) array(
+			'status'  => false,
+			'message' => 'Gateway object refusal',
+		);
+	};
+	$res = $repo->reactivate_subscription_by_id( 101 );
+	assert_true( false === $res['status'], 'Soft-cancel object gateway refusal returns status=false' );
+	assert_true( ! empty( $GLOBALS['ur_test_user_meta'][5]['urm_pending_cancel_101'] ), 'Soft-cancel object refusal leaves pending cancel meta' );
 
 	// 10. Missing subscription returns status=false cleanly.
 	$repo->mock_subscription = array();

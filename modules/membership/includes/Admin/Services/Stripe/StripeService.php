@@ -2616,6 +2616,27 @@ class StripeService {
 				$response['message'] = __( 'Subscription could not be found in Stripe. Please purchase the plan again or contact support.', 'user-registration' );
 			}
 		} catch ( \Stripe\Exception\ApiErrorException $e ) {
+			$stripe_code    = method_exists( $e, 'getStripeCode' ) ? (string) $e->getStripeCode() : '';
+			$is_missing_sub = ( 'resource_missing' === $stripe_code )
+				|| false !== stripos( $e->getMessage(), 'No such subscription' );
+
+			PaymentGatewayLogging::log_error(
+				'stripe',
+				'Failed to reactivate Stripe subscription' . "\n" . wp_json_encode(
+					array(
+						'error_code'      => $is_missing_sub ? 'SUBSCRIPTION_NOT_FOUND_IN_STRIPE' : 'STRIPE_REACTIVATION_ERROR',
+						'subscription_id' => $subscription_id,
+						'error_message'   => $e->getMessage(),
+						'stripe_code'     => $stripe_code,
+					),
+					JSON_PRETTY_PRINT
+				)
+			);
+
+			$response['message'] = $is_missing_sub
+				? __( 'This subscription can no longer be reactivated. Please purchase the membership again.', 'user-registration' )
+				: __( 'Could not reach Stripe to reactivate your subscription. Please try again later or contact support.', 'user-registration' );
+		} catch ( \Exception $e ) {
 			PaymentGatewayLogging::log_error(
 				'stripe',
 				'Failed to reactivate Stripe subscription' . "\n" . wp_json_encode(
@@ -2628,7 +2649,7 @@ class StripeService {
 				)
 			);
 
-			$response['message'] = __( 'Could not reactivate your Stripe subscription. Please purchase the plan again or contact support.', 'user-registration' );
+			$response['message'] = __( 'Could not reach Stripe to reactivate your subscription. Please try again later or contact support.', 'user-registration' );
 		}
 
 		return $response;
