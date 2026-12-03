@@ -84,10 +84,21 @@ class UR_Preview {
 	 * @return bool
 	 */
 	public static function is_login_preview() {
-		return isset( $_GET['ur_login_preview'], $_GET['_wpnonce'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			&& is_user_logged_in()
-			&& current_user_can( 'manage_user_registration' )
-			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'ur_login_preview' );
+		if ( ! isset( $_GET['ur_login_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return false;
+		}
+
+		if ( ! is_user_logged_in() || ! current_user_can( 'manage_user_registration' ) ) {
+			return false;
+		}
+
+		// Customizer iframe: WP already authenticated the session.
+		if ( is_customize_preview() ) {
+			return true;
+		}
+
+		return isset( $_GET['_wpnonce'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			&& (bool) wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'ur_login_preview' );
 	}
 
 	/**
@@ -99,6 +110,11 @@ class UR_Preview {
 	private static function current_user_can_preview( $nonce_action ) {
 		if ( ! is_user_logged_in() || ! current_user_can( 'manage_user_registration' ) ) {
 			return false;
+		}
+
+		// Customizer iframe: WP already authenticated the session.
+		if ( is_customize_preview() ) {
+			return true;
 		}
 
 		$nonce = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
