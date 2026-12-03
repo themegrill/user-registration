@@ -490,6 +490,17 @@ class UR_AJAX {
 					'file_extension' => $file_extension,
 				);
 
+				$encrypted_files = crypt_the_string( maybe_serialize( $files ), 'e' );
+
+				if ( false === $encrypted_files ) {
+					@unlink( $file_path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+					wp_send_json_error(
+						array(
+							'message' => __( 'File cannot be uploaded.', 'user-registration' ),
+						)
+					);
+				}
+
 				$attachment_id = wp_rand();
 
 				ur_clean_tmp_files();
@@ -497,7 +508,7 @@ class UR_AJAX {
 				wp_send_json_success(
 					array(
 						'attachment_id' => $attachment_id,
-						'upload_files'  => crypt_the_string( maybe_serialize( $files ), 'e' ),
+						'upload_files'  => $encrypted_files,
 						'url'           => $url,
 					)
 				);
@@ -1940,17 +1951,16 @@ class UR_AJAX {
 		$license_plan = $license_plan . ' plan';
 		$license_plan = trim( $license_plan );
 
-		if ( 'themegrill agency plan' === $license_plan || 'professional plan' === $license_plan || 'plus plan' === $license_plan ) {
-			$license_plan = 'themegrill agency plan or professional plan or plus plan';
+		$plus_and_above_plan = 'plus plan';
+		$all_paid_tiers      = array( 'plus', 'professional', 'personal', 'themegrill agency' );
+
+		if ( 'themegrill agency plan' === $license_plan || 'professional plan' === $license_plan ) {
+			$license_plan = $plus_and_above_plan;
 		}
 		if ( strtolower( $plan ) === $license_plan ) {
-			if ( 'themegrill agency plan or professional plan or plus plan' === $license_plan ) {
-				$plan_list = array( 'plus', 'professional', 'personal', 'themegrill agency' );
-			} else {
-				$plan_list = array( 'personal' );
-			}
-		} elseif ( strtolower( $plan ) === 'personal plan' && 'themegrill agency plan or professional plan or plus plan' === $license_plan ) {
-			$plan_list = array( 'plus', 'professional', 'personal', 'themegrill agency' );
+			$plan_list = $plus_and_above_plan === $license_plan ? $all_paid_tiers : array( 'personal' );
+		} elseif ( strtolower( $plan ) === 'personal plan' && $plus_and_above_plan === $license_plan ) {
+			$plan_list = $all_paid_tiers;
 		} else {
 			$plan_list = array();
 		}
