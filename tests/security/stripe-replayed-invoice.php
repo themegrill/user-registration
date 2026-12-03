@@ -97,7 +97,17 @@ $methods        = '';
 foreach ( array( 'handle_succeeded_invoice', 'cancel_replaced_subscription_for_paid_upgrade', 'get_invoice_payment_intent_id', 'get_invoice_period', 'extract_stripe_id', 'is_renewing_membership' ) as $method ) {
 	$methods .= security_function( $stripe_service, $method );
 }
-eval( 'class StripeReplayHarness { public $members_subscription_repository; public $membership_repository; ' . $methods . '}' );
+eval(
+	'class StripeReplayHarness {
+		public $members_subscription_repository;
+		public $membership_repository;
+		public function sendEmail( $ID, $member_subscription, $membership_metas, $member_id, $response, $is_upgrading = false ) {
+			return array( "status" => true, "message" => "ok" );
+		}
+		private function send_paid_upgrade_email( int $member_id, array $order, array $subscription ): void {}
+		' . $methods . '
+	}'
+);
 
 // 2026-10-08 00:00 UTC to 2026-11-08 00:00 UTC: the billing period the invoice paid for.
 const PERIOD_START = 1791417600;

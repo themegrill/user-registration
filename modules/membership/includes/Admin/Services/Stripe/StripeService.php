@@ -2938,12 +2938,14 @@ class StripeService {
 			$order_service    = new OrderService();
 			$order_repository = new OrdersRepository();
 
-			$order_created  = false;
-			$existing_order = $order_repository->get_order_by_transaction_id( $payment_intent_id );
+			$order_created                    = false;
+			$completed_existing_pending_order = false;
+			$existing_order                   = $order_repository->get_order_by_transaction_id( $payment_intent_id );
 			if ( empty( $existing_order ) ) {
 				// Link an unlinked registration order instead of creating a duplicate.
 				$existing_by_subscription = $order_repository->get_order_by_subscription( $current_subscription['sub_id'] );
-				if ( ! empty( $existing_by_subscription ) && empty( $existing_by_subscription['transaction_id'] ) && 'on' !== ( $existing_by_subscription['trial_status'] ?? 'off' ) ) {
+				// Only adopt an existing order if it belongs to the same membership plan (never hijack an abandoned upgrade order).
+				if ( ! empty( $existing_by_subscription ) && ( empty( $existing_by_subscription['item_id'] ) || (int) $existing_by_subscription['item_id'] === (int) $membership_id ) && empty( $existing_by_subscription['transaction_id'] ) && 'on' !== ( $existing_by_subscription['trial_status'] ?? 'off' ) ) {
 					$order_updated = $order_repository->update(
 						$existing_by_subscription['ID'],
 						array(
@@ -2975,7 +2977,8 @@ class StripeService {
 						),
 						'notice'
 					);
-					$order_id = $existing_by_subscription['ID'];
+					$order_id                         = $existing_by_subscription['ID'];
+					$completed_existing_pending_order = in_array( $existing_by_subscription['status'] ?? '', array( 'pending', 'failed', '' ), true );
 				} else {
 					$order_data                                   = $order_service->prepare_orders_data( $order_info, $member_id, $current_subscription );
 					$order_data['orders_data']['status']          = 'completed';
@@ -3026,6 +3029,7 @@ class StripeService {
 						),
 						'notice'
 					);
+					$completed_existing_pending_order = true;
 				}
 			}
 
@@ -3123,6 +3127,34 @@ class StripeService {
 
 			if ( 'active' === $subscription_status && class_exists( MembersService::class ) ) {
 				( new MembersService() )->maybe_grant_pending_role( absint( $member_id ) );
+			}
+
+			// Webhook-first settlement skips update_order()'s sendEmail() path (completed orders return early).
+			if ( $completed_existing_pending_order && ! $is_replay && ! empty( $order_id ) ) {
+				$subscription_for_email         = $this->members_subscription_repository->retrieve( $current_subscription['sub_id'] );
+				$membership_metas['post_title'] = $membership['post_title'] ?? ( $membership_metas['post_title'] ?? '' );
+				$is_upgrading_email             = ! empty( $membership_process['upgrade'] )
+					&& in_array( absint( $membership_id ), array_map( 'absint', array_keys( (array) $membership_process['upgrade'] ) ), true );
+
+				if ( $is_upgrading_email ) {
+					$this->send_paid_upgrade_email(
+						absint( $member_id ),
+						array(
+							'ID'      => $order_id,
+							'item_id' => $membership_id,
+						),
+						is_array( $subscription_for_email ) ? $subscription_for_email : array()
+					);
+				} else {
+					$this->sendEmail(
+						(int) $order_id,
+						is_array( $subscription_for_email ) ? $subscription_for_email : array(),
+						$membership_metas,
+						absint( $member_id ),
+						array( 'status' => true ),
+						false
+					);
+				}
 			}
 
 			if ( $is_replay ) {

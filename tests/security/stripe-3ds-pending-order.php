@@ -12,6 +12,8 @@
  *    next_payment_attempt, and handle_failed_payment_intent() must never downgrade completed/refunded orders.
  * 6. create_subscription() must persist transaction_id on incomplete subscriptions even without 3DS2 source,
  *    and AJAX::confirm_payment() must allow a succeeded browser callback when the webhook already settled it.
+ * 7. handle_succeeded_invoice() must call sendEmail() when it moves a pending/failed order to completed, because
+ *    the later browser confirm_payment()/update_order() path returns early on already-completed orders.
  *
  * @package UserRegistration/Tests
  */
@@ -276,6 +278,21 @@ namespace {
 			}
 			private function stop_replaced_subscription( $old, $new, $member_id, $status ) {}
 			private function sync_local_subscription_from_stripe( $sub_id, $current, $status ) {}
+			private function send_paid_upgrade_email( int $member_id, array $order, array $subscription ): void {
+				$GLOBALS["emails_sent"][] = array(
+					"order_id"     => $order["ID"] ?? 0,
+					"member_id"    => $member_id,
+					"is_upgrading" => true,
+				);
+			}
+			public function sendEmail( $ID, $member_subscription, $membership_metas, $member_id, $response, $is_upgrading = false ) {
+				$GLOBALS["emails_sent"][] = array(
+					"order_id"     => $ID,
+					"member_id"    => $member_id,
+					"is_upgrading" => (bool) $is_upgrading,
+				);
+				return array( "status" => true, "message" => "ok" );
+			}
 			public function handle_scheduled_subscription_started( $event ) {}
 			public function handle_refunded_charge( $event ) {}
 			public function handle_dispute_created( $event ) {}
@@ -341,6 +358,7 @@ namespace {
 		$GLOBALS['logged_in']           = false;
 		$GLOBALS['caps']                = array();
 		$GLOBALS['valid_pending_session'] = false;
+		$GLOBALS['emails_sent']         = array();
 	}
 
 	$runner = new Stripe3dsPendingRunner();
@@ -364,6 +382,16 @@ namespace {
 	security_assert( 'active' === $GLOBALS['subscriptions_db'][77]['status'], 'Pending 3DS subscription is activated by handle_succeeded_invoice()' );
 	security_assert( '2026-11-08 00:00:00' === $GLOBALS['subscriptions_db'][77]['expiry_date'], 'Subscription expiry is set from invoice period' );
 	security_assert( array( 42 ) === $GLOBALS['granted_roles'], 'Pending membership role is granted when 3DS invoice succeeds' );
+	security_assert(
+		array(
+			array(
+				'order_id'     => 101,
+				'member_id'    => 42,
+				'is_upgrading' => false,
+			),
+		) === $GLOBALS['emails_sent'],
+		'Webhook-first pending completion sends payment emails once'
+	);
 
 	// 2. Delivering invoice.paid after invoice.payment_succeeded for the same 3DS signup is idempotent and handle_webhook() routes invoice.paid.
 	$GLOBALS['stripe_events']['evt_paid'] = array(
@@ -373,9 +401,11 @@ namespace {
 	);
 	$GLOBALS['order_updates'] = array();
 	$GLOBALS['sub_updates']   = array();
+	$GLOBALS['emails_sent']   = array();
 	$runner->handle_webhook( array( 'id' => 'evt_paid' ), null );
 	security_assert( array() === $GLOBALS['order_updates'], 'Duplicate invoice.paid does not rewrite an already completed order' );
 	security_assert( array() === $GLOBALS['sub_updates'], 'Duplicate invoice.paid does not mutate an already active subscription' );
+	security_assert( array() === $GLOBALS['emails_sent'], 'Duplicate invoice.paid does not resend payment emails' );
 
 	// 3. handle_webhook() with invoice.paid as the sole delivery completes a pending 3DS order (Basil payload).
 	reset_3ds_fixtures();
@@ -400,6 +430,16 @@ namespace {
 	security_assert( 'completed' === $GLOBALS['orders_by_tx']['pi_paid_only']['status'], 'invoice.paid completes a pending 3DS order' );
 	security_assert( 'active' === $GLOBALS['subscriptions_db'][78]['status'], 'invoice.paid activates a pending 3DS subscription' );
 	security_assert( array( 43 ) === $GLOBALS['granted_roles'], 'invoice.paid grants pending role for 3DS signup' );
+	security_assert(
+		array(
+			array(
+				'order_id'     => 102,
+				'member_id'    => 43,
+				'is_upgrading' => false,
+			),
+		) === $GLOBALS['emails_sent'],
+		'invoice.paid-only webhook-first completion sends payment emails once'
+	);
 
 	// 4. handle_succeeded_invoice() recovers a failed order matched by transaction_id and never overwrites a refunded order.
 	reset_3ds_fixtures();
