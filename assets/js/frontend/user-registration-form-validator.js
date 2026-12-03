@@ -100,7 +100,11 @@
 							instance.content();
 
 						if ("string" === typeof tip && tip) {
-							instance.content(ur_sanitize_tooltip_html(tip));
+							instance.content(
+								"function" === typeof ur_sanitize_tooltip_html
+									? ur_sanitize_tooltip_html(tip)
+									: tip
+							);
 						}
 					}
 				};

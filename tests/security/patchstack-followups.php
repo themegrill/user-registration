@@ -107,5 +107,20 @@ security_assert( '50' === $payment->get_payment_data( array( 'membership' => 5, 
 // 4. The logged-in notice passes the display name through ur_escape_shortcodes() before escaping it.
 $shortcodes = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-shortcodes.php' );
 security_assert( false !== strpos( $shortcodes, '$display_name = ur_escape_shortcodes( ! empty( $user->data->display_name )' ), 'The display name is shortcode escaped before it is printed' );
+$ajax_notice = file_get_contents( dirname( __DIR__, 2 ) . '/includes/functions-ur-core.php' );
+security_assert( false !== strpos( $ajax_notice, '$display_name = ur_escape_shortcodes( ! empty( $user->data->display_name )' ), 'The AJAX logged-in notice shortcode-escapes the display name' );
+$divi_notice = file_get_contents( dirname( __DIR__, 2 ) . '/includes/3rd-party/DiviBuilder/D5/Modules/RegistrationFormModule/RegistrationFormModule.php' );
+security_assert( false !== strpos( $divi_notice, '$display_name = ur_escape_shortcodes( ! empty( $user->data->display_name )' ), 'The Divi logged-in notice shortcode-escapes the display name' );
 eval( security_function( 'includes/functions-ur-core.php', 'ur_escape_shortcodes' ) );
 security_assert( '&#91;urcr_restrict&#93;secret&#91;/urcr_restrict&#93;' === ur_escape_shortcodes( '[urcr_restrict]secret[/urcr_restrict]' ), 'Shortcode brackets in a display name become entities' );
+
+// 5. The tooltip sanitizer ships as its own script so admin my-account can load it without the frontend bundle.
+$tooltip_sanitize = dirname( __DIR__, 2 ) . '/assets/js/frontend/ur-tooltip-sanitize.js';
+security_assert( is_file( $tooltip_sanitize ), 'ur-tooltip-sanitize.js exists for shared tooltip sanitization' );
+security_assert( false !== strpos( file_get_contents( $tooltip_sanitize ), 'function ur_sanitize_tooltip_html' ), 'The shared script defines ur_sanitize_tooltip_html' );
+$admin_assets = file_get_contents( dirname( __DIR__, 2 ) . '/includes/admin/class-ur-admin-assets.php' );
+security_assert( false !== strpos( $admin_assets, "wp_register_script( 'ur-tooltip-sanitize'" ), 'Admin registers ur-tooltip-sanitize' );
+security_assert( false !== strpos( $admin_assets, "array( 'jquery', 'ur-tooltip-sanitize' )" ), 'Admin ur-my-account depends on ur-tooltip-sanitize' );
+$frontend_scripts = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-frontend-scripts.php' );
+security_assert( false !== strpos( $frontend_scripts, "'ur-tooltip-sanitize'" ), 'Frontend registers ur-tooltip-sanitize' );
+security_assert( false !== strpos( $frontend_scripts, "'sweetalert2', 'ur-tooltip-sanitize'" ), 'Frontend ur-my-account depends on ur-tooltip-sanitize' );
