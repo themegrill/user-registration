@@ -39,10 +39,13 @@ class UR_Admin {
 		if ( isset( $_GET['page'], $_GET['urm_setup'], $_GET['source'] ) && 'smart-smtp' === $_GET['page'] && 'google_workspace' === $_GET['urm_setup'] && 'urm' === $_GET['source'] ) {
 			add_action( 'admin_footer', array( 'UR_Email_Health', 'maybe_scroll_smart_smtp_setup' ), 99 );
 		}
-		// Drop the stored mail-transport probe whenever the active plugins or theme change.
+		// Drop the stored mail-transport probe when plugins, theme, or SMTP settings change.
 		add_action( 'activated_plugin', array( 'UR_Email_Health', 'reset_probe_cache' ) );
 		add_action( 'deactivated_plugin', array( 'UR_Email_Health', 'reset_probe_cache' ) );
 		add_action( 'switch_theme', array( 'UR_Email_Health', 'reset_probe_cache' ) );
+		add_action( 'updated_option', array( 'UR_Email_Health', 'maybe_reset_probe_cache_for_option' ), 10, 1 );
+		add_action( 'added_option', array( 'UR_Email_Health', 'maybe_reset_probe_cache_for_option' ), 10, 1 );
+		add_action( 'deleted_option', array( 'UR_Email_Health', 'maybe_reset_probe_cache_for_option' ), 10, 1 );
 		add_filter( 'heartbeat_received', array( $this, 'new_user_live_notice' ), 10, 2 );
 		add_filter( 'admin_body_class', array( $this, 'user_registration_add_body_classes' ) );
 		add_action( 'admin_init', array( $this, 'admin_redirects' ) );

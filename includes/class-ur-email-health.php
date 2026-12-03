@@ -79,6 +79,31 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		const PROBE_SKIP = 'skip';
 
 		/**
+		 * Option keys that change known third-party SMTP mailer configuration.
+		 *
+		 * @var array<int, string>
+		 */
+		private static $mail_transport_option_keys = array(
+			'wp_mail_smtp',
+			'easy_wp_smtp',
+			'swpsmtp_options',
+			'fluentmail-settings',
+			'postman_options',
+			'smtp_mailer_options',
+			'wp_smtp_options',
+			'mailgun',
+			'sendgrid_api_key',
+			'sendgrid_user',
+			'sendgrid_from_email',
+			'wposes_settings',
+			'suremails_connections',
+			'yaysmtp_settings',
+			'sib_main_option',
+			'gravitysmtp_enabled_connectors',
+			'gravitysmtp_connectors',
+		);
+
+		/**
 		 * Known third-party SMTP / transactional mail plugins.
 		 *
 		 * @var array<string, string>
@@ -289,6 +314,24 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		public static function reset_probe_cache() {
 			self::$probe_cache = null;
 			delete_transient( self::PROBE_TRANSIENT );
+		}
+
+		/**
+		 * Drop the stored probe when an SMTP / mail-transport option changes.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param string $option Option name.
+		 * @return void
+		 */
+		public static function maybe_reset_probe_cache_for_option( $option ) {
+			if ( ! is_string( $option ) || '' === $option ) {
+				return;
+			}
+
+			if ( 0 === strpos( $option, 'smart_smtp_' ) || in_array( $option, self::$mail_transport_option_keys, true ) ) {
+				self::reset_probe_cache();
+			}
 		}
 
 		/**
