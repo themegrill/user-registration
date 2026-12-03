@@ -22,9 +22,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( ! $messages ) {
 	return;
 }
+
+// No class or data-* attributes, so a notice can never carry markup that front-end scripts such as Tooltipster act on.
+$allowed_notice_html = array(
+	'a'      => array(
+		'href'   => true,
+		'title'  => true,
+		'target' => true,
+		'rel'    => true,
+	),
+	'strong' => array(),
+	'em'     => array(),
+	'br'     => array(),
+	'p'      => array(),
+	'code'   => array(),
+);
 ?>
 <ul class="user-registration-error">
 	<?php foreach ( $messages as $message ) : ?>
-		<li><?php echo wp_kses_post( $message ); ?></li>
+		<li><?php echo wp_kses( $message, $allowed_notice_html ); ?></li>
 	<?php endforeach; ?>
 </ul>

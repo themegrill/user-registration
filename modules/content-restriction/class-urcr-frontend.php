@@ -55,10 +55,49 @@ class URCR_Frontend {
 
 		add_action( 'elementor/frontend/before_render', array( $this, 'urcr_elementor_before_section_render' ) );
 		add_action( 'elementor/frontend/after_render', array( $this, 'urcr_elementor_after_section_render' ) );
+		add_action( 'elementor/document/after_save', array( $this, 'strip_restricted_sections_from_saved_content' ) );
 
 		if ( shortcode_exists( 'urcr_restrict' ) ) {
 			$this->disable_elementor_element_cache();
 		}
+	}
+
+	/**
+	 * Rebuild the plain text Elementor stores in post_content without the restricted sections.
+	 *
+	 * Elementor writes every section into post_content when it saves, so a restricted section would otherwise
+	 * sit in the database in the clear for anything that reads post_content.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param \Elementor\Core\Base\Document $document Document that was just saved.
+	 */
+	public function strip_restricted_sections_from_saved_content( $document ) {
+		if ( ! class_exists( '\Elementor\Plugin' ) || ! is_object( $document ) || ! $document->get_post() ) {
+			return;
+		}
+
+		$elements = $document->get_elements_data();
+
+		if ( ! urcr_elementor_has_restricted_section( $elements ) ) {
+			return;
+		}
+
+		// Same parsing mode Elementor uses for its own plain text, so dynamic tags are not resolved into the copy.
+		$dynamic_tags = \Elementor\Plugin::$instance->dynamic_tags;
+		$parsing_mode = $dynamic_tags->get_parsing_mode();
+		$dynamic_tags->set_parsing_mode( \Elementor\Core\DynamicTags\Manager::MODE_REMOVE );
+
+		$plain_text = \Elementor\Plugin::$instance->db->get_plain_text_from_data( urcr_elementor_without_restricted_sections( $elements ) );
+
+		$dynamic_tags->set_parsing_mode( $parsing_mode );
+
+		wp_update_post(
+			array(
+				'ID'           => $document->get_post()->ID, // The saved post itself, as Elementor does, so an autosave never rewrites the live page.
+				'post_content' => $plain_text,
+			)
+		);
 	}
 
 	/**

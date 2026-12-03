@@ -6468,7 +6468,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 				$user_ID      = get_current_user_id();
 				$user         = get_user_by( 'ID', $user_ID );
 				$current_url  = home_url( add_query_arg( array(), $wp->request ) );
-				$display_name = ! empty( $user->data->display_name ) ? $user->data->display_name : $user->data->user_email;
+				$display_name = ur_escape_shortcodes( ! empty( $user->data->display_name ) ? $user->data->display_name : $user->data->user_email );
 
 				wp_send_json_error(
 					array(
@@ -6479,7 +6479,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 							'ur_register_pre_form_message',
 							'<p class="alert" id="ur_register_pre_form_message">' .
 							/* translators: %1$1s - Link to logout. */
-							sprintf( __( 'You are currently logged in as %1$1s. %2$2s', 'user-registration' ), '<a href="#" title="' . $display_name . '">' . $display_name . '</a>', '<a href="' . wp_logout_url( $current_url ) . '" title="' . __( 'Log out of this account.', 'user-registration' ) . '">' . __( 'Logout', 'user-registration' ) . '  &raquo;</a>' ) . '</p>',
+							sprintf( __( 'You are currently logged in as %1$1s. %2$2s', 'user-registration' ), '<a href="#" title="' . esc_attr( $display_name ) . '">' . esc_html( $display_name ) . '</a>', '<a href="' . wp_logout_url( $current_url ) . '" title="' . __( 'Log out of this account.', 'user-registration' ) . '">' . __( 'Logout', 'user-registration' ) . '  &raquo;</a>' ) . '</p>',
 							$user_ID
 						),
 					)
