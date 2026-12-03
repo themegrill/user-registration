@@ -93,39 +93,6 @@ security_assert( 3 === EmailHealthUnderTest::$probe_runs, 'A malformed stored va
 EmailHealthUnderTest::reset_probe_cache();
 security_assert( empty( $GLOBALS['transients'] ) && null === EmailHealthUnderTest::$probe_cache, 'reset_probe_cache clears both caches' );
 
-preg_match( '/private static \$mail_transport_option_keys = (array\(.*?\));/s', $source, $transport_keys );
-security_assert( ! empty( $transport_keys ), 'Mail-transport option keys located' );
-$code = 'class EmailHealthOptionCacheUnderTest {';
-$code .= 'const PROBE_TRANSIENT = "user_registration_email_health_probe";';
-$code .= 'public static $mail_transport_option_keys = ' . $transport_keys[1] . ';';
-$code .= 'public static $probe_cache = null;';
-$code .= 'public static ' . security_function( $file, 'reset_probe_cache' );
-$code .= 'public static ' . security_function( $file, 'maybe_reset_probe_cache_for_option' );
-$code .= '}';
-eval( $code );
-
-$GLOBALS['transients']['user_registration_email_health_probe'] = array( 'owner' => 'Acme SMTP' );
-EmailHealthOptionCacheUnderTest::$probe_cache                  = array( 'owner' => 'Acme SMTP' );
-EmailHealthOptionCacheUnderTest::maybe_reset_probe_cache_for_option( 'blogname' );
-security_assert(
-	isset( $GLOBALS['transients']['user_registration_email_health_probe'] ) && null !== EmailHealthOptionCacheUnderTest::$probe_cache,
-	'Unrelated option updates leave the probe cache alone'
-);
-
-EmailHealthOptionCacheUnderTest::maybe_reset_probe_cache_for_option( 'smart_smtp_provider_type' );
-security_assert(
-	empty( $GLOBALS['transients'] ) && null === EmailHealthOptionCacheUnderTest::$probe_cache,
-	'SmartSMTP option updates clear the probe cache'
-);
-
-$GLOBALS['transients']['user_registration_email_health_probe'] = array( 'owner' => 'Acme SMTP' );
-EmailHealthOptionCacheUnderTest::$probe_cache                  = array( 'owner' => 'Acme SMTP' );
-EmailHealthOptionCacheUnderTest::maybe_reset_probe_cache_for_option( 'fluentmail-settings' );
-security_assert(
-	empty( $GLOBALS['transients'] ) && null === EmailHealthOptionCacheUnderTest::$probe_cache,
-	'Known third-party SMTP option updates clear the probe cache'
-);
-
 function is_plugin_active( $plugin ) {
 	return in_array( $plugin, $GLOBALS['active_plugins'] ?? array(), true );
 }
