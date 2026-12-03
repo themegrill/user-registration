@@ -8863,22 +8863,31 @@ if ( ! function_exists( 'ur_email_send_failed_handler' ) ) {
 			$raw_notice    = $raw_error_message;
 		}
 
+		static $last_message_cb = null;
+		static $last_raw_cb     = null;
+
+		if ( null !== $last_message_cb ) {
+			remove_filter( 'user_registration_email_send_failed_message', $last_message_cb );
+			$last_message_cb = null;
+		}
+
+		if ( null !== $last_raw_cb ) {
+			remove_filter( 'user_registration_email_send_failed_raw_message', $last_raw_cb );
+			$last_raw_cb = null;
+		}
+
 		if ( '' !== $error_message ) {
-			add_filter(
-				'user_registration_email_send_failed_message',
-				function ( $msg ) use ( $error_message ) {
-					return $error_message;
-				}
-			);
+			$last_message_cb = function ( $msg ) use ( $error_message ) {
+				return $error_message;
+			};
+			add_filter( 'user_registration_email_send_failed_message', $last_message_cb );
 		}
 
 		if ( '' !== $raw_notice ) {
-			add_filter(
-				'user_registration_email_send_failed_raw_message',
-				function ( $msg ) use ( $raw_notice ) {
-					return $raw_notice;
-				}
-			);
+			$last_raw_cb = function ( $msg ) use ( $raw_notice ) {
+				return $raw_notice;
+			};
+			add_filter( 'user_registration_email_send_failed_raw_message', $last_raw_cb );
 		}
 	}
 }

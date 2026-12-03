@@ -139,22 +139,6 @@
 			color: #374151;
 		}
 	}
-
-	&.is-expandable {
-		flex-direction: column;
-		align-items: stretch;
-		gap: 0;
-		padding-top: 14px;
-		padding-bottom: 16px;
-	}
-}
-
-.ur-eh-expandable-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 14px;
-	flex-wrap: wrap;
 }
 
 .ur-eh-item-main {
@@ -235,28 +219,6 @@
 	font-size: 13px;
 	color: #6b7280;
 	text-align: right;
-}
-
-.ur-eh-confirm-box {
-	margin-top: 12px;
-	padding: 14px 16px;
-	background: #f8f9fc;
-	border: 1px solid #e5e7eb;
-	border-radius: 6px;
-
-	p {
-		margin: 0 0 10px;
-		font-size: 13px;
-		color: #374151;
-		line-height: 1.55;
-	}
-}
-
-.ur-eh-confirm-actions {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	flex-wrap: wrap;
 }
 
 .ur-eh-inline-editor {
@@ -355,15 +317,11 @@
 	}
 }
 
-.ur-eh-test-hint {
-	font-size: 12.5px;
-	color: #6b7280;
-	margin-top: 6px;
-}
-
 // Unified Feedback Bar (used on Email Health and Settings > Emails > General)
 .ur-eh-fb-slot {
 	margin-top: 12px;
+	width: 100%;
+	align-self: stretch;
 
 	&:empty {
 		display: none;
@@ -467,6 +425,14 @@
 		outline: 2px solid #475bb2;
 		outline-offset: 2px;
 	}
+
+	&.is-send-btn {
+		height: 38px;
+	}
+
+	&.is-inline-btn {
+		height: 34px;
+	}
 }
 
 .ur-eh-btn-outline {
@@ -524,6 +490,10 @@
 	&:focus-visible {
 		outline: 2px solid #475bb2;
 		outline-offset: 2px;
+	}
+
+	&.is-inline-btn {
+		height: 34px;
 	}
 }
 

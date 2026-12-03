@@ -57,11 +57,15 @@ const SendTestEmail = ({ isOpen, onToggle, onEmailSent, numbering }) => {
 		}
 
 		setIsLoading(true);
+		setFeedbackState(null);
+		setSentWhileDisabled(false);
+		setLastError("");
 
 		try {
-			const adminURL =
+			const adminURL = (
 				window._UR_DASHBOARD_?.adminURL ||
-				window.location.origin + "/wp-admin/";
+				window.location.origin + "/wp-admin/"
+			).replace(/\/?$/, "/");
 			const response = await fetch(`${adminURL}admin-ajax.php`, {
 				method: "POST",
 				headers: {
@@ -75,14 +79,23 @@ const SendTestEmail = ({ isOpen, onToggle, onEmailSent, numbering }) => {
 				})
 			});
 
+			if (!response.ok) {
+				throw new Error(
+					__(
+						"Failed to send test email. Please refresh the page and try again.",
+						"user-registration"
+					)
+				);
+			}
+
 			const result = await response.json();
 
-			if (result.success) {
-				setSentEmail(email);
+			if (result && result.success) {
+				setSentEmail(result.data?.email || email);
 				setLastError("");
 				setSentWhileDisabled(Boolean(result.data?.emails_disabled));
 				setFeedbackState("sent");
-			} else if (result.data?.code === "invalid_email") {
+			} else if (result?.data?.code === "invalid_email") {
 				toast({
 					title: __("Invalid Email", "user-registration"),
 					description: result.data?.message,
@@ -92,8 +105,8 @@ const SendTestEmail = ({ isOpen, onToggle, onEmailSent, numbering }) => {
 				});
 			} else {
 				const errText =
-					result.data?.raw_error ||
-					result.data?.message ||
+					result?.data?.raw_error ||
+					result?.data?.message ||
 					__(
 						"Your server could not send the email.",
 						"user-registration"
@@ -123,9 +136,10 @@ const SendTestEmail = ({ isOpen, onToggle, onEmailSent, numbering }) => {
 		}
 		setIsConfirming(true);
 		try {
-			const adminURL =
+			const adminURL = (
 				window._UR_DASHBOARD_?.adminURL ||
-				window.location.origin + "/wp-admin/";
+				window.location.origin + "/wp-admin/"
+			).replace(/\/?$/, "/");
 			const response = await fetch(`${adminURL}admin-ajax.php`, {
 				method: "POST",
 				headers: {
@@ -299,7 +313,11 @@ const SendTestEmail = ({ isOpen, onToggle, onEmailSent, numbering }) => {
 									wrap="wrap"
 									role="status"
 								>
-									<Text fontSize="14px" color="gray.700" m="0">
+									<Text
+										fontSize="14px"
+										color="gray.700"
+										m="0"
+									>
 										{sprintf(
 											/* translators: %s: recipient email address */
 											__(

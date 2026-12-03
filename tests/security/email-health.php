@@ -97,7 +97,19 @@ function is_plugin_active( $plugin ) {
 	return in_array( $plugin, $GLOBALS['active_plugins'] ?? array(), true );
 }
 function wp_strip_all_tags( $string ) {
-	return trim( preg_replace( '@<(script|style)[^>]*?>.*?</\\1>@si', '', (string) $string ) );
+	$string = preg_replace( '@<(script|style)[^>]*?>.*?</\\1>@si', '', (string) $string );
+	return trim( strip_tags( (string) $string ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+}
+function ur_option_checked( $option, $default = false ) {
+	if ( ! array_key_exists( $option, $GLOBALS['options'] ?? array() ) ) {
+		return (bool) $default;
+	}
+	$val = $GLOBALS['options'][ $option ];
+	return true === $val || 'yes' === $val || '1' === (string) $val;
+}
+function get_posts() {
+	$GLOBALS['get_posts_calls'] = ( $GLOBALS['get_posts_calls'] ?? 0 ) + 1;
+	return array();
 }
 
 $failure_methods = array(
@@ -107,11 +119,19 @@ $failure_methods = array(
 	'get_active_known_smtp_plugins',
 	'select_primary_known_smtp',
 	'inspect_known_smtp_plugin',
+	'inspect_wp_mail_smtp_family',
+	'probe_third_party_transport',
+	'get_empty_probe_result',
+	'get_email_confirmation_info',
 );
 $code            = 'class EmailHealthFailuresUnderTest {';
 $code           .= 'const FAILURE_TRANSIENT = "user_registration_email_health_failures";';
 $code           .= 'const LEGACY_FAILURE_TRANSIENT = "user_registration_mail_send_failed_count";';
-$code           .= 'public static $known_smtp_plugins = array();';
+foreach ( $consts as $const ) {
+	$code .= "const {$const[1]} = {$const[2]};";
+}
+$code .= 'public static $known_smtp_plugins = array();';
+$code .= 'public static $probe_cache = null;';
 foreach ( $failure_methods as $method ) {
 	$code .= 'public static ' . security_function( $file, $method );
 }
@@ -130,6 +150,7 @@ $store_server_failure = function () {
 
 $GLOBALS['active_plugins'] = array();
 $GLOBALS['options']        = array();
+$GLOBALS['transients']     = array();
 $store_server_failure();
 $before = EmailHealthFailuresUnderTest::get_recent_failures();
 security_assert( 2 === (int) $before['count'] && 'Could not instantiate mail function.' === $before['last_error'], 'Server-mail failures are visible with no SMTP plugin' );
@@ -161,3 +182,45 @@ $store_server_failure();
 $after_connect = EmailHealthFailuresUnderTest::get_recent_failures();
 security_assert( 0 === (int) $after_connect['count'] && '' === $after_connect['last_error'], 'Server-mail failures clear once SmartSMTP has a connected mailer' );
 security_assert( 'smart-smtp:gmail' === EmailHealthFailuresUnderTest::get_active_provider_slug(), 'Connected SmartSMTP is a distinct transport' );
+
+// Cached unlisted/MU-plugin transport gets a distinct provider slug and clears stale server-mail failures.
+$GLOBALS['active_plugins']                 = array();
+$GLOBALS['options']                        = array();
+EmailHealthFailuresUnderTest::$probe_cache = null;
+$GLOBALS['transients']['user_registration_email_health_probe'] = array(
+	'owner'             => 'Acme SMTP',
+	'force_from'        => false,
+	'probe_error'       => '',
+	'probe_error_owner' => '',
+);
+$store_server_failure();
+$custom_smtp_failures = EmailHealthFailuresUnderTest::get_recent_failures();
+security_assert( 'other-smtp:acmesmtp' === EmailHealthFailuresUnderTest::get_active_provider_slug(), 'Cached custom transport gets a distinct provider slug' );
+security_assert( 0 === (int) $custom_smtp_failures['count'] && '' === $custom_smtp_failures['last_error'], 'Stale server-mail failures clear when a custom transport is active' );
+
+// Brevo requires transactional email activation, not just an API key.
+$GLOBALS['options'] = array(
+	'sib_main_option' => array( 'api_key' => 'test-key' ),
+	'sib_home_option' => array( 'activate_email' => 'no' ),
+);
+$brevo_inactive     = EmailHealthFailuresUnderTest::inspect_known_smtp_plugin( 'mailin/sendinblue.php' );
+security_assert( false === $brevo_inactive['configured'], 'Brevo with API key only is not treated as configured SMTP' );
+
+$GLOBALS['options']['sib_home_option'] = array( 'activate_email' => 'yes' );
+$brevo_active                          = EmailHealthFailuresUnderTest::inspect_known_smtp_plugin( 'mailin/sendinblue.php' );
+security_assert( true === $brevo_active['configured'], 'Brevo with API key and activate_email=yes is configured SMTP' );
+
+// WP Mail SMTP fallback must not treat a selected mailer with missing config as configured.
+$GLOBALS['options'] = array(
+	'wp_mail_smtp' => array(
+		'mail' => array( 'mailer' => 'sendlayer' ),
+	),
+);
+$wpmailsmtp_empty   = EmailHealthFailuresUnderTest::inspect_known_smtp_plugin( 'wp-mail-smtp/wp_mail_smtp.php' );
+security_assert( false === $wpmailsmtp_empty['configured'], 'WP Mail SMTP fallback rejects missing mailer settings' );
+
+// Email confirmation check skips querying forms when confirmation is already enabled.
+$GLOBALS['options']         = array( 'user_registration_enable_email_confirmation' => 'yes' );
+$GLOBALS['get_posts_calls'] = 0;
+$conf_enabled               = EmailHealthFailuresUnderTest::get_email_confirmation_info();
+security_assert( false === $conf_enabled['disabled'] && 0 === $GLOBALS['get_posts_calls'], 'Enabled email confirmation skips form query' );

@@ -594,6 +594,8 @@ class UR_Admin_Assets {
 						'lets_diagnose'          => __( "Let's Diagnose →", 'user-registration' ),
 						'confirm_failed'         => __( 'Could not confirm test email. Please refresh the page and try again.', 'user-registration' ),
 						'emails_disabled_notice' => __( 'Note: "Disable emails" is currently turned on in General settings, so registration emails are still paused.', 'user-registration' ),
+						'sr_action_needed'       => __( ' — action needed', 'user-registration' ),
+						'sr_check_recommended'   => __( ' — check recommended', 'user-registration' ),
 					),
 				)
 			);
@@ -640,9 +642,9 @@ class UR_Admin_Assets {
 							'sr_recommendation'           => __( 'Recommendation: ', 'user-registration' ),
 							'sr_passed'                   => __( 'Passed: ', 'user-registration' ),
 							'sr_info'                     => __( 'Info: ', 'user-registration' ),
-							'sr_optional'                 => __( 'Optional: ', 'user-registration' ),
 							'sr_action_needed'            => __( ' — action needed', 'user-registration' ),
 							'sr_check_recommended'        => __( ' — check recommended', 'user-registration' ),
+							'custom_mail_handler'         => __( 'Custom mail handler', 'user-registration' ),
 							'reg_emails_title'            => __( 'Registration Emails', 'user-registration' ),
 							'enabled'                     => __( 'Enabled', 'user-registration' ),
 							'all_disabled_title'          => __( 'All registration emails are disabled', 'user-registration' ),

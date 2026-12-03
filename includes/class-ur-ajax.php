@@ -3118,11 +3118,6 @@ class UR_AJAX {
 				$message = sprintf( __( 'Sender address updated to %s.', 'user-registration' ), $from_address );
 				break;
 
-			case 'clear_failures':
-				UR_Email_Health::clear_failures();
-				$message = __( 'Delivery status updated.', 'user-registration' );
-				break;
-
 			default:
 				wp_send_json_error( array( 'message' => __( 'Unknown email health action.', 'user-registration' ) ) );
 		}
@@ -3150,7 +3145,7 @@ class UR_AJAX {
 		}
 
 		$issue = isset( $_POST['issue'] ) ? UR_Email_Health::sanitize_incoming_issue( wp_unslash( $_POST['issue'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$smtp  = UR_Email_Health::detect_smtp();
+		$smtp  = UR_Email_Health::detect_smtp( array(), UR_Email_Health::PROBE_SKIP );
 
 		if ( isset( $smtp['status'] ) && in_array( $smtp['status'], array( 'other-smtp', 'other-smtp-unconfigured' ), true ) ) {
 			wp_send_json_error(
@@ -3231,6 +3226,10 @@ class UR_AJAX {
 
 		if ( is_null( $result ) ) {
 			wp_send_json_error( array( 'message' => __( 'Unable to connect to the filesystem. Please confirm your credentials.', 'user-registration' ) ) );
+		}
+
+		if ( false === $result ) {
+			wp_send_json_error( array( 'message' => __( 'Could not install SmartSMTP. Please try again.', 'user-registration' ) ) );
 		}
 
 		if ( is_plugin_inactive( $plugin_file ) ) {

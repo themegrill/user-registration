@@ -18,6 +18,7 @@
 		testEmail: (config.initial_report && config.initial_report.admin_email) || "",
 		waitingForExternalSetup: false,
 		editingFromInline: false,
+		inlineFromValue: "",
 		isWorking: false,
 		isSendingTest: false,
 		isConfirmingTest: false,
@@ -206,7 +207,7 @@
 		}
 		rootEl.innerHTML =
 			'<div class="ur-eh-card" id="ur-eh-card">' +
-			'  <div class="ur-eh-header" id="ur-eh-header-slot" role="status" aria-live="polite"></div>' +
+			'  <div class="ur-eh-header" id="ur-eh-header-slot"></div>' +
 			'  <div id="ur-eh-tips-slot"></div>' +
 			'  <ul class="ur-eh-list" id="ur-eh-list-slot"></ul>' +
 			'  <div class="ur-eh-test-footer">' +
@@ -220,7 +221,7 @@
 			'      <input type="email" class="ur-eh-input is-test-input" id="ur-eh-test-input" value="' +
 			esc(state.testEmail) +
 			'" />' +
-			'      <button type="button" class="ur-eh-btn-primary" id="ur-eh-send-btn" style="height:38px;">' +
+			'      <button type="button" class="ur-eh-btn-primary is-send-btn" id="ur-eh-send-btn">' +
 			esc(i18n.send_test_email) +
 			"</button>" +
 			"    </div>" +
@@ -411,7 +412,7 @@
 				title: i18n.probe_error_title,
 				desc: sprintf(
 					i18n.probe_error_desc,
-					smtp.probe_error_owner || "Custom mail handler",
+					smtp.probe_error_owner || i18n.custom_mail_handler || "Custom mail handler",
 					cleanErr(smtp.probe_error)
 				),
 				right: buildSmtpActionBtn()
@@ -455,7 +456,21 @@
 			});
 		}
 
-		// 3b. Conflicting SMTP plugins warning
+		// 3b. Custom mail hook error alongside a detected third-party transport
+		if (smtp.status === "other-smtp" && smtp.probe_error) {
+			issues.push({
+				type: "err",
+				title: i18n.probe_error_title,
+				desc: sprintf(
+					i18n.probe_error_desc,
+					smtp.probe_error_owner || i18n.custom_mail_handler || "Custom mail handler",
+					cleanErr(smtp.probe_error)
+				),
+				right: ""
+			});
+		}
+
+		// 3c. Conflicting SMTP plugins warning
 		if (conflicts.length > 0) {
 			const primaryName =
 				smtp.other_smtp_name || (smtp.provider_label ? smtp.provider_label : "SmartSMTP");
@@ -490,8 +505,10 @@
 				value: sprintf(i18n.managed_by, smtp.other_smtp_name || "SMTP")
 			});
 		} else if (fromOk) {
+			const fromUnverified = !smtpReady && !Boolean(fromInfo.matches_domain);
 			quietRows.push({
-				icon: "ok",
+				icon: fromUnverified ? "neutral" : "ok",
+				srPrefix: fromUnverified ? i18n.sr_info : i18n.sr_passed,
 				title: i18n.from_title,
 				value: fromInfo.first || report.admin_email || ""
 			});
@@ -508,19 +525,22 @@
 						"</button>",
 				extra: state.editingFromInline
 					? '<div class="ur-eh-inline-editor">' +
-						'<div class="ur-eh-inline-editor-hint">' +
+						'<div class="ur-eh-inline-editor-hint" id="ur-eh-inline-from-hint">' +
 						sprintf(i18n.from_editor_hint, esc(siteDomain)) +
 						"</div>" +
 						'<div class="ur-eh-inline-editor-row">' +
-						'<input type="email" multiple class="ur-eh-input is-inline-input" id="ur-eh-inline-from-input" value="' +
-						esc(fromInfo.suggested || "") +
+						'<label for="ur-eh-inline-from-input" class="screen-reader-text">' +
+						esc(i18n.from_title) +
+						"</label>" +
+						'<input type="email" multiple class="ur-eh-input is-inline-input" id="ur-eh-inline-from-input" aria-describedby="ur-eh-inline-from-hint" value="' +
+						esc(state.inlineFromValue || fromInfo.suggested || "") +
 						'" />' +
-						'<button type="button" class="ur-eh-btn-primary" style="height:34px;" data-action="save-inline-from" ' +
+						'<button type="button" class="ur-eh-btn-primary is-inline-btn" data-action="save-inline-from" ' +
 						(state.isWorking ? "disabled" : "") +
 						">" +
 						esc(i18n.save) +
 						"</button>" +
-						'<button type="button" class="ur-eh-btn-subtle" style="height:34px;" data-action="cancel-inline-from">' +
+						'<button type="button" class="ur-eh-btn-subtle is-inline-btn" data-action="cancel-inline-from">' +
 						esc(i18n.cancel) +
 						"</button>" +
 						"</div>" +
@@ -602,7 +622,7 @@
 		}
 
 		document.getElementById("ur-eh-header-slot").innerHTML =
-			'<div class="ur-eh-header-left">' +
+			'<div class="ur-eh-header-left" role="status" aria-live="polite">' +
 			'  <span class="ur-eh-status-ring ' +
 			ringClass +
 			'">' +
@@ -710,30 +730,6 @@
 			.map(function (row) {
 				const srPrefix = row.srPrefix || (row.icon === "ok" ? i18n.sr_passed : i18n.sr_info);
 				const valHtml = row.rawValue ? row.value : esc(row.value);
-				if (row.extra) {
-					return (
-						'<li class="ur-eh-item is-expandable">' +
-						'  <div class="ur-eh-expandable-head">' +
-						'    <div class="ur-eh-item-main" style="align-items:center;">' +
-						'      <span class="ur-eh-dot ' +
-						row.icon +
-						'" style="margin-top:0;" aria-hidden="true">' +
-						(row.icon === "ok" ? "✓" : "i") +
-						"</span>" +
-						'      <p class="ur-eh-item-title" style="font-weight:500;color:#374151;"><span class="screen-reader-text">' +
-						esc(srPrefix) +
-						"</span>" +
-						esc(row.title) +
-						"</p>" +
-						"    </div>" +
-						'    <div class="ur-eh-passed-value">' +
-						valHtml +
-						"</div>" +
-						"  </div>" +
-						row.extra +
-						"</li>"
-					);
-				}
 				return (
 					'<li class="ur-eh-item is-quiet">' +
 					'  <div class="ur-eh-item-main">' +
@@ -910,6 +906,7 @@
 					}
 					if (fixAction === "update_from_address") {
 						state.editingFromInline = false;
+						state.inlineFromValue = "";
 					}
 					if (res.data.message) {
 						showToast(res.data.message);
@@ -1263,6 +1260,19 @@
 
 		rootEl.querySelectorAll('[data-action="open-from-editor"]').forEach(function (el) {
 			el.onclick = function () {
+				const fromInfo = (state.report && state.report.from_address) || {};
+				const suggested = fromInfo.suggested || "";
+				const rawParts = String(fromInfo.raw || "")
+					.split(",")
+					.map(function (item) {
+						return item.trim();
+					})
+					.filter(Boolean);
+				// Preserve any secondary comma-separated addresses when suggesting a domain-aligned primary sender.
+				state.inlineFromValue =
+					rawParts.length > 1 && suggested
+						? [suggested].concat(rawParts.slice(1)).join(", ")
+						: suggested;
 				state.editingFromInline = true;
 				render();
 				const inp = document.getElementById("ur-eh-inline-from-input");
@@ -1287,12 +1297,16 @@
 		rootEl.querySelectorAll('[data-action="cancel-inline-from"]').forEach(function (el) {
 			el.onclick = function () {
 				state.editingFromInline = false;
+				state.inlineFromValue = "";
 				render();
 			};
 		});
 
 		const inlineFromInput = document.getElementById("ur-eh-inline-from-input");
 		if (inlineFromInput) {
+			inlineFromInput.oninput = function (e) {
+				state.inlineFromValue = e.target.value;
+			};
 			inlineFromInput.onkeydown = function (e) {
 				if (e.key === "Enter") {
 					e.preventDefault();
@@ -1306,6 +1320,9 @@
 			};
 		}
 
+		const scrollBehavior =
+			window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
 		rootEl.querySelectorAll("[data-fb]").forEach(function (el) {
 			el.onclick = function () {
 				const choice = el.getAttribute("data-fb");
@@ -1316,14 +1333,14 @@
 					state.testSentWhileDisabled = false;
 					state.report.incoming_issue = "not_received";
 					render();
-					window.scrollTo({ top: 0, behavior: "smooth" });
+					window.scrollTo({ top: 0, behavior: scrollBehavior });
 					focusHeaderVerdict();
 				} else if (choice === "spam") {
 					state.ehTestState = null;
 					state.testSentWhileDisabled = false;
 					state.report.incoming_issue = "spam";
 					render();
-					window.scrollTo({ top: 0, behavior: "smooth" });
+					window.scrollTo({ top: 0, behavior: scrollBehavior });
 					focusHeaderVerdict();
 				}
 			};

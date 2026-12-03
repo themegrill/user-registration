@@ -1610,7 +1610,12 @@ jQuery(function ($) {
 		var $button = $(this);
 		var email = $("#user_registration_email_send_to").val();
 		var i18n = (user_registration_send_email && user_registration_send_email.i18n) || {};
-		var emailHealthUrl = (user_registration_send_email && user_registration_send_email.email_health_url) || "";
+		var emailHealthUrl =
+			(user_registration_send_email && user_registration_send_email.email_health_url) ||
+			"admin.php?page=user-registration-settings&tab=email&section=email-health";
+		var diagnoseUrl = function (issue) {
+			return emailHealthUrl + (emailHealthUrl.indexOf("?") !== -1 ? "&" : "?") + "issue=" + issue;
+		};
 		var escHtml = function (str) {
 			return String(str === undefined || str === null ? "" : str)
 				.replace(/&/g, "&amp;")
@@ -1618,6 +1623,28 @@ jQuery(function ($) {
 				.replace(/>/g, "&gt;")
 				.replace(/"/g, "&quot;")
 				.replace(/'/g, "&#039;");
+		};
+		var syncSidebarDot = function (report) {
+			var dotEl = document.getElementById("ur-eh-sidebar-dot");
+			if (!dotEl || !report || typeof report.sidebar_dot !== "string") {
+				return;
+			}
+			dotEl.className = "ur-eh-sidebar-dot";
+			if (report.sidebar_dot === "critical") {
+				dotEl.classList.add("is-critical");
+				dotEl.innerHTML =
+					'<span class="ur-eh-dot-circle" aria-hidden="true"></span><span class="screen-reader-text">' +
+					escHtml(i18n.sr_action_needed || " — action needed") +
+					"</span>";
+			} else if (report.sidebar_dot === "warning") {
+				dotEl.classList.add("is-warning");
+				dotEl.innerHTML =
+					'<span class="ur-eh-dot-circle" aria-hidden="true"></span><span class="screen-reader-text">' +
+					escHtml(i18n.sr_check_recommended || " — check recommended") +
+					"</span>";
+			} else {
+				dotEl.innerHTML = "";
+			}
 		};
 		e.preventDefault();
 
@@ -1634,7 +1661,7 @@ jQuery(function ($) {
 		var $fieldWrap = $button.closest(".user-registration-global-settings--field");
 		var $fbSlot = $("#ur-gen-test-email-feedback");
 		if (!$fbSlot.length) {
-			$fbSlot = $('<div id="ur-gen-test-email-feedback" class="ur-eh-fb-slot" style="width:100%;align-self:stretch;" aria-live="polite"></div>');
+			$fbSlot = $('<div id="ur-gen-test-email-feedback" class="ur-eh-fb-slot" aria-live="polite"></div>');
 			if ($fieldWrap.length) {
 				$fieldWrap.append($fbSlot);
 			} else {
@@ -1668,11 +1695,16 @@ jQuery(function ($) {
 				).remove();
 
 				var json = response && response.responseJSON ? response.responseJSON : null;
+				if (json && json.data && json.data.report) {
+					syncSidebarDot(json.data.report);
+				}
 				if (json && json.success === true) {
-					var sentPrompt = (i18n.sent_prompt || "Test email sent to %s (it can take a minute). Did you receive it?")
-						.replace("%s", function () {
-							return "<strong>" + escHtml(email) + "</strong>";
-						});
+					var sentEmail = (json.data && json.data.email) || email;
+					var sentPrompt = escHtml(
+						i18n.sent_prompt || "Test email sent to %s (it can take a minute). Did you receive it?"
+					).replace("%s", function () {
+						return "<strong>" + escHtml(sentEmail) + "</strong>";
+					});
 					var disabledWarn = json.data && json.data.emails_disabled
 						? '<div class="ur-eh-fb-bar is-warn" role="status"><span>' +
 							escHtml(i18n.emails_disabled_notice || 'Note: "Disable emails" is currently turned on in General settings, so registration emails are still paused.') +
@@ -1704,6 +1736,9 @@ jQuery(function ($) {
 							})
 								.done(function (confirmRes) {
 									if (confirmRes && confirmRes.success) {
+										if (confirmRes.data && confirmRes.data.report) {
+											syncSidebarDot(confirmRes.data.report);
+										}
 										$fbSlot.empty();
 									} else {
 										$actions.prop("disabled", false);
@@ -1722,7 +1757,7 @@ jQuery(function ($) {
 										'<div class="ur-eh-fb-heading">' + escHtml(i18n.not_received_title || "Didn't receive the email?") + "</div>" +
 										'<div class="ur-eh-fb-desc">' + escHtml(i18n.not_received_desc || "") + "</div>" +
 									"</div>" +
-									'<a class="ur-eh-btn-primary" href="' + escHtml(emailHealthUrl + "&issue=not_received") + '">' + escHtml(i18n.lets_diagnose || "Let's Diagnose →") + "</a>" +
+									'<a class="ur-eh-btn-primary" href="' + escHtml(diagnoseUrl("not_received")) + '">' + escHtml(i18n.lets_diagnose || "Let's Diagnose →") + "</a>" +
 								"</div>"
 							);
 						} else if (choice === "spam") {
@@ -1732,7 +1767,7 @@ jQuery(function ($) {
 										'<div class="ur-eh-fb-heading">' + escHtml(i18n.spam_title || "Found it in Spam?") + "</div>" +
 										'<div class="ur-eh-fb-desc">' + escHtml(i18n.spam_desc || "") + "</div>" +
 									"</div>" +
-									'<a class="ur-eh-btn-primary" href="' + escHtml(emailHealthUrl + "&issue=spam") + '">' + escHtml(i18n.lets_diagnose || "Let's Diagnose →") + "</a>" +
+									'<a class="ur-eh-btn-primary" href="' + escHtml(diagnoseUrl("spam")) + '">' + escHtml(i18n.lets_diagnose || "Let's Diagnose →") + "</a>" +
 								"</div>"
 							);
 						}
@@ -1754,7 +1789,7 @@ jQuery(function ($) {
 								'<div class="ur-eh-fb-heading">' + escHtml(i18n.failed_title || "Couldn't send test email") + "</div>" +
 								'<div class="ur-eh-fb-desc">' + escHtml(rawErr) + " " + escHtml(i18n.failed_suffix || "We can check what's blocking delivery.") + "</div>" +
 							"</div>" +
-							'<a class="ur-eh-btn-primary" href="' + escHtml(emailHealthUrl + "&issue=failed") + '">' + escHtml(i18n.lets_diagnose || "Let's Diagnose →") + "</a>" +
+							'<a class="ur-eh-btn-primary" href="' + escHtml(diagnoseUrl("failed")) + '">' + escHtml(i18n.lets_diagnose || "Let's Diagnose →") + "</a>" +
 						"</div>"
 					);
 				}

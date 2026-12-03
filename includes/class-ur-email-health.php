@@ -208,7 +208,11 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 			$admin_email     = (string) get_option( 'admin_email', '' );
 			$recent_failures = self::get_recent_failures();
 			$smtp            = self::detect_smtp( $recent_failures, $probe_mode );
-			$from_address    = self::get_from_address_info( $site_domain, $admin_email );
+			// Re-evaluate failures if a cold-cache probe just discovered a custom transport.
+			if ( self::PROBE_SKIP !== $probe_mode && 'other-smtp' === $smtp['status'] && ( (int) $recent_failures['count'] > 0 || '' !== $recent_failures['last_error'] ) ) {
+				$recent_failures = self::get_recent_failures();
+			}
+			$from_address         = self::get_from_address_info( $site_domain, $admin_email );
 			$confirmation         = self::get_email_confirmation_info();
 			$emails_disabled      = ur_option_checked( 'user_registration_email_setting_disable_email' );
 			$test_email_confirmed = (bool) get_option( 'user_registration_successful_test_mail', false );
@@ -335,8 +339,9 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 					$has_warning = true;
 				}
 			} elseif ( ! empty( $active_known ) ) {
-				$primary = self::select_primary_known_smtp( $active_known );
-				if ( ! $primary['configured'] || count( $active_known ) > 1 ) {
+				$primary        = self::select_primary_known_smtp( $active_known );
+				$distinct_names = array_unique( wp_list_pluck( $active_known, 'name' ) );
+				if ( ! $primary['configured'] || count( $distinct_names ) > 1 ) {
 					$has_warning = true;
 				}
 			} elseif ( '' !== self::probe_third_party_transport( self::PROBE_SKIP )['probe_error'] ) {
@@ -764,7 +769,13 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 				case 'brevo-wp/brevo-wp.php':
 				case 'mailin/sendinblue.php':
 					$opts = get_option( 'sib_main_option', array() );
-					$ok   = is_array( $opts ) && ! empty( $opts['api_key'] );
+					$home = get_option( 'sib_home_option', array() );
+					// Brevo only handles wp_mail() when transactional email sending is explicitly enabled.
+					$ok = is_array( $opts )
+						&& ! empty( $opts['api_key'] )
+						&& is_array( $home )
+						&& isset( $home['activate_email'] )
+						&& 'yes' === $home['activate_email'];
 					return array(
 						'configured' => $ok,
 						'force_from' => false,
@@ -829,8 +840,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 				$configured = ! empty( $opts['smtp']['host'] );
 			} elseif ( isset( $opts[ $mailer ] ) && is_array( $opts[ $mailer ] ) ) {
 				$configured = ! empty( array_filter( $opts[ $mailer ] ) );
-			} else {
-				$configured = true;
 			}
 
 			return array(
@@ -1019,14 +1028,14 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 			$replacement = self::wp_mail_replacement_owner();
 			if ( '' !== $replacement ) {
 				$result['owner']      = $replacement;
-				$result['force_from'] = self::has_external_wp_mail_from_filter();
+				$result['force_from'] = self::has_external_wp_mail_from_filter( $replacement );
 				return $result;
 			}
 
 			$diverter = self::first_hook_owner( 'pre_wp_mail' );
 			if ( '' !== $diverter ) {
 				$result['owner']      = $diverter;
-				$result['force_from'] = self::has_external_wp_mail_from_filter();
+				$result['force_from'] = self::has_external_wp_mail_from_filter( $diverter );
 				return $result;
 			}
 
@@ -1061,7 +1070,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 							$result['owner'] = '' !== $cb_owner ? $cb_owner : __( 'Custom SMTP', 'user-registration' );
 							if ( isset( $candidate->From ) && '' !== $candidate->From && $sentinel !== $candidate->From ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 								$result['force_from'] = true;
-							} elseif ( self::has_external_wp_mail_from_filter() ) {
+							} elseif ( self::has_external_wp_mail_from_filter( $cb_owner ) ) {
 								$result['force_from'] = true;
 							}
 							return $result;
@@ -1079,14 +1088,42 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		}
 
 		/**
-		 * Check whether wp_mail_from filter overrides a sentinel sender address.
+		 * Check whether the detected transport overrides a sentinel sender address on wp_mail_from.
 		 *
+		 * @param string $expected_owner Owner name of the detected transport, or empty to check any non-UR callback.
 		 * @return bool
 		 */
-		private static function has_external_wp_mail_from_filter() {
+		private static function has_external_wp_mail_from_filter( $expected_owner = '' ) {
+			global $wp_filter;
+
+			if ( empty( $wp_filter['wp_mail_from'] ) || ! isset( $wp_filter['wp_mail_from']->callbacks ) ) {
+				return false;
+			}
+
 			$sentinel = 'ur-probe@example.invalid';
-			$filtered = (string) apply_filters( 'wp_mail_from', $sentinel );
-			return $sentinel !== $filtered && '' !== $filtered;
+			foreach ( $wp_filter['wp_mail_from']->callbacks as $callbacks ) {
+				foreach ( $callbacks as $callback ) {
+					if ( ! isset( $callback['function'] ) || ! is_callable( $callback['function'] ) ) {
+						continue;
+					}
+					if ( self::is_own_callback( $callback['function'] ) ) {
+						continue;
+					}
+					if ( '' !== $expected_owner && self::describe_callback_owner( $callback['function'] ) !== $expected_owner ) {
+						continue;
+					}
+					try {
+						$filtered = (string) call_user_func( $callback['function'], $sentinel );
+						if ( $sentinel !== $filtered && '' !== $filtered ) {
+							return true;
+						}
+					} catch ( Throwable $e ) {
+						unset( $e );
+					}
+				}
+			}
+
+			return false;
 		}
 
 		/**
@@ -1234,10 +1271,21 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @return array<string, mixed>
 		 */
 		private static function get_email_confirmation_info() {
-			$disabled           = ! ur_option_checked( 'user_registration_enable_email_confirmation', true );
+			$disabled = ! ur_option_checked( 'user_registration_enable_email_confirmation', true );
+			// Skip scanning registration forms when the Email Confirmation notification is already active.
+			if ( ! $disabled ) {
+				return array(
+					'disabled'                   => false,
+					'form_requires_confirmation' => false,
+					'first_form_title'           => '',
+					'form_count'                 => 0,
+				);
+			}
+
 			$global_login       = (string) get_option( 'user_registration_general_setting_login_options', 'default' );
 			$confirmation_modes = array( 'email_confirmation', 'admin_approval_after_email_confirmation' );
-			$required_forms     = array();
+			$first_form_title   = '';
+			$form_count         = 0;
 
 			$form_ids = get_posts(
 				array(
@@ -1255,20 +1303,24 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 				foreach ( $form_ids as $form_id ) {
 					$login_option = (string) ur_get_single_post_meta( $form_id, 'user_registration_form_setting_login_options', $global_login );
 					if ( in_array( $login_option, $confirmation_modes, true ) ) {
-						$title = get_the_title( $form_id );
-						/* translators: %d: form ID */
-						$required_forms[] = '' !== $title ? $title : sprintf( __( 'Form #%d', 'user-registration' ), $form_id );
+						++$form_count;
+						if ( '' === $first_form_title ) {
+							$title = get_the_title( $form_id );
+							/* translators: %d: form ID */
+							$first_form_title = '' !== $title ? $title : sprintf( __( 'Form #%d', 'user-registration' ), $form_id );
+						}
 					}
 				}
 			} elseif ( in_array( $global_login, $confirmation_modes, true ) ) {
-				$required_forms[] = __( 'Default Registration', 'user-registration' );
+				$first_form_title = __( 'Default Registration', 'user-registration' );
+				$form_count       = 1;
 			}
 
 			return array(
-				'disabled'                   => $disabled,
-				'form_requires_confirmation' => ! empty( $required_forms ),
-				'first_form_title'           => ! empty( $required_forms ) ? $required_forms[0] : '',
-				'form_count'                 => count( $required_forms ),
+				'disabled'                   => true,
+				'form_requires_confirmation' => $form_count > 0,
+				'first_form_title'           => $first_form_title,
+				'form_count'                 => $form_count,
 			);
 		}
 
@@ -1426,6 +1478,11 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 				}
 
 				return 'none';
+			}
+
+			$probe = self::probe_third_party_transport( self::PROBE_SKIP );
+			if ( '' !== $probe['owner'] ) {
+				return 'other-smtp:' . sanitize_key( $probe['owner'] );
 			}
 
 			return 'none';
