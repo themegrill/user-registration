@@ -7,7 +7,6 @@ project.properties
 .settings*
 .idea
 .vscode
-.cursor
 *.sublime-project
 *.sublime-workspace
 .sublimelinterrc

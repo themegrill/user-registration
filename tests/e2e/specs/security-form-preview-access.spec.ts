@@ -50,6 +50,9 @@ test("form and email previews are limited to registration managers @fresh @admin
     { nonce, secret, username, email, password: STRONG_PASSWORD },
   );
 
+  let visitor;
+  let subscriberContext;
+
   try {
     expect(created.postId, "private post was created").toBeGreaterThan(0);
     expect(created.userId, "subscriber was created").toBeGreaterThan(0);
@@ -71,6 +74,12 @@ test("form and email previews are limited to registration managers @fresh @admin
     expect(adminBare?.status()).toBe(403);
     expect(await page.content()).not.toContain(secret);
 
+    // Email previews stay nonce-gated even with Customizer-looking query args.
+    const emailBareCustomize = await page.goto(
+      "/?ur_email_preview=admin_email&customize_messenger_channel=preview-0",
+    );
+    expect(emailBareCustomize?.status()).toBe(403);
+
     const swapped = new URL(formPreview!, page.url());
     swapped.searchParams.set("form_id", String(created.postId));
     const wrongType = await page.goto(swapped.toString());
@@ -85,16 +94,15 @@ test("form and email previews are limited to registration managers @fresh @admin
     expect(emailAllowed?.status()).toBe(200);
     expect(await page.content()).not.toContain("Sorry, you are not allowed to preview this.");
 
-    const visitor = await newVisitor(browser);
+    visitor = await newVisitor(browser);
     const visitorPage = await visitor.newPage();
     const visitorDenied = await visitorPage.goto(bare);
     expect(visitorDenied?.status()).toBe(403);
     expect(await visitorPage.content()).not.toContain(secret);
     const emailDenied = await visitorPage.goto("/?ur_email_preview=admin_email");
     expect(emailDenied?.status()).toBe(403);
-    await visitor.close();
 
-    const subscriberContext = await browser.newContext({
+    subscriberContext = await browser.newContext({
       baseURL: BASE_URL,
       ignoreHTTPSErrors: true,
     });
@@ -113,8 +121,14 @@ test("form and email previews are limited to registration managers @fresh @admin
     expect(subscriberForm?.status()).toBe(403);
     const subscriberEmail = await subscriberPage.goto("/?ur_email_preview=admin_email");
     expect(subscriberEmail?.status()).toBe(403);
-    await subscriberContext.close();
+    // Admin nonces must not authorize a subscriber.
+    const subscriberStolenForm = await subscriberPage.goto(formPreview!);
+    expect(subscriberStolenForm?.status()).toBe(403);
+    const subscriberStolenEmail = await subscriberPage.goto(emailPreview!);
+    expect(subscriberStolenEmail?.status()).toBe(403);
   } finally {
+    await visitor?.close();
+    await subscriberContext?.close();
     await page.goto("/wp-admin/");
     await page.evaluate(
       async ({ nonce, postId, userId, adminId }) => {

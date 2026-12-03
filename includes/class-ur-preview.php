@@ -112,8 +112,9 @@ class UR_Preview {
 			return false;
 		}
 
-		// Customizer iframe: WP already authenticated the session.
-		if ( is_customize_preview() ) {
+		// Form/login Style Customizer frames: WP already authenticated the session.
+		// Email previews are never opened in the Customizer and stay nonce-gated.
+		if ( self::EMAIL_PREVIEW_NONCE !== $nonce_action && is_customize_preview() ) {
 			return true;
 		}
 
@@ -313,6 +314,10 @@ class UR_Preview {
 			return $template;
 		}
 
+		if ( ! self::current_user_can_preview( self::FORM_PREVIEW_NONCE ) ) {
+			$this->deny_preview_access();
+		}
+
 		wp_register_style( 'user-registration-form-preview-style', UR()->plugin_url() . '/assets/css/user-registration-form-preview.css', array(), UR()->version );
 		wp_register_style( 'ur-form-preview-tooltip', UR()->plugin_url() . '/assets/css/tooltipster/tooltipster-sideTip-borderless.min.css', array(), UR()->version );
 		wp_register_style( 'ur-form-preview-min-css', UR()->plugin_url() . '/assets/css/tooltipster/tooltipster.bundle.min.css', array(), UR()->version );
@@ -344,21 +349,15 @@ class UR_Preview {
 			)
 		);
 
-		$can_preview = self::current_user_can_preview( self::FORM_PREVIEW_NONCE );
-
 		ob_start();
-		if ( $can_preview ) {
-			self::generate_form_preview();
-		}
-
+		self::generate_form_preview();
 		$form_content = ob_get_clean();
-		ob_start();
-		if ( $can_preview ) {
-			self::side_panel_content();
-		}
 
+		ob_start();
+		self::side_panel_content();
 		$side_panel_content = ob_get_clean();
-		$template           = ur_get_template(
+
+		$template = ur_get_template(
 			'ur-form-preview-template.php',
 			array(
 				'form_content'       => $form_content,
