@@ -511,10 +511,11 @@ function ur_init_tooltips($elements, options) {
 					jQuery(helper.origin).attr("data-tip") || instance.content();
 
 				if ("string" === typeof tip && tip) {
+					// Missing sanitizer: escape to text so contentAsHTML cannot run markup.
 					instance.content(
 						"function" === typeof ur_sanitize_tooltip_html
 							? ur_sanitize_tooltip_html(tip)
-							: tip
+							: jQuery("<div>").text(tip).html()
 					);
 				}
 			}

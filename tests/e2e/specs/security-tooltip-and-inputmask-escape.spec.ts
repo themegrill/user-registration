@@ -7,12 +7,12 @@ const ORIGIN = "https://ur-security.test";
 
 /** The real sanitizer source, cut from the shipped script so the test can never drift from it. */
 function sanitizerSource(): string {
-  const source = fs.readFileSync(path.join(root, "assets/js/frontend/user-registration.js"), "utf8");
+  const source = fs.readFileSync(path.join(root, "assets/js/frontend/ur-tooltip-sanitize.js"), "utf8");
   const start = source.indexOf("var UR_TOOLTIP_ALLOWED_HTML");
   const endMarker = "return doc.body.innerHTML;\n}";
   const end = source.indexOf(endMarker, start);
-  expect(start, "sanitizer found in user-registration.js").toBeGreaterThan(-1);
-  expect(end, "sanitizer end found in user-registration.js").toBeGreaterThan(start);
+  expect(start, "sanitizer found in ur-tooltip-sanitize.js").toBeGreaterThan(-1);
+  expect(end, "sanitizer end found in ur-tooltip-sanitize.js").toBeGreaterThan(start);
   return source.slice(start, end + endMarker.length);
 }
 
