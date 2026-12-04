@@ -272,8 +272,20 @@ class UR_Abilities_Forms {
 			return $form;
 		}
 
+		if ( 'invite_code' === $input['type'] && ! function_exists( 'ur_register_invite_code_field' ) ) {
+			return UR_Abilities_Error::invalid( 'ur_abilities_addon_inactive', __( 'The Invite Codes addon is not active. Turn on user-registration-invite-codes before adding this field.', 'user-registration' ) );
+		}
+
 		if ( ! in_array( $input['type'], self::field_types(), true ) ) {
 			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_type', __( 'This field type is not available here. Pro fields need Pro, and password fields cannot be added.', 'user-registration' ) );
+		}
+
+		if ( 'invite_code' === $input['type'] ) {
+			$ready = self::prepare_invite_field( (int) $input['form_id'], isset( $input['code'] ) ? (string) $input['code'] : '' );
+
+			if ( is_wp_error( $ready ) ) {
+				return $ready;
+			}
 		}
 
 		$class = ur_load_form_field_class( $input['type'] );
@@ -858,5 +870,363 @@ class UR_Abilities_Forms {
 			'post'   => $post,
 			'values' => $values,
 		);
+	}
+
+	/**
+	 * List invite codes, including a raw list, the way the Invite Codes screen does.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	public static function list_invite_codes( $input ) {
+		$missing = self::invite_addon_missing();
+
+		if ( is_wp_error( $missing ) ) {
+			return $missing;
+		}
+
+		$rows  = self::invite_rows( isset( $input['form_id'] ) ? (int) $input['form_id'] : 0 );
+		$page  = UR_Abilities_Common::page( $input );
+		$slice = array_slice( $rows, ( $page['page'] - 1 ) * $page['per_page'], $page['per_page'] );
+
+		$page['has_more'] = count( $rows ) > $page['page'] * $page['per_page'];
+		$page['items']    = $slice;
+		$page['raw']      = implode( "\n", array_column( $rows, 'code' ) );
+
+		return $page;
+	}
+
+	/**
+	 * Add one invite code for a form, like Add New on the Invite Codes screen.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	public static function create_invite_code( $input ) {
+		$ready = self::invite_form( (int) $input['form_id'] );
+
+		if ( is_wp_error( $ready ) ) {
+			return $ready;
+		}
+
+		$code = self::clean_invite_code( $input['code'] ?? '' );
+
+		if ( '' === $code ) {
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'An invite code can use letters, numbers, hyphens and underscores.', 'user-registration' ) );
+		}
+
+		$codes = self::invite_codes();
+
+		if ( isset( $codes[ $code ] ) ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_no_change', __( 'That invite code already exists. Link it to the form, or choose another code.', 'user-registration' ) );
+		}
+
+		$details = self::invite_limits( $input );
+
+		if ( is_wp_error( $details ) ) {
+			return $details;
+		}
+
+		$codes[ $code ] = self::new_invite_row( (int) $input['form_id'], $details, 'manual' );
+		self::save_invite_codes( $codes );
+
+		return self::invite_output( $code, $codes[ $code ] );
+	}
+
+	/**
+	 * Generate random invite codes for a form, like Generate Random Codes.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	public static function generate_invite_codes( $input ) {
+		$ready = self::invite_form( (int) $input['form_id'] );
+
+		if ( is_wp_error( $ready ) ) {
+			return $ready;
+		}
+
+		$prefix = isset( $input['prefix'] ) ? self::clean_invite_code( $input['prefix'] ) : '';
+
+		if ( isset( $input['prefix'] ) && '' === $prefix ) {
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'A code prefix can use letters, numbers, hyphens and underscores.', 'user-registration' ) );
+		}
+
+		$details = self::invite_limits( $input );
+
+		if ( is_wp_error( $details ) ) {
+			return $details;
+		}
+
+		$codes   = self::invite_codes();
+		$created = array();
+		$count   = (int) $input['count'];
+
+		for ( $n = 0; $n < $count; $n++ ) {
+			$made = self::random_invite_code( $prefix, $codes );
+
+			if ( '' === $made ) {
+				return UR_Abilities_Error::failed( 'ur_abilities_create_failed', __( 'A unique invite code could not be generated. Try a different prefix.', 'user-registration' ) );
+			}
+
+			$codes[ $made ] = self::new_invite_row( (int) $input['form_id'], $details, 'random' );
+			$created[]      = self::invite_output( $made, $codes[ $made ] );
+		}
+
+		self::save_invite_codes( $codes );
+
+		return array(
+			'items' => $created,
+			'raw'   => implode( "\n", array_column( $created, 'code' ) ),
+		);
+	}
+
+	/**
+	 * Point an existing invite code at a form, like Select Form on the Invite Codes screen.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	public static function link_invite_code( $input ) {
+		$ready = self::invite_form( (int) $input['form_id'] );
+
+		if ( is_wp_error( $ready ) ) {
+			return $ready;
+		}
+
+		return self::link_code( (string) $input['code'], (int) $input['form_id'] );
+	}
+
+	/**
+	 * An invite code field stays locked until a code is tied to the form.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param int    $form_id Form ID.
+	 * @param string $code    Code to link, or empty to use one already on the form.
+	 * @return true|array|WP_Error
+	 */
+	public static function prepare_invite_field( $form_id, $code ) {
+		$ready = self::invite_form( $form_id );
+
+		if ( is_wp_error( $ready ) ) {
+			return $ready;
+		}
+
+		if ( '' !== $code ) {
+			return self::link_code( $code, $form_id );
+		}
+
+		if ( ! empty( self::invite_rows( $form_id ) ) ) {
+			return true;
+		}
+
+		$names = array_keys( self::invite_codes() );
+
+		if ( empty( $names ) ) {
+			return UR_Abilities_Error::invalid( 'ur_abilities_invite_code_required', __( 'This form has no invite code, so the field would stay locked. Create one with create-invite-code, or generate random codes with generate-invite-codes, for this form. list-invite-codes shows the raw list once codes exist.', 'user-registration' ) );
+		}
+
+		return UR_Abilities_Error::invalid(
+			'ur_abilities_invite_code_required',
+			sprintf(
+				/* translators: %s: invite codes, comma separated. */
+				__( 'This form has no invite code, so the field would stay locked. Link one with link-invite-code, or create a new one. Existing codes: %s.', 'user-registration' ),
+				implode( ', ', array_slice( $names, 0, 10 ) )
+			)
+		);
+	}
+
+	/**
+	 * The Invite Codes addon has to be active before its codes can be read or saved.
+	 *
+	 * @return true|WP_Error
+	 */
+	private static function invite_addon_missing() {
+		return function_exists( 'ur_register_invite_code_field' ) ? true : UR_Abilities_Error::invalid( 'ur_abilities_addon_inactive', __( 'The Invite Codes addon is not active. Turn on user-registration-invite-codes first.', 'user-registration' ) );
+	}
+
+	/**
+	 * A registration form, and the Invite Codes addon.
+	 *
+	 * @param int $form_id Form ID.
+	 * @return true|WP_Error
+	 */
+	private static function invite_form( $form_id ) {
+		$missing = self::invite_addon_missing();
+
+		if ( is_wp_error( $missing ) ) {
+			return $missing;
+		}
+
+		$form = self::form_post( $form_id );
+
+		return is_wp_error( $form ) ? $form : true;
+	}
+
+	/**
+	 * Saved invite codes, keyed by the code.
+	 *
+	 * @return array
+	 */
+	private static function invite_codes() {
+		$codes = get_option( 'ur_invite_codes', array() );
+
+		return is_array( $codes ) ? $codes : array();
+	}
+
+	/**
+	 * Save invite codes.
+	 *
+	 * @param array $codes Codes keyed by the code.
+	 */
+	private static function save_invite_codes( $codes ) {
+		update_option( 'ur_invite_codes', $codes );
+	}
+
+	/**
+	 * Code rows, optionally only those for one form.
+	 *
+	 * @param int $form_id Form ID, or 0 for every code.
+	 * @return array
+	 */
+	private static function invite_rows( $form_id ) {
+		$rows = array();
+
+		foreach ( self::invite_codes() as $code => $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+
+			if ( $form_id && (int) ( $row['form'] ?? 0 ) !== $form_id ) {
+				continue;
+			}
+
+			$rows[] = self::invite_output( (string) $code, $row );
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * One code in the shape an answer promises.
+	 *
+	 * @param string $code Code.
+	 * @param array  $row  Stored row.
+	 * @return array
+	 */
+	private static function invite_output( $code, $row ) {
+		return array(
+			'code'        => $code,
+			'form_id'     => (int) ( $row['form'] ?? 0 ),
+			'user_limit'  => (string) ( $row['user_limit'] ?? '' ),
+			'user_count'  => (string) ( $row['user_count'] ?? '' ),
+			'expiry_date' => (string) ( $row['expiry_date'] ?? '' ),
+			'source'      => (string) ( $row['source'] ?? '' ),
+		);
+	}
+
+	/**
+	 * A stored row matching Add New and Generate Random Codes.
+	 *
+	 * @param int    $form_id Form ID.
+	 * @param array  $details user_limit and expiry_date.
+	 * @param string $source  manual or random.
+	 * @return array
+	 */
+	private static function new_invite_row( $form_id, $details, $source ) {
+		return array(
+			'user_limit'    => $details['user_limit'],
+			'user_count'    => '',
+			'created_date'  => gmdate( 'Y-m-d' ),
+			'expiry_date'   => $details['expiry_date'],
+			'form'          => (string) $form_id,
+			'override_role' => '',
+			'role'          => '',
+			'source'        => $source,
+		);
+	}
+
+	/**
+	 * User limit and expiry from input.
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	private static function invite_limits( $input ) {
+		$expiry = isset( $input['expiry_date'] ) ? sanitize_text_field( (string) $input['expiry_date'] ) : '';
+
+		if ( '' !== $expiry ) {
+			$parts = explode( '-', $expiry );
+
+			if ( 3 !== count( $parts ) || ! checkdate( (int) $parts[1], (int) $parts[2], (int) $parts[0] ) ) {
+				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'The expiry date must be a date like 2026-12-31, or left empty.', 'user-registration' ) );
+			}
+		}
+
+		return array(
+			'user_limit'  => isset( $input['user_limit'] ) ? (string) absint( $input['user_limit'] ) : '',
+			'expiry_date' => $expiry,
+		);
+	}
+
+	/**
+	 * Letters, numbers, hyphens and underscores, or an empty string when the code is not usable.
+	 *
+	 * @param string $code Code.
+	 * @return string
+	 */
+	private static function clean_invite_code( $code ) {
+		$code = sanitize_text_field( (string) $code );
+
+		return preg_match( '/^[A-Za-z0-9_-]+$/', $code ) ? $code : '';
+	}
+
+	/**
+	 * A random code that is not already saved, using the same five letters as Generate Random Codes.
+	 *
+	 * @param string $prefix Prefix.
+	 * @param array  $codes  Codes already saved.
+	 * @return string Empty when a unique code could not be made.
+	 */
+	private static function random_invite_code( $prefix, $codes ) {
+		for ( $try = 0; $try < 20; $try++ ) {
+			$code = $prefix . substr( str_shuffle( 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' ), 0, 5 );
+
+			if ( ! isset( $codes[ $code ] ) ) {
+				return $code;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Point one saved code at a form.
+	 *
+	 * @param string $code    Code.
+	 * @param int    $form_id Form ID.
+	 * @return array|WP_Error
+	 */
+	private static function link_code( $code, $form_id ) {
+		$code  = self::clean_invite_code( $code );
+		$codes = self::invite_codes();
+
+		if ( '' === $code || ! isset( $codes[ $code ] ) || ! is_array( $codes[ $code ] ) ) {
+			return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'That invite code does not exist. List them, or create a new one.', 'user-registration' ) );
+		}
+
+		$codes[ $code ]['form'] = (string) $form_id;
+		self::save_invite_codes( $codes );
+
+		return self::invite_output( $code, $codes[ $code ] );
 	}
 }

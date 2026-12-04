@@ -629,6 +629,62 @@ class UR_Abilities_Data {
 	}
 
 	/**
+	 * Run the list invite codes ability.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @see UR_Abilities_Forms::list_invite_codes()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function list_invite_codes( ...$args ) {
+		return UR_Abilities_Forms::list_invite_codes( ...$args );
+	}
+
+	/**
+	 * Run the create invite code ability.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @see UR_Abilities_Forms::create_invite_code()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function create_invite_code( ...$args ) {
+		return UR_Abilities_Forms::create_invite_code( ...$args );
+	}
+
+	/**
+	 * Run the generate invite codes ability.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @see UR_Abilities_Forms::generate_invite_codes()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function generate_invite_codes( ...$args ) {
+		return UR_Abilities_Forms::generate_invite_codes( ...$args );
+	}
+
+	/**
+	 * Run the link invite code ability.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @see UR_Abilities_Forms::link_invite_code()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function link_invite_code( ...$args ) {
+		return UR_Abilities_Forms::link_invite_code( ...$args );
+	}
+
+	/**
 	 * Run the update form field ability.
 	 *
 	 * @since xx.xx.xx

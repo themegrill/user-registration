@@ -752,6 +752,22 @@ class UR_Abilities {
 			'pattern'   => '^[a-zA-Z_][a-zA-Z0-9_]*$',
 			'maxLength' => 100,
 		);
+		$invite_code          = array(
+			'type'      => 'string',
+			'pattern'   => '^[A-Za-z0-9_-]+$',
+			'minLength' => 1,
+			'maxLength' => 100,
+		);
+		$invite_item          = self::object_schema(
+			array(
+				'code'        => $string,
+				'form_id'     => $count,
+				'user_limit'  => $string,
+				'user_count'  => $string,
+				'expiry_date' => $string,
+				'source'      => $string,
+			)
+		);
 		$field_changes        = array(
 			'label'       => $label,
 			'required'    => array( 'type' => 'boolean' ),
@@ -831,10 +847,14 @@ class UR_Abilities {
 			)
 		);
 
+		$invite_page                      = self::page_schema( $invite_item );
+		$invite_page['properties']['raw'] = $string;
+		$invite_page['required'][]        = 'raw';
+
 		return array(
 			'forms'       => array(
 				'label'       => __( 'Forms', 'user-registration' ),
-				'description' => __( 'Lets AI assistants see your registration forms and their fields. The other switches let them create a draft form from a template, add, change, move and remove fields, and change some form settings.', 'user-registration' ),
+				'description' => __( 'Lets AI assistants see your registration forms and their fields. The other switches let them create a draft form from a template, add, change, move and remove fields, set up invite codes, and change some form settings.', 'user-registration' ),
 				'groups'      => array(
 					'view'        => array( 'label' => __( 'See forms', 'user-registration' ) ),
 					'create'      => array(
@@ -843,7 +863,7 @@ class UR_Abilities {
 					),
 					'edit-fields' => array(
 						'label'     => __( 'Edit form fields', 'user-registration' ),
-						'abilities' => array( 'add-form-field', 'update-form-field', 'move-form-field', 'set-form-layout', 'remove-form-field' ),
+						'abilities' => array( 'add-form-field', 'update-form-field', 'move-form-field', 'set-form-layout', 'remove-form-field', 'list-invite-codes', 'create-invite-code', 'generate-invite-codes', 'link-invite-code' ),
 					),
 					'settings'    => array(
 						'label'     => __( 'Change form settings', 'user-registration' ),
@@ -851,7 +871,7 @@ class UR_Abilities {
 					),
 				),
 				'abilities'   => array(
-					'list-forms'           => array(
+					'list-forms'            => array(
 						'caps'        => array( 'edit_user_registrations', 'edit_others_user_registrations', 'edit_published_user_registrations', 'edit_private_user_registrations' ),
 						'label'       => __( 'List registration forms', 'user-registration' ),
 						'description' => __( 'List editable registration forms. Pagination follows scanned form pages; inaccessible forms are omitted.', 'user-registration' ),
@@ -860,7 +880,7 @@ class UR_Abilities {
 						'permission'  => array( __CLASS__, 'forms_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'list_forms' ),
 					),
-					'get-form'             => array(
+					'get-form'              => array(
 						'label'       => __( 'Get registration form', 'user-registration' ),
 						'description' => __( 'Read form identity and field definitions without raw settings or default values.', 'user-registration' ),
 						'input'       => array( 'id' => $id ),
@@ -869,7 +889,7 @@ class UR_Abilities {
 						'permission'  => array( __CLASS__, 'forms_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'get_form' ),
 					),
-					'list-form-templates'  => array(
+					'list-form-templates'   => array(
 						'label'       => __( 'List form templates', 'user-registration' ),
 						'description' => __( 'List the templates a new registration form can start from, as on the Add New form screen. Templates that need a higher plan are marked as not available. Also says whether another form may be created.', 'user-registration' ),
 						'output'      => self::object_schema(
@@ -899,7 +919,7 @@ class UR_Abilities {
 						'permission'  => array( __CLASS__, 'forms_write_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'list_form_templates' ),
 					),
-					'create-form'          => array(
+					'create-form'           => array(
 						'label'       => __( 'Create registration form', 'user-registration' ),
 						'description' => __( 'Create a registration form from a template with a title, like Add New on the forms screen. The form starts as a draft for the admin to check and publish. A second form needs the Multiple Registration module.', 'user-registration' ),
 						'level'       => 'write',
@@ -916,21 +936,100 @@ class UR_Abilities {
 						'permission'  => array( __CLASS__, 'forms_write_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'create_form' ),
 					),
-					'add-form-field'       => array(
+					'add-form-field'        => array(
 						'label'       => __( 'Add form field', 'user-registration' ),
-						'description' => __( 'Add a field to a form and save it like the form builder. It goes after after_field, or at the end of the form. type is one of this site\'s field types, for example text, email, select or checkbox; Pro fields need Pro and password fields cannot be added.', 'user-registration' ),
+						'description' => __( 'Add a field to a form and save it like the form builder. It goes after after_field, or at the end of the form. type is one of this site\'s field types, for example text, email, select or checkbox; Pro fields need Pro and password fields cannot be added. An invite_code field stays locked until a code is tied to the form: pass code to link an existing one, or create or generate codes first. list-invite-codes shows the raw list.', 'user-registration' ),
 						'level'       => 'write',
 						'input'       => array(
 							'form_id'     => $id,
 							'type'        => $key,
 							'after_field' => $field_name,
+							'code'        => $invite_code,
 						) + $field_changes,
 						'required'    => array( 'form_id', 'type' ),
 						'output'      => $detail,
 						'permission'  => array( __CLASS__, 'forms_write_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'add_form_field' ),
 					),
-					'update-form-field'    => array(
+					'list-invite-codes'     => array(
+						'label'       => __( 'List invite codes', 'user-registration' ),
+						'description' => __( 'List invite codes, and a raw list of every matching code, like the Invite Codes screen. Pass form_id to see only the codes tied to that form. The Invite Codes addon must be active.', 'user-registration' ),
+						'input'       => array( 'form_id' => $id ) + $pagination,
+						'output'      => $invite_page,
+						'permission'  => array( __CLASS__, 'settings_permission' ),
+						'execute'     => array( 'UR_Abilities_Data', 'list_invite_codes' ),
+					),
+					'create-invite-code'    => array(
+						'label'       => __( 'Create invite code', 'user-registration' ),
+						'description' => __( 'Add one invite code and tie it to a form, like Add New on the Invite Codes screen. Leave user_limit and expiry_date empty for no limit and no expiry. The code can use letters, numbers, hyphens and underscores.', 'user-registration' ),
+						'level'       => 'write',
+						'input'       => array(
+							'code'        => $invite_code,
+							'form_id'     => $id,
+							'user_limit'  => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+								'maximum' => 1000000,
+							),
+							'expiry_date' => array(
+								'type'      => 'string',
+								'maxLength' => 10,
+							),
+						),
+						'required'    => array( 'code', 'form_id' ),
+						'output'      => $invite_item,
+						'permission'  => array( __CLASS__, 'forms_write_permission' ),
+						'execute'     => array( 'UR_Abilities_Data', 'create_invite_code' ),
+					),
+					'generate-invite-codes' => array(
+						'label'       => __( 'Generate invite codes', 'user-registration' ),
+						'description' => __( 'Generate random invite codes and tie them to a form, like Generate Random Codes. count is how many, from 1 to 50. prefix is optional. Each code is the prefix plus five letters.', 'user-registration' ),
+						'level'       => 'write',
+						'input'       => array(
+							'form_id'     => $id,
+							'count'       => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+								'maximum' => 50,
+							),
+							'prefix'      => $invite_code,
+							'user_limit'  => array(
+								'type'    => 'integer',
+								'minimum' => 1,
+								'maximum' => 1000000,
+							),
+							'expiry_date' => array(
+								'type'      => 'string',
+								'maxLength' => 10,
+							),
+						),
+						'required'    => array( 'form_id', 'count' ),
+						'output'      => self::object_schema(
+							array(
+								'items' => array(
+									'type'  => 'array',
+									'items' => $invite_item,
+								),
+								'raw'   => $string,
+							)
+						),
+						'permission'  => array( __CLASS__, 'forms_write_permission' ),
+						'execute'     => array( 'UR_Abilities_Data', 'generate_invite_codes' ),
+					),
+					'link-invite-code'      => array(
+						'label'       => __( 'Link invite code', 'user-registration' ),
+						'description' => __( 'Tie an existing invite code to a form, like Select Form on the Invite Codes screen. A code belongs to one form, so this moves it if it was tied to another. The field on that form can then be unlocked.', 'user-registration' ),
+						'level'       => 'write',
+						'input'       => array(
+							'code'    => $invite_code,
+							'form_id' => $id,
+						),
+						'required'    => array( 'code', 'form_id' ),
+						'output'      => $invite_item,
+						'permission'  => array( __CLASS__, 'forms_write_permission' ),
+						'execute'     => array( 'UR_Abilities_Data', 'link_invite_code' ),
+					),
+					'update-form-field'     => array(
 						'label'       => __( 'Update form field', 'user-registration' ),
 						'description' => __( 'Change a field\'s label, required setting, placeholder, description or choices, and save the form like the form builder. Nothing else about the field changes.', 'user-registration' ),
 						'level'       => 'write',
@@ -943,7 +1042,7 @@ class UR_Abilities {
 						'permission'  => array( __CLASS__, 'forms_write_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'update_form_field' ),
 					),
-					'move-form-field'      => array(
+					'move-form-field'       => array(
 						'label'       => __( 'Move form field', 'user-registration' ),
 						'description' => __( 'Move a field to just after after_field, or to the top of the form when after_field is left out, and save the form like the form builder.', 'user-registration' ),
 						'level'       => 'write',
@@ -957,7 +1056,7 @@ class UR_Abilities {
 						'permission'  => array( __CLASS__, 'forms_write_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'move_form_field' ),
 					),
-					'set-form-layout'      => array(
+					'set-form-layout'       => array(
 						'label'       => __( 'Set form layout', 'user-registration' ),
 						'description' => __( 'Lay out a form\'s fields in rows of 1 to 3 columns, like the column picker in the form builder, and save it. rows lists each row; each row lists its columns; each column lists field names from top to bottom. Every field of the form must be placed once. Read the form first to see its fields and current layout.', 'user-registration' ),
 						'level'       => 'write',
@@ -985,7 +1084,7 @@ class UR_Abilities {
 						'permission'  => array( __CLASS__, 'forms_write_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'set_form_layout' ),
 					),
-					'remove-form-field'    => array(
+					'remove-form-field'     => array(
 						'label'       => __( 'Remove form field', 'user-registration' ),
 						'description' => __( 'Remove a field from a form and save it like the form builder. The email and password fields cannot be removed. Shows a preview first.', 'user-registration' ),
 						'level'       => 'write',
@@ -1000,7 +1099,7 @@ class UR_Abilities {
 						'preview'     => array( 'UR_Abilities_Data', 'preview_remove_form_field' ),
 						'execute'     => array( 'UR_Abilities_Data', 'remove_form_field' ),
 					),
-					'get-form-settings'    => array(
+					'get-form-settings'     => array(
 						'label'       => __( 'Get form settings', 'user-registration' ),
 						'description' => __( 'Read the form settings AI assistants may change, the roles and login options allowed, and the shortcode that places the form on a page.', 'user-registration' ),
 						'input'       => array( 'id' => $id ),
@@ -1009,7 +1108,7 @@ class UR_Abilities {
 						'permission'  => array( __CLASS__, 'forms_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'get_form_settings' ),
 					),
-					'update-form-settings' => array(
+					'update-form-settings'  => array(
 						'label'       => __( 'Update form settings', 'user-registration' ),
 						'description' => __( 'Change some settings of a form: login option, role of new members, redirect after sign-up, submit button label and success message position. Other settings stay as they are. Admin-level roles are never allowed. Email settings are not included. Shows a preview first.', 'user-registration' ),
 						'level'       => 'write',
