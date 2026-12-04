@@ -14,6 +14,8 @@
  *    and AJAX::confirm_payment() must allow a succeeded browser callback when the webhook already settled it.
  * 7. handle_succeeded_invoice() must call sendEmail() when it moves a pending/failed order to completed, because
  *    the later browser confirm_payment()/update_order() path returns early on already-completed orders.
+ * 8. update_order() lock timeout must succeed (without sending email) when the webhook already completed this
+ *    PaymentIntent, and still error when the order remains pending.
  *
  * @package UserRegistration/Tests
  */
@@ -58,8 +60,23 @@ namespace Stripe {
 
 	class PaymentIntent {
 		public static function retrieve( $id ) {
-			return (object) array( 'amount_received' => 2900 );
+			$row = $GLOBALS['stripe_payment_intents'][ $id ] ?? array();
+			return (object) array_merge(
+				array(
+					'id'              => $id,
+					'status'          => 'succeeded',
+					'livemode'        => false,
+					'amount'          => 1000,
+					'amount_received' => 1000,
+					'currency'        => 'gbp',
+				),
+				$row
+			);
 		}
+	}
+
+	class Stripe {
+		public static function setApiKey( $key ) {}
 	}
 }
 
@@ -118,6 +135,12 @@ namespace {
 	class MembersOrderRepository {
 		public function get_member_orders( $member_id ) {
 			return $GLOBALS['latest_order'];
+		}
+		public function does_transaction_id_exists( $transaction_id, $exclude_id = 0 ) {
+			return false;
+		}
+		public function update( $id, $data ) {
+			return ( new OrdersRepository() )->update( $id, $data );
 		}
 	}
 
@@ -229,11 +252,20 @@ namespace {
 			$GLOBALS['locks_released'][] = $name;
 			return 1;
 		}
+		public function get_subscription_data_by_member_and_membership_id( $member_id, $item_id ) {
+			foreach ( $GLOBALS['subscriptions_db'] as $row ) {
+				if ( (int) ( $row['user_id'] ?? 0 ) === (int) $member_id && (int) ( $row['item_id'] ?? 0 ) === (int) $item_id ) {
+					return $row;
+				}
+			}
+			return array();
+		}
 	}
 
 	class MembershipRepoDouble {
 		public function get_single_membership_by_ID( $id ) {
 			return array(
+				'post_title' => 'QA Plan',
 				'meta_value' => json_encode(
 					array(
 						'type'         => 'subscription',
@@ -399,7 +431,37 @@ namespace {
 		$GLOBALS['emails_sent']         = array();
 		$GLOBALS['email_due']           = array();
 		$GLOBALS['order_create_ok']     = true;
+		$GLOBALS['stripe_payment_intents'] = array();
+		$GLOBALS['cleared_pending_sessions'] = array();
 	}
+
+	eval(
+		'class StripeConfirmLockRunner {
+			public $members_orders_repository;
+			public $orders_repository;
+			public $members_subscription_repository;
+			public $membership_repository;
+			public function __construct() {
+				$this->members_orders_repository       = new MembersOrderRepository();
+				$this->orders_repository               = new OrdersRepository();
+				$this->members_subscription_repository = new SubscriptionRepoDouble();
+				$this->membership_repository           = new MembershipRepoDouble();
+			}
+			public static function get_stripe_settings() {
+				return array(
+					"secret_key"      => "sk_test_fixture",
+					"publishable_key" => "pk_test_fixture",
+					"mode"            => "test",
+					"is_stipe_enabled"=> "yes",
+				);
+			}
+			private function is_amount_checked_order( $order ) {
+				return false;
+			}
+			private ' . security_function( $stripe_file, 'update_order_error' ) . '
+			public ' . security_function( $stripe_file, 'update_order' ) . '
+		}'
+	);
 
 	$runner = new Stripe3dsPendingRunner();
 
@@ -722,6 +784,59 @@ namespace {
 		}
 	}
 	security_assert( $warned_lock && 'active' === $GLOBALS['subscriptions_db'][90]['status'], 'Unavailable GET_LOCK logs a warning and still completes the 3DS subscription' );
+
+	// 11c. Browser confirm waiting on the invoice lock succeeds when the webhook already completed this PaymentIntent.
+	reset_3ds_fixtures();
+	$confirm_runner                          = new StripeConfirmLockRunner();
+	$GLOBALS['lock_acquire_ok']              = false;
+	$GLOBALS['orders_by_tx']['pi_cfm_done']  = array(
+		'ID'               => 201,
+		'user_id'          => 71,
+		'item_id'          => 12,
+		'subscription_id'  => 91,
+		'payment_method'   => 'stripe',
+		'status'           => 'completed',
+		'transaction_id'   => 'pi_cfm_done',
+		'order_type'       => 'subscription',
+		'total_amount'     => 10,
+	);
+	$GLOBALS['latest_order']                 = $GLOBALS['orders_by_tx']['pi_cfm_done'];
+	$GLOBALS['subscriptions_db'][91]         = array( 'ID' => 91, 'user_id' => 71, 'item_id' => 12, 'status' => 'pending' );
+	$_POST                                   = array( 'member_id' => 71 );
+	$res_cfm_done                            = $confirm_runner->update_order(
+		array(
+			'payment_status' => 'succeeded',
+			'payment_result' => array( 'paymentIntent' => array( 'id' => 'pi_cfm_done' ) ),
+		)
+	);
+	security_assert( true === ( $res_cfm_done['status'] ?? false ), 'update_order() returns success on lock timeout when the webhook already completed this PaymentIntent' );
+	security_assert( 'active' === $GLOBALS['subscriptions_db'][91]['status'], 'update_order() heals a still-pending subscription after lock timeout on a completed order' );
+	security_assert( array() === $GLOBALS['emails_sent'], 'update_order() does not send payment email while the webhook still holds the invoice lock' );
+
+	// 11d. Lock timeout still errors when the order is not yet completed for this PaymentIntent.
+	reset_3ds_fixtures();
+	$confirm_runner                          = new StripeConfirmLockRunner();
+	$GLOBALS['lock_acquire_ok']              = false;
+	$GLOBALS['orders_by_tx']['pi_cfm_wait']  = array(
+		'ID'             => 202,
+		'user_id'        => 72,
+		'item_id'        => 12,
+		'payment_method' => 'stripe',
+		'status'         => 'pending',
+		'transaction_id' => 'pi_cfm_wait',
+		'order_type'     => 'subscription',
+		'total_amount'   => 10,
+	);
+	$GLOBALS['latest_order']                 = $GLOBALS['orders_by_tx']['pi_cfm_wait'];
+	$_POST                                   = array( 'member_id' => 72 );
+	$res_cfm_wait                            = $confirm_runner->update_order(
+		array(
+			'payment_status' => 'succeeded',
+			'payment_result' => array( 'paymentIntent' => array( 'id' => 'pi_cfm_wait' ) ),
+		)
+	);
+	security_assert( false === ( $res_cfm_wait['status'] ?? true ), 'update_order() still errors on lock timeout when the order remains pending' );
+	security_assert( false !== strpos( (string) ( $res_cfm_wait['message'] ?? '' ), 'already in progress' ), 'Lock timeout while pending surfaces the in-progress confirmation message' );
 
 	// 12. Failed order update in handle_succeeded_invoice() aborts with 500, releases lock, and does not activate subscription or grant role.
 	reset_3ds_fixtures();

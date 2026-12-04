@@ -1199,6 +1199,53 @@ class StripeService {
 				$confirm_lock_name   = 'urm_stripe_inv_' . md5( (string) $pi_id );
 				$confirm_lock_result = $this->members_subscription_repository->acquire_lock( $confirm_lock_name );
 				if ( false === $confirm_lock_result ) {
+					// Webhook may still be finishing emails under the lock after it already claimed the order.
+					// Returning an error here would skip auto-login and, for upgrades, wrongly revert the plan.
+					$settled_order = $this->members_orders_repository->get_member_orders( $member_id );
+					$settled_order = is_array( $settled_order ) ? $settled_order : array();
+					if (
+						! empty( $settled_order )
+						&& (int) $latest_order['ID'] === (int) $settled_order['ID']
+						&& 'completed' === ( $settled_order['status'] ?? '' )
+						&& 'stripe' === ( $settled_order['payment_method'] ?? '' )
+						&& ! empty( $settled_order['transaction_id'] )
+						&& hash_equals( (string) $settled_order['transaction_id'], (string) $pi_id )
+					) {
+						if ( method_exists( $this->members_subscription_repository, 'get_subscription_data_by_member_and_membership_id' ) ) {
+							$settled_subscription = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $settled_order['item_id'] );
+						} else {
+							$settled_subscription = array();
+						}
+						if ( ! empty( $settled_subscription['ID'] ) && in_array( $settled_order['order_type'] ?? '', array( 'paid', 'subscription' ), true ) && in_array( $settled_subscription['status'] ?? '', array( 'pending', 'trial' ), true ) ) {
+							$this->members_subscription_repository->update(
+								$settled_subscription['ID'],
+								array(
+									'status'     => 'active',
+									'start_date' => gmdate( 'Y-m-d 00:00:00' ),
+								)
+							);
+						}
+
+						PaymentGatewayLogging::log_general(
+							'stripe',
+							'Payment confirmation waited on the invoice lock; order already completed' . "\n" . wp_json_encode(
+								array(
+									'event_type'        => 'confirm_lock_timeout_order_settled',
+									'member_id'         => $member_id,
+									'order_id'          => $settled_order['ID'],
+									'payment_intent_id' => $pi_id,
+								),
+								JSON_PRETTY_PRINT
+							),
+							'notice'
+						);
+
+						$response['message'] = $is_upgrading ? __( 'Membership upgraded successfully.', 'user-registration' ) : get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) );
+						$response['status']  = true;
+
+						return $response;
+					}
+
 					return $this->update_order_error(
 						$response,
 						__( 'Payment confirmation is already in progress. Please wait a moment and try again.', 'user-registration' ),
