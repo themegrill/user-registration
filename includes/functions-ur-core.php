@@ -9278,25 +9278,50 @@ if ( ! function_exists( 'ur_email_send_failed_handler' ) ) {
 			array( 'source' => 'ur_mail_logs' )
 		);
 
-		if ( '' !== json_decode( $error_instance->get_error_message() ) ) {
-			/* translators: %s: Status Log URL*/
+		$raw_error_message = trim( (string) $error_instance->get_error_message() );
+		$decoded_error     = '' !== $raw_error_message ? json_decode( $raw_error_message, true ) : null;
+		// Only link to the status log when wp_mail_failed passes a structured JSON error payload.
+		$is_json_payload = ( '' !== $raw_error_message && JSON_ERROR_NONE === json_last_error() && is_array( $decoded_error ) );
+
+		if ( $is_json_payload ) {
 			$error_message = wp_kses_post(
 				sprintf(
+					/* translators: %s: Status Log URL */
 					__( 'Please check the `ur_mail_logs` log under <a target="_blank" href="%s">Status Log</a> section.', 'user-registration' ),
 					admin_url( 'admin.php?page=user-registration-settings&tab=tools&section=logs' )
 				)
 			);
+			$raw_notice    = '';
 		} else {
-			$error_message = $error_instance->get_error_message();
+			$error_message = $raw_error_message;
+			$raw_notice    = $raw_error_message;
+		}
+
+		static $last_message_cb = null;
+		static $last_raw_cb     = null;
+
+		if ( null !== $last_message_cb ) {
+			remove_filter( 'user_registration_email_send_failed_message', $last_message_cb );
+			$last_message_cb = null;
+		}
+
+		if ( null !== $last_raw_cb ) {
+			remove_filter( 'user_registration_email_send_failed_raw_message', $last_raw_cb );
+			$last_raw_cb = null;
 		}
 
 		if ( '' !== $error_message ) {
-			add_filter(
-				'user_registration_email_send_failed_message',
-				function ( $msg ) use ( $error_message ) {
-					return $error_message;
-				}
-			);
+			$last_message_cb = function ( $msg ) use ( $error_message ) {
+				return $error_message;
+			};
+			add_filter( 'user_registration_email_send_failed_message', $last_message_cb );
+		}
+
+		if ( '' !== $raw_notice ) {
+			$last_raw_cb = function ( $msg ) use ( $raw_notice ) {
+				return $raw_notice;
+			};
+			add_filter( 'user_registration_email_send_failed_raw_message', $last_raw_cb );
 		}
 	}
 }
