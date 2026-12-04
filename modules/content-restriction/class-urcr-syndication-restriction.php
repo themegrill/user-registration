@@ -19,9 +19,11 @@ class URCR_Syndication_Restriction {
 
 	/** Register filters before WordPress builds feed queries. */
 	public static function init() {
+		add_action( 'pre_get_posts', array( __CLASS__, 'exclude_restricted_posts' ), PHP_INT_MAX );
 		add_filter( 'posts_results', array( __CLASS__, 'filter_posts' ), PHP_INT_MAX, 2 );
 		add_action( 'wp', array( __CLASS__, 'filter_feed_comments' ), PHP_INT_MAX );
 		add_filter( 'the_content_feed', array( __CLASS__, 'filter_feed_content' ), PHP_INT_MAX );
+		add_filter( 'the_content_feed', array( __CLASS__, 'filter_elementor_feed_content' ), PHP_INT_MAX );
 		add_filter( 'the_excerpt_rss', array( __CLASS__, 'filter_feed_content' ), PHP_INT_MAX );
 		add_filter( 'get_the_excerpt', array( __CLASS__, 'filter_elementor_excerpt' ), PHP_INT_MAX, 2 );
 		add_filter( 'oembed_response_data', array( __CLASS__, 'filter_oembed' ), PHP_INT_MAX, 2 );
@@ -46,6 +48,37 @@ class URCR_Syndication_Restriction {
 			return $posts;
 		}
 		return array_values( array_filter( $posts, 'urcr_is_content_access_granted' ) );
+	}
+
+	/**
+	 * Leave inaccessible posts out of search and feed queries before WordPress counts them.
+	 * Filtering only the returned rows would leave found_posts and max_num_pages counting the restricted ones.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param WP_Query $query Query about to run.
+	 */
+	public static function exclude_restricted_posts( $query ) {
+		static $scanning = false;
+
+		if ( $scanning || ( is_admin() && ! wp_doing_ajax() ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ! $query instanceof WP_Query || $query->is_comment_feed() || ( ! $query->is_search() && ! $query->is_feed() ) ) {
+			return;
+		}
+
+		// The scan runs its own WP_Query, which would otherwise come back here.
+		$scanning = true;
+
+		try {
+			$args = URCR_REST_Restriction::exclude_restricted_posts( $query->query_vars, null );
+		} finally {
+			$scanning = false;
+		}
+
+		foreach ( array( 'post__in', 'post__not_in' ) as $var ) {
+			if ( isset( $args[ $var ] ) && $args[ $var ] !== $query->get( $var ) ) {
+				$query->set( $var, $args[ $var ] );
+			}
+		}
 	}
 
 	/** Remove comments on inaccessible posts from global and per-post feeds. */
@@ -74,6 +107,22 @@ class URCR_Syndication_Restriction {
 	public static function filter_feed_content( $content ) {
 		global $post;
 		return urcr_is_content_access_granted( $post ) ? $content : '';
+	}
+
+	/**
+	 * Blank full feed content that was printed from post_content holding a restricted Elementor section.
+	 *
+	 * Elementor keeps a plain copy of every restricted section in post_content. This runs on the full content feed only,
+	 * so a hand written excerpt in the excerpt feed stays as the author wrote it.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $content Feed content.
+	 * @return string
+	 */
+	public static function filter_elementor_feed_content( $content ) {
+		global $post;
+		return urcr_is_elementor_section_denied( $post ) ? '' : $content;
 	}
 
 	/**

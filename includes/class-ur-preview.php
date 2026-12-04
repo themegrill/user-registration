@@ -29,7 +29,7 @@ class UR_Preview {
 	 */
 	public function init() {
 		if ( is_user_logged_in() && ! is_admin() ) {
-			if ( isset( $_GET['ur_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( isset( $_GET['ur_preview'] ) && current_user_can( 'manage_user_registration' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				add_filter( 'edit_post_link', array( $this, 'edit_form_link' ) );
 				add_action( 'pre_get_posts', array( $this, 'pre_get_posts' ) );
 				add_filter( 'home_template_hierarchy', array( $this, 'template_include' ) );
@@ -44,7 +44,7 @@ class UR_Preview {
 				add_filter( 'frontpage_template_hierarchy', array( $this, 'template_include' ) );
 				add_filter( 'astra_remove_entry_header_content', '__return_true' ); // Need to remove in next version, If astra release the patches.
 
-			} elseif ( isset( $_GET['ur_email_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			} elseif ( isset( $_GET['ur_email_preview'] ) && current_user_can( 'manage_user_registration' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				add_filter( 'template_include', array( $this, 'handle_email_preview' ), PHP_INT_MAX );
 				add_filter( 'astra_remove_entry_header_content', '__return_true' ); // Need to remove in next version, If astra release the patches.
 			}
@@ -107,7 +107,7 @@ class UR_Preview {
 	 * Handles the preview of form.
 	 */
 	public function handle_preview() {
-		if ( ! is_user_logged_in() ) {
+		if ( ! is_user_logged_in() || ! current_user_can( 'manage_user_registration' ) ) {
 			return;
 		}
 		if ( isset( $_GET['form_id'] ) && isset( $_GET['ur-style-customizer'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -326,7 +326,7 @@ class UR_Preview {
 	 * @return string
 	 */
 	public function handle_email_preview() {
-		if ( ! is_user_logged_in() ) {
+		if ( ! is_user_logged_in() || ! current_user_can( 'manage_user_registration' ) ) {
 			return;
 		}
 
