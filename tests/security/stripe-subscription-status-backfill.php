@@ -15,7 +15,7 @@ namespace Stripe {
 		public function __construct( $events ) {
 			$this->events = $events;
 		}
-		public function autoPagingIterator() {
+		public function autoPagingIterator() { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- Stripe SDK method name.
 			return $this->events;
 		}
 	}
@@ -174,7 +174,14 @@ namespace {
 	// 9. A real reactivation still writes active, and a genuine active snapshot still completes its pending order.
 	$service = $run( $row( 'canceled' ), array( $event( 'sub_back', 'active', false ) ) );
 	security_assert( array( 'active' ) === $statuses( $service ), 'An active subscription without cancel-at-period-end reopens a canceled membership' );
-	$service = $run( $row( 'pending' ), array( $event( 'sub_paid', 'active', false, 1766000000 ) ), array( 'ID' => 3, 'status' => 'pending' ) );
+	$service = $run(
+		$row( 'pending' ),
+		array( $event( 'sub_paid', 'active', false, 1766000000 ) ),
+		array(
+			'ID'     => 3,
+			'status' => 'pending',
+		)
+	);
 	security_assert( array( 'active' ) === $statuses( $service ), 'An active snapshot is stored as active' );
 	security_assert(
 		array(
@@ -187,5 +194,49 @@ namespace {
 			),
 		) === $service->orders_repository->calls_to( 'update' ),
 		'An active snapshot completes its pending order'
+	);
+
+	$payloads = function ( $service ) {
+		return array_map(
+			function ( $call ) {
+				return $call[1][1];
+			},
+			$service->members_subscription_repository->calls_to( 'update' )
+		);
+	};
+	$next     = gmdate( 'Y-m-d H:i:s', 1766000000 );
+
+	// 10. A trial Stripe still calls trialing keeps its status and still picks up a moved period end.
+	$trial = $row( 'trial' );
+	$trial['next_billing_date'] = '2026-01-01 00:00:00';
+	$trial['expiry_date']       = '2026-01-01 00:00:00';
+	$service                    = $run( $trial, array( $event( 'sub_trial', 'trialing', true, 1766000000 ) ) );
+	security_assert(
+		array(
+			array(
+				'next_billing_date' => $next,
+				'expiry_date'       => $next,
+			),
+		) === $payloads( $service ),
+		'A moved trial end is stored without rewriting the status'
+	);
+	$trial['next_billing_date'] = $next;
+	$trial['expiry_date']       = $next;
+	$service                    = $run( $trial, array( $event( 'sub_trial', 'trialing', true, 1766000000 ) ) );
+	security_assert( array() === $payloads( $service ), 'An unchanged trial end is not written again' );
+
+	// 11. past_due keeps the member active and still refreshes the period end Stripe is retrying against.
+	$due                        = $row( 'active' );
+	$due['next_billing_date']   = '2026-01-01 00:00:00';
+	$due['expiry_date']         = '2026-01-01 00:00:00';
+	$service                    = $run( $due, array( $event( 'sub_due', 'past_due', false, 1766000000 ) ) );
+	security_assert(
+		array(
+			array(
+				'next_billing_date' => $next,
+				'expiry_date'       => $next,
+			),
+		) === $payloads( $service ),
+		'A past_due subscription keeps active and refreshes its billing date'
 	);
 }

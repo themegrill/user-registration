@@ -5117,9 +5117,9 @@ class StripeService {
 			)
 		);
 
-		$count_updated       = 0;
-		$count_skipped       = 0;
-		$seen_subscriptions  = array();
+		$count_updated      = 0;
+		$count_skipped      = 0;
+		$seen_subscriptions = array();
 
 		foreach ( $events->autoPagingIterator() as $event ) {
 			$subscription    = $event->data->object;
@@ -5157,31 +5157,43 @@ class StripeService {
 				continue;
 			}
 
+			if ( $mapped_status !== $local_status && in_array( $stripe_status, array( 'active', 'trialing' ), true ) && 'canceled' === $local_status && ! empty( $subscription->cancel_at_period_end ) ) {
+				// Stripe stays active or trialing until the period ends. Do not reopen a membership already marked canceled.
+				++$count_skipped;
+				continue;
+			}
+
+			$update_data = array();
+
 			if ( $mapped_status !== $local_status ) {
+				$update_data['status'] = $mapped_status;
+			}
 
-				if ( in_array( $stripe_status, array( 'active', 'trialing' ), true ) && 'canceled' === $local_status && ! empty( $subscription->cancel_at_period_end ) ) {
-					// Stripe stays active or trialing until the period ends. Do not reopen a membership already marked canceled.
-					++$count_skipped;
-					continue;
-				}
-
-				$update_data = array(
-					'status' => $mapped_status,
-				);
-
-				$current_period_end = $this->get_stripe_subscription_period_end( $subscription );
-				if ( $current_period_end > 0 ) {
-					$next_billing_date                = gmdate( 'Y-m-d H:i:s', $current_period_end );
+			// A matching status still needs its period end. Trialing and trial compare equal, so the
+			// billing date would otherwise stay stale when Stripe moves the trial end.
+			$current_period_end = $this->get_stripe_subscription_period_end( $subscription );
+			if ( $current_period_end > 0 ) {
+				$next_billing_date = gmdate( 'Y-m-d H:i:s', $current_period_end );
+				$local_next        = isset( $membership_subscription['next_billing_date'] ) ? (string) $membership_subscription['next_billing_date'] : '';
+				$local_expiry      = isset( $membership_subscription['expiry_date'] ) ? (string) $membership_subscription['expiry_date'] : '';
+				if ( $next_billing_date !== $local_next || $next_billing_date !== $local_expiry ) {
 					$update_data['next_billing_date'] = $next_billing_date;
 					$update_data['expiry_date']       = $next_billing_date;
 				}
+			}
 
-				$this->members_subscription_repository->update(
-					$membership_subscription['ID'],
-					$update_data
-				);
+			if ( empty( $update_data ) ) {
+				continue;
+			}
 
-				++$count_updated;
+			$this->members_subscription_repository->update(
+				$membership_subscription['ID'],
+				$update_data
+			);
+
+			++$count_updated;
+
+			if ( isset( $update_data['status'] ) ) {
 				$logger->info(
 					sprintf( '[Backfill][Stripe][Status] Updated subscription ID %d to status "%s"', $membership_subscription['ID'], $mapped_status ),
 					array( 'source' => 'urm-missed-payment-backfill' )
@@ -5201,6 +5213,11 @@ class StripeService {
 						);
 					}
 				}
+			} else {
+				$logger->info(
+					sprintf( '[Backfill][Stripe][Status] Refreshed billing dates for subscription ID %d', $membership_subscription['ID'] ),
+					array( 'source' => 'urm-missed-payment-backfill' )
+				);
 			}
 		}
 
