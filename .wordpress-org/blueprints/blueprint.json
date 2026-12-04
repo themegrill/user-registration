@@ -1,0 +1,120 @@
+{
+	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
+	"meta": {
+		"title": "User Registration & Membership demo",
+		"description": "A membership site on the Zakra theme: registration and login forms, free and paid plans with offline payment, and a members-only page.",
+		"author": "themegrill",
+		"categories": [
+			"Membership",
+			"Forms"
+		]
+	},
+	"landingPage": "/",
+	"preferredVersions": {
+		"php": "8.2",
+		"wp": "latest"
+	},
+	"features": {
+		"networking": true
+	},
+	"login": true,
+	"steps": [
+		{
+			"step": "installTheme",
+			"themeData": {
+				"resource": "wordpress.org/themes",
+				"slug": "zakra"
+			},
+			"options": {
+				"activate": true
+			}
+		},
+		{
+			"step": "installPlugin",
+			"pluginData": {
+				"resource": "wordpress.org/plugins",
+				"slug": "blockart-blocks"
+			},
+			"options": {
+				"activate": true
+			}
+		},
+		{
+			"step": "installPlugin",
+			"pluginData": {
+				"resource": "wordpress.org/plugins",
+				"slug": "user-registration"
+			},
+			"options": {
+				"activate": true
+			}
+		},
+		{
+			"step": "setSiteOptions",
+			"options": {
+				"permalink_structure": "/%postname%/"
+			}
+		},
+		{
+			"step": "writeFile",
+			"path": "/wordpress/wp-content/mu-plugins/urm-demo.php",
+			"data": "<?php\n/**\n * Plugin Name: URM Live Preview helpers\n */\n\nadd_action(\n\t'admin_notices',\n\tfunction () {\n\t\tif ( ! current_user_can( 'manage_options' ) ) {\n\t\t\treturn;\n\t\t}\n\t\tprintf(\n\t\t\t'<div class=\"notice notice-info is-dismissible\"><p>%s <a href=\"%s\">%s</a></p></div>',\n\t\t\t'You are logged in as admin on this User Registration &amp; Membership demo. To try sign-up and login as a visitor,',\n\t\t\tesc_url( wp_logout_url( home_url( '/registration/' ) ) ),\n\t\t\t'log out and open the Registration page.'\n\t\t);\n\t}\n);\n"
+		},
+		{
+			"step": "mkdir",
+			"path": "/tmp/urm-demo"
+		},
+		{
+			"step": "writeFile",
+			"path": "/tmp/urm-demo/urm-demo.json",
+			"data": {
+				"resource": "url",
+				"url": "https://ps.w.org/user-registration/assets/blueprints/demo/urm-demo.json"
+			}
+		},
+		{
+			"step": "writeFile",
+			"path": "/tmp/urm-demo/URM_Logo_Dark.png",
+			"data": {
+				"resource": "url",
+				"url": "https://ps.w.org/user-registration/assets/blueprints/demo/URM_Logo_Dark.png"
+			}
+		},
+		{
+			"step": "writeFile",
+			"path": "/tmp/urm-demo/URM-_Logo_Light.png",
+			"data": {
+				"resource": "url",
+				"url": "https://ps.w.org/user-registration/assets/blueprints/demo/URM-_Logo_Light.png"
+			}
+		},
+		{
+			"step": "writeFile",
+			"path": "/tmp/urm-demo/flexible-pricing_options-1.webp",
+			"data": {
+				"resource": "url",
+				"url": "https://ps.w.org/user-registration/assets/blueprints/demo/flexible-pricing_options-1.webp"
+			}
+		},
+		{
+			"step": "writeFile",
+			"path": "/tmp/urm-demo/Complete-Restriction-.webp",
+			"data": {
+				"resource": "url",
+				"url": "https://ps.w.org/user-registration/assets/blueprints/demo/Complete-Restriction-.webp"
+			}
+		},
+		{
+			"step": "writeFile",
+			"path": "/tmp/urm-demo/check-blue.png",
+			"data": {
+				"resource": "url",
+				"url": "https://ps.w.org/user-registration/assets/blueprints/demo/check-blue.png"
+			}
+		},
+		{
+			"step": "runPHP",
+			"code": "<?php\nrequire '/wordpress/wp-load.php';\nrequire_once ABSPATH . 'wp-admin/includes/image.php';\nrequire_once ABSPATH . 'wp-admin/includes/file.php';\nrequire_once ABSPATH . 'wp-admin/includes/media.php';\n\nwp_set_current_user( 1 );\ndelete_transient( '_ur_activation_redirect' );\n\n$data = json_decode( file_get_contents( '/tmp/urm-demo/urm-demo.json' ), true );\n\nfunction urm_demo_request( $method, $route, $params = array() ) {\n\t$request = new WP_REST_Request( $method, '/user-registration/v1/getting-started' . $route );\n\tforeach ( $params as $key => $value ) {\n\t\t$request->set_param( $key, $value );\n\t}\n\t$response = rest_do_request( $request );\n\tif ( $response->is_error() ) {\n\t\terror_log( 'URM demo setup failed at ' . $route . ': ' . wp_json_encode( $response->get_data() ) );\n\t}\n\treturn $response->get_data();\n}\n\n$images = array();\nforeach ( $data['images'] as $name ) {\n\t$upload = wp_upload_bits( $name, null, file_get_contents( '/tmp/urm-demo/' . $name ) );\n\tif ( ! empty( $upload['error'] ) ) {\n\t\terror_log( 'URM demo image failed: ' . $upload['error'] );\n\t\tcontinue;\n\t}\n\t$type          = wp_check_filetype( $upload['file'] );\n\t$attachment_id = wp_insert_attachment(\n\t\tarray(\n\t\t\t'post_mime_type' => $type['type'],\n\t\t\t'post_title'     => pathinfo( $name, PATHINFO_FILENAME ),\n\t\t\t'post_status'    => 'inherit',\n\t\t),\n\t\t$upload['file']\n\t);\n\twp_update_attachment_metadata( $attachment_id, wp_generate_attachment_metadata( $attachment_id, $upload['file'] ) );\n\t$images[ $name ] = array(\n\t\t'id'  => $attachment_id,\n\t\t'url' => wp_get_attachment_url( $attachment_id ),\n\t);\n}\n\nurm_demo_request( 'GET', '' );\nurm_demo_request(\n\t'POST',\n\t'/welcome',\n\tarray(\n\t\t'membership_type'      => 'paid_membership',\n\t\t'allow_usage_tracking' => false,\n\t)\n);\nurm_demo_request(\n\t'POST',\n\t'/payments',\n\tarray(\n\t\t'currency'        => 'USD',\n\t\t'offline_payment' => true,\n\t\t'bank_details'    => \"Demo Bank\\nAccount name: URM Demo\\nAccount number: 0000 1111 2222\\nUse your username as the payment reference.\",\n\t)\n);\n\n$restricted_page_id = wp_insert_post(\n\tarray(\n\t\t'post_type'    => 'page',\n\t\t'post_status'  => 'publish',\n\t\t'post_title'   => 'Restricted Page',\n\t\t'post_name'    => 'restricted-page',\n\t\t'post_content' => '',\n\t)\n);\n\n$plan_access = array(\n\tarray(\n\t\t'type'  => 'pages',\n\t\t'value' => array( $restricted_page_id ),\n\t),\n);\nurm_demo_request(\n\t'POST',\n\t'/memberships',\n\tarray(\n\t\t'memberships' => array(\n\t\t\tarray(\n\t\t\t\t'name'        => 'Premium',\n\t\t\t\t'description' => '<p>Full access with a one-time payment by bank transfer.</p>',\n\t\t\t\t'type'        => 'one-time',\n\t\t\t\t'price'       => 100,\n\t\t\t\t'access'      => $plan_access,\n\t\t\t),\n\t\t\tarray(\n\t\t\t\t'name'        => 'Community',\n\t\t\t\t'description' => '<p>Free plan that also unlocks the members-only page.</p>',\n\t\t\t\t'type'        => 'free',\n\t\t\t\t'access'      => $plan_access,\n\t\t\t),\n\t\t\tarray(\n\t\t\t\t'name'        => 'Free',\n\t\t\t\t'description' => '<p>Basic access with no cost with limited features.</p>',\n\t\t\t\t'type'        => 'free',\n\t\t\t),\n\t\t),\n\t)\n);\nurm_demo_request( 'POST', '/finish', array( 'default_user_role' => 'subscriber' ) );\n\n$membership_ids = array_map( 'intval', (array) get_option( 'urm_onboarding_membership_ids', array() ) );\n\n$membership_form_id = (int) get_option( 'user_registration_default_form_page_id' );\n$existing_fields    = json_decode( get_post_field( 'post_content', $membership_form_id ), true );\n$membership_field   = '';\narray_walk_recursive(\n\t$existing_fields,\n\tfunction ( $value, $key ) use ( &$membership_field ) {\n\t\tif ( 'field_name' === $key && 0 === strpos( (string) $value, 'membership_field_' ) ) {\n\t\t\t$membership_field = $value;\n\t\t}\n\t}\n);\nif ( ! $membership_field ) {\n\t$membership_field = 'membership_field_' . wp_rand( 100000, 999999 );\n}\nwp_update_post(\n\tarray(\n\t\t'ID'           => $membership_form_id,\n\t\t'post_title'   => 'Registration Form',\n\t\t'post_content' => wp_slash( str_replace( '{{membership_field}}', $membership_field, $data['forms']['membership']['content'] ) ),\n\t)\n);\nforeach ( $data['forms']['membership']['meta'] as $key => $value ) {\n\tupdate_post_meta( $membership_form_id, $key, $value );\n}\n\n$normal_form_id = wp_insert_post(\n\tarray(\n\t\t'post_type'      => 'user_registration',\n\t\t'post_status'    => 'publish',\n\t\t'post_title'     => 'Normal Form',\n\t\t'post_content'   => wp_slash( $data['forms']['normal']['content'] ),\n\t\t'comment_status' => 'closed',\n\t\t'ping_status'    => 'closed',\n\t)\n);\nforeach ( $data['forms']['normal']['meta'] as $key => $value ) {\n\tupdate_post_meta( $normal_form_id, $key, $value );\n}\n\n$tokens = array(\n\t'{{site}}'            => untrailingslashit( home_url() ),\n\t'{{form:membership}}' => $membership_form_id,\n\t'{{form:normal}}'     => $normal_form_id,\n\t'{{memberships}}'     => wp_json_encode( $membership_ids ),\n);\nforeach ( $images as $name => $image ) {\n\t$tokens[ '{{img:' . $name . '}}' ]   = $image['url'];\n\t$tokens[ '{{imgid:' . $name . '}}' ] = $image['id'];\n}\n$fill = function ( $text ) use ( $tokens ) {\n\treturn strtr( $text, $tokens );\n};\n\n$registration_page_id = (int) get_option( 'user_registration_registration_page_id' );\nwp_update_post(\n\tarray(\n\t\t'ID'           => $registration_page_id,\n\t\t'post_content' => wp_slash( $fill( $data['pages']['registration'] ) ),\n\t)\n);\nwp_update_post(\n\tarray(\n\t\t'ID'           => $restricted_page_id,\n\t\t'post_content' => wp_slash( $fill( $data['pages']['restricted'] ) ),\n\t)\n);\n$normal_page_id = wp_insert_post(\n\tarray(\n\t\t'post_type'    => 'page',\n\t\t'post_status'  => 'publish',\n\t\t'post_title'   => 'Normal Form',\n\t\t'post_name'    => 'normal-form',\n\t\t'post_content' => wp_slash( $fill( $data['pages']['normal'] ) ),\n\t)\n);\n$thank_you_page_id = (int) get_option( 'user_registration_thank_you_page_id' );\nif ( $thank_you_page_id ) {\n\twp_update_post(\n\t\tarray(\n\t\t\t'ID'         => $thank_you_page_id,\n\t\t\t'post_title' => 'Membership Thank You',\n\t\t)\n\t);\n}\n\n$home_page_id = wp_insert_post(\n\tarray(\n\t\t'post_type'     => 'page',\n\t\t'post_status'   => 'publish',\n\t\t'post_title'    => 'Home',\n\t\t'post_name'     => 'home',\n\t\t'post_content'  => wp_slash( $fill( $data['pages']['home'] ) ),\n\t\t'page_template' => 'page-templates/pagebuilder.php',\n\t)\n);\nforeach ( $data['home_meta'] as $key => $value ) {\n\tupdate_post_meta( $home_page_id, $key, $value );\n}\nupdate_option( 'show_on_front', 'page' );\nupdate_option( 'page_on_front', $home_page_id );\n\nforeach ( array( 'sample-page' => 'page', 'hello-world' => 'post' ) as $slug => $type ) {\n\t$old = get_page_by_path( $slug, OBJECT, $type );\n\tif ( $old ) {\n\t\twp_delete_post( $old->ID, true );\n\t}\n}\n\n$primary = wp_create_nav_menu( 'Primary Menu' );\nwp_update_nav_menu_item(\n\t$primary,\n\t0,\n\tarray(\n\t\t'menu-item-title'     => 'Home',\n\t\t'menu-item-object'    => 'page',\n\t\t'menu-item-object-id' => $home_page_id,\n\t\t'menu-item-type'      => 'post_type',\n\t\t'menu-item-status'    => 'publish',\n\t)\n);\n$registration_parent = wp_update_nav_menu_item(\n\t$primary,\n\t0,\n\tarray(\n\t\t'menu-item-title'  => 'Registration',\n\t\t'menu-item-url'    => '#',\n\t\t'menu-item-type'   => 'custom',\n\t\t'menu-item-status' => 'publish',\n\t)\n);\n$submenu = array(\n\t'Membership Form'     => $registration_page_id,\n\t'Non Membership Form' => $normal_page_id,\n);\nforeach ( $submenu as $title => $page_id ) {\n\twp_update_nav_menu_item(\n\t\t$primary,\n\t\t0,\n\t\tarray(\n\t\t\t'menu-item-title'     => $title,\n\t\t\t'menu-item-object'    => 'page',\n\t\t\t'menu-item-object-id' => $page_id,\n\t\t\t'menu-item-type'      => 'post_type',\n\t\t\t'menu-item-parent-id' => $registration_parent,\n\t\t\t'menu-item-status'    => 'publish',\n\t\t)\n\t);\n}\n$top_pages = array(\n\t'Login'      => (int) get_option( 'user_registration_login_page_id' ),\n\t'My Account' => (int) get_option( 'user_registration_myaccount_page_id' ),\n);\nforeach ( $top_pages as $title => $page_id ) {\n\twp_update_nav_menu_item(\n\t\t$primary,\n\t\t0,\n\t\tarray(\n\t\t\t'menu-item-title'     => $title,\n\t\t\t'menu-item-object'    => 'page',\n\t\t\t'menu-item-object-id' => $page_id,\n\t\t\t'menu-item-type'      => 'post_type',\n\t\t\t'menu-item-status'    => 'publish',\n\t\t)\n\t);\n}\n\n$footer_menu_ids = array();\nforeach ( $data['footer_menus'] as $menu_name => $links ) {\n\t$menu_id = wp_create_nav_menu( $menu_name );\n\tforeach ( $links as $title => $url ) {\n\t\twp_update_nav_menu_item(\n\t\t\t$menu_id,\n\t\t\t0,\n\t\t\tarray(\n\t\t\t\t'menu-item-title'  => $title,\n\t\t\t\t'menu-item-url'    => $url,\n\t\t\t\t'menu-item-type'   => 'custom',\n\t\t\t\t'menu-item-status' => 'publish',\n\t\t\t)\n\t\t);\n\t}\n\t$footer_menu_ids[] = $menu_id;\n}\n\nforeach ( $data['theme_mods'] as $key => $value ) {\n\tset_theme_mod( $key, $value );\n}\nset_theme_mod( 'custom_logo', $images['URM_Logo_Dark.png']['id'] );\nset_theme_mod( 'nav_menu_locations', array( 'menu-primary' => $primary ) );\nwp_update_custom_css_post( $data['custom_css'] );\n\nupdate_option(\n\t'widget_block',\n\tarray(\n\t\t14            => array( 'content' => $fill( $data['footer_blocks'][0] ) ),\n\t\t17            => array( 'content' => $fill( $data['footer_blocks'][1] ) ),\n\t\t'_multiwidget' => 1,\n\t)\n);\nupdate_option(\n\t'widget_nav_menu',\n\tarray(\n\t\t3             => array(\n\t\t\t'title'    => 'Company',\n\t\t\t'nav_menu' => $footer_menu_ids[0],\n\t\t),\n\t\t4             => array(\n\t\t\t'title'    => 'Help+',\n\t\t\t'nav_menu' => $footer_menu_ids[1],\n\t\t),\n\t\t'_multiwidget' => 1,\n\t)\n);\n$sidebars                     = get_option( 'sidebars_widgets', array() );\n$sidebars['sidebar-right']    = array();\n$sidebars['sidebar-left']     = array();\n$sidebars['footer-sidebar-1'] = array( 'block-14', 'block-17' );\n$sidebars['footer-sidebar-2'] = array( 'nav_menu-3' );\n$sidebars['footer-sidebar-3'] = array( 'nav_menu-4' );\nupdate_option( 'sidebars_widgets', $sidebars );\n\nupdate_option( 'blogname', 'User Registration & Membership' );\nupdate_option( 'blogdescription', '' );\nflush_rewrite_rules();\narray_map( 'unlink', glob( '/tmp/urm-demo/*' ) );\n"
+		}
+	]
+}

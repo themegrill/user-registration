@@ -21,6 +21,11 @@ use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 class StripeService {
 
 	/**
+	 * Minor units a PaymentIntent may fall short of the order total, absorbing per-line tax rounding.
+	 */
+	const PAYMENT_AMOUNT_TOLERANCE = 1;
+
+	/**
 	 * Members orders repository instance.
 	 *
 	 * @var MembersOrderRepository
@@ -47,6 +52,13 @@ class StripeService {
 	 * @var OrdersRepository
 	 */
 	protected $orders_repository;
+
+	/**
+	 * Set when a missed-payment backfill skipped an invoice it could not resolve or save during this request.
+	 *
+	 * @var bool
+	 */
+	private $backfill_failed = false;
 
 	/**
 	 * Construct.
@@ -172,6 +184,9 @@ class StripeService {
 			'invoice.payment_failed',
 			'payment_intent.payment_failed',
 			'charge.refunded',
+			'charge.dispute.created',
+			'charge.dispute.updated',
+			'charge.dispute.closed',
 			// Fires when a delayed-start Subscription Schedule (100% coupon) actually starts and
 			// materializes its subscription, so we can back-fill the real subscription id. UR-4386.
 			'customer.subscription.created',
@@ -413,6 +428,121 @@ class StripeService {
 	}
 
 	/**
+	 * Resolve one mapped form field to the member's submitted value.
+	 *
+	 * @param int          $member_id Member ID.
+	 * @param string|array $field     Mapped field name, or names for a multiselect.
+	 * @return string
+	 */
+	private function get_synced_value( $member_id, $field ) {
+		// Moved to ur_get_synced_field_value() in core so Mollie (a separate plugin) can reuse it instead of duplicating.
+		return ur_get_synced_field_value( $member_id, $field );
+	}
+
+	/**
+	 * Build the Stripe customer payload, letting field sync override the defaults.
+	 *
+	 * @param int    $member_id  Member ID.
+	 * @param string $user_email Registered email, used when sync does not map one.
+	 * @param string $username   Username, used when sync does not map a name.
+	 * @return array
+	 */
+	private function build_customer_payload( $member_id, $user_email, $username ) {
+		$payload = array(
+			'email' => $user_email,
+			'name'  => $username,
+		);
+
+		$form_id = function_exists( 'ur_get_form_id_by_userid' ) ? ur_get_form_id_by_userid( $member_id ) : 0;
+
+		if ( ! $form_id || ! ur_string_to_bool( ur_get_single_post_meta( $form_id, 'user_registration_enable_sync_fields_with_stripe', false ) ) ) {
+			return $payload;
+		}
+
+		$address_keys = array( 'city', 'country', 'line1', 'line2', 'postal_code', 'state' );
+		$top_level    = array(
+			'name'        => 'full_name',
+			'description' => 'description',
+			'phone'       => 'phone',
+			'email'       => 'email',
+		);
+
+		foreach ( $top_level as $stripe_key => $sync_key ) {
+			$mapped = maybe_unserialize( ur_get_single_post_meta( $form_id, 'user_registration_stripe_sync_' . $sync_key, '' ) );
+			$value  = $mapped ? $this->get_synced_value( $member_id, $mapped ) : '';
+
+			// A blank mapped field must never overwrite a good default.
+			if ( '' !== $value ) {
+				$payload[ $stripe_key ] = $value;
+			}
+		}
+
+		foreach ( array( 'address' => '', 'shipping' => 'shipping_' ) as $group => $prefix ) {
+			// Each group has its own enable toggle in the form settings; turning it off must stop
+			// sending that group's mapped values, not just hide the fields.
+			$enable_option = 'shipping' === $group
+				? 'user_registration_enable_sync_shipping_address_with_stripe'
+				: 'user_registration_enable_sync_address_with_stripe';
+
+			if ( ! ur_string_to_bool( ur_get_single_post_meta( $form_id, $enable_option, false ) ) ) {
+				continue;
+			}
+
+			$address = array();
+
+			foreach ( $address_keys as $address_key ) {
+				$mapped = ur_get_single_post_meta( $form_id, 'user_registration_stripe_sync_' . $prefix . $address_key, '' );
+				$value  = $mapped ? $this->get_synced_value( $member_id, $mapped ) : '';
+
+				// A country field stores {"country":"..","state":".."} as one meta value; pull the requested part out of it.
+				if ( in_array( $address_key, array( 'country', 'state' ), true ) && '' !== $value && '{' === $value[0] ) {
+					$decoded = json_decode( $value, true );
+					$value   = is_array( $decoded ) && isset( $decoded[ $address_key ] ) ? $decoded[ $address_key ] : '';
+				}
+
+				if ( '' !== $value ) {
+					$address[ $address_key ] = $value;
+				}
+			}
+
+			if ( empty( $address ) ) {
+				continue;
+			}
+
+			if ( 'shipping' === $group ) {
+				$shipping_name = $this->get_synced_value( $member_id, maybe_unserialize( ur_get_single_post_meta( $form_id, 'user_registration_stripe_sync_shipping_full_name', '' ) ) );
+				$shipping_name = '' !== $shipping_name ? $shipping_name : $payload['name'];
+
+				$payload['shipping'] = array(
+					'name'    => $shipping_name,
+					'address' => $address,
+				);
+
+				$shipping_phone = $this->get_synced_value( $member_id, ur_get_single_post_meta( $form_id, 'user_registration_stripe_sync_shipping_phone', '' ) );
+
+				if ( '' !== $shipping_phone ) {
+					$payload['shipping']['phone'] = $shipping_phone;
+				}
+
+				continue;
+			}
+
+			$payload['address'] = $address;
+		}
+
+		/**
+		 * Filters the Stripe customer payload built for a membership signup.
+		 *
+		 * @param array $payload   Customer payload.
+		 * @param int   $member_id Member ID.
+		 * @param int   $form_id   Form ID.
+		 *
+		 * @since x.x.x
+		 */
+		return apply_filters( 'user_registration_membership_stripe_customer_payload', $payload, $member_id, $form_id );
+	}
+
+	/**
 	 * Process Stripe payment.
 	 *
 	 * @param array $payment_data  Payment data.
@@ -447,7 +577,7 @@ class StripeService {
 							JSON_PRETTY_PRINT
 						)
 					);
-					if ( empty( $payment_data['upgrade'] ) ) {
+					if ( empty( $payment_data['upgrade'] ) && ! $this->is_existing_member( $member_id ) ) {
 						wp_delete_user( absint( $member_id ) );
 						if ( $team_id ) {
 							wp_delete_post( absint( $team_id ) );
@@ -476,7 +606,7 @@ class StripeService {
 								JSON_PRETTY_PRINT
 							)
 						);
-						if ( empty( $payment_data['upgrade'] ) ) {
+						if ( empty( $payment_data['upgrade'] ) && ! $this->is_existing_member( $member_id ) ) {
 							wp_delete_user( absint( $member_id ) );
 							if ( $team_id ) {
 								wp_delete_post( absint( $team_id ) );
@@ -586,7 +716,7 @@ class StripeService {
 					JSON_PRETTY_PRINT
 				)
 			);
-			if ( empty( $payment_data['upgrade'] ) ) {
+			if ( empty( $payment_data['upgrade'] ) && ! $this->is_existing_member( $member_id ) ) {
 				wp_delete_user( absint( $member_id ) );
 			}
 			wp_send_json_error(
@@ -609,7 +739,7 @@ class StripeService {
 					JSON_PRETTY_PRINT
 				)
 			);
-			if ( empty( $payment_data['upgrade'] ) ) {
+			if ( empty( $payment_data['upgrade'] ) && ! $this->is_existing_member( $member_id ) ) {
 				wp_delete_user( absint( $member_id ) );
 			}
 			wp_send_json_error(
@@ -648,10 +778,7 @@ class StripeService {
 				);
 
 				$customer = \Stripe\Customer::create(
-					array(
-						'email' => $user_email,
-						'name'  => $username,
-					)
+					$this->build_customer_payload( $member_id, $user_email, $username )
 				);
 
 				update_user_meta( $member_id, 'ur_payment_customer', $customer->id );
@@ -731,7 +858,7 @@ class StripeService {
 				),
 			);
 
-			if ( empty( $payment_data['upgrade'] ) ) {
+			if ( empty( $payment_data['upgrade'] ) && ! $this->is_existing_member( $member_id ) ) {
 				wp_delete_user( absint( $member_id ) );
 			}
 
@@ -808,6 +935,14 @@ class StripeService {
 		// abandonment) is a normal gateway outcome, not a verification anomaly:
 		// surface the gateway's own message and leave the order pending for retry.
 		if ( 'failed' === $payment_status ) {
+			// For upgrades, verify against Stripe before trusting a client-side failure so a paid new subscription is still finalized.
+			if ( $is_upgrading ) {
+				$verified_upgrade = $this->verify_and_complete_paid_upgrade_order( $member_id );
+				if ( ! empty( $verified_upgrade['status'] ) ) {
+					return $verified_upgrade;
+				}
+			}
+
 			$client_error_message = sanitize_text_field( wp_unslash( $data['payment_result']['error']['message'] ?? '' ) );
 			$client_error_code    = sanitize_text_field( wp_unslash( $data['payment_result']['error']['code'] ?? '' ) );
 
@@ -843,7 +978,14 @@ class StripeService {
 
 		if ( empty( $pi_id ) ) {
 			$existing_order = $this->members_orders_repository->get_member_orders( $member_id );
-			if ( ! empty( $existing_order ) && 'completed' === $existing_order['status'] ) {
+			$is_renewing    = ! empty( $membership_process['renew'] ) && in_array( $current_membership_id, array_map( 'absint', $membership_process['renew'] ), true );
+
+			// A completed earlier order is not proof of payment for a renewal, upgrade or extra purchase, unless the
+			// request names the Stripe subscription saved on it: trials and free coupons have no PaymentIntent to verify.
+			$subscription_ref  = sanitize_text_field( wp_unslash( $data['payment_result']['id'] ?? '' ) );
+			$is_order_verified = 0 === strpos( $subscription_ref, 'sub_' ) && ! empty( $existing_order['transaction_id'] ) && $subscription_ref === $existing_order['transaction_id'];
+
+			if ( ( $is_order_verified || ( ! $is_renewing && ! $is_upgrading && ! $is_purchasing_multiple ) ) && ! empty( $existing_order ) && 'completed' === $existing_order['status'] ) {
 				$response['status']  = true;
 				$response['message'] = __( 'Payment already verified.', 'user-registration' );
 				return $response;
@@ -947,6 +1089,23 @@ class StripeService {
 			);
 		}
 
+		if ( $this->is_amount_checked_order( $latest_order ) && ! $this->is_payment_intent_covering_order( $intent, $latest_order ) ) {
+			return $this->update_order_error(
+				$response,
+				__( 'Payment verification failed for this order.', 'user-registration' ),
+				'Payment confirmation rejected: PaymentIntent amount or currency does not match the order',
+				array(
+					'error_code'        => 'PAYMENT_AMOUNT_MISMATCH',
+					'member_id'         => $member_id,
+					'order_id'          => $latest_order['ID'],
+					'payment_intent_id' => $pi_id,
+					'intent_amount'     => $intent->amount,
+					'intent_currency'   => $intent->currency,
+					'order_total'       => $latest_order['total_amount'],
+				)
+			);
+		}
+
 		// Exclude the order that actually owns this transaction (already fetched above), not the
 		// client-supplied order_id which can arrive empty on the registration/first-purchase
 		// flow. Otherwise the order's own transaction is treated as a duplicate and the payment
@@ -987,7 +1146,7 @@ class StripeService {
 		}
 
 		if ( 'failed' === $payment_status ) {
-			$is_renewing = ! empty( $membership_process['renew'] ) && in_array( $latest_order['item_id'], $membership_process['renew'], true );
+			$is_renewing = $this->is_renewing_membership( $membership_process, $latest_order['item_id'] );
 
 			$error_msg = __( 'Stripe Payment failed.', 'user-registration' );
 			$error_msg = $data['payment_result']['error']['message'] ?? $error_msg;
@@ -1014,15 +1173,14 @@ class StripeService {
 
 			do_action( 'ur_membership_order_status_failed', $latest_order['ID'], $latest_order, 'failed' );
 
-			if ( ! $is_upgrading && ! $is_renewing && ! $is_purchasing_multiple ) {
-				if ( absint( $member_id ) === get_current_user_id() || current_user_can( 'edit_users' ) ) {
+			if ( ! $is_upgrading && ! $is_renewing && ! $is_purchasing_multiple && ! $this->is_existing_member( $member_id ) ) {
+				if ( $this->can_discard_pending_member( $member_id ) ) {
 					wp_delete_user( absint( $member_id ) );
 				}
 				$this->members_orders_repository->delete_member_order( $member_id );
 			}
 			if ( $is_renewing ) {
-				unset( $membership_process['upgrade'][ $latest_order['item_id'] ] );
-				update_user_meta( $member_id, 'urm_membership_process', $membership_process );
+				$this->clear_renewal_marker( $member_id, $latest_order['item_id'] );
 
 				do_action( 'user_registration_membership_renewal_failed', $member_id, $latest_order['item_id'] );
 			}
@@ -1201,6 +1359,207 @@ class StripeService {
 	}
 
 	/**
+	 * Whether a membership is being renewed.
+	 *
+	 * The renew list holds integer IDs (`absint()` when the renewal starts) while order and subscription rows
+	 * return the membership ID as a string, so a strict comparison of the raw values never matches.
+	 *
+	 * @param array      $membership_process Membership process of the member.
+	 * @param int|string $membership_id      Membership ID.
+	 * @return bool
+	 */
+	private function is_renewing_membership( $membership_process, $membership_id ) {
+		return ! empty( $membership_process['renew'] ) && in_array( absint( $membership_id ), array_map( 'absint', (array) $membership_process['renew'] ), true );
+	}
+
+	/**
+	 * Whether a paid order's PaymentIntent amount is built from the same inputs as its total, so the two can be compared.
+	 *
+	 * Only a plain one-time purchase qualifies. Subscriptions are priced by Stripe invoices, and upgrades, renewals and
+	 * team orders are priced by other paths. Read from the order and the member's server-side state, never from request input.
+	 *
+	 * @param array $order Order row (needs `ID`, `user_id`, `item_id` and `order_type`).
+	 * @return bool
+	 */
+	private function is_amount_checked_order( $order ) {
+		if ( 'paid' !== ( $order['order_type'] ?? '' ) || $this->is_team_order( $order['ID'] ) ) {
+			return false;
+		}
+
+		$upgrade_meta = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order['ID'], 'is_proration_upgrade' );
+
+		if ( ! empty( $upgrade_meta['meta_value'] ) ) {
+			return false;
+		}
+
+		return ! $this->is_renewing_membership( urm_get_membership_process( $order['user_id'] ), $order['item_id'] );
+	}
+
+	/**
+	 * Whether an order belongs to a team, read from the team post the server linked to it, never from request input.
+	 *
+	 * @param int|string $order_id Order ID.
+	 * @return bool
+	 */
+	private function is_team_order( $order_id ) {
+		return ! empty(
+			get_posts(
+				array(
+					'post_type'      => 'ur_membership_team',
+					'post_status'    => 'any',
+					'fields'         => 'ids',
+					'posts_per_page' => 1,
+					'meta_key'       => 'urm_order_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one indexed lookup per confirmation.
+					'meta_value'     => absint( $order_id ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one indexed lookup per confirmation.
+				)
+			)
+		);
+	}
+
+	/**
+	 * Whether a succeeded PaymentIntent paid at least the order it is confirming, in the store currency.
+	 *
+	 * Only underpayment is rejected: the order total already includes tax and coupons, and a larger charge cannot
+	 * be a price-manipulation attempt. A local-currency order is not compared, because its fixed-coupon discount is
+	 * converted in a different order than in the order total and the two can legitimately differ.
+	 *
+	 * @param \Stripe\PaymentIntent $intent Succeeded PaymentIntent.
+	 * @param array                 $order  Order row (needs `ID` and `total_amount`).
+	 * @return bool
+	 */
+	private function is_payment_intent_covering_order( $intent, $order ) {
+		$local_currency = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order['ID'], 'local_currency' );
+
+		if ( ! empty( $local_currency['meta_value'] ) ) {
+			return true;
+		}
+
+		$currency = strtoupper( get_option( 'user_registration_payment_currency', 'USD' ) );
+
+		if ( strtoupper( (string) $intent->currency ) !== $currency ) {
+			return false;
+		}
+
+		$expected = $this->calculate_stripe_amount( (float) $order['total_amount'], $currency );
+
+		return (int) $intent->amount >= $expected - self::PAYMENT_AMOUNT_TOLERANCE;
+	}
+
+	/**
+	 * Remove a membership from the member's renewal list.
+	 *
+	 * A renewal that did not complete must not stay marked as in progress, or the member can never start another.
+	 *
+	 * @param int|string $member_id     Member user ID.
+	 * @param int|string $membership_id Membership ID.
+	 * @return void
+	 */
+	private function clear_renewal_marker( $member_id, $membership_id ) {
+		$membership_process          = urm_get_membership_process( $member_id );
+		$membership_process['renew'] = array_values(
+			array_filter(
+				(array) $membership_process['renew'],
+				function ( $renewing_id ) use ( $membership_id ) {
+					return absint( $renewing_id ) !== absint( $membership_id );
+				}
+			)
+		);
+
+		update_user_meta( absint( $member_id ), 'urm_membership_process', $membership_process );
+	}
+
+	/**
+	 * Whether the current request may delete a pending member after a failed payment.
+	 *
+	 * The member themselves, an admin, or the logged-out browser whose registration session created the pending member.
+	 *
+	 * @param int|string $member_id Pending member user ID.
+	 * @return bool
+	 */
+	private function can_discard_pending_member( $member_id ) {
+		return absint( $member_id ) === get_current_user_id() || current_user_can( 'edit_users' ) || ( ! is_user_logged_in() && \WPEverest\URMembership\AJAX::verify_pending_member_session( absint( $member_id ) ) );
+	}
+
+	/**
+	 * Whether a member has already paid, so a failed payment is not a failed new registration.
+	 *
+	 * Only a user created for this checkout may be deleted when the payment fails; a member who already
+	 * completed an order (a renewal, another membership, a retry) must keep their account, orders and subscription.
+	 *
+	 * @param int|string $member_id Member user ID.
+	 * @return bool
+	 */
+	private function is_existing_member( $member_id ) {
+		return $this->orders_repository->has_completed_order_for_user( absint( $member_id ) );
+	}
+
+	/**
+	 * Stop the Stripe subscription a renewal replaces, so the member is not billed on both.
+	 *
+	 * It is stopped once the new subscription is paid (active or trialing). While the new one still needs
+	 * 3D Secure the old one keeps the member covered, and is remembered until the new subscription's first paid invoice.
+	 *
+	 * @param string     $old_subscription_id Stripe subscription ID the renewal replaces.
+	 * @param string     $new_subscription_id Stripe subscription ID created by the renewal.
+	 * @param int|string $member_id           Member user ID.
+	 * @param string     $new_stripe_status   Status Stripe reported for the new subscription.
+	 * @return void
+	 */
+	private function stop_replaced_subscription( $old_subscription_id, $new_subscription_id, $member_id, $new_stripe_status ) {
+		if ( empty( $old_subscription_id ) || $old_subscription_id === $new_subscription_id || 0 !== strpos( (string) $old_subscription_id, 'sub_' ) || 0 === strpos( (string) $old_subscription_id, 'sub_sched_' ) ) {
+			return;
+		}
+
+		if ( ! in_array( $new_stripe_status, array( 'active', 'trialing' ), true ) ) {
+			update_user_meta(
+				absint( $member_id ),
+				'urm_stripe_replaced_subscription',
+				array(
+					'old' => sanitize_text_field( $old_subscription_id ),
+					'new' => sanitize_text_field( $new_subscription_id ),
+				)
+			);
+
+			return;
+		}
+
+		try {
+			$old_subscription = \Stripe\Subscription::retrieve( $old_subscription_id );
+
+			if ( $old_subscription && ! in_array( $old_subscription->status, array( 'canceled', 'incomplete_expired' ), true ) ) {
+				$old_subscription->cancel();
+
+				PaymentGatewayLogging::log_general(
+					'stripe',
+					'Replaced Stripe subscription canceled after renewal' . "\n" . wp_json_encode(
+						array(
+							'event_type'          => 'renewal_replaced_subscription_canceled',
+							'old_subscription_id' => $old_subscription_id,
+							'new_subscription_id' => $new_subscription_id,
+							'member_id'           => $member_id,
+						),
+						JSON_PRETTY_PRINT
+					),
+					'notice'
+				);
+			}
+
+			delete_user_meta( absint( $member_id ), 'urm_stripe_replaced_subscription' );
+		} catch ( \Exception $e ) {
+			PaymentGatewayLogging::log_error(
+				'stripe',
+				'Failed to cancel the Stripe subscription replaced by a renewal: ' . $e->getMessage(),
+				array(
+					'error_code'          => 'REPLACED_SUBSCRIPTION_CANCEL_FAILED',
+					'old_subscription_id' => $old_subscription_id,
+					'new_subscription_id' => $new_subscription_id,
+					'member_id'           => $member_id,
+				)
+			);
+		}
+	}
+
+	/**
 	 * Create Stripe subscription.
 	 *
 	 * @param string $customer_id       Customer ID.
@@ -1222,7 +1581,18 @@ class StripeService {
 		$is_automatic        = 'automatic' === get_option( 'user_registration_renewal_behaviour', 'automatic' );
 
 		$membership_process = urm_get_membership_process( $member_id );
-		$is_renewing        = ! empty( $membership_process['renew'] ) && in_array( $member_order['item_id'], $membership_process['renew'], true );
+		$is_renewing        = $this->is_renewing_membership( $membership_process, $member_order['item_id'] );
+		$next_subscription  = $is_upgrading ? json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true ) : array();
+		$is_delayed_upgrade = $is_upgrading && ! empty( $next_subscription['delayed_until'] );
+		$previous_sub_data  = $is_upgrading ? json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true ) : array();
+		// The local row is overwritten with the new subscription's ID below, so keep the one a renewal or immediate upgrade replaces.
+		if ( $is_renewing ) {
+			$replaced_subscription_id = $member_subscription['subscription_id'] ?? '';
+		} elseif ( $is_upgrading && ! $is_delayed_upgrade ) {
+			$replaced_subscription_id = ! empty( $previous_sub_data['subscription_id'] ) ? $previous_sub_data['subscription_id'] : ( $member_subscription['subscription_id'] ?? '' );
+		} else {
+			$replaced_subscription_id = '';
+		}
 
 		$response = array(
 			'status' => false,
@@ -1517,8 +1887,8 @@ class StripeService {
 					update_user_meta( $member_id, 'urm_stripe_schedule_id', sanitize_text_field( $schedule->id ) );
 
 					// UR-4386: schedule created (sub_sched_ returned) -> billing is set up, so activate
-					// now. First charge is one period later; a later charge failure reverts to pending
-					// via handle_failed_invoice().
+					// now. First charge is one period later; if it fails, handle_failed_invoice() reverts
+					// to pending once Stripe has no retry left.
 					$this->members_orders_repository->update(
 						$member_order['ID'],
 						array(
@@ -1534,6 +1904,12 @@ class StripeService {
 							'status'          => 'active',
 						)
 					);
+
+					if ( $is_upgrading && ! $is_delayed_upgrade ) {
+						$this->cancel_previous_upgrade_subscription( $member_id, is_array( $previous_sub_data ) ? $previous_sub_data : array(), $schedule->id );
+					} elseif ( $is_renewing ) {
+						$this->stop_replaced_subscription( $replaced_subscription_id, $schedule->id, $member_id, 'active' );
+					}
 
 					$this->sendEmail( $member_order['ID'], $member_subscription, $membership_metas, $member_id, $response );
 
@@ -1738,7 +2114,7 @@ class StripeService {
 				}
 			}
 
-			if ( ( ! $is_automatic && ! $is_upgrading ) || $is_renewing ) {
+			if ( ! $is_automatic && ( $is_renewing || ! $is_upgrading ) ) {
 				$value    = $subscription_value;
 				$duration = $subscription_duration;
 
@@ -1771,6 +2147,7 @@ class StripeService {
 
 			$subscription        = \Stripe\Subscription::create( $subscription_details );
 			$subscription_status = $subscription->status ?? '';
+			$new_stripe_status   = $subscription_status;
 			PaymentGatewayLogging::log_api_response(
 				'stripe',
 				'Stripe subscription created',
@@ -1843,6 +2220,12 @@ class StripeService {
 						'status'          => $subscription_status,
 					)
 				);
+
+				if ( $is_upgrading && ! $is_delayed_upgrade && in_array( $new_stripe_status, array( 'active', 'trialing' ), true ) ) {
+					$this->cancel_previous_upgrade_subscription( $member_id, is_array( $previous_sub_data ) ? $previous_sub_data : array(), $subscription->id );
+				} else {
+					$this->stop_replaced_subscription( $replaced_subscription_id, $subscription->id, $member_id, $new_stripe_status );
+				}
 
 				PaymentGatewayLogging::log_debug(
 					'stripe',
@@ -1919,6 +2302,8 @@ class StripeService {
 					)
 				);
 
+				$this->stop_replaced_subscription( $replaced_subscription_id, $subscription->id, $member_id, $new_stripe_status );
+
 				$response['subscription'] = $subscription;
 				$response['message']      = __( 'Payment requires additional verification.', 'user-registration' );
 				$response['status']       = true;
@@ -1939,8 +2324,16 @@ class StripeService {
 				)
 			);
 
-			if ( ! $is_upgrading && ! $is_renewing ) {
-				if ( absint( $member_id ) === get_current_user_id() || current_user_can( 'edit_users' ) ) {
+			if ( $is_renewing ) {
+				// Without this the order stays pending and the marker blocks every later renewal.
+				$this->members_orders_repository->update( $member_order['ID'], array( 'status' => 'failed' ) );
+				$this->clear_renewal_marker( $member_id, $member_order['item_id'] );
+
+				do_action( 'user_registration_membership_renewal_failed', $member_id, $member_order['item_id'] );
+			}
+
+			if ( ! $is_upgrading && ! $is_renewing && ! $this->is_existing_member( $member_id ) ) {
+				if ( $this->can_discard_pending_member( $member_id ) ) {
 					wp_delete_user( absint( $member_id ) );
 				}
 				$this->members_orders_repository->delete_member_order( $member_id );
@@ -2012,11 +2405,12 @@ class StripeService {
 	/**
 	 * Cancel Stripe subscription.
 	 *
-	 * @param array $order        Order data.
-	 * @param array $subscription Subscription data.
+	 * @param array $order         Order data.
+	 * @param array $subscription  Subscription data.
+	 * @param bool  $force_cancel  When true, cancel immediately; otherwise cancel at period end.
 	 * @return array
 	 */
-	public function cancel_subscription( $order, $subscription ) {
+	public function cancel_subscription( $order, $subscription, $force_cancel = false ) {
 
 		$response = array(
 			'status' => false,
@@ -2043,6 +2437,7 @@ class StripeService {
 				array(
 					'event_type'      => 'cancellation_initiated',
 					'subscription_id' => $subscription['subscription_id'],
+					'force_cancel'    => $force_cancel,
 					'order_id'        => $order['ID'] ?? 'unknown',
 				),
 				JSON_PRETTY_PRINT
@@ -2050,15 +2445,65 @@ class StripeService {
 			'notice'
 		);
 
+		$stripe_subscription_id = $subscription['subscription_id'];
+		$deleted_sub            = null;
+
 		try {
-			$stripe_subscription = \Stripe\Subscription::retrieve( $subscription['subscription_id'] );
+			// Delayed-start checkouts store a schedule id until the webhook back-fills the real subscription id.
+			if ( $force_cancel && 0 === strpos( $stripe_subscription_id, 'sub_sched_' ) ) {
+				$schedule = \Stripe\SubscriptionSchedule::retrieve( $stripe_subscription_id );
+
+				if ( in_array( $schedule->status, array( 'not_started', 'active', 'canceled' ), true ) ) {
+					// Cancelling a schedule also cancels any subscription it has already started.
+					if ( 'canceled' !== $schedule->status ) {
+						$schedule->cancel();
+					}
+
+					$response['status'] = true;
+
+					PaymentGatewayLogging::log_general(
+						'stripe',
+						'Subscription schedule cancelled successfully' . "\n" . wp_json_encode(
+							array(
+								'event_type'  => 'cancellation_success',
+								'schedule_id' => $stripe_subscription_id,
+							),
+							JSON_PRETTY_PRINT
+						),
+						'success'
+					);
+
+					return $response;
+				}
+
+				// Released or completed schedules hand billing over to a standalone subscription.
+				$stripe_subscription_id = ! empty( $schedule->released_subscription ) ? $schedule->released_subscription : $schedule->subscription;
+
+				if ( empty( $stripe_subscription_id ) ) {
+					return $response;
+				}
+			}
+
+			$stripe_subscription = \Stripe\Subscription::retrieve( $stripe_subscription_id );
+
+			// Already canceled at Stripe: nothing left to stop, so this counts as success.
+			if ( $force_cancel && $stripe_subscription && 'canceled' === $stripe_subscription->status ) {
+				$response['status'] = true;
+
+				return $response;
+			}
+
 			if ( $stripe_subscription ) {
-				$deleted_sub = \Stripe\Subscription::update(
-					$subscription['subscription_id'],
-					array(
-						'cancel_at_period_end' => true,
-					)
-				);
+				if ( $force_cancel ) {
+					$deleted_sub = $stripe_subscription->cancel();
+				} else {
+					$deleted_sub = \Stripe\Subscription::update(
+						$stripe_subscription_id,
+						array(
+							'cancel_at_period_end' => true,
+						)
+					);
+				}
 			}
 		} catch ( \Stripe\Exception\ApiErrorException $e ) {
 			PaymentGatewayLogging::log_error(
@@ -2077,7 +2522,10 @@ class StripeService {
 			return $response;
 		}
 
-		if ( isset( $deleted_sub['canceled_at'] ) && '' !== $deleted_sub['canceled_at'] ) {
+		$canceled_now     = isset( $deleted_sub['canceled_at'] ) && '' !== $deleted_sub['canceled_at'];
+		$cancel_at_period = ! empty( $deleted_sub['cancel_at_period_end'] );
+
+		if ( $canceled_now || ( ! $force_cancel && $cancel_at_period ) ) {
 			$response['status'] = true;
 
 			PaymentGatewayLogging::log_general(
@@ -2086,7 +2534,7 @@ class StripeService {
 					array(
 						'event_type'           => 'cancellation_success',
 						'subscription_id'      => $subscription['subscription_id'],
-						'canceled_at'          => date( 'Y-m-d H:i:s', $deleted_sub['canceled_at'] ),
+						'canceled_at'          => ! empty( $deleted_sub['canceled_at'] ) ? date( 'Y-m-d H:i:s', $deleted_sub['canceled_at'] ) : '',
 						'cancel_at_period_end' => $deleted_sub['cancel_at_period_end'] ?? false,
 					),
 					JSON_PRETTY_PRINT
@@ -2099,77 +2547,109 @@ class StripeService {
 	}
 
 	/**
-	 * Reactivates stripe subscription if it has been soft cancelled.
+	 * Reactivates a Stripe subscription if it has been soft-cancelled (cancel_at_period_end).
 	 *
-	 * @param string $subscription_id Stripe's Subscription Id.
+	 * @param string $subscription_id Stripe's Subscription ID.
 	 *
-	 * @return array $response array Response with status flag and message.
+	 * @return array Response with status flag and message.
 	 */
 	public function reactivate_subscription( $subscription_id ) {
-		$response           = array(
+		$response = array(
 			'status' => false,
 		);
-		$subscription       = \Stripe\Subscription::retrieve( $subscription_id );
-		$local_subscription = $this->members_subscription_repository->get_subscription_by_subscription_id_meta( $subscription_id );
-		if ( isset( $subscription->id ) ) {
 
-			if ( 'active' === $subscription->status ) {
+		if ( empty( $subscription_id ) ) {
+			return array(
+				'status'  => false,
+				'message' => __( 'This subscription can no longer be reactivated. Please purchase the plan again.', 'user-registration' ),
+			);
+		}
 
-				if ( true === $subscription->cancel_at_period_end ) {
-					\Stripe\Subscription::update(
-						$subscription_id,
-						array(
-							'cancel_at_period_end' => false,
-						)
+		try {
+			$subscription = \Stripe\Subscription::retrieve( $subscription_id );
+
+			if ( isset( $subscription->id ) ) {
+				if ( 'canceled' !== $subscription->status && ( 'active' === $subscription->status || true === $subscription->cancel_at_period_end ) ) {
+					if ( true === $subscription->cancel_at_period_end ) {
+						\Stripe\Subscription::update(
+							$subscription_id,
+							array(
+								'cancel_at_period_end' => false,
+							)
+						);
+					}
+
+					return array(
+						'status'  => true,
+						'message' => __( 'Subscription reactivated successfully.', 'user-registration' ),
 					);
-				}
+				} else {
+					PaymentGatewayLogging::log_general(
+						'stripe',
+						'Subscription not reactivable' . "\n" . wp_json_encode(
+							array(
+								'subscription_id'     => $subscription_id,
+								'subscription_status' => $subscription->status,
+								'event_type'          => 'reactivation_failed',
+							),
+							JSON_PRETTY_PRINT
+						),
+						'info'
+					);
 
-				return array(
-					'status'  => true,
-					'message' => __( 'Subscription reactivated successfully.', 'user-registration' ),
-				);
-			} elseif ( 'canceled' !== $subscription->status && true === $subscription->cancel_at_period_end ) {
-				\Stripe\Subscription::update(
-					$subscription_id,
-					array(
-						'cancel_at_period_end' => false,
+					$response['message'] = ( 'canceled' === $subscription->status )
+						? __( 'This subscription has been permanently cancelled and cannot be reactivated. Please purchase the plan again to re-subscribe.', 'user-registration' )
+						: __( 'This subscription cannot be reactivated. Please purchase the plan again or contact support.', 'user-registration' );
+				}
+			} else {
+				PaymentGatewayLogging::log_error(
+					'stripe',
+					'Subscription not found in Stripe' . "\n" . wp_json_encode(
+						array(
+							'error_code'      => 'SUBSCRIPTION_NOT_FOUND_IN_STRIPE',
+							'subscription_id' => $subscription_id,
+						),
+						JSON_PRETTY_PRINT
 					)
 				);
 
-				return array(
-					'status'  => true,
-					'message' => __( 'Subscription reactivated successfully.', 'user-registration' ),
-				);
-			} else {
-				PaymentGatewayLogging::log_general(
-					'stripe',
-					'Subscription not reactivable' . "\n" . wp_json_encode(
-						array(
-							'subscription_id'     => $subscription_id,
-							'subscription_status' => $subscription->status,
-							'event_type'          => 'reactivation_failed',
-						),
-						JSON_PRETTY_PRINT
-					),
-					'info'
-				);
+				$response['message'] = __( 'This subscription can no longer be reactivated. Please purchase the plan again.', 'user-registration' );
 			}
-		} else {
+		} catch ( \Stripe\Exception\ApiErrorException $e ) {
+			$stripe_code    = method_exists( $e, 'getStripeCode' ) ? (string) $e->getStripeCode() : '';
+			$is_missing_sub = ( 'resource_missing' === $stripe_code )
+				|| false !== stripos( $e->getMessage(), 'No such subscription' );
+
 			PaymentGatewayLogging::log_error(
 				'stripe',
-				'Subscription not found in Stripe' . "\n" . wp_json_encode(
+				'Failed to reactivate Stripe subscription' . "\n" . wp_json_encode(
 					array(
-						'error_code'      => 'SUBSCRIPTION_NOT_FOUND_IN_STRIPE',
+						'error_code'      => $is_missing_sub ? 'SUBSCRIPTION_NOT_FOUND_IN_STRIPE' : 'STRIPE_REACTIVATION_ERROR',
 						'subscription_id' => $subscription_id,
+						'error_message'   => $e->getMessage(),
+						'stripe_code'     => $stripe_code,
 					),
 					JSON_PRETTY_PRINT
 				)
 			);
-			wp_send_json_error(
-				array(
-					'message' => __( 'Error reactivating the stripe subscription.', 'user-registration' ),
+
+			$response['message'] = $is_missing_sub
+				? __( 'This subscription can no longer be reactivated. Please purchase the plan again.', 'user-registration' )
+				: __( 'Could not reach Stripe to reactivate your subscription. Please try again later or contact support.', 'user-registration' );
+		} catch ( \Exception $e ) {
+			PaymentGatewayLogging::log_error(
+				'stripe',
+				'Failed to reactivate Stripe subscription' . "\n" . wp_json_encode(
+					array(
+						'error_code'      => 'STRIPE_REACTIVATION_ERROR',
+						'subscription_id' => $subscription_id,
+						'error_message'   => $e->getMessage(),
+					),
+					JSON_PRETTY_PRINT
 				)
 			);
+
+			$response['message'] = __( 'Could not reach Stripe to reactivate your subscription. Please try again later or contact support.', 'user-registration' );
 		}
 
 		return $response;
@@ -2188,7 +2668,7 @@ class StripeService {
 			try {
 				$event_id        = sanitize_text_field( $event['id'] );
 				$event           = json_decode( wp_json_encode( \Stripe\Event::retrieve( $event_id ) ), true );
-				$subscription_id = $event['data']['object']['subscription'] ?? $subscription_id;
+				$subscription_id = $this->extract_stripe_id( $event['data']['object']['subscription'] ?? $event['data']['object']['parent']['subscription_details']['subscription'] ?? null ) ?? $subscription_id;
 			} catch ( \Exception $e ) {
 				PaymentGatewayLogging::log_webhook_received(
 					'stripe',
@@ -2217,6 +2697,15 @@ class StripeService {
 				break;
 			case 'charge.refunded':
 				$this->handle_refunded_charge( $event );
+				break;
+			case 'charge.dispute.created':
+				$this->handle_dispute_created( $event );
+				break;
+			case 'charge.dispute.updated':
+				$this->handle_dispute_updated( $event );
+				break;
+			case 'charge.dispute.closed':
+				$this->handle_dispute_closed( $event );
 				break;
 			case 'customer.subscription.created':
 				$this->handle_scheduled_subscription_started( $event );
@@ -2275,6 +2764,10 @@ class StripeService {
 	/**
 	 * Handle successful invoice webhook.
 	 *
+	 * Records the invoice's order and moves the subscription to the invoice's billing period. An invoice whose order is
+	 * already settled and whose period the stored expiry already covers is a redelivery and changes nothing, so a replay
+	 * or an out-of-order invoice never extends or shortens access.
+	 *
 	 * @param array  $event           Event.
 	 * @param string $subscription_id Subscription ID.
 	 * @return void
@@ -2321,27 +2814,66 @@ class StripeService {
 
 			return;
 		}
-		// A 'trial' sub, or a 'pending' delayed-start sub (UR-4386 100% coupon), activates on its
-		// first successful charge; anything else keeps its current status.
-		$subscription_status = in_array( $current_subscription['status'], array( 'trial', 'pending' ), true ) ? 'active' : $current_subscription['status'];
+		// Successful invoice means access should continue. Keep canceled (admin/gateway cancel)
+		// terminal; everything else — including expired after a late renewal — becomes active.
+		$subscription_status = ( 'canceled' === ( $current_subscription['status'] ?? '' ) ) ? 'canceled' : 'active';
 
-		$member_id         = $current_subscription['user_id'];
-		$membership_id     = $current_subscription['item_id'];
-		$invoice_id        = $event['data']['object']['id'];
-		$payment_intent_id = $event['data']['object']['payment_intent'] ?? null;
-		$invoice_amount    = $event['data']['object']['amount_due']; // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		$member_id = $current_subscription['user_id'];
 
-		// $0 trial invoices have no payment_intent. The initial order was already created
-		// during subscription setup, so skip duplicate order creation here.
+		// A renewal or 3D Secure upgrade left the old subscription running; stop it now that the new one is paid.
+		$replaced_subscription = get_user_meta( absint( $member_id ), 'urm_stripe_replaced_subscription', true );
+		if ( is_array( $replaced_subscription ) && ( $replaced_subscription['new'] ?? '' ) === $subscription_id ) {
+			$this->stop_replaced_subscription( $replaced_subscription['old'] ?? '', $subscription_id, $member_id, 'active' );
+		}
+
+		$this->cancel_replaced_subscription_for_paid_upgrade( absint( $member_id ), $current_subscription, $subscription_id );
+		$membership_id = $current_subscription['item_id'];
+		$invoice_id    = $event['data']['object']['id'];
+		try {
+			$payment_intent_id = $this->get_invoice_payment_intent_id( $event['data']['object'] );
+		} catch ( \Exception $e ) {
+			PaymentGatewayLogging::log_error(
+				'stripe',
+				'Failed to resolve the PaymentIntent of an invoice' . "\n" . wp_json_encode(
+					array(
+						'error_code'    => 'INVOICE_PAYMENT_LOOKUP_FAILED',
+						'invoice_id'    => $invoice_id,
+						'error_message' => $e->getMessage(),
+					),
+					JSON_PRETTY_PRINT
+				)
+			);
+
+			wp_die();
+		}
+		$invoice_amount = isset( $event['data']['object']['amount_paid'] ) ? (int) $event['data']['object']['amount_paid'] : (int) ( $event['data']['object']['amount_due'] ?? 0 );
+
+		// $0 invoices (typical first trial invoice) have no payment_intent. Skip duplicate order
+		// creation, but still sync dates/status from Stripe — otherwise a renewal invoice that
+		// arrives without a PI leaves the member expired while Stripe stays active (inflowmind Mika).
+		// A trial or pending subscription keeps its status and expiry until its first paid invoice.
 		if ( empty( $payment_intent_id ) ) {
+			$keeps_trial_state = in_array( $current_subscription['status'] ?? '', array( 'trial', 'pending' ), true );
+
+			if ( $keeps_trial_state ) {
+				$log_message = 'Skipping order creation for zero-amount trial invoice';
+				$log_event   = 'invoice_without_payment_intent_trial_kept';
+			} else {
+				$this->sync_local_subscription_from_stripe( $subscription_id, $current_subscription, $subscription_status );
+
+				$log_message = 'Skipping order creation for invoice without payment_intent; local subscription synced from Stripe';
+				$log_event   = 'invoice_without_payment_intent_synced';
+			}
+
 			PaymentGatewayLogging::log_general(
 				'stripe',
-				'Skipping order creation for zero-amount trial invoice' . "\n" . wp_json_encode(
+				$log_message . "\n" . wp_json_encode(
 					array(
-						'event_type'      => 'trial_invoice_skipped',
+						'event_type'      => $log_event,
 						'subscription_id' => $subscription_id,
 						'invoice_id'      => $invoice_id,
 						'member_id'       => $member_id,
+						'amount_paid'     => $invoice_amount,
 					),
 					JSON_PRETTY_PRINT
 				),
@@ -2365,6 +2897,7 @@ class StripeService {
 		$order_service    = new OrderService();
 		$order_repository = new OrdersRepository();
 
+		$order_created  = false;
 		$existing_order = $order_repository->get_order_by_transaction_id( $payment_intent_id );
 		if ( empty( $existing_order ) ) {
 			// Fallback: if registration created an order before the payment_intent_id was persisted,
@@ -2403,46 +2936,93 @@ class StripeService {
 				$order_data['orders_data']['transaction_id']  = $payment_intent_id ? sanitize_text_field( $payment_intent_id ) : '';
 				$order_data['orders_data']['subscription_id'] = $current_subscription['sub_id'];
 
-				$order_id = $order_repository->create( $order_data );
+				$order_id      = $order_repository->create( $order_data );
+				$order_created = true;
 			}
 		} else {
 			$order_id = $existing_order['ID'] ?? $existing_order['id'] ?? '';
 		}
 
-		PaymentGatewayLogging::log_general(
-			'stripe',
-			'New renewal order created via webhook' . "\n" . wp_json_encode(
-				array(
-					'event_type'      => 'renewal_order_created',
-					'order_id'        => $order_id,
-					'subscription_id' => $subscription_id,
-					'invoice_id'      => $invoice_id,
-					'amount'          => $membership_metas['amount'],
-					'member_id'       => $member_id,
-					'membership_type' => $membership_type,
+		if ( $order_created ) {
+			PaymentGatewayLogging::log_general(
+				'stripe',
+				'New renewal order created via webhook' . "\n" . wp_json_encode(
+					array(
+						'event_type'      => 'renewal_order_created',
+						'order_id'        => $order_id,
+						'subscription_id' => $subscription_id,
+						'invoice_id'      => $invoice_id,
+						'amount'          => $membership_metas['amount'],
+						'member_id'       => $member_id,
+						'membership_type' => $membership_type,
+					),
+					JSON_PRETTY_PRINT
 				),
-				JSON_PRETTY_PRINT
-			),
-			'notice'
-		);
+				'notice'
+			);
+		}
 
-		$next_billing_date = SubscriptionService::get_expiry_date( date( 'Y-m-d' ), $membership_metas['subscription']['duration'], $membership_metas['subscription']['value'] );
+		$invoice_period = $this->get_invoice_period( $event['data']['object'] );
+		$has_period     = ! empty( $invoice_period );
+		if ( ! $has_period ) {
+			$invoice_period = array(
+				'start' => time(),
+				'end'   => strtotime( SubscriptionService::get_expiry_date( gmdate( 'Y-m-d' ), $membership_metas['subscription']['duration'], $membership_metas['subscription']['value'] ) . ' UTC' ),
+			);
+		}
 
-		$this->members_subscription_repository->update(
-			$current_subscription['sub_id'],
-			array(
-				'start_date'        => date( 'Y-m-d 00:00:00' ),
+		// Dates only ever move forward: Stripe redelivers events, Resend replays old ones, and invoices can arrive out of order.
+		$stored_expiry  = (int) strtotime( $this->members_subscription_repository->retrieve( $current_subscription['sub_id'] )['expiry_date'] ?? '' );
+		$extends_access = strtotime( gmdate( 'Y-m-d', $invoice_period['end'] ) ) > $stored_expiry;
+		$order_applied  = ! empty( $existing_order ) && ! in_array( $existing_order['status'] ?? '', array( 'pending', 'failed' ), true );
+		// Without a billing period the end is derived from today, so only the settled order can recognise a redelivery.
+		$is_replay = $order_applied && ( ! $has_period || ! $extends_access );
+
+		// A replay changes nothing, except that a member still waiting for their first payment to be recognised is activated.
+		if ( $is_replay && ! in_array( $current_subscription['status'] ?? '', array( 'pending', 'trial' ), true ) ) {
+			PaymentGatewayLogging::log_general(
+				'stripe',
+				'Invoice already applied; subscription left unchanged' . "\n" . wp_json_encode(
+					array(
+						'event_type'      => 'invoice_already_applied',
+						'subscription_id' => $subscription_id,
+						'invoice_id'      => $invoice_id,
+						'order_id'        => $order_id,
+						'member_id'       => $member_id,
+					),
+					JSON_PRETTY_PRINT
+				),
+				'notice'
+			);
+
+			return;
+		}
+
+		$subscription_update = array( 'status' => $subscription_status );
+		$next_billing_date   = null;
+
+		if ( $extends_access && ! $is_replay ) {
+			$next_billing_date   = gmdate( 'Y-m-d 00:00:00', $invoice_period['end'] );
+			$subscription_update = array(
+				'start_date'        => gmdate( 'Y-m-d 00:00:00', $invoice_period['start'] ),
 				'next_billing_date' => $next_billing_date,
 				'expiry_date'       => $next_billing_date,
-				'status'            => $subscription_status,
-			)
-		);
+			) + $subscription_update;
+		}
+
 		$membership_process = urm_get_membership_process( $member_id );
-		$is_renewing        = ! empty( $membership_process['renew'] ) && in_array( $membership_id, $membership_process['renew'], true );
+		$is_renewing        = ! $is_replay && $this->is_renewing_membership( $membership_process, $membership_id );
 
 		if ( $is_renewing ) {
 			$subscription_service = new SubscriptionService();
 			$subscription_service->update_subscription_data_for_renewal( $current_subscription, $membership_metas );
+		}
+
+		// The renewal above stamps dates from today, so the invoice's own billing period is written last to win.
+		$this->members_subscription_repository->update( $current_subscription['sub_id'], $subscription_update );
+
+		if ( $is_replay ) {
+			return;
 		}
 
 		PaymentGatewayLogging::log_webhook_processed(
@@ -2460,6 +3040,65 @@ class StripeService {
 		if ( $is_renewing ) {
 			delete_transient( 'urm_pending_login_' . $member_id );
 		}
+	}
+
+	/**
+	 * Get the billing period an invoice paid for, from its line items.
+	 *
+	 * The invoice's own period fields describe usage, not the subscription cycle, so the line with the latest
+	 * end decides (a proration credit ends inside the cycle the recurring charge opens).
+	 *
+	 * @param array $invoice Invoice object from a Stripe event.
+	 * @return array Timestamps under `start` and `end`; empty when the invoice carries no line period.
+	 */
+	private function get_invoice_period( $invoice ) {
+		$period = array();
+
+		foreach ( $invoice['lines']['data'] ?? array() as $line ) {
+			$start = (int) ( $line['period']['start'] ?? 0 );
+			$end   = (int) ( $line['period']['end'] ?? 0 );
+
+			if ( $start > 0 && $end > ( $period['end'] ?? 0 ) ) {
+				$period = array(
+					'start' => $start,
+					'end'   => $end,
+				);
+			}
+		}
+
+		return $period;
+	}
+
+	/**
+	 * Resolve the PaymentIntent that paid an invoice, whatever Stripe API version rendered the event.
+	 *
+	 * Events rendered before 2025-03-31.basil carry `payment_intent` on the invoice. Later versions
+	 * drop it and events never expand `payments`, so the invoice is fetched with it expanded.
+	 *
+	 * @param array $invoice Invoice object from a Stripe event.
+	 * @return string PaymentIntent id, or an empty string when no PaymentIntent paid the invoice.
+	 * @throws \Exception When the invoice cannot be fetched from Stripe.
+	 */
+	private function get_invoice_payment_intent_id( $invoice ) {
+		$payment_intent_id = $this->extract_stripe_id( $invoice['payment_intent'] ?? null );
+		if ( ! empty( $payment_intent_id ) ) {
+			return $payment_intent_id;
+		}
+
+		$payments = \Stripe\Invoice::retrieve(
+			array(
+				'id'     => $invoice['id'],
+				'expand' => array( 'payments' ),
+			)
+		)->toArray()['payments']['data'] ?? array();
+
+		foreach ( $payments as $payment ) {
+			if ( 'paid' === ( $payment['status'] ?? '' ) && ! empty( $payment['payment']['payment_intent'] ) ) {
+				return $this->extract_stripe_id( $payment['payment']['payment_intent'] ) ?? '';
+			}
+		}
+
+		return '';
 	}
 
 	/**
@@ -2512,6 +3151,25 @@ class StripeService {
 			return;
 		}
 
+		$member_id = $current_subscription['user_id'];
+
+		// Stripe sends this event on every retry; while it is still retrying, a paying member keeps access like the past_due expiry hold.
+		if ( ! empty( $event['data']['object']['next_payment_attempt'] ) && 'active' === ( $current_subscription['status'] ?? '' ) ) {
+			PaymentGatewayLogging::log_webhook_processed(
+				'stripe',
+				'Invoice payment failed, Stripe will retry; subscription status kept',
+				array(
+					'subscription_id'      => $subscription_id,
+					'sub_id'               => $current_subscription['sub_id'],
+					'member_id'            => $member_id,
+					'status'               => $current_subscription['status'],
+					'next_payment_attempt' => $event['data']['object']['next_payment_attempt'],
+				)
+			);
+
+			return;
+		}
+
 		$this->members_subscription_repository->update(
 			$current_subscription['sub_id'],
 			array(
@@ -2519,7 +3177,6 @@ class StripeService {
 			)
 		);
 
-		$member_id = $current_subscription['user_id'];
 		PaymentGatewayLogging::log_webhook_processed(
 			'stripe',
 			'Invoice payment failed handled',
@@ -2579,14 +3236,17 @@ class StripeService {
 	}
 
 	/**
-	 * Handle charge.refunded webhook: mark the linked order as refunded.
+	 * Handle charge.refunded webhook: mark the linked order as refunded and
+	 * revoke membership access on a full refund.
 	 *
 	 * @param array $event Stripe event array.
 	 * @return void
 	 */
 	public function handle_refunded_charge( $event ) {
 		$charge            = isset( $event['data']['object'] ) ? $event['data']['object'] : array();
-		$payment_intent_id = isset( $charge['payment_intent'] ) ? $charge['payment_intent'] : null;
+		$payment_intent_id = is_array( $charge )
+			? ( isset( $charge['payment_intent'] ) ? $charge['payment_intent'] : null )
+			: ( $charge->payment_intent ?? null );
 
 		PaymentGatewayLogging::log_webhook_received(
 			'stripe',
@@ -2620,16 +3280,617 @@ class StripeService {
 			return;
 		}
 
-		$this->orders_repository->update( $order['ID'], array( 'status' => 'refunded' ) );
+		$is_fully_refunded = is_array( $charge )
+			? ! empty( $charge['refunded'] )
+			: ! empty( $charge->refunded );
+
+		$subscription_canceled = $this->apply_refund_to_order_and_subscription( $order, $is_fully_refunded, $charge );
+
+		if ( $subscription_canceled ) {
+			$status_note = '; membership subscription canceled';
+		} elseif ( $is_fully_refunded ) {
+			$status_note = '; subscription unchanged (order does not belong to current subscription)';
+		} else {
+			$status_note = '; partial refund — subscription unchanged';
+		}
 
 		PaymentGatewayLogging::log_webhook_processed(
 			'stripe',
-			sprintf( 'Order %d marked as refunded (PaymentIntent %s).', $order['ID'], $payment_intent_id ),
+			sprintf(
+				'Order %d marked as refunded (PaymentIntent %s)%s.',
+				$order['ID'],
+				$payment_intent_id,
+				$status_note
+			),
 			array(
-				'order_id'          => $order['ID'],
-				'payment_intent_id' => $payment_intent_id,
+				'order_id'              => $order['ID'],
+				'payment_intent_id'     => $payment_intent_id,
+				'is_fully_refunded'     => $is_fully_refunded,
+				'subscription_canceled' => $subscription_canceled,
+				'subscription_id'       => $order['subscription_id'] ?? null,
 			)
 		);
+	}
+
+	/**
+	 * Check whether a refunded order belongs to the subscription's current plan and Stripe subscription.
+	 *
+	 * Upgrades reuse the same local subscription row, so an earlier order's PaymentIntent can point to a
+	 * row that now holds a newer plan or Stripe subscription; refunding that old charge must not cancel it.
+	 *
+	 * @param array             $order        Order row from OrdersRepository.
+	 * @param array             $subscription Subscription row from MembersSubscriptionRepository.
+	 * @param array|object|null $charge       Optional Stripe charge object/array from the refund event.
+	 * @return bool
+	 */
+	private function order_belongs_to_current_subscription( $order, $subscription, $charge = null ) {
+		if ( ! empty( $order['item_id'] ) && ! empty( $subscription['item_id'] ) && (int) $order['item_id'] !== (int) $subscription['item_id'] ) {
+			return false;
+		}
+
+		$current_stripe_sub_id = $subscription['subscription_id'] ?? '';
+		if ( empty( $current_stripe_sub_id ) ) {
+			return true;
+		}
+
+		$order_tx_id = $order['transaction_id'] ?? '';
+		if ( ! empty( $order_tx_id ) && 0 === strpos( $order_tx_id, 'sub_' ) && $order_tx_id !== $current_stripe_sub_id ) {
+			return false;
+		}
+
+		$invoice_id = null;
+		if ( is_array( $charge ) ) {
+			$invoice_id = $this->extract_stripe_id( $charge['invoice'] ?? null );
+		} elseif ( is_object( $charge ) && ! empty( $charge->invoice ) ) {
+			$invoice_id = $this->extract_stripe_id( $charge->invoice );
+		}
+
+		if ( ! empty( $invoice_id ) ) {
+			try {
+				$invoice           = \Stripe\Invoice::retrieve( $invoice_id );
+				$invoice_data      = is_object( $invoice ) && method_exists( $invoice, 'toArray' ) ? $invoice->toArray() : (array) $invoice;
+				$charge_stripe_sub = $this->extract_stripe_id( $invoice_data['subscription'] ?? $invoice_data['parent']['subscription_details']['subscription'] ?? null );
+
+				if ( ! empty( $charge_stripe_sub ) && $charge_stripe_sub !== $current_stripe_sub_id ) {
+					return false;
+				}
+			} catch ( \Throwable $e ) {
+				PaymentGatewayLogging::log_error(
+					'stripe',
+					'Failed to verify invoice subscription during refund check: ' . $e->getMessage(),
+					array(
+						'error_code' => 'STRIPE_REFUND_INVOICE_LOOKUP_ERROR',
+						'order_id'   => $order['ID'] ?? 0,
+						'invoice_id' => $invoice_id,
+					)
+				);
+				// Fail closed so a transient lookup failure on an old charge cannot cancel the active subscription.
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Mark an order refunded and, on a full refund, cancel the linked subscription
+	 * so content restriction (active/trial only) drops access immediately.
+	 *
+	 * Unlike revoke_membership_for_dispute(), which stops the Stripe subscription at once, a refund sets
+	 * cancel_at_period_end through cancel_subscription(): the money is already returned, so no further
+	 * billing is the only thing left to stop.
+	 *
+	 * @param array             $order             Order row from OrdersRepository.
+	 * @param bool              $is_fully_refunded Whether Stripe reports the charge as fully refunded.
+	 * @param array|object|null $charge            Optional Stripe charge payload from the refund event.
+	 * @return bool True when the linked subscription was canceled; false when only the order was updated.
+	 */
+	private function apply_refund_to_order_and_subscription( $order, $is_fully_refunded = true, $charge = null ) {
+		if ( empty( $order['ID'] ) ) {
+			return false;
+		}
+
+		$this->orders_repository->update( $order['ID'], array( 'status' => 'refunded' ) );
+
+		if ( ! $is_fully_refunded ) {
+			return false;
+		}
+
+		$subscription_id = ! empty( $order['subscription_id'] ) ? absint( $order['subscription_id'] ) : 0;
+		$subscription    = $subscription_id ? $this->members_subscription_repository->retrieve( $subscription_id ) : array();
+
+		// Refunding a replaced plan's charge must not revoke the member's current active subscription.
+		if ( ! empty( $subscription ) && ! $this->order_belongs_to_current_subscription( $order, $subscription, $charge ) ) {
+			PaymentGatewayLogging::log_general(
+				'stripe',
+				'Skipping subscription cancellation for refunded order from a previous plan or Stripe subscription' . "\n" . wp_json_encode(
+					array(
+						'event_type'            => 'refund_skipped_replaced_subscription',
+						'order_id'              => $order['ID'],
+						'order_item_id'         => $order['item_id'] ?? 0,
+						'subscription_id'       => $subscription_id,
+						'subscription_item_id'  => $subscription['item_id'] ?? 0,
+						'current_stripe_sub_id' => $subscription['subscription_id'] ?? '',
+					),
+					JSON_PRETTY_PRINT
+				),
+				'notice'
+			);
+			return false;
+		}
+
+		// Clear pending login before the subscription guard so one-time or orphaned orders are covered too.
+		$member_id = ! empty( $order['user_id'] ) ? absint( $order['user_id'] ) : 0;
+		if ( $member_id ) {
+			delete_transient( 'urm_pending_login_' . $member_id );
+			ur_clear_pending_member_session( $member_id );
+		}
+
+		if ( ! $subscription_id || empty( $subscription ) ) {
+			return false;
+		}
+
+		// Local cancel first — content restriction only grants active/trial.
+		if ( 'canceled' !== ( $subscription['status'] ?? '' ) ) {
+			$this->members_subscription_repository->update(
+				$subscription_id,
+				array(
+					'status' => 'canceled',
+				)
+			);
+		}
+
+		// Stop further Stripe billing when this was a recurring subscription.
+		if ( ! empty( $subscription['subscription_id'] ) ) {
+			// The local cancel already happened, so a Stripe failure must not 500 the webhook or abort a backfill batch.
+			try {
+				$this->cancel_subscription( $order, $subscription );
+			} catch ( \Throwable $e ) {
+				PaymentGatewayLogging::log_error(
+					'stripe',
+					'Failed to cancel Stripe subscription after refund' . "\n" . wp_json_encode(
+						array(
+							'error_code'      => 'STRIPE_REFUND_CANCELLATION_ERROR',
+							'subscription_id' => $subscription['subscription_id'],
+							'order_id'        => $order['ID'],
+							'error_message'   => $e->getMessage(),
+						),
+						JSON_PRETTY_PRINT
+					)
+				);
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether a refunded order has nothing left to revoke.
+	 *
+	 * True when the order has no subscription row to cancel, that subscription is already canceled,
+	 * or the subscription row now belongs to a newer plan or Stripe subscription.
+	 *
+	 * @param array             $order  Order row from OrdersRepository.
+	 * @param array|object|null $charge Optional Stripe charge payload from the refund event.
+	 * @return bool
+	 */
+	private function is_refund_subscription_canceled( $order, $charge = null ) {
+		$subscription_id = ! empty( $order['subscription_id'] ) ? absint( $order['subscription_id'] ) : 0;
+		if ( ! $subscription_id ) {
+			return true;
+		}
+
+		$subscription = $this->members_subscription_repository->retrieve( $subscription_id );
+
+		return empty( $subscription )
+			|| 'canceled' === ( $subscription['status'] ?? '' )
+			|| ! $this->order_belongs_to_current_subscription( $order, $subscription, $charge );
+	}
+
+	/**
+	 * Handle charge.dispute.created: flag membership, notify admin and, for a real dispute, revoke access.
+	 *
+	 * An inquiry (`warning_*` status) moves no money, so it is only flagged and reported.
+	 *
+	 * @param array $event Stripe event array.
+	 * @return void
+	 */
+	public function handle_dispute_created( $event ) {
+		$dispute = isset( $event['data']['object'] ) ? $event['data']['object'] : array();
+		$order   = $this->resolve_order_from_dispute( $dispute );
+
+		PaymentGatewayLogging::log_webhook_received(
+			'stripe',
+			'Charge dispute created webhook received',
+			array(
+				'webhook_type' => 'charge.dispute.created',
+				'dispute_id'   => $dispute['id'] ?? 'unknown',
+				'event_id'     => $event['id'] ?? 'unknown',
+				'order_id'     => $order['ID'] ?? null,
+			)
+		);
+
+		if ( empty( $order['ID'] ) ) {
+			PaymentGatewayLogging::log_error(
+				'stripe',
+				'charge.dispute.created: no local order for dispute.',
+				array(
+					'error_code'        => 'ORDER_NOT_FOUND',
+					'dispute_id'        => $dispute['id'] ?? 'unknown',
+					'payment_intent_id' => $dispute['payment_intent'] ?? '',
+					'charge_id'         => $dispute['charge'] ?? '',
+				)
+			);
+			return;
+		}
+
+		$existing_flag = get_user_meta( absint( $order['user_id'] ), 'urm_stripe_dispute', true );
+		$same_dispute  = is_array( $existing_flag )
+			&& ! empty( $existing_flag['dispute_id'] )
+			&& (string) ( $dispute['id'] ?? '' ) === (string) $existing_flag['dispute_id'];
+		$already_seen  = $same_dispute;
+		$is_inquiry    = $this->is_inquiry_dispute( $dispute );
+		// Do not overwrite a later outcome if created is replayed out of order.
+		$already_closed = $same_dispute
+			&& ! empty( $existing_flag['status'] )
+			&& $this->is_final_dispute_status( $existing_flag['status'] );
+
+		if ( ! $already_closed ) {
+			$this->flag_order_dispute( $order, $dispute, $is_inquiry ? $dispute['status'] : 'open' );
+		}
+
+		if ( ! $is_inquiry && ! $already_closed ) {
+			$this->revoke_membership_for_dispute( $order, $dispute );
+		}
+
+		if ( ! $already_seen ) {
+			$this->notify_admin_of_dispute( $order, $dispute, $is_inquiry ? 'inquiry' : 'created' );
+		}
+
+		PaymentGatewayLogging::log_webhook_processed(
+			'stripe',
+			sprintf( $is_inquiry ? 'Inquiry %s: order %d flagged, membership kept.' : 'Dispute %s: order %d flagged and membership revoked.', $dispute['id'] ?? '', $order['ID'] ),
+			array(
+				'order_id'   => $order['ID'],
+				'dispute_id' => $dispute['id'] ?? '',
+				'member_id'  => $order['user_id'] ?? 0,
+			)
+		);
+	}
+
+	/**
+	 * Handle charge.dispute.closed: update flag; ensure access stays revoked.
+	 *
+	 * Revokes for a real dispute (including won). If created was missed, a won close must still
+	 * cancel access; admins restore manually after a won dispute. A closed inquiry
+	 * (`warning_closed`) never revoked and is left alone.
+	 *
+	 * @param array $event Stripe event array.
+	 * @return void
+	 */
+	public function handle_dispute_closed( $event ) {
+		$dispute        = isset( $event['data']['object'] ) ? $event['data']['object'] : array();
+		$dispute_status = isset( $dispute['status'] ) ? sanitize_text_field( $dispute['status'] ) : '';
+		$order          = $this->resolve_order_from_dispute( $dispute );
+
+		PaymentGatewayLogging::log_webhook_received(
+			'stripe',
+			'Charge dispute closed webhook received',
+			array(
+				'webhook_type'   => 'charge.dispute.closed',
+				'dispute_id'     => $dispute['id'] ?? 'unknown',
+				'dispute_status' => $dispute_status,
+				'event_id'       => $event['id'] ?? 'unknown',
+				'order_id'       => $order['ID'] ?? null,
+			)
+		);
+
+		if ( empty( $order['ID'] ) ) {
+			PaymentGatewayLogging::log_error(
+				'stripe',
+				'charge.dispute.closed: no local order for dispute.',
+				array(
+					'error_code' => 'ORDER_NOT_FOUND',
+					'dispute_id' => $dispute['id'] ?? 'unknown',
+				)
+			);
+			return;
+		}
+
+		$existing_flag  = get_user_meta( absint( $order['user_id'] ), 'urm_stripe_dispute', true );
+		$already_closed = is_array( $existing_flag )
+			&& ! empty( $existing_flag['dispute_id'] )
+			&& (string) ( $dispute['id'] ?? '' ) === (string) $existing_flag['dispute_id']
+			&& ! empty( $existing_flag['status'] )
+			&& (string) $dispute_status === (string) $existing_flag['status'];
+
+		$this->flag_order_dispute( $order, $dispute, $dispute_status ? $dispute_status : 'closed' );
+		if ( ! $this->is_inquiry_dispute( $dispute ) ) {
+			$this->revoke_membership_for_dispute( $order, $dispute );
+		}
+
+		if ( ! $already_closed ) {
+			$this->notify_admin_of_dispute( $order, $dispute, 'closed' );
+		}
+
+		PaymentGatewayLogging::log_webhook_processed(
+			'stripe',
+			sprintf( 'Dispute %s closed as %s for order %d.', $dispute['id'] ?? '', $dispute_status, $order['ID'] ),
+			array(
+				'order_id'       => $order['ID'],
+				'dispute_id'     => $dispute['id'] ?? '',
+				'dispute_status' => $dispute_status,
+				'member_id'      => $order['user_id'] ?? 0,
+			)
+		);
+	}
+
+	/**
+	 * Handle charge.dispute.updated: an inquiry that escalates to a real dispute revokes access.
+	 *
+	 * @param array $event Stripe event array.
+	 * @return void
+	 */
+	public function handle_dispute_updated( $event ) {
+		$dispute = isset( $event['data']['object'] ) ? $event['data']['object'] : array();
+		$order   = $this->resolve_order_from_dispute( $dispute );
+
+		if ( empty( $order['ID'] ) || $this->is_inquiry_dispute( $dispute ) || $this->is_final_dispute_status( $dispute['status'] ?? '' ) ) {
+			return;
+		}
+
+		$existing_flag = get_user_meta( absint( $order['user_id'] ), 'urm_stripe_dispute', true );
+		$same_dispute  = is_array( $existing_flag )
+			&& ! empty( $existing_flag['dispute_id'] )
+			&& (string) ( $dispute['id'] ?? '' ) === (string) $existing_flag['dispute_id'];
+
+		// Only an inquiry that was flagged earlier needs escalating; a real dispute is already revoked.
+		if ( $same_dispute && ! empty( $existing_flag['status'] ) && ! $this->is_inquiry_dispute( array( 'status' => $existing_flag['status'] ) ) ) {
+			return;
+		}
+
+		$this->flag_order_dispute( $order, $dispute, 'open' );
+		$this->revoke_membership_for_dispute( $order, $dispute );
+		$this->notify_admin_of_dispute( $order, $dispute, 'created' );
+
+		PaymentGatewayLogging::log_webhook_processed(
+			'stripe',
+			sprintf( 'Dispute %s escalated: order %d flagged and membership revoked.', $dispute['id'] ?? '', $order['ID'] ),
+			array(
+				'order_id'   => $order['ID'],
+				'dispute_id' => $dispute['id'] ?? '',
+				'member_id'  => $order['user_id'] ?? 0,
+			)
+		);
+	}
+
+	/**
+	 * Whether a Stripe dispute is only an inquiry (early warning, no funds withdrawn).
+	 *
+	 * @param array $dispute Stripe dispute.
+	 * @return bool
+	 */
+	private function is_inquiry_dispute( $dispute ) {
+		return isset( $dispute['status'] ) && 0 === strpos( (string) $dispute['status'], 'warning_' );
+	}
+
+	/**
+	 * Whether a dispute status is a final outcome.
+	 *
+	 * @param string $status Stripe dispute status or local flag status.
+	 * @return bool
+	 */
+	private function is_final_dispute_status( $status ) {
+		return in_array( (string) $status, array( 'won', 'lost', 'warning_closed', 'closed', 'charge_refunded' ), true );
+	}
+
+	/**
+	 * Resolve the local order for a Stripe dispute object.
+	 *
+	 * @param array $dispute Stripe dispute object.
+	 * @return array
+	 */
+	private function resolve_order_from_dispute( $dispute ) {
+		$payment_intent_id = isset( $dispute['payment_intent'] ) ? $dispute['payment_intent'] : '';
+
+		if ( empty( $payment_intent_id ) && ! empty( $dispute['charge'] ) ) {
+			try {
+				$charge            = \Stripe\Charge::retrieve( $dispute['charge'] );
+				$payment_intent_id = $charge->payment_intent ?? '';
+			} catch ( \Exception $e ) {
+				PaymentGatewayLogging::log_error(
+					'stripe',
+					'Failed to retrieve charge for dispute Order lookup: ' . $e->getMessage(),
+					array(
+						'error_code' => 'CHARGE_RETRIEVE_FAILED',
+						'charge_id'  => $dispute['charge'],
+					)
+				);
+			}
+		}
+
+		if ( empty( $payment_intent_id ) ) {
+			return array();
+		}
+
+		$order = $this->orders_repository->get_order_by_transaction_id( $payment_intent_id );
+
+		return is_array( $order ) ? $order : array();
+	}
+
+	/**
+	 * Store dispute flag on the member for admin review.
+	 *
+	 * @param array  $order   Local order.
+	 * @param array  $dispute Stripe dispute.
+	 * @param string $status  Local dispute status label.
+	 * @return void
+	 */
+	private function flag_order_dispute( $order, $dispute, $status ) {
+		$user_id = absint( $order['user_id'] ?? 0 );
+		if ( ! $user_id ) {
+			return;
+		}
+
+		$flag = array(
+			'dispute_id'        => sanitize_text_field( $dispute['id'] ?? '' ),
+			'status'            => sanitize_text_field( $status ),
+			'reason'            => sanitize_text_field( $dispute['reason'] ?? '' ),
+			'amount'            => isset( $dispute['amount'] ) ? absint( $dispute['amount'] ) : 0,
+			'currency'          => sanitize_text_field( $dispute['currency'] ?? '' ),
+			'order_id'          => absint( $order['ID'] ),
+			'payment_intent_id' => sanitize_text_field( $dispute['payment_intent'] ?? ( $order['transaction_id'] ?? '' ) ),
+			'updated_at'        => gmdate( 'Y-m-d H:i:s' ),
+		);
+
+		update_user_meta( $user_id, 'urm_stripe_dispute', $flag );
+	}
+
+	/**
+	 * Mark order refunded and cancel membership for a disputed charge.
+	 *
+	 * @param array $order   Local order.
+	 * @param array $dispute Stripe dispute.
+	 * @return void
+	 */
+	private function revoke_membership_for_dispute( $order, $dispute ) {
+		$this->orders_repository->update( $order['ID'], array( 'status' => 'refunded' ) );
+
+		$subscription_id = ! empty( $order['subscription_id'] ) ? absint( $order['subscription_id'] ) : 0;
+		if ( ! $subscription_id ) {
+			return;
+		}
+
+		$subscription = $this->members_subscription_repository->retrieve( $subscription_id );
+		if ( empty( $subscription ) ) {
+			return;
+		}
+
+		if ( 'canceled' !== ( $subscription['status'] ?? '' ) ) {
+			$this->members_subscription_repository->update(
+				$subscription_id,
+				array(
+					'status' => 'canceled',
+				)
+			);
+		}
+
+		if ( ! empty( $subscription['subscription_id'] ) ) {
+			$this->cancel_stripe_subscription_immediately( $subscription['subscription_id'], $order['ID'] ?? 0 );
+		}
+
+		if ( ! empty( $order['user_id'] ) ) {
+			delete_transient( 'urm_pending_login_' . absint( $order['user_id'] ) );
+			ur_clear_pending_member_session( absint( $order['user_id'] ) );
+		}
+
+		PaymentGatewayLogging::log_general(
+			'stripe',
+			sprintf( 'Dispute revoke: order %d refunded; subscription %d canceled.', $order['ID'], $subscription_id ) . "\n" . wp_json_encode(
+				array(
+					'event_type'      => 'dispute_revoke',
+					'order_id'        => $order['ID'],
+					'subscription_id' => $subscription_id,
+					'dispute_id'      => $dispute['id'] ?? '',
+					'member_id'       => $order['user_id'] ?? 0,
+				),
+				JSON_PRETTY_PRINT
+			),
+			'notice'
+		);
+	}
+
+	/**
+	 * Cancel a Stripe subscription immediately (dispute / chargeback).
+	 *
+	 * @param string $stripe_subscription_id Stripe subscription id.
+	 * @param int    $order_id               Local order id for logs.
+	 * @return void
+	 */
+	private function cancel_stripe_subscription_immediately( $stripe_subscription_id, $order_id = 0 ) {
+		try {
+			$stripe_sub = \Stripe\Subscription::retrieve( $stripe_subscription_id );
+			if ( $stripe_sub && ! in_array( $stripe_sub->status, array( 'canceled', 'incomplete_expired' ), true ) ) {
+				$stripe_sub->cancel();
+			}
+		} catch ( \Exception $e ) {
+			PaymentGatewayLogging::log_error(
+				'stripe',
+				'Failed to cancel Stripe subscription after dispute: ' . $e->getMessage(),
+				array(
+					'error_code'      => 'DISPUTE_CANCEL_FAILED',
+					'subscription_id' => $stripe_subscription_id,
+					'order_id'        => $order_id,
+				)
+			);
+		}
+	}
+
+	/**
+	 * Email admins when a Stripe dispute is opened or closed.
+	 *
+	 * @param array  $order      Local order.
+	 * @param array  $dispute    Stripe dispute.
+	 * @param string $event_kind created|closed.
+	 * @return void
+	 */
+	private function notify_admin_of_dispute( $order, $dispute, $event_kind ) {
+		$recipients = get_option( 'user_registration_payments_admin_email_receipents', get_option( 'admin_email' ) );
+		$recipients = array_filter( array_map( 'trim', explode( ',', (string) $recipients ) ) );
+
+		if ( empty( $recipients ) ) {
+			return;
+		}
+
+		$user_id  = absint( $order['user_id'] ?? 0 );
+		$user     = $user_id ? get_user_by( 'ID', $user_id ) : false;
+		$username = $user ? $user->user_login : (string) $user_id;
+		$blogname = wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES );
+
+		if ( 'inquiry' === $event_kind ) {
+			/* translators: %s: site name */
+			$subject = sprintf( __( '[%s] Stripe inquiry opened', 'user-registration' ), $blogname );
+			/* translators: 1: dispute id, 2: reason, 3: username, 4: order id */
+			$message = sprintf(
+				__( "A Stripe inquiry was opened against a membership payment.\n\nDispute ID: %1\$s\nReason: %2\$s\nMember: %3\$s\nOrder ID: %4\$d\n\nNo funds were withdrawn and membership access has not been changed. Respond to the inquiry in your Stripe Dashboard; access is revoked if it becomes a dispute.", 'user-registration' ),
+				$dispute['id'] ?? '',
+				$dispute['reason'] ?? '',
+				$username,
+				absint( $order['ID'] )
+			);
+		} elseif ( 'closed' === $event_kind ) {
+			/* translators: %s: site name */
+			$subject = sprintf( __( '[%s] Stripe dispute closed', 'user-registration' ), $blogname );
+			/* translators: 1: dispute id, 2: dispute status, 3: username, 4: order id */
+			$message = sprintf(
+				__( "A Stripe dispute has been closed.\n\nDispute ID: %1\$s\nOutcome: %2\$s\nMember: %3\$s\nOrder ID: %4\$d\n\nReview the member and restore access manually if the dispute was won.", 'user-registration' ),
+				$dispute['id'] ?? '',
+				$dispute['status'] ?? '',
+				$username,
+				absint( $order['ID'] )
+			);
+		} else {
+			/* translators: %s: site name */
+			$subject = sprintf( __( '[%s] Stripe dispute opened — membership revoked', 'user-registration' ), $blogname );
+			/* translators: 1: dispute id, 2: reason, 3: username, 4: order id */
+			$message = sprintf(
+				__( "A Stripe dispute was opened against a membership payment.\n\nDispute ID: %1\$s\nReason: %2\$s\nMember: %3\$s\nOrder ID: %4\$d\n\nMembership access has been revoked. Respond to the dispute in your Stripe Dashboard.", 'user-registration' ),
+				$dispute['id'] ?? '',
+				$dispute['reason'] ?? '',
+				$username,
+				absint( $order['ID'] )
+			);
+		}
+
+		$headers = class_exists( '\UR_Emailer' ) ? \UR_Emailer::ur_get_header() : array();
+		// The header sets an HTML content type, so keep the line breaks of the plain-text body.
+		$message = wpautop( esc_html( $message ) );
+
+		foreach ( $recipients as $email ) {
+			if ( is_email( $email ) ) {
+				wp_mail( $email, $subject, $message, $headers );
+			}
+		}
 	}
 
 	/**
@@ -2644,6 +3905,229 @@ class StripeService {
 	}
 
 	/**
+	 * Verify with Stripe whether an upgrade's charge actually succeeded when the client reported failure.
+	 *
+	 * Completes the local order and subscription when Stripe confirms the new subscription or
+	 * PaymentIntent succeeded, allowing confirm_payment() to finish the upgrade flow.
+	 *
+	 * @param int $member_id Member user ID.
+	 * @return array Status and message array.
+	 */
+	private function verify_and_complete_paid_upgrade_order( int $member_id ): array {
+		$stripe_settings = self::get_stripe_settings();
+		if ( empty( $stripe_settings['secret_key'] ) ) {
+			return array( 'status' => false );
+		}
+
+		\Stripe\Stripe::setApiKey( $stripe_settings['secret_key'] );
+
+		$member_order = $this->members_orders_repository->get_member_orders( $member_id );
+		if ( empty( $member_order ) || 'stripe' !== ( $member_order['payment_method'] ?? '' ) ) {
+			return array( 'status' => false );
+		}
+
+		$subscription          = ! empty( $member_order['subscription_id'] ) ? $this->members_subscription_repository->retrieve( $member_order['subscription_id'] ) : array();
+		$subscription          = is_array( $subscription ) ? $subscription : array();
+		$previous_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
+		$previous_subscription = is_array( $previous_subscription ) ? $previous_subscription : array();
+
+		if ( ! $this->stripe_charge_succeeded( $member_order, $subscription, $previous_subscription ) ) {
+			return array( 'status' => false );
+		}
+
+		$this->ensure_paid_upgrade_records_active( $member_id, $member_order, $subscription );
+
+		if ( 'completed' !== ( $member_order['status'] ?? '' ) ) {
+			$this->send_paid_upgrade_email( $member_id, $member_order, $subscription );
+		}
+
+		PaymentGatewayLogging::log_general(
+			'stripe',
+			'Client reported failed confirmation for a paid upgrade; completing from Stripe state' . "\n" . wp_json_encode(
+				array(
+					'event_type'      => 'upgrade_confirmed_from_stripe',
+					'member_id'       => $member_id,
+					'order_id'        => $member_order['ID'] ?? 0,
+					'subscription_id' => $subscription['subscription_id'] ?? '',
+				),
+				JSON_PRETTY_PRINT
+			),
+			'notice'
+		);
+
+		return array(
+			'status'  => true,
+			'message' => __( 'Membership upgraded successfully.', 'user-registration' ),
+		);
+	}
+
+	/**
+	 * Send the payment emails for an upgrade completed from Stripe state instead of the client confirmation.
+	 *
+	 * @param int   $member_id    Member user ID.
+	 * @param array $order        Upgrade order row.
+	 * @param array $subscription Local subscription row of the upgrade.
+	 * @return void
+	 */
+	private function send_paid_upgrade_email( int $member_id, array $order, array $subscription ): void {
+		$membership = $this->membership_repository->get_single_membership_by_ID( $order['item_id'] ?? 0 );
+		if ( empty( $membership['meta_value'] ) || empty( $order['ID'] ) ) {
+			return;
+		}
+
+		$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
+		$membership_metas['post_title'] = $membership['post_title'];
+
+		$this->sendEmail( $order['ID'], $subscription, $membership_metas, $member_id, array( 'status' => true ), true );
+	}
+
+	/**
+	 * Ensure a paid upgrade's local order and subscription rows are marked completed and active.
+	 *
+	 * @param int   $member_id    Member user ID.
+	 * @param array $order        Latest order row.
+	 * @param array $subscription Local subscription row.
+	 * @return void
+	 */
+	private function ensure_paid_upgrade_records_active( int $member_id, array $order, array $subscription ): void {
+		if ( ! empty( $order['ID'] ) && 'completed' !== ( $order['status'] ?? '' ) ) {
+			$this->members_orders_repository->update(
+				$order['ID'],
+				array(
+					'status' => 'completed',
+				)
+			);
+		}
+
+		if ( ! empty( $subscription['ID'] ) && ! in_array( $subscription['status'] ?? '', array( 'active', 'trial' ), true ) ) {
+			$this->members_subscription_repository->update(
+				$subscription['ID'],
+				array(
+					'status'     => 'active',
+					'start_date' => gmdate( 'Y-m-d 00:00:00' ),
+				)
+			);
+		}
+
+		delete_transient( 'urm_pending_login_' . $member_id );
+	}
+
+	/**
+	 * Cancel the replaced subscription once the upgrade's own subscription has a paid invoice.
+	 *
+	 * Ignores invoices of any other subscription, since the upgrade snapshot outlives an abandoned upgrade.
+	 *
+	 * @param int    $member_id              Member user ID.
+	 * @param array  $paid_subscription      Membership lookup row of the paid subscription, keyed by its local row ID in sub_id.
+	 * @param string $stripe_subscription_id Stripe ID of the paid subscription.
+	 * @return void
+	 */
+	private function cancel_replaced_subscription_for_paid_upgrade( int $member_id, array $paid_subscription, string $stripe_subscription_id ): void {
+		$previous_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
+		$next_subscription     = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
+
+		if ( ! is_array( $previous_subscription ) || empty( $previous_subscription['ID'] ) || ! empty( $next_subscription['delayed_until'] ) ) {
+			return;
+		}
+
+		$is_upgrade_row = absint( $previous_subscription['ID'] ) === absint( $paid_subscription['sub_id'] ?? 0 );
+		if ( $is_upgrade_row && ( $previous_subscription['subscription_id'] ?? '' ) !== $stripe_subscription_id ) {
+			$this->cancel_previous_upgrade_subscription( $member_id, $previous_subscription, $stripe_subscription_id );
+		}
+	}
+
+	/**
+	 * Cancel the previous subscription replaced by an immediate upgrade and clear previous-plan markers.
+	 *
+	 * Leaves urm_membership_process['upgrade'] intact when called before confirm_payment() so the
+	 * confirmation callback still recognizes the upgrade; callers completing the upgrade clear it separately.
+	 *
+	 * @param int    $member_id                  Member user ID.
+	 * @param array  $previous_subscription      Snapshot from urm_previous_subscription_data.
+	 * @param string $new_stripe_subscription_id Newly created Stripe subscription or schedule ID.
+	 * @return bool True when the previous subscription was canceled or none needed cancellation.
+	 */
+	private function cancel_previous_upgrade_subscription( int $member_id, array $previous_subscription = array(), string $new_stripe_subscription_id = '' ): bool {
+		if ( empty( $previous_subscription ) ) {
+			$decoded               = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
+			$previous_subscription = is_array( $decoded ) ? $decoded : array();
+		}
+
+		if ( empty( $previous_subscription ) ) {
+			delete_user_meta( $member_id, 'urm_stripe_replaced_subscription' );
+			return true;
+		}
+
+		$next_subscription = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
+		if ( ! empty( $next_subscription['delayed_until'] ) ) {
+			return false;
+		}
+
+		$old_remote_id  = $previous_subscription['subscription_id'] ?? '';
+		$previous_order = json_decode( get_user_meta( $member_id, 'urm_previous_order_data', true ), true );
+		$previous_order = is_array( $previous_order ) ? $previous_order : array();
+
+		// Never cancel the newly created Stripe subscription if IDs match.
+		$needs_remote_cancel = ! empty( $old_remote_id ) && $old_remote_id !== $new_stripe_subscription_id;
+		$canceled            = ! $needs_remote_cancel;
+
+		if ( $needs_remote_cancel ) {
+			if ( ! empty( $previous_order['payment_method'] ) ) {
+				$subscription_service = new SubscriptionService();
+				$cancel_result        = $subscription_service->cancel_subscription( $previous_order, $previous_subscription, true );
+				$canceled             = ! empty( $cancel_result['status'] );
+			} elseif ( 0 === strpos( (string) $old_remote_id, 'sub_' ) ) {
+				$cancel_result = $this->cancel_subscription( array(), $previous_subscription, true );
+				$canceled      = ! empty( $cancel_result['status'] );
+			}
+		}
+
+		if ( $canceled ) {
+			delete_user_meta( $member_id, 'urm_next_subscription_data' );
+			delete_user_meta( $member_id, 'urm_previous_subscription_data' );
+			delete_user_meta( $member_id, 'urm_previous_order_data' );
+			delete_user_meta( $member_id, 'urm_stripe_replaced_subscription' );
+		} else {
+			PaymentGatewayLogging::log_error(
+				'stripe',
+				'Failed to cancel previous subscription during Stripe upgrade',
+				array(
+					'error_code'          => 'UPGRADE_OLD_SUBSCRIPTION_CANCEL_FAILED',
+					'member_id'           => $member_id,
+					'old_subscription_id' => $old_remote_id,
+					'new_subscription_id' => $new_stripe_subscription_id,
+				)
+			);
+		}
+
+		return $canceled;
+	}
+
+	/**
+	 * Complete a paid upgrade when revert_subscription() discovers Stripe already charged the member.
+	 *
+	 * @param int   $member_id             Member user ID.
+	 * @param array $order                 Latest order row.
+	 * @param array $subscription          Current local subscription row.
+	 * @param array $previous_subscription Snapshot from urm_previous_subscription_data.
+	 * @return void
+	 */
+	private function complete_paid_upgrade( int $member_id, array $order, array $subscription, array $previous_subscription = array() ): void {
+		$this->ensure_paid_upgrade_records_active( $member_id, $order, $subscription );
+		$this->cancel_previous_upgrade_subscription( $member_id, $previous_subscription, $subscription['subscription_id'] ?? '' );
+
+		$membership_process    = urm_get_membership_process( $member_id );
+		$current_membership_id = isset( $_POST['current_membership_id'] ) ? absint( wp_unslash( $_POST['current_membership_id'] ) ) : absint( $previous_subscription['item_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+		if ( $current_membership_id && ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) ) {
+			unset( $membership_process['upgrade'][ $current_membership_id ] );
+			update_user_meta( $member_id, 'urm_membership_process', $membership_process );
+		}
+
+		update_user_meta( $member_id, 'urm_is_user_upgraded', 1 );
+	}
+
+	/**
 	 * Revert subscription.
 	 *
 	 * @param int $member_id Member ID.
@@ -2652,12 +4136,18 @@ class StripeService {
 	 */
 	public function revert_subscription( int $member_id ): void {
 		$last_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
-		$subscription_id   = $last_subscription['ID'];
+		if ( ! is_array( $last_subscription ) || empty( $last_subscription['ID'] ) ) {
+			return;
+		}
+
+		$previous_subscription = $last_subscription;
+		$subscription_id       = $last_subscription['ID'];
 		unset( $last_subscription['ID'] );
 		$last_order   = $this->members_orders_repository->get_member_orders( $member_id );
 		$subscription = $this->members_subscription_repository->retrieve( $subscription_id );
 
-		if ( 'stripe' === ( $last_order['payment_method'] ?? '' ) && $this->stripe_charge_succeeded( $last_order, $subscription ) ) {
+		if ( 'stripe' === ( $last_order['payment_method'] ?? '' ) && $this->stripe_charge_succeeded( $last_order, $subscription, $previous_subscription ) ) {
+			$this->complete_paid_upgrade( $member_id, is_array( $last_order ) ? $last_order : array(), is_array( $subscription ) ? $subscription : array(), $previous_subscription );
 			return;
 		}
 
@@ -2666,21 +4156,53 @@ class StripeService {
 		$refund_response = $this->refund( $last_order, $subscription ); // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 
 		delete_user_meta( $member_id, 'urm_previous_subscription_data' );
-		$membership_process = urm_get_membership_process( $member_id );
+		delete_user_meta( $member_id, 'urm_stripe_replaced_subscription' );
+		$membership_process    = urm_get_membership_process( $member_id );
+		$current_membership_id = isset( $_POST['current_membership_id'] ) ? absint( wp_unslash( $_POST['current_membership_id'] ) ) : absint( $previous_subscription['item_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 
-		if ( ! empty( $membership_process ) && isset( $membership_process['upgrade'][ $_POST['current_membership_id'] ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
-			unset( $membership_process['upgrade'][ $_POST['current_membership_id'] ] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( $current_membership_id && ! empty( $membership_process ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) ) {
+			unset( $membership_process['upgrade'][ $current_membership_id ] );
 			update_user_meta( $member_id, 'urm_membership_process', $membership_process );
 		}
 	}
 
-	private function stripe_charge_succeeded( $order, $subscription ) {
+	/**
+	 * Verify with Stripe whether the upgrade order's new subscription or PaymentIntent succeeded.
+	 *
+	 * @param array $order                 Latest order row.
+	 * @param array $subscription          Current local subscription row.
+	 * @param array $previous_subscription Optional snapshot from urm_previous_subscription_data to avoid matching the old subscription.
+	 * @return bool
+	 */
+	private function stripe_charge_succeeded( $order, $subscription, $previous_subscription = array() ) {
 		try {
-			if ( 'subscription' === ( $order['order_type'] ?? '' ) && ! empty( $subscription['subscription_id'] ) ) {
-				$stripe_subscription = \Stripe\Subscription::retrieve( $subscription['subscription_id'] );
-				return in_array( $stripe_subscription->status, array( 'active', 'trialing' ), true );
+			$stripe_settings = self::get_stripe_settings();
+			if ( ! empty( $stripe_settings['secret_key'] ) ) {
+				\Stripe\Stripe::setApiKey( $stripe_settings['secret_key'] );
 			}
-			if ( ! empty( $order['transaction_id'] ) ) {
+
+			if ( 'subscription' === ( $order['order_type'] ?? '' ) && ! empty( $subscription['subscription_id'] ) ) {
+				$stripe_sub_id      = (string) $subscription['subscription_id'];
+				$prev_stripe_sub_id = (string) ( $previous_subscription['subscription_id'] ?? '' );
+
+				// If the local row still holds the old Stripe subscription ID, no new subscription was created yet.
+				if ( '' !== $prev_stripe_sub_id && $stripe_sub_id === $prev_stripe_sub_id ) {
+					return false;
+				}
+
+				if ( 0 === strpos( $stripe_sub_id, 'sub_sched_' ) ) {
+					$schedule = \Stripe\SubscriptionSchedule::retrieve( $stripe_sub_id );
+					if ( in_array( $schedule->status, array( 'not_started', 'active' ), true ) ) {
+						return true;
+					}
+				} else {
+					$stripe_subscription = \Stripe\Subscription::retrieve( $stripe_sub_id );
+					if ( in_array( $stripe_subscription->status, array( 'active', 'trialing' ), true ) ) {
+						return true;
+					}
+				}
+			}
+			if ( ! empty( $order['transaction_id'] ) && 0 === strpos( (string) $order['transaction_id'], 'pi_' ) ) {
 				$intent = \Stripe\PaymentIntent::retrieve( $order['transaction_id'] );
 				return 'succeeded' === $intent->status;
 			}
@@ -2919,6 +4441,191 @@ class StripeService {
 	}
 
 	/**
+	 * Reads the live Stripe subscription status without triggering a retry.
+	 *
+	 * @param string $stripe_subscription_id Stripe subscription ID.
+	 * @return string|\WP_Error Stripe subscription status, or WP_Error if it could not be read.
+	 */
+	public function get_subscription_status( $stripe_subscription_id ) {
+		$stripe_subscription = $this->get_subscription( $stripe_subscription_id );
+
+		return is_wp_error( $stripe_subscription ) ? $stripe_subscription : (string) ( $stripe_subscription->status ?? '' );
+	}
+
+	/**
+	 * Reads the live Stripe subscription without triggering a retry.
+	 *
+	 * Callers that need both the status and the dates can use the returned object instead of retrieving twice.
+	 *
+	 * @param string $stripe_subscription_id Stripe subscription ID.
+	 * @return \Stripe\Subscription|\WP_Error The Stripe subscription, or WP_Error if it could not be read.
+	 */
+	public function get_subscription( $stripe_subscription_id ) {
+		try {
+			$stripe_subscription = \Stripe\Subscription::retrieve( $stripe_subscription_id );
+
+			return $stripe_subscription ? $stripe_subscription : new \WP_Error( 'urm_stripe_subscription_not_found', __( 'Subscription not found in Stripe', 'user-registration' ) );
+		} catch ( \Exception $e ) {
+			return new \WP_Error( 'urm_stripe_status_check_failed', $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Normalize a Stripe id that may arrive as a string or an expanded object/array.
+	 *
+	 * @param mixed $value Stripe id, expanded object, or null.
+	 * @return string|null
+	 */
+	private function extract_stripe_id( $value ) {
+		if ( empty( $value ) ) {
+			return null;
+		}
+		if ( is_string( $value ) ) {
+			return $value;
+		}
+		if ( is_array( $value ) && ! empty( $value['id'] ) ) {
+			return (string) $value['id'];
+		}
+		if ( is_object( $value ) && ! empty( $value->id ) ) {
+			return (string) $value->id;
+		}
+
+		return null;
+	}
+
+	/**
+	 * Push Stripe's current period end and status onto the matching local membership row.
+	 *
+	 * Used when a renewal invoice has no payment_intent (so we skip order creation) and when
+	 * the retry cron finds Stripe already active while the local row is still expired.
+	 *
+	 * @param string     $stripe_subscription_id Stripe subscription ID.
+	 * @param array|null $current_subscription   Optional local membership row.
+	 * @param string     $preferred_status       Optional local status override (e.g. 'active').
+	 * @return bool True when the local row was updated.
+	 */
+	public function sync_local_subscription_from_stripe( $stripe_subscription_id, $current_subscription = null, $preferred_status = '' ) {
+		if ( empty( $stripe_subscription_id ) ) {
+			return false;
+		}
+
+		if ( empty( $current_subscription ) ) {
+			$current_subscription = $this->members_subscription_repository->get_membership_by_subscription_id( $stripe_subscription_id, true );
+		}
+
+		if ( empty( $current_subscription['sub_id'] ) ) {
+			return false;
+		}
+
+		try {
+			$stripe_subscription = \Stripe\Subscription::retrieve( $stripe_subscription_id );
+		} catch ( \Exception $e ) {
+			PaymentGatewayLogging::log_error(
+				'stripe',
+				'Failed to sync local subscription from Stripe' . "\n" . wp_json_encode(
+					array(
+						'error_code'      => 'STRIPE_SYNC_FAILED',
+						'subscription_id' => $stripe_subscription_id,
+						'error_message'   => $e->getMessage(),
+					),
+					JSON_PRETTY_PRINT
+				)
+			);
+
+			return false;
+		}
+
+		if ( empty( $stripe_subscription ) ) {
+			return false;
+		}
+
+		return $this->apply_stripe_subscription_to_local( $stripe_subscription, $current_subscription, $preferred_status );
+	}
+
+	/**
+	 * Get the end of the current billing period of a Stripe subscription as a timestamp.
+	 *
+	 * Since Stripe API 2025-03-31.basil `current_period_end` is on each subscription item; older versions
+	 * have it on the subscription. The account's API version decides, so both are read.
+	 *
+	 * @param object $stripe_subscription Stripe Subscription object.
+	 * @return int Zero when Stripe sent no period end.
+	 */
+	private function get_stripe_subscription_period_end( $stripe_subscription ) {
+		$ends = array();
+
+		if ( isset( $stripe_subscription->current_period_end ) ) {
+			$ends[] = (int) $stripe_subscription->current_period_end;
+		}
+
+		if ( isset( $stripe_subscription->items->data ) && is_iterable( $stripe_subscription->items->data ) ) {
+			foreach ( $stripe_subscription->items->data as $item ) {
+				if ( isset( $item->current_period_end ) ) {
+					$ends[] = (int) $item->current_period_end;
+				}
+			}
+		}
+
+		return $ends ? max( $ends ) : 0;
+	}
+
+	/**
+	 * Write period end / status from an already-retrieved Stripe subscription onto the local row.
+	 *
+	 * @param object $stripe_subscription  Stripe Subscription object.
+	 * @param array  $current_subscription Local membership row (needs sub_id).
+	 * @param string $preferred_status     Optional local status override.
+	 * @return bool
+	 */
+	public function apply_stripe_subscription_to_local( $stripe_subscription, $current_subscription, $preferred_status = '' ) {
+		if ( empty( $current_subscription['sub_id'] ) || empty( $stripe_subscription ) ) {
+			return false;
+		}
+
+		$update_data = array();
+
+		$current_period_end = $this->get_stripe_subscription_period_end( $stripe_subscription );
+		if ( $current_period_end > 0 ) {
+			$next_billing_date                = gmdate( 'Y-m-d H:i:s', $current_period_end );
+			$update_data['next_billing_date'] = $next_billing_date;
+			$update_data['expiry_date']       = $next_billing_date;
+		}
+
+		$stripe_status = isset( $stripe_subscription->status ) ? (string) $stripe_subscription->status : '';
+		if ( '' !== $preferred_status ) {
+			$update_data['status'] = sanitize_text_field( $preferred_status );
+		} elseif ( in_array( $stripe_status, array( 'active', 'trialing' ), true ) ) {
+			$update_data['status'] = 'active';
+		}
+
+		if ( empty( $update_data ) ) {
+			return false;
+		}
+
+		$updated = $this->members_subscription_repository->update( $current_subscription['sub_id'], $update_data );
+
+		if ( $updated ) {
+			PaymentGatewayLogging::log_general(
+				'stripe',
+				'Local subscription synced from Stripe' . "\n" . wp_json_encode(
+					array(
+						'event_type'          => 'local_subscription_synced_from_stripe',
+						'local_sub_id'        => $current_subscription['sub_id'],
+						'stripe_subscription' => $stripe_subscription->id ?? '',
+						'stripe_status'       => $stripe_status,
+						'update_data'         => $update_data,
+						'member_id'           => $current_subscription['user_id'] ?? 'unknown',
+					),
+					JSON_PRETTY_PRINT
+				),
+				'notice'
+			);
+		}
+
+		return (bool) $updated;
+	}
+
+	/**
 	 * Retries subscription for Stripe subscription payments.
 	 *
 	 * @param array $subscription Subscription data.
@@ -2942,6 +4649,12 @@ class StripeService {
 			);
 
 			$response['message'] = __( 'Subscription ID not found', 'user-registration' );
+
+			return $response;
+		}
+
+		if ( ! empty( $subscription['member_id'] ) && get_user_meta( absint( $subscription['member_id'] ), 'urm_retry_unrecoverable_' . $subscription['sub_id'], true ) ) {
+			$response['message'] = __( 'Subscription no longer exists at Stripe and will not be retried', 'user-registration' );
 
 			return $response;
 		}
@@ -3000,6 +4713,11 @@ class StripeService {
 				);
 
 				if ( 'active' === $updated_subscription->status || 'trialing' === $updated_subscription->status ) {
+					$local_subscription = $this->members_subscription_repository->get_membership_by_subscription_id( $subscription['sub_id'], true );
+					if ( ! empty( $local_subscription ) ) {
+						$this->apply_stripe_subscription_to_local( $updated_subscription, $local_subscription, 'active' );
+					}
+
 					PaymentGatewayLogging::log_transaction_success(
 						'stripe',
 						'Subscription payment retry successful',
@@ -3013,23 +4731,32 @@ class StripeService {
 					$response['status']  = true;
 					$response['message'] = __( 'Subscription payment retried successfully', 'user-registration' );
 				} else {
-					PaymentGatewayLogging::log_error(
-						'stripe',
-						'Subscription payment retry - Unexpected status' . "\n" . wp_json_encode(
-							array(
-								'subscription_id' => $subscription['sub_id'],
-								'status'          => $updated_subscription->status,
-							),
-							JSON_PRETTY_PRINT
-						)
+					// 'past_due' means Stripe is still actively dunning; 'unpaid' means Stripe has already exhausted its own retries.
+					$log_message = 'past_due' === $updated_subscription->status
+						? 'Subscription payment retry - still awaiting payment, gateway dunning in progress'
+						: 'Subscription payment retry - unexpected status';
+
+					$log_context = wp_json_encode(
+						array(
+							'subscription_id' => $subscription['sub_id'],
+							'status'          => $updated_subscription->status,
+						),
+						JSON_PRETTY_PRINT
 					);
+
+					if ( 'past_due' === $updated_subscription->status ) {
+						PaymentGatewayLogging::log_general( 'stripe', $log_message . "\n" . $log_context, 'notice' );
+					} else {
+						PaymentGatewayLogging::log_error( 'stripe', $log_message . "\n" . $log_context );
+					}
 
 					// Notify user via email about a failed retry attempt.
 					$current_subscription = $this->members_subscription_repository->get_membership_by_subscription_id( $subscription['sub_id'], true );
 					if ( ! empty( $current_subscription ) ) {
 						$member_id = $current_subscription['user_id'];
 
-						if ( 1 === (int) get_user_meta( $member_id, 'urm_is_payment_retrying', true ) ) {
+						// urm_is_payment_retrying is a counter, not a one-shot flag - notify on every attempt.
+						if ( 1 <= (int) get_user_meta( $member_id, 'urm_is_payment_retrying', true ) ) {
 							$latest_order     = $this->members_orders_repository->get_member_orders( $member_id );
 							$membership       = $this->membership_repository->get_single_membership_by_ID( $current_subscription['item_id'] );
 							$membership_metas = wp_unslash( json_decode( $membership['meta_value'], true ) );
@@ -3046,10 +4773,16 @@ class StripeService {
 					}
 				}
 			} elseif ( 'active' === $stripe_subscription->status || 'trialing' === $stripe_subscription->status ) {
-				// Scenario: if automatic retry is enabled in stripe dashboard, it might be already active via smart retry.
+				// Stripe already collected (or never left active). Sync local dates/status so an
+				// expired WP row does not stay expired while Stripe keeps billing (inflowmind Mika).
+				$local_subscription = $this->members_subscription_repository->get_membership_by_subscription_id( $subscription['sub_id'], true );
+				if ( ! empty( $local_subscription ) ) {
+					$this->apply_stripe_subscription_to_local( $stripe_subscription, $local_subscription, 'active' );
+				}
+
 				PaymentGatewayLogging::log_general(
 					'stripe',
-					'Subscription is already active - no retry needed' . "\n" . wp_json_encode(
+					'Subscription is already active on Stripe - local membership synced' . "\n" . wp_json_encode(
 						array(
 							'subscription_id' => $subscription['sub_id'],
 							'status'          => $stripe_subscription->status,
@@ -3085,11 +4818,23 @@ class StripeService {
 						'error_code'      => $e->getStripeCode(),
 						'error_message'   => $e->getMessage(),
 						'subscription_id' => $subscription['subscription_id'],
-						'user_id'         => $subscription['user_id'] ?? 'unknown',
+						'member_id'       => $subscription['member_id'] ?? 'unknown',
 					),
 					JSON_PRETTY_PRINT
 				)
 			);
+
+			// A missing subscription can never come back (deleted, or created under the other API mode),
+			// so stop the daily cron from retrying this row forever.
+			if ( 'resource_missing' === $e->getStripeCode() && ! empty( $subscription['member_id'] ) ) {
+				// The failure detail is already in the log entry above, so store only a timestamp:
+				// it is never empty, and keeps the gateway's message out of user meta.
+				update_user_meta(
+					absint( $subscription['member_id'] ),
+					'urm_retry_unrecoverable_' . $subscription['sub_id'],
+					current_time( 'mysql' )
+				);
+			}
 
 			$response['message'] = $e->getMessage();
 
@@ -3370,8 +5115,8 @@ class StripeService {
 					'status' => $subscription->status,
 				);
 
-				$current_period_end = $subscription->current_period_end ?? null;
-				if ( ! empty( $current_period_end ) ) {
+				$current_period_end = $this->get_stripe_subscription_period_end( $subscription );
+				if ( $current_period_end > 0 ) {
 					$next_billing_date                = gmdate( 'Y-m-d H:i:s', $current_period_end );
 					$update_data['next_billing_date'] = $next_billing_date;
 					$update_data['expiry_date']       = $next_billing_date;
@@ -3420,6 +5165,17 @@ class StripeService {
 	}
 
 	/**
+	 * Whether a missed-payment backfill in this request skipped an invoice it could not resolve or save.
+	 *
+	 * The scheduler keeps the Stripe payment sync time when this is true, so the window is searched again next run.
+	 *
+	 * @return bool
+	 */
+	public function has_backfill_failure() {
+		return $this->backfill_failed;
+	}
+
+	/**
 	 * Backfill missed payments events record.
 	 *
 	 * @param string $last_synced Last synced timestamp to fetch events from.
@@ -3452,24 +5208,74 @@ class StripeService {
 		);
 
 		$count_created = 0;
+		$count_linked  = 0;
 		$count_skipped = 0;
+		$seen_invoices = array();
 
 		foreach ( $events->autoPagingIterator() as $event ) {
-			$invoice           = $event->data->object;
-			$subscription_id   = $invoice->subscription ?? null;
-			$payment_intent_id = $invoice->payment_intent ?? null;
+			$invoice_data    = $event->data->object->toArray();
+			$subscription_id = $this->extract_stripe_id( $invoice_data['subscription'] ?? $invoice_data['parent']['subscription_details']['subscription'] ?? null );
 
-			if ( empty( $subscription_id ) || empty( $payment_intent_id ) ) {
+			// invoice.paid and invoice.payment_succeeded both list the same invoice; handle it once.
+			if ( empty( $subscription_id ) || isset( $seen_invoices[ $invoice_data['id'] ] ) ) {
 				++$count_skipped;
 				continue;
 			}
 
-			$membership_subscription = $this->members_subscription_repository->get_subscription_by_subscription_id_meta( $subscription_id );
+			$seen_invoices[ $invoice_data['id'] ] = true;
+			$membership_subscription              = $this->members_subscription_repository->get_subscription_by_subscription_id_meta( $subscription_id );
 
 			if ( ! empty( $membership_subscription ) ) {
+				try {
+					$payment_intent_id = $this->get_invoice_payment_intent_id( $invoice_data );
+				} catch ( \Exception $e ) {
+					// Skip only this invoice so the rest of the window is still recovered; the flag keeps the window for the next run.
+					$this->backfill_failed = true;
+					$logger->error(
+						sprintf( '[Backfill][Stripe][Payments] Could not resolve the PaymentIntent of invoice %s: %s', $invoice_data['id'] ?? '', $e->getMessage() ),
+						array( 'source' => 'urm-missed-payment-backfill' )
+					);
+					++$count_skipped;
+					continue;
+				}
+
+				if ( empty( $payment_intent_id ) ) {
+					++$count_skipped;
+					continue;
+				}
+
 				$payment = $this->orders_repository->get_order_by_transaction_id( $payment_intent_id );
 
 				if ( empty( $payment ) ) {
+					// Registration can save its order before the PaymentIntent is known; link the signup invoice to it instead of duplicating it.
+					$unlinked_order = 'subscription_create' === ( $invoice_data['billing_reason'] ?? '' ) ? $this->orders_repository->get_unlinked_order_by_subscription( $membership_subscription['ID'] ) : array();
+					if ( ! empty( $unlinked_order ) ) {
+						$linked = $this->orders_repository->update(
+							$unlinked_order['ID'],
+							array(
+								'transaction_id' => sanitize_text_field( $payment_intent_id ),
+								'status'         => 'completed',
+							)
+						);
+
+						if ( false === $linked ) {
+							$this->backfill_failed = true;
+							$logger->error(
+								sprintf( '[Backfill][Stripe][Payments] Could not link PaymentIntent %s to order %d', $payment_intent_id, $unlinked_order['ID'] ),
+								array( 'source' => 'urm-missed-payment-backfill' )
+							);
+							++$count_skipped;
+							continue;
+						}
+
+						++$count_linked;
+						$logger->info(
+							sprintf( '[Backfill][Stripe][Payments] Linked PaymentIntent %s to existing order %d (subscription %s)', $payment_intent_id, $unlinked_order['ID'], $subscription_id ),
+							array( 'source' => 'urm-missed-payment-backfill' )
+						);
+						continue;
+					}
+
 					$payment = $this->orders_repository->get_order_by_transaction_id( $subscription_id );
 					if ( ! empty( $payment ) ) {
 						$this->orders_repository->delete( $payment['ID'] );
@@ -3478,7 +5284,7 @@ class StripeService {
 					$subscription   = $this->members_subscription_repository->retrieve( $membership_subscription['ID'] );
 					$payment_intent = \Stripe\PaymentIntent::retrieve( $payment_intent_id );
 					$paid_amount    = $payment_intent->amount_received / 100; // Convert from cents to dollars
-					$created_at     = gmdate( 'Y-m-d H:i:s', $invoice->created );
+					$created_at     = gmdate( 'Y-m-d H:i:s', $invoice_data['created'] );
 
 					$order_data = array(
 						'orders_data'      => array(
@@ -3502,7 +5308,15 @@ class StripeService {
 							),
 						),
 					);
-					$this->orders_repository->create( $order_data );
+					if ( empty( $this->orders_repository->create( $order_data ) ) ) {
+						$this->backfill_failed = true;
+						$logger->error(
+							sprintf( '[Backfill][Stripe][Payments] Could not save the order for PaymentIntent %s (subscription %s)', $payment_intent_id, $subscription_id ),
+							array( 'source' => 'urm-missed-payment-backfill' )
+						);
+						++$count_skipped;
+						continue;
+					}
 
 					++$count_created;
 					$logger->info(
@@ -3522,6 +5336,7 @@ class StripeService {
 				array(
 					'event_type'     => 'backfill_done',
 					'orders_created' => $count_created,
+					'orders_linked'  => $count_linked,
 					'skipped'        => $count_skipped,
 				),
 				JSON_PRETTY_PRINT
@@ -3597,6 +5412,14 @@ class StripeService {
 			if ( 'pending' !== $order['status'] ) {
 				$logger->info(
 					sprintf( '[Backfill][Stripe][OneTime] Order %d for PaymentIntent %s already has status "%s" — skipping.', $order['ID'], $payment_intent_id, $order['status'] ),
+					array( 'source' => 'urm-missed-payment-backfill' )
+				);
+				continue;
+			}
+
+			if ( $this->is_amount_checked_order( $order ) && ! $this->is_payment_intent_covering_order( $payment_intent, $order ) ) {
+				$logger->warning(
+					sprintf( '[Backfill][Stripe][OneTime] PaymentIntent %s paid less than order %d or in another currency — leaving it pending.', $payment_intent_id, $order['ID'] ),
 					array( 'source' => 'urm-missed-payment-backfill' )
 				);
 				continue;
@@ -3695,7 +5518,11 @@ class StripeService {
 				continue;
 			}
 
-			if ( 'refunded' === $order['status'] ) {
+			$is_fully_refunded = ! empty( $charge->refunded );
+
+			// A partial refund may already have marked the order refunded, so the final full refund must still revoke access, but a fully handled order is a no-op on later runs.
+			$is_already_handled = 'refunded' === $order['status'] && ( ! $is_fully_refunded || $this->is_refund_subscription_canceled( $order, $charge ) );
+			if ( $is_already_handled ) {
 				$logger->info(
 					sprintf( '[Backfill][Stripe][Refunds] Order %d already refunded — skipping.', $order['ID'] ),
 					array( 'source' => 'urm-missed-payment-backfill' )
@@ -3703,10 +5530,24 @@ class StripeService {
 				continue;
 			}
 
-			$this->orders_repository->update( $order['ID'], array( 'status' => 'refunded' ) );
+			$subscription_canceled = $this->apply_refund_to_order_and_subscription( $order, $is_fully_refunded, $charge );
 			++$total_updated;
+
+			if ( $subscription_canceled ) {
+				$backfill_note = '; membership subscription canceled';
+			} elseif ( $is_fully_refunded ) {
+				$backfill_note = '; subscription unchanged (order does not belong to current subscription)';
+			} else {
+				$backfill_note = '; partial refund — subscription unchanged';
+			}
+
 			$logger->info(
-				sprintf( '[Backfill][Stripe][Refunds] Marked order %d as refunded (PaymentIntent %s)', $order['ID'], $payment_intent_id ),
+				sprintf(
+					'[Backfill][Stripe][Refunds] Marked order %d as refunded (PaymentIntent %s)%s',
+					$order['ID'],
+					$payment_intent_id,
+					$backfill_note
+				),
 				array( 'source' => 'urm-missed-payment-backfill' )
 			);
 		}
@@ -3723,6 +5564,90 @@ class StripeService {
 			array( 'source' => 'urm-missed-payment-backfill' )
 		);
 		$logger->info( '[Backfill][Stripe][Refunds] ---------- ENDED ----------', array( 'source' => 'urm-missed-payment-backfill' ) );
+	}
+
+	/**
+	 * Backfill dispute events missed by webhooks.
+	 *
+	 * Fetches charge.dispute.created / charge.dispute.closed within the window
+	 * and applies the same handlers used by live webhooks.
+	 *
+	 * @param int $last_synced Unix timestamp of the previous sync.
+	 * @return void
+	 */
+	public function run_missed_dispute_backfill( $last_synced ) {
+		$logger = ur_get_logger();
+		$logger->info( '[Backfill][Stripe][Disputes] ---------- STARTED ----------', array( 'source' => 'urm-missed-payment-backfill' ) );
+		$logger->info(
+			'[Backfill][Stripe][Disputes] Starting dispute backfill.' . "\n" . wp_json_encode(
+				array(
+					'event_type'   => 'backfill_start',
+					'window_start' => gmdate( 'Y-m-d H:i:s', $last_synced ),
+					'window_end'   => gmdate( 'Y-m-d H:i:s' ),
+					'event_types'  => array( 'charge.dispute.created', 'charge.dispute.updated', 'charge.dispute.closed' ),
+				),
+				JSON_PRETTY_PRINT
+			),
+			array( 'source' => 'urm-missed-payment-backfill' )
+		);
+
+		$events = \Stripe\Event::all(
+			array(
+				'types'   => array( 'charge.dispute.created', 'charge.dispute.updated', 'charge.dispute.closed' ),
+				'created' => array( 'gte' => $last_synced ),
+				'limit'   => 100,
+			)
+		);
+
+		// Stripe returns newest-first; process oldest-first so created runs before closed.
+		$ordered_events = array();
+		foreach ( $events->autoPagingIterator() as $event ) {
+			$ordered_events[] = json_decode( wp_json_encode( $event ), true );
+		}
+		usort(
+			$ordered_events,
+			static function ( $a, $b ) {
+				return (int) ( $a['created'] ?? 0 ) <=> (int) ( $b['created'] ?? 0 );
+			}
+		);
+
+		$total_found   = count( $ordered_events );
+		$total_handled = 0;
+
+		foreach ( $ordered_events as $event_array ) {
+			if ( empty( $event_array['type'] ) ) {
+				continue;
+			}
+
+			if ( 'charge.dispute.created' === $event_array['type'] ) {
+				$this->handle_dispute_created( $event_array );
+				++$total_handled;
+			} elseif ( 'charge.dispute.updated' === $event_array['type'] ) {
+				$this->handle_dispute_updated( $event_array );
+				++$total_handled;
+			} elseif ( 'charge.dispute.closed' === $event_array['type'] ) {
+				$this->handle_dispute_closed( $event_array );
+				++$total_handled;
+			}
+
+			$logger->info(
+				sprintf( '[Backfill][Stripe][Disputes] Processed %s (%s).', $event_array['id'] ?? '', $event_array['type'] ),
+				array( 'source' => 'urm-missed-payment-backfill' )
+			);
+		}
+
+		$logger->info(
+			'[Backfill][Stripe][Disputes] Done.' . "\n" . wp_json_encode(
+				array(
+					'event_type'    => 'backfill_done',
+					'total_found'   => $total_found,
+					'total_handled' => $total_handled,
+				),
+				JSON_PRETTY_PRINT
+			),
+			array( 'source' => 'urm-missed-payment-backfill' )
+		);
+		$logger->info( '[Backfill][Stripe][Disputes] ---------- ENDED ----------', array( 'source' => 'urm-missed-payment-backfill' ) );
 	}
 
 	/**

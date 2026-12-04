@@ -552,7 +552,7 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 					$field .= '</ul>';
 				} else {
 					$field = '<label class="ur-label checkbox" ' . implode( ' ', $custom_attributes ) . '>
-							<input data-rules="' . esc_attr( $rules ) . '" data-id="' . esc_attr( $key ) . '" ' . implode( ' ', $custom_attributes ) . ' data-value="' . $value . '" type="' . esc_attr( $args['type'] ) . '" class="input-checkbox ' . esc_attr( implode( ' ', $args['input_class'] ) ) . '" name="' . esc_attr( $key ) . ( '' !== $current_row ? '_' . $current_row : '' ) . '" id="' . esc_attr( $args['id'] ) . '" value="1" ' . checked( $value, 1, false ) . ' /> '
+							<input data-rules="' . esc_attr( $rules ) . '" data-id="' . esc_attr( $key ) . '" ' . implode( ' ', $custom_attributes ) . ' data-value="' . esc_attr( $value ) . '" type="' . esc_attr( $args['type'] ) . '" class="input-checkbox ' . esc_attr( implode( ' ', $args['input_class'] ) ) . '" name="' . esc_attr( $key ) . ( '' !== $current_row ? '_' . $current_row : '' ) . '" id="' . esc_attr( $args['id'] ) . '" value="1" ' . checked( $value, 1, false ) . ' /> '
 							. $args['label'] . $required . $tooltip_html . '</label>';
 				}
 				break;
@@ -1326,8 +1326,10 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 						}
 						$user_profile_fields = ur_get_user_profile_field_only();
 
-						$is_admin_request = $_REQUEST['is_admin_user'] ?? false; // phpcs:ignore
-						if ( $is_admin_request || ( isset( $_REQUEST['action'] ) && sanitize_text_field( 'edit' === $_REQUEST['action'] || 'view' === $_REQUEST['action'] ) && $user_id !== get_current_user_id() ) ) { // phpcs:ignore
+						// Only expose user_pass when an admin is viewing, editing, or saving another user; never trust client flags.
+						$request_action             = isset( $_REQUEST['action'] ) && is_string( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+						$allowed_admin_pass_actions = array( 'edit', 'view', 'user_registration_update_profile_details' );
+						if ( 0 < (int) $user_id && get_current_user_id() !== (int) $user_id && current_user_can( 'edit_user', (int) $user_id ) && in_array( $request_action, $allowed_admin_pass_actions, true ) ) {
 							array_push( $user_profile_fields, 'user_pass' );
 						}
 
@@ -1435,7 +1437,16 @@ if ( ! function_exists( 'user_registration_account_content' ) ) {
 			}
 		}
 
-		if ( ur_string_to_bool( get_option( 'urm_is_new_installation', false ) ) ) {
+		$default_endpoint = ur_get_account_default_endpoint();
+
+		if ( ! in_array( $default_endpoint, array( 'edit-profile', 'dashboard' ), true ) && has_action( 'user_registration_account_' . $default_endpoint . '_endpoint' ) ) {
+			/** This action is documented in includes/functions-ur-template.php. */
+			do_action( 'user_registration_account_' . $default_endpoint . '_endpoint', '' );
+
+			return;
+		}
+
+		if ( 'edit-profile' === $default_endpoint ) {
 			$user_id         = get_current_user_id();
 			$form_id         = ur_get_form_id_by_userid( $user_id );
 			$user_data       = get_userdata( $user_id );

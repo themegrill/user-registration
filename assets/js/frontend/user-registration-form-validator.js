@@ -1,10 +1,9 @@
 /* global  user_registration_params */
 (function ($) {
 	var user_registration_form_selector;
+	var form_selector_string = ".ur-frontend-form form, form.cart, form.checkout";
 
-	user_registration_form_selector = $(
-		".ur-frontend-form form, form.cart, form.checkout"
-	);
+	user_registration_form_selector = $(form_selector_string);
 
 	var field_selector = "";
 
@@ -27,7 +26,7 @@
 				this.validate_field
 			);
 
-			$(".input-text").keypress(function (event) {
+			$(".input-text").on("keypress", function (event) {
 				$this = $(this);
 				var has_max_words = Number($this.attr("max-words"));
 				var words = $this.val().split(" ").length;
@@ -40,7 +39,7 @@
 			});
 
 			// Prevent invalid key input in number fields.
-			$("[type='number']").keypress(function (event) {
+			$("[type='number']").on("keypress", function (event) {
 				var keyCode = event.keyCode || event.which;
 				var currentValue = $(this).val();
 				if (
@@ -53,7 +52,36 @@
 		},
 		init_inputMask: function () {
 			if (typeof $.fn.inputmask !== "undefined") {
-				$(".ur-masked-input").inputmask();
+				$(form_selector_string).find("input.ur-masked-input").each(function () {
+					// Trust only the mask string from data-inputmask; never import colorMask or on* options from the DOM.
+					var mask;
+					try {
+						mask = JSON.parse(
+							"{" +
+								(
+									this.getAttribute("data-inputmask") || ""
+								).replace(/'/g, '"') +
+								"}"
+						).mask;
+					} catch (e) {
+						console.warn(
+							"User Registration: invalid data-inputmask attribute ignored.",
+							e
+						);
+						return;
+					}
+					if ("string" === typeof mask && mask.length) {
+						$(this).inputmask({
+							mask: mask,
+							importDataAttributes: false,
+							colorMask: false,
+						});
+					} else if (this.hasAttribute("data-inputmask")) {
+						console.warn(
+							"User Registration: data-inputmask without a string mask ignored."
+						);
+					}
+				});
 			}
 		},
 		init_tooltipster: function () {
@@ -66,15 +94,25 @@
 					position: "bottom",
 					contentAsHTML: true,
 					functionInit: function (instance, helper) {
-						var $origin = jQuery(helper.origin),
-							dataTip = $origin.attr("data-tip");
+						// Tooltipster falls back to the title attribute, so that markup is cleaned too.
+						var tip =
+							jQuery(helper.origin).attr("data-tip") ||
+							instance.content();
 
-						if (dataTip) {
-							instance.content(dataTip);
+						if ("string" === typeof tip && tip) {
+							// Missing sanitizer: escape to text so contentAsHTML cannot run markup.
+							instance.content(
+								"function" === typeof ur_sanitize_tooltip_html
+									? ur_sanitize_tooltip_html(tip)
+									: jQuery("<div>").text(tip).html()
+							);
 						}
 					}
 				};
-				$(".user-registration-help-tip").tooltipster(tooltipster_args);
+				// Tooltipster passes this attribute to $(), which parses markup, so drop it first.
+				$(".user-registration-help-tip")
+					.removeAttr("data-tooltip-content")
+					.tooltipster(tooltipster_args);
 			}
 		},
 		/**

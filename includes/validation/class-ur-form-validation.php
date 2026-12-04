@@ -117,7 +117,7 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param [int]    $form_id Form Id.
 	 * @param [array]  $response_array UR_Frontend_Form_Handler::$response_array reference.
 	 * @param [string] $user_pass User Password reference.
-	 * @return void
+	 * @return array Valid form data, returned so a later callback on the same filter doesn't wipe it.
 	 */
 	public function validate_form( &$valid_form_data, $form_field_data, $form_data, $form_id, &$response_array, &$user_pass ) {
 		$this->valid_form_data = $valid_form_data;
@@ -157,6 +157,8 @@ class UR_Form_Validation extends UR_Validation {
 
 		// Modify UR_Frontend_Form_Handler::$valid_form_data variable.
 		$valid_form_data = $this->valid_form_data;
+
+		return $valid_form_data;
 	}
 
 
@@ -169,7 +171,10 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param  array $form_data  Form data to validate.
 	 */
 	public function validate_form_data( $form_id, $form_field_data = array(), $form_data = array() ) {
-		$request_form_keys = wp_list_pluck( $form_data, 'field_name' );
+		// Submitted field data is client-supplied JSON, so an entry can arrive without field_name (e.g. a display-only field).
+		$request_form_keys = wp_list_pluck( array_filter( $form_data, function ( $field ) {
+			return isset( $field->field_name );
+		} ), 'field_name' );
 
 		/**
 		 * Filter the form field data.
@@ -260,7 +265,7 @@ class UR_Form_Validation extends UR_Validation {
 						}
 					}
 				}
-			} else {
+			} elseif ( isset( $data->field_name ) ) {
 				$this->run_field_validations_on_registration( $form_field_data, $data->field_name, $form_key_list );
 			}
 		}
@@ -342,7 +347,10 @@ class UR_Form_Validation extends UR_Validation {
 		$has_confirm_email   = false;
 		$email               = '';
 
-		$form_data_field = wp_list_pluck( $form_data, 'field_name' );
+		// Submitted field data is client-supplied JSON, so an entry can arrive without field_name (e.g. a display-only field).
+		$form_data_field = wp_list_pluck( array_filter( $form_data, function ( $field ) {
+			return isset( $field->field_name );
+		} ), 'field_name' );
 		$form_key_list   = wp_list_pluck( wp_list_pluck( $form_field_data, 'general_setting' ), 'field_name' );
 
 		// Check if a required field is missing.
@@ -354,6 +362,10 @@ class UR_Form_Validation extends UR_Validation {
 		}
 
 		foreach ( $form_data as $index => $single_data ) {
+
+			if ( ! isset( $single_data->field_name ) ) {
+				continue;
+			}
 
 			if ( 'user_confirm_email' == $single_data->field_name ) {
 				$confirm_email_value = $single_data->value;
@@ -388,7 +400,10 @@ class UR_Form_Validation extends UR_Validation {
 		$has_confirm_password = false;
 		$password             = '';
 
-		$form_data_field = wp_list_pluck( $form_data, 'field_name' );
+		// Submitted field data is client-supplied JSON, so an entry can arrive without field_name (e.g. a display-only field).
+		$form_data_field = wp_list_pluck( array_filter( $form_data, function ( $field ) {
+			return isset( $field->field_name );
+		} ), 'field_name' );
 		$form_key_list   = wp_list_pluck( wp_list_pluck( $form_field_data, 'general_setting' ), 'field_name' );
 
 		// Check if a required field is missing.
@@ -400,6 +415,10 @@ class UR_Form_Validation extends UR_Validation {
 		}
 
 		foreach ( $form_data as $index => $single_data ) {
+			if ( ! isset( $single_data->field_name ) ) {
+				continue;
+			}
+
 			if ( 'user_confirm_password' == $single_data->field_name ) {
 				$confirm_password     = $single_data->value;
 				$has_confirm_password = true;
@@ -475,9 +494,7 @@ class UR_Form_Validation extends UR_Validation {
 				if ( isset( $form_field_data[ $key ]->advance_setting->field_visibility ) && 'edit_form' === $form_field_data[ $key ]->advance_setting->field_visibility ) {
 					return;
 				} else {
-					// phpcs:ignore WordPress.Security.NonceVerification.Missing
-					$urcl_hide_fields = isset( $_POST['urcl_hide_fields'] ) ? (array) json_decode( stripslashes( $_POST['urcl_hide_fields'] ), true ) : array();
-					if ( ! in_array( $form_field_data[ $key ]->general_setting->field_name, $urcl_hide_fields, true ) ) {
+					if ( ! ur_is_field_hidden_by_conditional_logic( $form_field_data[ $key ], $this->form_id ) ) {
 						$field_label = $form_field_data[ $key ]->general_setting->label;
 						/* translators: %s - Field Label */
 						$response = sprintf( __( '<strong>%s</strong> is a required field.', 'user-registration' ), $field_label );
@@ -583,18 +600,17 @@ class UR_Form_Validation extends UR_Validation {
 	 *
 	 * @param [object] $field Field object.
 	 * @param array    $form_data Form Data.
+	 * @param int      $form_id Form ID, defaults to the form being validated.
 	 * @return boolean
 	 */
-	public function is_field_required( $field, $form_data = array() ) {
+	public function is_field_required( $field, $form_data = array(), $form_id = 0 ) {
 
 		$is_required = false;
 
 		if ( ! empty( $field ) ) {
-			$required         = isset( $field->general_setting->required ) ? $field->general_setting->required : false;
-			$urcl_hide_fields = isset( $_POST['urcl_hide_fields'] ) ? (array) json_decode( stripslashes( $_POST['urcl_hide_fields'] ), true ) : array(); //phpcs:ignore;
-			$field_name       = isset( $field->general_setting->field_name ) ? $field->general_setting->field_name : '';
+			$required = isset( $field->general_setting->required ) ? $field->general_setting->required : false;
 
-			if ( ! in_array( $field_name, $urcl_hide_fields, true ) && ur_string_to_bool( $required ) ) {
+			if ( ! ur_is_field_hidden_by_conditional_logic( $field, $form_id ? $form_id : $this->form_id ) && ur_string_to_bool( $required ) ) {
 				$is_required = true;
 			}
 		}
@@ -877,7 +893,8 @@ class UR_Form_Validation extends UR_Validation {
 
 		if ( ! empty( $response ) ) {
 			if ( ! defined( 'DOING_AJAX' ) || ! DOING_AJAX && ! ur_option_checked( 'user_registration_ajax_form_submission_on_edit_profile', false ) ) {
-				$response = array_values( $response );
+				// A validator may return a single message instead of a list of them.
+				$response = is_array( $response ) ? array_values( $response ) : array( $response );
 				ur_add_notice( $response[0], 'error' );
 			} else {
 				ur_add_notice( $response, 'error' );

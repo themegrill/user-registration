@@ -211,7 +211,7 @@ class SubscriptionService {
 	 * @return array|bool[]|void
 	 */
 	public function cancel_subscription( $order, $subscription, $force_cancel = false ) {
-		switch ( $order['payment_method'] ) {
+		switch ( $order['payment_method'] ?? '' ) {
 			case 'paypal':
 				$paypal_service = new NewPaypalService();
 
@@ -220,7 +220,7 @@ class SubscriptionService {
 			case 'stripe':
 				$stripe_service = new StripeService();
 
-				return $stripe_service->cancel_subscription( $order, $subscription );
+				return $stripe_service->cancel_subscription( $order, $subscription, $force_cancel );
 
 			case 'mollie':
 				$mollie_service = new MollieService();
@@ -229,22 +229,32 @@ class SubscriptionService {
 			case 'bank':
 				return array( 'status' => true );
 			default:
-				return apply_filters( 'user_registration_membership_cancel_subscription', array( 'status' => false ), $order, $subscription );
+				// The fourth argument tells a gateway add-on whether the cancel is immediate, so it only ends access right away then.
+				return apply_filters( 'user_registration_membership_cancel_subscription', array( 'status' => false ), $order, $subscription, $force_cancel );
 		}
 	}
+	/**
+	 * Ask the payment gateway to reactivate a canceled subscription.
+	 *
+	 * A subscription with no payment method (admin-assigned) or paid by bank transfer has no gateway, so it reactivates locally.
+	 *
+	 * @param array $order        Order the subscription belongs to.
+	 * @param array $subscription Subscription row.
+	 *
+	 * @return array{status: bool, message?: string} Gateway outcome; `status` is false when the gateway refuses.
+	 */
 	public function reactivate_subscription( $order, $subscription ) {
 		$logger   = ur_get_logger();
 		$response = array( 'status' => false );
-		switch ( $order['payment_method'] ) {
+		switch ( $order['payment_method'] ?? '' ) {
 			case 'paypal':
 				$paypal_service = new NewPaypalService();
 				$logger->notice( 'PayPal reactivation Reached', array( 'source' => 'urm-reactivation-log' ) );
 				return $paypal_service->reactivate_subscription( $subscription['subscription_id'] );
-				break;
 			case 'stripe':
 				$stripe_service = new StripeService();
 				return $stripe_service->reactivate_subscription( $subscription['subscription_id'] );
-				break;
+			case '':
 			case 'bank':
 				return array( 'status' => true );
 			default:
@@ -260,23 +270,48 @@ class SubscriptionService {
 		$period        = get_option( 'user_registration_membership_renewal_reminder_period', 'weeks' );
 		$value_in_days = convert_to_days( $days_before_value, $period );
 
-		$date       = new \DateTime( 'today' );
-		$check_date = $date->modify( "+$value_in_days day" )->format( 'Y-m-d H:i:s' );
+		// Ideal target = today + lead time. Look back so a missed cron day can still catch up;
+		// urm_billing_reminder_sent_for_date_{subscription_id} dedupes per billing cycle (same pattern as ended email).
+		$lookback_days = (int) apply_filters( 'urm_reminder_email_lookback_days', 7 );
+		$lookback_days = max( 0, $lookback_days );
 
-		$subscriptions = $this->members_subscription_repository->get_about_to_expire_subscriptions( $check_date );
+		$window_end   = ( new \DateTime( 'today' ) )->modify( "+{$value_in_days} day" )->format( 'Y-m-d' );
+		$window_start = ( new \DateTime( $window_end ) )->modify( "-{$lookback_days} day" )->format( 'Y-m-d' );
+		// Never remind for billing dates already in the past.
+		$today = ( new \DateTime( 'today' ) )->format( 'Y-m-d' );
+		if ( $window_start < $today ) {
+			$window_start = $today;
+		}
+
+		$subscriptions = $this->members_subscription_repository->get_about_to_expire_subscriptions( $window_start, $window_end );
 
 		if ( empty( $subscriptions ) ) {
 			return;
 		}
 		$email_service = new EmailService();
 		foreach ( $subscriptions as $subscription ) {
-			$user_id      = $subscription['member_id'];
-			$checked_date = get_user_meta( $user_id, 'urm_billing_reminder_sent_for_date', true );
-			if ( $checked_date === $subscription['next_billing_date'] ) {
+			$user_id = $subscription['member_id'];
+
+			// Skip memberships already scheduled to cancel; they will not renew, so no renewal reminder.
+			if ( get_user_meta( $user_id, 'urm_pending_cancel_' . ( $subscription['subscription_id'] ?? '' ), true ) ) {
 				continue;
 			}
-			$email_service->send_email( $subscription, 'membership_renewal' );
-			update_user_meta( $subscription['member_id'], 'urm_billing_reminder_sent_for_date', $subscription['next_billing_date'] );
+
+			// Keyed per subscription so a user with several subscriptions in the window is not re-sent; legacy user-level key still honored.
+			$sent_key = 'urm_billing_reminder_sent_for_date_' . $subscription['subscription_id'];
+			if ( get_user_meta( $user_id, $sent_key, true ) === $subscription['next_billing_date'] || get_user_meta( $user_id, 'urm_billing_reminder_sent_for_date', true ) === $subscription['next_billing_date'] ) {
+				continue;
+			}
+			// A subscription created under manual renewal gets the expiring soon email instead.
+			if ( 'automatic' !== urm_get_renewal_behaviour( $user_id, $subscription['subscription_id'] ) ) {
+				continue;
+			}
+
+			// An email that was not sent leaves the cycle open, so a later run can still send it.
+			if ( false === $email_service->send_email( $subscription, 'membership_renewal' ) ) {
+				continue;
+			}
+			update_user_meta( $user_id, $sent_key, $subscription['next_billing_date'] );
 		}
 	}
 
@@ -293,7 +328,8 @@ class SubscriptionService {
 
 		$member_id = $current_user_subscription['user_id'];
 
-		$latest_order = $this->members_orders_repository->get_member_orders( $member_id );
+		// Scoped to this subscription, not the member's most recent order overall.
+		$latest_order = $this->orders_repository->get_order_by_subscription( $subscription_id );
 
 		$membership = $this->membership_repository->get_single_membership_by_ID( $current_user_subscription['item_id'] );
 
@@ -304,6 +340,7 @@ class SubscriptionService {
 
 		$email_data = array(
 			'subscription'     => $subscription,
+			'subscription_id'  => $subscription_id,
 			'order'            => $latest_order,
 			'membership_metas' => $membership_metas,
 			'member_id'        => $member_id,
@@ -340,13 +377,35 @@ class SubscriptionService {
 			}
 		}
 
-		if ( empty( $member_order ) ) {
-			$member_order = $this->members_orders_repository->get_member_orders( $data['member_id'] );
+		if ( isset( $data['subscription']['ID'] ) ) {
+			$subscription_id = $data['subscription']['ID'];
+		} elseif ( ! empty( $data['subscription_id'] ) ) {
+			$subscription_id = $data['subscription_id'];
 		}
 
-		if ( isset( $data['subscription']['ID'] ) ) {
-			$subscription_id = $data['subscription']['ID'] ?? 0;
-		} else {
+		// Trust a caller-supplied order only when it matches the resolved subscription, so a caller's own mis-derived order can't bypass the lookup below.
+		if ( empty( $member_order ) && ! empty( $data['order'] ) ) {
+			$candidate_order = $data['order'];
+			if ( empty( $candidate_order['ID'] ) && ! empty( $candidate_order['order_id'] ) ) {
+				$candidate_order['ID'] = $candidate_order['order_id'];
+			}
+			if ( empty( $subscription_id ) || (int) ( $candidate_order['subscription_id'] ?? 0 ) === (int) $subscription_id ) {
+				$member_order = $candidate_order;
+			}
+		}
+
+		if ( empty( $subscription_id ) && ! empty( $member_order['subscription_id'] ) ) {
+			$subscription_id = $member_order['subscription_id'];
+		}
+
+		// Scope the order lookup to this subscription rather than the member's most recent order.
+		if ( empty( $member_order ) && ! empty( $subscription_id ) ) {
+			$member_order = $this->orders_repository->get_order_by_subscription( $subscription_id );
+		}
+
+		// Only fall back member-wide when no subscription resolved at all - one with no order of its own must not inherit another's data.
+		if ( empty( $member_order ) && empty( $subscription_id ) ) {
+			$member_order    = $this->members_orders_repository->get_member_orders( $data['member_id'] );
 			$subscription_id = ! empty( $member_order ) ? ( $member_order['subscription_id'] ?? '' ) : '';
 		}
 
@@ -356,7 +415,6 @@ class SubscriptionService {
 
 		$membership_metas               = ! empty( $membership['meta_value'] ) ? wp_unslash( json_decode( $membership['meta_value'], true ) ) : array();
 		$membership_metas['post_title'] = $membership['post_title'] ?? '';
-		$member_order                   = $member_order ? $member_order : $this->members_orders_repository->get_member_orders( $data['member_id'] );
 		$order                          = ! empty( $member_order['ID'] ) ? $this->orders_repository->get_order_detail( $member_order['ID'] ) : array();
 		$total                          = $order['total_amount'] ?? 0;
 		$membership_tab_url             = esc_url( ur_get_my_account_url() . 'ur-membership' );
@@ -408,12 +466,12 @@ class SubscriptionService {
 			// New orders have coupon_data meta — total_amount already reflects the actual paid amount.
 		}
 		$billing_cycle = ( 'subscription' === ( $membership_metas['type'] ?? '' ) ) ? ( ( 'day' === $membership_metas['subscription']['duration'] ) ? esc_html( 'Daily', 'user-registration' ) : ( esc_html( ucfirst( $membership_metas['subscription']['duration'] . 'ly' ) ) ) ) : 'N/A';
-		$trial_period  = ( 'subscription' === ( $membership_metas['type'] ?? '' ) && 'on' === $order['trial_status'] ) ? ( $membership_metas['trial_data']['value'] . ' ' . $membership_metas['trial_data']['duration'] . ( $membership_metas['trial_data']['value'] > 1 ? 's' : '' ) ) : 'N/A';
+		$trial_period  = ( 'subscription' === ( $membership_metas['type'] ?? '' ) && 'on' === ( $order['trial_status'] ?? '' ) ) ? ( $membership_metas['trial_data']['value'] . ' ' . $membership_metas['trial_data']['duration'] . ( $membership_metas['trial_data']['value'] > 1 ? 's' : '' ) ) : 'N/A';
 
 		$next_billing_date = 'subscription' === ( $membership_metas['type'] ?? '' ) && ! empty( $subscription['next_billing_date'] ) ? date( 'Y, F d', strtotime( $subscription['next_billing_date'] ) ) : 'N/A';
 		$expiry_date       = 'subscription' === ( $membership_metas['type'] ?? '' ) && ! empty( $subscription['expiry_date'] ) ? date( 'Y, F d', strtotime( $subscription['expiry_date'] ) ) : 'N/A';
-		$trial_start_date  = 'subscription' === ( $membership_metas['type'] ?? '' ) && 'on' === $order['trial_status'] && ! empty( $subscription['trial_start_date'] ) ? date( 'Y, F d', strtotime( $subscription['trial_start_date'] ) ) : 'N/A';
-		$trial_end_date    = 'subscription' === ( $membership_metas['type'] ?? '' ) && 'on' === $order['trial_status'] && ! empty( $subscription['trial_end_date'] ) ? date( 'Y, F d', strtotime( $subscription['trial_end_date'] ) ) : 'N/A';
+		$trial_start_date  = 'subscription' === ( $membership_metas['type'] ?? '' ) && 'on' === ( $order['trial_status'] ?? '' ) && ! empty( $subscription['trial_start_date'] ) ? date( 'Y, F d', strtotime( $subscription['trial_start_date'] ) ) : 'N/A';
+		$trial_end_date    = 'subscription' === ( $membership_metas['type'] ?? '' ) && 'on' === ( $order['trial_status'] ?? '' ) && ! empty( $subscription['trial_end_date'] ) ? date( 'Y, F d', strtotime( $subscription['trial_end_date'] ) ) : 'N/A';
 		$membership_type   = ucwords( $membership_metas['type'] ?? '' ) == 'Paid' ? __( 'One-Time Payment', 'user-registration' ) : ucwords( $membership_metas['type'] ?? '' );
 
 		$team_data  = null;
@@ -440,7 +498,7 @@ class SubscriptionService {
 			'username'                          => esc_html( ucwords( isset( $data['username'] ) ? $data['username'] : '' ) ),
 			'membership_plan_name'              => esc_html( ucwords( $membership_metas['post_title'] ) ),
 			'membership_plan_type'              => esc_html( $membership_type ),
-			'membership_plan_payment_method'    => esc_html( ucwords( isset( $data['order']['payment_method'] ) ? $data['order']['payment_method'] : ( $data['payment_method'] ?? '' ) ) ),
+			'membership_plan_payment_method'    => esc_html( ucwords( $order['payment_method'] ?? ( $data['payment_method'] ?? '' ) ) ),
 			'membership_plan_trial_status'      => esc_html( ucwords( $order['trial_status'] ?? '' ) ),
 			'membership_plan_trial_start_date'  => esc_html( $trial_start_date ),
 			'membership_plan_trial_end_date'    => esc_html( $trial_end_date ),
@@ -474,6 +532,8 @@ class SubscriptionService {
 			'membership_plan_total'             => ( ! empty( $currencies[ $currency ]['symbol_pos'] ) && 'left' === $currencies[ $currency ]['symbol_pos'] ) ? $symbol . number_format( $total, 2 ) : number_format( $total, 2 ) . $symbol,
 			'membership_renewal_link'           => "<a href=$membership_tab_url>" . __( 'Renew Now', 'user-registration' ) . '</a>',
 			'membership_plan_transaction_id'    => ! empty( $data['transaction_id'] ) ? $data['transaction_id'] : '',
+			// Raw date for the {{payment_date}} smart tag, so it resolves to this subscription-scoped order instead of falling back to the member's most recent order.
+			'payment_date'                      => ! empty( $order['created_at'] ) ? esc_html( $order['created_at'] ) : '',
 		);
 
 		if ( ! empty( $team_data ) ) {
@@ -500,6 +560,34 @@ class SubscriptionService {
 	 * @return array The response from the payment gateway.
 	 */
 	public function upgrade_membership( $data ) {
+		// Serialize checkout writes with scheduled switching and payment webhooks.
+		$lock_name = NewPaypalService::SUBSCRIPTION_ROW_LOCK_PREFIX . absint( $data['current_subscription_id'] ?? 0 );
+		$lock      = $this->subscription_repository->acquire_lock( $lock_name );
+		if ( false === $lock ) {
+			return array(
+				'response' => array(
+					'status'  => false,
+					'message' => __( 'A membership update is in progress. Please try again.', 'user-registration' ),
+				),
+			);
+		}
+		try {
+			wp_cache_delete( get_current_user_id(), 'user_meta' );
+			return $this->upgrade_membership_under_lock( $data );
+		} finally {
+			if ( true === $lock ) {
+				$this->subscription_repository->release_lock( $lock_name );
+			}
+		}
+	}
+
+	/**
+	 * Execute an upgrade while its subscription row is locked.
+	 *
+	 * @param array $data Checkout data.
+	 * @return array Checkout response.
+	 */
+	private function upgrade_membership_under_lock( $data ) {
 		$order_service = new OrderService();
 
 		$current_subscription_id                   = $data['current_subscription_id'];
@@ -510,6 +598,20 @@ class SubscriptionService {
 				'response' => array(
 					'status'  => false,
 					'message' => __( 'You do not have permission to upgrade this subscription.', 'user-registration' ),
+				),
+			);
+		}
+
+		// Always derive the current membership from the verified subscription, not the client-submitted value.
+		$data['current_membership_id'] = (int) $subscription['item_id'];
+
+		// Re-check eligibility under the lock so the path is validated against the same state that is executed.
+		$eligibility = $this->can_upgrade( $data );
+		if ( empty( $eligibility['status'] ) ) {
+			return array(
+				'response' => array(
+					'status'  => false,
+					'message' => $eligibility['message'],
 				),
 			);
 		}
@@ -601,7 +703,8 @@ class SubscriptionService {
 			);
 		}
 
-		if ( ! empty( $data['coupon'] ) ) {
+		$claimed_coupon = '';
+		if ( ! empty( $data['coupon'] ) && ur_check_module_activation( 'coupon' ) ) {
 			$members_data['coupon'] = $data['coupon'];
 			$coupon_service         = new CouponService();
 			$coupon_data            = array(
@@ -613,8 +716,21 @@ class SubscriptionService {
 			$response = $coupon_service->validate( $coupon_data );
 
 			if ( $response['status'] ) {
+				// Claim the use before the order exists, so a capped coupon cannot be redeemed past its limit.
+				if ( ! ur_claim_coupon_usage( $data['coupon'] ) ) {
+					return $this->reject_used_up_upgrade_coupon( $user->ID, $data['current_membership_id'] );
+				}
+
+				$claimed_coupon                       = $data['coupon'];
 				$response                             = json_decode( $response['data'], true );
 				$upgrade_details['chargeable_amount'] = $response['discounted_amount'];
+			} else {
+				// A coupon used up since the member applied it is rejected, not silently charged at full price.
+				$coupon_details = ur_get_coupon_details( $data['coupon'] );
+
+				if ( ! empty( $coupon_details ) && ! ur_coupon_has_remaining_uses( $coupon_details ) ) {
+					return $this->reject_used_up_upgrade_coupon( $user->ID, $data['current_membership_id'] );
+				}
 			}
 		}
 
@@ -633,18 +749,21 @@ class SubscriptionService {
 		$member_service = new MembersService();
 		$member_service->update_user_meta( $members_data, $user->ID );
 
+		// Known limit: the old gateway subscription is cancelled before the new order exists, so a later order failure leaves it cancelled.
 		if ( isset( $data['upgrade'] ) && $data['upgrade'] && 'subscription' === $current_membership_details['type'] && 'bank' !== $payment_method && 'off' === $selected_membership_details['trial_status'] && ! isset( $upgrade_details['delayed_until'] ) ) {
 
-			$cancel_subscription = $this->subscription_repository->cancel_subscription_by_id( $current_subscription_id, false );
+			$cancel_subscription = $this->subscription_repository->cancel_subscription_by_id( $current_subscription_id, false, true );
 
 			if ( ! $cancel_subscription['status'] ) {
 				$response['status'] = false;
 
+				if ( '' !== $claimed_coupon ) {
+					ur_release_coupon_usage( $claimed_coupon );
+				}
+
 				$this->release_upgrade_guard( $user->ID, $data['current_membership_id'] );
 
 				return $response;
-			} else {
-				$this->subscription_repository->cancel_subscription_by_id( $current_subscription_id, false );
 			}
 		}
 
@@ -654,6 +773,28 @@ class SubscriptionService {
 
 		$orders_data = $order_service->prepare_orders_data( $members_data, $user->ID, $subscription, $upgrade_details ); // prepare data for orders table.
 		$order       = $this->orders_repository->create( $orders_data );
+
+		// Without the order, or the marker that lets a failed order give the use back, abort rather than strand the claim.
+		$claim_kept = ! empty( $order ) && ( '' === $claimed_coupon || $this->orders_repository->keep_coupon_claim( $claimed_coupon, $order ) );
+
+		if ( ! $claim_kept ) {
+			if ( ! empty( $order['ID'] ) ) {
+				$this->orders_repository->delete( $order['ID'] );
+			}
+
+			if ( '' !== $claimed_coupon && empty( $order ) ) {
+				ur_release_coupon_usage( $claimed_coupon );
+			}
+
+			$this->release_upgrade_guard( $user->ID, $data['current_membership_id'] );
+
+			return array(
+				'response' => array(
+					'status'  => false,
+					'message' => __( 'Could not create the upgrade order. Please try again.', 'user-registration' ),
+				),
+			);
+		}
 
 		$payment_service       = new PaymentService( $payment_method, $data['selected_membership_id'], $user->data->user_email );
 		$ur_authorize_net_data = isset( $data['ur_authorize_net'] ) ? $data['ur_authorize_net'] : array();
@@ -700,8 +841,27 @@ class SubscriptionService {
 				'transaction_id'           => $orders_data['orders_data']['transaction_id'],
 				'order_id'                 => $order['ID'],
 				'updated_membership_title' => $selected_membership_details['post_title'],
+				'current_membership_id'    => $data['current_membership_id'],
 			),
 			'response' => $response,
+		);
+	}
+
+	/**
+	 * Abort an upgrade whose coupon has no uses left.
+	 *
+	 * @param int $member_id             Member user ID.
+	 * @param int $current_membership_id Membership being upgraded from.
+	 * @return array Checkout error response.
+	 */
+	private function reject_used_up_upgrade_coupon( $member_id, $current_membership_id ) {
+		$this->release_upgrade_guard( $member_id, $current_membership_id );
+
+		return array(
+			'response' => array(
+				'status'  => false,
+				'message' => __( 'This coupon has reached its usage limit.', 'user-registration' ),
+			),
 		);
 	}
 
@@ -782,13 +942,27 @@ class SubscriptionService {
 	}
 
 	/**
-	 * validate if a membership can validate from current to another
+	 * Validate that the current user may upgrade their own subscription to the selected membership.
 	 *
-	 * @param $data
+	 * The current plan is read from the owned subscription; any submitted current_membership_id is ignored.
 	 *
-	 * @return array
+	 * @param array $data Request data; needs current_subscription_id and selected_membership_id.
+	 *
+	 * @return array Array with a boolean `status` and, on failure, a `message`.
 	 */
 	public function can_upgrade( $data ) {
+		$subscription = $this->subscription_repository->retrieve( $data['current_subscription_id'] ?? 0 );
+
+		if ( empty( $subscription ) || get_current_user_id() !== (int) $subscription['user_id'] ) {
+			return array(
+				'status'  => false,
+				'message' => __( 'You do not have permission to upgrade this subscription.', 'user-registration' ),
+			);
+		}
+
+		// The upgrade path must come from the verified subscription, never the client-submitted membership ID.
+		$data['current_membership_id'] = (int) $subscription['item_id'];
+
 		$membership_service       = new MembershipService();
 		$upgrade_service          = new UpgradeMembershipService();
 		$membership_details       = $membership_service->get_membership_details( $data['current_membership_id'] );
@@ -814,8 +988,10 @@ class SubscriptionService {
 			);
 
 		} else {
-			$upgradable_memberships = explode( ',', $upgrade_details['upgrade_path'] );
-			$status                 = in_array( $data['selected_membership_id'], $upgradable_memberships );
+			$upgradable_memberships = is_array( $upgrade_details['upgrade_path'] )
+				? $upgrade_details['upgrade_path']
+				: explode( ',', (string) $upgrade_details['upgrade_path'] );
+			$status                 = in_array( (string) $data['selected_membership_id'], array_map( 'strval', $upgradable_memberships ), true );
 		}
 
 		if ( ! $status ) {
@@ -825,12 +1001,11 @@ class SubscriptionService {
 			);
 		}
 
-		$subscription                = $this->subscription_repository->retrieve( $data['current_subscription_id'] );
-
-		if ( empty( $subscription ) || (int) $subscription['user_id'] !== get_current_user_id() ) {
+		// An unpaid plan can't be the starting point of an upgrade.
+		if ( empty( $this->orders_repository->get_latest_completed_order_by_subscription_and_item( $subscription['ID'], $subscription['item_id'] ) ) ) {
 			return array(
 				'status'  => false,
-				'message' => __( 'You do not have permission to upgrade this subscription.', 'user-registration' ),
+				'message' => __( 'Sorry, you cannot upgrade a membership that has not been paid for.', 'user-registration' ),
 			);
 		}
 
@@ -893,7 +1068,9 @@ class SubscriptionService {
 
 					$user_membership_group_ids = array_values( array_unique( $user_membership_group_ids ) );
 
-					if ( ! in_array( $membership_group, $user_membership_group_ids ) ) {
+					// A plan in a group the member holds nothing in is not an extra plan of that group, so the group's setting does not apply.
+					// A plan outside every group is never allowed on top of an existing membership.
+					if ( ! empty( $membership_group['ID'] ) && ! in_array( absint( $membership_group['ID'] ), array_map( 'absint', $user_membership_group_ids ), true ) ) {
 						$multiple_allowed = true;
 					}
 				}
@@ -915,7 +1092,7 @@ class SubscriptionService {
 	}
 
 	public function run_daily_delayed_membership_subscriptions() {
-		$all_delayed_orders = $this->orders_repository->get_all_delayed_orders( date( 'Y-m-d 00:00:00' ) );
+		$all_delayed_orders = $this->orders_repository->get_all_delayed_orders( current_time( 'mysql', true ) );
 
 		ur_get_logger()->notice(
 			sprintf(
@@ -946,27 +1123,143 @@ class SubscriptionService {
 			if ( ! isset( $decoded_data['subscription_id'] ) ) {
 				continue;
 			}
-			$subscription_id = $decoded_data['subscription_id'];
-			$user            = get_userdata( $decoded_data['member_id'] );
-			if ( $user ) {
-				$cancel_subscription = $this->subscription_repository->cancel_subscription_by_id( $subscription_id, false, true );
-				ur_get_logger()->notice( $cancel_subscription['message'], array( 'source' => 'urm-membership-crons' ) );
-				$previous_subscription             = json_decode( get_user_meta( $user->ID, 'urm_previous_subscription_data', true ), true );
-				$updated_subscription_for_users[]  = $user->user_login;
-				$decoded_data['subscription_data'] = $previous_subscription;
-				$subscription_data                 = $this->prepare_upgrade_subscription_data( $decoded_data['membership'], $decoded_data['member_id'], $decoded_data );
-				$subscription_data['status']       = 'active';
-				$this->subscription_repository->update( $subscription_id, $subscription_data );
-				$last_order = $this->members_orders_repository->get_member_orders( $user->ID );
+
+			// `urm_next_subscription_data` gets overwritten by ANY later upgrade, so require it to still name THIS order (not just the same subscription/date, which a second delayed attempt submitted before either took effect could also share).
+			if ( empty( $decoded_data['order_id'] ) || (int) $decoded_data['order_id'] !== (int) $data['order_id'] ) {
+				// This order can never own the newer checkout's data. Retire only its schedule.
 				$this->orders_repository->delete_order_meta(
 					array(
-						'order_id' => $last_order['ID'],
+						'order_id' => absint( $data['order_id'] ),
 						'meta_key' => 'delayed_until',
 					)
 				);
-				delete_user_meta( $user->ID, 'urm_next_subscription_data' );
-				delete_user_meta( $user->ID, 'urm_previous_subscription_data' );
-				delete_user_meta( $user->ID, 'urm_previous_order_data' );
+				ur_get_logger()->notice(
+					sprintf( 'Delayed order #%d skipped: urm_next_subscription_data no longer matches this order (superseded by a later change).', $data['order_id'] ),
+					array( 'source' => 'urm-membership-crons' )
+				);
+				continue;
+			}
+
+			$subscription_id = $decoded_data['subscription_id'];
+			$user            = get_userdata( $decoded_data['member_id'] );
+			if ( $user ) {
+				$lock_name = NewPaypalService::SUBSCRIPTION_ROW_LOCK_PREFIX . $subscription_id;
+				$lock      = $this->subscription_repository->acquire_lock( $lock_name );
+				if ( false === $lock ) {
+					continue;
+				}
+				try {
+					wp_cache_delete( $user->ID, 'user_meta' );
+					$schedule_snapshot = get_user_meta( $user->ID, 'urm_next_subscription_data', true );
+					if ( $schedule_snapshot !== $data['sub_data'] ) {
+						continue;
+					}
+					$previous_snapshot = get_user_meta( $user->ID, 'urm_previous_subscription_data', true );
+					$order_snapshot    = get_user_meta( $user->ID, 'urm_previous_order_data', true );
+					$current_row       = $this->subscription_repository->retrieve( $subscription_id );
+					// Only for a PayPal scheduled downgrade — the marker is PayPal-specific and must not touch a Stripe/bank switch.
+					$is_paypal_delayed_checkout = 'paypal' === ( isset( $decoded_data['payment_method'] ) ? $decoded_data['payment_method'] : '' );
+					$scheduled_meta_key         = NewPaypalService::SCHEDULED_SUBSCRIPTION_META_PREFIX . $subscription_id;
+					$new_paypal_subscription_id = $is_paypal_delayed_checkout ? get_user_meta( $user->ID, $scheduled_meta_key, true ) : '';
+
+					$paypal_service = new NewPaypalService();
+					// A missing marker or failed verification cannot authorize a switch.
+					if ( $is_paypal_delayed_checkout && ! $paypal_service->cancel_scheduled_subscription_on_approval( $user->ID, $subscription_id ) ) {
+						ur_get_logger()->notice(
+							sprintf( 'Scheduled downgrade for user #%d skipped: PayPal subscription %s is not active yet.', $user->ID, $new_paypal_subscription_id ),
+							array( 'source' => 'urm-membership-crons' )
+						);
+						continue;
+					}
+
+					$previous_subscription = json_decode( get_user_meta( $user->ID, 'urm_previous_subscription_data', true ), true );
+					if ( ! $is_paypal_delayed_checkout ) {
+						$cancel_subscription = $this->subscription_repository->cancel_subscription_by_id( $subscription_id, false, true );
+						ur_get_logger()->notice( $cancel_subscription['message'], array( 'source' => 'urm-membership-crons' ) );
+					}
+
+					$decoded_data['subscription_data'] = $previous_subscription;
+					$subscription_data                 = $this->prepare_upgrade_subscription_data( $decoded_data['membership'], $decoded_data['member_id'], $decoded_data );
+					$subscription_data['status']       = 'active';
+					if ( ! empty( $new_paypal_subscription_id ) ) {
+						$subscription_data['subscription_id'] = $new_paypal_subscription_id;
+						$remote                               = $paypal_service->get_scheduled_subscription_details( $new_paypal_subscription_id );
+						if ( is_wp_error( $remote ) || 'ACTIVE' !== ( $remote['status'] ?? '' ) ) {
+							continue;
+						}
+						$paid_at = strtotime( $remote['billing_info']['last_payment']['time'] ?? '' );
+						$starts  = strtotime( $remote['start_time'] ?? '' );
+						$paid    = $paid_at && $starts && $paid_at >= $starts && (float) ( $remote['billing_info']['last_payment']['amount']['value'] ?? 0 ) > 0;
+						// ACTIVE at PayPal means approved, even while the first charge is failing.
+						// Bind the ID so a later sale can find the row, but grant no unpaid cycle.
+						$subscription_data['status'] = $paid ? 'active' : 'pending';
+						$payment_key                 = NewPaypalService::AWAITING_PAYMENT_META_PREFIX . $new_paypal_subscription_id;
+						if ( ! $paid ) {
+							update_user_meta( $user->ID, $payment_key, (int) $data['order_id'] );
+							if ( (int) get_user_meta( $user->ID, $payment_key, true ) !== (int) $data['order_id'] ) {
+								continue;
+							}
+						}
+						$next_billing                           = strtotime( $remote['billing_info']['next_billing_time'] ?? '' );
+						$subscription_data['expiry_date']       = $paid && $next_billing ? gmdate( 'Y-m-d H:i:s', $next_billing ) : '';
+						$subscription_data['next_billing_date'] = $next_billing ? gmdate( 'Y-m-d H:i:s', $next_billing ) : '';
+					}
+					// Gateway calls can overlap a newer checkout. Never apply its predecessor's snapshot.
+					wp_cache_delete( $user->ID, 'user_meta' );
+					if ( get_user_meta( $user->ID, 'urm_next_subscription_data', true ) !== $schedule_snapshot
+						|| ( $is_paypal_delayed_checkout && get_user_meta( $user->ID, $scheduled_meta_key, true ) !== $new_paypal_subscription_id ) ) {
+						continue;
+					}
+					$row_updated = $this->members_subscription_repository->update_if_subscription_id_matches( $subscription_id, $subscription_data, $current_row['subscription_id'] ?? '' );
+
+					// Only clean up the scheduled markers once the write took or row is already up-to-date.
+					if ( false === $row_updated ) {
+						continue;
+					}
+
+					if ( 0 === $row_updated ) {
+						$fresh_row = $this->subscription_repository->retrieve( $subscription_id );
+						if ( empty( $fresh_row ) || (string) ( $fresh_row['subscription_id'] ?? '' ) !== (string) ( $subscription_data['subscription_id'] ?? '' ) ) {
+							continue;
+						}
+					}
+
+					$updated_subscription_for_users[] = $user->user_login;
+
+					$payment_service = new PaymentService( '', $decoded_data['membership'] ?? 0, $user->user_email );
+					if ( ! empty( $decoded_data['current_membership_id'] ) && $payment_service->is_paid_to_free_change( $decoded_data['current_membership_id'], $decoded_data['membership'] ?? 0 ) ) {
+						$email_service = new EmailService();
+						$email_service->send_email( $decoded_data, 'membership_downgraded_free_user' );
+						$email_service->send_email( $decoded_data, 'membership_downgraded_free_admin' );
+					}
+
+					if ( ! empty( $new_paypal_subscription_id ) ) {
+						delete_user_meta( $user->ID, $scheduled_meta_key, $new_paypal_subscription_id );
+					}
+					delete_user_meta( $user->ID, NewPaypalService::EXPECTED_CANCEL_META_PREFIX . ( $previous_subscription['subscription_id'] ?? '' ) );
+					delete_user_meta( $user->ID, 'urm_paypal_scheduled_cancel_error_' . $subscription_id );
+					// Target the exact order that held delayed_until rather than assuming the newest order overall.
+					$delayed_order_id = ! empty( $data['order_id'] ) ? absint( $data['order_id'] ) : 0;
+					if ( empty( $delayed_order_id ) ) {
+						$last_order       = $this->members_orders_repository->get_member_orders( $user->ID );
+						$delayed_order_id = ! empty( $last_order['ID'] ) ? absint( $last_order['ID'] ) : 0;
+					}
+					if ( ! empty( $delayed_order_id ) ) {
+						$this->orders_repository->delete_order_meta(
+							array(
+								'order_id' => $delayed_order_id,
+								'meta_key' => 'delayed_until',
+							)
+						);
+					}
+					delete_user_meta( $user->ID, 'urm_next_subscription_data', $schedule_snapshot );
+					delete_user_meta( $user->ID, 'urm_previous_subscription_data', $previous_snapshot );
+					delete_user_meta( $user->ID, 'urm_previous_order_data', $order_snapshot );
+				} finally {
+					if ( true === $lock ) {
+						$this->subscription_repository->release_lock( $lock_name );
+					}
+				}
 			}
 		}
 
@@ -1078,16 +1371,14 @@ class SubscriptionService {
 		}
 
 		$membership_process = urm_get_membership_process( $member_id );
-		if ( $membership_process && ! in_array( $membership_id, $membership_process['renew'] ) ) {
+		// A marker left by an abandoned or declined renewal is reused, otherwise the member could never renew again.
+		if ( ! in_array( absint( $membership_id ), array_map( 'absint', $membership_process['renew'] ), true ) ) {
 			$membership_process['renew'][] = $membership_id;
 			update_user_meta( $member_id, 'urm_membership_process', $membership_process );
-		} else {
-			wp_send_json_error(
-				array(
-					'message' => __( 'Membership renew process already initiated.', 'user-registration' ),
-				)
-			);
 		}
+
+		// The gateway renewal below follows the current setting, so reminders for this subscription do too from now on.
+		urm_save_renewal_behaviour( $member_id, $member_subscription['ID'] );
 
 		$orders_data     = $order_service->prepare_orders_data( $members_data, $member_id, $member_subscription, array(), true ); // prepare data for orders table.
 		$order           = $this->orders_repository->create( $orders_data );
@@ -1124,6 +1415,11 @@ class SubscriptionService {
 			}
 		} else {
 			$this->orders_repository->delete( $order['ID'] );
+
+			// No order is left to pay, so the renewal marker must not outlive it.
+			$membership_process          = urm_get_membership_process( $member_id );
+			$membership_process['renew'] = array_values( array_diff( array_map( 'absint', $membership_process['renew'] ), array( absint( $membership_id ) ) ) );
+			update_user_meta( $member_id, 'urm_membership_process', $membership_process );
 		}
 
 		return array(
@@ -1150,6 +1446,16 @@ class SubscriptionService {
 		update_user_meta( $member_id, 'urm_is_member_renewing', true );
 	}
 
+	/**
+	 * Roll a subscription's billing dates forward after a successful renewal or retry.
+	 *
+	 * Also clears the payment-retry counter so a later, unrelated failure starts
+	 * counting from zero instead of from where a recovered failure left off.
+	 *
+	 * @param array $member_subscription Row from MembersSubscriptionRepository.
+	 * @param array $membership_metas    The membership's meta, including the subscription duration.
+	 * @return void
+	 */
 	public function update_subscription_data_for_renewal( $member_subscription, $membership_metas ) {
 
 		$subscription_value    = $membership_metas['subscription']['value'];
@@ -1172,6 +1478,10 @@ class SubscriptionService {
 			)
 		);
 		update_user_meta( $member_subscription['user_id'], 'urm_last_renewed_on', date( 'Y-m-d 00:00:00' ) );
+
+		// A recovered failure is over - a later, unrelated one must not inherit its count.
+		delete_user_meta( $member_subscription['user_id'], 'urm_is_payment_retrying' );
+
 		$membership_process = urm_get_membership_process( $member_subscription['user_id'] );
 
 		if ( ! empty( $membership_process ) && in_array( $member_subscription['item_id'], $membership_process['renew'] ) ) {
@@ -1195,10 +1505,19 @@ class SubscriptionService {
 		}
 		$period        = get_option( 'user_registration_membership_expiring_soon_period', 'weeks' );
 		$value_in_days = convert_to_days( $days_before_value, $period );
-		$date          = new \DateTime( 'today' );
-		$check_date    = $date->modify( "+$value_in_days day" )->format( 'Y-m-d H:i:s' );
 
-		$subscriptions = $this->members_subscription_repository->get_about_to_expire_subscriptions( $check_date );
+		// Same lookback + per-cycle dedup as renewal reminders (see daily_membership_renewal_check).
+		$lookback_days = (int) apply_filters( 'urm_reminder_email_lookback_days', 7 );
+		$lookback_days = max( 0, $lookback_days );
+
+		$window_end   = ( new \DateTime( 'today' ) )->modify( "+{$value_in_days} day" )->format( 'Y-m-d' );
+		$window_start = ( new \DateTime( $window_end ) )->modify( "-{$lookback_days} day" )->format( 'Y-m-d' );
+		$today        = ( new \DateTime( 'today' ) )->format( 'Y-m-d' );
+		if ( $window_start < $today ) {
+			$window_start = $today;
+		}
+
+		$subscriptions = $this->members_subscription_repository->get_about_to_expire_subscriptions( $window_start, $window_end );
 		if ( empty( $subscriptions ) ) {
 			return;
 		}
@@ -1212,13 +1531,21 @@ class SubscriptionService {
 				continue;
 			}
 
-			$checked_date = get_user_meta( $user_id, 'urm_expiring_reminder_sent_for_date', true );
-
-			if ( $checked_date === $subscription['next_billing_date'] ) {
+			// Keyed per subscription so a user with several subscriptions in the window is not re-sent; legacy user-level key still honored.
+			$sent_key = 'urm_expiring_reminder_sent_for_date_' . $subscription['subscription_id'];
+			if ( get_user_meta( $user_id, $sent_key, true ) === $subscription['next_billing_date'] || get_user_meta( $user_id, 'urm_expiring_reminder_sent_for_date', true ) === $subscription['next_billing_date'] ) {
 				continue;
 			}
-			$email_service->send_email( $subscription, 'membership_expiring_soon' );
-			update_user_meta( $subscription['member_id'], 'urm_expiring_reminder_sent_for_date', $subscription['next_billing_date'] );
+			// A subscription created under automatic renewal gets the renewal reminder instead.
+			if ( 'manual' !== urm_get_renewal_behaviour( $user_id, $subscription['subscription_id'] ) ) {
+				continue;
+			}
+
+			// An email that was not sent leaves the cycle open, so a later run can still send it.
+			if ( false === $email_service->send_email( $subscription, 'membership_expiring_soon' ) ) {
+				continue;
+			}
+			update_user_meta( $user_id, $sent_key, $subscription['next_billing_date'] );
 		}
 	}
 
@@ -1255,6 +1582,8 @@ class SubscriptionService {
 	 * @return void
 	 */
 	public function daily_membership_expiration_check() {
+		// Resolve due replacements first, even when WP runs expiration before the delayed job.
+		$this->run_daily_delayed_membership_subscriptions();
 		// Grace period gives the hourly missed-payment backfill time to catch a renewal
 		$grace_hours   = (int) apply_filters( 'urm_expiry_grace_hours', 12 );
 		$date          = new \DateTime( "-{$grace_hours} hours" );
@@ -1289,6 +1618,41 @@ class SubscriptionService {
 				( new NewPaypalService() )->cancel_suspended_subscription( $subscription['gateway_subscription_id'] );
 			}
 			delete_user_meta( $user_id, 'urm_pending_cancel_' . $subscription_id );
+
+			// Don't lock the member out while Stripe is still collecting (past_due) or still
+			// considers the subscription live (active/trialing). Mika's case: local expiry ran
+			// while Stripe stayed active after a renewal invoice with no payment_intent.
+			if ( ! $pending_cancel_meta && 'stripe' === ( $order['payment_method'] ?? '' ) && ! empty( $subscription['gateway_subscription_id'] ) ) {
+				$stripe_service      = new StripeService();
+				$stripe_subscription = $stripe_service->get_subscription( $subscription['gateway_subscription_id'] );
+				$gateway_status      = is_wp_error( $stripe_subscription ) ? $stripe_subscription : (string) ( $stripe_subscription->status ?? '' );
+
+				if ( ! is_wp_error( $gateway_status ) && in_array( $gateway_status, array( 'past_due', 'active', 'trialing' ), true ) ) {
+					if ( in_array( $gateway_status, array( 'active', 'trialing' ), true ) ) {
+						// Reuse the subscription already retrieved above rather than asking Stripe a second time.
+						$stripe_service->apply_stripe_subscription_to_local(
+							$stripe_subscription,
+							array(
+								'sub_id'  => $subscription_id,
+								'user_id' => $user_id,
+							),
+							'active'
+						);
+					}
+
+					ur_get_logger()->notice(
+						sprintf(
+							'[Member ID #%d] Expiration held - Stripe subscription %s is still %s',
+							$user_id,
+							$subscription['gateway_subscription_id'],
+							$gateway_status
+						),
+						array( 'source' => 'urm-membership-expiration' )
+					);
+					continue;
+				}
+			}
+
 			// A pending-cancel subscription reaching its date is a cancellation, not a natural expiry.
 			$new_status    = $pending_cancel_meta ? 'canceled' : 'expired';
 			$update_result = $this->members_subscription_repository->update( $subscription_id, array( 'status' => $new_status ) );
@@ -1375,8 +1739,16 @@ class SubscriptionService {
 	 * Payment retry callback for a failed attempt.
 	 */
 	public function failed_payment_retry_callback( $subscription ) {
+		$retry_count     = (int) get_user_meta( $subscription['member_id'], 'urm_is_payment_retrying', true );
+		$max_retry_count = (int) get_option( 'user_registration_payment_retry_count', 3 );
+
+		// Retries already exhausted for this subscription - stop retrying and cancel it instead.
+		if ( $retry_count >= $max_retry_count ) {
+			$this->cancel_subscription_after_retries_exhausted( $subscription );
+			return;
+		}
+
 		// update the counter for failed payment retry.
-		$retry_count = (int) get_user_meta( $subscription['member_id'], 'urm_is_payment_retrying', true );
 		update_user_meta( $subscription['member_id'], 'urm_is_payment_retrying', $retry_count + 1 );
 		switch ( $subscription['payment_method'] ) {
 			case 'paypal':
@@ -1391,6 +1763,55 @@ class SubscriptionService {
 				do_action( 'urm_handle_failed_payment_retry', $subscription );
 				break;
 		}
+	}
+
+	/**
+	 * Cancel a subscription once its configured payment retry attempts are
+	 * exhausted, and notify the member with the "Payment Retry - Final
+	 * Notice" email.
+	 *
+	 * @param array $subscription Row from MembersSubscriptionRepository::get_subscriptions_to_retry().
+	 * @return void
+	 */
+	private function cancel_subscription_after_retries_exhausted( $subscription ) {
+		$subscription_id = $subscription['subscription_id'];
+		$member_id       = $subscription['member_id'];
+
+		$cancel_result = $this->subscription_repository->cancel_subscription_by_id( $subscription_id, false );
+
+		if ( empty( $cancel_result['status'] ) ) {
+			// Leave the retry counter as-is so the next daily run retries the cancellation itself.
+			ur_get_logger()->error(
+				sprintf(
+					'[Payment Retry] Retries exhausted for subscription #%d, but cancellation failed: %s.',
+					$subscription_id,
+					$cancel_result['message'] ?? 'unknown error'
+				),
+				array( 'source' => 'urm-payment-retry' )
+			);
+			return;
+		}
+
+		ur_get_logger()->info(
+			sprintf( '[Payment Retry] Retries exhausted for subscription #%d - cancelled.', $subscription_id ),
+			array( 'source' => 'urm-payment-retry' )
+		);
+
+		delete_user_meta( $member_id, 'urm_is_payment_retrying' );
+
+		$latest_order     = $this->orders_repository->get_order_by_subscription( $subscription_id );
+		$membership_id    = $subscription['membership'] ?? ( $latest_order['item_id'] ?? 0 );
+		$membership       = $this->membership_repository->get_single_membership_by_ID( $membership_id );
+		$membership_metas = ! empty( $membership['meta_value'] ) ? wp_unslash( json_decode( $membership['meta_value'], true ) ) : array();
+
+		$email_data = array(
+			'subscription'     => $this->members_subscription_repository->retrieve( $subscription_id ),
+			'order'            => $latest_order,
+			'membership_metas' => $membership_metas,
+			'member_id'        => $member_id,
+		);
+
+		( new EmailService() )->send_email( $email_data, 'payment_retry_cancel' );
 	}
 
 	/**
@@ -1491,12 +1912,21 @@ class SubscriptionService {
 							);
 							break;
 						}
+						// Order backfills (idempotent by PaymentIntent) keep a failed Stripe window for the next run; status and dispute replays would re-apply stale snapshots.
+						$stripe_payments_sync_option = 'urm_last_stripe_payment_backfill_sync_time';
+						$stripe_payments_synced_from = (int) get_option( $stripe_payments_sync_option, 0 );
+						if ( $stripe_payments_synced_from <= 0 ) {
+							$stripe_payments_synced_from = $last_synced;
+						}
+						$stripe_synced = false;
 						try {
 							$stripe_service = new StripeService();
 							$stripe_service->run_missed_subscription_backfill( $last_synced );
-							$stripe_service->run_missed_payment_backfill( $last_synced );
-							$stripe_service->run_missed_onetime_payment_backfill( $last_synced );
+							$stripe_service->run_missed_payment_backfill( $stripe_payments_synced_from );
+							$stripe_service->run_missed_onetime_payment_backfill( $stripe_payments_synced_from );
 							$stripe_service->run_missed_refund_backfill( $last_synced );
+							$stripe_service->run_missed_dispute_backfill( $last_synced );
+							$stripe_synced = ! $stripe_service->has_backfill_failure();
 						} catch ( \Exception $e ) {
 							ur_get_logger()->error(
 								sprintf(
@@ -1505,16 +1935,60 @@ class SubscriptionService {
 								),
 								array( 'source' => 'urm-missed-payment-backfill' )
 							);
-							break;
 						}
+						if ( ! $stripe_synced ) {
+							ur_get_logger()->warning(
+								'[Backfill][Stripe] A Stripe request or order write failed; the Stripe payment sync time is kept and this window is searched again next run.',
+								array( 'source' => 'urm-missed-payment-backfill' )
+							);
+						}
+						// Storing the window start on failure also covers a first run, which has no stored Stripe payment sync time yet.
+						update_option( $stripe_payments_sync_option, $stripe_synced ? $now : $stripe_payments_synced_from );
 						break;
 					case 'paypal':
 						try {
+							// PayPal keeps its own sync time, advanced only on full success, so a failed window is retried without blocking other gateways.
+							$paypal_last_synced = (int) get_option( 'urm_last_paypal_backfill_sync_time', 0 );
+							if ( $paypal_last_synced <= 0 ) {
+								// First run seeds from a bookmark, not the ever-advancing $last_synced, so a retry can't silently skip past this window.
+								$seed_candidate = (int) get_option( 'urm_paypal_backfill_seed_pending', 0 );
+								if ( $seed_candidate <= 0 ) {
+									$seed_candidate = $last_synced;
+									update_option( 'urm_paypal_backfill_seed_pending', $seed_candidate );
+								}
+								update_option( 'urm_last_paypal_backfill_sync_time', $seed_candidate );
+								// Verify stored option to prevent update_option() from failing when new value equals existing value.
+								if ( (int) get_option( 'urm_last_paypal_backfill_sync_time', 0 ) !== $seed_candidate ) {
+									ur_get_logger()->warning(
+										'[Backfill][PayPal] Could not store the starting sync time; retrying next run.',
+										array( 'source' => 'urm-missed-payment-backfill' )
+									);
+									break;
+								}
+								delete_option( 'urm_paypal_backfill_seed_pending' );
+								$paypal_last_synced = $seed_candidate;
+							}
 							$paypal_service = new NewPaypalService();
-							$paypal_service->run_missed_subscription_backfill( $last_synced, $now );
-							$paypal_service->run_missed_payment_backfill( $last_synced, $now );
-							$paypal_service->run_missed_onetime_payment_backfill( $last_synced, $now );
-							$paypal_service->run_missed_refund_backfill( $last_synced, $now );
+							if ( ! $paypal_service->has_rest_credentials() ) {
+								ur_get_logger()->info(
+									'[Backfill][PayPal] Skipped — no REST credentials; the PayPal sync time is kept.',
+									array( 'source' => 'urm-missed-payment-backfill' )
+								);
+								break;
+							}
+							$paypal_service->run_missed_subscription_backfill( $paypal_last_synced, $now );
+							$paypal_service->run_missed_payment_backfill( $paypal_last_synced, $now );
+							$paypal_service->run_missed_onetime_payment_backfill( $paypal_last_synced, $now );
+							$paypal_service->run_missed_refund_backfill( $paypal_last_synced, $now );
+							$paypal_service->run_missed_dispute_backfill( $paypal_last_synced, $now );
+							if ( $paypal_service->has_backfill_failure() ) {
+								ur_get_logger()->warning(
+									'[Backfill][PayPal] A fetch or update failed; the PayPal sync time is kept and this window is searched again next run.',
+									array( 'source' => 'urm-missed-payment-backfill' )
+								);
+							} else {
+								update_option( 'urm_last_paypal_backfill_sync_time', $now );
+							}
 						} catch ( \Exception $e ) {
 							ur_get_logger()->error(
 								sprintf(

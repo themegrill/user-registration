@@ -109,9 +109,18 @@ class UR_Frontend_Form_Handler {
 		$user_pass = '';
 
 		/**
-		 * Get form field data by post_content array passed.
+		 * Filters the valid form data before the frontend handler proceeds.
 		 *
-		 * @param array $post_content_array Post Content Array.
+		 * Every callback (built-in or third-party) must return $valid_form_data,
+		 * possibly augmented, since WordPress feeds each callback's return value
+		 * into the next as the reference argument; returning nothing wipes it.
+		 *
+		 * @param array  $valid_form_data Valid form data, passed and returned by reference.
+		 * @param array  $form_field_data Form field data.
+		 * @param array  $form_data       Submitted form data.
+		 * @param int    $form_id         Form ID.
+		 * @param array  $response_array  Response array, passed by reference.
+		 * @param string $user_pass       Auto-generated user password, passed by reference.
 		 *
 		 * @return array
 		 */
@@ -232,6 +241,11 @@ class UR_Frontend_Form_Handler {
 				)
 			);
 
+			// Core's login and reset flows hash the slashed password, so slash it here to match.
+			if ( isset( $userdata['user_pass'] ) ) {
+				$userdata['user_pass'] = wp_slash( $userdata['user_pass'] );
+			}
+
 			$user_id = wp_insert_user( $userdata ); // Insert user data in users table.
 
 			if ( is_wp_error( $user_id ) ) {
@@ -346,6 +360,7 @@ class UR_Frontend_Form_Handler {
 					}
 				} elseif ( 'auto_login' === $login_option ) {
 					delete_transient( 'urm_pending_login_' . $user_id );
+					ur_clear_pending_member_session( $user_id );
 					wp_clear_auth_cookie();
 					$remember = apply_filters( 'user_registration_autologin_remember_user', false );
 					wp_set_auth_cookie( $user_id, $remember );
@@ -508,6 +523,9 @@ class UR_Frontend_Form_Handler {
 
 				if ( isset( $data->extra_params['field_key'] ) && ( 'checkbox' === $data->extra_params['field_key'] || 'learndash_course' === $data->extra_params['field_key'] ) ) {
 					$data->value = isset( $data->value ) && ! is_array( $data->value ) ? json_decode( $data->value ) : $data->value;
+					if ( 'checkbox' === $field_key ) {
+						$data->value = map_deep( $data->value, 'sanitize_text_field' );
+					}
 				} elseif ( isset( $data->extra_params['field_key'] ) && ( 'wysiwyg' === $data->extra_params['field_key'] ) ) {
 					$data->value = sanitize_text_field( htmlentities( $data->value ) );
 				}
@@ -531,16 +549,18 @@ class UR_Frontend_Form_Handler {
 		$login_option = ur_get_user_login_option( $user_id );
 		update_user_meta( $user_id, 'ur_login_option', $login_option );
 
-		// Server-side payment-gate flag so login fails closed even if the client omits membership signals. UR-4811.
+		// Arm the payment gate from the saved form, not the request, so omitting the membership field cannot skip it. UR-4811.
 		if ( 'payment' === $login_option && function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) ) {
-			$hidden_fields = isset( $_POST['urcl_hide_fields'] ) ? (array) json_decode( wp_unslash( $_POST['urcl_hide_fields'] ), true ) : array();
-			foreach ( $valid_form_data as $field ) {
-				if ( isset( $field->extra_params['field_key'] ) && 'membership' === $field->extra_params['field_key'] ) {
-					if ( ! in_array( $field->field_name, $hidden_fields, true ) ) {
-						update_user_meta( $user_id, 'ur_requires_payment', 'yes' );
-					}
-					break;
+			foreach ( ur_get_form_fields( $form_id ) as $form_field ) {
+				if ( 'membership' !== $form_field->field_key ) {
+					continue;
 				}
+
+				// Only a membership field with conditional logic (its own or its row's) can be hidden, which leaves a plain account with nothing to pay.
+				if ( ! ur_is_field_hidden_by_conditional_logic( $form_field, $form_id ) ) {
+					update_user_meta( $user_id, 'ur_requires_payment', 'yes' );
+				}
+				break;
 			}
 		}
 
@@ -550,13 +570,8 @@ class UR_Frontend_Form_Handler {
 		$login_option = ur_get_user_login_option( $user_id );
 
 		if ( ! empty( $_POST['membership_type'] ) ) {
-			$hash = hash_hmac(
-				'sha256',
-				(string) $user_id,
-				wp_salt( 'auth' )
-			);
+			$hash = ur_start_pending_member_session( $user_id );
 
-			set_transient( 'urm_pending_login_' . $user_id, $hash, 2 * HOUR_IN_SECONDS );
 			// Bind the pending nopriv payment/auto-login flow to this browser session.
 			setcookie(
 				'urm_pending_login_' . $user_id,

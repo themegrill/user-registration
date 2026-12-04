@@ -35,6 +35,39 @@ class UR_Form_Handler {
 		add_action( 'user_registration_before_customer_login_form', array( __CLASS__, 'export_confirmation_request' ) );
 		add_action( 'user_registration_save_profile_details', array( __CLASS__, 'ur_update_user_ip_after_profile_update' ), 10, 2 );
 		add_action( 'user_registration_force_logout_all_devices', array( __CLASS__, 'ur_force_logout_all_devices' ) );
+		add_filter( 'wp_authenticate_user', array( __CLASS__, 'upgrade_legacy_unslashed_password' ), 99, 2 );
+	}
+
+	/**
+	 * Re-hash a password that older registrations stored unslashed into the slashed form core compares against.
+	 *
+	 * Runs last among the authenticate-user checks so blocked users are never touched, and only for login form posts,
+	 * where the submitted password is guaranteed to be slashed.
+	 *
+	 * @param WP_User|WP_Error $user     User being authenticated, or an error from an earlier check.
+	 * @param string           $password Submitted password.
+	 *
+	 * @return WP_User|WP_Error The user, reloaded when its hash was upgraded, otherwise as received.
+	 *
+	 * @since x.x.x
+	 */
+	public static function upgrade_legacy_unslashed_password( $user, $password ) {
+		$posted = $_POST['password'] ?? $_POST['pwd'] ?? null; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+
+		if ( ! $user instanceof WP_User || ! is_string( $password ) || $posted !== $password ) {
+			return $user;
+		}
+
+		$plain = wp_unslash( $password );
+
+		if ( $plain !== $password && wp_check_password( $plain, $user->user_pass, $user->ID ) ) {
+			wp_set_password( $password, $user->ID );
+
+			$reloaded = get_user_by( 'id', $user->ID );
+			$user     = $reloaded instanceof WP_User ? $reloaded : $user;
+		}
+
+		return $user;
 	}
 
 	/**
@@ -206,6 +239,11 @@ class UR_Form_Handler {
 				$field_name = $field->general_setting->field_name;
 				$key        = 'user_registration_' . $field_name;
 
+				// The profile save below reads the checkbox straight from the post, so clean it first.
+				if ( isset( $field->field_key ) && 'checkbox' === $field->field_key && isset( $_POST[ $key ] ) ) {
+					$_POST[ $key ] = wp_slash( ur_sanitize_checkbox_profile_value( wp_unslash( $_POST[ $key ] ), $field ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				}
+
 				$field_obj             = new StdClass();
 				$field_obj->field_name = $field_name;
 				$fields[ $field_name ] = user_registration_sanitize_profile_update( $_POST, $field->field_key, $key );
@@ -278,6 +316,11 @@ class UR_Form_Handler {
 							}
 							continue;
 						}
+					}
+
+					// Self-service password changes must go through the Change Password flow, never profile save.
+					if ( 'user_pass' === $new_key ) {
+						continue;
 					}
 
 					if ( in_array( $new_key, ur_get_user_table_fields() ) ) {
@@ -631,13 +674,9 @@ class UR_Form_Handler {
 	 * @throws Exception Login errors.
 	 */
 	public static function process_registration() {
-		$nonce_value = isset( $_POST['_wpnonce'] ) ? sanitize_key( $_POST['_wpnonce'] ) : '';
-
-		$nonce_value = isset( $_POST['ur_frontend_form_nonce'] ) ? sanitize_key( $_POST['ur_frontend_form_nonce'] ) : $nonce_value;
-
 		if ( ! empty( $_POST['ur_fallback_submit'] ) ) {
 			$_POST['form_data'] = urldecode( $_POST['form_data'] );
-			ur_process_registration( $nonce_value );
+			ur_process_registration();
 		}
 	}
 
@@ -1076,7 +1115,7 @@ class UR_Form_Handler {
 	 * @param  string $template Form template.
 	 * @param  array  $args     Form Arguments.
 	 * @param  array  $data     Additional data.
-	 * @return int|bool Form ID on successful creation else false.
+	 * @return int|false|\WP_Error Form ID on success, false when title is empty, WP_Error when insert fails.
 	 */
 	public function create( $title = '', $template = 'blank', $args = array(), $data = array() ) {
 		if ( empty( $title ) ) {
@@ -1143,10 +1182,19 @@ class UR_Form_Handler {
 			);
 		}
 
-		$form_id = wp_insert_post( $form_data->form_post );
+		// Pass true so a failed insert returns WP_Error (callers must check is_wp_error()).
+		$form_id = wp_insert_post( $form_data->form_post, true );
 
 		// Check for any error while inserting.
 		if ( is_wp_error( $form_id ) ) {
+			// Restore removed content filters before returning — same as the success path.
+			if ( $has_kses ) {
+				kses_init_filters();
+			}
+			if ( $has_targeted_link_rel_filters ) {
+				wp_init_targeted_link_rel_filters();
+			}
+
 			return $form_id;
 		}
 		if ( $form_id ) {

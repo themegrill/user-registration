@@ -76,7 +76,8 @@ jQuery(function ($) {
 					user_registration_form_builder_data.form_membership_field_disabled_message;
 			} else if ($(this).hasClass("ur-no-membership-available")) {
 				message =
-					user_registration_form_builder_data.i18n_admin.i18n_prompt_no_membership_available;
+					user_registration_form_builder_data.i18n_admin
+						.i18n_prompt_no_membership_available;
 			} else {
 				message =
 					user_registration_form_builder_data.form_one_time_draggable_fields_locked_message.replace(
@@ -141,8 +142,9 @@ jQuery(function ($) {
 						user_registration_locked_form_fields_notice_params.user_registration_locked_form_fields_notice_nonce
 				},
 				success: function (response) {
+					var video = "";
 					if (video_id !== "") {
-						var video =
+						video =
 							'<div style="width: 535px; height: 300px;"><iframe width="100%" height="100%" frameborder="0" src="https://www.youtube.com/embed/' +
 							video_id +
 							'" rel="1" allowfullscreen></iframe></div><br>';
@@ -226,25 +228,74 @@ jQuery(function ($) {
 		var icon =
 			'<i class="dashicons dashicons-lock" style="color:#72aee6; border-color: #72aee6;"></i>';
 
-		var plan = $this.data("plan");
-		var name = $this.data("name");
+		var plan = $this.data("plan") || "free";
+		var name =
+			$this.data("name") ||
+			(typeof user_registration_all_forms !== "undefined" &&
+				user_registration_all_forms.i18n_default_addon) ||
+			"User Registration - Multiple Registration";
 		var slug = $this.data("slug");
 
 		if (!slug) {
 			return;
 		}
 
+		var isInstalled = $this.data("installed");
+		if (typeof isInstalled === "undefined") {
+			var action = $this.data("action");
+			// Check if action explicitly specifies install or if built-in module.
+			isInstalled = action !== "install";
+		} else {
+			isInstalled =
+				isInstalled === true ||
+				isInstalled === "true" ||
+				isInstalled === 1 ||
+				isInstalled === "1";
+		}
+
+		var modalTitle;
+		var modalMsgTemplate;
+		var confirmBtn;
+		if (isInstalled) {
+			modalTitle =
+				(typeof user_registration_all_forms !== "undefined" &&
+					user_registration_all_forms.i18n_modal_title_activate) ||
+				"Activate Dependent Module";
+			modalMsgTemplate =
+				(typeof user_registration_all_forms !== "undefined" &&
+					user_registration_all_forms.i18n_modal_message_activate) ||
+				"To add multiple forms you need to activate %s module.";
+			confirmBtn =
+				(typeof user_registration_all_forms !== "undefined" &&
+					user_registration_all_forms.i18n_button_activate) ||
+				"Activate Module";
+		} else {
+			modalTitle =
+				(typeof user_registration_all_forms !== "undefined" &&
+					user_registration_all_forms.i18n_modal_title_install) ||
+				"Install & Activate Dependent Module";
+			modalMsgTemplate =
+				(typeof user_registration_all_forms !== "undefined" &&
+					user_registration_all_forms.i18n_modal_message_install) ||
+				"To add multiple forms you need to install & activate %s module.";
+			confirmBtn =
+				(typeof user_registration_all_forms !== "undefined" &&
+					user_registration_all_forms.i18n_button_install_activate) ||
+				"Install & Activate";
+		}
+		var modalMsg = modalMsgTemplate.replace(
+			/%1\$s|%s/,
+			"<strong>" + name + "</strong>"
+		);
+
 		Swal.fire({
-			title: icon + " Install dependent addon",
-			html:
-				"To add multiple forms you need to install <strong>" +
-				name +
-				"</strong> module.",
+			title: icon + " " + modalTitle,
+			html: modalMsg,
 			customClass:
 				"user-registration-swal2-modal user-registration-swal2-modal--centered user-registration-locked-field",
 			showCloseButton: true,
 			showConfirmButton: true,
-			confirmButtonText: "Activate Module",
+			confirmButtonText: confirmBtn,
 			showLoaderOnConfirm: true,
 			allowOutsideClick: function () {
 				return !Swal.isLoading();
@@ -271,19 +322,41 @@ jQuery(function ($) {
 				})
 					.then(function (response) {
 						if (!response.success) {
-							throw new Error(
-								response.data || "Activation failed"
-							);
+							var failMsg =
+								(typeof user_registration_all_forms !==
+									"undefined" &&
+									user_registration_all_forms.i18n_activation_failed) ||
+								"Activation failed";
+							throw new Error(response.data || failMsg);
 						}
 						return response;
 					})
 					.fail(function () {
-						Swal.showValidationMessage("Something went wrong");
+						var errorMsg =
+							(typeof user_registration_all_forms !==
+								"undefined" &&
+								user_registration_all_forms.i18n_error) ||
+							"Something went wrong";
+						Swal.showValidationMessage(errorMsg);
 					});
 			}
 		}).then(function (result) {
 			if (result.isConfirmed) {
-				window.location.reload();
+				var urlParams = new URLSearchParams(window.location.search);
+				var currentPage = urlParams.get("page") || "";
+
+				// If activating from Login Form, stay on Login Form; otherwise redirect to Add New Registration.
+				if ("user-registration-login-forms" === currentPage) {
+					window.location.reload();
+				} else if (
+					typeof user_registration_all_forms !== "undefined" &&
+					user_registration_all_forms.add_new_url
+				) {
+					window.location.href =
+						user_registration_all_forms.add_new_url;
+				} else {
+					window.location.reload();
+				}
 			}
 		});
 	});
@@ -516,16 +589,8 @@ jQuery(function ($) {
 						? "integration-lists-settings"
 						: "";
 
-					if (
-						!$(el).hasClass("integration-lists-settings") &&
-						$(el).is('[data-field-group*="payments"]')
-					) {
-						if (
-							user_registration_form_builder_data.form_has_membership_field
-						) {
-							classToAdd += " disabled";
-						}
-					}
+					// ponytail: no longer disabled when a membership field is present — the settings array
+					// itself already reduces to only what a membership form can use (sync fields, overrides).
 					var divToAppend = "";
 
 					if ($(el).hasClass("integration-lists-settings")) {
@@ -591,7 +656,7 @@ jQuery(function ($) {
 				$(el).hide();
 			});
 
-		form_settings_section.find("#integration-settings").click(function (e) {
+		form_settings_section.find("#integration-settings").on("click", function (e) {
 			e.stopImmediatePropagation();
 
 			$(this)
@@ -617,7 +682,7 @@ jQuery(function ($) {
 
 			$(document)
 				.find("#integration_settings_back")
-				.click(function (e) {
+				.on("click", function (e) {
 					$(this)
 						.closest("#ur-tab-field-settings")
 						.find(
@@ -843,8 +908,34 @@ jQuery(function ($) {
 					$(".ur-builder-wrapper").scrollTop(0);
 				}
 			});
+
+		ur_toggle_field_sync_membership_visibility();
 	});
 
+	/**
+	 * Show Field Sync form-settings tab only while a membership field is on the canvas.
+	 * The panel is always rendered when a gateway is available so drag/delete can toggle live.
+	 */
+	window.ur_toggle_field_sync_membership_visibility = function () {
+		var hasMembership =
+			$(".ur-input-grids").find('.ur-field[data-field-key="membership"]')
+				.length > 0;
+		var $tab = $("#ur-tab-field-settings > #field-sync-settings");
+		var $panel = $("form #ur-field-all-settings > #field-sync-settings");
+
+		if (!$tab.length && !$panel.length) {
+			return;
+		}
+
+		$tab.toggle(hasMembership);
+
+		if (!hasMembership) {
+			if ($tab.hasClass("active")) {
+				$("#ur-tab-field-settings > #general-settings").trigger("click");
+			}
+			$panel.hide();
+		}
+	};
 	/**
 	 * Enables disables the lost password page
 	 *
@@ -1193,7 +1284,7 @@ jQuery(function ($) {
 		} else {
 			akismet_message.hide();
 		}
-		akismet_activate.change(function () {
+		akismet_activate.on("change", function () {
 			if ($(this).is(":checked")) {
 				akismet_message.show();
 			} else {
@@ -1301,7 +1392,9 @@ jQuery(function ($) {
 		var custom_redirection_page = $(
 			"#user_registration_form_setting_redirect_page"
 		).closest(".form-row");
-		var redirect_url = $("#user_registration_form_setting_redirect_options").closest(".form-row");
+		var redirect_url = $(
+			"#user_registration_form_setting_redirect_options"
+		).closest(".form-row");
 		var form_row = redirect_after_registration.closest(".form-row");
 		form_row.find("#ur-rar-url-notice").remove();
 
@@ -1319,7 +1412,9 @@ jQuery(function ($) {
 					$(
 						"#user_registration_form_setting_redirect_after_field"
 					).show();
-					instant ? custom_redirection_page.show() : custom_redirection_page.slideDown(800);
+					instant
+						? custom_redirection_page.show()
+						: custom_redirection_page.slideDown(800);
 					break;
 				case "external-url":
 					$(
@@ -1331,12 +1426,12 @@ jQuery(function ($) {
 					$(
 						"#user_registration_form_setting_redirect_after_field"
 					).hide();
-				// if (
-				// 	user_registration_form_builder_data.form_has_membership_field
-				// ) {
-				// 	show_membership_redirection_notice(form_row);
-				// }
-				break;
+					// if (
+					// 	user_registration_form_builder_data.form_has_membership_field
+					// ) {
+					// 	show_membership_redirection_notice(form_row);
+					// }
+					break;
 				case "previous-page":
 					$(
 						"#user_registration_form_setting_redirect_after_field"
@@ -1396,6 +1491,7 @@ jQuery(function ($) {
 				$(this)
 					.closest("a, th")
 					.attr("data-tip", $(this).data("tip"))
+					.removeAttr("data-tooltip-content")
 					.tooltipster()
 					.css("cursor", "help");
 			});
@@ -1513,47 +1609,192 @@ jQuery(function ($) {
 	$("input.input-color").wpColorPicker();
 	// send test email message
 	$(".user_registration_send_email_test").on("click", function (e) {
+		var $button = $(this);
 		var email = $("#user_registration_email_send_to").val();
+		var i18n = (user_registration_send_email && user_registration_send_email.i18n) || {};
+		var emailHealthUrl =
+			(user_registration_send_email && user_registration_send_email.email_health_url) ||
+			"admin.php?page=user-registration-settings&tab=email&section=email-health";
+		var diagnoseUrl = function (issue) {
+			return emailHealthUrl + (emailHealthUrl.indexOf("?") !== -1 ? "&" : "?") + "issue=" + issue;
+		};
+		var escHtml = function (str) {
+			return String(str === undefined || str === null ? "" : str)
+				.replace(/&/g, "&amp;")
+				.replace(/</g, "&lt;")
+				.replace(/>/g, "&gt;")
+				.replace(/"/g, "&quot;")
+				.replace(/'/g, "&#039;");
+		};
+		var syncSidebarDot = function (report) {
+			var dotEl = document.getElementById("ur-eh-sidebar-dot");
+			if (!dotEl || !report || typeof report.sidebar_dot !== "string") {
+				return;
+			}
+			dotEl.className = "ur-eh-sidebar-dot";
+			if (report.sidebar_dot === "critical") {
+				dotEl.classList.add("is-critical");
+				dotEl.innerHTML =
+					'<span class="ur-eh-dot-circle" aria-hidden="true"></span><span class="screen-reader-text">' +
+					escHtml(i18n.sr_action_needed || " — action needed") +
+					"</span>";
+			} else if (report.sidebar_dot === "warning") {
+				dotEl.classList.add("is-warning");
+				dotEl.innerHTML =
+					'<span class="ur-eh-dot-circle" aria-hidden="true"></span><span class="screen-reader-text">' +
+					escHtml(i18n.sr_check_recommended || " — check recommended") +
+					"</span>";
+			} else {
+				dotEl.innerHTML = "";
+			}
+		};
 		e.preventDefault();
+
+		if ($button.data("requestRunning")) {
+			return;
+		}
+
+		$button
+			.data("requestRunning", true)
+			.prop("disabled", true)
+			.attr("aria-disabled", "true")
+			.addClass("disabled");
+
+		var $fieldWrap = $button.closest(".user-registration-global-settings--field");
+		var $fbSlot = $("#ur-gen-test-email-feedback");
+		if (!$fbSlot.length) {
+			$fbSlot = $('<div id="ur-gen-test-email-feedback" class="ur-eh-fb-slot" aria-live="polite"></div>');
+			if ($fieldWrap.length) {
+				$fieldWrap.append($fbSlot);
+			} else {
+				$button.after($fbSlot);
+			}
+		}
+
 		$.ajax({
 			url: user_registration_send_email.ajax_url,
 			data: {
 				action: "user_registration_send_test_email",
 				email: email,
-				nonce: user_registration_send_email.test_email_nonce
+				nonce: user_registration_send_email.test_email_nonce,
+				defer_completion: "1"
 			},
 			type: "post",
 			beforeSend: function () {
 				var spinner =
 					'<span class="ur-spinner is-active" style="margin-left: 20px"></span>';
-				$(".user_registration_send_email_test").append(spinner);
+				$button.append(spinner);
 			},
 			complete: function (response) {
-				$(".ur-spinner").remove();
+				$button.find(".ur-spinner").remove();
+				$button
+					.data("requestRunning", false)
+					.prop("disabled", false)
+					.removeAttr("aria-disabled")
+					.removeClass("disabled");
 				$(
 					".user-registration-membership_page_user-registration-settings .notice"
 				).remove();
-				if (response.responseJSON.success === true) {
-					message_string =
-						'<div class="success notice notice-success is-dismissible"><p><strong>' +
-						response.responseJSON.data.message +
-						"</strong></p></div>";
-					$(".user-registration-options-container").prepend(
-						message_string
+
+				var json = response && response.responseJSON ? response.responseJSON : null;
+				if (json && json.data && json.data.report) {
+					syncSidebarDot(json.data.report);
+				}
+				if (json && json.success === true) {
+					var sentEmail = (json.data && json.data.email) || email;
+					var sentPrompt = escHtml(
+						i18n.sent_prompt || "Test email sent to %s (it can take a minute). Did you receive it?"
+					).replace("%s", function () {
+						return "<strong>" + escHtml(sentEmail) + "</strong>";
+					});
+					var disabledWarn = json.data && json.data.emails_disabled
+						? '<div class="ur-eh-fb-bar is-warn" role="status"><span>' +
+							escHtml(i18n.emails_disabled_notice || 'Note: "Disable emails" is currently turned on in General settings, so registration emails are still paused.') +
+							"</span></div>"
+						: "";
+					$fbSlot.html(
+						'<div class="ur-eh-fb-bar notice-success" role="status">' +
+							"<span>" + sentPrompt + "</span>" +
+							'<div class="ur-eh-fb-actions">' +
+								'<button type="button" class="ur-eh-btn-subtle" data-ur-gen-fb="yes">' + escHtml(i18n.yes_received || "Yes, received") + "</button>" +
+								'<button type="button" class="ur-eh-btn-subtle" data-ur-gen-fb="not_yet">' + escHtml(i18n.not_yet || "Not yet") + "</button>" +
+								'<button type="button" class="ur-eh-btn-subtle" data-ur-gen-fb="spam">' + escHtml(i18n.in_spam || "In spam") + "</button>" +
+							"</div>" +
+						"</div>" +
+						disabledWarn +
+						'<div class="ur-gen-fb-error"></div>'
+					);
+
+					$fbSlot.off("click.urGenFb").on("click.urGenFb", "[data-ur-gen-fb]", function () {
+						var $btn = $(this);
+						var choice = $btn.data("urGenFb");
+						if (choice === "yes") {
+							var $actions = $fbSlot.find("[data-ur-gen-fb]");
+							$actions.prop("disabled", true);
+							$fbSlot.find(".ur-gen-fb-error").empty();
+							$.post(user_registration_send_email.ajax_url, {
+								action: "user_registration_confirm_test_email",
+								nonce: user_registration_send_email.test_email_nonce
+							})
+								.done(function (confirmRes) {
+									if (confirmRes && confirmRes.success) {
+										if (confirmRes.data && confirmRes.data.report) {
+											syncSidebarDot(confirmRes.data.report);
+										}
+										$fbSlot.empty();
+									} else {
+										$actions.prop("disabled", false);
+										var errMsg = (confirmRes && confirmRes.data && confirmRes.data.message) || i18n.confirm_failed || "Could not confirm test email. Please refresh the page and try again.";
+										$fbSlot.find(".ur-gen-fb-error").html('<div class="ur-eh-fb-bar is-err notice-error" role="alert"><span>' + escHtml(errMsg) + "</span></div>");
+									}
+								})
+								.fail(function () {
+									$actions.prop("disabled", false);
+									$fbSlot.find(".ur-gen-fb-error").html('<div class="ur-eh-fb-bar is-err notice-error" role="alert"><span>' + escHtml(i18n.confirm_failed || "Could not confirm test email. Please refresh the page and try again.") + "</span></div>");
+								});
+						} else if (choice === "not_yet") {
+							$fbSlot.html(
+								'<div class="ur-eh-fb-bar is-warn" role="status">' +
+									'<div class="ur-eh-fb-copy">' +
+										'<div class="ur-eh-fb-heading">' + escHtml(i18n.not_received_title || "Didn't receive the email?") + "</div>" +
+										'<div class="ur-eh-fb-desc">' + escHtml(i18n.not_received_desc || "") + "</div>" +
+									"</div>" +
+									'<a class="ur-eh-btn-primary" href="' + escHtml(diagnoseUrl("not_received")) + '">' + escHtml(i18n.lets_diagnose || "Let's Diagnose →") + "</a>" +
+								"</div>"
+							);
+						} else if (choice === "spam") {
+							$fbSlot.html(
+								'<div class="ur-eh-fb-bar is-warn" role="status">' +
+									'<div class="ur-eh-fb-copy">' +
+										'<div class="ur-eh-fb-heading">' + escHtml(i18n.spam_title || "Found it in Spam?") + "</div>" +
+										'<div class="ur-eh-fb-desc">' + escHtml(i18n.spam_desc || "") + "</div>" +
+									"</div>" +
+									'<a class="ur-eh-btn-primary" href="' + escHtml(diagnoseUrl("spam")) + '">' + escHtml(i18n.lets_diagnose || "Let's Diagnose →") + "</a>" +
+								"</div>"
+							);
+						}
+					});
+				} else if (json && json.data && "invalid_email" === json.data.code) {
+					$fbSlot.html(
+						'<div class="ur-eh-fb-bar is-err notice-error" role="alert"><div class="ur-eh-fb-copy"><div class="ur-eh-fb-desc">' +
+							escHtml(json.data.message) +
+							"</div></div></div>"
 					);
 				} else {
-					message_string =
-						'<div class="error notice notice-error is-dismissible"><p><strong>' +
-						response.responseJSON.data.message +
-						"</strong></p></div>";
-					$(".user-registration-options-container").prepend(
-						message_string
+					var rawErr = String((json && json.data && (json.data.raw_error || json.data.message)) || (i18n.failed_fallback || "Your server could not send the email.")).trim();
+					if (rawErr && !/[.!?]$/.test(rawErr)) {
+						rawErr += ".";
+					}
+					$fbSlot.html(
+						'<div class="ur-eh-fb-bar is-err notice-error" role="alert">' +
+							'<div class="ur-eh-fb-copy">' +
+								'<div class="ur-eh-fb-heading">' + escHtml(i18n.failed_title || "Couldn't send test email") + "</div>" +
+								'<div class="ur-eh-fb-desc">' + escHtml(rawErr) + " " + escHtml(i18n.failed_suffix || "We can check what's blocking delivery.") + "</div>" +
+							"</div>" +
+							'<a class="ur-eh-btn-primary" href="' + escHtml(diagnoseUrl("failed")) + '">' + escHtml(i18n.lets_diagnose || "Let's Diagnose →") + "</a>" +
+						"</div>"
 					);
 				}
-				$(
-					".user-registration-membership_page_user-registration-settings .notice"
-				).css("display", "block");
-				$(window).scrollTop($(".notice").position());
 			}
 		});
 	});
@@ -1578,7 +1819,7 @@ jQuery(function ($) {
 	});
 
 	$("#ur-lists-page-settings-button").on("click", function () {
-		$("#show-settings-link").click();
+		$("#show-settings-link").trigger("click");
 	});
 
 	$(document)
@@ -1822,28 +2063,6 @@ jQuery(function ($) {
 			);
 		}
 	);
-
-	$(".user-registration-system-info-setting-copy").tooltipster({
-		content: "Copied",
-		trigger: "click",
-		theme: "tooltipster-shadow",
-		interactive: true,
-		functionBefore: function (instance, helper) {
-			var table = $(".user-registration-system-info-setting table")[0];
-			$(
-				".user-registration-system-info-setting .ur-general-settings-hide"
-			).css("display", "block");
-			var range = document.createRange();
-			range.selectNode(table);
-			window.getSelection().removeAllRanges();
-			window.getSelection().addRange(range);
-			document.execCommand("copy");
-			window.getSelection().removeAllRanges();
-			$(
-				".user-registration-system-info-setting .ur-general-settings-hide"
-			).css("display", "none");
-		}
-	});
 
 	/**
 	 * For update the default value.
@@ -2188,11 +2407,9 @@ function ur_init_tooltips($elements, options) {
 			});
 		}
 
-		if ("string" === typeof $elements) {
-			jQuery($elements).tooltipster(args);
-		} else {
-			$elements.tooltipster(args);
-		}
+		// Tooltipster passes this attribute to $(), which parses markup, so drop it first.
+		var $targets = "string" === typeof $elements ? jQuery($elements) : $elements;
+		$targets.removeAttr("data-tooltip-content").tooltipster(args);
 	}
 }
 
@@ -2264,5 +2481,83 @@ jQuery(function ($) {
 	$("li.toplevel_page_user-registration > a").attr(
 		"href",
 		"admin.php?page=user-registration"
+	);
+
+	var defaultAddonName =
+		(typeof user_registration_all_forms !== "undefined" &&
+			user_registration_all_forms.i18n_default_addon) ||
+		"User Registration - Multiple Registration";
+
+	// Attach dependent module activation attributes to sidebar Add New submenu link.
+	$(
+		"#adminmenu a[href*='page=add-new-registration'].ur-activate-dependent-module"
+	).attr({
+		"data-slug": "user-registration-multiple-registration",
+		"data-name": defaultAddonName,
+		"data-plan": "free",
+		"data-installed": "true"
+	});
+
+	var urlParams = new URLSearchParams(window.location.search);
+	if (urlParams.get("trigger_multiple_registration") === "1") {
+		urlParams.delete("trigger_multiple_registration");
+		var cleanUrl =
+			window.location.pathname +
+			(urlParams.toString() ? "?" + urlParams.toString() : "");
+		// Remove query parameter from history to prevent re-triggering modal on page reload.
+		window.history.replaceState(null, "", cleanUrl);
+		$(
+			"#adminmenu a[href*='page=add-new-registration'].ur-activate-dependent-module"
+		)
+			.first()
+			.trigger("click");
+	}
+
+	$(document).on(
+		"click",
+		".user-registration-password-input-wrapper .ur-toggle-password, .user-registration-password-input-wrapper .user-registration-password-toggle",
+		function (e) {
+			e.preventDefault();
+			var $btn = $(this);
+			var $input = $btn.siblings("input");
+			if (!$input.length) {
+				$input = $btn.closest(".user-registration-password-input-wrapper").find("input");
+			}
+		if (!$input.length) {
+			return;
+		}
+
+		var isPassword = $input.attr("type") === "password";
+		$input.attr("type", isPassword ? "text" : "password");
+
+		var $icon = $btn.find(".dashicons");
+		if (isPassword) {
+			$icon.removeClass("dashicons-visibility").addClass("dashicons-hidden");
+			$btn.attr("aria-label", $btn.data("hide-text") || "Hide password");
+		} else {
+			$icon.removeClass("dashicons-hidden").addClass("dashicons-visibility");
+			$btn.attr("aria-label", $btn.data("show-text") || "Show password");
+		}
+	});
+});
+
+// Field Sync panel: each gateway's mapping fields stay hidden until its own enable toggle is checked.
+jQuery(function ($) {
+	function ur_sync_field_visibility(toggle_id) {
+		$('#field-sync-settings [data-sync-toggle="' + toggle_id + '"]').toggle(
+			$("#" + toggle_id).is(":checked")
+		);
+	}
+
+	$("#field-sync-settings [data-sync-toggle]").each(function () {
+		ur_sync_field_visibility($(this).data("sync-toggle"));
+	});
+
+	$(document.body).on(
+		"change",
+		'#field-sync-settings input[type="checkbox"]',
+		function () {
+			ur_sync_field_visibility(this.id);
+		}
 	);
 });

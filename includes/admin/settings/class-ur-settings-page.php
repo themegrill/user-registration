@@ -216,6 +216,18 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 						<a href="<?php echo esc_url( admin_url( 'admin.php?page=user-registration-settings&tab=' . $this->id . '&section=' . sanitize_title( $id ) ) ); ?>" class="<?php echo( $active_section === $id ? 'current' : '' ); ?> ur-scroll-ui__item">
 							<span class="timeline"></span>
 							<span class="submenu"><?php echo esc_html( $label ); ?></span>
+							<?php
+							echo wp_kses(
+								apply_filters( 'user_registration_settings_section_badge_' . $this->id, '', $id ),
+								array(
+									'span' => array(
+										'id'          => true,
+										'class'       => true,
+										'aria-hidden' => true,
+									),
+								)
+							);
+							?>
 							<?php if ( $show_premium_icon ) : ?>
 								<img style="width: 14px; height: 14px;margin-left: 4px;" src="<?php echo esc_url( UR()->plugin_url() . '/assets/images/icons/ur-pro-icon.png' ); ?>" />
 								<?php
@@ -288,8 +300,11 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 			global $current_section;
 			global $current_tab;
 			add_filter( 'user_registration_settings_hide_save_button', '__return_true' );
-			$title   = ucwords( str_replace( '-', ' ', $current_section ?? '' ) );
-			$setting = ucwords( str_replace( '_', ' ', $current_tab ?? '' ) );
+			$sections = $this->get_sections();
+			$title    = ! empty( $sections[ $current_section ] ) && is_string( $sections[ $current_section ] )
+				? $sections[ $current_section ]
+				: ucwords( str_replace( '-', ' ', $current_section ?? '' ) );
+			$setting  = ucwords( str_replace( '_', ' ', $current_tab ?? '' ) );
 
 			$default = array(
 				'title'    => '',
@@ -334,7 +349,16 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 							'is_premium'  => true,
 							'title'       => $title,
 							'before_desc' => "$setting > $title is only available in User Registration & Membership Pro.",
-							'desc'        => 'To unlock this setting, consider upgrading to <a href="' . esc_url( ur_utm_url( 'https://wpuserregistration.com/upgrade/', array( 'source' => 'ur-settings-desc', 'medium' => 'upgrade-link' ) ) ) . '">Pro</a>.',
+							'desc'        => 'To unlock this setting, consider upgrading to <a href="' . esc_url(
+								ur_utm_url(
+									'https://wpuserregistration.com/upgrade/',
+									array(
+										'source'  => 'ur-settings-desc',
+										'medium'  => 'upgrade-link',
+										'content' => 'locked-setting-description',
+									)
+								)
+							) . '">Pro</a>.',
 							'class'       => 'ur-upgrade--link',
 						),
 					)

@@ -17,6 +17,16 @@ defined( 'ABSPATH' ) || exit;
 class URCR_Frontend {
 
 	/**
+	 * IDs of posts a post targeted rule already restricted in this request.
+	 *
+	 * Read by restrict_whole_site() so a Whole Site rule does not restrict the same
+	 * post a second time over the more specific rule's action.
+	 *
+	 * @var int[]
+	 */
+	private $restricted_post_ids = array();
+
+	/**
 	 * Hook in tabs.
 	 */
 	public function __construct() {
@@ -41,13 +51,53 @@ class URCR_Frontend {
 		}
 
 		add_filter( 'woocommerce_is_purchasable', array( $this, 'is_wc_purchasable' ), 99999, 2 );
+		add_filter( 'woocommerce_get_price_html', array( $this, 'hide_wc_price_if_restricted' ), 99999, 2 );
 
 		add_action( 'elementor/frontend/before_render', array( $this, 'urcr_elementor_before_section_render' ) );
 		add_action( 'elementor/frontend/after_render', array( $this, 'urcr_elementor_after_section_render' ) );
+		add_action( 'elementor/document/after_save', array( $this, 'strip_restricted_sections_from_saved_content' ) );
 
 		if ( shortcode_exists( 'urcr_restrict' ) ) {
 			$this->disable_elementor_element_cache();
 		}
+	}
+
+	/**
+	 * Rebuild the plain text Elementor stores in post_content without the restricted sections.
+	 *
+	 * Elementor writes every section into post_content when it saves, so a restricted section would otherwise
+	 * sit in the database in the clear for anything that reads post_content.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param \Elementor\Core\Base\Document $document Document that was just saved.
+	 */
+	public function strip_restricted_sections_from_saved_content( $document ) {
+		if ( ! class_exists( '\Elementor\Plugin' ) || ! is_object( $document ) || ! $document->get_post() ) {
+			return;
+		}
+
+		$elements = $document->get_elements_data();
+
+		if ( ! urcr_elementor_has_restricted_section( $elements ) ) {
+			return;
+		}
+
+		// Same parsing mode Elementor uses for its own plain text, so dynamic tags are not resolved into the copy.
+		$dynamic_tags = \Elementor\Plugin::$instance->dynamic_tags;
+		$parsing_mode = $dynamic_tags->get_parsing_mode();
+		$dynamic_tags->set_parsing_mode( \Elementor\Core\DynamicTags\Manager::MODE_REMOVE );
+
+		$plain_text = \Elementor\Plugin::$instance->db->get_plain_text_from_data( urcr_elementor_without_restricted_sections( $elements ) );
+
+		$dynamic_tags->set_parsing_mode( $parsing_mode );
+
+		wp_update_post(
+			array(
+				'ID'           => $document->get_post()->ID, // The saved post itself, as Elementor does, so an autosave never rewrites the live page.
+				'post_content' => $plain_text,
+			)
+		);
 	}
 
 	/**
@@ -279,6 +329,11 @@ class URCR_Frontend {
 
 				// If no rule granted access and we have a restriction rule, apply it
 				if ( null !== $restriction_rule && ! is_super_admin() ) {
+					// A post targeted rule already restricted this post, and its action is the more specific one.
+					if ( is_singular() && is_object( $post ) && in_array( absint( $post->ID ), $this->restricted_post_ids, true ) ) {
+						return $template;
+					}
+
 					do_action( 'urcr_pre_content_restriction_applied', $restriction_rule, $post );
 
 					if ( ! is_singular() ) {
@@ -309,13 +364,11 @@ class URCR_Frontend {
 	 * urcr_apply_content_restriction() flow to mutate.
 	 *
 	 * @param array $restriction_rule The matched restriction rule.
+	 * @param int   $post_id          ID of the page the rule targets, so the same-page redirect guard works. -1 when there is none.
 	 */
-	/**
-	 * Replace post content/excerpt with the restriction message on non-singular loops.
-	 */
-	private function apply_loop_content_restriction( $restriction_rule ) {
+	private function apply_loop_content_restriction( $restriction_rule, $post_id = -1 ) {
 		$placeholder = (object) array(
-			'ID'             => -1,
+			'ID'             => $post_id,
 			'post_title'     => '',
 			'post_content'   => '',
 			'post_excerpt'   => '',
@@ -328,7 +381,33 @@ class URCR_Frontend {
 
 		urcr_apply_content_restriction( $restriction_rule['actions'], $placeholder );
 
-		$styled_content = $placeholder->post_content;
+		$this->replace_loop_content( $placeholder->post_content );
+	}
+
+	/**
+	 * Apply the Posts page's own restriction settings to the blog index loop.
+	 *
+	 * @param mixed   $template  Template.
+	 * @param WP_Post $blog_page The page set as the Posts page.
+	 * @return mixed
+	 */
+	private function apply_loop_basic_restriction( $template, $blog_page ) {
+		$page               = clone $blog_page;
+		$page->post_content = '';
+
+		$template = $this->basic_restrictions_templates( $template, $page );
+
+		$this->replace_loop_content( $page->post_content );
+
+		return $template;
+	}
+
+	/**
+	 * Replace every loop post's content and excerpt with the restriction message.
+	 *
+	 * @param string $styled_content Restriction message. Nothing happens when empty.
+	 */
+	private function replace_loop_content( $styled_content ) {
 		if ( '' === $styled_content ) {
 			return;
 		}
@@ -424,9 +503,8 @@ class URCR_Frontend {
 				return $template;
 			}
 
-			$template = $this->basic_restrictions_templates( $template, $blog_page );
-
-			return $template;
+			// The blog index renders the loop posts, never the Posts page's own content.
+			return $this->apply_loop_basic_restriction( $template, $blog_page );
 		} else {
 			$template_class   = array( 'page-id-' . $blog_page->ID );
 			$custom_templates = apply_filters( 'user_registration_restrict_custom_templates', $template_class );
@@ -514,6 +592,7 @@ class URCR_Frontend {
 
 		$access_rule_posts         = $this->get_all_access_rules();
 		$is_whole_site_restriction = false;
+		$has_post_targets          = false;
 
 		foreach ( $access_rule_posts as $access_rule_post ) {
 			$access_rule = json_decode( $access_rule_post->post_content, true );
@@ -526,6 +605,9 @@ class URCR_Frontend {
 				$types = wp_list_pluck( $access_rule['target_contents'], 'type' );
 				if ( in_array( 'whole_site', $types, true ) ) {
 					$is_whole_site_restriction = true;
+				}
+				if ( array_diff( $types, array( 'whole_site' ) ) ) {
+					$has_post_targets = true;
 				}
 			}
 		}
@@ -540,7 +622,7 @@ class URCR_Frontend {
 			}
 		}
 
-		if ( ! $is_whole_site_restriction ) {
+		if ( $has_post_targets ) {
 			foreach ( $access_rule_posts as $access_rule_post ) {
 				$access_rule = json_decode( $access_rule_post->post_content, true );
 
@@ -560,7 +642,13 @@ class URCR_Frontend {
 				}
 
 				if ( urcr_is_access_rule_enabled( $access_rule ) && urcr_is_action_specified( $access_rule ) ) {
-					$is_target = urcr_is_target_post( $access_rule['target_contents'], $post );
+					$post_targets = array_filter(
+						$access_rule['target_contents'],
+						function ( $target ) {
+							return 'whole_site' !== ( $target['type'] ?? '' );
+						}
+					);
+					$is_target = urcr_is_target_post( $post_targets, $post );
 
 					if ( true === $is_target ) {
 						// Check if this page should be excluded from restriction
@@ -586,7 +674,12 @@ class URCR_Frontend {
 							$restriction_handled = apply_filters( 'urcr_restrict_page', false, $access_rule, $post );
 
 							if ( ! $restriction_handled ) {
-								urcr_apply_content_restriction( $access_rule['actions'], $post );
+								// The blog index renders the loop posts, never the Posts page's own content.
+								if ( is_home() && absint( get_option( 'page_for_posts' ) ) === $post_id ) {
+									$this->apply_loop_content_restriction( $access_rule, $post_id );
+								} else {
+									urcr_apply_content_restriction( $access_rule['actions'], $post );
+								}
 							}
 
 							do_action( 'urcr_post_content_restriction_applied', $access_rule, $post );
@@ -755,6 +848,33 @@ class URCR_Frontend {
 	}
 
 	/**
+	 * Hide the price of a WooCommerce product the current user is not allowed to purchase.
+	 *
+	 * @param string     $price_html Price HTML.
+	 * @param WC_Product $product    Product being priced.
+	 *
+	 * @since x.x.x
+	 * @return string
+	 */
+	public function hide_wc_price_if_restricted( $price_html, $product ) {
+		if ( '' === $price_html || current_user_can( 'edit_post', $product->get_id() ) ) {
+			return $price_html;
+		}
+
+		return $this->ur_user_can_purchase_woocommerce_product( $product->get_id() ) ? $price_html : '';
+	}
+
+	/**
+	 * Resolve a product variation to its parent product, which is where content rules and restriction meta are set.
+	 *
+	 * @param int $product_id ID of a WooCommerce product or variation.
+	 * @return int
+	 */
+	private function get_rule_product_id( $product_id ) {
+		return 'product_variation' === get_post_type( $product_id ) ? (int) wp_get_post_parent_id( $product_id ) : $product_id;
+	}
+
+	/**
 	 * Determines whether or not a user is allowed to view a WooCommerce product.
 	 *
 	 * @param int $product_id ID of the WooCommerce product.
@@ -775,6 +895,8 @@ class URCR_Frontend {
 		}
 
 		if ( null !== $product_id ) {
+			$product_id = $this->get_rule_product_id( $product_id );
+
 			$urcr_meta_override_global_settings = get_post_meta( $product_id, 'urcr_meta_override_global_settings', true );
 
 			if ( ! ur_string_to_bool( $urcr_meta_override_global_settings ) ) {
@@ -811,6 +933,8 @@ class URCR_Frontend {
 		}
 
 		if ( null !== $product_id ) {
+			$product_id = $this->get_rule_product_id( $product_id );
+
 			$urcr_meta_override_global_settings = get_post_meta( $product_id, 'urcr_meta_override_global_settings', true );
 
 			if ( ! ur_string_to_bool( $urcr_meta_override_global_settings ) ) {
@@ -921,103 +1045,75 @@ class URCR_Frontend {
 		return $result;
 	}
 	/**
-	 * Basic WooCommerce Product Restriction.
+	 * Check the advanced access rules to see whether the current user can view and purchase a WooCommerce product.
+	 *
+	 * Whole Site targets are ignored here, since they are enforced separately, so that a product rule
+	 * still decides when a Whole Site rule exists.
 	 *
 	 * @since 4.0
+	 *
+	 * @param int $product_id ID of the WooCommerce product.
+	 * @return bool
 	 */
-	function wc_advanced_restriction_with_access_rule( $product_id ) {
+	public function wc_advanced_restriction_with_access_rule( $product_id ) {
 		$can_view_purchase = true;
 
 		if ( is_super_admin() ) {
 			return $can_view_purchase;
 		}
 
-		$access_rule_posts = $this->get_all_access_rules();
+		// get_post( 0 ) falls back to the current post, so a variation without a parent must not reach it.
+		// urcr_is_target_post() matches post types and IDs against a post object, not a bare ID.
+		$product_post = $product_id ? get_post( $product_id ) : null;
 
-		$is_whole_site_restriction = false;
+		if ( ! $product_post instanceof WP_Post ) {
+			return $can_view_purchase;
+		}
 
-		foreach ( $access_rule_posts as $access_rule_post ) {
+		foreach ( urcr_get_published_access_rules() as $access_rule_post ) {
 			$access_rule = json_decode( $access_rule_post->post_content, true );
 
 			// Verify if required params are available.
-			if ( ! empty( $access_rule['target_contents'] ) ) {
-				$types = wp_list_pluck( $access_rule['target_contents'], 'type' );
-				if ( in_array( 'whole_site', $types, true ) ) {
-					$is_whole_site_restriction = true;
+			if ( empty( $access_rule['logic_map'] ) || empty( $access_rule['target_contents'] ) || empty( $access_rule['actions'] ) ) {
+				continue;
+			}
+			// Check if the logic map data is in array format.
+			if ( ! is_array( $access_rule['logic_map'] ) ) {
+				continue;
+			}
+			// Validate against empty variables.
+			if ( empty( $access_rule['logic_map']['conditions'] ) ) {
+				continue;
+			}
+
+			if ( ! urcr_is_access_rule_enabled( $access_rule ) || ! urcr_is_action_specified( $access_rule ) ) {
+				continue;
+			}
+
+			$product_targets = array_filter(
+				$access_rule['target_contents'],
+				function ( $target ) {
+					return 'whole_site' !== ( $target['type'] ?? '' );
 				}
+			);
+
+			if ( true !== urcr_is_target_post( $product_targets, $product_post ) ) {
+				continue;
+			}
+
+			$should_allow_access = urcr_is_allow_access( $access_rule['logic_map'], $product_post );
+			$access_control      = ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
+
+			// Only an Access rule the user matches grants access; a Restrict rule the user does not match is skipped.
+			if ( true === $should_allow_access && 'access' === $access_control ) {
+				return true;
+			}
+
+			if ( ( true === $should_allow_access && 'restrict' === $access_control ) || ( false == $should_allow_access && 'access' === $access_control ) ) {
+				$can_view_purchase = false;
 			}
 		}
 
-		if ( ! $is_whole_site_restriction ) {
-			$access_granted = false;
-
-			// First, check all rules to see if any grant access
-			foreach ( $access_rule_posts as $access_rule_post ) {
-				$access_rule = json_decode( $access_rule_post->post_content, true );
-
-				// Verify if required params are available.
-				if ( empty( $access_rule['logic_map'] ) || empty( $access_rule['target_contents'] ) || empty( $access_rule['actions'] ) ) {
-					continue;
-				}
-				// Check if the logic map data is in array format.
-				if ( ! is_array( $access_rule['logic_map'] ) ) {
-					continue;
-				}
-				// Validate against empty variables.
-				if ( empty( $access_rule['logic_map']['conditions'] ) || empty( $access_rule['logic_map']['conditions'] ) ) {
-					continue;
-				}
-
-				if ( urcr_is_access_rule_enabled( $access_rule ) && urcr_is_action_specified( $access_rule ) ) {
-
-					$is_target = urcr_is_target_post( $access_rule['target_contents'], $product_id );
-					if ( true === $is_target ) {
-						$should_allow_access = urcr_is_allow_access( $access_rule['logic_map'], $product_id );
-						$access_control      = isset( $access_rule['actions'][0]['access_control'] ) && ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
-
-						// If any rule grants access, allow it
-						if ( ( true === $should_allow_access && 'access' === $access_control ) || ( false == $should_allow_access && 'restrict' === $access_control ) ) {
-							$access_granted = true;
-							break;
-						}
-					}
-				}
-			}
-
-			// Only restrict if no rule granted access
-			if ( ! $access_granted ) {
-				foreach ( $access_rule_posts as $access_rule_post ) {
-					$access_rule = json_decode( $access_rule_post->post_content, true );
-
-					// Verify if required params are available.
-					if ( empty( $access_rule['logic_map'] ) || empty( $access_rule['target_contents'] ) || empty( $access_rule['actions'] ) ) {
-						continue;
-					}
-					// Check if the logic map data is in array format.
-					if ( ! is_array( $access_rule['logic_map'] ) ) {
-						continue;
-					}
-					// Validate against empty variables.
-					if ( empty( $access_rule['logic_map']['conditions'] ) || empty( $access_rule['logic_map']['conditions'] ) ) {
-						continue;
-					}
-
-					if ( urcr_is_access_rule_enabled( $access_rule ) && urcr_is_action_specified( $access_rule ) ) {
-
-						$is_target = urcr_is_target_post( $access_rule['target_contents'], $product_id );
-						if ( true === $is_target ) {
-							$should_allow_access = urcr_is_allow_access( $access_rule['logic_map'], $product_id );
-							$access_control      = isset( $access_rule['actions'][0]['access_control'] ) && ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
-
-							if ( ( true === $should_allow_access && 'restrict' === $access_control ) || ( false == $should_allow_access && 'access' === $access_control ) ) {
-								$can_view_purchase = false;
-								break;
-							}
-						}
-					}
-				}
-			}
-		}
 		return $can_view_purchase;
 	}
 	/**
@@ -1118,6 +1214,10 @@ class URCR_Frontend {
 				do_action( 'urcr_pre_content_restriction_applied', $restriction_rule, $post );
 
 				$is_applied = urcr_apply_content_restriction( $restriction_rule['actions'], $post );
+
+				if ( $is_applied ) {
+					$this->restricted_post_ids[] = $post_id;
+				}
 
 				// In case there are multiple posts and 'true' occurred at least once, never change it to false.
 				$is_restriction_applied = $posts_length > 1 && $is_restriction_applied ? true : $is_applied;

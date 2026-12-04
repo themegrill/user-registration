@@ -40,6 +40,41 @@ class UR_Admin_Settings {
 	private static $messages = array();
 
 	/**
+	 * Setting definition keys that the settings search matches against.
+	 *
+	 * @var string[]
+	 */
+	private const SEARCHABLE_FIELDS = array( 'title', 'desc', 'desc_tip', 'id' );
+
+	/**
+	 * Setting types the settings search skips because they are controls, not settings.
+	 *
+	 * @var string[]
+	 */
+	private const NON_SEARCHABLE_TYPES = array( 'button' );
+
+	/**
+	 * Separator between the tab and section names shown with a search result.
+	 *
+	 * @var string
+	 */
+	private const SEARCH_LOCATION_SEPARATOR = ' → ';
+
+	/**
+	 * Fewest characters a settings search needs, matching the minimum the search box enforces.
+	 *
+	 * @var int
+	 */
+	private const SEARCH_MIN_LENGTH = 3;
+
+	/**
+	 * Prefixes shared by nearly every setting id, left out when matching so that typing "user" does not match everything.
+	 *
+	 * @var string[]
+	 */
+	private const SEARCH_ID_PREFIXES = array( 'user_registration_', 'urm_' );
+
+	/**
 	 * Output messages + errors.
 	 *
 	 * @echo string
@@ -48,13 +83,13 @@ class UR_Admin_Settings {
 		if ( count( self::$errors ) > 0 ) {
 			foreach ( self::$errors as $key => $error ) {
 				echo '<div id="' . esc_attr( 'message-' . $key ) . '" class="inline error"><p><strong>'
-				. wp_kses_post( $error )  // second layer — defence in depth
+				. wp_kses( $error, self::notice_allowed_html() )
 				. '</strong></p></div>';
 			}
 		} elseif ( count( self::$messages ) > 0 ) {
 			foreach ( self::$messages as $key => $message ) {
 				echo '<div id="' . esc_attr( 'message-' . $key ) . '" class="inline updated"><p><strong>'
-				. wp_kses_post( $message ) // second layer — defence in depth
+				. wp_kses( $message, self::notice_allowed_html() )
 				. '</strong></p></div>';
 			}
 		}
@@ -88,6 +123,7 @@ class UR_Admin_Settings {
 				'iris',
 				'tooltipster',
 				'ur-snackbar',
+				'sweetalert2',
 			),
 			UR_VERSION,
 			true
@@ -223,6 +259,7 @@ class UR_Admin_Settings {
 			array(
 				'ajax_url'                             => admin_url( 'admin-ajax.php' ),
 				'assets_url'                           => UR_ASSETS_URL,
+				'delete_icon'                          => plugins_url( 'assets/images/users/delete-user-red.svg', UR_PLUGIN_FILE ),
 				'ur_license_nonce'                     => wp_create_nonce( '_ur_license_nonce' ),
 				'ur_updater_nonce'                     => wp_create_nonce( 'updates' ),
 				'user_registration_search_global_settings_nonce' => wp_create_nonce( 'user_registration_search_global_settings' ),
@@ -249,7 +286,7 @@ class UR_Admin_Settings {
 					'unsaved_changes'                    => esc_html__( 'You have some unsaved changes. Please save and try again.', 'user-registration' ),
 					'pro_feature_title'                  => esc_html__( 'is a Pro Feature', 'user-registration' ),
 					'upgrade_message'                    => esc_html__(
-						'We apologize, but %title% is not available with the free version. To access this fantastic features, please consider upgrading to the %plan%.',
+						'%title% is available on the %plan% and above. Upgrade now to unlock this feature.',
 						'user-registration'
 					),
 
@@ -258,6 +295,9 @@ class UR_Admin_Settings {
 					'pro_install_popup_title'            => esc_html__( 'Install User Registration & Membership Pro to Unlock All Features', 'user-registration' ),
 					'will_install_and_activate_pro_text' => esc_html__( 'This will automatically install and activate the User Registration & Membership Pro Plugin for you.', 'user-registration' ),
 					'installing_plugin_text'             => esc_html__( 'Installing Plugin', 'user-registration' ),
+					'deactivate_license_title'           => esc_html__( 'Deactivate License', 'user-registration' ),
+					'deactivate_license_prompt'          => esc_html__( 'Deactivate this license? This site will stop receiving updates and support until a license is activated again.', 'user-registration' ),
+					'deactivate_license_confirm'         => esc_html__( 'Deactivate', 'user-registration' ),
 					'invalid_stripe_test_publishable_key' => esc_html__( 'Invalid Stripe test publishable key. It must start with pk_test_.', 'user-registration' ),
 					'invalid_stripe_live_publishable_key' => esc_html__( 'Invalid Stripe live publishable key. It must start with pk_live_.', 'user-registration' ),
 					'pro_activated_success_title'        => esc_html__( 'Success!', 'user-registration' ),
@@ -265,7 +305,16 @@ class UR_Admin_Settings {
 					'continue_to_dashboard_text'         => esc_html__( 'Continue to dashboard', 'user-registration' ),
 
 					'upgrade_plan'                       => esc_html__( 'Upgrade Plan', 'user-registration' ),
-					'upgrade_link'                       => esc_url( ur_utm_url( 'https://wpuserregistration.com/upgrade/', array( 'source' => 'integration-settings', 'medium' => 'popup' ) ) ),
+					'upgrade_link'                       => esc_url(
+						ur_utm_url(
+							'https://wpuserregistration.com/upgrade/',
+							array(
+								'source'  => 'integration-settings',
+								'medium'  => 'popup',
+								'content' => 'integration-settings-popup',
+							)
+						)
+					),
 				),
 				'is_advanced_field_active'             => is_plugin_active( 'user-registration-advanced-fields/user-registration-advanced-fields.php' ),
 				'reset_keys_icon'                      => plugins_url( 'assets/images/users/reset-keys-red.svg', UR_PLUGIN_FILE ),
@@ -294,12 +343,14 @@ class UR_Admin_Settings {
 		}
 
 		// Add any posted messages.
-		if ( ! empty( $_GET['ur_error'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-			self::add_error( wp_unslash( $_GET['ur_error'] ) ); // phpcs:ignore
+		$notice_error = isset( $_GET['ur_error'] ) ? self::escape_notice_param( $_GET['ur_error'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput
+		if ( '' !== $notice_error ) {
+			self::add_error( $notice_error );
 		}
 
-		if ( ! empty( $_GET['ur_message'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-			self::add_message( wp_unslash( $_GET['ur_error'] ) ); // phpcs:ignore
+		$notice_message = isset( $_GET['ur_message'] ) ? self::escape_notice_param( $_GET['ur_message'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput
+		if ( '' !== $notice_message ) {
+			self::add_message( $notice_message );
 		}
 		global $tabs;
 		/**
@@ -343,6 +394,7 @@ class UR_Admin_Settings {
 			$settings[] = include 'settings/class-ur-settings-security.php';
 			$settings[] = include 'settings/class-ur-settings-advanced.php';
 			$settings[] = include 'settings/class-ur-settings-import-export.php';
+			$settings[] = include 'settings/class-ur-settings-tools.php';
 			$settings[] = include 'settings/class-ur-settings-license.php';
 			/**
 			 * Filter to retrieve settings pages
@@ -442,14 +494,48 @@ class UR_Admin_Settings {
 	 * @param string $type Error Type.
 	 */
 	public static function add_error( $text, $type = '' ) {
-		// Sanitize at input — safe HTML tags allowed (links, strong etc. in error messages)
-		$sanitized = wp_kses_post( $text );
+		$sanitized = wp_kses( $text, self::notice_allowed_html() );
 
 		if ( ! empty( $type ) ) {
 			self::$errors[ sanitize_key( $type ) ] = $sanitized;
 		} else {
 			self::$errors[] = $sanitized;
 		}
+	}
+
+	/**
+	 * Markup a settings notice may keep: links and light text formatting, with no class or data attributes.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return array wp_kses allowlist.
+	 */
+	private static function notice_allowed_html() {
+		return array(
+			'a'      => array(
+				'href'   => true,
+				'title'  => true,
+				'target' => true,
+				'rel'    => true,
+			),
+			'strong' => array(),
+			'em'     => array(),
+			'br'     => array(),
+			'p'      => array(),
+			'code'   => array(),
+		);
+	}
+
+	/**
+	 * Turn an untrusted URL notice parameter into plain, escaped text.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string|array $value Raw request value.
+	 * @return string Escaped text, empty when the value is not a string.
+	 */
+	private static function escape_notice_param( $value ) {
+		return is_string( $value ) ? esc_html( sanitize_text_field( wp_unslash( $value ) ) ) : '';
 	}
 
 	/**
@@ -625,7 +711,15 @@ class UR_Admin_Settings {
 							$settings .= '<div class="ur-feature__title">';
 							$settings .= esc_html__( $section['title'] . ' payment feature only available in Pro.', 'user-registration' );
 							$settings .= '</div>';
-							$settings .= '<a target="_blank" class="ur-feature__btn" href="' . esc_url( ur_utm_url( 'https://wpuserregistration.com/upgrade/', array( 'source' => 'ur-membership-create', 'medium' => 'upgrade-link' ) ) ) . '">';
+							$payment_upgrade_url = ur_utm_url(
+								'https://wpuserregistration.com/upgrade/',
+								array(
+									'source'  => 'payment-settings',
+									'medium'  => 'upgrade-link',
+									'content' => sanitize_title( $section['id'] ) . '-upsell',
+								)
+							);
+							$settings           .= '<a target="_blank" class="ur-feature__btn" href="' . esc_url( $payment_upgrade_url ) . '">';
 							$settings .= '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"></path><path d="M5 21h14"></path></svg>';
 							$settings .= esc_html__( 'Upgrade to Pro', 'user-registration' );
 							$settings .= '</a>';
@@ -729,21 +823,28 @@ class UR_Admin_Settings {
 							// Switch based on type.
 							switch ( $value['type'] ) {
 
-								// Standard text inputs and subtypes like 'number'.
+								// Standard text inputs and subtypes like 'number' and 'password'.
 								case 'text':
 								case 'email':
 								case 'number':
-								case 'password':
 								case 'date':
+								case 'password':
 									$option_value = self::get_option( $value['id'], $value['default'] );
+									$is_password  = 'password' === $value['type'];
 
 									$settings .= '<div class="user-registration-global-settings"' . $display_condition_attrs . $display_condition_style . '>';
 									$settings .= '<label class="ur-label" for="' . esc_attr( $value['id'] ) . '">' . esc_html( $value['title'] ) . ' ' . wp_kses_post( $tooltip_html ) . '</label>';
 									$settings .= '<div class="user-registration-global-settings--field">';
+
+									if ( $is_password ) {
+										$settings .= '<div class="user-registration-password-input-wrapper">';
+									}
+
 									$settings .= '<input
 											name="' . esc_attr( $value['id'] ) . '"
 											id="' . esc_attr( $value['id'] ) . '"
 											type="' . esc_attr( $value['type'] ) . '"
+											' . ( $is_password ? 'autocomplete="new-password"' : '' ) . '
 											style="' . esc_attr( $value['css'] ) . '"
 											value="' . esc_attr( $option_value ) . '"
 											class="' . esc_attr( $value['class'] ) . '"
@@ -751,6 +852,12 @@ class UR_Admin_Settings {
 											max="' . esc_attr( ! empty( $value['max'] ) ? $value['max'] : '' ) . '"
 											placeholder="' . esc_attr( $value['placeholder'] ) . '"
 											' . esc_attr( implode( ' ', $custom_attributes ) ) . '/>';
+
+									if ( $is_password ) {
+										$settings .= '<button type="button" class="user-registration-password-toggle ur-toggle-password" aria-label="' . esc_attr__( 'Show password', 'user-registration' ) . '" data-show-text="' . esc_attr__( 'Show password', 'user-registration' ) . '" data-hide-text="' . esc_attr__( 'Hide password', 'user-registration' ) . '"><span class="dashicons dashicons-visibility" aria-hidden="true"></span></button>';
+										$settings .= '</div>';
+									}
+
 									$settings .= wp_kses_post( $description );
 									$settings .= '</div>';
 									$settings .= '</div>';
@@ -1192,9 +1299,11 @@ class UR_Admin_Settings {
 
 									if ( isset( $value['buttons'] ) && is_array( $value['buttons'] ) ) {
 										foreach ( $value['buttons'] as $button ) {
-											$settings .= '<a
+											$style_attr   = ! empty( $value['css'] ) ? ' style="' . esc_attr( $value['css'] ) . '"' : '';
+											$onclick_attr = ! empty( $button['onclick'] ) ? ' onclick="' . esc_attr( $button['onclick'] ) . '"' : '';
+											$settings    .= '<a
 														href="' . esc_url( $button['href'] ) . '"
-														class="button ' . esc_attr( $button['class'] ) . '" style="' . esc_attr( $value['css'] ) . '">' . esc_html( $button['title'] ) . '</a>';
+														class="button ' . esc_attr( $button['class'] ) . '"' . $style_attr . $onclick_attr . '>' . esc_html( $button['title'] ) . '</a>';
 										}
 									}
 
@@ -1982,102 +2091,208 @@ class UR_Admin_Settings {
 	}
 
 	/**
-	 * Search GLobal Settings.
+	 * Search global settings and send the matches as a JSON response.
 	 */
 	public static function search_settings() {
 		$search_string = isset( $_POST['search_string'] ) ? sanitize_text_field( wp_unslash( $_POST['search_string'] ) ) : ''; //phpcs:ignore;
-		$search_url    = '';
-		$found         = false;
+		$results       = mb_strlen( $search_string ) < self::SEARCH_MIN_LENGTH ? array() : self::get_search_results( $search_string );
 
-		// Create an array of results to return as JSON.
-		$autocomplete_results = array();
-		$index                = 0;
+		if ( empty( $results ) ) {
+			$results[] = array(
+				'label'    => __( 'No settings found', 'user-registration' ),
+				'desc'     => '',
+				'location' => '',
+				'value'    => 'no_result_found',
+			);
+		}
 
-		$settings = self::get_settings_pages();
+		wp_send_json_success( array( 'results' => $results ) );
+	}
 
-		if ( ! empty( $settings ) ) {
+	/**
+	 * Collect the settings, across every page and section, that match the search string.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param string $search_string Text to look for.
+	 * @return array[] Results with label, desc, location and value (target URL) keys.
+	 */
+	private static function get_search_results( $search_string ) {
+		global $current_section;
 
-			foreach ( $settings as $key => $section ) {
-				if ( is_bool( $section ) || ( is_object( $section ) && ! method_exists( $section, 'get_settings' ) ) ) {
-					unset( $settings[ $key ] );
-					continue;
-				}
-				$reflection = new ReflectionProperty( get_class( $section ), 'id' );
+		$previous_section = $current_section;
+		$results          = array();
 
-				if ( ! $reflection->isPublic() ) {
-					unset( $settings[ $key ] );
-					continue;
-				}
-			}
+		try {
+			foreach ( self::get_searchable_pages() as $page ) {
+				$sections = $page->get_sections();
 
-			foreach ( $settings as $section ) {
+				foreach ( self::get_searchable_sections( $page, $sections ) as $subsection ) {
+					// Section-aware pages read the section from this global, not from an argument.
+					$current_section = $subsection;
+					$settings        = self::flatten_array( self::get_section_settings( $page, $subsection ) );
 
-				$subsections = array_values( array_unique( array_merge( array( '' ), array_keys( $section->get_sections() ) ) ) );
+					foreach ( self::search_string_in_array( $search_string, $settings ) as $match ) {
+						$key = $page->get_id() . '|' . $match['id'];
 
-				if ( ! empty( $subsections ) ) {
+						if ( ! isset( $results[ $key ] ) ) {
+							$url = self::get_search_result_url( $page->get_id(), $subsection, $match['id'] );
 
-					foreach ( $subsections as $subsection ) {
-
-						if ( 'user-registration-invite-codes' === $section->id ) {
-							if ( '' !== $subsection ) {
-								$subsection_array = $section->get_settings( $subsection );
-							}
-						} else {
-							switch ( $subsection ) {
-								case 'login-options':
-									$subsection_array = get_login_options_settings();
-									break;
-								case 'frontend-messages':
-									$subsection_array = $section->get_frontend_messages_settings();
-									break;
-								default:
-									$subsection_array = $section->get_settings( $subsection );
-									break;
-							}
-						}
-
-						if ( is_array( $subsection_array ) && ! empty( $subsection_array ) ) {
-							$flattened_array = self::flatten_array( $subsection_array );
-							$result          = self::search_string_in_array( $search_string, $flattened_array );
-							if ( ! empty( $result ) ) {
-								foreach ( $result as $key => $value ) {
-									$match = array_search( $value['title'], array_column( $autocomplete_results, 'label' ), true ); //phpcs:ignore;
-									if ( false === $match ) {
-										$autocomplete_results[ $index ]['label'] = $value['title'];
-										$autocomplete_results[ $index ]['desc']  = $value['desc'];
-										if ( ! empty( $subsection ) ) {
-											$autocomplete_results[ $index ]['value'] = admin_url( 'admin.php?page=user-registration-settings&tab=' . $section->id . '&section=' . $subsection . '&searched_option=' . $value['id'] );
-										} else {
-											$autocomplete_results[ $index ]['value'] = admin_url( 'admin.php?page=user-registration-settings&tab=' . $section->id . '&searched_option=' . $value['id'] );
-										}
-										++$index;
-									}
-								}
-								continue;
-							}
+							$results[ $key ] = array(
+								'label'    => $match['title'],
+								'desc'     => $match['desc'],
+								'location' => self::get_search_result_location( $page, $sections, $subsection ),
+								'value'    => $url,
+							);
 						}
 					}
 				}
 			}
+		} finally {
+			$current_section = $previous_section;
 		}
 
-		if ( ! empty( $autocomplete_results ) ) {
-			wp_send_json_success(
-				array(
-					'results' => $autocomplete_results,
-				)
-			);
-		} else {
-			$autocomplete_results[ $index ]['label'] = __( 'No Search result found !', 'user-registration' );
-			$autocomplete_results[ $index ]['desc']  = '';
-			$autocomplete_results[ $index ]['value'] = 'no_result_found';
+		return array_values( $results );
+	}
 
-			wp_send_json_success(
-				array(
-					'results' => $autocomplete_results,
-				)
-			);
+	/**
+	 * Get the settings pages that can be searched, which are the ones registered as a tab.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @return UR_Settings_Page[]
+	 */
+	private static function get_searchable_pages() {
+		// The pages register their tabs when they are constructed, so they must exist before the tab list is read.
+		$pages = (array) self::get_settings_pages();
+		$tabs  = apply_filters( 'user_registration_settings_tabs_array', array() );
+
+		return array_filter(
+			$pages,
+			function ( $page ) use ( $tabs ) {
+				return is_object( $page ) && method_exists( $page, 'get_settings' ) && method_exists( $page, 'get_sections' ) && method_exists( $page, 'get_id' ) && method_exists( $page, 'get_default_section' ) && isset( $tabs[ $page->get_id() ] );
+			}
+		);
+	}
+
+	/**
+	 * Remove the prefix nearly every setting id shares, so only the part that tells settings apart is matched.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param string $id Setting id.
+	 * @return string
+	 */
+	private static function remove_search_id_prefix( $id ) {
+		foreach ( self::SEARCH_ID_PREFIXES as $prefix ) {
+			if ( 0 === strpos( $id, $prefix ) ) {
+				return substr( $id, strlen( $prefix ) );
+			}
 		}
+
+		return $id;
+	}
+
+	/**
+	 * Get the ids of the sections of a page that a result can link to.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param UR_Settings_Page $page     Settings page.
+	 * @param array            $sections The page's sections, keyed by id.
+	 * @return array
+	 */
+	private static function get_searchable_sections( $page, $sections ) {
+		if ( empty( $sections ) ) {
+			return array( '' );
+		}
+
+		$default_section = $page->get_default_section( '' );
+
+		// The empty section has no URL of its own: it opens the default section, so only the default may use it.
+		return array_filter(
+			array_keys( $sections ),
+			function ( $section ) use ( $default_section ) {
+				return '' !== $section || '' === $default_section;
+			}
+		);
+	}
+
+	/**
+	 * Get the settings of one section of a page.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param UR_Settings_Page $page       Settings page.
+	 * @param string           $subsection Section id, empty for the page's default.
+	 * @return array
+	 */
+	private static function get_section_settings( $page, $subsection ) {
+		if ( 'user-registration-invite-codes' === $page->get_id() && '' === $subsection ) {
+			return array();
+		}
+
+		// Some pages print their section markup while building settings; it must not reach the JSON response.
+		ob_start();
+
+		try {
+			if ( 'login-options' === $subsection && function_exists( 'get_login_options_settings' ) ) {
+				$settings = get_login_options_settings();
+			} elseif ( 'frontend-messages' === $subsection && method_exists( $page, 'get_frontend_messages_settings' ) ) {
+				$settings = $page->get_frontend_messages_settings();
+			} else {
+				$settings = $page->get_settings( $subsection );
+			}
+		} finally {
+			ob_end_clean();
+		}
+
+		return is_array( $settings ) ? $settings : array();
+	}
+
+	/**
+	 * Build the settings URL a search result links to.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param string $tab        Settings tab id.
+	 * @param string $subsection Section id, empty for the tab's default.
+	 * @param string $option_id  Id of the matched field.
+	 * @return string
+	 */
+	private static function get_search_result_url( $tab, $subsection, $option_id ) {
+		$args = array(
+			'page' => 'user-registration-settings',
+			'tab'  => $tab,
+		);
+
+		if ( '' !== $subsection ) {
+			$args['section'] = $subsection;
+		}
+
+		$args['searched_option'] = $option_id;
+
+		return add_query_arg( array_map( 'rawurlencode', $args ), admin_url( 'admin.php' ) );
+	}
+
+	/**
+	 * Describe where a result lives, e.g. "Payment → Store".
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param UR_Settings_Page $page       Settings page.
+	 * @param array            $sections   The page's sections, keyed by id.
+	 * @param string           $subsection Section id of the result.
+	 * @return string
+	 */
+	private static function get_search_result_location( $page, $sections, $subsection ) {
+		$parts = array( $page->get_label() );
+
+		if ( isset( $sections[ $subsection ] ) && is_string( $sections[ $subsection ] ) ) {
+			$parts[] = $sections[ $subsection ];
+		}
+
+		return implode( self::SEARCH_LOCATION_SEPARATOR, array_unique( array_filter( $parts ) ) );
 	}
 
 	/**
@@ -2107,7 +2322,7 @@ class UR_Admin_Settings {
 				} else {
 					$inner_settings = self::flatten_array( $section );
 					if ( ! empty( $inner_settings ) ) {
-						$settings_array[] = $inner_settings;
+						$settings_array = array_merge( $settings_array, $inner_settings );
 					}
 				}
 			}
@@ -2121,31 +2336,30 @@ class UR_Admin_Settings {
 	 *
 	 * @param string $string_to_search String to Search.
 	 * @param array  $array Search Array.
+	 * @return array[] Matches with id, title and desc keys; settings without a title or id are skipped.
 	 */
 	public static function search_string_in_array( $string_to_search, $array ) {
 		$result = array();
-		if ( is_object( $array ) ) {
-			$array = (array) $array;
-		}
-		$index = 0;
 
-		foreach ( $array as $key => $value ) {
+		foreach ( (array) $array as $value ) {
+			if ( ! is_array( $value ) || ( isset( $value['type'] ) && in_array( $value['type'], self::NON_SEARCHABLE_TYPES, true ) ) || empty( $value['title'] ) || ! is_string( $value['title'] ) || empty( $value['id'] ) || ! is_string( $value['id'] ) ) {
+				continue;
+			}
 
-			if ( is_array( $value ) ) {
+			$texts       = array_intersect_key( $value, array_flip( self::SEARCHABLE_FIELDS ) );
+			$texts['id'] = self::remove_search_id_prefix( $value['id'] );
 
-				foreach ( $value as $text ) {
-					if ( ! is_array( $text ) ) {
-						if ( stripos( $text, $string_to_search ) !== false ) {
+			foreach ( $texts as $text ) {
+				if ( is_string( $text ) && false !== stripos( $text, $string_to_search ) ) {
+					$desc_tip = isset( $value['desc_tip'] ) && is_string( $value['desc_tip'] ) ? $value['desc_tip'] : '';
+					$desc     = isset( $value['desc'] ) && is_string( $value['desc'] ) ? $value['desc'] : '';
 
-							$result[ $index ]['id']    = isset( $value['id'] ) ? $value['id'] : 'true';
-							$result[ $index ]['title'] = isset( $value['title'] ) ? $value['title'] : 'true';
-							$desc_tip                  = isset( $value['desc_tip'] ) && true !== $value['desc_tip'] ? $value['desc_tip'] : '';
-							$desc                      = isset( $value['desc'] ) && true !== $value['desc'] ? $value['desc'] : '';
-							$result[ $index ]['desc']  = ! empty( $desc_tip ) ? $desc_tip : $desc;
-							++$index;
-							break;
-						}
-					}
+					$result[] = array(
+						'id'    => $value['id'],
+						'title' => $value['title'],
+						'desc'  => '' !== $desc_tip ? $desc_tip : $desc,
+					);
+					break;
 				}
 			}
 		}
@@ -2176,7 +2390,7 @@ class UR_Admin_Settings {
 					$modules[] = 'class-ur-payment-settings.php';
 					$modules[] = 'paypal/class-ur-paypal-module.php';
 				}
-				if ( is_plugin_active( 'user-registration-stripe/user-registration-stripe.php' ) ) {
+				if ( ur_check_module_activation( 'stripe' ) || is_plugin_active( 'user-registration-stripe/user-registration-stripe.php' ) ) {
 					$modules[] = 'class-ur-payment-settings.php';
 					$modules[] = 'stripe/class-ur-stripe-module.php';
 				}

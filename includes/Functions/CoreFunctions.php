@@ -85,7 +85,7 @@ if ( ! function_exists( 'ur_membership_verify_nonce' ) ) {
 	 * @throws WP_Error If the nonce is invalid.
 	 */
 	function ur_membership_verify_nonce( $nonce ) {
-		if ( ! check_ajax_referer( $nonce, 'security' ) ) {
+		if ( ! check_ajax_referer( $nonce, 'security', false ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Nonce error please reload.', 'user-registration' ),
@@ -708,6 +708,66 @@ if ( ! function_exists( 'convert_to_days' ) ) {
 	}
 }
 
+if ( ! function_exists( 'urm_get_tax_details' ) ) {
+	/**
+	 * Resolve the tax rate and method for a country field value from the saved tax settings.
+	 *
+	 * @since 5.3.2
+	 *
+	 * @param string $country_value Country code, or the JSON the country field stores ({"country":"US","state":"CA"}).
+	 * @return array Empty when no tax is charged (no rate, or tax at checkout is off), else tax_rate and tax_calculation_method.
+	 */
+	function urm_get_tax_details( $country_value ) {
+		// With "add tax at checkout" off no tax is charged, so the order total must not add any either.
+		if ( ! ur_check_module_activation( 'taxes' ) || empty( $country_value ) || ! ur_string_to_bool( get_option( 'user_registration_tax_calculation_during_checkout', 'no' ) ) ) {
+			return array();
+		}
+
+		$location = json_decode( (string) $country_value, true );
+		$location = is_array( $location ) ? $location : array( 'country' => $country_value );
+		$country  = isset( $location['country'] ) ? sanitize_text_field( $location['country'] ) : '';
+		$state    = isset( $location['state'] ) ? sanitize_text_field( $location['state'] ) : '';
+		$settings = get_option( 'user_registration_tax_regions_and_rates', array() );
+
+		if ( empty( $settings['regions'][ $country ] ) ) {
+			return array();
+		}
+
+		$region = $settings['regions'][ $country ];
+		$rate   = isset( $region['states'][ $state ] ) && '' !== $state ? $region['states'][ $state ] : ( isset( $region['rate'] ) ? $region['rate'] : 0 );
+		$rate   = (float) $rate;
+
+		if ( $rate <= 0 || $rate > 100 ) {
+			return array();
+		}
+
+		return array(
+			'tax_rate'               => $rate,
+			'tax_calculation_method' => 'true',
+		);
+	}
+}
+
+if ( ! function_exists( 'urm_get_user_tax_details' ) ) {
+	/**
+	 * Resolve the tax details for a member from the country they saved on their account.
+	 *
+	 * @since 5.3.2
+	 *
+	 * @param int $user_id User ID.
+	 * @return array See urm_get_tax_details().
+	 */
+	function urm_get_user_tax_details( $user_id ) {
+		foreach ( (array) get_user_meta( absint( $user_id ) ) as $key => $values ) {
+			if ( 0 === strpos( $key, 'user_registration_country_' ) && ! empty( $values[0] ) ) {
+				return urm_get_tax_details( $values[0] );
+			}
+		}
+
+		return array();
+	}
+}
+
 if ( ! function_exists( 'urm_get_thank_you_page' ) ) {
 	/**
 	 * Get Thank Yu page url
@@ -872,6 +932,64 @@ if ( ! function_exists( 'urm_get_all_active_payment_gateways' ) ) {
 	}
 }
 
+if ( ! function_exists( 'urm_is_payment_gateway_enabled' ) ) {
+	/**
+	 * Whether a payment gateway's Enable toggle is on.
+	 *
+	 * Matches the enable/disable half of urm_is_payment_gateway_configured() so Field Sync
+	 * and other UI can hide a gateway that is switched off without also requiring API keys.
+	 *
+	 * @param string $gateway_key Payment gateway key (e.g. 'stripe', 'paypal', 'mollie', 'authorize').
+	 * @return bool
+	 * @since x.x.x
+	 */
+	function urm_is_payment_gateway_enabled( $gateway_key ) {
+		$is_new_installation = ur_string_to_bool( get_option( 'urm_is_new_installation', '' ) );
+		$enabled_option      = '';
+
+		switch ( $gateway_key ) {
+			case 'paypal':
+				$enabled_option = get_option( 'user_registration_paypal_enabled', '' );
+				break;
+			case 'stripe':
+				$enabled_option = get_option( 'user_registration_stripe_enabled', '' );
+				break;
+			case 'authorize':
+			case 'authorize-net':
+				$enabled_option = get_option( 'user_registration_authorize-net_enabled', '' );
+				break;
+			case 'mollie':
+				$enabled_option = get_option( 'user_registration_mollie_enabled', '' );
+				break;
+			case 'bank':
+				$enabled_option = get_option( 'user_registration_bank_enabled', '' );
+				break;
+			default:
+				/**
+				 * Filters whether an unknown gateway key is treated as enabled.
+				 *
+				 * @param bool   $enabled     Default false.
+				 * @param string $gateway_key Gateway key.
+				 */
+				return (bool) apply_filters( 'urm_is_payment_gateway_enabled', false, $gateway_key );
+		}
+
+		if ( '' === $enabled_option || null === $enabled_option ) {
+			$is_enabled = ! $is_new_installation;
+		} else {
+			$is_enabled = ur_string_to_bool( $enabled_option );
+		}
+
+		/**
+		 * Filters whether a payment gateway Enable toggle is on.
+		 *
+		 * @param bool   $is_enabled  Whether the gateway is enabled.
+		 * @param string $gateway_key Gateway key.
+		 */
+		return (bool) apply_filters( 'urm_is_payment_gateway_enabled', $is_enabled, $gateway_key );
+	}
+}
+
 if ( ! function_exists( 'urm_is_payment_gateway_configured' ) ) {
 	/**
 	 * Check if a payment gateway is configured (has settings).
@@ -885,36 +1003,10 @@ if ( ! function_exists( 'urm_is_payment_gateway_configured' ) ) {
 	 * @return bool True if gateway is configured, false otherwise.
 	 */
 	function urm_is_payment_gateway_configured( $gateway_key, $membership_type = 'paid' ) {
-		$is_configured       = false;
-		$is_new_installation = ur_string_to_bool( get_option( 'urm_is_new_installation', '' ) );
+		$is_configured = false;
 
 		// First check if the gateway is enabled
-		$enabled_option = '';
-		switch ( $gateway_key ) {
-			case 'paypal':
-				$enabled_option = get_option( 'user_registration_paypal_enabled', '' );
-				break;
-			case 'stripe':
-				$enabled_option = get_option( 'user_registration_stripe_enabled', '' );
-				break;
-			case 'authorize':
-				$enabled_option = get_option( 'user_registration_authorize-net_enabled', '' );
-				break;
-			case 'mollie':
-				$enabled_option = get_option( 'user_registration_mollie_enabled', '' );
-				break;
-			case 'bank':
-				$enabled_option = get_option( 'user_registration_bank_enabled', '' );
-				break;
-		}
-
-		if ( empty( $enabled_option ) ) {
-			$is_enabled = ! $is_new_installation;
-		} else {
-			$is_enabled = ur_string_to_bool( $enabled_option );
-		}
-
-		if ( ! $is_enabled ) {
+		if ( ! urm_is_payment_gateway_enabled( $gateway_key ) ) {
 			return false;
 		}
 

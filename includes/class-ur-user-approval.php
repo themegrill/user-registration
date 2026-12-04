@@ -167,6 +167,28 @@ class UR_User_Approval {
 	}
 
 	/**
+	 * Fill the admin-edited pending payment message with the payment link.
+	 *
+	 * Not run through sprintf(): the template is free text, so a stray "%" or a second "%s" would be a fatal error.
+	 * "%s" and "%1$s" become the link and "%%" a literal "%", as sprintf() did before.
+	 *
+	 * @param string $template    Admin-edited message containing a "%s" placeholder.
+	 * @param string $payment_url Escaped payment URL.
+	 *
+	 * @return string
+	 */
+	private static function format_pending_payment_message( $template, $payment_url ) {
+		return strtr(
+			$template,
+			array(
+				'%s'   => $payment_url,
+				'%1$s' => $payment_url,
+				'%%'   => '%',
+			)
+		);
+	}
+
+	/**
 	 * Check the status of an user on login.
 	 *
 	 * @param mixed  $user Users.
@@ -359,7 +381,7 @@ class UR_User_Approval {
 					}
 
 					/* translators: %s - Redirect URL. */
-					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . sprintf( get_option( 'user_registration_pro_pending_payment_error_message', __( 'Your account is still pending payment. Process the payment by clicking on this: <a id="payment-link" href="%s">link</a>', 'user-registration' ) ), esc_url( $redirect_url ) );
+					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . self::format_pending_payment_message( get_option( 'user_registration_pro_pending_payment_error_message', __( 'Your account is still pending payment. Process the payment by clicking on this: <a id="payment-link" href="%s">link</a>', 'user-registration' ) ), esc_url( $redirect_url ) );
 				}
 				/**
 				 * Applies a filter before checking the payment status on user login.
@@ -411,7 +433,7 @@ class UR_User_Approval {
 
 		$form_id = ur_get_form_id_by_userid( get_current_user_id() );
 
-		if ( 'admin_approval' === ur_get_user_login_option( get_current_user_id() ) && $form_id ) {
+		if ( in_array( ur_get_user_login_option( get_current_user_id() ), array( 'admin_approval', 'admin_approval_after_email_confirmation' ), true ) && $form_id ) {
 
 			// Try to hide the not approved users from any theme or plugin request in frontend.
 			$disable_pre_get = apply_filters( 'user_registration_disable_pre_get_users', 'no' );
@@ -424,7 +446,8 @@ class UR_User_Approval {
 
 			$user_manager = new UR_Admin_User_Manager();
 
-			if ( ! $user_manager->can_status_be_changed_by( get_current_user_id() ) ) {
+			// Admins are never logged out by the approval check.
+			if ( current_user_can( 'manage_options' ) ) {
 				return;
 			}
 			/**
@@ -438,7 +461,7 @@ class UR_User_Approval {
 			 */
 			do_action( 'ur_user_before_check_status_on_page', $status, $user_manager );
 
-			if ( UR_Admin_User_Manager::APPROVED === $status ) {
+			if ( $user_manager->is_approved() ) {
 				return;
 			}
 

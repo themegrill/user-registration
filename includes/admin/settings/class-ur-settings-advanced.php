@@ -126,16 +126,16 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 							'settings' => array(
 								array(
 									'title'   => __( 'Allow Usage Tracking', 'user-registration' ),
-									'desc'    => __( 'Help us improve the plugin\'s features by sharing <a href="https://docs.wpuserregistration.com/docs/miscellaneous-settings/#1-toc-title" rel="noreferrer noopener" target="_blank">non-sensitive plugin data</a> with us.', 'user-registration' ),
+									'desc'    => __( 'Help us improve the plugin\'s features by sharing <a href="https://docs.wpuserregistration.com/global-settings/advanced-settings/#allow-usage-tracking" rel="noreferrer noopener" target="_blank">non-sensitive plugin data</a> with us.', 'user-registration' ),
 									'id'      => 'user_registration_allow_usage_tracking',
 									'type'    => 'toggle',
 									'css'     => '',
 									'default' => 'no',
 								),
 								array(
-									'title'   => __( 'Enable Log', 'user-registration' ),
-									'desc'    => __( 'Enable this to capture the user registration logs', 'user-registration' ),
-									'id'      => 'user_registration_enable_log',
+									'title'   => __( 'Enable AI Abilities', 'user-registration' ),
+									'desc'    => __( 'Let AI assistants read your site\'s membership data. <a href="https://docs.wpuserregistration.com/global-settings/ai-abilities/" rel="noreferrer noopener" target="_blank">Learn more</a>', 'user-registration' ),
+									'id'      => 'user_registration_enable_abilities',
 									'type'    => 'toggle',
 									'css'     => '',
 									'default' => 'no',

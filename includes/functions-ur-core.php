@@ -7,7 +7,6 @@
  * @package UserRegistration/Functions
  * @version 1.0.0
  */
-
 use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
 use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository;
 use WPEverest\URMembership\Admin\Services\MembershipService;
@@ -15,10 +14,19 @@ use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 
 defined( 'ABSPATH' ) || exit;
 
+// Names are plain text across registration, profile and membership writers.
+add_filter( 'sanitize_user_meta_first_name', 'sanitize_text_field' );
+add_filter( 'sanitize_user_meta_last_name', 'sanitize_text_field' );
+add_filter( 'sanitize_user_meta_nickname', 'sanitize_text_field' );
+// The bio is saved as user meta, which skips the filtering WordPress does in wp_update_user().
+add_filter( 'sanitize_user_meta_description', 'ur_sanitize_user_description' );
+
 // Include core functions (available in both admin and frontend).
 require UR_ABSPATH . 'includes/functions-ur-page.php';
 require UR_ABSPATH . 'includes/functions-ur-account.php';
 require UR_ABSPATH . 'includes/functions-ur-deprecated.php';
+
+UR_Abilities::init();
 
 /**
  * Define a constant if it is not already defined.
@@ -58,7 +66,7 @@ if ( ! function_exists( 'ur_utm_url' ) ) {
 	 *     @type string $source   Required. Granular UI location (lowercase-hyphenated).
 	 *     @type string $medium   Required. One of ur_utm_allowed_mediums(); falls back to button.
 	 *     @type string $campaign Optional. Defaults to UR()->utm_campaign.
-	 *     @type string $content  Optional. What was clicked (addon/feature slug, etc.).
+	 *     @type string $content  Required. What was clicked (addon/feature/button slug).
 	 * }
 	 * @return string
 	 */
@@ -89,13 +97,21 @@ if ( ! function_exists( 'ur_utm_url' ) ) {
 		}
 		$campaign = sanitize_title( $campaign );
 
+		$content = sanitize_title( (string) $args['content'] );
+		if ( '' === $content ) {
+			_doing_it_wrong(
+				__FUNCTION__,
+				esc_html__( 'Outbound marketing links must pass a non-empty content argument for utm_content attribution.', 'user-registration' ),
+				defined( 'UR_VERSION' ) ? UR_VERSION : ''
+			);
+		}
+
 		$query = array(
 			'utm_source'   => $source,
 			'utm_medium'   => $medium,
 			'utm_campaign' => $campaign,
 		);
 
-		$content = sanitize_title( (string) $args['content'] );
 		if ( '' !== $content ) {
 			$query['utm_content'] = $content;
 		}
@@ -224,6 +240,28 @@ function ur_clean( $var ) {
 }
 
 /**
+ * Sanitize the user biography the way WordPress does when it saves it.
+ *
+ * @since xx.xx.xx
+ *
+ * @param mixed $value Biography value.
+ *
+ * @return mixed
+ */
+function ur_sanitize_user_description( $value ) {
+	if ( current_user_can( 'unfiltered_html' ) ) {
+		return $value;
+	}
+
+	// `description[]=...` reaches this filter as an array; clean every string inside it.
+	if ( is_array( $value ) || is_object( $value ) ) {
+		return map_deep( $value, 'ur_sanitize_user_description' );
+	}
+
+	return is_string( $value ) ? wp_kses( $value, 'user_description' ) : $value;
+}
+
+/**
  * Sanitize a string destined to be a tooltip.
  *
  * @param string $var Value to sanitize.
@@ -248,6 +286,25 @@ function ur_sanitize_tooltip( $var ) {
 			)
 		)
 	);
+}
+
+/**
+ * Sanitize tooltip markup, keeping links and post-safe formatting, for a data-tip attribute.
+ *
+ * Entities are decoded first and the result is re-encoded with double encoding, so encoded markup
+ * can not come back to life when the browser decodes the attribute for Tooltipster. A < that can not
+ * start a tag is kept as text, so tips like "Must be < 10" are not eaten by kses.
+ *
+ * @param string $tip Tooltip text or HTML.
+ *
+ * @return string Attribute-safe value; do not pass it through esc_attr().
+ * @since x.x.x
+ */
+function ur_sanitize_tip_html( $tip ) {
+	$tip = html_entity_decode( (string) $tip, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8' );
+	$tip = preg_replace( '/<(?![a-zA-Z\/!])/', '&lt;', $tip );
+
+	return htmlspecialchars( wp_kses_post( $tip ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 }
 
 /**
@@ -311,6 +368,118 @@ function ur_string_to_array( $string, $delimiter = ',' ) {
  */
 function ur_string_to_bool( $string ) {
 	return is_bool( $string ) ? $string : ( ( 'yes' === $string || 'on' === $string || 1 === $string || 'true' === $string || '1' === $string || 'today' === $string || 'range' === $string ) ? true : ( null === $string ? '0' : false ) );
+}
+
+/**
+ * Gets the names a form field can be listed under in `urcl_hide_fields`.
+ *
+ * The template names a field by its advanced name first and its general name second, so either can be what the browser sends.
+ *
+ * @since x.x.x
+ *
+ * @param object $field Form field object.
+ *
+ * @return string[]
+ */
+function ur_get_field_names_for_conditional_logic( $field ) {
+	$names = array(
+		isset( $field->advance_setting->field_name ) ? $field->advance_setting->field_name : '',
+		isset( $field->general_setting->field_name ) ? $field->general_setting->field_name : '',
+	);
+
+	return array_values(
+		array_filter(
+			$names,
+			static function ( $name ) {
+				return is_string( $name ) && '' !== $name;
+			}
+		)
+	);
+}
+
+/**
+ * Gets the names of the fields that sit inside a row with conditional logic enabled.
+ *
+ * @since x.x.x
+ *
+ * @param int $form_id Form ID.
+ *
+ * @return string[]
+ */
+function ur_get_conditional_row_field_names( $form_id ) {
+	static $cache = array();
+
+	$form_id = absint( $form_id );
+
+	if ( 0 === $form_id ) {
+		return array();
+	}
+
+	if ( isset( $cache[ $form_id ] ) ) {
+		return $cache[ $form_id ];
+	}
+
+	$field_names         = array();
+	$row_data            = json_decode( (string) get_post_meta( $form_id, 'user_registration_form_row_data', true ) );
+	$row_ids             = json_decode( (string) get_post_meta( $form_id, 'user_registration_form_row_ids', true ) );
+	$conditional_row_ids = array();
+
+	foreach ( is_array( $row_data ) ? $row_data : array() as $single_row_data ) {
+		if ( isset( $single_row_data->row_id, $single_row_data->conditional_logic_enabled ) && ur_string_to_bool( $single_row_data->conditional_logic_enabled ) ) {
+			$conditional_row_ids[] = absint( $single_row_data->row_id );
+		}
+	}
+
+	$rows = empty( $conditional_row_ids ) ? array() : UR()->form->get_form( $form_id, array( 'content_only' => true ) );
+
+	foreach ( is_array( $rows ) ? $rows : array() as $index => $grids ) {
+		$row_id = ( is_array( $row_ids ) && isset( $row_ids[ $index ] ) ) ? absint( $row_ids[ $index ] ) : $index;
+
+		if ( ! in_array( $row_id, $conditional_row_ids, true ) ) {
+			continue;
+		}
+
+		foreach ( is_iterable( $grids ) ? $grids : array() as $grid ) {
+			foreach ( is_iterable( $grid ) ? $grid : array() as $row_field ) {
+				$field_names = array_merge( $field_names, ur_get_field_names_for_conditional_logic( $row_field ) );
+			}
+		}
+	}
+
+	$cache[ $form_id ] = $field_names;
+
+	return $field_names;
+}
+
+/**
+ * Checks whether the request marks a field as hidden by conditional logic the form really has.
+ *
+ * The client-sent `urcl_hide_fields` list is only honoured for a field that has conditional logic enabled itself or sits in a row that does.
+ *
+ * @since x.x.x
+ *
+ * @param object $field   Form field object.
+ * @param int    $form_id Form ID, needed to find rows with conditional logic.
+ *
+ * @return bool
+ */
+function ur_is_field_hidden_by_conditional_logic( $field, $form_id = 0 ) {
+	$field_names = ur_get_field_names_for_conditional_logic( $field );
+
+	if ( empty( $field_names ) || ! isset( $_POST['urcl_hide_fields'] ) || ! is_string( $_POST['urcl_hide_fields'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		return false;
+	}
+
+	// Without the assoc flag a JSON object decodes to an object, so only a real list passes is_array().
+	$hidden_fields = json_decode( wp_unslash( $_POST['urcl_hide_fields'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+	if ( ! is_array( $hidden_fields ) || empty( array_intersect( $field_names, array_filter( $hidden_fields, 'is_string' ) ) ) ) {
+		return false;
+	}
+
+	$has_logic = isset( $field->advance_setting->enable_conditional_logic ) && ur_string_to_bool( $field->advance_setting->enable_conditional_logic );
+
+	return $has_logic || array() !== array_intersect( $field_names, ur_get_conditional_row_field_names( $form_id ) );
 }
 
 /**
@@ -419,6 +588,9 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 		if ( ! empty( $ur_template_args ) && is_array( $ur_template_args ) ) {
 			extract( $ur_template_args, EXTR_SKIP ); // phpcs:ignore WordPress.PHP.DontExtract.extract_extract
 		}
+		if ( ! is_array( $ur_template_args ) || ! array_key_exists( 'args', $ur_template_args ) ) {
+			$args = $ur_template_args; // Back-compat for template overrides copied before 5.2.0.
+		}
 		include $ur_template_file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable
 	} )( $located, $args );
 
@@ -443,6 +615,42 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 
 	echo $template_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 }
+
+/**
+ * Checks whether a query key refers to a plugin-owned login error transient.
+ *
+ * @since x.x.x
+ *
+ * @param string $error_key Sanitized error transient key.
+ * @return bool
+ */
+function ur_is_valid_login_error_key( $error_key ) {
+	$prefix = 'ur_login_error_';
+	return is_string( $error_key ) && 0 === strpos( $error_key, $prefix ) && strlen( $error_key ) > strlen( $prefix );
+}
+
+/**
+ * Drops invalid ?urm_error= query values before the login template renders,
+ * protecting sites with outdated theme overrides of myaccount/form-login.php.
+ *
+ * @since x.x.x
+ *
+ * @param string $template_name Template name being rendered.
+ * @return void
+ */
+function ur_sanitize_login_error_query_param( $template_name ) {
+	if ( 'myaccount/form-login.php' !== $template_name || ! isset( $_GET['urm_error'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		return;
+	}
+
+	$error_key = is_string( $_GET['urm_error'] ) ? sanitize_text_field( wp_unslash( $_GET['urm_error'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+	// Unset non-plugin transient keys before any overridden login template can read or delete them.
+	if ( ! ur_is_valid_login_error_key( $error_key ) ) {
+		unset( $_GET['urm_error'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	}
+}
+add_action( 'user_registration_before_template_part', 'ur_sanitize_login_error_query_param', 1 );
 
 /**
  * Locate a template and return the path for inclusion.
@@ -494,20 +702,20 @@ function ur_locate_template( $template_name, $template_path = '', $default_path 
 /**
  * Display a UserRegistration help tip.
  *
+ * Scripts and event handlers are always removed. When $allow_html is true only basic formatting tags
+ * without attributes are kept; when false, post-safe HTML such as links is kept.
+ *
  * @param string $tip Help tip text.
- * @param bool   $allow_html Allow sanitized HTML if true or escape.
+ * @param bool   $allow_html True for the strict formatting-only allow-list, false for post-safe HTML.
  * @param string $classname Classname.
  *
  * @return string
  */
 function ur_help_tip( $tip, $allow_html = false, $classname = 'user-registration-help-tip' ) {
-	if ( $allow_html ) {
-		$tip = ur_sanitize_tooltip( $tip );
-	} else {
-		$tip = esc_attr( $tip );
-	}
+	// Tooltipster renders the decoded data-tip as HTML, so sanitise the markup before it reaches the attribute.
+	$tip = $allow_html ? ur_sanitize_tooltip( $tip ) : ur_sanitize_tip_html( $tip );
 
-	return sprintf( '<span class="%s" data-tip="%s"></span>', $classname, $tip );
+	return sprintf( '<span class="%s" data-tip="%s"></span>', esc_attr( $classname ), $tip );
 }
 
 function ur_render_premium_feature_gate_template( $args = array() ) {
@@ -528,7 +736,14 @@ function ur_render_premium_feature_gate_template( $args = array() ) {
 	}
 
 	if ( empty( $args['upgrade_url'] ) ) {
-		$args['upgrade_url'] = ur_utm_url( 'https://wpuserregistration.com/upgrade/', array( 'source' => $args['utm_source'], 'medium' => 'upgrade-link' ) );
+		$args['upgrade_url'] = ur_utm_url(
+			'https://wpuserregistration.com/upgrade/',
+			array(
+				'source'  => $args['utm_source'],
+				'medium'  => 'upgrade-link',
+				'content' => ! empty( $args['template_id'] ) ? $args['template_id'] : 'premium-feature-gate',
+			)
+		);
 	}
 
 	static $rendered_templates = array();
@@ -569,7 +784,14 @@ function ur_render_premium_feature_gate( $args = array() ) {
 		return;
 	}
 
-	$args['upgrade_url'] = ur_utm_url( 'https://wpuserregistration.com/upgrade/', array( 'source' => $args['utm_source'], 'medium' => 'upgrade-link' ) );
+	$args['upgrade_url'] = ur_utm_url(
+		'https://wpuserregistration.com/upgrade/',
+		array(
+			'source'  => $args['utm_source'],
+			'medium'  => 'upgrade-link',
+			'content' => ! empty( $args['template_id'] ) ? $args['template_id'] : 'premium-feature-gate',
+		)
+	);
 
 	if ( ! empty( $args['render_template'] ) ) {
 		ur_render_premium_feature_gate_template( $args );
@@ -2325,6 +2547,11 @@ function ur_get_recaptcha_node( $context, $recaptcha_enabled = false, $form_id =
 
 	}
 
+	// An empty or stale per-form/per-login type falls back to the site-wide default rather than matching no type at all.
+	if ( 'test_captcha' !== $context && ! ur_captcha_type_has_keys( $recaptcha_type ) ) {
+		$recaptcha_type = get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
+	}
+
 	if ( 'v2' === $recaptcha_type && ! $invisible_recaptcha ) {
 		$recaptcha_site_key    = get_option( 'user_registration_captcha_setting_recaptcha_site_key' );
 		$recaptcha_site_secret = get_option( 'user_registration_captcha_setting_recaptcha_site_secret' );
@@ -2342,9 +2569,10 @@ function ur_get_recaptcha_node( $context, $recaptcha_enabled = false, $form_id =
 		$recaptcha_site_secret = get_option( 'user_registration_captcha_setting_recaptcha_site_secret_hcaptcha' );
 		$enqueue_script        = 'ur-recaptcha-hcaptcha';
 	} elseif ( 'cloudflare' === $recaptcha_type ) {
+		// Turnstile rejects anything but dark|light|auto, so an unsaved theme must not reach it as false.
 		$recaptcha_site_key    = get_option( 'user_registration_captcha_setting_recaptcha_site_key_cloudflare' );
 		$recaptcha_site_secret = get_option( 'user_registration_captcha_setting_recaptcha_site_secret_cloudflare' );
-		$theme_mod             = get_option( 'user_registration_captcha_setting_recaptcha_cloudflare_theme' );
+		$theme_mod             = get_option( 'user_registration_captcha_setting_recaptcha_cloudflare_theme', 'light' );
 		$enqueue_script        = 'ur-recaptcha-cloudflare';
 	}
 	static $rc_counter = 0;
@@ -3494,6 +3722,48 @@ if ( ! function_exists( 'user_registration_pro_get_field_data' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_get_addon_package_error' ) ) {
+	/**
+	 * Explains why the updater API response cannot be installed, or returns an empty array when it can.
+	 *
+	 * A non-object response means the request failed (version() returns false on transport or
+	 * non-200 errors). The API sends an empty `download_link` when no license is set and omits
+	 * the item entirely (empty `name`) when it does not recognise the requested addon name.
+	 *
+	 * @param mixed $api Decoded response of UR_Updater_Key_API::version().
+	 *
+	 * @return array Empty when installable, otherwise array with `errorCode` and `errorMessage`.
+	 */
+	function ur_get_addon_package_error( $api ) {
+		if ( ! is_object( $api ) ) {
+			return array(
+				'errorCode'    => 'updater_unavailable',
+				'errorMessage' => esc_html__( 'Could not reach the update server. Please try again in a moment.', 'user-registration' ),
+			);
+		}
+
+		if ( empty( $api->name ) ) {
+			return array(
+				'errorCode'    => 'addon_not_found',
+				'errorMessage' => esc_html__( 'This addon was not found on the update server. Please download and install it manually.', 'user-registration' ),
+			);
+		}
+
+		if ( empty( $api->download_link ) ) {
+			$has_license = ! empty( get_option( 'user-registration_license_key' ) );
+
+			return array(
+				'errorCode'    => 'no_download_link',
+				'errorMessage' => $has_license
+					? esc_html__( 'No download is available for this addon with your current license. Please check your license plan and try again.', 'user-registration' )
+					: esc_html__( 'No valid license found for this addon. Please activate a valid license and try again.', 'user-registration' ),
+			);
+		}
+
+		return array();
+	}
+}
+
 if ( ! function_exists( 'ur_install_extensions' ) ) {
 	/**
 	 * This function return boolean according to string to avoid colision of 1, true, yes.
@@ -3556,6 +3826,15 @@ if ( ! function_exists( 'ur_install_extensions' ) ) {
 
 			if ( is_wp_error( $api ) ) {
 				$status['errorMessage'] = $api->get_error_message();
+
+				/* translators: %1$s: Activation error message */
+				throw new Exception( sprintf( __( '<strong>Activation error:</strong> %1$s', 'user-registration' ), $status['errorMessage'] ) );
+			}
+
+			$package_error = ur_get_addon_package_error( $api );
+
+			if ( ! empty( $package_error ) ) {
+				$status = array_merge( $status, $package_error );
 
 				/* translators: %1$s: Activation error message */
 				throw new Exception( sprintf( __( '<strong>Activation error:</strong> %1$s', 'user-registration' ), $status['errorMessage'] ) );
@@ -3760,7 +4039,7 @@ if ( ! function_exists( 'ur_delete_user_files_on_user_delete' ) ) {
 		// Delete user uploaded file when user is deleted.
 		$form_post = class_exists( 'URFU_Uploaded_Data' ) ? get_post( ur_get_form_id_by_userid( $user_id ) ) : null;
 
-		// Users not registered through a form have no form post, so no uploaded files to clean up.
+		// No form post when the user was not registered through a form or the form was deleted, so no uploaded files to clean up.
 		if ( $form_post instanceof WP_Post ) {
 			$form_data_object = json_decode( $form_post->post_content );
 
@@ -4161,10 +4440,24 @@ if ( ! function_exists( 'ur_get_license_plan' ) ) {
 				if ( ! empty( $license_data->item_name ) ) {
 					$license_data->item_plan = strtolower( str_replace( 'LifeTime', '', str_replace( 'User Registration', '', $license_data->item_name ) ) );
 					set_transient( 'ur_pro_license_plan', $license_data, WEEK_IN_SECONDS );
+				} else {
+					// Cache failed/empty lookups briefly so every admin page load does not hit the API.
+					// Use an empty array as the failure sentinel — empty objects are truthy in PHP.
+					set_transient( 'ur_pro_license_plan', array(), HOUR_IN_SECONDS );
+					return false;
 				}
 			}
 
-			return isset( $license_data ) ? $license_data : false;
+			// Failure sentinel from a previous empty/failed API lookup.
+			if ( empty( $license_data ) || ( is_array( $license_data ) && empty( $license_data ) ) ) {
+				return false;
+			}
+
+			if ( is_object( $license_data ) && empty( $license_data->item_name ) ) {
+				return false;
+			}
+
+			return $license_data;
 		}
 
 		return false;
@@ -4240,41 +4533,109 @@ if ( ! function_exists( 'ur_file_get_contents' ) ) {
 
 if ( ! function_exists( 'crypt_the_string' ) ) {
 	/**
-	 * Encrypt/Decrypt the provided string.
-	 * Encrypt while setting token and updating to database, decrypt while comparing the stored token.
+	 * Encrypt or decrypt a string using authenticated encryption (AES-256-CBC + HMAC-SHA256).
+	 * Uses a fresh random IV per encryption and verifies the HMAC before decrypting.
 	 *
-	 * @param string $string String to encrypt/decrypt.
-	 * @param string $action Encrypt/decrypt action. 'e' for encrypt and 'd' for decrypt.
+	 * @param string $string       String to encrypt/decrypt.
+	 * @param string $action       Encrypt/decrypt action. 'e' for encrypt and 'd' for decrypt.
+	 * @param bool   $allow_legacy Optional. Allow decrypting legacy pre-v2 tokens when the caller independently authenticates the token (e.g. via hash_equals against stored user meta). Default false.
 	 *
-	 * @return string Encrypted/Decrypted string.
+	 * @return string|false Encrypted/decrypted string, or false on failure or tampering.
 	 */
-	function crypt_the_string( $string, $action = 'e' ) {
-		$secret_key = get_option( 'ur_secret_key' );
-		$secret_iv  = get_option( 'ur_secret_iv' );
+	function crypt_the_string( $string, $action = 'e', $allow_legacy = false ) {
+		if ( ! function_exists( 'openssl_encrypt' ) || ! function_exists( 'openssl_decrypt' ) ) {
+			return false;
+		}
 
-		if ( empty( $secret_key ) || empty( $secret_iv ) ) {
+		$secret_key = get_option( 'ur_secret_key' );
+
+		if ( empty( $secret_key ) ) {
 			$secret_key = ur_generate_random_key();
-			$secret_iv  = ur_generate_random_key();
 			update_option( 'ur_secret_key', $secret_key );
-			update_option( 'ur_secret_iv', $secret_iv );
 		}
 
 		$output         = false;
 		$encrypt_method = 'AES-256-CBC';
-		$key            = hash( 'sha256', $secret_key );
-		$iv             = substr( hash( 'sha256', $secret_iv ), 0, 16 );
+		$enc_key        = hash_hmac( 'sha256', 'ur-enc-v2', $secret_key, true );
+		$mac_key        = hash_hmac( 'sha256', 'ur-mac-v2', $secret_key, true );
 
-		if ( 'e' == $action ) {
-			if ( function_exists( 'openssl_encrypt' ) ) {
-				$output = base64_encode( openssl_encrypt( $string, $encrypt_method, $key, 0, $iv ) );
-			} else {
-				$output = base64_encode( $string );
+		if ( 'e' === $action ) {
+			$iv = false;
+
+			if ( function_exists( 'random_bytes' ) ) {
+				try {
+					$iv = random_bytes( 16 );
+				} catch ( Exception $e ) {
+					$iv = false;
+				}
 			}
-		} elseif ( 'd' == $action ) {
-			if ( function_exists( 'openssl_decrypt' ) ) {
-				$output = openssl_decrypt( base64_decode( $string ), $encrypt_method, $key, 0, $iv );
-			} else {
-				$output = base64_decode( $string );
+
+			if ( false === $iv && function_exists( 'openssl_random_pseudo_bytes' ) ) {
+				$strong = false;
+				$bytes  = openssl_random_pseudo_bytes( 16, $strong );
+
+				if ( false !== $bytes && $strong ) {
+					$iv = $bytes;
+				}
+			}
+
+			if ( false === $iv || 16 !== strlen( $iv ) ) {
+				return false;
+			}
+
+			$ciphertext = openssl_encrypt( (string) $string, $encrypt_method, $enc_key, OPENSSL_RAW_DATA, $iv );
+
+			if ( false === $ciphertext ) {
+				return false;
+			}
+
+			$mac    = hash_hmac( 'sha256', 'v2' . $iv . $ciphertext, $mac_key, true );
+			$output = 'v2.' . rtrim( strtr( base64_encode( $iv . $mac . $ciphertext ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		} elseif ( 'd' === $action ) {
+			if ( ! is_string( $string ) || '' === $string ) {
+				return false;
+			}
+
+			if ( 0 === strpos( $string, 'v2.' ) ) {
+				$encoded = strtr( substr( $string, 3 ), '-_', '+/' );
+				$pad     = strlen( $encoded ) % 4;
+				if ( $pad > 0 ) {
+					$encoded .= str_repeat( '=', 4 - $pad );
+				}
+
+				$raw = base64_decode( $encoded, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+
+				if ( false === $raw || strlen( $raw ) < 64 ) {
+					return false;
+				}
+
+				$iv         = substr( $raw, 0, 16 );
+				$mac        = substr( $raw, 16, 32 );
+				$ciphertext = substr( $raw, 48 );
+				$expected   = hash_hmac( 'sha256', 'v2' . $iv . $ciphertext, $mac_key, true );
+
+				// Verify MAC before decrypting to reject tampered ciphertext and prevent padding oracles.
+				if ( ! hash_equals( $expected, $mac ) ) {
+					return false;
+				}
+
+				$output = openssl_decrypt( $ciphertext, $encrypt_method, $enc_key, OPENSSL_RAW_DATA, $iv );
+			} elseif ( $allow_legacy ) {
+				$secret_iv = get_option( 'ur_secret_iv' );
+
+				if ( empty( $secret_iv ) ) {
+					return false;
+				}
+
+				$decoded = base64_decode( $string, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+
+				if ( false === $decoded ) {
+					return false;
+				}
+
+				$legacy_key = hash( 'sha256', $secret_key );
+				$legacy_iv  = substr( hash( 'sha256', $secret_iv ), 0, 16 );
+				$output     = openssl_decrypt( $decoded, $encrypt_method, $legacy_key, 0, $legacy_iv );
 			}
 		}
 
@@ -4316,7 +4677,7 @@ if ( ! function_exists( 'ur_clean_tmp_files' ) ) {
 		$lifespan = (int) apply_filters( 'user_registration_clean_tmp_files_lifespan', DAY_IN_SECONDS );
 
 		foreach ( $files as $file ) {
-			if ( ! is_file( $file ) ) {
+			if ( in_array( basename( $file ), array( 'index.html', '.htaccess', 'web.config' ), true ) || ! is_file( $file ) ) {
 				continue;
 			}
 
@@ -4328,6 +4689,80 @@ if ( ! function_exists( 'ur_clean_tmp_files' ) ) {
 
 			if ( ( time() - $modified ) >= $lifespan ) {
 				@unlink( $file ); // phpcs:ignore.WordPress.PHP.NoSilencedErrors.Discouraged
+			}
+		}
+	}
+}
+
+if ( ! function_exists( 'ur_get_public_upload_directory_rules' ) ) {
+	/**
+	 * Get the generated public-image server rules, including the previous policy for migration.
+	 *
+	 * @param bool $legacy Whether to return the previous generated rules.
+	 * @return array
+	 */
+	function ur_get_public_upload_directory_rules( $legacy = false ) {
+		$apache = <<<'APACHE'
+<IfModule mod_authz_core.c>
+    Require all denied
+    <FilesMatch "(?i)^(?!.*\.(?:php[0-9]*|phtml|phar|cgi|pl|py|sh|shtml|asp|aspx)(?:\.|$)).+\.(?:jpe?g|png|gif)$">
+        Require all granted
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Deny from all
+    <FilesMatch "(?i)^(?!.*\.(?:php[0-9]*|phtml|phar|cgi|pl|py|sh|shtml|asp|aspx)(?:\.|$)).+\.(?:jpe?g|png|gif)$">
+        Allow from all
+    </FilesMatch>
+</IfModule>
+APACHE;
+
+		$iis = <<<'IIS'
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration><system.webServer>
+<directoryBrowse enabled="false" />
+<security><requestFiltering><fileExtensions allowUnlisted="false">
+<clear /><add fileExtension=".jpg" allowed="true" /><add fileExtension=".jpeg" allowed="true" />
+<add fileExtension=".png" allowed="true" /><add fileExtension=".gif" allowed="true" />
+</fileExtensions></requestFiltering></security>
+</system.webServer></configuration>
+IIS;
+
+		if ( $legacy ) {
+			$apache = "Options -Indexes\n" . $apache;
+			$iis    = str_replace( '<directoryBrowse enabled="false" />', '<directoryBrowse enabled="false" />' . "\n" . '<handlers accessPolicy="Read" />', $iis );
+		}
+
+		return array(
+			'index.html' => '',
+			'.htaccess'  => $apache,
+			'web.config' => $iis,
+		);
+	}
+}
+
+if ( ! function_exists( 'ur_protect_public_upload_directory' ) ) {
+	/**
+	 * Keep profile images public while denying non-image files.
+	 * Nginx hosts must configure the equivalent static-image-only location.
+	 *
+	 * @param string $directory Public upload directory.
+	 * @return void
+	 */
+	function ur_protect_public_upload_directory( $directory ) {
+		if ( apply_filters( 'user_registration_install_skip_create_files', false ) ) {
+			return;
+		}
+		if ( ! wp_mkdir_p( $directory ) || ! wp_is_writable( $directory ) ) {
+			return;
+		}
+		$files        = ur_get_public_upload_directory_rules();
+		$legacy_files = ur_get_public_upload_directory_rules( true );
+		foreach ( $files as $name => $content ) {
+			$path = trailingslashit( $directory ) . $name;
+			// Only replace an exact match for our previous rules; preserve administrator changes.
+			if ( ! file_exists( $path ) || ( 'index.html' !== $name && file_get_contents( $path ) === $legacy_files[ $name ] ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read local generated rules for exact-byte migration.
+				file_put_contents( $path, $content ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 			}
 		}
 	}
@@ -4346,11 +4781,7 @@ if ( ! function_exists( 'ur_get_tmp_dir' ) ) {
 			wp_mkdir_p( $tmp_root );
 		}
 
-		$index = trailingslashit( $tmp_root ) . 'index.html';
-
-		if ( ! file_exists( $index ) ) {
-			file_put_contents( $index, '' ); // phpcs:ignore.WordPress.WP.AlternativeFunctions
-		}
+		ur_protect_public_upload_directory( $tmp_root );
 
 		return $tmp_root;
 	}
@@ -4384,6 +4815,7 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 	 *
 	 * @param [array] $valid_form_data Valid Form Data.
 	 * @param [int]   $user_id User Id.
+	 * @return bool True when the picture was saved or cleared, false on failure.
 	 */
 	function ur_upload_profile_pic( $valid_form_data, $user_id ) {
 		$attachment_id = array();
@@ -4403,6 +4835,10 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 		if ( ! file_exists( $upload_path ) ) {
 			wp_mkdir_p( $upload_path );
 		}
+		// A filtered path may be shared with unrelated WordPress uploads.
+		if ( UR_UPLOAD_PATH . 'profile-pictures' === $upload_path ) {
+			ur_protect_public_upload_directory( $upload_path );
+		}
 		$valid_extensions = array( 'image/jpeg', 'image/jpg', 'image/gif', 'image/png' );
 		$upload_file      = $valid_form_data['profile_pic_url']->value;
 		$valid_ext        = array();
@@ -4417,59 +4853,97 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 			}
 		}
 
+		if ( '' === $upload_file ) {
+			update_user_meta( $user_id, 'user_registration_profile_pic_url', '' );
+			return true;
+		}
+
 		if ( ! is_numeric( $upload_file ) ) {
-			$upload = ur_maybe_unserialize( crypt_the_string( $upload_file, 'd' ) );
+			$decrypted = crypt_the_string( $upload_file, 'd' );
+			$upload    = false !== $decrypted ? ur_maybe_unserialize( $decrypted ) : false;
+			$logger    = ur_get_logger();
+
+			if ( ! is_array( $upload ) || ! isset( $upload['file_name'], $upload['file_path'], $upload['file_extension'] ) || ! is_string( $upload['file_name'] ) || ! is_string( $upload['file_path'] ) || ! is_string( $upload['file_extension'] ) ) {
+				$logger->warning( sprintf( 'Profile picture not saved for user %d: invalid upload token.', $user_id ), array( 'source' => 'user-registration' ) );
+				return false;
+			}
+
+			$raw_tmp_dir      = rtrim( ur_get_tmp_dir(), '/\\' );
+			$expected_tmp_dir = is_link( $raw_tmp_dir ) ? false : realpath( $raw_tmp_dir );
+			$real_source_path = realpath( $upload['file_path'] );
+
+			if ( false === $expected_tmp_dir || false === $real_source_path || ! is_file( $real_source_path ) || is_link( $upload['file_path'] ) ) {
+				$logger->warning( sprintf( 'Profile picture not saved for user %d: the uploaded file is no longer available.', $user_id ), array( 'source' => 'user-registration' ) );
+				return false;
+			}
+
+			$expected_tmp_root   = rtrim( $expected_tmp_dir, DIRECTORY_SEPARATOR );
+			$expected_tmp_prefix = $expected_tmp_root . DIRECTORY_SEPARATOR;
+
+			// Confirm the resolved source path stays inside the plugin temp-upload directory regardless of token contents.
+			if ( 0 !== strpos( $real_source_path, $expected_tmp_prefix ) || dirname( $real_source_path ) !== $expected_tmp_root || basename( $real_source_path ) !== $upload['file_name'] ) {
+				$logger->warning( sprintf( 'Profile picture not saved for user %d: unexpected upload path.', $user_id ), array( 'source' => 'user-registration' ) );
+				return false;
+			}
+
 			if ( function_exists( 'mime_content_type' ) ) {
-				$upload_file_type = isset( $upload['file_path'] ) ? mime_content_type( $upload['file_path'] ) : '';
+				$upload_file_type = mime_content_type( $real_source_path );
 			} else {
-				$upload_file_info = isset( $upload['file_path'] ) ? wp_check_filetype( $upload['file_path'] ) : '';
+				$upload_file_info = wp_check_filetype( $real_source_path );
 				$upload_file_type = ! empty( $upload_file_info ) ? $upload_file_info['type'] : '';
 			}
 
-			if ( isset( $upload['file_name'] ) && isset( $upload['file_path'] ) && isset( $upload['file_extension'] ) && in_array( $upload_file_type, $valid_extensions ) && in_array( $upload['file_extension'], $valid_ext ) ) {
-				$upload_path = $upload_path . '/';
-				$file_name   = wp_unique_filename( $upload_path, $upload['file_name'] );
-				$file_path   = $upload_path . sanitize_file_name( $file_name );
-				// Check the type of file. We'll use this as the 'post_mime_type'.
-				$filetype = wp_check_filetype( basename( $file_name ), null );
-				$moved    = '';
-
-				if ( basename( $upload['file_path'] ) === $upload['file_name'] ) {
-					$moved = rename( $upload['file_path'], $file_path );
-				}
-
-				if ( $moved ) {
-					$attachment_id = wp_insert_attachment(
-						array(
-							'guid'           => $file_path,
-							'post_mime_type' => $filetype['type'],
-							'post_title'     => preg_replace( '/\.[^.]+$/', '', sanitize_file_name( $file_name ) ),
-							'post_content'   => '',
-							'post_status'    => 'inherit',
-						),
-						$file_path
-					);
-
-					if ( ! is_wp_error( $attachment_id ) ) {
-						include_once ABSPATH . 'wp-admin/includes/image.php';
-
-						// Generate and save the attachment metas into the database.
-						wp_update_attachment_metadata( $attachment_id, wp_generate_attachment_metadata( $attachment_id, $file_path ) );
-					}
-				}
+			if ( ! in_array( $upload_file_type, $valid_extensions, true ) || ! in_array( $upload['file_extension'], $valid_ext, true ) ) {
+				$logger->warning( sprintf( 'Profile picture not saved for user %d: unsupported file type.', $user_id ), array( 'source' => 'user-registration' ) );
+				return false;
 			}
+
+			$upload_path = $upload_path . '/';
+			$file_name   = wp_unique_filename( $upload_path, $upload['file_name'] );
+			$file_path   = $upload_path . sanitize_file_name( $file_name );
+			$filetype    = wp_check_filetype( basename( $file_name ), null );
+
+			if ( ! rename( $real_source_path, $file_path ) ) {
+				$logger->warning( sprintf( 'Profile picture not saved for user %d: could not move the file into %s.', $user_id, $upload_path ), array( 'source' => 'user-registration' ) );
+				return false;
+			}
+
+			$attachment_id = wp_insert_attachment(
+				array(
+					'guid'           => $file_path,
+					'post_mime_type' => $filetype['type'],
+					'post_title'     => preg_replace( '/\.[^.]+$/', '', sanitize_file_name( $file_name ) ),
+					'post_content'   => '',
+					'post_status'    => 'inherit',
+				),
+				$file_path
+			);
+
+			if ( is_wp_error( $attachment_id ) || empty( $attachment_id ) ) {
+				$logger->warning( sprintf( 'Profile picture not saved for user %d: the attachment could not be created.', $user_id ), array( 'source' => 'user-registration' ) );
+				// The file was already moved into the uploads directory; remove it so it isn't left orphaned.
+				unlink( $file_path );
+				return false;
+			}
+
+			if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
+				include_once ABSPATH . 'wp-admin/includes/image.php';
+			}
+			wp_update_attachment_metadata( $attachment_id, wp_generate_attachment_metadata( $attachment_id, $file_path ) );
 		} else {
 			// A numeric value is sent when the user keeps their existing profile picture
 			// (the template pre-populates the hidden field with the stored attachment ID).
 			// Only allow it if the attachment actually belongs to this user; a bare numeric
 			// ID referencing another user's media must be rejected.
 			if ( (int) get_post_field( 'post_author', $upload_file ) !== (int) $user_id ) {
-				return;
+				return false;
 			}
 			$attachment_id = $upload_file;
 		}
-		$attachment_id = ! empty( $attachment_id ) ? $attachment_id : '';
+
 		update_user_meta( $user_id, 'user_registration_profile_pic_url', $attachment_id );
+
+		return true;
 	}
 }
 
@@ -4528,6 +5002,34 @@ if ( ! function_exists( 'ur_option_checked' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_captcha_type_has_keys' ) ) {
+	/**
+	 * Check whether site-wide keys are configured for a captcha type.
+	 *
+	 * @param string $type Captcha type: v2, v3, hCaptcha or cloudflare.
+	 *
+	 * @return bool
+	 */
+	function ur_captcha_type_has_keys( $type ) {
+		if ( 'v2' === $type ) {
+			// Match the pair the invisible toggle actually selects at runtime, not either pair.
+			if ( ur_option_checked( 'user_registration_captcha_setting_invisible_recaptcha_v2', false ) ) {
+				return (bool) ( get_option( 'user_registration_captcha_setting_recaptcha_invisible_site_key' ) && get_option( 'user_registration_captcha_setting_recaptcha_invisible_site_secret' ) );
+			}
+
+			return (bool) ( get_option( 'user_registration_captcha_setting_recaptcha_site_key' ) && get_option( 'user_registration_captcha_setting_recaptcha_site_secret' ) );
+		} elseif ( 'v3' === $type ) {
+			return (bool) ( get_option( 'user_registration_captcha_setting_recaptcha_site_key_v3' ) && get_option( 'user_registration_captcha_setting_recaptcha_site_secret_v3' ) );
+		} elseif ( 'hCaptcha' === $type ) {
+			return (bool) ( get_option( 'user_registration_captcha_setting_recaptcha_site_key_hcaptcha' ) && get_option( 'user_registration_captcha_setting_recaptcha_site_secret_hcaptcha' ) );
+		} elseif ( 'cloudflare' === $type ) {
+			return (bool) ( get_option( 'user_registration_captcha_setting_recaptcha_site_key_cloudflare' ) && get_option( 'user_registration_captcha_setting_recaptcha_site_secret_cloudflare' ) );
+		}
+
+		return false;
+	}
+}
+
 if ( ! function_exists( 'ur_check_captch_keys' ) ) {
 	/**
 	 * Check the site key and secret key for the selected captcha type, are valid or not.
@@ -4552,6 +5054,11 @@ if ( ! function_exists( 'ur_check_captch_keys' ) ) {
 			} else {
 				$recaptcha_type = ur_get_single_post_meta( $form_id, 'user_registration_form_setting_configured_captcha_type', $recaptcha_type );
 			}
+		}
+
+		// An empty or stale per-form/per-login type falls back to the site-wide default rather than matching no type at all.
+		if ( ! ur_captcha_type_has_keys( $recaptcha_type ) ) {
+			$recaptcha_type = get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
 		}
 
 		$site_key   = '';
@@ -4654,6 +5161,19 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/profile-connect/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'profile-connect' ) ),
 					),
 				),
+				'popup'           => array(
+					'label'  => esc_html__( 'Popups', 'user-registration' ),
+					'plugin' => 'user-registration-pro',
+					'plan'   => array( 'personal', 'plus', 'professional', 'themegrill agency' ),
+					'name'   => esc_html__( 'User Registration Popups', 'user-registration' ),
+					'upsell' => array(
+						'excerpt'     => 'Display registration or login forms in popups.',
+						'description' => array(
+							'Choose between a registration or a login popup',
+							'Customize the popup header, footer, and size',
+						),
+					),
+				),
 				'invite-code'     => array(
 					'label'  => esc_html__( 'Invite Codes', 'user-registration' ),
 					'plugin' => 'user-registration-invite-codes',
@@ -4662,8 +5182,9 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 					'upsell' => array(
 						'excerpt'      => 'Enable invite-only signups using custom codes.',
 						'description'  => array(
-							'Customize popup content and appearance',
-							'Customize layout, colors, and content',
+							'Require a valid invite code to register on selected forms',
+							'Create codes one by one or generate them in bulk with a prefix',
+							'Set an expiry date and user limit for each code',
 						),
 						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/invite-codes/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'invite-codes' ) ),
 					),
@@ -4744,7 +5265,7 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Map signup form fields to Kit custom fields',
 									'Subscribe users to specific Kit forms, tags, or sequences',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/kit/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'kit' ) ),
+								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/integrations/#email-marketing', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'kit' ) ),
 							),
 						),
 						'klaviyo'        => array(
@@ -4848,7 +5369,7 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Connect with Twilio for SMS delivery',
 							'Enable OTP-based login and registration verification',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/sms-integration/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'sms-integration' ) ),
+						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/security-and-compliance/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'sms-integration' ) ),
 					),
 				),
 				'google-sheets'   => array(
@@ -4909,17 +5430,6 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/woocommerce-integration/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'woocommerce-integration' ) ),
 					),
 				),
-				'popup'           => array(
-					'plan'   => array( 'personal', 'plus', 'professional', 'themegrill agency' ),
-					'plugin' => 'user-registration-pro',
-					'upsell' => array(
-						'excerpt'     => 'Display registration or login forms in popups.',
-						'description' => array(
-							'Customize popup content and appearance',
-							'Control where the popup shows up',
-						),
-					),
-				),
 				'cloud-storage'   => array(
 					'is_collection' => true,
 					'collections'   => array(
@@ -4961,7 +5471,7 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 					'label'  => esc_html__( 'Two Factor Authentication', 'user-registration' ),
 					'plugin' => 'user-registration-two-factor-authentication',
 					'plan'   => array( 'personal', 'plus', 'professional', 'themegrill agency' ),
-					'name'   => esc_html__( 'User Registration - Two Factor Authentication', 'user-registration' ),
+					'name'   => 'User Registration Two Factor Authentication',
 					'upsell' => array(
 						'excerpt'      => 'Verify user logins with one-time passwords.',
 						'description'  => array(
@@ -5098,6 +5608,7 @@ if ( ! function_exists( 'ur_get_premium_settings_tab' ) ) {
 				}
 			} else { // scalar section.
 				$detail = $section_details;
+				$settings['sections']['premium_setting_section']['title'] = $detail['label'];
 				if ( ! empty( $license_plan ) ) {
 					$license_plan = trim( str_replace( 'lifetime', '', strtolower( $license_plan ) ) );
 					if ( 'custom-email' === $current_section ) {
@@ -5170,8 +5681,10 @@ if ( ! function_exists( 'ur_get_premium_settings_tab' ) ) {
 						/* translators: %s: License Plan Name. */
 						$description = sprintf( __( 'You have been subscribed to %s plan. Please upgrade to higher plans to use this feature.', 'user-registration' ), ucfirst( $license_plan ) );
 						$settings['sections']['premium_setting_section']['before_desc'] = $description;
-						$upgradable_plans                                        = implode( 'plan, ', $detail['plan'] );
-						$settings['sections']['premium_setting_section']['desc'] = sprintf( __( 'To unlock this setting, consider upgrading to %s', 'user-registration' ), $upgradable_plans );
+						// Plan arrays are ordered lowest first and keep legacy tiers for license matching only.
+						$lowest_plan = ucfirst( (string) reset( $detail['plan'] ) ) . ' Plan';
+						/* translators: 1: Setting name, 2: Lowest plan name. */
+						$settings['sections']['premium_setting_section']['desc'] = sprintf( __( '%1$s is available on the %2$s and above. Upgrade now to unlock this setting.', 'user-registration' ), $detail['label'], $lowest_plan );
 					} else {
 						$plugin_name = $detail['name'];
 						$action      = '';
@@ -5216,7 +5729,6 @@ if ( ! function_exists( 'ur_get_premium_settings_tab' ) ) {
 						return array();
 					}
 					$description = esc_html__( 'You are currently using the free version of our plugin. Please upgrade to premium version to use this feature.', 'user-registration' );
-					$settings['sections']['premium_setting_section']['title']       = $detail['label'];
 					$settings['sections']['premium_setting_section']['before_desc'] = $description;
 
 					if ( ! empty( $detail['upsell'] ) ) {
@@ -5275,6 +5787,11 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 			$recaptcha_type      = get_option( 'user_registration_login_options_configured_captcha_type', $recaptcha_type );
 			$invisible_recaptcha = ur_option_checked( 'user_registration_captcha_setting_invisible_recaptcha_v2', false );
 
+			// An empty or stale login type falls back to the site-wide default rather than matching no type at all.
+			if ( ! ur_captcha_type_has_keys( $recaptcha_type ) ) {
+				$recaptcha_type = get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
+			}
+
 			$login_data = array(
 				'user_password' => isset( $post['password'] ) ? $post['password'] : '', //phpcs:ignore.
 				'remember'      => isset( $post['rememberme'] ),
@@ -5288,6 +5805,13 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				$user_details = get_user_by( 'email', $username );
 			} else {
 				$user_details = get_user_by( 'login', $username );
+			}
+
+			// Key per-account rate limiting on canonical user_login so alternating username and email hits the same bucket.
+			$rate_limit_identifier = ( $user_details instanceof WP_User ) ? $user_details->user_login : $username;
+
+			if ( UR_Login_Rate_Limiter::is_locked( $rate_limit_identifier ) ) {
+				throw new Exception( '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong> ' . UR_Login_Rate_Limiter::get_lockout_message( $rate_limit_identifier ) );
 			}
 
 			if ( 'v2' === $recaptcha_type && ! $invisible_recaptcha ) {
@@ -5418,6 +5942,9 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				}
 				$user_by_email = get_user_by( 'email', $username );
 				if ( empty( $user_by_email ) ) {
+					if ( ! UR_Login_Rate_Limiter::consume_attempt( $rate_limit_identifier ) || UR_Login_Rate_Limiter::finalize_failed_attempt( $rate_limit_identifier ) ) {
+						throw new Exception( '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong> ' . UR_Login_Rate_Limiter::get_lockout_message( $rate_limit_identifier ) );
+					}
 					if ( empty( $messages['unknown_email'] ) ) {
 						$messages['unknown_email'] = esc_html__( 'A user could not be found with this email address.', 'user-registration' );
 					}
@@ -5441,6 +5968,9 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 						if ( isset( $user_by_login->user_login ) ) {
 							$login_data['user_login'] = $user_by_login->user_login;
 						} else {
+							if ( ! UR_Login_Rate_Limiter::consume_attempt( $rate_limit_identifier ) || UR_Login_Rate_Limiter::finalize_failed_attempt( $rate_limit_identifier ) ) {
+								throw new Exception( '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong> ' . UR_Login_Rate_Limiter::get_lockout_message( $rate_limit_identifier ) );
+							}
 							if ( empty( $messages['unknown_email'] ) ) {
 								$messages['unknown_email'] = esc_html__( 'A user could not be found with this email address.', 'user-registration' );
 							}
@@ -5461,10 +5991,28 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				}
 			}
 
+			// Resolve filtered credentials before consuming an attempt so the rate-limit key matches the account actually authenticated.
+			$credentials = apply_filters( 'user_registration_login_credentials', $login_data );
+			if ( ! empty( $credentials['user_login'] ) ) {
+				$rate_limit_identifier = $credentials['user_login'];
+			}
+
+			if ( ! UR_Login_Rate_Limiter::consume_attempt( $rate_limit_identifier ) ) {
+				throw new Exception( '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong> ' . UR_Login_Rate_Limiter::get_lockout_message( $rate_limit_identifier ) );
+			}
+
+			UR_Login_Rate_Limiter::settle_on_verified_password( $rate_limit_identifier );
+
 			// Perform the login.
-			$user = wp_signon( apply_filters( 'user_registration_login_credentials', $login_data ), is_ssl() );
+			$user = wp_signon( $credentials, is_ssl() );
 
 			if ( is_wp_error( $user ) ) {
+				if ( UR_Login_Rate_Limiter::is_excluded_error_code( $user->get_error_code() ) ) {
+					UR_Login_Rate_Limiter::refund_attempt( $rate_limit_identifier );
+				} elseif ( UR_Login_Rate_Limiter::finalize_failed_attempt( $rate_limit_identifier ) ) {
+					throw new Exception( '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong> ' . UR_Login_Rate_Limiter::get_lockout_message( $rate_limit_identifier ) );
+				}
+
 				// Set custom error messages.
 				if ( ! empty( $user->errors['empty_username'] ) && ! empty( $messages['empty_username'] ) ) {
 					$user->errors['empty_username'][0] = sprintf( '<strong>%s:</strong> %s', __( 'ERROR', 'user-registration' ), $messages['empty_username'] );
@@ -5502,10 +6050,12 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				$message = str_replace( '<strong>' . esc_html( $login_data['user_login'] ) . '</strong>', '<strong>' . esc_html( $username ) . '</strong>', $message );
 				throw new Exception( $message );
 			} elseif ( isset( $user->ID ) && $is_disabled = get_user_meta( $user->ID, 'ur_disable_users', true ) ) {
+				UR_Login_Rate_Limiter::refund_attempt( $rate_limit_identifier );
 				wp_logout();
 				throw new Exception( '<strong>' . esc_html__( 'ERROR: ', 'user-registration' ) . '</strong>' . $messages['user_disabled'] );
 
 			} else {
+				UR_Login_Rate_Limiter::clear_attempts( $rate_limit_identifier );
 
 				if ( in_array( 'administrator', $user->roles, true ) && ur_option_checked( 'user_registration_login_options_prevent_core_login', false ) ) {
 					$redirect = admin_url();
@@ -5577,7 +6127,7 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				}
 
 				$error_message = apply_filters( 'login_errors', $message );
-				$error_key     = 'ur_login_error_' . uniqid();
+				$error_key     = 'ur_login_error_' . bin2hex( random_bytes( 16 ) );
 				set_transient( $error_key, $error_message, 300 ); // 5 minutes
 
 				/**
@@ -5598,14 +6148,74 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_is_registration_rate_limited' ) ) {
+	/**
+	 * Count this registration submission against the client IP and report whether the limit is exceeded.
+	 *
+	 * Opt-in via the `user_registration_registration_rate_limit_enabled` filter, so existing sites see no change.
+	 * Independent of the per-form CAPTCHA setting.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return bool True when the submission must be rejected.
+	 */
+	function ur_is_registration_rate_limited() {
+		/**
+		 * Filters whether registration submissions are rate limited per client IP. Default false.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param bool $enabled Whether the limiter is active.
+		 */
+		if ( ! apply_filters( 'user_registration_registration_rate_limit_enabled', false ) ) {
+			return false;
+		}
+
+		$ip = ur_get_ip_address();
+
+		if ( '' === $ip ) {
+			return false;
+		}
+
+		/**
+		 * Filters the maximum registration submissions allowed per IP in the time window.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param int $max_attempts Default 10.
+		 */
+		$max_attempts = max( 1, (int) apply_filters( 'user_registration_registration_rate_limit_max_attempts', 10 ) );
+
+		/**
+		 * Filters the registration rate limit window in seconds, counted from the last counted submission.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param int $window Default one hour.
+		 */
+		$window = max( 1, (int) apply_filters( 'user_registration_registration_rate_limit_window', HOUR_IN_SECONDS ) );
+
+		$key      = 'ur_reg_rl_' . md5( $ip );
+		$attempts = (int) get_transient( $key );
+
+		if ( $attempts >= $max_attempts ) {
+			return true;
+		}
+
+		// Non-atomic read then write: concurrent requests can overshoot the limit by the burst size.
+		set_transient( $key, $attempts + 1, $window );
+
+		return false;
+	}
+}
+
 if ( ! function_exists( 'ur_process_registration' ) ) {
 	/**
 	 * Process Registration.
 	 *
-	 * @param string $nonce_value Nonce value.
 	 * @return void
 	 */
-	function ur_process_registration( $nonce_value ) {
+	function ur_process_registration() {
 		/**
 		 * Filter to modify user capability.
 		 * Default value is 'create_users'.
@@ -5657,6 +6267,25 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 			);
 		}
 
+		if ( ! is_user_logged_in() && ur_is_registration_rate_limited() ) {
+			$logger->warning(
+				sprintf( '[Form #%d] Registration rate limit exceeded.', $form_id ),
+				array(
+					'source'  => 'form-submission',
+					'form_id' => $form_id,
+				)
+			);
+
+			$rate_limit_message = __( 'Too many registration attempts. Please try again later.', 'user-registration' );
+
+			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				wp_send_json_error( array( 'message' => $rate_limit_message ) );
+			}
+
+			set_transient( 'ur_form_errors_' . $form_id . '_' . wp_create_nonce( 'ur_form_errors' ), array( $rate_limit_message ), 60 );
+			return;
+		}
+
 		$logger->info(
 			sprintf( '[Form #%d] Processing form submission.', $form_id ),
 			array(
@@ -5671,6 +6300,14 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 		$recaptcha_type      = get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
 		$recaptcha_type      = ur_get_single_post_meta( $form_id, 'user_registration_form_setting_configured_captcha_type', $recaptcha_type );
 		$invisible_recaptcha = ur_option_checked( 'user_registration_captcha_setting_invisible_recaptcha_v2', false );
+
+		// An empty or stale per-form type falls back to the site-wide default rather than matching no type at all.
+		if ( ! ur_captcha_type_has_keys( $recaptcha_type ) ) {
+			$recaptcha_type = get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
+		}
+
+		$site_key   = '';
+		$secret_key = '';
 
 		if ( 'v2' === $recaptcha_type && ! $invisible_recaptcha ) {
 			$site_key   = get_option( 'user_registration_captcha_setting_recaptcha_site_key' );
@@ -5727,17 +6364,27 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 					$data   = json_decode( wp_remote_retrieve_body( $data ) );
 
 					if ( empty( $data->success ) ) {
+						$error_codes  = isset( $data->{'error-codes'} ) ? (array) $data->{'error-codes'} : array();
+						$logged_codes = empty( $error_codes ) ? 'no error code returned' : implode( ', ', $error_codes );
+
 						$logger->error(
-							sprintf( '[Form #%d] Cloudflare Turnstile verification failed. Submission could not be verified.', $form_id ) . "\n  ",
+							sprintf( '[Form #%d] Cloudflare Turnstile verification failed (%s). Submission could not be verified.', $form_id, $logged_codes ) . "\n  ",
 							array(
 								'source'  => 'form-submission',
 								'form_id' => $form_id,
 							)
 						);
 
+						// A token that is merely spent or expired is the visitor's to retry, not the administrator's to fix.
+						if ( in_array( 'timeout-or-duplicate', $error_codes, true ) ) {
+							$message = __( 'Your captcha has expired. Please solve it again and resubmit the form.', 'user-registration' );
+						} else {
+							$message = __( 'Error on Cloudflare Turnstile. Contact your site administrator.', 'user-registration' );
+						}
+
 						wp_send_json_error(
 							array(
-								'message' => __( 'Error on Cloudflare Turnstile. Contact your site administrator.', 'user-registration' ),
+								'message' => $message,
 							)
 						);
 					}
@@ -5819,7 +6466,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 				$user_ID      = get_current_user_id();
 				$user         = get_user_by( 'ID', $user_ID );
 				$current_url  = home_url( add_query_arg( array(), $wp->request ) );
-				$display_name = ! empty( $user->data->display_name ) ? $user->data->display_name : $user->data->user_email;
+				$display_name = ur_escape_shortcodes( ! empty( $user->data->display_name ) ? $user->data->display_name : $user->data->user_email );
 
 				wp_send_json_error(
 					array(
@@ -5830,7 +6477,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 							'ur_register_pre_form_message',
 							'<p class="alert" id="ur_register_pre_form_message">' .
 							/* translators: %1$1s - Link to logout. */
-							sprintf( __( 'You are currently logged in as %1$1s. %2$2s', 'user-registration' ), '<a href="#" title="' . $display_name . '">' . $display_name . '</a>', '<a href="' . wp_logout_url( $current_url ) . '" title="' . __( 'Log out of this account.', 'user-registration' ) . '">' . __( 'Logout', 'user-registration' ) . '  &raquo;</a>' ) . '</p>',
+							sprintf( __( 'You are currently logged in as %1$1s. %2$2s', 'user-registration' ), '<a href="#" title="' . esc_attr( $display_name ) . '">' . esc_html( $display_name ) . '</a>', '<a href="' . wp_logout_url( $current_url ) . '" title="' . __( 'Log out of this account.', 'user-registration' ) . '">' . __( 'Logout', 'user-registration' ) . '  &raquo;</a>' ) . '</p>',
 							$user_ID
 						),
 					)
@@ -6154,23 +6801,135 @@ if ( ! function_exists( 'ur_get_ip_address' ) ) {
 	/**
 	 * Get current user IP Address.
 	 *
-	 * @return string
+	 * X-Forwarded-For / X-Real-IP are honored only when the immediate peer (REMOTE_ADDR) is listed in
+	 * the `user_registration_trusted_proxies` filter. X-Forwarded-For is read right to left, skipping
+	 * trusted proxies, so a client-supplied leftmost entry is never used. Anything invalid falls back
+	 * to REMOTE_ADDR.
+	 *
+	 * @since x.x.x Forwarded headers require a trusted proxy.
+	 *
+	 * @return string Valid IP address, or an empty string when REMOTE_ADDR is missing or invalid.
 	 */
 	function ur_get_ip_address() {
-		if ( isset( $_SERVER['HTTP_X_REAL_IP'] ) ) { // WPCS: input var ok, CSRF ok.
-			return sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_REAL_IP'] ) );  // WPCS: input var ok, CSRF ok.
-		} elseif ( isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) { // WPCS: input var ok, CSRF ok.
-			// Proxy servers can send through this header like this: X-Forwarded-For: client1, proxy1, proxy2
-			// Make sure we always only send through the first IP in the list which should always be the client IP.
-			$forwarded_ip = trim( current( preg_split( '/,/', sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) ) ) ); // WPCS: input var ok, CSRF ok.
-			// Remove the port from '<IPv4>:<port>', '[<IPv6>]' and '[<IPv6>]:<port>' while leaving bare IPv4/IPv6 intact.
-			$forwarded_ip = preg_replace( '/([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\:.*|\[([^]]+)\].*/', '$1$2', $forwarded_ip );
-			return (string) rest_is_ip_address( $forwarded_ip );
-		} elseif ( isset( $_SERVER['REMOTE_ADDR'] ) ) { // @codingStandardsIgnoreLine
-			return sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ); // @codingStandardsIgnoreLine
+		$remote_addr = isset( $_SERVER['REMOTE_ADDR'] ) ? rest_is_ip_address( sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) ) : false; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+		if ( ! $remote_addr ) {
+			return '';
 		}
 
-		return '';
+		// Packed binary form, so equivalent IPv6 spellings and IPv4-mapped IPv6 (::ffff:a.b.c.d) match plain IPv4.
+		$pack = static function ( $ip ) {
+			$packed = inet_pton( $ip );
+
+			return 16 === strlen( $packed ) && 0 === strncmp( $packed, "\0\0\0\0\0\0\0\0\0\0\xff\xff", 12 ) ? substr( $packed, 12 ) : $packed;
+		};
+
+		$trusted_proxies = array();
+
+		/**
+		 * Filters the IPs or CIDR ranges of reverse proxies trusted to set X-Forwarded-For / X-Real-IP.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param string[] $trusted_proxies Trusted proxy IPs or CIDRs (IPv4 or IPv6). Default empty: no proxy is trusted.
+		 */
+		foreach ( (array) apply_filters( 'user_registration_trusted_proxies', array() ) as $proxy ) {
+			if ( ! is_string( $proxy ) ) {
+				continue;
+			}
+
+			$entry = trim( $proxy );
+
+			if ( false === strpos( $entry, '/' ) ) {
+				if ( rest_is_ip_address( $entry ) ) {
+					$packed            = $pack( $entry );
+					$trusted_proxies[] = array( $packed, str_repeat( "\xff", strlen( $packed ) ) );
+				}
+				continue;
+			}
+
+			$parts = explode( '/', $entry );
+			if ( 2 !== count( $parts ) || ! preg_match( '/^\d+$/', trim( $parts[1] ) ) ) {
+				continue;
+			}
+
+			$subnet_ip = rest_is_ip_address( trim( $parts[0] ) );
+			if ( ! $subnet_ip ) {
+				continue;
+			}
+
+			$raw_subnet = inet_pton( $subnet_ip );
+			$prefix     = (int) trim( $parts[1] );
+
+			// Normalize IPv4-mapped IPv6 CIDRs (::ffff:a.b.c.d/96..128) to 4-byte IPv4 so they match $pack().
+			if ( 16 === strlen( $raw_subnet ) && 0 === strncmp( $raw_subnet, "\0\0\0\0\0\0\0\0\0\0\xff\xff", 12 ) ) {
+				if ( $prefix < 96 || $prefix > 128 ) {
+					continue;
+				}
+				$raw_subnet = substr( $raw_subnet, 12 );
+				$prefix    -= 96;
+			}
+
+			$max_bits = 8 * strlen( $raw_subnet );
+			if ( $prefix < 0 || $prefix > $max_bits ) {
+				continue;
+			}
+
+			$full_bytes = intdiv( $prefix, 8 );
+			$rem_bits   = $prefix % 8;
+			$mask       = str_repeat( "\xff", $full_bytes );
+			if ( $rem_bits > 0 ) {
+				$mask .= chr( ( 0xff << ( 8 - $rem_bits ) ) & 0xff );
+			}
+			$mask              = str_pad( $mask, strlen( $raw_subnet ), "\x00" );
+			$trusted_proxies[] = array( $raw_subnet & $mask, $mask );
+		}
+
+		$is_trusted = static function ( $ip ) use ( $pack, $trusted_proxies ) {
+			$packed = $pack( $ip );
+
+			foreach ( $trusted_proxies as $rule ) {
+				if ( strlen( $packed ) === strlen( $rule[0] ) && ( $packed & $rule[1] ) === $rule[0] ) {
+					return true;
+				}
+			}
+
+			return false;
+		};
+
+		if ( ! $is_trusted( $remote_addr ) ) {
+			return $remote_addr;
+		}
+
+		if ( isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
+			$hops = array_reverse( explode( ',', sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) ) );
+
+			foreach ( $hops as $hop ) {
+				// Remove the port from '<IPv4>:<port>', '[<IPv6>]' and '[<IPv6>]:<port>' while leaving bare IPv4/IPv6 intact.
+				$hop_ip = rest_is_ip_address( preg_replace( '/([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\:.*|\[([^]]+)\].*/', '$1$2', trim( $hop ) ) );
+
+				if ( ! $hop_ip ) {
+					return $remote_addr;
+				}
+
+				if ( ! $is_trusted( $hop_ip ) ) {
+					return $hop_ip;
+				}
+			}
+
+			// Do not fall through to X-Real-IP when every X-Forwarded-For hop was a trusted proxy.
+			return $remote_addr;
+		}
+
+		if ( isset( $_SERVER['HTTP_X_REAL_IP'] ) ) {
+			$real_ip = rest_is_ip_address( sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_REAL_IP'] ) ) );
+
+			if ( $real_ip ) {
+				return $real_ip;
+			}
+		}
+
+		return $remote_addr;
 	}
 }
 
@@ -6402,12 +7161,7 @@ if ( ! function_exists( 'ur_email_preview_link' ) ) {
 	 * @param string $email_id Email id.
 	 */
 	function ur_email_preview_link( $label, $email_id ) {
-		$url = add_query_arg(
-			array(
-				'ur_email_preview' => $email_id,
-			),
-			home_url()
-		);
+		$url = UR_Preview::get_email_preview_url( $email_id );
 
 		return '<a href="' . esc_url( $url ) . '" aria-label="' . esc_attr( $label ) . '" class="button user-registration-email-preview urm-btn-comp-v7 " style="min-width:70px; ">' . esc_html( $label ) . '</a>';
 	}
@@ -6507,31 +7261,17 @@ if ( ! function_exists( 'user_registration_conditional_user_meta_filter' ) ) {
 	 * @since 3.0.4
 	 */
 	function user_registration_conditional_user_meta_filter( $valid_form_data, $user_id, $form_id ) {
-		if ( $user_id <= 0 ) {
+		if ( $user_id <= 0 || ! isset( $_POST['urcl_hide_fields'] ) ) { //phpcs:ignore.
 			return $valid_form_data;
 		}
 
-		$field_name   = '';
-		$hidden_field = isset( $_POST['urcl_hide_fields'] ) ? ur_clean( $_POST['urcl_hide_fields'] ) : array(); //phpcs:ignore.
+		$is_registration = isset( $_POST['action'] ) && 'user_registration_user_form_submit' === $_POST['action']; //phpcs:ignore.
+		$key_prefix      = $is_registration ? '' : 'user_registration_';
 
-		if ( empty( $hidden_field ) ) {
-			return $valid_form_data;
-		}
-
-		$hidden_array_field = json_decode( stripslashes( $hidden_field ) );
-
-		if ( isset( $_POST['action'] ) && 'user_registration_user_form_submit' === $_POST['action'] ) { //phpcs:ignore.
-			foreach ( $hidden_array_field as $field ) {
-				$field_name = $field;
-				if ( in_array( $field_name, array_keys( $valid_form_data ) ) ) {
-					unset( $valid_form_data[ $field_name ] );
-				}
-			}
-		} else {
-			foreach ( $hidden_array_field as $field ) {
-				$field_name = 'user_registration_' . $field;
-				if ( in_array( $field_name, array_keys( $valid_form_data ) ) ) {
-					unset( $valid_form_data[ $field_name ] );
+		foreach ( ur_get_form_field_data( $form_id ) as $form_field ) {
+			if ( ur_is_field_hidden_by_conditional_logic( $form_field, $form_id ) ) {
+				foreach ( ur_get_field_names_for_conditional_logic( $form_field ) as $field_name ) {
+					unset( $valid_form_data[ $key_prefix . $field_name ] );
 				}
 			}
 		}
@@ -6542,30 +7282,6 @@ if ( ! function_exists( 'user_registration_conditional_user_meta_filter' ) ) {
 
 add_filter( 'user_registration_before_user_meta_update', 'user_registration_conditional_user_meta_filter', 10, 3 );
 add_filter( 'user_registration_before_save_profile_details', 'user_registration_conditional_user_meta_filter', 10, 3 );
-
-if ( ! function_exists( 'ur_get_ip_address' ) ) {
-	/**
-	 * Get current user IP Address.
-	 *
-	 * @return string
-	 */
-	function ur_get_ip_address() {
-		if ( isset( $_SERVER['HTTP_X_REAL_IP'] ) ) { // WPCS: input var ok, CSRF ok.
-			return sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_REAL_IP'] ) );  // WPCS: input var ok, CSRF ok.
-		} elseif ( isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) { // WPCS: input var ok, CSRF ok.
-			// Proxy servers can send through this header like this: X-Forwarded-For: client1, proxy1, proxy2.
-			// Make sure we always only send through the first IP in the list which should always be the client IP.
-			$forwarded_ip = trim( current( preg_split( '/,/', sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) ) ) ); // WPCS: input var ok, CSRF ok.
-			// Remove the port from '<IPv4>:<port>', '[<IPv6>]' and '[<IPv6>]:<port>' while leaving bare IPv4/IPv6 intact.
-			$forwarded_ip = preg_replace( '/([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\:.*|\[([^]]+)\].*/', '$1$2', $forwarded_ip );
-			return (string) rest_is_ip_address( $forwarded_ip );
-		} elseif ( isset( $_SERVER['REMOTE_ADDR'] ) ) { // @codingStandardsIgnoreLine
-			return sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ); // @codingStandardsIgnoreLine
-		}
-
-		return '';
-	}
-}
 
 if ( ! function_exists( 'ur_get_all_page_slugs' ) ) {
 	/**
@@ -6820,6 +7536,7 @@ if ( ! function_exists( 'ur_automatic_user_login' ) ) {
 	 */
 	function ur_automatic_user_login( $user ) {
 		delete_transient( 'urm_pending_login_' . $user->ID );
+		ur_clear_pending_member_session( $user->ID );
 		wp_clear_auth_cookie();
 		$remember = apply_filters( 'user_registration_autologin_remember_user', false );
 		wp_set_auth_cookie( $user->ID, $remember );
@@ -6918,6 +7635,11 @@ if ( ! function_exists( 'user_registration_validate_form_field_data' ) ) {
 	 * @param array  $valid_form_data Valid Form Data..
 	 */
 	function user_registration_validate_form_field_data( $data, $form_data, $form_id, $response_array, $form_field_data, $valid_form_data ) {
+		// Submitted field data is client-supplied JSON, so this entry can arrive without field_name (e.g. a display-only field).
+		if ( empty( $data->field_name ) ) {
+			return array( $response_array, $valid_form_data );
+		}
+
 		$form_key_list  = wp_list_pluck( wp_list_pluck( $form_field_data, 'general_setting' ), 'field_name' );
 		$form_validator = new UR_Form_Validation();
 
@@ -6927,6 +7649,9 @@ if ( ! function_exists( 'user_registration_validate_form_field_data' ) ) {
 			);
 
 			foreach ( $form_data as $state ) {
+				if ( empty( $state->field_name ) ) {
+					continue;
+				}
 				switch ( $state->field_name ) {
 					case $data->field_name . '_state':
 						$field_data['state'] = ! empty( $state->value ) ? $state->value : '';
@@ -6959,7 +7684,7 @@ if ( ! function_exists( 'user_registration_validate_form_field_data' ) ) {
 
 			$validations = $form_validator->get_field_validations( $single_field_key );
 
-			if ( $form_validator->is_field_required( $single_form_field, $form_data ) ) {
+			if ( $form_validator->is_field_required( $single_form_field, $form_data, $form_id ) ) {
 				array_unshift( $validations, 'required' );
 			}
 
@@ -7086,6 +7811,11 @@ if ( ! function_exists( 'user_registration_validate_edit_profile_form_field_data
 	 * @param int    $user_id User ID.
 	 */
 	function user_registration_validate_edit_profile_form_field_data( $data, $form_data, $form_id, $form_field_data, $form_fields, $user_id ) {
+		// Submitted field data is client-supplied JSON, so this entry can arrive without field_name (e.g. a display-only field).
+		if ( empty( $data->field_name ) ) {
+			return;
+		}
+
 		$form_validator   = new UR_Form_Validation();
 		$skippable_fields = $form_validator->get_update_profile_validation_skippable_fields( $form_field_data );
 		$form_key_list    = wp_list_pluck( wp_list_pluck( $form_field_data, 'general_setting' ), 'field_name' );
@@ -7114,9 +7844,7 @@ if ( ! function_exists( 'user_registration_validate_edit_profile_form_field_data
 
 			$required = isset( $single_form_field->general_setting->required ) ? $single_form_field->general_setting->required : false;
 
-			$urcl_hide_fields = isset( $_POST['urcl_hide_fields'] ) ? (array) json_decode( stripslashes( $_POST['urcl_hide_fields'] ), true ) : array(); //phpcs:ignore;
-
-			if ( ! in_array( $single_field_name, $urcl_hide_fields, true ) && ur_string_to_bool( $required ) ) {
+			if ( ! ur_is_field_hidden_by_conditional_logic( $single_form_field, $form_id ) && ur_string_to_bool( $required ) ) {
 				array_unshift( $validations, 'required' );
 			}
 
@@ -7462,12 +8190,14 @@ if ( ! function_exists( 'user_registration_edit_profile_row_template' ) ) {
 									unset( $attachment_ids[ $attachment_key ] );
 								}
 
+								$original_value = is_array( $field['value'] ) ? implode( ',', $field['value'] ) : (string) $field['value'];
 								$field['value'] = ! empty( $attachment_ids ) ? implode( ',', $attachment_ids ) : '';
 
-								$user_id = get_current_user_id();
+								// Clean the profile owner's meta (not the viewing admin's), and only when a missing file was dropped.
+								$profile_owner_id = is_admin() ? $user_id : get_current_user_id();
 
-								if ( current_user_can( 'edit_user', $user_id ) ) {
-									update_user_meta( $user_id, 'user_registration_' . $single_item->general_setting->field_name, $field['value'] );
+								if ( $original_value !== $field['value'] && current_user_can( 'edit_user', $profile_owner_id ) ) {
+									update_user_meta( $profile_owner_id, 'user_registration_' . $single_item->general_setting->field_name, $field['value'] );
 								}
 							}
 						}
@@ -7579,6 +8309,82 @@ if ( ! function_exists( 'user_registration_edit_profile_row_template' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_sanitize_checkbox_profile_value' ) ) {
+
+	/**
+	 * Clean a checkbox value submitted through a profile update.
+	 *
+	 * Arrays keep only the options the field offers, using the same matching as the registration check.
+	 * A field with no options keeps plain, sanitized text.
+	 *
+	 * @param mixed       $value Submitted value, an array or its JSON string.
+	 * @param object|null $field Form field definition from ur_get_form_field_data().
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @return mixed Array of values, or a sanitized scalar.
+	 */
+	function ur_sanitize_checkbox_profile_value( $value, $field = null ) {
+		if ( is_string( $value ) ) {
+			$decoded = json_decode( $value, true );
+			if ( is_array( $decoded ) || ( null !== $decoded && is_scalar( $decoded ) ) ) {
+				$value = $decoded;
+			}
+		}
+
+		$options = isset( $field->general_setting->options ) ? (array) $field->general_setting->options : array();
+		if ( empty( $options ) && ! empty( $field->advance_setting->choices ) ) {
+			$options = explode( ',', $field->advance_setting->choices );
+		}
+		$image_choice = ! empty( $field->general_setting->image_choice ) && ur_string_to_bool( $field->general_setting->image_choice );
+		if ( $image_choice && ! empty( $field->general_setting->image_options ) ) {
+			// The form builder stores a list of label and image pairs; accept the label or the key, whichever the form renders as the value.
+			$options = array();
+			foreach ( (array) $field->general_setting->image_options as $image_key => $image_option ) {
+				$options[] = (string) $image_key;
+				$label     = is_array( $image_option ) ? ( isset( $image_option['label'] ) ? $image_option['label'] : '' ) : ( isset( $image_option->label ) ? $image_option->label : '' );
+				if ( is_scalar( $label ) && '' !== (string) $label ) {
+					$options[] = (string) $label;
+				}
+			}
+		}
+		$allowed = array_map(
+			function ( $option ) {
+				return html_entity_decode( ur_sanitize_tooltip( trim( (string) $option ) ) );
+			},
+			$options
+		);
+
+		// A single value must be one of the options too, when the field has any.
+		if ( ! is_array( $value ) ) {
+			if ( ! is_scalar( $value ) ) {
+				return '';
+			}
+			if ( empty( $allowed ) ) {
+				return is_string( $value ) ? sanitize_text_field( $value ) : $value;
+			}
+
+			return in_array( (string) $value, $allowed, true ) ? $value : array();
+		}
+
+		$clean = array();
+		foreach ( $value as $selected ) {
+			if ( ! is_scalar( $selected ) ) {
+				continue;
+			}
+			$selected = (string) $selected;
+
+			if ( empty( $allowed ) ) {
+				$clean[] = sanitize_text_field( $selected );
+			} elseif ( in_array( $selected, $allowed, true ) ) {
+				$clean[] = $selected;
+			}
+		}
+
+		return $clean;
+	}
+}
+
 if ( ! file_exists( 'user_registration_sanitize_profile_update' ) ) {
 
 	/**
@@ -7595,7 +8401,7 @@ if ( ! file_exists( 'user_registration_sanitize_profile_update' ) ) {
 		switch ( $field_type ) {
 			case 'checkbox':
 				if ( isset( $submitted_data[ $key ] ) && is_array( $submitted_data[ $key ] ) ) { // phpcs:ignore
-					$value = wp_unslash( $submitted_data[ $key ] ); // phpcs:ignore
+					$value = map_deep( wp_unslash( $submitted_data[ $key ] ), 'sanitize_text_field' ); // phpcs:ignore
 				} else {
 					$value = (int) isset( $submitted_data[ $key ] ); // phpcs:ignore
 				}
@@ -7678,6 +8484,201 @@ if ( ! function_exists( 'ur_get_coupon_details' ) ) {
 		}
 
 		return $posts->posts;
+	}
+}
+
+if ( ! function_exists( 'ur_coupon_has_remaining_uses' ) ) {
+	/**
+	 * Whether a coupon still has redemptions left.
+	 *
+	 * A usage limit of 0 (or missing) means unlimited.
+	 *
+	 * @param array $coupon_details Coupon meta from ur_get_coupon_details().
+	 * @return bool
+	 * @since x.x.x
+	 */
+	function ur_coupon_has_remaining_uses( $coupon_details ) {
+		if ( empty( $coupon_details ) || ! is_array( $coupon_details ) ) {
+			return false;
+		}
+
+		$limit = isset( $coupon_details['coupon_usage_limit'] ) ? absint( $coupon_details['coupon_usage_limit'] ) : 0;
+
+		if ( $limit <= 0 ) {
+			return true;
+		}
+
+		$count = isset( $coupon_details['coupon_usage_count'] ) ? absint( $coupon_details['coupon_usage_count'] ) : 0;
+
+		return $count < $limit;
+	}
+}
+
+if ( ! function_exists( 'ur_update_coupon_meta' ) ) {
+	/**
+	 * Atomically rewrite a coupon's stored meta.
+	 *
+	 * The callback receives the stored meta (an empty array when it cannot be decoded) and returns
+	 * the meta to save, or false to leave it untouched. The write only lands while the row still
+	 * holds what was read, retrying otherwise, so redemptions and admin edits cannot overwrite each other.
+	 *
+	 * @param int      $coupon_id Coupon post ID.
+	 * @param callable $callback  Receives the stored meta array, returns the new meta array or false.
+	 * @return bool True when the stored meta matches the callback's result.
+	 * @since x.x.x
+	 */
+	function ur_update_coupon_meta( $coupon_id, $callback ) {
+		global $wpdb;
+
+		$coupon_id = absint( $coupon_id );
+
+		for ( $attempt = 0; $attempt < 5; $attempt++ ) {
+			$row = $wpdb->get_row( $wpdb->prepare( "SELECT meta_id, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s ORDER BY meta_id ASC LIMIT 1", $coupon_id, 'ur_coupon_meta' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- must read the uncached row for the compare-and-swap below.
+
+			if ( ! $row ) {
+				return false;
+			}
+
+			$meta = json_decode( $row->meta_value, true );
+			$meta = call_user_func( $callback, is_array( $meta ) ? $meta : array() );
+
+			if ( ! is_array( $meta ) ) {
+				return false;
+			}
+
+			$meta_value = wp_json_encode( $meta );
+
+			if ( $meta_value === $row->meta_value ) {
+				return true;
+			}
+
+			// Written raw, not via update_post_meta(), whose wp_unslash() would break the nested JSON strings in this meta.
+			$updated = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE meta_id = %d AND meta_value = %s", $meta_value, $row->meta_id, $row->meta_value ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- atomic conditional update; the meta cache is cleared right after.
+
+			if ( 1 === $updated ) {
+				wp_cache_delete( $coupon_id, 'post_meta' );
+
+				return true;
+			}
+		}
+
+		return false;
+	}
+}
+
+if ( ! function_exists( 'ur_change_coupon_usage' ) ) {
+	/**
+	 * Move a coupon's redemption counter by one step.
+	 *
+	 * @param string $coupon_code   Coupon code.
+	 * @param int    $delta         1 to count a use, -1 to give one back (never below 0).
+	 * @param bool   $enforce_limit Refuse the change when a capped coupon has no uses left.
+	 * @return bool True when the counter was updated.
+	 * @since x.x.x
+	 */
+	function ur_change_coupon_usage( $coupon_code, $delta, $enforce_limit = false ) {
+		$coupon_code = sanitize_text_field( $coupon_code );
+
+		if ( '' === $coupon_code ) {
+			return false;
+		}
+
+		$coupon_details = ur_get_coupon_details( $coupon_code );
+
+		if ( empty( $coupon_details['coupon_id'] ) ) {
+			return false;
+		}
+
+		return ur_update_coupon_meta(
+			$coupon_details['coupon_id'],
+			function ( $meta ) use ( $delta, $enforce_limit ) {
+				if ( empty( $meta ) || ( $enforce_limit && ! ur_coupon_has_remaining_uses( $meta ) ) ) {
+					return false;
+				}
+
+				$count                      = isset( $meta['coupon_usage_count'] ) ? absint( $meta['coupon_usage_count'] ) : 0;
+				$meta['coupon_usage_count'] = max( 0, $count + (int) $delta );
+
+				return $meta;
+			}
+		);
+	}
+}
+
+if ( ! function_exists( 'ur_claim_coupon_usage' ) ) {
+	/**
+	 * Reserve one use of a coupon at checkout, refusing once a capped coupon is used up.
+	 *
+	 * The check and the increment happen in one compare-and-swap, so concurrent signups cannot
+	 * exceed the cap. Uncapped coupons are always counted. Give the use back with
+	 * ur_release_coupon_usage() if the checkout never completes.
+	 *
+	 * @param string $coupon_code Coupon code.
+	 * @return bool True when a use was claimed.
+	 * @since x.x.x
+	 */
+	function ur_claim_coupon_usage( $coupon_code ) {
+		$claimed = ur_change_coupon_usage( $coupon_code, 1, true );
+
+		if ( $claimed ) {
+			ur_coupon_claimed_this_request( $coupon_code, true );
+		}
+
+		return $claimed;
+	}
+}
+
+if ( ! function_exists( 'ur_release_coupon_usage' ) ) {
+	/**
+	 * Give back a use claimed by ur_claim_coupon_usage(), floored at 0.
+	 *
+	 * @param string $coupon_code Coupon code.
+	 * @return bool True when the counter was updated.
+	 * @since x.x.x
+	 */
+	function ur_release_coupon_usage( $coupon_code ) {
+		ur_coupon_claimed_this_request( $coupon_code, false );
+
+		return ur_change_coupon_usage( $coupon_code, -1 );
+	}
+}
+
+if ( ! function_exists( 'ur_coupon_claimed_this_request' ) ) {
+	/**
+	 * Track coupons this request has claimed a use of.
+	 *
+	 * @param string    $coupon_code Coupon code.
+	 * @param bool|null $state       True to mark claimed, false to clear, null to only read.
+	 * @return bool Whether this request holds a claim on the coupon.
+	 * @since x.x.x
+	 */
+	function ur_coupon_claimed_this_request( $coupon_code, $state = null ) {
+		static $claimed = array();
+
+		$coupon_code = sanitize_text_field( (string) $coupon_code );
+
+		if ( true === $state ) {
+			$claimed[ $coupon_code ] = true;
+		} elseif ( false === $state ) {
+			unset( $claimed[ $coupon_code ] );
+		}
+
+		return isset( $claimed[ $coupon_code ] );
+	}
+}
+
+if ( ! function_exists( 'ur_increment_coupon_usage' ) ) {
+	/**
+	 * Bump a coupon's redemption counter without checking its cap.
+	 *
+	 * Checkout uses ur_claim_coupon_usage(); this stays for existing callers.
+	 *
+	 * @param string $coupon_code Coupon code.
+	 * @return bool True when the counter was updated.
+	 * @since x.x.x
+	 */
+	function ur_increment_coupon_usage( $coupon_code ) {
+		return ur_change_coupon_usage( $coupon_code, 1 );
 	}
 }
 
@@ -8275,25 +9276,50 @@ if ( ! function_exists( 'ur_email_send_failed_handler' ) ) {
 			array( 'source' => 'ur_mail_logs' )
 		);
 
-		if ( '' !== json_decode( $error_instance->get_error_message() ) ) {
-			/* translators: %s: Status Log URL*/
+		$raw_error_message = trim( (string) $error_instance->get_error_message() );
+		$decoded_error     = '' !== $raw_error_message ? json_decode( $raw_error_message, true ) : null;
+		// Only link to the status log when wp_mail_failed passes a structured JSON error payload.
+		$is_json_payload = ( '' !== $raw_error_message && JSON_ERROR_NONE === json_last_error() && is_array( $decoded_error ) );
+
+		if ( $is_json_payload ) {
 			$error_message = wp_kses_post(
 				sprintf(
+					/* translators: %s: Status Log URL */
 					__( 'Please check the `ur_mail_logs` log under <a target="_blank" href="%s">Status Log</a> section.', 'user-registration' ),
-					admin_url( 'admin.php?page=user-registration-status' )
+					admin_url( 'admin.php?page=user-registration-settings&tab=tools&section=logs' )
 				)
 			);
+			$raw_notice    = '';
 		} else {
-			$error_message = $error_instance->get_error_message();
+			$error_message = $raw_error_message;
+			$raw_notice    = $raw_error_message;
+		}
+
+		static $last_message_cb = null;
+		static $last_raw_cb     = null;
+
+		if ( null !== $last_message_cb ) {
+			remove_filter( 'user_registration_email_send_failed_message', $last_message_cb );
+			$last_message_cb = null;
+		}
+
+		if ( null !== $last_raw_cb ) {
+			remove_filter( 'user_registration_email_send_failed_raw_message', $last_raw_cb );
+			$last_raw_cb = null;
 		}
 
 		if ( '' !== $error_message ) {
-			add_filter(
-				'user_registration_email_send_failed_message',
-				function ( $msg ) use ( $error_message ) {
-					return $error_message;
-				}
-			);
+			$last_message_cb = function ( $msg ) use ( $error_message ) {
+				return $error_message;
+			};
+			add_filter( 'user_registration_email_send_failed_message', $last_message_cb );
+		}
+
+		if ( '' !== $raw_notice ) {
+			$last_raw_cb = function ( $msg ) use ( $raw_notice ) {
+				return $raw_notice;
+			};
+			add_filter( 'user_registration_email_send_failed_raw_message', $last_raw_cb );
 		}
 	}
 }
@@ -8757,7 +9783,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'ActiveCampaign', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => 'AfapJxM9klk',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-activecampaign/user-registration-activecampaign.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => ! empty( get_option( 'ur_activecampaign_accounts', array() ) ) ? true : false,
@@ -8769,7 +9795,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'MailerLite', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '4f1lGgFuJx4',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-mailerlite/user-registration-mailerlite.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => ! empty( get_option( 'ur_mailerlite_accounts', array() ) ) ? true : false,
@@ -8781,7 +9807,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'Klaviyo', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => 'nKOMqrkNK3Y',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-klaviyo/user-registration-klaviyo.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => ! empty( get_option( 'ur_klaviyo_accounts', array() ) ) ? true : false,
@@ -8805,7 +9831,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'Zapier', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => 'zxl2nsXyOmw',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-zapier/user-registration-zapier.php' ),
 				'display'      => array( 'form_settings' ),
 				'connected'    => ! empty( get_option( 'ur_zapier_accounts', array() ) ) ? true : false,
@@ -8817,7 +9843,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'MailPoet', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '4uFlZoXlye4',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-mailpoet/user-registration-mailpoet.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => ur_string_to_bool( get_option( 'user_registration_integrations_mailpoet_connection', false ) ),
@@ -8829,7 +9855,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'ConvertKit', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-convertkit/user-registration-convertkit.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => is_plugin_active( 'user-registration-convertkit/user-registration-convertkit.php' ) && ! empty( get_option( 'ur_convertkit_accounts', array() ) ) ? true : false,
@@ -8841,7 +9867,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'Brevo', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-brevo/user-registration-brevo.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => is_plugin_active( 'user-registration-brevo/user-registration-brevo.php' ) && ur_string_to_bool( get_option( 'user_registration_integrations_brevo_connection', false ) ),
@@ -8853,7 +9879,7 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 				'title'        => esc_html__( 'Salesforce', 'user-registration' ),
 				'desc'         => '',
 				'video_id'     => '',
-				'available_in' => 'Themegrill Agency Plan or Professional Plan or Plus Plan',
+				'available_in' => 'Plus Plan',
 				'activated'    => is_plugin_active( 'user-registration-salesforce/user-registration-salesforce.php' ),
 				'display'      => array( 'settings', 'form_settings' ),
 				'connected'    => is_plugin_active( 'user-registration-salesforce/user-registration-salesforce.php' ) && ! empty( get_option( 'ur_salesforce_accounts', array() ) ) ? true : false,
@@ -10621,6 +11647,9 @@ if ( ! function_exists( 'ur_sanitize_value_by_type' ) ) {
 			case 'tinymce':
 				$value = wpautop( $raw_value );
 				break;
+			case 'password':
+				$value = is_string( $raw_value ) ? trim( $raw_value ) : '';
+				break;
 
 			default:
 				$value = ur_clean( $raw_value );
@@ -10946,6 +11975,35 @@ if ( ! function_exists( 'ur_get_site_assistant_data' ) ) {
 
 		$membership_field_handled = ( ! $membership_enabled ) || $default_form_has_membership || $membership_field_skipped;
 
+		$has_legacy_payment_fields     = function_exists( 'ur_has_forms_with_legacy_payment_fields' ) && ur_has_forms_with_legacy_payment_fields();
+		$legacy_payment_fields_handled = ! $has_legacy_payment_fields || ur_string_to_bool( get_option( 'user_registration_legacy_payment_fields_notice_dismissed', false ) );
+
+		// Single-form sites without multiple registration go straight to that form, same as the builder's own redirect; everyone else lands on the forms list.
+		$all_published_forms       = ur_get_all_user_registration_form();
+		$legacy_payment_fields_url = ( ! empty( $all_published_forms ) && count( $all_published_forms ) <= 1 && ! ur_check_module_activation( 'multiple-registration' ) )
+			? admin_url( 'admin.php?page=add-new-registration&edit-registration=' . key( $all_published_forms ) )
+			: admin_url( 'admin.php?page=user-registration' );
+
+		$forms_list = array();
+		foreach ( (array) $all_published_forms as $form_id => $form_title ) {
+			$forms_list[] = array(
+				'id'    => (int) $form_id,
+				// The form list is already HTML-escaped and React escapes again, so decode it here.
+				'title' => wp_specialchars_decode( (string) $form_title, ENT_QUOTES ),
+			);
+		}
+
+		$unlinked_users_count = ur_get_unlinked_users_count();
+		// With no published form there is nothing to link to, so the step is not pending (the card needs a form to render).
+		$unlinked_users_handled = empty( $forms_list ) || ur_is_unlinked_users_handled( $unlinked_users_count );
+
+		// Validate default form: only use default_form_id if it exists in published forms, otherwise fall back to first published form.
+		$validated_default_form_id = 0;
+		if ( ! empty( $forms_list ) ) {
+			$form_ids                  = wp_list_pluck( $forms_list, 'id' );
+			$validated_default_form_id = in_array( (int) $default_form_id, $form_ids, true ) ? (int) $default_form_id : (int) $forms_list[0]['id'];
+		}
+
 		$site_assistant_data = array(
 			'users_can_register'                => ur_users_can_register(),
 			'has_default_form'                  => ! empty( $default_form_post ),
@@ -10959,9 +12017,142 @@ if ( ! function_exists( 'ur_get_site_assistant_data' ) ) {
 			'default_form_has_membership_field' => $default_form_has_membership,
 			'membership_field_handled'          => $membership_field_handled,
 			'has_membership_plans'              => $has_membership_plans,
+			'legacy_payment_fields_handled'     => $legacy_payment_fields_handled,
+			'legacy_payment_fields_url'         => $legacy_payment_fields_url,
+			'unlinked_users_count'              => $unlinked_users_count,
+			'unlinked_users_handled'            => $unlinked_users_handled,
+			'registration_forms'                => $forms_list,
+			'default_form_id'                   => $validated_default_form_id,
 		);
 
 		return apply_filters( 'ur_site_assistant_data', $site_assistant_data );
+	}
+}
+
+if ( ! function_exists( 'ur_get_unlinked_users_query_args' ) ) {
+	/**
+	 * Build get_users() arguments for users of the current site that have no registration form.
+	 *
+	 * The acting admin is left out on purpose, so a site with a single admin does not get a step for its own account.
+	 * get_users() only returns members of the current site on multisite, unlike a raw query on the shared users table.
+	 *
+	 * @param array $args Arguments that override the defaults, such as number or fields.
+	 * @return array Arguments for get_users() or WP_User_Query.
+	 */
+	function ur_get_unlinked_users_query_args( $args = array() ) {
+		return wp_parse_args(
+			$args,
+			array(
+				'fields'     => 'ID',
+				'exclude'    => array( get_current_user_id() ),
+				'orderby'    => 'ID',
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					array(
+						'key'     => 'ur_form_id',
+						'compare' => 'NOT EXISTS',
+					),
+				),
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'ur_get_unlinked_users_count' ) ) {
+	/**
+	 * Get count of users without an associated registration form, excluding current user.
+	 * Memoized per request and cached via transient to prevent expensive admin queries.
+	 *
+	 * @return int Number of unlinked user accounts.
+	 */
+	function ur_get_unlinked_users_count() {
+		static $memoized_count = null;
+
+		if ( null !== $memoized_count ) {
+			return $memoized_count;
+		}
+
+		$current_user_id = get_current_user_id();
+		$transient_key   = 'ur_unlinked_users_count_' . $current_user_id;
+		$cached_count    = get_transient( $transient_key );
+
+		if ( false !== $cached_count ) {
+			$memoized_count = absint( $cached_count );
+			return $memoized_count;
+		}
+
+		$query = new WP_User_Query(
+			ur_get_unlinked_users_query_args(
+				array(
+					'number'      => 1,
+					'count_total' => true,
+				)
+			)
+		);
+
+		$memoized_count = absint( $query->get_total() );
+		set_transient( $transient_key, $memoized_count, 5 * MINUTE_IN_SECONDS );
+
+		return $memoized_count;
+	}
+}
+
+if ( ! function_exists( 'ur_clear_unlinked_users_count_cache' ) ) {
+	/**
+	 * Clear cached counts of users without a registration form, including the one behind the Profile Connect notice.
+	 *
+	 * @param int $user_id Optional user ID to clear cache for, defaults to current user.
+	 * @return void
+	 */
+	function ur_clear_unlinked_users_count_cache( $user_id = 0 ) {
+		$target_id = $user_id ? (int) $user_id : get_current_user_id();
+		delete_transient( 'ur_unlinked_users_count_' . $target_id );
+		delete_transient( 'urm_users_not_from_urm_forms' );
+	}
+}
+
+if ( ! function_exists( 'ur_get_unlinked_users_preview' ) ) {
+	/**
+	 * Get display names and avatars for a few users without an associated registration form, excluding current user.
+	 *
+	 * @param int $limit Maximum number of users to return.
+	 * @return array[] List of arrays with 'id', 'name' and 'avatar' keys.
+	 */
+	function ur_get_unlinked_users_preview( $limit = 3 ) {
+		$users = get_users(
+			ur_get_unlinked_users_query_args(
+				array(
+					'fields' => array( 'ID', 'display_name', 'user_login' ),
+					'number' => absint( $limit ),
+					'order'  => 'DESC',
+				)
+			)
+		);
+
+		$preview = array();
+		foreach ( $users as $user ) {
+			$preview[] = array(
+				'id'     => (int) $user->ID,
+				// WordPress stores display names HTML-escaped and React escapes again, so decode here.
+				'name'   => wp_specialchars_decode( '' !== trim( (string) $user->display_name ) ? (string) $user->display_name : (string) $user->user_login, ENT_QUOTES ),
+				'avatar' => (string) get_avatar_url( (int) $user->ID, array( 'size' => 64 ) ),
+			);
+		}
+
+		return $preview;
+	}
+}
+
+if ( ! function_exists( 'ur_is_unlinked_users_handled' ) ) {
+	/**
+	 * Check if the unlinked users step is done, meaning no unlinked users are left.
+	 *
+	 * @param int|null $unlinked_count Optional known count of unlinked users.
+	 * @return bool True if no unlinked users exist, false otherwise.
+	 */
+	function ur_is_unlinked_users_handled( $unlinked_count = null ) {
+		$count = null !== $unlinked_count ? (int) $unlinked_count : ur_get_unlinked_users_count();
+
+		return 0 === $count;
 	}
 }
 
@@ -11190,13 +12381,14 @@ if ( ! function_exists( 'ur_should_show_site_assistant_menu' ) ) {
 			! $site_assistant_data['users_can_register']
 			|| ! $site_assistant_data['has_default_form']
 			|| ! empty( $site_assistant_data['missing_pages'] )
+			|| ( ! $site_assistant_data['unlinked_users_handled'] && (int) $site_assistant_data['unlinked_users_count'] > 0 )
 			|| ! $site_assistant_data['disabled_emails_handled']
 			|| ! $site_assistant_data['test_email_sent']
 			|| ! $site_assistant_data['spam_protection_handled']
 			|| ! $site_assistant_data['payment_setup_handled']
+			|| ! $site_assistant_data['legacy_payment_fields_handled']
 		);
 	}
-
 }
 
 if ( ! function_exists( 'ur_site_assistant_config_count' ) ) {
@@ -11204,7 +12396,7 @@ if ( ! function_exists( 'ur_site_assistant_config_count' ) ) {
 	 * Check if site assistant menu should be shown.
 	 * Returns false if all options are handled and set.
 	 *
-	 * @return bool
+	 * @return int
 	 */
 	function ur_site_assistant_config_count() {
 		$site_assistant_data = ur_get_site_assistant_data();
@@ -11213,10 +12405,12 @@ if ( ! function_exists( 'ur_site_assistant_config_count' ) ) {
 			! $site_assistant_data['users_can_register'],
 			! $site_assistant_data['has_default_form'],
 			! empty( $site_assistant_data['missing_pages'] ),
+			( ! $site_assistant_data['unlinked_users_handled'] && (int) $site_assistant_data['unlinked_users_count'] > 0 ),
 			! $site_assistant_data['disabled_emails_handled'],
 			! $site_assistant_data['test_email_sent'],
 			! $site_assistant_data['spam_protection_handled'],
 			! $site_assistant_data['payment_setup_handled'],
+			! $site_assistant_data['legacy_payment_fields_handled'],
 		);
 
 		$count = count( array_filter( $checks ) );
@@ -11253,6 +12447,14 @@ if ( ! function_exists( 'urm_process_profile_fields' ) ) {
 	 */
 	function urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, $is_admin_user = false ) {
 
+		// Checkbox definitions by meta key, to keep submitted values to the options each field offers.
+		$checkbox_fields = array();
+		foreach ( $form_id ? (array) ur_get_form_field_data( $form_id ) : array() as $form_field ) {
+			if ( isset( $form_field->field_key, $form_field->general_setting->field_name ) && 'checkbox' === $form_field->field_key ) {
+				$checkbox_fields[ 'user_registration_' . $form_field->general_setting->field_name ] = $form_field;
+			}
+		}
+
 		foreach ( $profile as $key => $field ) {
 
 			if ( ! isset( $field['type'] ) ) {
@@ -11273,12 +12475,16 @@ if ( ! function_exists( 'urm_process_profile_fields' ) ) {
 					unset( $profile[ $key ] );
 				}
 			}
+			// Preserve fields omitted from a partial profile update.
+			if ( ! array_key_exists( $key, $single_field ) ) {
+				continue;
+			}
 			// Get Value.
 			switch ( $field['type'] ) {
 				case 'checkbox':
 					if ( isset( $single_field[ $key ] ) ) {
 						// Serialize values fo checkbox field.
-						$single_field[ $key ] = ( json_decode( $single_field[ $key ] ) !== null ) ? json_decode( $single_field[ $key ] ) : sanitize_text_field( $single_field[ $key ] );
+						$single_field[ $key ] = ur_sanitize_checkbox_profile_value( $single_field[ $key ], isset( $checkbox_fields[ $key ] ) ? $checkbox_fields[ $key ] : null );
 					}
 					break;
 				case 'wysiwyg':
@@ -11392,6 +12598,7 @@ if ( ! function_exists( 'urm_update_user_profile_data' ) ) {
 	function urm_update_user_profile_data( $user, $profile, $single_field, $form_id ) {
 
 		$user_data = array();
+		$meta_data = array();
 		/**
 		 * Filter to modify the email change confirmation.
 		 * Default vallue is 'true'.
@@ -11410,6 +12617,9 @@ if ( ! function_exists( 'urm_update_user_profile_data' ) ) {
 		$profile = apply_filters( 'user_registration_before_save_profile_details', $profile, $user_id, $form_id );
 
 		foreach ( $profile as $key => $field ) {
+			if ( ! array_key_exists( $key, $single_field ) ) {
+				continue;
+			}
 			$new_key = str_replace( 'user_registration_', '', $key );
 
 			if ( $is_email_change_confirmation && 'user_email' === $new_key ) {
@@ -11420,6 +12630,11 @@ if ( ! function_exists( 'urm_update_user_profile_data' ) ) {
 					}
 					continue;
 				}
+			}
+
+			// Self-service password changes must go through the Change Password flow, never profile save.
+			if ( 'user_pass' === $new_key && ( get_current_user_id() === (int) $user_id || ! current_user_can( 'edit_user', (int) $user_id ) ) ) {
+				continue;
 			}
 
 			if ( in_array( $new_key, ur_get_user_table_fields() ) ) {
@@ -11437,14 +12652,21 @@ if ( ! function_exists( 'urm_update_user_profile_data' ) ) {
 				$disabled = isset( $field['custom_attributes']['disabled'] ) ? $field['custom_attributes']['disabled'] : '';
 
 				if ( 'disabled' !== $disabled ) {
-					update_user_meta( $user_id, $update_key, $single_field[ $key ] );
+					$meta_data[ $update_key ] = in_array( $update_key, array( 'first_name', 'last_name', 'nickname' ), true ) ? sanitize_text_field( $single_field[ $key ] ) : $single_field[ $key ];
 				}
 			}
 		}
 
 		if ( count( $user_data ) > 0 ) {
 			$user_data['ID'] = $user_id;
-			wp_update_user( $user_data );
+			$result          = wp_update_user( $user_data );
+			if ( is_wp_error( $result ) ) {
+				wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+			}
+		}
+
+		foreach ( $meta_data as $meta_key => $meta_value ) {
+			update_user_meta( $user_id, $meta_key, $meta_value );
 		}
 
 		return array( $email_updated, $pending_email );
@@ -11701,6 +12923,63 @@ if ( ! function_exists( 'ur_has_membership_plans' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_get_payment_gateway_label' ) ) {
+	/**
+	 * Human-readable label for a payment gateway slug.
+	 *
+	 * Prefer this over ucfirst( $slug ): brands like PayPal need mid-word capitals.
+	 *
+	 * @param string $gateway Gateway slug (e.g. paypal, stripe, bank).
+	 * @return string Translated label, or a safe fallback.
+	 * @since x.x.x
+	 */
+	function ur_get_payment_gateway_label( $gateway ) {
+		// Callers may pass display-formatted slugs like 'paypal standard'; sanitize_key() would drop the space.
+		$gateway = strtolower( sanitize_key( str_replace( ' ', '_', trim( (string) $gateway ) ) ) );
+
+		if ( '' === $gateway ) {
+			return '';
+		}
+
+		$labels = array(
+			'paypal'          => __( 'PayPal', 'user-registration' ),
+			'paypal_rest'     => __( 'PayPal', 'user-registration' ),
+			'paypal_standard' => __( 'PayPal Standard', 'user-registration' ),
+			'stripe'          => __( 'Stripe', 'user-registration' ),
+			'credit_card'     => __( 'Stripe (Credit Card)', 'user-registration' ),
+			'bank'            => __( 'Bank Transfer', 'user-registration' ),
+			'authorize'       => __( 'Authorize.Net', 'user-registration' ),
+			'mollie'          => __( 'Mollie', 'user-registration' ),
+			'manual'          => __( 'Manual', 'user-registration' ),
+			'free'            => __( 'Free', 'user-registration' ),
+		);
+
+		/**
+		 * Filter payment gateway display labels keyed by slug.
+		 *
+		 * @param array  $labels  Map of slug => label.
+		 * @param string $gateway Requested gateway slug.
+		 */
+		$labels = apply_filters( 'user_registration_payment_gateway_labels', $labels, $gateway );
+
+		if ( isset( $labels[ $gateway ] ) ) {
+			return $labels[ $gateway ];
+		}
+
+		$membership_gateways = get_option( 'ur_membership_payment_gateways', array() );
+		if ( is_array( $membership_gateways ) && isset( $membership_gateways[ $gateway ] ) ) {
+			return $membership_gateways[ $gateway ];
+		}
+
+		$payment_gateways = get_option( 'ur_payment_gateways', array() );
+		if ( is_array( $payment_gateways ) && isset( $payment_gateways[ $gateway ] ) ) {
+			return $payment_gateways[ $gateway ];
+		}
+
+		return ucfirst( str_replace( '_', ' ', $gateway ) );
+	}
+}
+
 if ( ! function_exists( 'ur_has_payment_entries' ) ) {
 	/**
 	 * Check whether the Payments page has at least one record to display.
@@ -11786,97 +13065,130 @@ if ( ! function_exists( 'ur_has_subscription_entries' ) ) {
 	}
 }
 
-if ( ! function_exists( 'ur_has_payment_enabled_form' ) ) {
+if ( ! function_exists( 'ur_forms_have_payment_field' ) ) {
 	/**
-	 * Check whether any published registration form collects a payment.
+	 * Whether any registration form in the given statuses uses one of the given payment fields.
 	 *
-	 * There is no per-form "payments enabled" flag; payment fields live inside the
-	 * form's post_content JSON, so this matches on the `"field_key":"..."` markers
-	 * the same way MembershipRepository::get_membership_forms() does.
+	 * Matches the `"field_key":"..."` markers in post_content the same way
+	 * MembershipRepository::get_membership_forms() does. A `range` field counts only
+	 * when its payment slider is on, which has to be confirmed in PHP.
 	 *
+	 * @param array $field_keys Payment field keys to look for.
+	 * @param array $statuses   Post statuses to scan.
 	 * @return bool
 	 * @since x.x.x
 	 */
-	function ur_has_payment_enabled_form() {
+	function ur_forms_have_payment_field( $field_keys, $statuses = array( 'publish' ) ) {
 		global $wpdb;
 
-		static $has_form = null;
-
-		if ( null !== $has_form ) {
-			return $has_form;
-		}
-
-		/**
-		 * Field keys that on their own make a registration form charge the user.
-		 *
-		 * Deliberately narrower than user_registration_payment_fields(): `total_field`
-		 * and `quantity_field` are payment fields but never trigger a gateway by
-		 * themselves. This list matches the gateway check in
-		 * UR_Pro_Payments_Frontend::payment_process_after_registration().
-		 *
-		 * @param array $field_keys Charging field keys.
-		 *
-		 * @since x.x.x
-		 */
-		$field_keys = apply_filters(
-			'user_registration_payments_menu_field_keys',
-			array( 'single_item', 'multiple_choice', 'subscription_plan' )
-		);
-
-		$conditions = array();
+		$status_clause = $wpdb->prepare( 'post_status IN (' . implode( ',', array_fill( 0, count( $statuses ), '%s' ) ) . ')', $statuses ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholders built from $statuses count.
+		$conditions    = array();
 
 		foreach ( (array) $field_keys as $field_key ) {
-			$pattern      = '%' . $wpdb->esc_like( '"field_key":"' . $field_key . '"' ) . '%';
-			$conditions[] = 'post_content LIKE ' . $wpdb->prepare( '%s', $pattern );
+			$conditions[] = $wpdb->prepare( 'post_content LIKE %s', '%' . $wpdb->esc_like( '"field_key":"' . $field_key . '"' ) . '%' );
 		}
 
 		if ( ! empty( $conditions ) ) {
-			$where_clause = implode( ' OR ', $conditions );
+			$found = $wpdb->get_var( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'user_registration' AND {$status_clause} AND (" . implode( ' OR ', $conditions ) . ') LIMIT 1' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- Every clause prepared above.
 
-			$fields_query = "SELECT ID FROM {$wpdb->posts}
-				WHERE post_type = 'user_registration'
-				AND post_status = 'publish'
-				AND ({$where_clause})
-				LIMIT 1";
-
-			$has_form = (bool) $wpdb->get_var( $fields_query ); // phpcs:ignore
-
-			if ( $has_form ) {
-				return $has_form;
+			if ( $found ) {
+				return true;
 			}
 		}
 
-		$has_form = false;
-
-		// A `range` field only charges when its payment slider is enabled. The stored
-		// value is boolean-ish, so candidate forms have to be confirmed in PHP.
 		if ( ! function_exists( 'ur_get_form_fields' ) ) {
-			return $has_form;
+			return false;
 		}
 
-		$candidates = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts}
-				WHERE post_type = 'user_registration'
-				AND post_status = 'publish'
-				AND post_content LIKE %s",
-				'%' . $wpdb->esc_like( 'enable_payment_slider' ) . '%'
-			)
-		);
+		$candidates = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'user_registration' AND {$status_clause} AND post_content LIKE %s", '%' . $wpdb->esc_like( 'enable_payment_slider' ) . '%' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- Status clause prepared above.
 
 		foreach ( $candidates as $form_id ) {
 			foreach ( (array) ur_get_form_fields( $form_id ) as $field ) {
 				if ( isset( $field->field_key, $field->advance_setting->enable_payment_slider )
 					&& 'range' === $field->field_key
 					&& ur_string_to_bool( $field->advance_setting->enable_payment_slider ) ) {
-					$has_form = true;
-
-					return $has_form;
+					return true;
 				}
 			}
 		}
 
+		return false;
+	}
+}
+
+if ( ! function_exists( 'ur_get_frozen_payment_field_keys' ) ) {
+	/**
+	 * Field keys of the frozen payment fields.
+	 *
+	 * The charging keys plus `total_field` and `quantity_field`, which never trigger a
+	 * gateway alone but are still part of the frozen set.
+	 *
+	 * @return array
+	 * @since x.x.x
+	 */
+	function ur_get_frozen_payment_field_keys() {
+		return array_merge(
+			(array) apply_filters( 'user_registration_payments_menu_field_keys', array( 'single_item', 'multiple_choice', 'subscription_plan' ) ),
+			array( 'total_field', 'quantity_field' )
+		);
+	}
+}
+
+if ( ! function_exists( 'ur_has_payment_enabled_form' ) ) {
+	/**
+	 * Check whether any published registration form collects a payment.
+	 *
+	 * @return bool
+	 * @since x.x.x
+	 */
+	function ur_has_payment_enabled_form() {
+		static $has_form = null;
+
+		if ( null === $has_form ) {
+			/**
+			 * Field keys that on their own make a registration form charge the user.
+			 *
+			 * Deliberately narrower than user_registration_payment_fields(): `total_field`
+			 * and `quantity_field` are payment fields but never trigger a gateway by
+			 * themselves. This list matches the gateway check in
+			 * UR_Pro_Payments_Frontend::payment_process_after_registration().
+			 *
+			 * @param array $field_keys Charging field keys.
+			 *
+			 * @since x.x.x
+			 */
+			$field_keys = apply_filters( 'user_registration_payments_menu_field_keys', array( 'single_item', 'multiple_choice', 'subscription_plan' ) );
+			$has_form   = ur_forms_have_payment_field( $field_keys );
+		}
+
 		return $has_form;
+	}
+}
+
+if ( ! function_exists( 'ur_site_has_any_frozen_payment_field' ) ) {
+	/**
+	 * Whether any form, published or not, uses a frozen payment field.
+	 *
+	 * Used only to snapshot the initial value of the legacy flag (fresh install and
+	 * version migration). Drafts and private forms count, since they can be published later.
+	 *
+	 * @return bool
+	 * @since x.x.x
+	 */
+	function ur_site_has_any_frozen_payment_field() {
+		return ur_forms_have_payment_field( ur_get_frozen_payment_field_keys(), array( 'publish', 'future', 'draft', 'pending', 'private' ) );
+	}
+}
+
+if ( ! function_exists( 'ur_has_forms_with_legacy_payment_fields' ) ) {
+	/**
+	 * Whether a published form still uses a payment field the builder no longer offers.
+	 *
+	 * @return bool
+	 * @since x.x.x
+	 */
+	function ur_has_forms_with_legacy_payment_fields() {
+		return ur_legacy_payment_fields_enabled() && ur_forms_have_payment_field( ur_get_frozen_payment_field_keys() );
 	}
 }
 
@@ -11906,6 +13218,243 @@ if ( ! function_exists( 'ur_should_show_payments_menu' ) ) {
 		 * @since x.x.x
 		 */
 		return (bool) apply_filters( 'user_registration_show_payments_menu', $show );
+	}
+}
+
+if ( ! function_exists( 'ur_legacy_payment_fields_enabled' ) ) {
+	/**
+	 * Whether the legacy form payment fields stay available on this site.
+	 *
+	 * Payment fields are frozen: sites that already charge through them keep them,
+	 * new sites take payments through the membership field only. The verdict is
+	 * recorded once by UR_Install::install(); the live check is only a fallback for
+	 * the request that runs before the option lands.
+	 *
+	 * Deliberately does not consult ur_has_payment_entries(), which also counts
+	 * membership orders and would mark a membership-only site as legacy.
+	 *
+	 * Pass $form_id to check one form instead of the site: a legacy site's brand
+	 * new form is frozen exactly like a new site's, and only a form that already
+	 * carries a frozen field keeps it. $form_id = 0 (a form with no ID yet) is
+	 * always frozen; omit the argument entirely for the old site-wide check.
+	 *
+	 * @param int|null $form_id Optional. Check this form instead of the site.
+	 * @return bool
+	 * @since x.x.x
+	 */
+	function ur_legacy_payment_fields_enabled( $form_id = null ) {
+		if ( null !== $form_id ) {
+			$is_legacy = $form_id ? ur_form_has_legacy_payment_fields( $form_id ) : false;
+		} else {
+			$is_legacy = get_option( 'urm_is_legacy_payment_fields_user', null );
+
+			if ( null === $is_legacy ) {
+				$is_legacy = ur_has_payment_enabled_form();
+			}
+		}
+
+		/**
+		 * Filters whether the legacy form payment fields stay available, site-wide or for one form.
+		 *
+		 * @param bool $is_legacy Whether payment fields remain available.
+		 *
+		 * @since x.x.x
+		 */
+		return (bool) apply_filters( 'user_registration_legacy_payment_fields_enabled', (bool) $is_legacy );
+	}
+}
+
+if ( ! function_exists( 'ur_get_legacy_payment_form_template_slugs' ) ) {
+	/**
+	 * Remote form-template slugs that still ship legacy payment fields.
+	 *
+	 * These stay off the Add New library for every site — including legacy payment
+	 * sites. Existing forms that already carry payment fields keep working; new
+	 * forms cannot pick up those fields through a CDN template.
+	 *
+	 * @return string[]
+	 * @since x.x.x
+	 */
+	function ur_get_legacy_payment_form_template_slugs() {
+		/**
+		 * Filters which remote form templates are treated as legacy payment templates.
+		 *
+		 * @param string[] $slugs Template slugs.
+		 *
+		 * @since x.x.x
+		 */
+		return (array) apply_filters(
+			'user_registration_legacy_payment_form_template_slugs',
+			array(
+				'pre-order-form',
+				'e-learning-registration-form',
+				'course-registration-form',
+				'donation-form',
+				'paypal-event-registration-form',
+				'conference-registration-form',
+				'car-race-registration-form',
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'ur_exclude_legacy_payment_form_templates' ) ) {
+	/**
+	 * Strip legacy payment templates from the Add New library.
+	 *
+	 * Always removed: a new form is never a legacy form, even on a site that still
+	 * has other forms with frozen payment fields.
+	 *
+	 * @param array $sections Template section data from templates1.json.
+	 * @return array
+	 * @since x.x.x
+	 */
+	function ur_exclude_legacy_payment_form_templates( $sections ) {
+		if ( empty( $sections ) || ! is_array( $sections ) ) {
+			return $sections;
+		}
+
+		$slugs = ur_get_legacy_payment_form_template_slugs();
+
+		foreach ( $sections as $section ) {
+			if ( empty( $section->templates ) || ! is_array( $section->templates ) ) {
+				continue;
+			}
+
+			$section->templates = array_values(
+				array_filter(
+					$section->templates,
+					static function ( $template ) use ( $slugs ) {
+						return empty( $template->slug ) || ! in_array( $template->slug, $slugs, true );
+					}
+				)
+			);
+		}
+
+		return $sections;
+	}
+}
+
+if ( ! function_exists( 'ur_legacy_ecommerce_addons_enabled' ) ) {
+	/**
+	 * Whether the standalone PayPal Payment / Stripe addon tiles stay visible on the Addons screen.
+	 *
+	 * Stripe now ships built into core and PayPal's form-level path is frozen along with the
+	 * rest of legacy payment fields, so a new site has no use for either tile. A site that
+	 * already had one of them enabled keeps seeing both, unaffected. The verdict is recorded
+	 * once by UR_Install::install(), same as the other legacy flags.
+	 *
+	 * @return bool
+	 * @since x.x.x
+	 */
+	function ur_legacy_ecommerce_addons_enabled() {
+		return (bool) apply_filters(
+			'user_registration_legacy_ecommerce_addons_enabled',
+			ur_string_to_bool( get_option( 'urm_is_legacy_ecommerce_addons_user', false ) )
+		);
+	}
+}
+
+if ( ! function_exists( 'ur_form_has_legacy_payment_fields' ) ) {
+	/**
+	 * Whether one specific form already carries a frozen payment field.
+	 *
+	 * @param int $form_id Form ID.
+	 * @return bool
+	 * @since x.x.x
+	 */
+	function ur_form_has_legacy_payment_fields( $form_id ) {
+		$form_id = absint( $form_id );
+
+		if ( ! $form_id ) {
+			return false;
+		}
+
+		static $cache = array();
+
+		if ( isset( $cache[ $form_id ] ) ) {
+			return $cache[ $form_id ];
+		}
+
+		$post         = get_post( $form_id );
+		$post_content = $post ? (string) $post->post_content : '';
+		$has_field    = false;
+
+		// Same charging keys ur_has_payment_enabled_form() filters on, plus total/quantity - fields that never
+		// trigger a gateway on their own, but still need to keep working on a form that already has them.
+		$field_keys = array_merge(
+			apply_filters( 'user_registration_payments_menu_field_keys', array( 'single_item', 'multiple_choice', 'subscription_plan' ) ),
+			array( 'total_field', 'quantity_field' )
+		);
+
+		foreach ( $field_keys as $field_key ) {
+			if ( false !== strpos( $post_content, '"field_key":"' . $field_key . '"' ) ) {
+				$has_field = true;
+				break;
+			}
+		}
+
+		if ( ! $has_field && false !== strpos( $post_content, 'enable_payment_slider' ) && function_exists( 'ur_get_form_fields' ) ) {
+			foreach ( (array) ur_get_form_fields( $form_id ) as $field ) {
+				if ( isset( $field->field_key, $field->advance_setting->enable_payment_slider )
+					&& 'range' === $field->field_key
+					&& ur_string_to_bool( $field->advance_setting->enable_payment_slider ) ) {
+					$has_field = true;
+					break;
+				}
+			}
+		}
+
+		$cache[ $form_id ] = $has_field;
+
+		return $has_field;
+	}
+}
+
+if ( ! function_exists( 'ur_get_synced_field_value' ) ) {
+	/**
+	 * Resolve the value a member submitted for one or more mapped form fields.
+	 *
+	 * Shared by every gateway's field sync (Stripe, Authorize.Net, Mollie), which each live in their
+	 * own plugin, so this is the one place the resolution runs.
+	 *
+	 * @param int          $member_id Member (user) ID.
+	 * @param string|array $field     Mapped field name, or several names whose values are space-joined.
+	 * @return string The resolved value, or an empty string when the member or the value is missing.
+	 * @since 5.3
+	 */
+	function ur_get_synced_field_value( $member_id, $field ) {
+		$user = get_userdata( $member_id );
+
+		if ( ! $user ) {
+			return '';
+		}
+
+		$parts = array();
+
+		foreach ( (array) $field as $name ) {
+			$name = sanitize_text_field( $name );
+
+			if ( '' === $name ) {
+				continue;
+			}
+
+			$key   = ur_get_field_name_with_prefix_usermeta( $name );
+			$value = isset( $user->$key ) ? $user->$key : '';
+
+			// Checkbox and multi-select fields store an array, so join it instead of dropping the value.
+			if ( is_array( $value ) ) {
+				$value = implode( ', ', array_map( 'strval', array_filter( $value, 'is_scalar' ) ) );
+			}
+
+			if ( ! is_scalar( $value ) || '' === (string) $value ) {
+				continue;
+			}
+
+			$parts[] = (string) $value;
+		}
+
+		return trim( implode( ' ', $parts ) );
 	}
 }
 
@@ -12867,5 +14416,140 @@ if ( ! function_exists( 'ur_maybe_flush_rewrite_rules' ) ) {
 				return;
 			}
 		}
+	}
+}
+
+if ( ! function_exists( 'ur_get_valid_payment_invoices' ) ) {
+	/**
+	 * Get the invoices out of a member's stored invoice list.
+	 *
+	 * Renewals once saved the list nested inside another list, so anything that is not an invoice is skipped
+	 * instead of being read as a payment with no amount.
+	 *
+	 * @param mixed $meta_value    Value of the `ur_payment_invoices` user meta.
+	 * @param bool  $preserve_keys Keep each invoice's position in the stored list, for links that point at it.
+	 * @return array[] Invoices.
+	 */
+	function ur_get_valid_payment_invoices( $meta_value, $preserve_keys = false ) {
+		if ( ! is_array( $meta_value ) ) {
+			return array();
+		}
+
+		$invoices = array_filter(
+			$meta_value,
+			function ( $invoice ) {
+				return is_array( $invoice ) && ( isset( $invoice['invoice_date'] ) || isset( $invoice['invoice_no'] ) );
+			}
+		);
+
+		return $preserve_keys ? $invoices : array_values( $invoices );
+	}
+}
+
+if ( ! function_exists( 'ur_escape_shortcodes' ) ) {
+	/**
+	 * Replace shortcode brackets with HTML entities so output is never run through do_shortcode().
+	 *
+	 * Script and style blocks are left untouched because entities are not decoded inside them.
+	 *
+	 * @since 5.3.2
+	 *
+	 * @param string $html HTML content.
+	 * @return string
+	 */
+	function ur_escape_shortcodes( $html ) {
+		$escaped = preg_replace_callback(
+			'#<(script|style)\b.*?</\1\s*>|[\[\]]#is',
+			function ( $match ) {
+				$entities = array(
+					'[' => '&#91;',
+					']' => '&#93;',
+				);
+
+				return isset( $entities[ $match[0] ] ) ? $entities[ $match[0] ] : $match[0];
+			},
+			$html
+		);
+
+		// PCRE can fail on very large input; escape every bracket rather than return nothing.
+		if ( null === $escaped ) {
+			return str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $html );
+		}
+
+		return $escaped;
+	}
+}
+
+if ( ! defined( 'UR_PENDING_SESSION_META_KEY' ) ) {
+	define( 'UR_PENDING_SESSION_META_KEY', 'urm_pending_session' );
+}
+
+if ( ! function_exists( 'ur_start_pending_member_session' ) ) {
+	/**
+	 * Start a pending-member session: a random token kept server-side with an expiry.
+	 *
+	 * The token lives in user meta so webhooks that clear the auto-login transient cannot lock the registering browser out; the transient only holds a presence flag, never the token.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $user_id Pending member ID.
+	 *
+	 * @return string The token to hand to the browser cookie.
+	 */
+	function ur_start_pending_member_session( $user_id ) {
+		$token = bin2hex( random_bytes( 32 ) );
+
+		update_user_meta(
+			$user_id,
+			UR_PENDING_SESSION_META_KEY,
+			array(
+				'token'   => $token,
+				'expires' => time() + 2 * HOUR_IN_SECONDS,
+			)
+		);
+		set_transient( 'urm_pending_login_' . $user_id, '1', 2 * HOUR_IN_SECONDS );
+
+		return $token;
+	}
+}
+
+if ( ! function_exists( 'ur_get_pending_member_token' ) ) {
+	/**
+	 * Get a pending member's stored session token, or an empty string when absent or expired (an expired token is purged).
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $user_id Pending member ID.
+	 *
+	 * @return string
+	 */
+	function ur_get_pending_member_token( $user_id ) {
+		$session = get_user_meta( $user_id, UR_PENDING_SESSION_META_KEY, true );
+
+		if ( ! is_array( $session ) || empty( $session['token'] ) || ! is_string( $session['token'] ) ) {
+			return '';
+		}
+
+		if ( empty( $session['expires'] ) || (int) $session['expires'] < time() ) {
+			delete_user_meta( $user_id, UR_PENDING_SESSION_META_KEY );
+			return '';
+		}
+
+		return $session['token'];
+	}
+}
+
+if ( ! function_exists( 'ur_clear_pending_member_session' ) ) {
+	/**
+	 * Remove a pending member's stored session token once the flow has finished.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $user_id Pending member ID.
+	 *
+	 * @return void
+	 */
+	function ur_clear_pending_member_session( $user_id ) {
+		delete_user_meta( $user_id, UR_PENDING_SESSION_META_KEY );
 	}
 }

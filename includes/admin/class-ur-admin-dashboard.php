@@ -51,6 +51,9 @@ class UR_Admin_Dashboard {
 		// Get site assistant data from core function
 		$site_assistant_data = ur_get_site_assistant_data();
 
+		// Built here, not in ur_get_site_assistant_data(), because that also runs on every admin page for the menu badge.
+		$site_assistant_data['unlinked_users_preview'] = $site_assistant_data['unlinked_users_handled'] ? array() : ur_get_unlinked_users_preview();
+
 		// Count custom content restriction rules (excluding membership rules)
 		$custom_rules_count = urcr_get_custom_rules_count( array( 'custom', 'is_migrated' ) );
 
@@ -67,6 +70,7 @@ class UR_Admin_Dashboard {
 				'assetsURL'               => esc_url( UR()->plugin_url() . '/assets/' ),
 				'urRestApiNonce'          => wp_create_nonce( 'wp_rest' ),
 				'testEmailNonce'          => wp_create_nonce( 'test_email_nonce' ),
+				'emailHealthURL'          => esc_url_raw( admin_url( 'admin.php?page=user-registration-settings&tab=email&section=email-health' ) ),
 				'newFormURL'              => esc_url( admin_url( '/admin.php?page=add-new-registration' ) ),
 				'allFormsURL'             => esc_url( admin_url( '/admin.php?page=user-registration' ) ),
 				'version'                 => UR()->version,

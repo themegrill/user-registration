@@ -270,7 +270,7 @@ class PaypalService {
 			'charset'       => get_bloginfo( 'charset' ),
 			'cmd'           => $transaction,
 			'currency_code' => $currency,
-			'custom'        => $membership . '-' . $member_id . '-' . $data['current_membership_id'] . '-' . $subscription_id,
+			'custom'        => $membership . '-' . $member_id . '-' . $data['current_membership_id'] . '-' . $subscription_id . '-' . absint( isset( $response_data['order_id'] ) ? $response_data['order_id'] : 0 ),
 			'return'        => $return_url,
 			'rm'            => '2',
 			'tax'           => $tax_amount,
@@ -409,6 +409,7 @@ class PaypalService {
 			$member_service->login_member( $member_id, true, $password );
 		}
 		delete_transient( 'urm_pending_login_' . $member_id );
+		ur_clear_pending_member_session( $member_id );
 		ur_membership_redirect_to_thank_you_page( $member_id, $member_order );
 	}
 
@@ -519,6 +520,22 @@ class PaypalService {
 	}
 
 	/**
+	 * Whether a membership is already cancelled and still bound to the given PayPal subscription.
+	 *
+	 * @param int|string $subscription_id Membership subscription row ID.
+	 * @param string     $paypal_subscr_id PayPal subscription ID the IPN named.
+	 *
+	 * @return bool
+	 */
+	private function is_cancelled_with_paypal_id( $subscription_id, $paypal_subscr_id ) {
+		$current = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $subscription_id );
+
+		return ! empty( $current )
+			&& 'canceled' === ( $current['status'] ?? '' )
+			&& (string) ( $current['subscription_id'] ?? '' ) === $paypal_subscr_id;
+	}
+
+	/**
 	 * Handle membership paypal ipn
 	 *
 	 * @param $data
@@ -576,6 +593,14 @@ class PaypalService {
 		$current_membership_id = $custom[2];
 		$subscription_id       = $custom[3];
 		$latest_order          = $this->members_orders_repository->get_member_orders( $member_id );
+		$bound_order           = ! empty( $custom[4] ) ? $this->members_orders_repository->retrieve( absint( $custom[4] ) ) : array();
+		if ( ! empty( $bound_order ) && 'pending' === $bound_order['status'] ) {
+			// Settle the order this checkout was created for, not the member's newest one.
+			$latest_order = $bound_order;
+		} elseif ( ! empty( $latest_order ) && 'pending' === $latest_order['status'] && in_array( $txn_type, array( 'subscr_signup', 'web_accept' ), true ) ) {
+			// A pending order this payment is not tied to must never be activated by it.
+			$latest_order = array();
+		}
 		$membership            = $this->membership_repository->get_single_membership_by_ID( $membership_id );
 		$membership_metas      = wp_unslash( json_decode( $membership['meta_value'], true ) );
 		$membership_type       = $membership_metas['type'] ?? 'unknown'; // free, paid, or subscription
@@ -667,7 +692,39 @@ class PaypalService {
 			return;
 		}
 
+		// The notify URL is set in the payment form, so a verified IPN meant for someone else's PayPal account can name this member's order. It must not change anything, whatever its type.
+		if ( empty( $receiver_email ) || ! is_email( $receiver_email ) || strtolower( $data['business'] ?? '' ) !== strtolower( trim( $receiver_email ) ) ) {
+			PaymentGatewayLogging::log_transaction_failure(
+				'paypal',
+				esc_html__( 'IPN ignored: recipient emails do not match', 'user-registration' ),
+				array(
+					'txn_type'        => $txn_type,
+					'subscription_id' => $subscription_id,
+					'member_id'       => $member_id,
+				)
+			);
+			return;
+		}
+
 		if ( 'subscr_cancel' === $txn_type ) { // handle cancel ipn.
+			$paypal_subscr_id = (string) ( $subscription['subscription_id'] ?? '' );
+			// Only a membership with a stored PayPal ID can be cancelled, and only by that subscription; one-time memberships never have one.
+			if ( '' === $paypal_subscr_id || ( $data['subscr_id'] ?? '' ) !== $paypal_subscr_id ) {
+				PaymentGatewayLogging::log_error(
+					'paypal',
+					'Cancellation ignored: no stored PayPal subscription ID or it does not match this membership',
+					array(
+						'error_code'      => 'IPN_SUBSCR_ID_MISMATCH',
+						'member_id'       => $member_id,
+						'subscription_id' => $subscription_id,
+					)
+				);
+				return;
+			}
+			// PayPal retries IPNs and a member may already have cancelled on the site.
+			if ( 'canceled' === ( $subscription['status'] ?? '' ) ) {
+				return;
+			}
 			PaymentGatewayLogging::log_subscription_cancellation(
 				'paypal',
 				'Subscription cancellation IPN received from PayPal',
@@ -679,15 +736,32 @@ class PaypalService {
 					'subscr_id'           => $data['subscr_id'] ?? 'N/A',
 				)
 			);
-			// updating the status to cancel it for sure
-			$is_updated = $this->members_subscription_repository->update(
-				$subscription_id,
-				array(
-					'status' => 'canceled',
-				)
-			);
+			// The write only lands while the row still carries this PayPal ID, so an upgrade between the check and the write is not cancelled.
+			$is_updated = $this->members_subscription_repository->update_if_subscription_id_matches( $subscription_id, array( 'status' => 'canceled' ), $paypal_subscr_id );
 
-			if ( $is_updated ) {
+			if ( false === $is_updated ) {
+				PaymentGatewayLogging::log_error(
+					'paypal',
+					'Cancellation not applied: database error',
+					array(
+						'error_code'      => 'IPN_CANCEL_DB_ERROR',
+						'member_id'       => $member_id,
+						'subscription_id' => $subscription_id,
+					)
+				);
+			} elseif ( 0 === $is_updated && $this->is_cancelled_with_paypal_id( $subscription_id, $paypal_subscr_id ) ) {
+				return; // A concurrent retry of this same cancel got there first.
+			} elseif ( 0 === $is_updated ) {
+				PaymentGatewayLogging::log_error(
+					'paypal',
+					'Cancellation not applied: the membership moved to another PayPal subscription',
+					array(
+						'error_code'      => 'IPN_STALE_CANCEL',
+						'member_id'       => $member_id,
+						'subscription_id' => $subscription_id,
+					)
+				);
+			} else {
 				PaymentGatewayLogging::log_general(
 					'paypal',
 					'Subscription status changed to canceled',
@@ -704,6 +778,9 @@ class PaypalService {
 
 			return;
 		}
+		$currency_meta  = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $latest_order['ID'], 'local_currency' );
+		$order_currency = ! empty( $currency_meta['meta_value'] ) ? $currency_meta['meta_value'] : get_option( 'user_registration_payment_currency', 'USD' );
+
 		// return if first ipn received, change the status of order and subscription to complete and active respectively.
 		if ( 'subscr_signup' === $txn_type || 'web_accept' === $txn_type ) {
 
@@ -721,11 +798,39 @@ class PaypalService {
 				)
 			);
 
-			// Validate receiver email and payment amount before any state changes.
+			if ( 'web_accept' === $txn_type ) {
+				$payment_status = strtolower( $data['payment_status'] ?? '' );
+
+				if ( 'completed' !== $payment_status ) {
+					// Pending (e.g. echeck) stays unfulfilled until PayPal sends the Completed IPN.
+					if ( in_array( $payment_status, array( 'denied', 'failed', 'expired', 'voided' ), true ) ) {
+						$this->members_orders_repository->update( $latest_order['ID'], array( 'status' => 'failed' ) );
+					}
+
+					PaymentGatewayLogging::log_transaction_failure(
+						'paypal',
+						sprintf( 'Payment not completed, IPN payment status: %s', $payment_status ),
+						array(
+							'subscription_id' => $subscription_id,
+							'member_id'       => $member_id,
+						)
+					);
+					return;
+				}
+
+				// A replayed verified IPN must not re-run fulfilment.
+				if ( ! empty( $data['txn_id'] ) && $this->members_orders_repository->does_transaction_id_exists( $data['txn_id'], 0, 'completed' ) ) {
+					return;
+				}
+			}
+
+			// Validate receiver email, currency and payment amount before any state changes.
 			$ipn_error = '';
 			if ( empty( $receiver_email ) || ! is_email( $receiver_email )
 				|| strtolower( $data['business'] ?? '' ) !== strtolower( trim( $receiver_email ) ) ) {
 				$ipn_error = esc_html__( 'Payment failed: recipient emails do not match', 'user-registration' );
+			} elseif ( 'web_accept' === $txn_type && strtolower( $data['mc_currency'] ?? '' ) !== strtolower( $order_currency ) ) {
+				$ipn_error = esc_html__( 'Payment failed: payment currencies do not match', 'user-registration' );
 			} elseif ( 'web_accept' === $txn_type
 				&& ( empty( $latest_order['total_amount'] )
 					|| number_format( (float) ( $data['mc_gross'] ?? 0 ), 2 ) !== number_format( (float) $latest_order['total_amount'], 2 ) ) ) {
@@ -733,6 +838,11 @@ class PaypalService {
 				// server-stored order total. subscr_signup carries no payment — the first
 				// real charge arrives via subscr_payment.
 				$ipn_error = esc_html__( 'Payment failed: payment amounts do not match ', 'user-registration' );
+			}
+
+			// Two identical IPNs can both pass the checks above; only the one that moves the order out of pending fulfils it.
+			if ( empty( $ipn_error ) && 'web_accept' === $txn_type && ! $this->members_orders_repository->complete_pending_order( $latest_order['ID'], sanitize_text_field( $data['txn_id'] ?? '' ) ) ) {
+				return;
 			}
 
 			if ( ! empty( $ipn_error ) ) {
@@ -846,15 +956,40 @@ class PaypalService {
 		$payment_date = $payment_date->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d' );
 		// handle first ipn of the day appart from the signup ipn.
 		if ( 'subscr_payment' === $txn_type && $payment_date == date( 'Y-m-d' ) ) {
-			// Verify receiver email and amount before activating — this path must not
+			$first_payment_status = strtolower( $data['payment_status'] ?? '' );
+
+			if ( 'completed' !== $first_payment_status ) {
+				// Pending (e.g. echeck) stays unfulfilled until PayPal sends the Completed IPN.
+				if ( in_array( $first_payment_status, array( 'denied', 'failed', 'expired', 'voided' ), true ) ) {
+					$this->members_orders_repository->update( $latest_order['ID'], array( 'status' => 'failed' ) );
+				}
+
+				PaymentGatewayLogging::log_transaction_failure(
+					'paypal',
+					sprintf( 'Payment not completed, IPN payment status: %s', $first_payment_status ),
+					array(
+						'subscription_id' => $subscription_id,
+						'member_id'       => $member_id,
+					)
+				);
+				return;
+			}
+
+			// A replayed verified IPN must not re-run activation.
+			if ( ! empty( $data['txn_id'] ) && $this->members_orders_repository->does_transaction_id_exists( $data['txn_id'], 0, 'completed' ) ) {
+				return;
+			}
+
+			// Verify receiver email, currency and amount before activating — this path must not
 			// skip the checks that run below for later payments.
 			if ( empty( $receiver_email ) || ! is_email( $receiver_email )
 				|| strtolower( $data['business'] ?? '' ) !== strtolower( trim( $receiver_email ) )
+				|| strtolower( $data['mc_currency'] ?? '' ) !== strtolower( $order_currency )
 				|| empty( $latest_order['total_amount'] )
 				|| number_format( (float) ( $data['mc_gross'] ?? 0 ), 2 ) !== number_format( (float) $latest_order['total_amount'], 2 ) ) {
 				PaymentGatewayLogging::log_transaction_failure(
 					'paypal',
-					esc_html__( 'Payment failed: receiver email or amount mismatch', 'user-registration' ),
+					esc_html__( 'Payment failed: receiver email, currency or amount mismatch', 'user-registration' ),
 					array(
 						'subscription_id' => $subscription_id,
 						'member_id'       => $member_id,
@@ -864,6 +999,14 @@ class PaypalService {
 
 				return;
 			}
+			// Recording the transaction lets a replay of this IPN be recognised.
+			$this->members_orders_repository->update(
+				$latest_order['ID'],
+				array(
+					'status'         => 'completed',
+					'transaction_id' => sanitize_text_field( $data['txn_id'] ?? '' ),
+				)
+			);
 			$this->members_subscription_repository->update(
 				$subscription_id,
 				array(
@@ -889,6 +1032,8 @@ class PaypalService {
 		// Verify receiver's email address.
 		if ( empty( $receiver_email ) || ! is_email( $receiver_email ) || strtolower( $data['business'] ) !== strtolower( trim( $receiver_email ) ) ) {
 			$error = esc_html__( 'Payment failed: recipient emails do not match', 'user-registration' );
+		} elseif ( strtolower( $data['mc_currency'] ?? '' ) !== strtolower( $order_currency ) ) {
+			$error = esc_html__( 'Payment failed: payment currencies do not match', 'user-registration' );
 		} elseif ( empty( $latest_order['total_amount'] ) || number_format( (float) ( $data['mc_gross'] ?? 0 ), 2 ) !== number_format( (float) $latest_order['total_amount'], 2 ) ) {
 			// Verify amount against the server-stored order total, not the client-influenced base amount.
 			$error = esc_html__( 'Payment failed: payment amounts do not match ', 'user-registration' );
@@ -905,6 +1050,11 @@ class PaypalService {
 			);
 			$this->members_orders_repository->update( $latest_order['ID'], array( 'status' => 'failed' ) );
 
+			return;
+		}
+
+		// A replayed verified IPN must not create another order.
+		if ( 'completed' === $payment_status && ! empty( $data['txn_id'] ) && $this->members_orders_repository->does_transaction_id_exists( $data['txn_id'], 0, 'completed' ) ) {
 			return;
 		}
 
@@ -936,7 +1086,8 @@ class PaypalService {
 				)
 			);
 
-			if ( $order_id ) {
+			// Only a completed payment may activate or renew the subscription.
+			if ( $order_id && 'completed' === $payment_status ) {
 				// update subscription
 				if ( isset( $data['next_payment_date'] ) ) {
 					$start_date        = new \DateTime( $data['next_payment_date'] );
@@ -996,13 +1147,17 @@ class PaypalService {
 
 		$is_renewing = ! empty( $membership_process['renew'] ) && in_array( $membership_id, $membership_process['renew'] );
 
-		if ( $is_renewing ) {
+		// Read before the renewal below clears the counter.
+		$retry_attempts = intval( get_user_meta( $member_id, 'urm_is_payment_retrying', true ) );
+
+		// A failed IPN must not roll the billing dates forward or clear the retry counter.
+		if ( $is_renewing && 'completed' === $payment_status ) {
 			$subscription_service = new SubscriptionService();
 			$subscription_service->update_subscription_data_for_renewal( $subscription, $membership_metas );
 		}
 
-		// only send email if IPN is received for failed attempt.
-		if ( 1 === intval( get_user_meta( $member_id, 'urm_is_payment_retrying', true ) ) ) {
+		// urm_is_payment_retrying is a counter, not a one-shot flag - notify on every failed attempt, never after a completed payment.
+		if ( 1 <= $retry_attempts && 'completed' !== $payment_status ) {
 			$email_service = new EmailService();
 			$email_data    = array(
 				'subscription'     => $subscription,

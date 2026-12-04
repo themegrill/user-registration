@@ -53,54 +53,58 @@ class UR_AJAX {
 		add_action( 'wp_ajax_nopriv_user_registration_nocache_headers', array( __CLASS__, 'add_nocache_headers' ) );
 
 		$ajax_events = array(
-			'user_input_dropped'                   => true,
-			'user_form_submit'                     => true,
-			'get_recent_nonce'                     => true,
-			'update_profile_details'               => true,
-			'profile_pic_upload'                   => true,
-			'ajax_login_submit'                    => true,
-			'send_test_email'                      => false,
-			'create_form'                          => false,
-			'rated'                                => false,
-			'dashboard_widget'                     => false,
-			'dismiss_notice'                       => false,
-			'dismiss_notice_per_user'              => false,
-			'import_form_action'                   => false,
-			'template_licence_check'               => false,
-			'captcha_setup_check'                  => false,
-			'install_extension'                    => false,
-			'profile_pic_remove'                   => false,
-			'form_save_action'                     => false,
-			'login_settings_save_action'           => false,
-			'embed_form_action'                    => false,
-			'embed_page_list'                      => false,
-			'allow_usage_dismiss'                  => false,
-			'cancel_email_change'                  => false,
-			'email_setting_status'                 => false,
-			'locked_form_fields_notice'            => false,
-			'search_global_settings'               => false,
-			'php_notice_dismiss'                   => false,
-			'locate_form_action'                   => false,
-			'form_preview_save'                    => false,
-			'generate_row_settings'                => false,
-			'my_account_selection_validator'       => false,
-			'lost_password_selection_validator'    => false,
-			'save_payment_settings'                => false,
-			'disable_user'                         => false,
-			'validate_payment_currency'            => false,
-			'save_captcha_settings'                => false,
-			'reset_captcha_keys'                   => false,
-			'reset_payment_keys'                   => false,
-			'create_default_form'                  => false,
-			'generate_required_pages'              => false,
-			'handle_default_wordpress_login'       => false,
-			'enable_emails'                        => false,
-			'skip_site_assistant_section'          => false,
-			'login_settings_page_validation'       => false,
-			'activate_dependent_module'            => false,
-			'add_membership_field_to_default_form' => false,
-			'update_state_field'                   => true,
-
+			'user_input_dropped'                => true,
+			'user_form_submit'                  => true,
+			'get_recent_nonce'                  => true,
+			'update_profile_details'            => true,
+			'profile_pic_upload'                => true,
+			'ajax_login_submit'                 => true,
+			'send_test_email'                   => false,
+			'confirm_test_email'                => false,
+			'email_health_status'               => false,
+			'email_health_fix'                  => false,
+			'email_health_install_smart_smtp'   => false,
+			'create_form'                       => false,
+			'rated'                             => false,
+			'dashboard_widget'                  => false,
+			'dismiss_notice'                    => false,
+			'dismiss_notice_per_user'           => false,
+			'import_form_action'                => false,
+			'template_licence_check'            => false,
+			'captcha_setup_check'               => false,
+			'install_extension'                 => false,
+			'profile_pic_remove'                => false,
+			'form_save_action'                  => false,
+			'login_settings_save_action'        => false,
+			'embed_form_action'                 => false,
+			'embed_page_list'                   => false,
+			'allow_usage_dismiss'               => false,
+			'cancel_email_change'               => false,
+			'email_setting_status'              => false,
+			'locked_form_fields_notice'         => false,
+			'search_global_settings'            => false,
+			'php_notice_dismiss'                => false,
+			'locate_form_action'                => false,
+			'form_preview_save'                 => false,
+			'generate_row_settings'             => false,
+			'my_account_selection_validator'    => false,
+			'lost_password_selection_validator' => false,
+			'save_payment_settings'             => false,
+			'disable_user'                      => false,
+			'validate_payment_currency'         => false,
+			'save_captcha_settings'             => false,
+			'reset_captcha_keys'                => false,
+			'reset_payment_keys'                => false,
+			'create_default_form'               => false,
+			'generate_required_pages'           => false,
+			'handle_default_wordpress_login'    => false,
+			'enable_emails'                     => false,
+			'skip_site_assistant_section'       => false,
+			'migrate_existing_users'            => false,
+			'login_settings_page_validation'    => false,
+			'activate_dependent_module'         => false,
+			'update_state_field'                => true,
+			'toggle_logging'                    => false,
 		);
 
 		foreach ( $ajax_events as $ajax_event => $nopriv ) {
@@ -219,8 +223,7 @@ class UR_AJAX {
 	 * @return void
 	 */
 	public static function user_form_submit() {
-		$nonce_value = isset( $_POST['ur_frontend_form_nonce'] ) ? wp_unslash( sanitize_key( $_POST['ur_frontend_form_nonce'] ) ) : '';
-		ur_process_registration( $nonce_value );
+		ur_process_registration();
 	}
 
 
@@ -491,6 +494,17 @@ class UR_AJAX {
 					'file_extension' => $file_extension,
 				);
 
+				$encrypted_files = crypt_the_string( maybe_serialize( $files ), 'e' );
+
+				if ( false === $encrypted_files ) {
+					@unlink( $file_path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+					wp_send_json_error(
+						array(
+							'message' => __( 'File cannot be uploaded.', 'user-registration' ),
+						)
+					);
+				}
+
 				$attachment_id = wp_rand();
 
 				ur_clean_tmp_files();
@@ -498,7 +512,7 @@ class UR_AJAX {
 				wp_send_json_success(
 					array(
 						'attachment_id' => $attachment_id,
-						'upload_files'  => crypt_the_string( maybe_serialize( $files ), 'e' ),
+						'upload_files'  => $encrypted_files,
 						'url'           => $url,
 					)
 				);
@@ -562,6 +576,21 @@ class UR_AJAX {
 			wp_send_json_error( array( 'message' => __( 'You do not have permission to send test email.', 'user-registration' ) ) );
 			wp_die( - 1 );
 		}
+
+		$emails_disabled = ur_option_checked( 'user_registration_email_setting_disable_email' );
+
+		$email = sanitize_email( isset( $_POST['email'] ) ? wp_unslash( $_POST['email'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! is_email( $email ) ) {
+			$invalid_message = __( 'Please enter a valid email address.', 'user-registration' );
+			wp_send_json_error(
+				array(
+					'code'      => 'invalid_email',
+					'message'   => $invalid_message,
+					'raw_error' => $invalid_message,
+				)
+			);
+		}
+
 		/**
 		 * Filter to test mail from name.
 		 * Default value is get_option('user_registration_email_from_name').
@@ -574,30 +603,81 @@ class UR_AJAX {
 		 * Default value is get_option('user_registration_email_from_address').
 		 */
 		$sender_email = apply_filters( 'wp_mail_from', get_option( 'user_registration_email_from_address', get_option( 'admin_email' ) ) );
-		$email        = sanitize_email( isset( $_POST['email'] ) ? wp_unslash( $_POST['email'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
 		/* translators: %s - WP mail from name */
-		$subject = 'User Registration & Membership: ' . sprintf( esc_html__( 'Test email from %s', 'user-registration' ), $from_name );
-		$header  = array(
+		$subject         = 'User Registration & Membership: ' . sprintf( esc_html__( 'Test email from %s', 'user-registration' ), $from_name );
+		$header          = array(
 			'From:' . $from_name . ' <' . $sender_email . '>',
 			'Reply-To:' . $sender_email,
 			'Content-Type:text/html; charset=UTF-8',
 		);
-		$message =
-			'Congratulations,<br>
-		Your test email has been received successfully.<br>
-		We thank you for trying out User Registration & Membership and joining our mission to make sure you get your emails delivered.<br>
-		Regards,<br>
-		User Registration & Membership Team';
+		$paragraph_style = 'margin: 0 0 16px 0; color: #000000; font-size: 16px; line-height: 1.6;';
+		$message         = sprintf( '<p style="%s">%s</p>', $paragraph_style, esc_html__( 'Congratulations,', 'user-registration' ) )
+			. sprintf( '<p style="%s">%s</p>', $paragraph_style, esc_html__( 'Your test email has been received successfully.', 'user-registration' ) )
+			. sprintf( '<p style="%s">%s</p>', $paragraph_style, esc_html__( 'We thank you for trying out User Registration & Membership and joining our mission to make sure you get your emails delivered.', 'user-registration' ) )
+			. sprintf( '<p style="%s">%s<br>%s</p>', $paragraph_style, esc_html__( 'Regards,', 'user-registration' ), esc_html__( 'User Registration & Membership Team', 'user-registration' ) );
+		$message         = user_registration_process_email_content( ur_wrap_email_body_content( $message ) );
 
 		$status = wp_mail( $email, $subject, $message, $header );
+		do_action( 'user_registration_email_send_after' );
+
+		$defer_completion = ! empty( $_POST['defer_completion'] ); // phpcs:ignore WordPress.Security.NonceVerification
 
 		if ( $status ) {
-			update_option( 'user_registration_successful_test_mail', true );
-			wp_send_json_success( array( 'message' => __( 'Test email was sent successfully! Please check your inbox to make sure it is delivered.', 'user-registration' ) ) );
+			UR_Email_Health::clear_failures();
+			if ( ! $defer_completion ) {
+				update_option( 'user_registration_successful_test_mail', true );
+			}
+			wp_send_json_success(
+				array(
+					'message'         => __( 'Test email was sent successfully! Please check your inbox to make sure it is delivered.', 'user-registration' ),
+					'email'           => $email,
+					'emails_disabled' => $emails_disabled,
+					'report'          => UR_Email_Health::get_report( '', UR_Email_Health::PROBE_SKIP ),
+				)
+			);
 		} else {
 			$error_message = apply_filters( 'user_registration_email_send_failed_message', '' );
-			wp_send_json_error( array( 'message' => sprintf( __( 'Test email was unsuccessful!. %s', 'user-registration' ), $error_message ) ) );
+			$raw_error     = apply_filters( 'user_registration_email_send_failed_raw_message', '' );
+			if ( '' === $raw_error ) {
+				$stripped  = trim( wp_strip_all_tags( $error_message ) );
+				$raw_error = '' !== $stripped ? $stripped : __( 'Your server could not send the email.', 'user-registration' );
+			}
+			UR_Email_Health::record_failure( $raw_error, 'test' );
+			wp_send_json_error(
+				array(
+					/* translators: %s: error message */
+					'message'         => sprintf( __( 'Test email was unsuccessful! %s', 'user-registration' ), $error_message ),
+					'raw_error'       => $raw_error,
+					'emails_disabled' => $emails_disabled,
+					'report'          => UR_Email_Health::get_report( 'failed', UR_Email_Health::PROBE_SKIP ),
+				)
+			);
 		}
+	}
+
+	/**
+	 * Confirm test email delivery and mark the Site Assistant step complete.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return void
+	 */
+	public static function confirm_test_email() {
+		check_ajax_referer( 'test_email_nonce', 'nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You do not have permission to confirm test email.', 'user-registration' ) ) );
+		}
+
+		update_option( 'user_registration_successful_test_mail', true );
+		UR_Email_Health::clear_failures();
+
+		wp_send_json_success(
+			array(
+				'message' => __( 'Test email delivery confirmed.', 'user-registration' ),
+				'report'  => UR_Email_Health::get_report( '', UR_Email_Health::PROBE_SKIP ),
+			)
+		);
 	}
 
 	/**
@@ -639,14 +719,17 @@ class UR_AJAX {
 	public static function form_preview_save() {
 		check_ajax_referer( 'ur_form_preview_nonce', 'security' );
 
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'manage_user_registration' ) ) {
 			wp_send_json_error( array( 'message' => __( 'You do not have permission.', 'user-registration' ) ) );
-			wp_die( - 1 );
 		}
-		$form_id = isset( $_POST['id'] ) ? sanitize_text_field( $_POST['id'] ) : '';
-		$theme   = isset( $_POST['theme'] ) ? sanitize_text_field( $_POST['theme'] ) : '';
 
-		if ( empty( $form_id ) || empty( $theme ) ) {
+		$form_id = 0;
+		if ( isset( $_POST['id'] ) && is_scalar( $_POST['id'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$form_id = absint( wp_unslash( $_POST['id'] ) );
+		}
+		$theme = isset( $_POST['theme'] ) ? sanitize_text_field( wp_unslash( $_POST['theme'] ) ) : '';
+
+		if ( empty( $form_id ) || empty( $theme ) || 'user_registration' !== get_post_type( $form_id ) ) {
 			wp_send_json_error( array( 'message' => __( 'Insufficient information', 'user-registration' ) ) );
 		}
 
@@ -1039,28 +1122,32 @@ class UR_AJAX {
 			wp_send_json_error( array( 'message' => __( 'You do not have permission.', 'user-registration' ) ) );
 		}
 
-		$settings_data = $_POST['data']['setting_data'];
-
-		$settings_data = array_values(
-			array_filter(
-				$settings_data,
-				function ( $item ) {
-					return isset( $item['option'] ) && $item['option'] !== 'user_registration_form_setting_general_advanced';
+		$settings_data = isset( $_POST['data']['setting_data'] ) && is_array( $_POST['data']['setting_data'] ) ? wp_unslash( $_POST['data']['setting_data'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values are sanitized against declared field types before saving.
+		$login_section = array( 'settings' => array() );
+		foreach ( array( get_login_form_settings(), get_login_field_settings() ) as $definition ) {
+			foreach ( $definition['sections'] as $section ) {
+				foreach ( $section['settings'] as $field ) {
+					if ( ! empty( $field['id'] ) && isset( $field['type'] ) && 'button' !== $field['type'] ) {
+						$login_section['settings'][] = $field;
+					}
 				}
-			)
-		);
-
-		$output = array();
+			}
+		}
+		$allowed_keys = array_column( $login_section['settings'], 'id' );
+		$output       = array();
 		foreach ( $settings_data as $item ) {
-			if ( isset( $item['option'] ) ) {
-				$output[ $item['option'] ] = isset( $item['value'] ) ? $item['value'] : '';
+			if ( is_array( $item ) && isset( $item['option'], $item['value'] ) && is_string( $item['option'] ) && is_scalar( $item['value'] ) && in_array( $item['option'], $allowed_keys, true ) ) {
+				$output[ $item['option'] ] = $item['value'];
 			}
 		}
 
 		do_action( 'user_registration_validation_before_login_form_save', $output );
 
-		if ( ur_string_to_bool( $output['user_registration_login_options_enable_recaptcha'] ) ) {
-			if ( '' === $output['user_registration_login_options_configured_captcha_type'] || ! $output['user_registration_login_options_configured_captcha_type'] ) {
+		if ( ur_string_to_bool( $output['user_registration_login_options_enable_recaptcha'] ?? false ) ) {
+			$configured_captcha_type = isset( $output['user_registration_login_options_configured_captcha_type'] ) ? $output['user_registration_login_options_configured_captcha_type'] : '';
+
+			// An empty selection is fine as long as the site-wide default type already has usable keys.
+			if ( ! ur_captcha_type_has_keys( $configured_captcha_type ) && ! ur_captcha_type_has_keys( get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' ) ) ) {
 				wp_send_json_error(
 					array(
 						'message' => esc_html__( "Seems like you haven't selected the reCAPTCHA type (Configured Captcha).", 'user-registration' ),
@@ -1069,7 +1156,7 @@ class UR_AJAX {
 			}
 		}
 
-		if ( ur_string_to_bool( $output['user_registration_login_options_prevent_core_login'] ) ) {
+		if ( ur_string_to_bool( $output['user_registration_login_options_prevent_core_login'] ?? false ) ) {
 
 			$login_redirect_value = isset( $output['user_registration_login_options_login_redirect_url'] ) ? $output['user_registration_login_options_login_redirect_url'] : '';
 			if ( empty( $login_redirect_value ) || ! is_numeric( $login_redirect_value ) ) {
@@ -1102,7 +1189,7 @@ class UR_AJAX {
 		}
 
 		// check for valid lost password and reset password page.
-		if ( ur_string_to_bool( $output['user_registration_login_options_lost_password'] ) ) {
+		if ( ur_string_to_bool( $output['user_registration_login_options_lost_password'] ?? false ) ) {
 
 			if ( ! empty( $output['user_registration_lost_password_page_id'] ) && ( is_numeric( $output['user_registration_lost_password_page_id'] ) ) ) {
 				$is_page_lost_password_page = ur_find_lost_password_in_page( sanitize_text_field( wp_unslash( $output['user_registration_lost_password_page_id'] ) ) );
@@ -1145,14 +1232,16 @@ class UR_AJAX {
 					update_option( 'user_registration_login_options_login_redirect_url', $settings );
 				}
 			}
-			update_option( $key, $settings );
+			$output[ $key ] = $settings;
 		}
+
+		ur_save_settings_options( $login_section, $output );
 
 		/**
 		 * Action after form setting save.
 		 * Default is the $_POST['data'].
 		 */
-		do_action( 'user_registration_after_login_form_settings_save', wp_unslash( $settings_data ) ); //phpcs:ignore
+		do_action( 'user_registration_after_login_form_settings_save', $settings_data );
 
 		wp_send_json_success(
 			array()
@@ -1710,6 +1799,12 @@ class UR_AJAX {
 			wp_send_json_error( $status );
 		}
 
+		$package_error = ur_get_addon_package_error( $api );
+
+		if ( ! empty( $package_error ) ) {
+			wp_send_json_error( array_merge( $status, $package_error ) );
+		}
+
 		$status['pluginName'] = $api->name;
 
 		$skin     = new WP_Ajax_Upgrader_Skin();
@@ -1799,7 +1894,7 @@ class UR_AJAX {
 
 		$form_id = UR()->form->create( $title, $template );
 
-		if ( $form_id ) {
+		if ( $form_id && ! is_wp_error( $form_id ) ) {
 			$data = array(
 				'id'       => $form_id,
 				'redirect' => add_query_arg(
@@ -1911,7 +2006,16 @@ class UR_AJAX {
 				$button = '<div class="action-buttons"><a class="button activate-license-now" href="' . esc_url( admin_url( 'admin.php?page=user-registration-settings&tab=license' ) ) . '" rel="noreferrer noopener" target="_blank">' . esc_html__( 'Activate License', 'user-registration' ) . '</a></div>';
 				wp_send_json_success( array( 'action_button' => $button ) );
 			} else {
-				$button = '<div class="action-buttons"><a class="button upgrade-now" href="' . esc_url( ur_utm_url( 'https://wpuserregistration.com/upgrade/', array( 'source' => 'builder-fields', 'medium' => 'popup' ) ) ) . '" rel="noreferrer noopener" target="_blank">' . esc_html__( 'Upgrade Plan', 'user-registration' ) . '</a></div>';
+				$button = '<div class="action-buttons"><a class="button upgrade-now" href="' . esc_url(
+					ur_utm_url(
+						'https://wpuserregistration.com/upgrade/',
+						array(
+							'source'  => 'builder-fields',
+							'medium'  => 'popup',
+							'content' => ! empty( $slug ) ? $slug : 'locked-field',
+						)
+					)
+				) . '" rel="noreferrer noopener" target="_blank">' . esc_html__( 'Upgrade Plan', 'user-registration' ) . '</a></div>';
 				wp_send_json_success( array( 'action_button' => $button ) );
 			}
 		}
@@ -1920,17 +2024,16 @@ class UR_AJAX {
 		$license_plan = $license_plan . ' plan';
 		$license_plan = trim( $license_plan );
 
-		if ( 'themegrill agency plan' === $license_plan || 'professional plan' === $license_plan || 'plus plan' === $license_plan ) {
-			$license_plan = 'themegrill agency plan or professional plan or plus plan';
+		$plus_and_above_plan = 'plus plan';
+		$all_paid_tiers      = array( 'plus', 'professional', 'personal', 'themegrill agency' );
+
+		if ( 'themegrill agency plan' === $license_plan || 'professional plan' === $license_plan ) {
+			$license_plan = $plus_and_above_plan;
 		}
 		if ( strtolower( $plan ) === $license_plan ) {
-			if ( 'themegrill agency plan or professional plan or plus plan' === $license_plan ) {
-				$plan_list = array( 'plus', 'professional', 'personal', 'themegrill agency' );
-			} else {
-				$plan_list = array( 'personal' );
-			}
-		} elseif ( strtolower( $plan ) === 'personal plan' && 'themegrill agency plan or professional plan or plus plan' === $license_plan ) {
-			$plan_list = array( 'plus', 'professional', 'personal', 'themegrill agency' );
+			$plan_list = $plus_and_above_plan === $license_plan ? $all_paid_tiers : array( 'personal' );
+		} elseif ( strtolower( $plan ) === 'personal plan' && $plus_and_above_plan === $license_plan ) {
+			$plan_list = $all_paid_tiers;
 		} else {
 			$plan_list = array();
 		}
@@ -2330,62 +2433,13 @@ class UR_AJAX {
 	}
 
 	public static function get_recent_nonce() {
-		$form_ids = isset( $_POST['form_ids'] ) ? array_filter( explode( ',', sanitize_text_field( $_POST['form_ids'] ) ) ) : array();
-		$for      = isset( $_POST['nonce_for'] ) ? sanitize_text_field( $_POST['nonce_for'] ) : 'registration';
-
-		if ( 'registration' === $for ) {
-
-			if ( empty( $form_ids ) ) {
-				wp_send_json_error(
-					array(
-						__( 'Form ID is missing!', 'user-registration' ),
-					)
-				);
-			}
-			foreach ( $form_ids as $form_id ) {
-				$form = ur_get_form_fields( $form_id );
-				if ( empty( $form ) ) {
-					wp_send_json_error(
-						array(
-							__( 'Form not found!', 'user-registration' ),
-						)
-					);
-				}
-			}
+		// Only the login form needs a public nonce refresh. A request referer is not authorization.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Public guest nonce refresh does not require an existing nonce.
+		if ( ! isset( $_POST['nonce_for'] ) || 'login' !== $_POST['nonce_for'] ) {
+			wp_send_json_error( array( __( 'Invalid nonce request.', 'user-registration' ) ), 400 );
 		}
 
-		// Strict referer verification
-		$referer      = wp_get_referer();
-		$allowed_host = parse_url( home_url(), PHP_URL_HOST );
-		$referer_host = parse_url( $referer, PHP_URL_HOST );
-
-		if ( ! $referer || $referer_host !== $allowed_host ) {
-			wp_send_json_error(
-				array(
-					__( 'Invalid form submission source.', 'user-registration' ),
-				)
-			);
-		}
-		$updated_nonce_array = array();
-		switch ( $for ) {
-			case 'registration':
-				foreach ( $form_ids as $form_id ) {
-					$updated_nonce_array[ $form_id ] = wp_create_nonce( 'ur_frontend_form_id-' . $form_id );
-				}
-				break;
-			default:
-				$updated_nonce_array = wp_create_nonce( 'ur_login_form_save_nonce' );
-				break;
-		}
-
-		if ( empty( $updated_nonce_array ) ) {
-			wp_send_json_error(
-				array(
-					__( 'Nonce could not be updated', 'user-registration' ),
-				)
-			);
-		}
-		wp_send_json_success( $updated_nonce_array );
+		wp_send_json_success( wp_create_nonce( 'ur_login_form_save_nonce' ) );
 	}
 
 	public static function validate_payment_currency() {
@@ -2702,10 +2756,133 @@ class UR_AJAX {
 				);
 				break;
 
+			case 'legacy_payment_fields':
+				update_option( 'user_registration_legacy_payment_fields_notice_dismissed', true );
+				wp_send_json_success(
+					array(
+						'message' => __( 'Legacy payment fields notice dismissed.', 'user-registration' ),
+					)
+				);
+				break;
+
 			default:
 				wp_send_json_error( array( 'message' => __( 'Invalid section specified.', 'user-registration' ) ) );
 				break;
 		}
+	}
+
+	/**
+	 * Option name used as the lock that serializes linking of existing users.
+	 */
+	const LINK_USERS_LOCK = 'ur_link_existing_users_lock';
+
+	/**
+	 * Take the lock that stops two requests from linking users at the same time and adding duplicate ur_form_id rows.
+	 *
+	 * The unique option name makes creating the row atomic, as WordPress core does for its own locks.
+	 * A lock older than a minute is treated as left over from a failed request and taken over.
+	 *
+	 * @return bool True if this request now holds the lock.
+	 */
+	private static function acquire_link_users_lock() {
+		global $wpdb;
+
+		$now = time();
+
+		if ( add_option( self::LINK_USERS_LOCK, $now, '', 'no' ) ) {
+			return true;
+		}
+
+		$held_since = (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LINK_USERS_LOCK ) );
+
+		if ( ! $held_since ) {
+			return add_option( self::LINK_USERS_LOCK, $now, '', 'no' );
+		}
+
+		if ( ( $now - $held_since ) < MINUTE_IN_SECONDS ) {
+			return false;
+		}
+
+		// Compare and swap, so only one request can take over a stale lock.
+		return 1 === $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", $now, self::LINK_USERS_LOCK, $held_since ) );
+	}
+
+	/**
+	 * Migrate unlinked users to a designated registration form in bounded chunks.
+	 *
+	 * @return void
+	 */
+	public static function migrate_existing_users() {
+		check_ajax_referer( 'wp_rest', 'security' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'You do not have permission to link users.', 'user-registration' ),
+				)
+			);
+		}
+
+		$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0;
+		if ( ! $form_id || 'user_registration' !== get_post_type( $form_id ) || 'publish' !== get_post_status( $form_id ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'Invalid or unpublished registration form selected.', 'user-registration' ),
+				)
+			);
+		}
+
+		if ( ! self::acquire_link_users_lock() ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'Users are already being linked. Please try again in a moment.', 'user-registration' ),
+				)
+			);
+		}
+
+		$current_user_id = get_current_user_id();
+
+		// Exclude acting admin via query args so fresh single-admin sites don't flag the installer's account.
+		$chunk_size = 500;
+		$user_ids   = get_users( ur_get_unlinked_users_query_args( array( 'number' => $chunk_size + 1 ) ) );
+
+		// The extra row only signals that another batch is needed, so it is not linked in this one.
+		$has_more = count( $user_ids ) > $chunk_size;
+		$user_ids = array_slice( $user_ids, 0, $chunk_size );
+
+		if ( empty( $user_ids ) ) {
+			delete_option( self::LINK_USERS_LOCK );
+			// Another admin may have linked everyone, so this admin's cached count is stale.
+			ur_clear_unlinked_users_count_cache( $current_user_id );
+			wp_send_json_success(
+				array(
+					'message'  => __( 'No unlinked users found to link.', 'user-registration' ),
+					'count'    => 0,
+					'has_more' => false,
+				)
+			);
+		}
+
+		$migrated_count = 0;
+		foreach ( $user_ids as $user_id ) {
+			// Atomically link only if not already associated by a concurrent process.
+			$added = add_user_meta( (int) $user_id, 'ur_form_id', $form_id, true );
+			if ( $added ) {
+				$migrated_count++;
+			}
+		}
+
+		delete_option( self::LINK_USERS_LOCK );
+		ur_clear_unlinked_users_count_cache( $current_user_id );
+
+		wp_send_json_success(
+			array(
+				/* translators: %d: number of users migrated */
+				'message'  => sprintf( _n( '%d user successfully linked to registration form.', '%d users successfully linked to registration form.', $migrated_count, 'user-registration' ), $migrated_count ),
+				'count'    => $migrated_count,
+				'has_more' => $has_more,
+			)
+		);
 	}
 
 	public static function login_settings_page_validation() {
@@ -2845,6 +3022,242 @@ class UR_AJAX {
 			array(
 				'state'     => $option,
 				'has_state' => $has_state,
+			)
+		);
+	}
+
+	/**
+	 * Toggle user registration logging state.
+	 *
+	 * @return void
+	 */
+	public static function toggle_logging() {
+		check_ajax_referer( 'ur_toggle_logging_nonce', 'security' );
+
+		if ( ! current_user_can( 'manage_user_registration' ) && ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'user-registration' ) ) );
+		}
+
+		$enabled = ! empty( $_POST['enabled'] ) && ( 'true' === $_POST['enabled'] || '1' === $_POST['enabled'] );
+		// Store setting compatible with ur_option_checked and Settings page.
+		update_option( 'user_registration_enable_log', $enabled ? 'yes' : 'no' );
+
+		wp_send_json_success(
+			array(
+				'enabled' => $enabled,
+				'message' => $enabled
+					? __( 'Logging enabled.', 'user-registration' )
+					: __( 'Logging disabled.', 'user-registration' ),
+			)
+		);
+	}
+
+	/**
+	 * Return the current Email Health diagnostic report.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return void
+	 */
+	public static function email_health_status() {
+		check_ajax_referer( 'ur_email_health_nonce', 'security' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You do not have permission to view email health.', 'user-registration' ) ) );
+		}
+
+		$issue = isset( $_POST['issue'] ) ? UR_Email_Health::sanitize_incoming_issue( wp_unslash( $_POST['issue'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+		$probe_mode = ! empty( $_POST['recheck'] ) ? UR_Email_Health::PROBE_REFRESH : UR_Email_Health::PROBE_CACHED; // phpcs:ignore WordPress.Security.NonceVerification
+
+		wp_send_json_success(
+			array(
+				'report' => UR_Email_Health::get_report( $issue, $probe_mode ),
+			)
+		);
+	}
+
+	/**
+	 * Apply a 1-click Email Health fix and return the refreshed diagnostic report.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return void
+	 */
+	public static function email_health_fix() {
+		check_ajax_referer( 'ur_email_health_nonce', 'security' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You do not have permission to modify email settings.', 'user-registration' ) ) );
+		}
+
+		$fix_action = isset( $_POST['fix_action'] ) ? sanitize_key( wp_unslash( $_POST['fix_action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$issue      = isset( $_POST['issue'] ) ? UR_Email_Health::sanitize_incoming_issue( wp_unslash( $_POST['issue'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$message    = '';
+
+		switch ( $fix_action ) {
+			case 'enable_emails':
+				update_option( 'user_registration_email_setting_disable_email', 'no' );
+				UR_Email_Health::clear_failures();
+				$message = __( 'Registration emails enabled.', 'user-registration' );
+				break;
+
+			case 'enable_confirmation':
+				update_option( 'user_registration_enable_email_confirmation', 'yes' );
+				$message = __( '"Email Confirmation" enabled.', 'user-registration' );
+				break;
+
+			case 'update_from_address':
+				$raw_from     = isset( $_POST['from_address'] ) ? trim( (string) wp_unslash( $_POST['from_address'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				$raw_parts    = explode( ',', $raw_from );
+				$clean_emails = array();
+
+				foreach ( $raw_parts as $part ) {
+					$candidate = trim( $part );
+					$sanitized = sanitize_email( $candidate );
+					if ( '' === $candidate || $sanitized !== $candidate || ! is_email( $sanitized ) ) {
+						wp_send_json_error( array( 'message' => __( 'Please enter a valid email address.', 'user-registration' ) ) );
+					}
+					$clean_emails[] = $sanitized;
+				}
+
+				if ( empty( $clean_emails ) ) {
+					wp_send_json_error( array( 'message' => __( 'Please enter a valid email address.', 'user-registration' ) ) );
+				}
+
+				$from_address = implode( ', ', $clean_emails );
+				update_option( 'user_registration_email_from_address', $from_address );
+				/* translators: %s: updated sender email address */
+				$message = sprintf( __( 'Sender address updated to %s.', 'user-registration' ), $from_address );
+				break;
+
+			default:
+				wp_send_json_error( array( 'message' => __( 'Unknown email health action.', 'user-registration' ) ) );
+		}
+
+		wp_send_json_success(
+			array(
+				'message' => $message,
+				'report'  => UR_Email_Health::get_report( $issue, UR_Email_Health::PROBE_SKIP ),
+			)
+		);
+	}
+
+	/**
+	 * Install and activate SmartSMTP from WordPress.org when no other SMTP plugin is active.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return void
+	 */
+	public static function email_health_install_smart_smtp() {
+		check_ajax_referer( 'ur_email_health_nonce', 'security' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You do not have permission to install plugins.', 'user-registration' ) ) );
+		}
+
+		$issue = isset( $_POST['issue'] ) ? UR_Email_Health::sanitize_incoming_issue( wp_unslash( $_POST['issue'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$smtp  = UR_Email_Health::detect_smtp( array(), UR_Email_Health::PROBE_SKIP );
+
+		if ( isset( $smtp['status'] ) && in_array( $smtp['status'], array( 'other-smtp', 'other-smtp-unconfigured' ), true ) ) {
+			wp_send_json_error(
+				array(
+					/* translators: %s: active SMTP plugin name */
+					'message' => sprintf( __( 'Mail delivery is already managed by %s.', 'user-registration' ), $smtp['other_smtp_name'] ),
+				)
+			);
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+
+		$plugin_file = 'smart-smtp/smart-smtp.php';
+
+		if ( file_exists( WP_PLUGIN_DIR . '/' . $plugin_file ) ) {
+			if ( ! current_user_can( 'activate_plugin', $plugin_file ) ) {
+				wp_send_json_error( array( 'message' => __( 'Sorry, you are not allowed to activate plugins on this site.', 'user-registration' ) ) );
+			}
+
+			if ( is_plugin_inactive( $plugin_file ) ) {
+				$activated = activate_plugin( $plugin_file );
+				if ( is_wp_error( $activated ) ) {
+					wp_send_json_error( array( 'message' => $activated->get_error_message() ) );
+				}
+			}
+
+			UR_Email_Health::record_stat_event( 'smart_smtp_installed' );
+
+			wp_send_json_success(
+				array(
+					'message' => __( 'SmartSMTP activated.', 'user-registration' ),
+					'report'  => UR_Email_Health::get_report( $issue, UR_Email_Health::PROBE_SKIP ),
+				)
+			);
+		}
+
+		if ( ! current_user_can( 'install_plugins' ) || ! current_user_can( 'activate_plugins' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Sorry, you are not allowed to install plugins on this site.', 'user-registration' ) ) );
+		}
+
+		$api = plugins_api(
+			'plugin_information',
+			array(
+				'slug'   => 'smart-smtp',
+				'fields' => array(
+					'sections' => false,
+				),
+			)
+		);
+
+		if ( is_wp_error( $api ) || empty( $api->download_link ) ) {
+			wp_send_json_error(
+				array(
+					'message' => is_wp_error( $api )
+						? $api->get_error_message()
+						: __( 'Could not locate SmartSMTP package.', 'user-registration' ),
+				)
+			);
+		}
+
+		$skin     = new WP_Ajax_Upgrader_Skin();
+		$upgrader = new Plugin_Upgrader( $skin );
+		$result   = $upgrader->install( $api->download_link );
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+		}
+
+		if ( is_wp_error( $skin->result ) ) {
+			wp_send_json_error( array( 'message' => $skin->result->get_error_message() ) );
+		}
+
+		if ( $skin->get_errors()->get_error_code() ) {
+			wp_send_json_error( array( 'message' => implode( ' ', $skin->get_error_messages() ) ) );
+		}
+
+		if ( is_null( $result ) ) {
+			wp_send_json_error( array( 'message' => __( 'Unable to connect to the filesystem. Please confirm your credentials.', 'user-registration' ) ) );
+		}
+
+		if ( false === $result ) {
+			wp_send_json_error( array( 'message' => __( 'Could not install SmartSMTP. Please try again.', 'user-registration' ) ) );
+		}
+
+		if ( is_plugin_inactive( $plugin_file ) ) {
+			$activated = activate_plugin( $plugin_file );
+			if ( is_wp_error( $activated ) ) {
+				wp_send_json_error( array( 'message' => $activated->get_error_message() ) );
+			}
+		}
+
+		UR_Email_Health::record_stat_event( 'smart_smtp_installed' );
+
+		wp_send_json_success(
+			array(
+				'message' => __( 'SmartSMTP installed & activated.', 'user-registration' ),
+				'report'  => UR_Email_Health::get_report( $issue, UR_Email_Health::PROBE_SKIP ),
 			)
 		);
 	}
