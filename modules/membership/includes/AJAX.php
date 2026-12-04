@@ -878,6 +878,31 @@ class AJAX {
 		return '' !== $saved_token && hash_equals( $saved_token, $cookie_token );
 	}
 
+	/**
+	 * Whether this payment should sign the member in.
+	 *
+	 * Auto login is for a visitor who just registered. A member who is already
+	 * signed in must keep that session: login_member() rotates the auth cookie
+	 * and the payment nonce already on the page stops matching.
+	 *
+	 * @param int  $member_id  Member user ID.
+	 * @param bool $payment_ok Whether the payment succeeded.
+	 * @return bool
+	 */
+	private static function should_auto_login_after_payment( $member_id, $payment_ok ) {
+		$member_id = absint( $member_id );
+
+		if ( ! $payment_ok || 1 > $member_id ) {
+			return false;
+		}
+
+		if ( 'auto_login' !== ur_get_user_login_option( $member_id ) ) {
+			return false;
+		}
+
+		return get_current_user_id() !== $member_id;
+	}
+
 	public static function confirm_payment() {
 
 		ur_membership_verify_nonce( 'urm_confirm_payment' );
@@ -965,7 +990,7 @@ class AJAX {
 
 			$form_response = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array();
 			$data          = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() );
-			if ( 'auto_login' === ur_get_user_login_option( $member_id ) && 'failed' !== $payment_status ) {
+			if ( self::should_auto_login_after_payment( $member_id, 'failed' !== $payment_status ) ) {
 				$members_service = new MembersService();
 				$password        = isset( $data['password'] ) ? $data['password'] : '';
 				$logged_in       = $members_service->login_member( $member_id, true, $password );
@@ -1218,7 +1243,7 @@ class AJAX {
 
 			$data = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() );
 
-			if ( $subscription_is_active && 'auto_login' === ur_get_user_login_option( $member_id ) ) {
+			if ( self::should_auto_login_after_payment( $member_id, $subscription_is_active ) ) {
 				$members_service = new MembersService();
 				$logged_in       = $members_service->login_member( $member_id, true, isset( $data['password'] ) ? $data['password'] : '' );
 				if ( ! $logged_in ) {
