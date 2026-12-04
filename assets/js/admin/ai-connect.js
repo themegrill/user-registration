@@ -185,10 +185,72 @@
 		setPop(true);
 	}
 
-	$(document).on("keydown", function (event) {
-		if ("Escape" === event.key && !$("#ur-ai-ready-pop").prop("hidden")) {
-			setPop(false);
+	var tutorialSrc = "https://www.youtube.com/embed/CONolTgnlT0?autoplay=1&rel=0";
+
+	function tutorialPop() {
+		var pop = $("#ur-ai-video-pop");
+
+		if (pop.length) {
+			return pop;
+		}
+
+		pop = $(
+			'<div class="ur-ai-video-pop" id="ur-ai-video-pop" hidden>' +
+				'<div class="ur-ai-video-pop__frame">' +
+				'<iframe title="' +
+				$("<div>").text(i18n.tutorial || "").html() +
+				'" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>' +
+				"</div>" +
+				"</div>"
+		);
+		$("body").append(pop);
+
+		return pop;
+	}
+
+	function openTutorial() {
+		var pop = tutorialPop();
+
+		pop.find("iframe").attr("src", tutorialSrc);
+		pop.prop("hidden", false);
+	}
+
+	function closeTutorial() {
+		var pop = $("#ur-ai-video-pop");
+
+		if (!pop.length || pop.prop("hidden")) {
 			return;
+		}
+
+		pop.prop("hidden", true);
+		pop.find("iframe").attr("src", "");
+	}
+
+	$(document).on("click", ".ur-ai-watch", function (event) {
+		event.preventDefault();
+		openTutorial();
+	});
+
+	$(document).on("click", "#ur-ai-video-pop", function (event) {
+		if (event.target === this) {
+			closeTutorial();
+		}
+	});
+
+	$(document).on("keydown", function (event) {
+		if ("Escape" !== event.key) {
+			return;
+		}
+
+		var video = $("#ur-ai-video-pop");
+
+		if (video.length && !video.prop("hidden")) {
+			closeTutorial();
+			return;
+		}
+
+		if (!$("#ur-ai-ready-pop").prop("hidden")) {
+			setPop(false);
 		}
 	});
 

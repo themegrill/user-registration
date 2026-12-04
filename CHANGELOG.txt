@@ -9,7 +9,7 @@
 * Tweak    - Payments, coupons and other module features follow the Modules and addons switch, instead of each adding its own.
 * Tweak    - The Connect MCP tab hides Save Changes and explains the connection in plain words. Removing a required form field is refused in the preview.
 * Tweak    - Site checks open on the AI settings page when a check fails, and can be closed.
-* Tweak    - The Connect MCP card ends with the same Learn more line as AI Integration.
+* Tweak    - Watch the tutorial opens the intro video, on the AI Integration card and on Connect MCP.
 
 = 5.3.3    - 27/11/2026 =
 * Fix      - Images in admin notices now show correctly.
