@@ -198,7 +198,42 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 			$result['created_at']       = $payment_date;
 		}
 
+		if ( ! empty( $result ) ) {
+			// Deferred Stripe upgrades leave urms.coupon empty until payment; the pending order already
+			// holds the claim (and sometimes coupon_data). Prefer those so create_subscription() still
+			// applies 100%/partial coupons. Refs themegrill/user-registration-pro#2157.
+			$result['coupon'] = $this->resolve_order_coupon( $order_id, $result['coupon'] ?? '' );
+		}
+
 		return ! $result ? array() : $result;
+	}
+
+	/**
+	 * Coupon code for an order: prefer order-scoped markers over the live subscription column.
+	 *
+	 * @param int    $order_id            Order ID.
+	 * @param string $subscription_coupon Fallback from urms.coupon (may be empty on deferred upgrades).
+	 * @return string
+	 * @since x.x.x
+	 */
+	public function resolve_order_coupon( $order_id, $subscription_coupon = '' ) {
+		$claim = $this->get_order_meta_by_order_id_and_meta_key( $order_id, 'urm_coupon_usage_claim' );
+
+		if ( ! empty( $claim['meta_value'] ) ) {
+			return sanitize_text_field( $claim['meta_value'] );
+		}
+
+		$coupon_data_meta = $this->get_order_meta_by_order_id_and_meta_key( $order_id, 'coupon_data' );
+
+		if ( ! empty( $coupon_data_meta['meta_value'] ) ) {
+			$decoded = json_decode( $coupon_data_meta['meta_value'], true );
+
+			if ( ! empty( $decoded['coupon_code'] ) ) {
+				return sanitize_text_field( $decoded['coupon_code'] );
+			}
+		}
+
+		return is_string( $subscription_coupon ) ? sanitize_text_field( $subscription_coupon ) : '';
 	}
 
 	public function get_order_metas( $order_id ) {

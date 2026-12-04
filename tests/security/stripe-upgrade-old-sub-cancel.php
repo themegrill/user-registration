@@ -122,7 +122,15 @@ namespace {
 		public static function log_error( $gateway, $message, $context = array() ) {}
 	}
 
+	class MembersService {
+		public function maybe_grant_pending_role( $member_id ) {}
+	}
+
 	class SubscriptionService {
+		public function prepare_upgrade_subscription_data( $item_id, $member_id, $context ) {
+			return array( 'item_id' => $item_id, 'status' => 'active' );
+		}
+
 		public function cancel_subscription( $order, $subscription, $force_cancel = false ) {
 			$GLOBALS['canceled_subs'][] = array(
 				'via'          => 'SubscriptionService',
@@ -136,6 +144,16 @@ namespace {
 	class OrdersRepoDouble {
 		public function get_member_orders( $member_id ) {
 			return $GLOBALS['latest_order'];
+		}
+
+		public function settle_coupon_claim( $order_id, $status ) {}
+
+		public function delete_order_meta( $args ) {}
+
+		public function delete( $order_id ) {}
+
+		public function get_order_meta_by_order_id_and_meta_key( $order_id, $meta_key ) {
+			return array();
 		}
 
 		public function get_order_by_transaction_id( $tx_id ) {
@@ -193,6 +211,10 @@ namespace {
 
 	eval(
 		'class StripeUpgradeSafetyRunner {
+			const CHARGE_PAID = "paid";
+			const CHARGE_UNPAID = "unpaid";
+			const CHARGE_UNKNOWN = "unknown";
+			const CANCELABLE_INTENT_STATUSES = array( "requires_payment_method", "requires_confirmation", "requires_action", "requires_capture" );
 			public $members_orders_repository;
 			public $orders_repository;
 			public $members_subscription_repository;
@@ -243,9 +265,9 @@ namespace {
 			' . security_function( $stripe_file, 'cancel_replaced_subscription_for_paid_upgrade' ) . '
 			' . security_function( $stripe_file, 'ensure_paid_upgrade_records_active' ) . '
 			' . security_function( $stripe_file, 'cancel_previous_upgrade_subscription' ) . '
-			' . security_function( $stripe_file, 'complete_paid_upgrade' ) . '
 			' . security_function( $stripe_file, 'revert_subscription' ) . '
-			' . security_function( $stripe_file, 'stripe_charge_succeeded' ) . '
+			' . security_function( $stripe_file, 'cancel_unpaid_upgrade_payment' ) . '
+			' . security_function( $stripe_file, 'get_upgrade_charge_state' ) . security_function( $stripe_file, 'get_live_local_subscription_status' ) . security_function( $stripe_file, 'apply_deferred_stripe_upgrade' ) . '
 			' . security_function( $stripe_file, 'handle_refunded_charge' ) . '
 			' . security_function( $stripe_file, 'order_belongs_to_current_subscription' ) . '
 			' . security_function( $stripe_file, 'apply_refund_to_order_and_subscription' ) . '
@@ -458,6 +480,7 @@ namespace {
 	update_user_meta( $member_id, 'urm_next_subscription_data', json_encode( array( 'membership' => 20 ) ) );
 	$GLOBALS['latest_order']                  = array(
 		'ID'              => 237,
+		'item_id'         => 20,
 		'subscription_id' => 536,
 		'payment_method'  => 'stripe',
 		'order_type'      => 'subscription',
@@ -725,6 +748,7 @@ namespace {
 	security_assert( '' !== get_user_meta( $member_id, 'urm_previous_subscription_data', true ), 'Another subscription invoice keeps the upgrade snapshot' );
 
 	// 12. The upgrade row's own paid invoice cancels the old plan and clears the markers.
+	$GLOBALS['subscriptions_db'][536] = array( 'ID' => 536, 'item_id' => 20, 'subscription_id' => 'sub_new', 'status' => 'active' );
 	$runner->run_paid_invoice_cancel( $member_id, array( 'ID' => 20, 'sub_id' => 536, 'subscription_id' => 'sub_new' ), 'sub_new' );
 	security_assert( 1 === count( $GLOBALS['canceled_subs'] ) && 'sub_old' === $GLOBALS['canceled_subs'][0]['subscription'], 'Upgrade row invoice cancels the old Stripe subscription' );
 	security_assert( '' === get_user_meta( $member_id, 'urm_previous_subscription_data', true ), 'Upgrade row invoice clears the snapshot' );

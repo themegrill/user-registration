@@ -12,6 +12,7 @@ use WPEverest\URMembership\Admin\Services\EmailService;
 use WPEverest\URMembership\Admin\Services\OrderService;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging;
+use WPEverest\URMembership\Admin\Services\MembersService;
 use WPEverest\URMembership\Admin\Services\UpgradeMembershipService;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 
@@ -19,6 +20,23 @@ use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
  * Stripe Service Class.
  */
 class StripeService {
+
+	/**
+	 * Members checked per run when retrying old-subscription cancellations after paid upgrades.
+	 */
+	private const UPGRADE_RECONCILE_BATCH = 50;
+
+	/**
+	 * Outcomes of checking with Stripe whether an upgrade payment was taken; unknown means Stripe could not be reached.
+	 */
+	private const CHARGE_PAID    = 'paid';
+	private const CHARGE_UNPAID  = 'unpaid';
+	private const CHARGE_UNKNOWN = 'unknown';
+
+	/**
+	 * PaymentIntent statuses Stripe still allows to be cancelled.
+	 */
+	private const CANCELABLE_INTENT_STATUSES = array( 'requires_payment_method', 'requires_confirmation', 'requires_action', 'requires_capture' );
 
 	/**
 	 * Minor units a PaymentIntent may fall short of the order total, absorbing per-line tax rounding.
@@ -1221,7 +1239,10 @@ class StripeService {
 			$membership                     = $this->membership_repository->get_single_membership_by_ID( $member_order['item_id'] );
 			$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
 			$membership_metas['post_title'] = $membership['post_title'];
-			$member_subscription            = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $member_order['item_id'] );
+			// Deferred upgrades leave the subscription row on the old item_id until payment is confirmed, so look up by subscription_id.
+			$member_subscription            = ( $is_upgrading && ! empty( $member_order['subscription_id'] ) )
+				? $this->members_subscription_repository->retrieve( $member_order['subscription_id'] )
+				: $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $member_order['item_id'] );
 			$is_order_updated               = $this->members_orders_repository->update(
 				$member_order['ID'],
 				array(
@@ -1231,13 +1252,22 @@ class StripeService {
 			);
 
 			if ( $is_order_updated && in_array( $member_order['order_type'], array( 'paid', 'subscription' ), true ) ) {
+				$subscription_update = array(
+					'status'     => 'active',
+					'start_date' => date( 'Y-m-d 00:00:00' ),
+				);
+				if ( $is_upgrading ) {
+					$subscription_update = array_merge(
+						$this->apply_deferred_stripe_upgrade( $member_id, $member_order ),
+						$subscription_update
+					);
+				}
+
 				$this->members_subscription_repository->update(
 					$member_subscription['ID'],
-					array(
-						'status'     => 'active',
-						'start_date' => date( 'Y-m-d 00:00:00' ),
-					)
+					$subscription_update
 				);
+				$member_subscription = array_merge( $member_subscription, $subscription_update );
 
 				if ( $is_upgrading ) {
 					PaymentGatewayLogging::log_general(
@@ -1494,6 +1524,136 @@ class StripeService {
 	}
 
 	/**
+	 * Build subscription column updates from deferred upgrade user meta.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $member_id              Member user ID.
+	 * @param array  $member_order           Order row for the upgrade.
+	 * @param string $stripe_subscription_id Optional confirmed Stripe subscription ID.
+	 * @return array Subscription columns to apply, or empty array for delayed/non-deferred upgrades.
+	 */
+	private function apply_deferred_stripe_upgrade( int $member_id, array $member_order, string $stripe_subscription_id = '' ): array {
+		$next_subscription     = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
+		$previous_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
+
+		if ( ! is_array( $next_subscription ) || empty( $next_subscription ) ) {
+			PaymentGatewayLogging::log_error( 'stripe', sprintf( '[Member ID #%d] Upgrade order #%d has no deferred upgrade data to apply.', $member_id, $member_order['ID'] ?? 0 ) );
+			return array();
+		}
+
+		if ( ! empty( $next_subscription['delayed_until'] ) ) {
+			return array();
+		}
+
+		// The meta is per member, so a later attempt may have replaced it; never apply another order's plan.
+		if ( isset( $next_subscription['order_id'] ) && (int) $next_subscription['order_id'] !== (int) ( $member_order['ID'] ?? 0 ) ) {
+			PaymentGatewayLogging::log_error( 'stripe', sprintf( '[Member ID #%d] Deferred upgrade data belongs to another order than #%d; not applied.', $member_id, $member_order['ID'] ?? 0 ) );
+			return array();
+		}
+
+		$prepare_context = $next_subscription;
+		if ( empty( $prepare_context['subscription_data'] ) && is_array( $previous_subscription ) ) {
+			$prepare_context['subscription_data'] = $previous_subscription;
+		}
+
+		$subscription_service = new SubscriptionService();
+		$upgrade_fields       = $subscription_service->prepare_upgrade_subscription_data(
+			$member_order['item_id'],
+			$member_id,
+			$prepare_context
+		);
+
+		// Callers decide the final active/trial status after payment succeeds.
+		unset( $upgrade_fields['status'] );
+
+		if ( '' !== $stripe_subscription_id ) {
+			$upgrade_fields['subscription_id'] = sanitize_text_field( $stripe_subscription_id );
+		} elseif ( 'paid' === ( $member_order['order_type'] ?? '' ) ) {
+			$upgrade_fields['subscription_id'] = '';
+		} elseif ( 'subscription' === ( $member_order['order_type'] ?? '' ) && ! empty( $member_order['ID'] ) ) {
+			$pending_sub = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $member_order['ID'], 'urm_pending_stripe_subscription_id' );
+			if ( ! empty( $pending_sub['meta_value'] ) ) {
+				$upgrade_fields['subscription_id'] = sanitize_text_field( $pending_sub['meta_value'] );
+			}
+		}
+
+		return $upgrade_fields;
+	}
+
+	/**
+	 * Retry cancelling the old subscription for upgrades that were paid but never finished cancelling it.
+	 *
+	 * Stripe webhooks and browser requests can fail mid-way, so a scheduled reconcile finishes the job idempotently.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return void
+	 */
+	public function retry_pending_upgrade_cancellations(): void {
+		$member_ids = array();
+		$page       = 1;
+		do {
+			$batch      = get_users(
+				array(
+					'meta_key' => 'urm_previous_subscription_data', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'fields'   => 'ID',
+					'number'   => self::UPGRADE_RECONCILE_BATCH,
+					'paged'    => $page++,
+				)
+			);
+			$member_ids = array_merge( $member_ids, $batch );
+		} while ( count( $batch ) === self::UPGRADE_RECONCILE_BATCH );
+
+		foreach ( $member_ids as $member_id ) {
+			$member_id = absint( $member_id );
+			$next      = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
+			$previous  = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
+
+			if ( ! is_array( $next ) || ! is_array( $previous ) || 'stripe' !== ( $next['payment_method'] ?? '' ) || ! empty( $next['delayed_until'] ) || empty( $previous['ID'] ) ) {
+				continue;
+			}
+
+			$order = $this->orders_repository->retrieve( absint( $next['order_id'] ?? 0 ) );
+			if ( empty( $order ) || 'completed' !== ( $order['status'] ?? '' ) ) {
+				continue;
+			}
+
+			// A row still on the old Stripe subscription means the upgrade was not applied, so that subscription is the live plan.
+			$current = $this->members_subscription_repository->retrieve( $previous['ID'] );
+			if ( empty( $current ) || ( ! empty( $previous['subscription_id'] ) && ( $current['subscription_id'] ?? '' ) === $previous['subscription_id'] ) ) {
+				continue;
+			}
+
+			$this->cancel_previous_upgrade_subscription( $member_id );
+		}
+	}
+
+	/**
+	 * Confirm with Stripe that a subscription is paid and return the local status to store for it.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $stripe_subscription_id Stripe subscription ID.
+	 * @return string 'active', 'trial', or '' when Stripe does not report it as paid or cannot be reached.
+	 */
+	private function get_live_local_subscription_status( string $stripe_subscription_id ): string {
+		try {
+			$stripe_status = \Stripe\Subscription::retrieve( $stripe_subscription_id )->status;
+		} catch ( \Stripe\Exception\ApiErrorException $e ) {
+			PaymentGatewayLogging::log_error( 'stripe', 'Failed to verify Stripe subscription status: ' . $e->getMessage() );
+			return '';
+		}
+
+		$status_map = array(
+			'active'   => 'active',
+			'trialing' => 'trial',
+		);
+
+		return $status_map[ $stripe_status ] ?? '';
+	}
+
+	/**
 	 * Stop the Stripe subscription a renewal replaces, so the member is not billed on both.
 	 *
 	 * It is stopped once the new subscription is paid (active or trialing). While the new one still needs
@@ -1577,7 +1737,10 @@ class StripeService {
 
 		$membership_metas['post_title'] = $membership['post_title'];
 
-		$member_subscription = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership['ID'] );
+		// Deferred upgrades leave the subscription row on the old item_id until payment is confirmed.
+		$member_subscription = ( $is_upgrading && ! empty( $member_order['subscription_id'] ) )
+			? $this->members_subscription_repository->retrieve( $member_order['subscription_id'] )
+			: $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership['ID'] );
 		$is_automatic        = 'automatic' === get_option( 'user_registration_renewal_behaviour', 'automatic' );
 
 		$membership_process = urm_get_membership_process( $member_id );
@@ -1897,15 +2060,18 @@ class StripeService {
 						)
 					);
 
+					$schedule_update = array(
+						'subscription_id' => sanitize_text_field( $schedule->id ),
+						'status'          => 'active',
+					);
+					$upgrade_fields  = $is_upgrading ? $this->apply_deferred_stripe_upgrade( $member_id, $member_order, $schedule->id ) : array();
+
 					$this->members_subscription_repository->update(
 						$member_order['subscription_id'],
-						array(
-							'subscription_id' => sanitize_text_field( $schedule->id ),
-							'status'          => 'active',
-						)
+						array_merge( $upgrade_fields, $schedule_update )
 					);
 
-					if ( $is_upgrading && ! $is_delayed_upgrade ) {
+					if ( $is_upgrading && ! $is_delayed_upgrade && ! empty( $upgrade_fields ) ) {
 						$this->cancel_previous_upgrade_subscription( $member_id, is_array( $previous_sub_data ) ? $previous_sub_data : array(), $schedule->id );
 					} elseif ( $is_renewing ) {
 						$this->stop_replaced_subscription( $replaced_subscription_id, $schedule->id, $member_id, 'active' );
@@ -2213,13 +2379,41 @@ class StripeService {
 						break;
 				}
 
-				$this->members_subscription_repository->update(
-					$member_order['subscription_id'],
-					array(
+				if ( $is_upgrading && 'pending' === $subscription_status ) {
+					// Defer local subscription mutation until 3DS confirmation succeeds.
+					$order_repository->delete_order_meta(
+						array(
+							'order_id' => $member_order['ID'],
+							'meta_key' => 'urm_pending_stripe_subscription_id',
+						)
+					);
+					$order_repository->update_order_meta(
+						array(
+							'order_id'   => $member_order['ID'],
+							'meta_key'   => 'urm_pending_stripe_subscription_id',
+							'meta_value' => sanitize_text_field( $subscription->id ),
+						)
+					);
+				} else {
+					$subscription_update = array(
 						'subscription_id' => sanitize_text_field( $subscription->id ),
 						'status'          => $subscription_status,
-					)
-				);
+					);
+					$upgrade_fields = array();
+					if ( $is_upgrading ) {
+						$upgrade_fields      = $this->apply_deferred_stripe_upgrade( $member_id, $member_order, $subscription->id );
+						$subscription_update = array_merge( $upgrade_fields, $subscription_update );
+					}
+
+					// Without deferred fields (and not a delayed upgrade) the saved change belongs to another membership or attempt, so this row must not take the new subscription id.
+					if ( ! $is_upgrading || ! empty( $upgrade_fields ) || ! empty( $next_subscription['delayed_until'] ) ) {
+						$this->members_subscription_repository->update(
+							$member_order['subscription_id'],
+							$subscription_update
+						);
+						$member_subscription = array_merge( $member_subscription, $subscription_update );
+					}
+				}
 
 				if ( $is_upgrading && ! $is_delayed_upgrade && in_array( $new_stripe_status, array( 'active', 'trialing' ), true ) ) {
 					$this->cancel_previous_upgrade_subscription( $member_id, is_array( $previous_sub_data ) ? $previous_sub_data : array(), $subscription->id );
@@ -2294,13 +2488,30 @@ class StripeService {
 					'notice'
 				);
 
-				$this->members_subscription_repository->update(
-					$member_order['subscription_id'],
-					array(
-						'subscription_id' => sanitize_text_field( $subscription->id ),
-						'status'          => 'pending',
-					)
-				);
+				if ( $is_upgrading ) {
+					// Keep the existing subscription active on the old plan until 3DS succeeds.
+					$order_repository->delete_order_meta(
+						array(
+							'order_id' => $member_order['ID'],
+							'meta_key' => 'urm_pending_stripe_subscription_id',
+						)
+					);
+					$order_repository->update_order_meta(
+						array(
+							'order_id'   => $member_order['ID'],
+							'meta_key'   => 'urm_pending_stripe_subscription_id',
+							'meta_value' => sanitize_text_field( $subscription->id ),
+						)
+					);
+				} else {
+					$this->members_subscription_repository->update(
+						$member_order['subscription_id'],
+						array(
+							'subscription_id' => sanitize_text_field( $subscription->id ),
+							'status'          => 'pending',
+						)
+					);
+				}
 
 				$this->stop_replaced_subscription( $replaced_subscription_id, $subscription->id, $member_id, $new_stripe_status );
 
@@ -2487,7 +2698,7 @@ class StripeService {
 			$stripe_subscription = \Stripe\Subscription::retrieve( $stripe_subscription_id );
 
 			// Already canceled at Stripe: nothing left to stop, so this counts as success.
-			if ( $force_cancel && $stripe_subscription && 'canceled' === $stripe_subscription->status ) {
+			if ( $force_cancel && $stripe_subscription && in_array( $stripe_subscription->status, array( 'canceled', 'incomplete_expired' ), true ) ) {
 				$response['status'] = true;
 
 				return $response;
@@ -2800,6 +3011,52 @@ class StripeService {
 
 		$current_subscription = $this->members_subscription_repository->get_membership_by_subscription_id( $subscription_id, true );
 
+		if ( empty( $current_subscription ) && isset( $this->orders_repository ) && method_exists( $this->orders_repository, 'get_order_id_by_meta' ) ) {
+			$pending_order_id = $this->orders_repository->get_order_id_by_meta( 'urm_pending_stripe_subscription_id', $subscription_id );
+			if ( $pending_order_id > 0 ) {
+				$pending_order = $this->orders_repository->retrieve( $pending_order_id );
+				$pending_sub   = ! empty( $pending_order['subscription_id'] ) ? $this->members_subscription_repository->retrieve( $pending_order['subscription_id'] ) : array();
+				if ( ! empty( $pending_order ) && ! empty( $pending_sub ) ) {
+					$local_status = $this->get_live_local_subscription_status( $subscription_id );
+					if ( '' === $local_status ) {
+						return;
+					}
+					$member_id = absint( $pending_order['user_id'] );
+					try {
+						$payment_intent = $this->get_invoice_payment_intent_id( $event['data']['object'] );
+					} catch ( \Stripe\Exception\ApiErrorException $e ) {
+						PaymentGatewayLogging::log_error( 'stripe', 'Failed to resolve the invoice payment intent: ' . $e->getMessage() );
+						$payment_intent = '';
+					}
+					$upgrade_fields = $this->apply_deferred_stripe_upgrade( $member_id, $pending_order, $subscription_id );
+					if ( empty( $upgrade_fields ) ) {
+						return;
+					}
+					// Read before the cancel step clears it.
+					$prev_sub_data = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
+					$old_item_id   = absint( $prev_sub_data['item_id'] ?? $pending_sub['item_id'] ?? 0 );
+					$sub_update    = array_merge( $upgrade_fields, array( 'status' => $local_status ) );
+					$this->members_subscription_repository->update( $pending_sub['ID'], $sub_update );
+					$this->orders_repository->update(
+						$pending_order_id,
+						array(
+							'status'         => 'completed',
+							'transaction_id' => ! empty( $payment_intent ) ? sanitize_text_field( $payment_intent ) : sanitize_text_field( $subscription_id ),
+						)
+					);
+					$this->cancel_previous_upgrade_subscription( $member_id );
+					( new MembersService() )->maybe_grant_pending_role( $member_id );
+					$process = urm_get_membership_process( $member_id );
+					if ( ! empty( $process['upgrade'][ $old_item_id ] ) ) {
+						unset( $process['upgrade'][ $old_item_id ] );
+						update_user_meta( $member_id, 'urm_membership_process', $process );
+					}
+					update_user_meta( $member_id, 'urm_is_user_upgraded', 1 );
+					return;
+				}
+			}
+		}
+
 		if ( empty( $current_subscription ) ) {
 			PaymentGatewayLogging::log_error(
 				'stripe',
@@ -2903,7 +3160,8 @@ class StripeService {
 			// Fallback: if registration created an order before the payment_intent_id was persisted,
 			// update that order instead of creating a duplicate.
 			$existing_by_subscription = $order_repository->get_order_by_subscription( $current_subscription['sub_id'] );
-			if ( ! empty( $existing_by_subscription ) && empty( $existing_by_subscription['transaction_id'] ) && 'on' !== ( $existing_by_subscription['trial_status'] ?? 'off' ) ) {
+			// Only adopt an existing order if it belongs to the same membership plan (never hijack an abandoned upgrade order).
+			if ( ! empty( $existing_by_subscription ) && ( empty( $existing_by_subscription['item_id'] ) || (int) $existing_by_subscription['item_id'] === (int) $membership_id ) && empty( $existing_by_subscription['transaction_id'] ) && 'on' !== ( $existing_by_subscription['trial_status'] ?? 'off' ) ) {
 				PaymentGatewayLogging::log_general(
 					'stripe',
 					'Found existing order by subscription ID — updating instead of creating duplicate' . "\n" . wp_json_encode(
@@ -3931,8 +4189,17 @@ class StripeService {
 		$previous_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
 		$previous_subscription = is_array( $previous_subscription ) ? $previous_subscription : array();
 
-		if ( ! $this->stripe_charge_succeeded( $member_order, $subscription, $previous_subscription ) ) {
+		if ( self::CHARGE_PAID !== $this->get_upgrade_charge_state( $member_order, $subscription, $previous_subscription ) ) {
 			return array( 'status' => false );
+		}
+
+		// The plan change is deferred until payment, so a charge confirmed here must apply it to the row.
+		$upgrade_fields = $this->apply_deferred_stripe_upgrade( $member_id, $member_order );
+		if ( ! empty( $upgrade_fields ) && ! empty( $subscription['ID'] ) ) {
+			$local_status = ! empty( $upgrade_fields['subscription_id'] ) ? $this->get_live_local_subscription_status( $upgrade_fields['subscription_id'] ) : '';
+			$upgrade_fields['status'] = '' !== $local_status ? $local_status : 'active';
+			$this->members_subscription_repository->update( $subscription['ID'], $upgrade_fields );
+			$subscription = array_merge( $subscription, $upgrade_fields );
 		}
 
 		$this->ensure_paid_upgrade_records_active( $member_id, $member_order, $subscription );
@@ -4047,7 +4314,7 @@ class StripeService {
 	 * @param string $new_stripe_subscription_id Newly created Stripe subscription or schedule ID.
 	 * @return bool True when the previous subscription was canceled or none needed cancellation.
 	 */
-	private function cancel_previous_upgrade_subscription( int $member_id, array $previous_subscription = array(), string $new_stripe_subscription_id = '' ): bool {
+	public function cancel_previous_upgrade_subscription( int $member_id, array $previous_subscription = array(), string $new_stripe_subscription_id = '' ): bool {
 		if ( empty( $previous_subscription ) ) {
 			$decoded               = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
 			$previous_subscription = is_array( $decoded ) ? $decoded : array();
@@ -4060,6 +4327,13 @@ class StripeService {
 
 		$next_subscription = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
 		if ( ! empty( $next_subscription['delayed_until'] ) ) {
+			return false;
+		}
+
+		// The old subscription is the live plan until the local row has moved off it.
+		$current = $this->members_subscription_repository->retrieve( $previous_subscription['ID'] ?? 0 );
+		if ( ! empty( $previous_subscription['subscription_id'] ) && ( empty( $current ) || ( $current['subscription_id'] ?? '' ) === $previous_subscription['subscription_id'] ) ) {
+			PaymentGatewayLogging::log_error( 'stripe', sprintf( '[Member ID #%d] Previous subscription not cancelled because the local subscription still uses it.', $member_id ) );
 			return false;
 		}
 
@@ -4104,30 +4378,6 @@ class StripeService {
 	}
 
 	/**
-	 * Complete a paid upgrade when revert_subscription() discovers Stripe already charged the member.
-	 *
-	 * @param int   $member_id             Member user ID.
-	 * @param array $order                 Latest order row.
-	 * @param array $subscription          Current local subscription row.
-	 * @param array $previous_subscription Snapshot from urm_previous_subscription_data.
-	 * @return void
-	 */
-	private function complete_paid_upgrade( int $member_id, array $order, array $subscription, array $previous_subscription = array() ): void {
-		$this->ensure_paid_upgrade_records_active( $member_id, $order, $subscription );
-		$this->cancel_previous_upgrade_subscription( $member_id, $previous_subscription, $subscription['subscription_id'] ?? '' );
-
-		$membership_process    = urm_get_membership_process( $member_id );
-		$current_membership_id = isset( $_POST['current_membership_id'] ) ? absint( wp_unslash( $_POST['current_membership_id'] ) ) : absint( $previous_subscription['item_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-
-		if ( $current_membership_id && ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) ) {
-			unset( $membership_process['upgrade'][ $current_membership_id ] );
-			update_user_meta( $member_id, 'urm_membership_process', $membership_process );
-		}
-
-		update_user_meta( $member_id, 'urm_is_user_upgraded', 1 );
-	}
-
-	/**
 	 * Revert subscription.
 	 *
 	 * @param int $member_id Member ID.
@@ -4139,26 +4389,75 @@ class StripeService {
 		if ( ! is_array( $last_subscription ) || empty( $last_subscription['ID'] ) ) {
 			return;
 		}
+		$subscription_id = $last_subscription['ID'];
+		$next            = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
+		$upgrade_order   = ! empty( $next['order_id'] ) ? $this->orders_repository->retrieve( absint( $next['order_id'] ) ) : $this->members_orders_repository->get_member_orders( $member_id );
+		$last_order      = is_array( $upgrade_order ) ? $upgrade_order : array();
+		$subscription    = $this->members_subscription_repository->retrieve( $subscription_id );
+		$pending_meta    = ! empty( $last_order['ID'] ) ? $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $last_order['ID'], 'urm_pending_stripe_subscription_id' ) : array();
+		$new_stripe_id   = $pending_meta['meta_value'] ?? '';
 
-		$previous_subscription = $last_subscription;
-		$subscription_id       = $last_subscription['ID'];
-		unset( $last_subscription['ID'] );
-		$last_order   = $this->members_orders_repository->get_member_orders( $member_id );
-		$subscription = $this->members_subscription_repository->retrieve( $subscription_id );
+		$charge_state = 'stripe' === ( $last_order['payment_method'] ?? '' ) ? $this->get_upgrade_charge_state( $last_order, $subscription, $last_subscription ) : self::CHARGE_UNPAID;
 
-		if ( 'stripe' === ( $last_order['payment_method'] ?? '' ) && $this->stripe_charge_succeeded( $last_order, $subscription, $previous_subscription ) ) {
-			$this->complete_paid_upgrade( $member_id, is_array( $last_order ) ? $last_order : array(), is_array( $subscription ) ? $subscription : array(), $previous_subscription );
+		// Stripe being unreachable says nothing about payment, so keep everything for a later visit to retry.
+		if ( self::CHARGE_UNKNOWN === $charge_state ) {
 			return;
 		}
 
-		$this->members_subscription_repository->update( $subscription_id, $last_subscription );
-		$this->members_orders_repository->delete_member_order( $member_id, false );
-		$refund_response = $this->refund( $last_order, $subscription ); // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		if ( self::CHARGE_PAID === $charge_state ) {
+			$upgrade_fields = $this->apply_deferred_stripe_upgrade( $member_id, $last_order );
+			if ( empty( $upgrade_fields ) ) {
+				return;
+			}
+			$local_status = '' !== $new_stripe_id ? $this->get_live_local_subscription_status( $new_stripe_id ) : '';
+			$this->members_subscription_repository->update( $subscription_id, array_merge( $upgrade_fields, array( 'status' => '' !== $local_status ? $local_status : 'active' ) ) );
+			if ( ! empty( $last_order['ID'] ) && 'completed' !== ( $last_order['status'] ?? '' ) ) {
+				$this->members_orders_repository->update( $last_order['ID'], array( 'status' => 'completed' ) );
+			}
+			$this->cancel_previous_upgrade_subscription( $member_id );
+			( new MembersService() )->maybe_grant_pending_role( $member_id );
+			delete_transient( 'urm_pending_login_' . $member_id );
+			update_user_meta( $member_id, 'urm_is_user_upgraded', 1 );
+			$membership_process    = urm_get_membership_process( $member_id );
+			$current_membership_id = absint( $_POST['current_membership_id'] ?? $last_subscription['item_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( ! empty( $membership_process ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) ) {
+				unset( $membership_process['upgrade'][ $current_membership_id ] );
+				update_user_meta( $member_id, 'urm_membership_process', $membership_process );
+			}
+			return;
+		}
+
+		// Stop the unpaid new charge first so a late 3DS completion cannot bill the member after this cleanup.
+		if ( 'stripe' === ( $last_order['payment_method'] ?? '' ) && ! $this->cancel_unpaid_upgrade_payment( $last_order, $new_stripe_id ) ) {
+			return;
+		}
+
+		// Deferred upgrades never touch the row, so restoring the stale snapshot would overwrite later renewals.
+		$was_mutated = (string) ( $subscription['item_id'] ?? '' ) !== (string) ( $last_subscription['item_id'] ?? '' )
+			|| (string) ( $subscription['subscription_id'] ?? '' ) !== (string) ( $last_subscription['subscription_id'] ?? '' );
+		if ( $was_mutated ) {
+			$restore_fields = $last_subscription;
+			unset( $restore_fields['ID'] );
+			$this->members_subscription_repository->update( $subscription_id, $restore_fields );
+		}
+		if ( ! empty( $last_order['ID'] ) && 'completed' !== ( $last_order['status'] ?? '' ) ) {
+			$this->orders_repository->settle_coupon_claim( $last_order['ID'], 'failed' );
+			$this->orders_repository->delete_order_meta(
+				array(
+					'order_id' => $last_order['ID'],
+					'meta_key' => 'urm_pending_stripe_subscription_id',
+				)
+			);
+			$this->orders_repository->delete( $last_order['ID'] );
+		}
 
 		delete_user_meta( $member_id, 'urm_previous_subscription_data' );
+		delete_user_meta( $member_id, 'urm_next_subscription_data' );
+		delete_user_meta( $member_id, 'urm_previous_order_data' );
+		delete_user_meta( $member_id, 'urm_pending_role' );
 		delete_user_meta( $member_id, 'urm_stripe_replaced_subscription' );
 		$membership_process    = urm_get_membership_process( $member_id );
-		$current_membership_id = isset( $_POST['current_membership_id'] ) ? absint( wp_unslash( $_POST['current_membership_id'] ) ) : absint( $previous_subscription['item_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$current_membership_id = absint( $_POST['current_membership_id'] ?? $last_subscription['item_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 
 		if ( $current_membership_id && ! empty( $membership_process ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) ) {
 			unset( $membership_process['upgrade'][ $current_membership_id ] );
@@ -4167,49 +4466,92 @@ class StripeService {
 	}
 
 	/**
-	 * Verify with Stripe whether the upgrade order's new subscription or PaymentIntent succeeded.
+	 * Ask Stripe whether the new upgrade payment was taken before reverting.
 	 *
 	 * @param array $order                 Latest order row.
 	 * @param array $subscription          Current local subscription row.
-	 * @param array $previous_subscription Optional snapshot from urm_previous_subscription_data to avoid matching the old subscription.
-	 * @return bool
+	 * @param array $previous_subscription Snapshot from urm_previous_subscription_data.
+	 * @return string One of the CHARGE_* constants; CHARGE_UNKNOWN when Stripe could not be reached.
 	 */
-	private function stripe_charge_succeeded( $order, $subscription, $previous_subscription = array() ) {
+	private function get_upgrade_charge_state( $order, $subscription, $previous_subscription = array() ) {
 		try {
 			$stripe_settings = self::get_stripe_settings();
 			if ( ! empty( $stripe_settings['secret_key'] ) ) {
 				\Stripe\Stripe::setApiKey( $stripe_settings['secret_key'] );
 			}
 
-			if ( 'subscription' === ( $order['order_type'] ?? '' ) && ! empty( $subscription['subscription_id'] ) ) {
-				$stripe_sub_id      = (string) $subscription['subscription_id'];
-				$prev_stripe_sub_id = (string) ( $previous_subscription['subscription_id'] ?? '' );
+			if ( 'subscription' === ( $order['order_type'] ?? '' ) ) {
+				$pending_meta          = ! empty( $order['ID'] ) ? $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order['ID'], 'urm_pending_stripe_subscription_id' ) : array();
+				$new_subscription_id   = ! empty( $pending_meta['meta_value'] ) ? $pending_meta['meta_value'] : '';
+				$old_subscription_id   = $previous_subscription['subscription_id'] ?? '';
+				$local_subscription_id = $subscription['subscription_id'] ?? '';
 
-				// If the local row still holds the old Stripe subscription ID, no new subscription was created yet.
-				if ( '' !== $prev_stripe_sub_id && $stripe_sub_id === $prev_stripe_sub_id ) {
-					return false;
+				// Never mistake the still-active old subscription for the new upgrade subscription.
+				if ( '' === $new_subscription_id && '' !== $local_subscription_id && $local_subscription_id !== $old_subscription_id ) {
+					$new_subscription_id = $local_subscription_id;
 				}
-
-				if ( 0 === strpos( $stripe_sub_id, 'sub_sched_' ) ) {
-					$schedule = \Stripe\SubscriptionSchedule::retrieve( $stripe_sub_id );
+				if ( 0 === strpos( (string) $new_subscription_id, 'sub_sched_' ) ) {
+					$schedule = \Stripe\SubscriptionSchedule::retrieve( $new_subscription_id );
 					if ( in_array( $schedule->status, array( 'not_started', 'active' ), true ) ) {
-						return true;
+						return self::CHARGE_PAID;
 					}
-				} else {
-					$stripe_subscription = \Stripe\Subscription::retrieve( $stripe_sub_id );
+				} elseif ( ! empty( $new_subscription_id ) ) {
+					$stripe_subscription = \Stripe\Subscription::retrieve( $new_subscription_id );
 					if ( in_array( $stripe_subscription->status, array( 'active', 'trialing' ), true ) ) {
-						return true;
+						return self::CHARGE_PAID;
 					}
 				}
 			}
 			if ( ! empty( $order['transaction_id'] ) && 0 === strpos( (string) $order['transaction_id'], 'pi_' ) ) {
 				$intent = \Stripe\PaymentIntent::retrieve( $order['transaction_id'] );
-				return 'succeeded' === $intent->status;
+				return 'succeeded' === $intent->status ? self::CHARGE_PAID : self::CHARGE_UNPAID;
 			}
 		} catch ( \Stripe\Exception\ApiErrorException $e ) {
 			PaymentGatewayLogging::log_error( 'stripe', 'Failed to verify Stripe charge before revert: ' . $e->getMessage() );
+			return self::CHARGE_UNKNOWN;
 		}
-		return false;
+		return self::CHARGE_UNPAID;
+	}
+
+	/**
+	 * Stop the unpaid Stripe charge of an abandoned upgrade so it can never be completed later.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array  $order         Upgrade order row.
+	 * @param string $new_stripe_id New Stripe subscription ID from the order's pending marker, if any.
+	 * @return bool False when Stripe could not be reached or refused, so the caller keeps its state and retries later.
+	 */
+	private function cancel_unpaid_upgrade_payment( array $order, string $new_stripe_id ): bool {
+		if ( 'subscription' === ( $order['order_type'] ?? '' ) ) {
+			if ( '' === $new_stripe_id ) {
+				return true;
+			}
+			// Paid since the check: leave it, so the next visit completes the upgrade instead of cancelling a paid subscription.
+			if ( '' !== $this->get_live_local_subscription_status( $new_stripe_id ) ) {
+				return false;
+			}
+			$cancelled = $this->cancel_subscription( $order, array( 'subscription_id' => $new_stripe_id ), true );
+			if ( empty( $cancelled['status'] ) ) {
+				PaymentGatewayLogging::log_error( 'stripe', sprintf( 'Abandoned upgrade order #%d: could not cancel the unpaid Stripe subscription; will retry.', $order['ID'] ?? 0 ) );
+			}
+			return ! empty( $cancelled['status'] );
+		}
+
+		if ( empty( $order['transaction_id'] ) || 0 !== strpos( (string) $order['transaction_id'], 'pi_' ) ) {
+			return true;
+		}
+
+		try {
+			$intent = \Stripe\PaymentIntent::retrieve( $order['transaction_id'] );
+			if ( in_array( $intent->status, self::CANCELABLE_INTENT_STATUSES, true ) ) {
+				$intent->cancel();
+			}
+		} catch ( \Stripe\Exception\ApiErrorException $e ) {
+			PaymentGatewayLogging::log_error( 'stripe', 'Failed to cancel the unpaid upgrade payment: ' . $e->getMessage() );
+			return false;
+		}
+		return true;
 	}
 
 	/**

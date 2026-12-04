@@ -92,7 +92,7 @@ class PaymentService {
 
 			if ( 'bank' === $this->payment_method || ! empty( $response_data['delayed_until'] ) ) {
 				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
-			} elseif ( 'paypal' === $this->payment_method || 'mollie' === $this->payment_method ) {
+			} elseif ( 'paypal' === $this->payment_method || 'mollie' === $this->payment_method || 'stripe' === $this->payment_method ) {
 				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
 			} else {
 				$subscription_repository->update( $response_data['subscription_id'], $subscription_data );
