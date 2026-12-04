@@ -66,7 +66,7 @@ class UR_Abilities_Modules {
 				}
 			}
 
-			$status = UR_Modules::ur_install_addons( $entry['slug'], $entry['name'], $plugin );
+			$status = UR_Modules::ur_install_addons( $entry['slug'], $entry['install_name'], $plugin );
 		} else {
 			$status = UR_Modules::ur_enable_feature( $entry['slug'] );
 		}
@@ -143,7 +143,7 @@ class UR_Abilities_Modules {
 	/**
 	 * Get the modules and addons from the Modules and Addons screen, with the plan check for this site.
 	 *
-	 * @return array Entries with slug, name, type, status, required_plan, available and plans.
+	 * @return array Entries with slug, name, type, status, required_plan, available, plans and install_name.
 	 */
 	private static function modules() {
 		if ( ! class_exists( 'UR_Modules' ) ) {
@@ -156,9 +156,12 @@ class UR_Abilities_Modules {
 
 		foreach ( (array) ( $data['modules_lists'] ?? array() ) as $item ) {
 			$plans     = array_values( (array) ( $item->plan ?? array() ) );
+			$display   = wp_strip_all_tags( (string) ( $item->title ?? $item->name ?? $item->slug ) );
+			$product   = wp_strip_all_tags( (string) ( $item->name ?? '' ) );
 			$entries[] = array(
 				'slug'          => (string) $item->slug,
-				'name'          => wp_strip_all_tags( (string) ( $item->title ?? $item->name ?? $item->slug ) ),
+				'name'          => $display,
+				'install_name'  => '' !== $product ? $product : $display,
 				'type'          => 'addon' === ( $item->type ?? '' ) ? 'addon' : 'module',
 				'status'        => in_array( $item->status ?? '', array( 'active', 'not-installed' ), true ) ? $item->status : 'inactive',
 				'required_plan' => UR_Abilities::lowest_plan( $plans ),
@@ -256,6 +259,12 @@ class UR_Abilities_Modules {
 	 * @return array
 	 */
 	private static function module_output( $entry ) {
-		return array_diff_key( $entry, array( 'plans' => true ) );
+		return array_diff_key(
+			$entry,
+			array(
+				'plans'        => true,
+				'install_name' => true,
+			)
+		);
 	}
 }

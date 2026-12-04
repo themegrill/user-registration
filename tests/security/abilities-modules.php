@@ -141,6 +141,8 @@ function fresh_modules() {
 		UR_Modules::module( 'user-registration-mollie', 'Mollie', 'addon', 'inactive', array( 'personal', 'plus', 'professional', 'themegrill agency' ) ),
 		UR_Modules::module( 'user-registration-authorize-net', 'Authorize.Net', 'addon', 'inactive', array( 'personal', 'plus', 'professional', 'themegrill agency' ) ),
 	);
+	// The screen title and the update-server product name differ. The installer must send the product name.
+	$GLOBALS['mods'][6]->name = 'User Registration - File Upload';
 }
 
 function items_by_slug( $page ) {
@@ -236,14 +238,14 @@ security_assert( is_wp_error( $denied ) && 'ur_abilities_addon_install' === $den
 
 $GLOBALS['caps'] = array( 'install_plugins' );
 $missing         = UR_Abilities_Data::enable_module( array( 'slug' => 'user-registration-file-upload' ) );
-security_assert( 'active' === $missing['status'] && array( array( 'install_addons', 'user-registration-file-upload', 'File Upload', 'user-registration-file-upload/user-registration-file-upload.php' ) ) === UR_Modules::$calls, 'An addon that is not installed is downloaded and activated through the same code as the Addons screen' );
+security_assert( 'active' === $missing['status'] && array( array( 'install_addons', 'user-registration-file-upload', 'User Registration - File Upload', 'user-registration-file-upload/user-registration-file-upload.php' ) ) === UR_Modules::$calls, 'An addon that is not installed is downloaded under the product name the update server knows' );
 
 fresh_modules();
 $GLOBALS['site_plan']       = 'plus';
 $GLOBALS['caps']            = array( 'install_plugins' );
 $GLOBALS['mods'][6]->status = 'inactive';
 $ghost                      = UR_Abilities_Data::enable_module( array( 'slug' => 'user-registration-file-upload' ) );
-security_assert( 'active' === $ghost['status'] && array( array( 'install_addons', 'user-registration-file-upload', 'File Upload', 'user-registration-file-upload/user-registration-file-upload.php' ) ) === UR_Modules::$calls, 'An addon listed as inactive with no plugin file is still downloaded' );
+security_assert( 'active' === $ghost['status'] && array( array( 'install_addons', 'user-registration-file-upload', 'User Registration - File Upload', 'user-registration-file-upload/user-registration-file-upload.php' ) ) === UR_Modules::$calls, 'An addon listed as inactive with no plugin file is still downloaded under its product name' );
 $GLOBALS['caps'] = array();
 
 fresh_modules();
