@@ -232,7 +232,7 @@ security_assert( 4 === $removed && array() === WP_Application_Passwords::get_use
 
 // The check says what is ready and what is not.
 $checks = by_id( UR_Abilities_Connect::checks() );
-security_assert( array( 'wordpress', 'adapter', 'secure', 'passwords', 'enabled', 'visible', 'user', 'log' ) === array_keys( $checks ), 'The check covers WordPress, the adapter, the address, passwords, the switch, the abilities, the user and the log' );
+security_assert( array( 'wordpress', 'adapter', 'secure', 'passwords', 'enabled', 'visible', 'user', 'log', 'admin-password' ) === array_keys( $checks ), 'The check covers WordPress, the adapter, the address, passwords, the switch, the abilities, the user, the log and an administrator password' );
 security_assert( ! $checks['user']['ok'] && '' !== $checks['user']['fix'], 'Without a password the user check fails with a fix' );
 security_assert( 'connect' === $checks['user']['do'], 'Without a password the user check offers to go to the Connect MCP tab' );
 UR_Abilities_Connect::create_connection( 'Claude' );
@@ -332,6 +332,19 @@ $GLOBALS['options'][ UR_Abilities_Connect::LAST_CALL_OPTION ] = array(
 );
 $last = UR_Abilities_Connect::last_call();
 security_assert( 'Claude' === $last['app'], 'The last call names the AI app' );
+security_assert( ! UR_Abilities_Connect::caller_is_admin() && by_id( UR_Abilities_Connect::checks() )['admin-password']['ok'], 'A call with no user is not treated as an administrator password' );
+
+$GLOBALS['users'][] = new WP_User( 7, 'boss', array( 'administrator' ) );
+$GLOBALS['options'][ UR_Abilities_Connect::LAST_CALL_OPTION ]['user_id'] = 7;
+$flagged = by_id( UR_Abilities_Connect::checks() );
+security_assert( ! $flagged['admin-password']['ok'] && ! empty( $flagged['admin-password']['warn'] ) && false !== strpos( $flagged['admin-password']['fix'], 'AI user' ), 'An administrator password is a warning that tells the owner to use the AI user' );
+$say = new ReflectionMethod( 'UR_Abilities_Connect', 'last_call_text' );
+$say->setAccessible( true );
+security_assert( false !== strpos( $say->invoke( null ), 'This password belongs to an administrator. Use the AI user instead.' ), 'The last activity line itself names the administrator password' );
+
+$GLOBALS['users'][] = new WP_User( 8, 'ur-ai', array( 'ur_ai_assistant' ) );
+$GLOBALS['options'][ UR_Abilities_Connect::LAST_CALL_OPTION ]['user_id'] = 8;
+security_assert( by_id( UR_Abilities_Connect::checks() )['admin-password']['ok'] && false === strpos( $say->invoke( null ), 'administrator' ), 'The AI user is not flagged, even though a call can lend it admin rights' );
 
 // The Connect part goes inside the AI Integration card, under the master switch, with no setting of its own to save.
 $settings = UR_Abilities_Connect::add_settings(

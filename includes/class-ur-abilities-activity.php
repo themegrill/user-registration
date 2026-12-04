@@ -196,16 +196,18 @@ class UR_Abilities_Activity {
 	private static function note_call( $row ) {
 		$last = get_option( UR_Abilities_Connect::LAST_CALL_OPTION );
 
-		// One write a minute is enough to say when an AI app was last seen.
-		if ( is_array( $last ) && ! empty( $last['time'] ) && time() - (int) $last['time'] < MINUTE_IN_SECONDS && $last['app'] === $row['app'] ) {
+		// One write a minute is enough to say when an AI app was last seen. A different user still updates it, so an
+		// administrator password is not hidden behind a recent call from the AI user, or the other way around.
+		if ( is_array( $last ) && ! empty( $last['time'] ) && time() - (int) $last['time'] < MINUTE_IN_SECONDS && ( $last['app'] ?? '' ) === $row['app'] && (int) ( $last['user_id'] ?? 0 ) === (int) $row['user_id'] ) {
 			return;
 		}
 
 		update_option(
 			UR_Abilities_Connect::LAST_CALL_OPTION,
 			array(
-				'time' => time(),
-				'app'  => $row['app'],
+				'time'    => time(),
+				'app'     => $row['app'],
+				'user_id' => (int) $row['user_id'],
 			),
 			false
 		);

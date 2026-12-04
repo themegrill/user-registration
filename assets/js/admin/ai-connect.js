@@ -151,6 +151,10 @@
 			updateSummary();
 		}
 
+		if (undefined !== data.last) {
+			$("#ur-ai-last").text(data.last).toggleClass("is-warn", !!data.admin);
+		}
+
 		if (undefined !== data.connections) {
 			$("#ur-ai-connections").html(data.connections);
 			$(document).trigger("ur-ai-connections-changed");
@@ -295,6 +299,11 @@
 				// Rows may have been added or removed since the last check, so end on exactly what the server sent.
 				list.html(data.checks);
 				updateSummary();
+
+				if (undefined !== data.last) {
+					$("#ur-ai-last").text(data.last).toggleClass("is-warn", !!data.admin);
+				}
+
 				button.prop("disabled", false);
 			}, rows.length * 220 + 50);
 		}

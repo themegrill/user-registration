@@ -20,6 +20,7 @@ themegrill/user-registration-pro@2062-ai-mcp-parity:
     - tests/security/abilities-activity-stubs.php
     - tests/security/abilities-activity.php
     - tests/security/abilities-bootstrap.php
+    - tests/security/abilities-connect.php
     - tests/security/abilities-error-status.php
     - tests/security/abilities-existing-site.php
     - tests/security/abilities-guard.php

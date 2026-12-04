@@ -357,6 +357,14 @@ class UR_Abilities_Connect {
 				// A warning, not a failure: the site is ready either way.
 				'warn'  => true,
 			),
+			array(
+				'id'    => 'admin-password',
+				'label' => __( 'AI activity is not using an administrator password', 'user-registration' ),
+				'ok'    => ! self::caller_is_admin(),
+				'fix'   => __( 'That password belongs to an administrator, so it can reach the whole site. Generate a password for the AI user and connect with that instead.', 'user-registration' ),
+				// The call still works. The check only suggests the AI user.
+				'warn'  => true,
+			),
 		);
 	}
 
@@ -486,12 +494,35 @@ class UR_Abilities_Connect {
 	 *
 	 * @since xx.xx.xx
 	 *
-	 * @return array|null time (Unix), app and ability, or null when there has been none.
+	 * @return array|null time (Unix), app and user_id, or null when there has been none.
 	 */
 	public static function last_call() {
 		$call = get_option( self::LAST_CALL_OPTION );
 
 		return is_array( $call ) && ! empty( $call['time'] ) ? $call : null;
+	}
+
+	/**
+	 * Whether the last AI call signed in with an administrator's application password.
+	 *
+	 * The role is read from the user, not from the rights of the current request. The AI user is lent admin rights
+	 * only while an ability runs, and that must not look like an administrator password.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array|null $call Last call, or null to read the saved one.
+	 * @return bool
+	 */
+	public static function caller_is_admin( $call = null ) {
+		$call = null === $call ? self::last_call() : $call;
+
+		if ( empty( $call['user_id'] ) ) {
+			return false;
+		}
+
+		$user = get_userdata( (int) $call['user_id'] );
+
+		return $user && in_array( 'administrator', (array) $user->roles, true );
 	}
 
 	/**
@@ -594,6 +625,7 @@ class UR_Abilities_Connect {
 					<div class="ur-ai-ready__pop" id="ur-ai-ready-pop" role="dialog" aria-label="<?php esc_attr_e( 'Site checks', 'user-registration' ); ?>" hidden>
 						<div class="ur-ai-ready__pophead"><strong><?php esc_html_e( 'Site checks', 'user-registration' ); ?></strong><button type="button" class="button button-small" id="ur-ai-check"><?php esc_html_e( 'Check again', 'user-registration' ); ?></button></div>
 						<ul class="ur-ai-connect__checks" id="ur-ai-checks"><?php echo self::checks_html( $checks ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built and escaped in checks_html(). ?></ul>
+						<p class="ur-ai-connect__last<?php echo self::caller_is_admin() ? ' is-warn' : ''; ?>" id="ur-ai-last"><?php echo esc_html( self::last_call_text() ); ?></p>
 					</div>
 				</div>
 			</div>
@@ -767,7 +799,13 @@ class UR_Abilities_Connect {
 		}
 
 		/* translators: 1: name of the AI app, 2: how long ago, for example 2 minutes. */
-		return sprintf( __( 'Last AI activity: %1$s, %2$s ago.', 'user-registration' ), '' === (string) $call['app'] ? __( 'an AI app', 'user-registration' ) : $call['app'], human_time_diff( (int) $call['time'], time() ) );
+		$text = sprintf( __( 'Last AI activity: %1$s, %2$s ago.', 'user-registration' ), '' === (string) $call['app'] ? __( 'an AI app', 'user-registration' ) : $call['app'], human_time_diff( (int) $call['time'], time() ) );
+
+		if ( self::caller_is_admin( $call ) ) {
+			$text .= ' ' . __( 'This password belongs to an administrator. Use the AI user instead.', 'user-registration' );
+		}
+
+		return $text;
 	}
 
 	/** Add the script and styles of the card. */
@@ -785,7 +823,7 @@ class UR_Abilities_Connect {
 			. '.ur-ai-connect__checks{margin:0;padding:0;list-style:none}'
 			. '.ur-ai-connect__checks li{display:flex;gap:10px;align-items:baseline;padding:3px 0}.ur-ai-connect__checks .is-ok .ur-ai-connect__mark{color:#4cc741;font-weight:700}.ur-ai-connect__checks .is-bad .ur-ai-connect__mark{color:#ff4f55;font-weight:700}'
 			. '.ur-ai-connect__checks .is-warn .ur-ai-connect__mark{color:#dba617;font-weight:700}.ur-ai-ready__status.is-warn{color:#8a6100;border-color:#f0dca0;background:#fffaf0}.ur-ai-ready__status.is-warn::before{content:"!";margin-right:8px;font-weight:700}'
-			. '.ur-ai-connect__checks .ur-ai-fix{margin:6px 0 0;display:table}.ur-ai-connect__checks em{display:block;font-style:normal;color:#646a7a;font-size:12px}.ur-ai-connect__last{margin-left:10px;color:#646a7a}'
+			. '.ur-ai-connect__checks .ur-ai-fix{margin:6px 0 0;display:table}.ur-ai-connect__checks em{display:block;font-style:normal;color:#646a7a;font-size:12px}.ur-ai-connect__last{margin:8px 0 0;color:#646a7a;font-size:12px}.ur-ai-connect__last.is-warn{color:#8a6100}'
 			. '.ur-ai-connect h4 .ur-ai-connect__recheck{margin:0 0 0 auto;font-weight:400}'
 			. '.ur-ai-busy{pointer-events:none}.ur-ai-busy::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:urAiSpin .7s linear infinite;vertical-align:-2px;box-sizing:border-box}.ur-ai-conn li.is-removing{opacity:.55;pointer-events:none}'
 			. '@keyframes urAiSpin{to{transform:rotate(360deg)}}.ur-ai-connect__checks .is-loading .ur-ai-connect__mark{position:relative;color:transparent;width:12px;height:12px;flex:none}'
@@ -826,7 +864,7 @@ class UR_Abilities_Connect {
 					'confirmInstall'  => sprintf( __( 'Install the MCP Adapter plugin, version %s, and activate it? It is made by the WordPress project and is downloaded from github.com/WordPress/mcp-adapter to your site.', 'user-registration' ), self::ADAPTER_VERSION ),
 					'confirmActivate' => __( 'Activate the MCP Adapter plugin?', 'user-registration' ),
 					'readyWarn'       => __( 'Your site is ready, with a warning', 'user-registration' ),
-					'confirmLog'     => __( 'Switch on Enable Log? Plugin logs are then written, including the AI actions.', 'user-registration' ),
+					'confirmLog'      => __( 'Switch on Enable Log? Plugin logs are then written, including the AI actions.', 'user-registration' ),
 					/* translators: %s: name of the AI app. */
 					'title'           => __( 'Connect %s through MCP', 'user-registration' ),
 					'confirm'         => __( 'Remove every AI password? Apps already connected stop working until you make a new one.', 'user-registration' ),
@@ -887,6 +925,7 @@ class UR_Abilities_Connect {
 			array(
 				'checks' => self::checks_html( self::checks() ),
 				'last'   => self::last_call_text(),
+				'admin'  => self::caller_is_admin(),
 			)
 		);
 	}
@@ -914,6 +953,7 @@ class UR_Abilities_Connect {
 			array(
 				'checks' => self::checks_html( self::checks() ),
 				'last'   => self::last_call_text(),
+				'admin'  => self::caller_is_admin(),
 			)
 		);
 	}
