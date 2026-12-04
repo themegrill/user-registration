@@ -274,7 +274,7 @@ $deliver( $due, array(), array( 'renewing' => true ) );
 security_assert( array( 'renewal', 'dates' ) === $GLOBALS['sequence'], 'The invoice dates are written after the renewal bookkeeping' );
 
 // 18. An order the registration saved before the PaymentIntent was known is linked, not duplicated, and no "order created" log is written.
-$deliver( $due, array(), array( 'unlinked' => array( 'ID' => 41, 'transaction_id' => '', 'trial_status' => 'off' ) ) );
+	$deliver( $due, array(), array( 'unlinked' => array( 'ID' => 41, 'transaction_id' => '', 'trial_status' => 'off', 'payment_method' => 'stripe' ) ) );
 security_assert( array() === $GLOBALS['orders_created'], 'An unlinked registration order is updated, not duplicated' );
 security_assert( array() === array_filter( $GLOBALS['general_logs'], function ( $log ) { return false !== strpos( $log, 'renewal_order_created' ); } ), 'No order-created log when no order was created' );
 $deliver( $due );

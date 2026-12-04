@@ -132,6 +132,9 @@ namespace {
 			return $GLOBALS['unlinked_order'];
 		}
 		public function create( $data ) {
+			if ( isset( $GLOBALS['order_create_ok'] ) && false === $GLOBALS['order_create_ok'] ) {
+				return array();
+			}
 			$GLOBALS['orders_created'][] = $data;
 			return 999;
 		}
@@ -149,6 +152,38 @@ namespace {
 				$GLOBALS['latest_order'] = array_merge( $GLOBALS['latest_order'], $data );
 			}
 			return 1;
+		}
+		public function complete_open_order( $order_id, $transaction_id = null ) {
+			if ( false === $GLOBALS['order_update_ok'] ) {
+				return false;
+			}
+			$row = null;
+			foreach ( $GLOBALS['orders_by_tx'] as $existing ) {
+				if ( (int) ( $existing['ID'] ?? 0 ) === (int) $order_id ) {
+					$row = $existing;
+					break;
+				}
+			}
+			if ( null !== $row && ! in_array( $row['status'] ?? '', array( 'pending', 'failed', '' ), true ) ) {
+				return 0;
+			}
+			$data = array( 'status' => 'completed' );
+			if ( null !== $transaction_id ) {
+				$data['transaction_id'] = $transaction_id;
+			}
+			$this->update( $order_id, $data );
+			return 1;
+		}
+		public function mark_stripe_payment_email_due( $order_id, $kind ) {
+			$GLOBALS['email_due'][ (int) $order_id ] = (string) $kind;
+			return true;
+		}
+		public function get_stripe_payment_email_due( $order_id ) {
+			return (string) ( $GLOBALS['email_due'][ (int) $order_id ] ?? '' );
+		}
+		public function clear_stripe_payment_email_due( $order_id ) {
+			unset( $GLOBALS['email_due'][ (int) $order_id ] );
+			return true;
 		}
 	}
 
@@ -238,6 +273,9 @@ namespace {
 	}
 	function urm_get_membership_process( $member_id ) {
 		return $GLOBALS['membership_process'];
+	}
+	function ur_clear_pending_member_session( $user_id ) {
+		$GLOBALS['cleared_pending_sessions'][] = (int) $user_id;
 	}
 	function ur_membership_verify_nonce( $action ) {}
 	function is_user_logged_in() {
@@ -359,6 +397,8 @@ namespace {
 		$GLOBALS['caps']                = array();
 		$GLOBALS['valid_pending_session'] = false;
 		$GLOBALS['emails_sent']         = array();
+		$GLOBALS['email_due']           = array();
+		$GLOBALS['order_create_ok']     = true;
 	}
 
 	$runner = new Stripe3dsPendingRunner();
@@ -768,9 +808,217 @@ namespace {
 	$retry_fail_runner = new Stripe3dsPendingRunner();
 	$retry_fail_runner->run_missed_payment_backfill( PERIOD_START );
 	security_assert( true === $retry_fail_runner->has_backfill_failure() && array() === $GLOBALS['granted_roles'], 'Backfill flags failure and skips role grant when pending subscription activation fails' );
+	security_assert( 'payment' === ( $GLOBALS['email_due'][117] ?? '' ) && array() === $GLOBALS['emails_sent'], 'Backfill marks payment email due when activation fails after completing the order' );
 
 	$GLOBALS['sub_update_ok'] = true;
 	$retry_ok_runner          = new Stripe3dsPendingRunner();
 	$retry_ok_runner->run_missed_payment_backfill( PERIOD_START );
 	security_assert( 'active' === $GLOBALS['subscriptions_db'][89]['status'] && array( 58 ) === $GLOBALS['granted_roles'] && false === $retry_ok_runner->has_backfill_failure(), 'Backfill retry activates still-pending subscription when order was already completed' );
+	security_assert( 1 === count( $GLOBALS['emails_sent'] ) && ! isset( $GLOBALS['email_due'][117] ), 'Backfill retry sends the payment email left due by the failed activation' );
+
+	// 16. A cancel that lands after the pre-lock read stays canceled, and a PayPal order is not adopted.
+	reset_3ds_fixtures();
+	$GLOBALS['orders_by_tx']['pi_cancel_race'] = array( 'ID' => 119, 'user_id' => 60, 'subscription_id' => 91, 'status' => 'pending', 'payment_method' => 'stripe' );
+	$GLOBALS['subscriptions_db'][91]           = array( 'ID' => 91, 'user_id' => 60, 'item_id' => 12, 'status' => 'canceled', 'expiry_date' => '2026-11-08 00:00:00' );
+	$GLOBALS['membership_lookup']['sub_cancel_race'] = array( 'user_id' => 60, 'item_id' => 12, 'sub_id' => 91, 'status' => 'active' );
+	$runner->handle_succeeded_invoice(
+		array(
+			'id'   => 'evt_cancel_race',
+			'type' => 'invoice.paid',
+			'data' => array(
+				'object' => array(
+					'id'             => 'in_cancel_race',
+					'payment_intent' => 'pi_cancel_race',
+					'lines'          => array( 'data' => array( array( 'period' => array( 'start' => PERIOD_START, 'end' => PERIOD_END ) ) ) ),
+				),
+			),
+		),
+		'sub_cancel_race'
+	);
+	security_assert( 'canceled' === $GLOBALS['subscriptions_db'][91]['status'] && array() === $GLOBALS['granted_roles'], 'A subscription canceled under the invoice lock is not reactivated' );
+	security_assert( 'completed' === $GLOBALS['orders_by_tx']['pi_cancel_race']['status'], 'The paid order is still completed when the subscription stays canceled' );
+
+	reset_3ds_fixtures();
+	$GLOBALS['unlinked_order'] = array(
+		'ID'              => 120,
+		'item_id'         => 12,
+		'status'          => 'pending',
+		'transaction_id'  => '',
+		'trial_status'    => 'off',
+		'payment_method'  => 'paypal',
+	);
+	$GLOBALS['subscriptions_db'][92] = array( 'ID' => 92, 'user_id' => 61, 'item_id' => 12, 'status' => 'pending', 'expiry_date' => '2026-10-08 00:00:00' );
+	$GLOBALS['membership_lookup']['sub_paypal_order'] = array( 'user_id' => 61, 'item_id' => 12, 'sub_id' => 92, 'status' => 'pending' );
+	$runner->handle_succeeded_invoice(
+		array(
+			'id'   => 'evt_paypal_order',
+			'type' => 'invoice.paid',
+			'data' => array(
+				'object' => array(
+					'id'             => 'in_paypal_order',
+					'payment_intent' => 'pi_paypal_order',
+					'lines'          => array( 'data' => array( array( 'period' => array( 'start' => PERIOD_START, 'end' => PERIOD_END ) ) ) ),
+				),
+			),
+		),
+		'sub_paypal_order'
+	);
+	security_assert( 1 === count( $GLOBALS['orders_created'] ), 'A Stripe invoice does not complete a pending PayPal order on the same subscription' );
+	$adopted_paypal = false;
+	foreach ( $GLOBALS['order_updates'] as $update ) {
+		if ( 120 === (int) ( $update['id'] ?? 0 ) ) {
+			$adopted_paypal = true;
+		}
+	}
+	security_assert( false === $adopted_paypal, 'The PayPal order row is left unchanged' );
+
+	// 17. A failed order insert aborts before the subscription is activated.
+	reset_3ds_fixtures();
+	$GLOBALS['order_create_ok'] = false;
+	$GLOBALS['subscriptions_db'][93] = array( 'ID' => 93, 'user_id' => 62, 'item_id' => 12, 'status' => 'pending', 'expiry_date' => '2026-10-08 00:00:00' );
+	$GLOBALS['membership_lookup']['sub_create_fail'] = array( 'user_id' => 62, 'item_id' => 12, 'sub_id' => 93, 'status' => 'pending' );
+	$res_create_fail = security_response(
+		function () use ( $runner ) {
+			$runner->handle_succeeded_invoice(
+				array(
+					'id'   => 'evt_create_fail',
+					'type' => 'invoice.paid',
+					'data' => array(
+						'object' => array(
+							'id'             => 'in_create_fail',
+							'payment_intent' => 'pi_create_fail',
+							'lines'          => array( 'data' => array( array( 'period' => array( 'start' => PERIOD_START, 'end' => PERIOD_END ) ) ) ),
+						),
+					),
+				),
+				'sub_create_fail'
+			);
+		}
+	);
+	security_assert( false === $res_create_fail->success && 500 === $res_create_fail->status, 'A failed order insert aborts the invoice webhook for retry' );
+	security_assert( 'pending' === $GLOBALS['subscriptions_db'][93]['status'] && array() === $GLOBALS['granted_roles'], 'A failed order insert does not activate the subscription' );
+
+	// 18. Upgrade emails follow the new plan id stored under "to", and a crashed send is finished by the retry.
+	reset_3ds_fixtures();
+	$GLOBALS['membership_process'] = array(
+		'upgrade' => array(
+			99 => array(
+				'from' => 99,
+				'to'   => 12,
+			),
+		),
+	);
+	$GLOBALS['orders_by_tx']['pi_upgrade_to'] = array( 'ID' => 121, 'user_id' => 63, 'subscription_id' => 94, 'status' => 'pending', 'payment_method' => 'stripe' );
+	$GLOBALS['subscriptions_db'][94] = array( 'ID' => 94, 'user_id' => 63, 'item_id' => 12, 'status' => 'pending', 'expiry_date' => '2026-10-08 00:00:00' );
+	$GLOBALS['membership_lookup']['sub_upgrade_to'] = array( 'user_id' => 63, 'item_id' => 12, 'sub_id' => 94, 'status' => 'pending' );
+	$runner->handle_succeeded_invoice(
+		array(
+			'id'   => 'evt_upgrade_to',
+			'type' => 'invoice.paid',
+			'data' => array(
+				'object' => array(
+					'id'             => 'in_upgrade_to',
+					'payment_intent' => 'pi_upgrade_to',
+					'lines'          => array( 'data' => array( array( 'period' => array( 'start' => PERIOD_START, 'end' => PERIOD_END ) ) ) ),
+				),
+			),
+		),
+		'sub_upgrade_to'
+	);
+	security_assert( true === ( $GLOBALS['emails_sent'][0]['is_upgrading'] ?? false ), 'The upgrade email matches the new plan in upgrade.to, not the old plan key' );
+
+	reset_3ds_fixtures();
+	$GLOBALS['membership_process'] = array(
+		'upgrade' => array(
+			12 => array(
+				'from' => 12,
+				'to'   => 20,
+			),
+		),
+	);
+	$GLOBALS['orders_by_tx']['pi_upgrade_key'] = array( 'ID' => 122, 'user_id' => 64, 'subscription_id' => 95, 'status' => 'pending', 'payment_method' => 'stripe' );
+	$GLOBALS['subscriptions_db'][95] = array( 'ID' => 95, 'user_id' => 64, 'item_id' => 12, 'status' => 'pending', 'expiry_date' => '2026-10-08 00:00:00' );
+	$GLOBALS['membership_lookup']['sub_upgrade_key'] = array( 'user_id' => 64, 'item_id' => 12, 'sub_id' => 95, 'status' => 'pending' );
+	$runner->handle_succeeded_invoice(
+		array(
+			'id'   => 'evt_upgrade_key',
+			'type' => 'invoice.paid',
+			'data' => array(
+				'object' => array(
+					'id'             => 'in_upgrade_key',
+					'payment_intent' => 'pi_upgrade_key',
+					'lines'          => array( 'data' => array( array( 'period' => array( 'start' => PERIOD_START, 'end' => PERIOD_END ) ) ) ),
+				),
+			),
+		),
+		'sub_upgrade_key'
+	);
+	security_assert( false === ( $GLOBALS['emails_sent'][0]['is_upgrading'] ?? true ), 'An old plan id used as the upgrade key does not select the upgrade email' );
+
+	reset_3ds_fixtures();
+	$GLOBALS['email_due'][123] = 'payment';
+	$GLOBALS['orders_by_tx']['pi_email_retry'] = array( 'ID' => 123, 'user_id' => 65, 'subscription_id' => 96, 'status' => 'completed', 'payment_method' => 'stripe' );
+	$GLOBALS['subscriptions_db'][96] = array( 'ID' => 96, 'user_id' => 65, 'item_id' => 12, 'status' => 'active', 'expiry_date' => '2026-11-08 00:00:00' );
+	$GLOBALS['membership_lookup']['sub_email_retry'] = array( 'user_id' => 65, 'item_id' => 12, 'sub_id' => 96, 'status' => 'active' );
+	$runner->handle_succeeded_invoice(
+		array(
+			'id'   => 'evt_email_retry',
+			'type' => 'invoice.paid',
+			'data' => array(
+				'object' => array(
+					'id'             => 'in_email_retry',
+					'payment_intent' => 'pi_email_retry',
+					'lines'          => array( 'data' => array( array( 'period' => array( 'start' => PERIOD_START, 'end' => PERIOD_END ) ) ) ),
+				),
+			),
+		),
+		'sub_email_retry'
+	);
+	security_assert( 1 === count( $GLOBALS['emails_sent'] ) && ! isset( $GLOBALS['email_due'][123] ), 'A retry sends the payment email that the first delivery did not finish' );
+	$GLOBALS['emails_sent'] = array();
+	$runner->handle_succeeded_invoice(
+		array(
+			'id'   => 'evt_email_retry_2',
+			'type' => 'invoice.paid',
+			'data' => array(
+				'object' => array(
+					'id'             => 'in_email_retry',
+					'payment_intent' => 'pi_email_retry',
+					'lines'          => array( 'data' => array( array( 'period' => array( 'start' => PERIOD_START, 'end' => PERIOD_END ) ) ) ),
+				),
+			),
+		),
+		'sub_email_retry'
+	);
+	security_assert( array() === $GLOBALS['emails_sent'], 'The retry does not send the payment email a second time' );
+
+	// 19. Backfill takes the same PaymentIntent lock as the webhook and emails the recovered signup.
+	reset_3ds_fixtures();
+	$GLOBALS['backfill_sub_lookup']['sub_bf_mail'] = array( 'ID' => 97, 'user_id' => 66, 'item_id' => 12, 'status' => 'pending' );
+	$GLOBALS['subscriptions_db'][97] = $GLOBALS['backfill_sub_lookup']['sub_bf_mail'];
+	$GLOBALS['orders_by_tx']['pi_bf_mail'] = array( 'ID' => 124, 'user_id' => 66, 'subscription_id' => 97, 'status' => 'pending' );
+	$GLOBALS['stripe_invoices'] = array(
+		array(
+			'id'             => 'in_bf_mail',
+			'subscription'   => 'sub_bf_mail',
+			'payment_intent' => 'pi_bf_mail',
+		),
+	);
+	$runner->run_missed_payment_backfill( PERIOD_START );
+	security_assert( in_array( 'urm_stripe_inv_' . md5( 'pi_bf_mail' ), $GLOBALS['locks_acquired'], true ) && in_array( 'urm_stripe_inv_' . md5( 'pi_bf_mail' ), $GLOBALS['locks_released'], true ), 'Backfill serializes on the same PaymentIntent lock as the invoice webhook' );
+	security_assert( 'completed' === $GLOBALS['orders_by_tx']['pi_bf_mail']['status'] && 1 === count( $GLOBALS['emails_sent'] ), 'Backfill sends the payment email when it completes a pending signup order' );
+
+	// 20. Creating a missing renewal order during backfill does not send a signup payment email.
+	reset_3ds_fixtures();
+	$GLOBALS['backfill_sub_lookup']['sub_bf_silent'] = array( 'ID' => 98, 'user_id' => 67, 'item_id' => 12, 'status' => 'active' );
+	$GLOBALS['subscriptions_db'][98] = $GLOBALS['backfill_sub_lookup']['sub_bf_silent'];
+	$GLOBALS['stripe_invoices'] = array(
+		array(
+			'id'             => 'in_bf_silent',
+			'subscription'   => 'sub_bf_silent',
+			'payment_intent' => 'pi_bf_silent',
+		),
+	);
+	$runner->run_missed_payment_backfill( PERIOD_START );
+	security_assert( 1 === count( $GLOBALS['orders_created'] ) && array() === $GLOBALS['emails_sent'], 'Backfill create path records the renewal order without a signup payment email' );
 }
