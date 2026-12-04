@@ -15,5 +15,8 @@ tsconfig.json
 package.json
 phpcs.xml
 /tests/
+/test-results/
+/playwright-report/
+/blob-report/
 phpunit.watcher.yml.dist
 playwright.config.ts
