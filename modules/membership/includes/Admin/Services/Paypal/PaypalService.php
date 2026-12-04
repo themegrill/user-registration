@@ -536,6 +536,23 @@ class PaypalService {
 	}
 
 	/**
+	 * Whether an order is a pending checkout this site sent to PayPal as a subscription.
+	 *
+	 * Read from the stored order only, so a signup IPN cannot settle a bank order or a one-time plan without payment.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $order Order row, or an empty array.
+	 * @return bool
+	 */
+	private static function is_pending_paypal_subscription_order( $order ) {
+		return is_array( $order )
+			&& 'pending' === ( $order['status'] ?? '' )
+			&& 'paypal' === ( $order['payment_method'] ?? '' )
+			&& 'subscription' === ( $order['order_type'] ?? '' );
+	}
+
+	/**
 	 * Handle membership paypal ipn
 	 *
 	 * @param $data
@@ -784,6 +801,20 @@ class PaypalService {
 		// return if first ipn received, change the status of order and subscription to complete and active respectively.
 		if ( 'subscr_signup' === $txn_type || 'web_accept' === $txn_type ) {
 
+			// A signup carries no payment, so it may only settle a pending order this site created as a PayPal subscription checkout.
+			if ( 'subscr_signup' === $txn_type && ! self::is_pending_paypal_subscription_order( $latest_order ) ) {
+				PaymentGatewayLogging::log_error(
+					'paypal',
+					'Signup ignored: the order is not a pending PayPal subscription checkout',
+					array(
+						'error_code'      => 'IPN_SIGNUP_NOT_PENDING',
+						'member_id'       => $member_id,
+						'subscription_id' => $subscription_id,
+					)
+				);
+				return;
+			}
+
 			PaymentGatewayLogging::log_webhook_processed(
 				'paypal',
 				'Processing subscription signup/payment IPN',
@@ -903,12 +934,17 @@ class PaypalService {
 					)
 				);
 			} else {
+				$signup_update      = array(
+					'start_date' => date( 'Y-m-d 00:00:00' ),
+				);
+				$incoming_paypal_id = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
+				// Reached only while the checkout order is still pending, so this binds the id for that checkout (including an upgrade) and cannot rewrite an already completed membership.
+				if ( '' !== $incoming_paypal_id ) {
+					$signup_update['subscription_id'] = $incoming_paypal_id;
+				}
 				$this->members_subscription_repository->update(
 					$subscription_id,
-					array(
-						'subscription_id' => sanitize_text_field( $data['subscr_id'] ),
-						'start_date'      => date( 'Y-m-d 00:00:00' ),
-					)
+					$signup_update
 				);
 
 				PaymentGatewayLogging::log_general(
@@ -1059,6 +1095,22 @@ class PaypalService {
 		}
 
 		if ( 'subscr_payment' == $txn_type && $payment_date > date( 'Y-m-d' ) ) { // only create new order if ipn comes after the payment date since min subscription period is of a day.
+
+			$stored_paypal_id   = (string) ( $subscription['subscription_id'] ?? '' );
+			$incoming_paypal_id = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
+			// A later payment must belong to the PayPal subscription already stored. It must not replace that id with a different one.
+			if ( '' !== $stored_paypal_id && $incoming_paypal_id !== $stored_paypal_id ) {
+				PaymentGatewayLogging::log_error(
+					'paypal',
+					'Recurring payment ignored: PayPal subscription ID does not match this membership',
+					array(
+						'error_code'      => 'IPN_PAYMENT_SUBSCR_ID_MISMATCH',
+						'member_id'       => $member_id,
+						'subscription_id' => $subscription_id,
+					)
+				);
+				return;
+			}
 
 			// create new order for ipn
 			$order_info                                   = array(
