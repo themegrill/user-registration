@@ -173,7 +173,9 @@
       "link": "https://docs.wpuserregistration.com/docs/membership-groups/",
       "released_date": "07/01/2026",
       "plan": [
-        "free"
+        "plus",
+        "professional",
+        "themegrill agency"
       ],
       "setting_url": "",
       "demo_video_url": ""

@@ -153,12 +153,21 @@ class UR_Abilities_Modules {
 		$response = UR_Modules::ur_get_modules();
 		$data     = $response instanceof WP_REST_Response ? $response->get_data() : array();
 		$entries  = array();
+		$seen     = array();
 
 		foreach ( (array) ( $data['modules_lists'] ?? array() ) as $item ) {
-			$plans     = array_values( (array) ( $item->plan ?? array() ) );
-			$display   = wp_strip_all_tags( (string) ( $item->title ?? $item->name ?? $item->slug ) );
-			$product   = wp_strip_all_tags( (string) ( $item->name ?? '' ) );
-			$entries[] = array(
+			$slug = (string) $item->slug;
+
+			// The same slug is in the module list and the addon list. The Modules screen keeps the first.
+			if ( isset( $seen[ $slug ] ) ) {
+				continue;
+			}
+
+			$seen[ $slug ] = true;
+			$plans         = array_values( (array) ( $item->plan ?? array() ) );
+			$display       = wp_strip_all_tags( (string) ( $item->title ?? $item->name ?? $item->slug ) );
+			$product       = wp_strip_all_tags( (string) ( $item->name ?? '' ) );
+			$entries[]     = array(
 				'slug'          => (string) $item->slug,
 				'name'          => $display,
 				'install_name'  => '' !== $product ? $product : $display,

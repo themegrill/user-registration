@@ -25,6 +25,13 @@ class UR_Abilities_Activity {
 	private static $request_id = '';
 
 	/**
+	 * Refusals already written for this request, so a repeated permission check adds no second line.
+	 *
+	 * @var array
+	 */
+	private static $logged_refusals = array();
+
+	/**
 	 * The id of this AI request. It is written to the log, handed out with a preview and added to an error, so one request can
 	 * be followed from the AI app to the log.
 	 *
@@ -73,14 +80,19 @@ class UR_Abilities_Activity {
 	public static function wrap_permission( $name, $level, $callback ) {
 		return function ( $input = null ) use ( $name, $level, $callback ) {
 			$result = call_user_func( $callback, $input );
+			$code   = is_wp_error( $result ) ? $result->get_error_code() : 'forbidden';
+			$key    = self::request_id() . '|' . $name . '|' . $code;
 
-			if ( is_wp_error( $result ) || ! $result ) {
+			// WordPress asks the permission check once per HTTP method, so one refused request would otherwise be logged six times.
+			if ( ( is_wp_error( $result ) || ! $result ) && ! isset( self::$logged_refusals[ $key ] ) ) {
+				self::$logged_refusals[ $key ] = true;
+
 				self::record(
 					array(
 						'ability' => $name,
 						'level'   => $level,
 						'outcome' => 'refused',
-						'code'    => is_wp_error( $result ) ? $result->get_error_code() : 'forbidden',
+						'code'    => $code,
 						'targets' => self::targets( $input ),
 					)
 				);

@@ -93,6 +93,8 @@ $allowed = UR_Abilities_Activity::wrap_permission(
 security_assert( false === $refuse( array( 'id' => 5 ) ) && true === $allowed(), 'The permission result is passed on untouched' );
 list( $level, $line ) = last_line();
 security_assert( $before + 1 === logged_count(), 'An allowed permission check writes nothing, the run itself is recorded' );
+$refuse( array( 'id' => 5 ) );
+security_assert( logged_count() === $before + 1, 'Checking the same refusal again in one request does not write another line' );
 security_assert( 'warning' === $level && 1 === preg_match( '/^AI \[WRITE\] update-member by user 3: refused, forbidden, id:5, \d+ ms, request [0-9a-f-]{36}$/', $line ), 'A refused call is a warning with the reason' );
 
 $locked = UR_Abilities_Activity::wrap_permission(
