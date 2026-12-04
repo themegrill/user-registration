@@ -5053,6 +5053,39 @@ class StripeService {
 	}
 
 	/**
+	 * Map a Stripe subscription status onto a value the membership status column allows.
+	 *
+	 * Stripe's own words (trialing, past_due, unpaid) are not in that column. Writing one is
+	 * stored as an empty string, and an empty status logs the member out on the next request.
+	 * past_due means Stripe is still retrying, so the current local status stays. A blank local
+	 * status is not a real one, so that row is repaired to active.
+	 *
+	 * @param string $stripe_status Raw Stripe status.
+	 * @param string $local_status  Current local status.
+	 * @return string Local status, or an empty string when nothing should be written.
+	 */
+	private function map_stripe_subscription_status( $stripe_status, $local_status ) {
+		$allowed = array( 'active', 'canceled', 'expired', 'trial', 'pending' );
+
+		switch ( $stripe_status ) {
+			case 'active':
+			case 'canceled':
+				return $stripe_status;
+			case 'trialing':
+				return 'trial';
+			case 'past_due':
+				return in_array( $local_status, $allowed, true ) ? $local_status : 'active';
+			case 'unpaid':
+			case 'incomplete':
+				return 'pending';
+			case 'incomplete_expired':
+				return 'expired';
+			default:
+				return '';
+		}
+	}
+
+	/**
 	 * Backfill missed subscription update record.
 	 *
 	 * @param string $last_synced Last synced timestamp to fetch events from.
@@ -5084,17 +5117,25 @@ class StripeService {
 			)
 		);
 
-		$count_updated = 0;
-		$count_skipped = 0;
+		$count_updated       = 0;
+		$count_skipped       = 0;
+		$seen_subscriptions  = array();
 
 		foreach ( $events->autoPagingIterator() as $event ) {
 			$subscription    = $event->data->object;
-			$subscription_id = $subscription->id;
+			$subscription_id = isset( $subscription->id ) ? $subscription->id : '';
 
 			if ( empty( $subscription_id ) ) {
 				++$count_skipped;
 				continue;
 			}
+
+			// Stripe lists events newest first. The first snapshot for a subscription is the current one.
+			if ( isset( $seen_subscriptions[ $subscription_id ] ) ) {
+				++$count_skipped;
+				continue;
+			}
+			$seen_subscriptions[ $subscription_id ] = true;
 
 			$membership_subscription = $this->members_subscription_repository->get_subscription_by_subscription_id_meta( $subscription_id );
 
@@ -5103,16 +5144,29 @@ class StripeService {
 				continue;
 			}
 
-			if ( $subscription->status !== $membership_subscription['status'] ) {
+			$stripe_status = isset( $subscription->status ) ? (string) $subscription->status : '';
+			$local_status  = isset( $membership_subscription['status'] ) ? (string) $membership_subscription['status'] : '';
+			$mapped_status = $this->map_stripe_subscription_status( $stripe_status, $local_status );
 
-				if ( 'active' === $subscription->status && 'canceled' === $membership_subscription['status'] && $subscription->cancel_at_period_end ) {
-					// If Stripe subscription is active but our record is canceled and Stripe subscription is set to cancel at period end, we should not update the status to active as it will cause confusion. We will wait for the next event to update the status.
+			if ( '' === $mapped_status ) {
+				++$count_skipped;
+				$logger->info(
+					sprintf( '[Backfill][Stripe][Status] Skipped subscription %s with unmapped Stripe status "%s"', $subscription_id, $stripe_status ),
+					array( 'source' => 'urm-missed-payment-backfill' )
+				);
+				continue;
+			}
+
+			if ( $mapped_status !== $local_status ) {
+
+				if ( in_array( $stripe_status, array( 'active', 'trialing' ), true ) && 'canceled' === $local_status && ! empty( $subscription->cancel_at_period_end ) ) {
+					// Stripe stays active or trialing until the period ends. Do not reopen a membership already marked canceled.
 					++$count_skipped;
 					continue;
 				}
 
 				$update_data = array(
-					'status' => $subscription->status,
+					'status' => $mapped_status,
 				);
 
 				$current_period_end = $this->get_stripe_subscription_period_end( $subscription );
@@ -5129,12 +5183,12 @@ class StripeService {
 
 				++$count_updated;
 				$logger->info(
-					sprintf( '[Backfill][Stripe][Status] Updated subscription ID %d to status "%s"', $membership_subscription['ID'], $subscription->status ),
+					sprintf( '[Backfill][Stripe][Status] Updated subscription ID %d to status "%s"', $membership_subscription['ID'], $mapped_status ),
 					array( 'source' => 'urm-missed-payment-backfill' )
 				);
 
 				// When subscription becomes active, also complete its pending order.
-				if ( 'active' === $subscription->status ) {
+				if ( 'active' === $mapped_status ) {
 					$pending_order = $this->orders_repository->get_order_by_subscription( $membership_subscription['ID'] );
 					if ( ! empty( $pending_order ) && 'pending' === ( $pending_order['status'] ?? '' ) ) {
 						$this->orders_repository->update(
