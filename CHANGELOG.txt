@@ -6,6 +6,7 @@
 * Fix      - An AI call made with an administrator password is flagged, with a suggestion to use the AI user.
 * Fix      - A canceled subscription now reactivates only when the payment gateway confirms it. Old PayPal Standard subscriptions without REST credentials can no longer be reactivated.
 * Fix      - Tooltips, form previews, error and settings notices, restricted Elementor sections in REST, feeds and saved content, restricted posts in search and feed totals, colour input masks and upgrade pricing are hardened against injected markup and tampered input.
+* Tweak    - Payments, coupons and other module features follow the Modules and addons switch, instead of each adding its own.
 
 = 5.3.3    - 27/11/2026 =
 * Fix      - Images in admin notices now show correctly.

@@ -72,7 +72,8 @@ class UR_Abilities {
 		/**
 		 * Filters the AI ability areas, so a module or an addon can add its own from its own code.
 		 *
-		 * Each area is an array with a translated `label`, an optional `description` shown as the area's tooltip, an optional `groups` list
+		 * Each area is an array with a translated `label`, an optional `description` shown as the area's tooltip, an optional `gate`
+		 * (`modules` for a module or addon feature, which is then covered by the Modules and addons switch instead of its own), an optional `groups` list
 		 * that puts abilities doing the same kind of job under one switch (each a `label` and `abilities`, a list of ability names, keyed by
 		 * group slug; `view` labels the switch for all read abilities, which always share one), an optional `plan` (list of plan slugs allowed to use it,
 		 * empty for every site) and `abilities`, keyed by ability name. Each ability takes:
@@ -91,6 +92,7 @@ class UR_Abilities {
 		 *         function ( $areas ) {
 		 *             $areas['gift-cards'] = array(
 		 *                 'label'     => __( 'Gift cards', 'my-addon' ),
+		 *                 'gate'      => 'modules',
 		 *                 'plan'      => array( 'plus', 'professional' ),
 		 *                 'abilities' => array(
 		 *                     'list-gift-cards' => array(
@@ -1524,6 +1526,7 @@ class UR_Abilities {
 			'payments'    => array(
 				'label'       => __( 'Payments', 'user-registration' ),
 				'description' => __( 'Lets AI assistants see membership payments and revenue totals.', 'user-registration' ),
+				'gate'        => 'modules',
 				'groups'      => array(
 					'view' => array( 'label' => __( 'See payments and revenue', 'user-registration' ) ),
 				),
@@ -1650,7 +1653,7 @@ class UR_Abilities {
 			),
 			'modules'     => array(
 				'label'       => __( 'Modules and addons', 'user-registration' ),
-				'description' => __( 'Lets AI assistants see which modules and addons the site can use and turn them on or off.', 'user-registration' ),
+				'description' => __( 'Lets AI assistants see which modules and addons the site can use, turn them on or off, and use the features of the ones that are on, such as payments, coupons and content rules.', 'user-registration' ),
 				'groups'      => array(
 					'view'   => array( 'label' => __( 'See modules and addons', 'user-registration' ) ),
 					'switch' => array(

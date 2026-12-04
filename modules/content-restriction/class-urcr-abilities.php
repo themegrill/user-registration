@@ -151,6 +151,7 @@ class URCR_Abilities {
 		$areas['content-rules'] = array(
 			'label'       => __( 'Content rules', 'user-registration' ),
 			'description' => __( 'Lets AI assistants see your content access rules and explain why someone can or cannot see a page. The other switches let them create, change, switch on or off and copy rules, and delete a rule.', 'user-registration' ),
+			'gate'        => 'modules',
 			'groups'      => array(
 				'view'   => array( 'label' => __( 'See rules and explain access', 'user-registration' ) ),
 				'change' => array(

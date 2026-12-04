@@ -109,8 +109,9 @@ function addon_ability( $level ) {
 add_filter(
 	'user_registration_ability_areas',
 	function ( $areas ) {
-		$areas['coupons']  = array(
+		$areas['coupons']       = array(
 			'label'     => 'Coupons',
+			'gate'      => 'modules',
 			'groups'    => array(
 				'view'   => array( 'label' => 'See coupons' ),
 				'change' => array(
@@ -128,7 +129,14 @@ add_filter(
 				'delete-coupon' => addon_ability( 'delete' ),
 			),
 		);
-		$areas['settings'] = array(
+		$areas['content-rules'] = array(
+			'label'     => 'Content rules',
+			'gate'      => 'modules',
+			'abilities' => array(
+				'list-content-rules' => addon_ability( 'read' ),
+			),
+		);
+		$areas['settings']      = array(
 			'label'     => 'Global settings',
 			'abilities' => array(
 				'get-settings'    => addon_ability( 'read' ),
@@ -158,14 +166,14 @@ $changes = UR_Abilities_Access::WRITE_OPTION;
 
 // The areas of the first version, read only, until the admin changes it.
 $GLOBALS['options'] = array();
-security_assert( array( 'forms', 'members', 'memberships', 'payments' ) === UR_Abilities_Access::modules() && UR_Abilities_Access::default_modules() === UR_Abilities_Access::modules(), 'Until the admin saves the list only the areas of the first version are chosen' );
+security_assert( array( 'forms', 'members', 'memberships' ) === UR_Abilities_Access::modules() && UR_Abilities_Access::default_modules() === UR_Abilities_Access::modules(), 'Until the admin saves the list only the areas of the first version are chosen' );
 security_assert( ! in_array( 'settings', UR_Abilities_Access::modules(), true ) && ! in_array( 'modules', UR_Abilities_Access::modules(), true ) && ! in_array( 'coupons', UR_Abilities_Access::modules(), true ), 'An update never opens the areas added later to an AI app that already had access' );
 security_assert( false === UR_Abilities_Access::can_change(), 'Changes are off until the admin turns them on' );
 $GLOBALS['options'][ $changes ] = 'banana';
 security_assert( false === UR_Abilities_Access::can_change(), 'A stored value that is not a clear yes keeps changes off' );
 
 $default = abilities_with();
-security_assert( in_array( 'list-forms', $default, true ) && in_array( 'list-members', $default, true ) && ! in_array( 'list-coupons', $default, true ) && ! in_array( 'get-settings', $default, true ), 'Read abilities of the first version are available by default, and the areas added later are hidden' );
+security_assert( in_array( 'list-forms', $default, true ) && in_array( 'list-members', $default, true ) && ! in_array( 'list-orders', $default, true ) && ! in_array( 'list-coupons', $default, true ) && ! in_array( 'get-settings', $default, true ), 'Read abilities of the first version are available by default, and the areas added later are hidden' );
 security_assert( in_array( 'create-membership', $default, true ) && in_array( 'delete-member', $default, true ) && ! in_array( 'update-coupon', $default, true ), 'Changing and deleting abilities of a chosen area stay visible by default, so the AI can say why it cannot use them' );
 abilities_with();
 $writers = array_filter(
@@ -195,18 +203,25 @@ $write = abilities_with(
 security_assert( in_array( 'update-coupon', $write, true ) && in_array( 'delete-coupon', $write, true ) && in_array( 'update-settings', $write, true ), 'Allow changes shows changing and deleting abilities of every module' );
 $some = abilities_with(
 	array(
-		$modules => array( 'coupons', 'members' ),
+		$modules => array( 'coupons', 'payments', 'content-rules', 'members' ),
 		$changes => 'yes',
 	)
 );
-security_assert( in_array( 'update-coupon', $some, true ) && in_array( 'list-members', $some, true ), 'A chosen module gets read and change' );
+security_assert( in_array( 'list-members', $some, true ) && ! in_array( 'update-coupon', $some, true ) && ! in_array( 'list-orders', $some, true ) && ! in_array( 'list-content-rules', $some, true ), 'A saved Payments, Coupons or Content rules choice does not keep those tools' );
 security_assert( ! in_array( 'list-forms', $some, true ) && ! in_array( 'update-settings', $some, true ) && ! in_array( 'get-settings', $some, true ), 'A module that is not chosen is hidden completely, reading included' );
-$reading = abilities_with( array( $modules => array( 'coupons' ) ) );
-security_assert( in_array( 'list-coupons', $reading, true ) && in_array( 'update-coupon', $reading, true ) && ! in_array( 'list-forms', $reading, true ), 'A chosen module alone is read only: its changing abilities refuse, and other modules stay hidden' );
+$reading = abilities_with( array( $modules => array( 'members' ) ) );
+security_assert( in_array( 'list-members', $reading, true ) && in_array( 'delete-member', $reading, true ) && ! in_array( 'list-forms', $reading, true ) && ! in_array( 'list-orders', $reading, true ) && ! in_array( 'list-content-rules', $reading, true ), 'A chosen module alone is read only: its changing abilities refuse, and other modules stay hidden' );
 security_assert( array() === abilities_with( array( $modules => array() ) ), 'Choosing no module hides everything' );
 security_assert( array() === abilities_with( array( $modules => '' ) ), 'An empty stored value also hides everything, it never opens everything' );
-$odd = abilities_with( array( $modules => array( 'coupons', array( 'x' ), 5 ) ) );
-security_assert( in_array( 'list-coupons', $odd, true ) && ! in_array( 'list-forms', $odd, true ), 'Odd entries in the stored list are ignored' );
+$odd = abilities_with( array( $modules => array( 'members', array( 'x' ), 5 ) ) );
+security_assert( in_array( 'list-members', $odd, true ) && ! in_array( 'list-forms', $odd, true ) && ! in_array( 'list-coupons', $odd, true ), 'Odd entries in the stored list are ignored' );
+$gated = abilities_with(
+	array(
+		$modules => array( 'modules' ),
+		$changes => 'yes',
+	)
+);
+security_assert( in_array( 'list-modules', $gated, true ) && in_array( 'list-orders', $gated, true ) && in_array( 'update-coupon', $gated, true ) && in_array( 'list-content-rules', $gated, true ) && ! in_array( 'list-forms', $gated, true ), 'Modules and addons covers the features of modules and addons, so payments and coupons need no switch of their own' );
 
 // A hidden name stays reserved, so an addon cannot take over a built-in ability that is switched off.
 add_filter(
@@ -253,9 +268,9 @@ foreach ( $card['settings'] ?? array() as $field ) {
 security_assert( array( 'ai_integration', 'ai_abilities_access' ) === array_keys( $cards ), 'The existing card is kept, followed by one access card' );
 security_assert( array( $modules, $changes ) === array_keys( $by_id ), 'The card has exactly two settings: the module list and the changes switch' );
 security_assert( 'multiselect' === $by_id[ $modules ]['type'] && 'Enabled Abilities' === $by_id[ $modules ]['title'], 'The module list is a multiselect called Enabled Abilities' );
-security_assert( isset( $by_id[ $modules ]['options']['forms'], $by_id[ $modules ]['options']['members'], $by_id[ $modules ]['options']['settings'] ) && 'Coupons' === $by_id[ $modules ]['options']['coupons'], 'Every area, addon areas included, is an option under its own name' );
-security_assert( ! isset( $by_id[ $modules ]['options']['broken'] ) && ! isset( $by_id[ $modules ]['options']['nameless'] ), 'An area without a usable definition is not offered' );
-security_assert( array( 'forms', 'members', 'memberships', 'payments' ) === $by_id[ $modules ]['default'], 'The list starts with the areas of the first version chosen, so an update never opens the later ones' );
+security_assert( isset( $by_id[ $modules ]['options']['forms'], $by_id[ $modules ]['options']['members'], $by_id[ $modules ]['options']['modules'], $by_id[ $modules ]['options']['settings'] ), 'The switches are the areas an admin chooses, including Modules and addons' );
+security_assert( ! isset( $by_id[ $modules ]['options']['coupons'], $by_id[ $modules ]['options']['payments'], $by_id[ $modules ]['options']['content-rules'], $by_id[ $modules ]['options']['broken'], $by_id[ $modules ]['options']['nameless'] ), 'Payments, coupons, content rules and an area without a usable definition are not their own switches' );
+security_assert( array( 'forms', 'members', 'memberships' ) === $by_id[ $modules ]['default'], 'The list starts with the areas of the first version chosen, so an update never opens the later ones' );
 security_assert( 'toggle' === $by_id[ $changes ]['type'] && 'no' === $by_id[ $changes ]['default'], 'Changes are a toggle, off by default' );
 security_assert( 'user_registration_enable_abilities' === $card['display_condition']['field'] && 'yes' === $card['display_condition']['value'], 'The card shows only while AI abilities are switched on' );
 
