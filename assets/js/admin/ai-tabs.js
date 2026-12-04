@@ -124,6 +124,7 @@
 		var start = wanted ? parseInt(wanted[1], 10) : 0;
 
 		active = start > 0 && start < names.length && switchOn() ? start : 0;
+		// ur-ai-tabs-ready lifts the hide on the Connect markup, which stays out of sight until it sits in its tab.
 		paint();
 		box.addClass("ur-ai-tabs-ready");
 	});

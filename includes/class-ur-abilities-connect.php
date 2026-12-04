@@ -609,6 +609,7 @@ class UR_Abilities_Connect {
 
 		ob_start();
 		?>
+		<style>.user-registration-options-container:not(.ur-ai-tabs-ready) .ur-ai-connect-content{display:none !important}</style>
 		<div class="ur-ai-connect-content ur-ai-connect">
 			<div class="ur-ai-topbar">
 					<div class="ur-ai-apps ur-ai-apps--center" role="tablist">
