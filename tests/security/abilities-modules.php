@@ -1,7 +1,7 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Test double shares this file.
 /**
  * Regression: AI assistants can list the modules and addons, and turn them on or off, but only as far as the site's
- * plan allows. A locked one is refused with the plan it needs, an addon that is not installed is never installed, and
+ * plan allows. A locked one is refused with the plan it needs, an addon that is not installed is downloaded through the same installer, and
  * payment gateways are left to the admin. Turning something off shows a preview first. The calls go through the same
  * code as the Modules and Addons screen, so nothing is copied.
  *
@@ -223,21 +223,28 @@ $GLOBALS['fail'] = true;
 $failed           = UR_Abilities_Data::enable_module( array( 'slug' => 'user-registration-multiple-registration' ) );
 security_assert( is_wp_error( $failed ) && 'ur_abilities_module_failed' === $failed->code && 500 === $failed->data['status'], 'A module that cannot be turned on answers with a fault' );
 
-// Addons: only installed ones are switched on, and nothing is ever installed.
+// Addons: an installed one is activated, and a missing one is downloaded through the same installer.
 fresh_modules();
 $GLOBALS['site_plan'] = 'plus';
 $result               = UR_Abilities_Data::enable_module( array( 'slug' => 'user-registration-advanced-fields' ) );
 security_assert( 'active' === $result['status'] && array( array( 'install_addons', 'user-registration-advanced-fields', 'Advanced Fields', 'user-registration-advanced-fields/user-registration-advanced-fields.php' ) ) === UR_Modules::$calls, 'An installed addon is activated through the same code as the Activate button' );
 
 UR_Modules::$calls = array();
-$missing           = UR_Abilities_Data::enable_module( array( 'slug' => 'user-registration-file-upload' ) );
-security_assert( is_wp_error( $missing ) && 'ur_abilities_addon_not_installed' === $missing->code && 400 === $missing->data['status'] && array() === UR_Modules::$calls, 'An addon that is not installed is never installed' );
+$GLOBALS['caps']   = array();
+$denied            = UR_Abilities_Data::enable_module( array( 'slug' => 'user-registration-file-upload' ) );
+security_assert( is_wp_error( $denied ) && 'ur_abilities_addon_install' === $denied->code && 403 === $denied->data['status'] && array() === UR_Modules::$calls, 'An addon that is not installed is refused without the install plugins right' );
+
+$GLOBALS['caps'] = array( 'install_plugins' );
+$missing         = UR_Abilities_Data::enable_module( array( 'slug' => 'user-registration-file-upload' ) );
+security_assert( 'active' === $missing['status'] && array( array( 'install_addons', 'user-registration-file-upload', 'File Upload', 'user-registration-file-upload/user-registration-file-upload.php' ) ) === UR_Modules::$calls, 'An addon that is not installed is downloaded and activated through the same code as the Addons screen' );
 
 fresh_modules();
-$GLOBALS['mods'][5]->status = 'inactive';
+$GLOBALS['site_plan']       = 'plus';
+$GLOBALS['caps']            = array( 'install_plugins' );
 $GLOBALS['mods'][6]->status = 'inactive';
 $ghost                      = UR_Abilities_Data::enable_module( array( 'slug' => 'user-registration-file-upload' ) );
-security_assert( is_wp_error( $ghost ) && 'ur_abilities_addon_not_installed' === $ghost->code && array() === UR_Modules::$calls, 'An addon listed as inactive with no plugin file is still not installed' );
+security_assert( 'active' === $ghost['status'] && array( array( 'install_addons', 'user-registration-file-upload', 'File Upload', 'user-registration-file-upload/user-registration-file-upload.php' ) ) === UR_Modules::$calls, 'An addon listed as inactive with no plugin file is still downloaded' );
+$GLOBALS['caps'] = array();
 
 fresh_modules();
 $GLOBALS['fail'] = true;
@@ -277,7 +284,7 @@ $defs = $area['abilities'];
 security_assert( array( 'list-modules', 'enable-module', 'disable-module' ) === array_keys( $defs ), 'The Modules and addons area has the three abilities' );
 security_assert( 'read' === UR_Abilities::level( $defs['list-modules'] ) && 'write' === UR_Abilities::level( $defs['enable-module'] ) && 'write' === UR_Abilities::level( $defs['disable-module'] ), 'Listing is a read, turning on and off are changes' );
 security_assert( ! empty( $defs['disable-module']['confirm'] ) && is_callable( $defs['disable-module']['preview'] ) && empty( $defs['enable-module']['confirm'] ), 'Turning off asks for a preview, turning on does not' );
-security_assert( array( 'UR_Abilities', 'modules_permission' ) === $defs['enable-module']['permission'] && is_callable( $defs['list-modules']['permission'] ), 'The abilities use the capability of the Modules screen' );
+security_assert( array( 'UR_Abilities', 'enable_module_permission' ) === $defs['enable-module']['permission'] && array( 'UR_Abilities', 'modules_permission' ) === $defs['list-modules']['permission'], 'Turning one on asks for the install right when the addon is missing, and listing uses the Modules screen rights' );
 
 fresh_modules();
 $one = UR_Abilities_Data::enable_module( array( 'slug' => 'user-registration-multiple-registration' ) );

@@ -32,6 +32,7 @@ class UR_Abilities_Role {
 		'promote_users',
 		'delete_users',
 		'activate_plugins',
+		'install_plugins',
 	);
 
 	/** The rights to edit, delete, publish or read posts of the types abilities work with: posts and registration forms. */

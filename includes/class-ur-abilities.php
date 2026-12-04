@@ -1494,13 +1494,13 @@ class UR_Abilities {
 					),
 					'enable-module'  => array(
 						'label'       => __( 'Turn on a module or addon', 'user-registration' ),
-						'description' => __( 'Turn on a module, or activate an addon that is already installed, like the Activate button on the Modules and Addons screen. A module or addon the site\'s plan does not include is refused with the plan it needs. Installing a new addon is not possible.', 'user-registration' ),
+						'description' => __( 'Turn on a module, or install and activate an addon, like the Modules and Addons screen. An addon that is not on the site yet is downloaded and then switched on. A module or addon the site\'s plan does not include is refused with the plan it needs.', 'user-registration' ),
 						'level'       => 'write',
 						'idempotent'  => true,
 						'input'       => array( 'slug' => $module_slug ),
 						'required'    => array( 'slug' ),
 						'output'      => $module,
-						'permission'  => array( __CLASS__, 'modules_permission' ),
+						'permission'  => array( __CLASS__, 'enable_module_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'enable_module' ),
 					),
 					'disable-module' => array(
@@ -1642,5 +1642,29 @@ class UR_Abilities {
 	 */
 	public static function modules_permission() {
 		return current_user_can( 'manage_user_registration' ) && current_user_can( 'activate_plugins' );
+	}
+
+	/**
+	 * Same rights as the Modules screen, and the install right when the addon still has to be downloaded.
+	 *
+	 * Asking for the install right here lends it to the AI user for this call only.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array|null $input Validated input.
+	 * @return bool
+	 */
+	public static function enable_module_permission( $input = null ) {
+		if ( ! self::modules_permission() ) {
+			return false;
+		}
+
+		$slug = is_array( $input ) ? sanitize_key( (string) ( $input['slug'] ?? '' ) ) : '';
+
+		if ( '' !== $slug && UR_Abilities_Modules::addon_needs_install( $slug ) ) {
+			return current_user_can( 'install_plugins' );
+		}
+
+		return true;
 	}
 }

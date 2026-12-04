@@ -99,11 +99,11 @@ $check = UR_Abilities_Role::wrap_permission(
 	'list-members',
 	function () use ( &$asked ) {
 		$asked = array( 'list_users' => can( 'list_users' ), 'delete_users' => can( 'delete_users' ), 'install_plugins' => can( 'install_plugins' ), 'edit_plugins' => can( 'edit_plugins' ) );
-		return $asked['list_users'] && $asked['delete_users'];
+		return $asked['list_users'] && $asked['delete_users'] && $asked['install_plugins'];
 	}
 );
 security_assert( true === $check(), 'A check for rights on the allowed list passes for the AI user' );
-security_assert( ! $asked['install_plugins'] && ! $asked['edit_plugins'], 'A right outside the allowed list is never lent, even when asked for' );
+security_assert( $asked['install_plugins'] && ! $asked['edit_plugins'], 'Install plugins is lent when asked for, and a right outside the allowed list is never lent' );
 security_assert( ! can( 'list_users' ), 'The rights are taken back as soon as the check ends' );
 
 // Running the ability: only what the check asked for.
@@ -155,18 +155,18 @@ $declared = UR_Abilities_Role::wrap_permission(
 	function () {
 		return can( 'promote_users' );
 	},
-	array( 'edit_users', 'install_plugins' )
+	array( 'edit_users', 'edit_plugins' )
 );
 $declared();
 $deep = array();
 UR_Abilities_Role::wrap_execute(
 	'approve-member',
 	function () use ( &$deep ) {
-		$deep = array( 'edit_users' => can( 'edit_users' ), 'install_plugins' => can( 'install_plugins' ), 'promote_users' => can( 'promote_users' ), 'manage_options' => can( 'manage_options' ) );
+		$deep = array( 'edit_users' => can( 'edit_users' ), 'edit_plugins' => can( 'edit_plugins' ), 'promote_users' => can( 'promote_users' ), 'manage_options' => can( 'manage_options' ) );
 	}
 )();
 security_assert( $deep['edit_users'] && $deep['promote_users'], 'A declared right on the allowed list is lent with the ones the check asked for' );
-security_assert( ! $deep['install_plugins'] && ! $deep['manage_options'], 'A declared right outside the list is not lent, and an admin right nobody asked for stays out' );
+security_assert( ! $deep['edit_plugins'] && ! $deep['manage_options'], 'A declared right outside the list is not lent, and an admin right nobody asked for stays out' );
 
 // A right the ability asked for but did not declare is lent to nobody, and the gap is written to the log.
 $GLOBALS['current']     = $ai;
@@ -181,13 +181,13 @@ $gap = null;
 UR_Abilities_Role::wrap_execute(
 	'list-members',
 	function () use ( &$gap ) {
-		$gap = can( 'manage_options' ) || can( 'install_plugins' );
+		$gap = can( 'manage_options' ) || can( 'edit_plugins' );
 	}
 )();
 $lines = $GLOBALS['role_logger']->lines ?? array();
 security_assert( false === $gap, 'A right the ability never declared is not lent' );
 security_assert( 1 === count( $lines ) && 'user-registration-ai' === $lines[0][1] && false !== strpos( $lines[0][0], 'list-members' ) && false !== strpos( $lines[0][0], 'manage_options' ), 'The gap is written to the log with the ability and the right, so it can be declared' );
-security_assert( false === strpos( $lines[0][0], 'install_plugins' ), 'A right that can never be lent is not reported as a gap' );
+security_assert( false === strpos( $lines[0][0], 'edit_plugins' ), 'A right that can never be lent is not reported as a gap' );
 
 $GLOBALS['role_logger'] = null;
 UR_Abilities_Role::wrap_permission(
@@ -249,7 +249,8 @@ security_assert( $thrown && ! can( 'list_users' ), 'A crash is passed on and lea
 
 // The allowed list.
 security_assert( UR_Abilities_Role::is_lendable( 'manage_options' ) && UR_Abilities_Role::is_lendable( 'edit_users' ) && UR_Abilities_Role::is_lendable( 'edit_others_user_registrations' ) && UR_Abilities_Role::is_lendable( 'delete_published_posts' ), 'The rights abilities need are on the list' );
-foreach ( array( 'install_plugins', 'edit_plugins', 'edit_themes', 'update_core', 'create_users', 'unfiltered_html', 'do_not_allow', 'edit_files', 'export' ) as $never ) {
+security_assert( UR_Abilities_Role::is_lendable( 'install_plugins' ), 'Installing an addon may be lent when that ability asks for it' );
+foreach ( array( 'edit_plugins', 'edit_themes', 'update_core', 'create_users', 'unfiltered_html', 'do_not_allow', 'edit_files', 'export' ) as $never ) {
 	security_assert( ! UR_Abilities_Role::is_lendable( $never ), 'The right ' . $never . ' can never be lent' );
 }
 

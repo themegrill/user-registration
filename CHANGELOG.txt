@@ -1,5 +1,6 @@
 = 5.3.2    - 05/11/2026 =
 * Feature  - AI assistants can read membership plans, subscriptions and payments.
+* Enhance  - AI assistants can install and activate an addon that is not on the site yet.
 * Enhance  - AI assistants can filter members by approval status and email verification.
 * Add      - Enable AI Abilities setting under Advanced > Others.
 * Fix      - The newest whole-site content rule decides what a restricted visitor sees.

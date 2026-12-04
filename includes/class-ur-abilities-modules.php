@@ -35,7 +35,9 @@ class UR_Abilities_Modules {
 	}
 
 	/**
-	 * Turn on a module, or activate an installed addon, the way the Modules and Addons screen does.
+	 * Turn on a module, or install and activate an addon, the way the Modules and Addons screen does.
+	 *
+	 * An addon that is not on the site yet is downloaded with the same installer as the Addons screen, then activated.
 	 *
 	 * @since xx.xx.xx
 	 *
@@ -56,9 +58,12 @@ class UR_Abilities_Modules {
 		$plugin = $entry['slug'] . '/' . $entry['slug'] . '.php';
 
 		if ( 'addon' === $entry['type'] ) {
-			// Installing downloads and runs code, so only an addon that is already on the site is switched on.
-			if ( 'not-installed' === $entry['status'] || ! file_exists( WP_PLUGIN_DIR . '/' . $plugin ) ) {
-				return UR_Abilities_Error::invalid( 'ur_abilities_addon_not_installed', __( 'This addon is not installed on the site. Install it from the Addons screen first, because AI assistants cannot install plugins.', 'user-registration' ) );
+			if ( ! file_exists( WP_PLUGIN_DIR . '/' . $plugin ) ) {
+				$ready = self::can_install_addon();
+
+				if ( is_wp_error( $ready ) ) {
+					return $ready;
+				}
 			}
 
 			$status = UR_Modules::ur_install_addons( $entry['slug'], $entry['name'], $plugin );
@@ -163,6 +168,47 @@ class UR_Abilities_Modules {
 		}
 
 		return $entries;
+	}
+
+	/**
+	 * Whether an addon slug is one this site still has to download.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param string $slug Addon slug.
+	 * @return bool
+	 */
+	public static function addon_needs_install( $slug ) {
+		$entry = self::module_find( $slug );
+
+		return $entry && 'addon' === $entry['type'] && ! file_exists( WP_PLUGIN_DIR . '/' . $entry['slug'] . '/' . $entry['slug'] . '.php' );
+	}
+
+	/**
+	 * Whether this request may download an addon: the install right, and a filesystem that does not ask for FTP details.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @return true|WP_Error
+	 */
+	private static function can_install_addon() {
+		if ( ! current_user_can( 'install_plugins' ) ) {
+			return UR_Abilities_Error::forbidden( 'ur_abilities_addon_install', __( 'Installing an addon needs permission to install plugins.', 'user-registration' ) );
+		}
+
+		if ( function_exists( 'wp_is_file_mod_allowed' ) && ! wp_is_file_mod_allowed( 'ur_ai_install_addon' ) ) {
+			return UR_Abilities_Error::invalid( 'ur_abilities_addon_filesystem', __( 'This site cannot install plugins by itself. Install the addon from the Addons screen.', 'user-registration' ) );
+		}
+
+		if ( ! function_exists( 'get_filesystem_method' ) && file_exists( ABSPATH . 'wp-admin/includes/file.php' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+
+		if ( function_exists( 'get_filesystem_method' ) && 'direct' !== get_filesystem_method() ) {
+			return UR_Abilities_Error::invalid( 'ur_abilities_addon_filesystem', __( 'This site cannot install plugins by itself. Install the addon from the Addons screen.', 'user-registration' ) );
+		}
+
+		return true;
 	}
 
 	/**
