@@ -191,7 +191,15 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	 * @return array Result with a `status` flag and, on failure, an optional `message`.
 	 */
 	public function reactivate_subscription_by_id( $subscription_id, $send_email = true ) {
-		$subscription       = $this->retrieve( $subscription_id );
+		$subscription = $this->retrieve( $subscription_id );
+
+		if ( empty( $subscription ) ) {
+			return array(
+				'status'  => false,
+				'message' => esc_html__( 'Subscription not found.', 'user-registration' ),
+			);
+		}
+
 		$pending_cancel_key = 'urm_pending_cancel_' . $subscription_id;
 
 		if ( 'active' === $subscription['status'] ) {
@@ -203,12 +211,12 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			}
 
 			$order  = $this->orders_repository->get_order_by_subscription( $subscription_id );
-			$result = ( new SubscriptionService() )->reactivate_subscription( $order, $subscription );
+			$result = (array) ( new SubscriptionService() )->reactivate_subscription( $order, $subscription );
 
 			if ( empty( $result['status'] ) ) {
 				return array(
 					'status'  => false,
-					'message' => $result['message'] ?? esc_html__( 'Failed to reactivate subscription with payment gateway.', 'user-registration' ),
+					'message' => ! empty( $result['message'] ) ? $result['message'] : esc_html__( 'Failed to reactivate subscription with payment gateway.', 'user-registration' ),
 				);
 			}
 
@@ -230,9 +238,7 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 				);
 			}
 
-			// Only restore to 'active' if the order's payment has actually been approved/completed
-			// (e.g. Bank Transfer orders stay 'pending' until an admin approves them); otherwise
-			// restore to 'pending' instead of bypassing the manual payment verification flow.
+			// Restore to 'active' only when payment is completed; manual/bank orders stay 'pending'.
 			$reactivated_status = ( 'completed' === ( $order['status'] ?? '' ) ) ? 'active' : 'pending';
 
 			$result = $this->update(
