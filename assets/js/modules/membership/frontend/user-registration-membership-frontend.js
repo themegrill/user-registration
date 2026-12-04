@@ -3888,10 +3888,45 @@
 				function (e) {
 					e.preventDefault();
 
-					var $this = $(this),
-						error_div = $("#membership-error-div"),
-						button_text = $this.text(),
-						membership_title = $("#membership-title").text();
+					var $this = $(this);
+					var extractErrorMessage = function (payload) {
+						if (!payload || !payload.data) {
+							return "";
+						}
+						return typeof payload.data === "string"
+							? payload.data
+							: payload.data.message || "";
+					};
+					var showReactivateError = function (message) {
+						var fallbackMessage =
+							(urmf_data.labels && urmf_data.labels.i18n_reactivate_error) ||
+							(urmf_data.labels && urmf_data.labels.network_error) ||
+							"Could not reactivate your membership. Please try again.";
+						if ($(".user-registration-membership-notice__container").length === 0) {
+							var noticeHtml =
+								'<div class="user-registration-membership-notice__container"><div class="ur-toaster urm-error user-registration-membership-notice__red"><span class="user-registration-membership-notice__message"></span><button type="button" class="user-registration-membership__close_notice" aria-label="' +
+								((urmf_data.labels && urmf_data.labels.i18n_dismiss) || "Dismiss") +
+								'">&times;</button></div></div>';
+							var $page = $(document).find(".user-registration-page");
+							if ($page.length) {
+								$page.prepend(noticeHtml);
+							} else {
+								$("body").append(noticeHtml);
+							}
+						}
+						$(document).trigger("urm_show_action_message", {
+							message: message || fallbackMessage,
+							type: "error"
+						});
+						var $notice = $(".user-registration-membership-notice__container");
+						$notice
+							.find(".user-registration-membership__close_notice")
+							.off("click.urmreactivate")
+							.on("click.urmreactivate", function () {
+								$notice.fadeOut(200);
+							});
+					};
+
 					$.ajax({
 						url: urmf_data.ajax_url,
 						type: "POST",
@@ -3905,29 +3940,14 @@
 							ur_membership_frontend_utils.toggleSaveButtons(true, $this);
 						},
 						success: function (response) {
-							if (!response.success) {
-								if (
-									$(
-										".user-registration-page .notice-container"
-									).length === 0
-								) {
-									$(
-										".user-registration-membership-notice__container"
-									).remove();
-									// Adds the toast container on the top of page.
-									$(document)
-										.find(".user-registration-page")
-										.prepend(
-											'<div class="user-registration-membership-notice__container"><div class="ur-toaster urm-error user-registration-membership-notice__red"><span class="user-registration-membership-notice__message"></span><button type="button" class="user-registration-membership__close_notice" aria-label="' + (urmf_data.labels.i18n_dismiss || "Dismiss") + '">&times;</button></div></div>'
-										);
-								}
-								$(document).trigger("urm_show_action_message", {
-									message: response.data.message,
-									type: response.success ? "success" : "error"
-								});
+							if (!response || !response.success) {
+								showReactivateError(extractErrorMessage(response));
 							} else {
 								location.reload();
 							}
+						},
+						error: function (xhr) {
+							showReactivateError(extractErrorMessage(xhr && xhr.responseJSON));
 						},
 						complete: function () {
 							ur_membership_frontend_utils.remove_spinner($this);

@@ -235,19 +235,28 @@ class SubscriptionService {
 				return apply_filters( 'user_registration_membership_cancel_subscription', array( 'status' => false ), $order, $subscription, $force_cancel );
 		}
 	}
+	/**
+	 * Ask the payment gateway to reactivate a canceled subscription.
+	 *
+	 * A subscription with no payment method (admin-assigned) or paid by bank transfer has no gateway, so it reactivates locally.
+	 *
+	 * @param array $order        Order the subscription belongs to.
+	 * @param array $subscription Subscription row.
+	 *
+	 * @return array{status: bool, message?: string} Gateway outcome; `status` is false when the gateway refuses.
+	 */
 	public function reactivate_subscription( $order, $subscription ) {
 		$logger   = ur_get_logger();
 		$response = array( 'status' => false );
-		switch ( $order['payment_method'] ) {
+		switch ( $order['payment_method'] ?? '' ) {
 			case 'paypal':
 				$paypal_service = new NewPaypalService();
 				$logger->notice( 'PayPal reactivation Reached', array( 'source' => 'urm-reactivation-log' ) );
 				return $paypal_service->reactivate_subscription( $subscription['subscription_id'] );
-				break;
 			case 'stripe':
 				$stripe_service = new StripeService();
 				return $stripe_service->reactivate_subscription( $subscription['subscription_id'] );
-				break;
+			case '':
 			case 'bank':
 				return array( 'status' => true );
 			default:
@@ -598,6 +607,17 @@ class SubscriptionService {
 		// Always derive the current membership from the verified subscription, not the client-submitted value.
 		$data['current_membership_id'] = (int) $subscription['item_id'];
 
+		// Re-check eligibility under the lock so the path is validated against the same state that is executed.
+		$eligibility = $this->can_upgrade( $data );
+		if ( empty( $eligibility['status'] ) ) {
+			return array(
+				'response' => array(
+					'status'  => false,
+					'message' => $eligibility['message'],
+				),
+			);
+		}
+
 		$user                                      = get_userdata( $subscription['user_id'] );
 		$payment_method                            = $data['selected_pg'];
 		$membership                                = $this->membership_repository->get_single_membership_by_ID( $subscription['item_id'] );
@@ -685,7 +705,8 @@ class SubscriptionService {
 			);
 		}
 
-		if ( ! empty( $data['coupon'] ) ) {
+		$claimed_coupon = '';
+		if ( ! empty( $data['coupon'] ) && ur_check_module_activation( 'coupon' ) ) {
 			$members_data['coupon'] = $data['coupon'];
 			$coupon_service         = new CouponService();
 			$coupon_data            = array(
@@ -697,8 +718,21 @@ class SubscriptionService {
 			$response = $coupon_service->validate( $coupon_data );
 
 			if ( $response['status'] ) {
+				// Claim the use before the order exists, so a capped coupon cannot be redeemed past its limit.
+				if ( ! ur_claim_coupon_usage( $data['coupon'] ) ) {
+					return $this->reject_used_up_upgrade_coupon( $user->ID, $data['current_membership_id'] );
+				}
+
+				$claimed_coupon                       = $data['coupon'];
 				$response                             = json_decode( $response['data'], true );
 				$upgrade_details['chargeable_amount'] = $response['discounted_amount'];
+			} else {
+				// A coupon used up since the member applied it is rejected, not silently charged at full price.
+				$coupon_details = ur_get_coupon_details( $data['coupon'] );
+
+				if ( ! empty( $coupon_details ) && ! ur_coupon_has_remaining_uses( $coupon_details ) ) {
+					return $this->reject_used_up_upgrade_coupon( $user->ID, $data['current_membership_id'] );
+				}
 			}
 		}
 
@@ -717,12 +751,17 @@ class SubscriptionService {
 		$member_service = new MembersService();
 		$member_service->update_user_meta( $members_data, $user->ID );
 
+		// Known limit: the old gateway subscription is cancelled before the new order exists, so a later order failure leaves it cancelled.
 		if ( isset( $data['upgrade'] ) && $data['upgrade'] && 'subscription' === $current_membership_details['type'] && 'bank' !== $payment_method && 'off' === $selected_membership_details['trial_status'] && ! isset( $upgrade_details['delayed_until'] ) ) {
 
 			$cancel_subscription = $this->subscription_repository->cancel_subscription_by_id( $current_subscription_id, false, true );
 
 			if ( ! $cancel_subscription['status'] ) {
 				$response['status'] = false;
+
+				if ( '' !== $claimed_coupon ) {
+					ur_release_coupon_usage( $claimed_coupon );
+				}
 
 				$this->release_upgrade_guard( $user->ID, $data['current_membership_id'] );
 
@@ -736,6 +775,28 @@ class SubscriptionService {
 
 		$orders_data = $order_service->prepare_orders_data( $members_data, $user->ID, $subscription, $upgrade_details ); // prepare data for orders table.
 		$order       = $this->orders_repository->create( $orders_data );
+
+		// Without the order, or the marker that lets a failed order give the use back, abort rather than strand the claim.
+		$claim_kept = ! empty( $order ) && ( '' === $claimed_coupon || $this->orders_repository->keep_coupon_claim( $claimed_coupon, $order ) );
+
+		if ( ! $claim_kept ) {
+			if ( ! empty( $order['ID'] ) ) {
+				$this->orders_repository->delete( $order['ID'] );
+			}
+
+			if ( '' !== $claimed_coupon && empty( $order ) ) {
+				ur_release_coupon_usage( $claimed_coupon );
+			}
+
+			$this->release_upgrade_guard( $user->ID, $data['current_membership_id'] );
+
+			return array(
+				'response' => array(
+					'status'  => false,
+					'message' => __( 'Could not create the upgrade order. Please try again.', 'user-registration' ),
+				),
+			);
+		}
 
 		$payment_service       = new PaymentService( $payment_method, $data['selected_membership_id'], $user->data->user_email );
 		$ur_authorize_net_data = isset( $data['ur_authorize_net'] ) ? $data['ur_authorize_net'] : array();
@@ -782,8 +843,27 @@ class SubscriptionService {
 				'transaction_id'           => $orders_data['orders_data']['transaction_id'],
 				'order_id'                 => $order['ID'],
 				'updated_membership_title' => $selected_membership_details['post_title'],
+				'current_membership_id'    => $data['current_membership_id'],
 			),
 			'response' => $response,
+		);
+	}
+
+	/**
+	 * Abort an upgrade whose coupon has no uses left.
+	 *
+	 * @param int $member_id             Member user ID.
+	 * @param int $current_membership_id Membership being upgraded from.
+	 * @return array Checkout error response.
+	 */
+	private function reject_used_up_upgrade_coupon( $member_id, $current_membership_id ) {
+		$this->release_upgrade_guard( $member_id, $current_membership_id );
+
+		return array(
+			'response' => array(
+				'status'  => false,
+				'message' => __( 'This coupon has reached its usage limit.', 'user-registration' ),
+			),
 		);
 	}
 
@@ -864,13 +944,27 @@ class SubscriptionService {
 	}
 
 	/**
-	 * validate if a membership can validate from current to another
+	 * Validate that the current user may upgrade their own subscription to the selected membership.
 	 *
-	 * @param $data
+	 * The current plan is read from the owned subscription; any submitted current_membership_id is ignored.
 	 *
-	 * @return array
+	 * @param array $data Request data; needs current_subscription_id and selected_membership_id.
+	 *
+	 * @return array Array with a boolean `status` and, on failure, a `message`.
 	 */
 	public function can_upgrade( $data ) {
+		$subscription = $this->subscription_repository->retrieve( $data['current_subscription_id'] ?? 0 );
+
+		if ( empty( $subscription ) || get_current_user_id() !== (int) $subscription['user_id'] ) {
+			return array(
+				'status'  => false,
+				'message' => __( 'You do not have permission to upgrade this subscription.', 'user-registration' ),
+			);
+		}
+
+		// The upgrade path must come from the verified subscription, never the client-submitted membership ID.
+		$data['current_membership_id'] = (int) $subscription['item_id'];
+
 		$membership_service       = new MembershipService();
 		$upgrade_service          = new UpgradeMembershipService();
 		$membership_details       = $membership_service->get_membership_details( $data['current_membership_id'] );
@@ -906,15 +1000,6 @@ class SubscriptionService {
 			return array(
 				'status'  => false,
 				'message' => __( 'Sorry, you cannot upgrade to the selected plan.', 'user-registration' ),
-			);
-		}
-
-		$subscription                = $this->subscription_repository->retrieve( $data['current_subscription_id'] );
-
-		if ( empty( $subscription ) || (int) $subscription['user_id'] !== get_current_user_id() ) {
-			return array(
-				'status'  => false,
-				'message' => __( 'You do not have permission to upgrade this subscription.', 'user-registration' ),
 			);
 		}
 
