@@ -5058,7 +5058,8 @@ class StripeService {
 	 * Stripe's own words (trialing, past_due, unpaid) are not in that column. Writing one is
 	 * stored as an empty string, and an empty status logs the member out on the next request.
 	 * past_due means Stripe is still retrying, so the current local status stays. A blank local
-	 * status is not a real one, so that row is repaired to active.
+	 * status is not a real one, so that row is repaired to active. A trialing subscription whose
+	 * local row is already active (retry and delayed-upgrade paths store it that way) stays active.
 	 *
 	 * @param string $stripe_status Raw Stripe status.
 	 * @param string $local_status  Current local status.
@@ -5072,7 +5073,7 @@ class StripeService {
 			case 'canceled':
 				return $stripe_status;
 			case 'trialing':
-				return 'trial';
+				return 'active' === $local_status ? 'active' : 'trial';
 			case 'past_due':
 				return in_array( $local_status, $allowed, true ) ? $local_status : 'active';
 			case 'unpaid':
@@ -5132,7 +5133,6 @@ class StripeService {
 
 			// Stripe lists events newest first. The first snapshot for a subscription is the current one.
 			if ( isset( $seen_subscriptions[ $subscription_id ] ) ) {
-				++$count_skipped;
 				continue;
 			}
 			$seen_subscriptions[ $subscription_id ] = true;
@@ -5157,7 +5157,7 @@ class StripeService {
 				continue;
 			}
 
-			if ( $mapped_status !== $local_status && in_array( $stripe_status, array( 'active', 'trialing' ), true ) && 'canceled' === $local_status && ! empty( $subscription->cancel_at_period_end ) ) {
+			if ( in_array( $stripe_status, array( 'active', 'trialing' ), true ) && 'canceled' === $local_status && ! empty( $subscription->cancel_at_period_end ) ) {
 				// Stripe stays active or trialing until the period ends. Do not reopen a membership already marked canceled.
 				++$count_skipped;
 				continue;
@@ -5169,10 +5169,10 @@ class StripeService {
 				$update_data['status'] = $mapped_status;
 			}
 
-			// A matching status still needs its period end. Trialing and trial compare equal, so the
-			// billing date would otherwise stay stale when Stripe moves the trial end.
+			// A live row whose status already matches still needs its period end, or the billing date goes stale when Stripe moves the trial end.
+			$refresh_dates      = $mapped_status !== $local_status || in_array( $mapped_status, array( 'active', 'trial' ), true );
 			$current_period_end = $this->get_stripe_subscription_period_end( $subscription );
-			if ( $current_period_end > 0 ) {
+			if ( $refresh_dates && $current_period_end > 0 ) {
 				$next_billing_date = gmdate( 'Y-m-d H:i:s', $current_period_end );
 				$local_next        = isset( $membership_subscription['next_billing_date'] ) ? (string) $membership_subscription['next_billing_date'] : '';
 				$local_expiry      = isset( $membership_subscription['expiry_date'] ) ? (string) $membership_subscription['expiry_date'] : '';
@@ -5199,8 +5199,8 @@ class StripeService {
 					array( 'source' => 'urm-missed-payment-backfill' )
 				);
 
-				// When subscription becomes active, also complete its pending order.
-				if ( 'active' === $mapped_status ) {
+				// Only a paid Stripe "active" completes the order; a past_due repair to active has not been paid.
+				if ( 'active' === $stripe_status ) {
 					$pending_order = $this->orders_repository->get_order_by_subscription( $membership_subscription['ID'] );
 					if ( ! empty( $pending_order ) && 'pending' === ( $pending_order['status'] ?? '' ) ) {
 						$this->orders_repository->update(
