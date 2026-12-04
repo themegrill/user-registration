@@ -685,6 +685,62 @@ class UR_Abilities_Data {
 	}
 
 	/**
+	 * Run the update invite code ability.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @see UR_Abilities_Forms::update_invite_code()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function update_invite_code( ...$args ) {
+		return UR_Abilities_Forms::update_invite_code( ...$args );
+	}
+
+	/**
+	 * Run the preview delete invite codes ability.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @see UR_Abilities_Forms::preview_delete_invite_codes()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_delete_invite_codes( ...$args ) {
+		return UR_Abilities_Forms::preview_delete_invite_codes( ...$args );
+	}
+
+	/**
+	 * Run the delete invite codes ability.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @see UR_Abilities_Forms::delete_invite_codes()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function delete_invite_codes( ...$args ) {
+		return UR_Abilities_Forms::delete_invite_codes( ...$args );
+	}
+
+	/**
+	 * Run the import invite codes ability.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @see UR_Abilities_Forms::import_invite_codes()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function import_invite_codes( ...$args ) {
+		return UR_Abilities_Forms::import_invite_codes( ...$args );
+	}
+
+	/**
 	 * Run the update form field ability.
 	 *
 	 * @since xx.xx.xx

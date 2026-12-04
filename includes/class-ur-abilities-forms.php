@@ -922,7 +922,7 @@ class UR_Abilities_Forms {
 		$codes = self::invite_codes();
 
 		if ( isset( $codes[ $code ] ) ) {
-			return UR_Abilities_Error::conflict( 'ur_abilities_no_change', __( 'That invite code already exists. Link it to the form, or choose another code.', 'user-registration' ) );
+			return UR_Abilities_Error::conflict( 'ur_abilities_no_change', __( 'That invite code already exists. Change it with update-invite-code, or choose another code.', 'user-registration' ) );
 		}
 
 		$details = self::invite_limits( $input );
@@ -931,7 +931,13 @@ class UR_Abilities_Forms {
 			return $details;
 		}
 
-		$codes[ $code ] = self::new_invite_row( (int) $input['form_id'], $details, 'manual' );
+		$row = self::with_invite_role( self::new_invite_row( (int) $input['form_id'], $details, 'manual' ), $input );
+
+		if ( is_wp_error( $row ) ) {
+			return $row;
+		}
+
+		$codes[ $code ] = $row;
 		self::save_invite_codes( $codes );
 
 		return self::invite_output( $code, $codes[ $code ] );
@@ -964,6 +970,12 @@ class UR_Abilities_Forms {
 			return $details;
 		}
 
+		$sample = self::with_invite_role( self::new_invite_row( (int) $input['form_id'], $details, 'random' ), $input );
+
+		if ( is_wp_error( $sample ) ) {
+			return $sample;
+		}
+
 		$codes   = self::invite_codes();
 		$created = array();
 		$count   = (int) $input['count'];
@@ -975,7 +987,7 @@ class UR_Abilities_Forms {
 				return UR_Abilities_Error::failed( 'ur_abilities_create_failed', __( 'A unique invite code could not be generated. Try a different prefix.', 'user-registration' ) );
 			}
 
-			$codes[ $made ] = self::new_invite_row( (int) $input['form_id'], $details, 'random' );
+			$codes[ $made ] = $sample;
 			$created[]      = self::invite_output( $made, $codes[ $made ] );
 		}
 
@@ -1003,6 +1015,195 @@ class UR_Abilities_Forms {
 		}
 
 		return self::link_code( (string) $input['code'], (int) $input['form_id'] );
+	}
+
+	/**
+	 * Change an invite code, like Edit on the Invite Codes screen.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	public static function update_invite_code( $input ) {
+		$missing = self::invite_addon_missing();
+
+		if ( is_wp_error( $missing ) ) {
+			return $missing;
+		}
+
+		$code  = self::clean_invite_code( $input['code'] ?? '' );
+		$codes = self::invite_codes();
+
+		if ( '' === $code || ! isset( $codes[ $code ] ) || ! is_array( $codes[ $code ] ) ) {
+			return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'That invite code does not exist. List them, or create a new one.', 'user-registration' ) );
+		}
+
+		$row    = $codes[ $code ];
+		$target = $code;
+
+		if ( isset( $input['new_code'] ) ) {
+			$target = self::clean_invite_code( $input['new_code'] );
+
+			if ( '' === $target ) {
+				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'An invite code can use letters, numbers, hyphens and underscores.', 'user-registration' ) );
+			}
+
+			if ( $target !== $code && isset( $codes[ $target ] ) ) {
+				return UR_Abilities_Error::conflict( 'ur_abilities_no_change', __( 'That invite code already exists. Choose another code.', 'user-registration' ) );
+			}
+		}
+
+		if ( isset( $input['form_id'] ) ) {
+			$ready = self::invite_form( (int) $input['form_id'] );
+
+			if ( is_wp_error( $ready ) ) {
+				return $ready;
+			}
+
+			$row['form'] = (string) (int) $input['form_id'];
+		}
+
+		if ( array_key_exists( 'user_limit', $input ) ) {
+			$row['user_limit'] = self::clean_user_limit( $input['user_limit'] );
+		}
+
+		if ( array_key_exists( 'expiry_date', $input ) ) {
+			$expiry = self::clean_expiry( $input['expiry_date'] );
+
+			if ( null === $expiry ) {
+				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'The expiry date must be a date like 2026-12-31, or left empty.', 'user-registration' ) );
+			}
+
+			$row['expiry_date'] = $expiry;
+		}
+
+		$row = self::with_invite_role( $row, $input );
+
+		if ( is_wp_error( $row ) ) {
+			return $row;
+		}
+
+		if ( $target !== $code ) {
+			unset( $codes[ $code ] );
+		}
+
+		$codes[ $target ] = $row;
+		self::save_invite_codes( $codes );
+
+		return self::invite_output( $target, $row );
+	}
+
+	/**
+	 * Say which invite codes would be deleted.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $input Validated input.
+	 * @return string|WP_Error
+	 */
+	public static function preview_delete_invite_codes( $input ) {
+		$picked = self::pick_invite_codes( $input['codes'] ?? array() );
+
+		if ( is_wp_error( $picked ) ) {
+			return $picked;
+		}
+
+		return sprintf(
+			/* translators: %s: invite codes, comma separated. */
+			__( 'Delete these invite codes: %s. People will no longer be able to register with them.', 'user-registration' ),
+			implode( ', ', $picked )
+		);
+	}
+
+	/**
+	 * Delete invite codes, like Delete and the bulk delete on the Invite Codes screen.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	public static function delete_invite_codes( $input ) {
+		$picked = self::pick_invite_codes( $input['codes'] ?? array() );
+
+		if ( is_wp_error( $picked ) ) {
+			return $picked;
+		}
+
+		$codes = self::invite_codes();
+
+		foreach ( $picked as $code ) {
+			unset( $codes[ $code ] );
+		}
+
+		self::save_invite_codes( $codes );
+
+		return array(
+			'deleted' => count( $picked ),
+			'codes'   => $picked,
+		);
+	}
+
+	/**
+	 * Add invite codes from a list, like Import Invite Codes. A code that already exists is left as it is.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	public static function import_invite_codes( $input ) {
+		$ready = self::invite_form( (int) $input['form_id'] );
+
+		if ( is_wp_error( $ready ) ) {
+			return $ready;
+		}
+
+		$codes   = self::invite_codes();
+		$added   = array();
+		$skipped = array();
+
+		foreach ( (array) $input['codes'] as $item ) {
+			$item = is_array( $item ) ? $item : array();
+			$code = self::clean_invite_code( $item['code'] ?? '' );
+
+			if ( '' === $code ) {
+				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'An invite code can use letters, numbers, hyphens and underscores.', 'user-registration' ) );
+			}
+
+			if ( isset( $codes[ $code ] ) ) {
+				$skipped[] = $code;
+				continue;
+			}
+
+			$details = self::invite_limits( $item );
+
+			if ( is_wp_error( $details ) ) {
+				return $details;
+			}
+
+			$row = self::with_invite_role( self::new_invite_row( (int) $input['form_id'], $details, 'manual' ), $item );
+
+			if ( is_wp_error( $row ) ) {
+				return $row;
+			}
+
+			$codes[ $code ] = $row;
+			$added[]        = self::invite_output( $code, $row );
+		}
+
+		if ( empty( $added ) ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_no_change', __( 'Every invite code in that list already exists. Nothing was imported.', 'user-registration' ) );
+		}
+
+		self::save_invite_codes( $codes );
+
+		return array(
+			'items'   => $added,
+			'skipped' => $skipped,
+			'raw'     => implode( "\n", array_column( $added, 'code' ) ),
+		);
 	}
 
 	/**
@@ -1124,13 +1325,18 @@ class UR_Abilities_Forms {
 	 * @return array
 	 */
 	private static function invite_output( $code, $row ) {
+		$override = $row['override_role'] ?? '';
+
 		return array(
-			'code'        => $code,
-			'form_id'     => (int) ( $row['form'] ?? 0 ),
-			'user_limit'  => (string) ( $row['user_limit'] ?? '' ),
-			'user_count'  => (string) ( $row['user_count'] ?? '' ),
-			'expiry_date' => (string) ( $row['expiry_date'] ?? '' ),
-			'source'      => (string) ( $row['source'] ?? '' ),
+			'code'          => $code,
+			'form_id'       => (int) ( $row['form'] ?? 0 ),
+			'user_limit'    => (string) ( $row['user_limit'] ?? '' ),
+			'user_count'    => (string) ( $row['user_count'] ?? '' ),
+			'created_date'  => (string) ( $row['created_date'] ?? '' ),
+			'expiry_date'   => (string) ( $row['expiry_date'] ?? '' ),
+			'override_role' => true === $override || in_array( (string) $override, array( 'yes', 'on', '1', 'true' ), true ),
+			'role'          => (string) ( $row['role'] ?? '' ),
+			'source'        => (string) ( $row['source'] ?? '' ),
 		);
 	}
 
@@ -1162,20 +1368,114 @@ class UR_Abilities_Forms {
 	 * @return array|WP_Error
 	 */
 	private static function invite_limits( $input ) {
-		$expiry = isset( $input['expiry_date'] ) ? sanitize_text_field( (string) $input['expiry_date'] ) : '';
+		$expiry = '';
 
-		if ( '' !== $expiry ) {
-			$parts = explode( '-', $expiry );
+		if ( isset( $input['expiry_date'] ) && '' !== (string) $input['expiry_date'] ) {
+			$expiry = self::clean_expiry( $input['expiry_date'] );
 
-			if ( 3 !== count( $parts ) || ! checkdate( (int) $parts[1], (int) $parts[2], (int) $parts[0] ) ) {
+			if ( null === $expiry ) {
 				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'The expiry date must be a date like 2026-12-31, or left empty.', 'user-registration' ) );
 			}
 		}
 
 		return array(
-			'user_limit'  => isset( $input['user_limit'] ) ? (string) absint( $input['user_limit'] ) : '',
+			'user_limit'  => array_key_exists( 'user_limit', $input ) ? self::clean_user_limit( $input['user_limit'] ) : '',
 			'expiry_date' => $expiry,
 		);
+	}
+
+	/**
+	 * A user limit, or an empty string when there is none.
+	 *
+	 * @param mixed $value Limit, or null for none.
+	 * @return string
+	 */
+	private static function clean_user_limit( $value ) {
+		return null === $value || '' === $value ? '' : (string) absint( $value );
+	}
+
+	/**
+	 * An expiry date, an empty string when there is none, or null when it is not a date.
+	 *
+	 * @param mixed $date Date.
+	 * @return string|null
+	 */
+	private static function clean_expiry( $date ) {
+		$date = sanitize_text_field( (string) $date );
+
+		if ( '' === $date ) {
+			return '';
+		}
+
+		$parts = explode( '-', $date );
+
+		return 3 === count( $parts ) && checkdate( (int) $parts[1], (int) $parts[2], (int) $parts[0] ) ? $date : null;
+	}
+
+	/**
+	 * Set or clear the role an invite code gives, like Override User Role on the Invite Codes screen.
+	 *
+	 * @param array $row   Stored row.
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	private static function with_invite_role( $row, $input ) {
+		if ( ! array_key_exists( 'role', $input ) && ! array_key_exists( 'override_role', $input ) ) {
+			return $row;
+		}
+
+		$override = array_key_exists( 'override_role', $input ) ? (bool) $input['override_role'] : true;
+
+		if ( ! $override ) {
+			$row['override_role'] = '';
+			$row['role']          = '';
+
+			return $row;
+		}
+
+		$role = sanitize_key( (string) ( $input['role'] ?? ( $row['role'] ?? '' ) ) );
+
+		if ( '' === $role ) {
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'Choose a role, such as subscriber, when the invite code overrides the form role.', 'user-registration' ) );
+		}
+
+		$allowed = UR_Abilities_Guard::assert_role_allowed( $role );
+
+		if ( is_wp_error( $allowed ) ) {
+			return $allowed;
+		}
+
+		$row['override_role'] = 'yes';
+		$row['role']          = $role;
+
+		return $row;
+	}
+
+	/**
+	 * The codes from a list that are actually saved.
+	 *
+	 * @param array $names Codes.
+	 * @return array|WP_Error
+	 */
+	private static function pick_invite_codes( $names ) {
+		$missing = self::invite_addon_missing();
+
+		if ( is_wp_error( $missing ) ) {
+			return $missing;
+		}
+
+		$codes = self::invite_codes();
+		$found = array();
+
+		foreach ( (array) $names as $name ) {
+			$code = self::clean_invite_code( $name );
+
+			if ( '' !== $code && isset( $codes[ $code ] ) && ! in_array( $code, $found, true ) ) {
+				$found[] = $code;
+			}
+		}
+
+		return $found ? $found : UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'None of those invite codes exist.', 'user-registration' ) );
 	}
 
 	/**

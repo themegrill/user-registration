@@ -760,13 +760,29 @@ class UR_Abilities {
 		);
 		$invite_item          = self::object_schema(
 			array(
-				'code'        => $string,
-				'form_id'     => $count,
-				'user_limit'  => $string,
-				'user_count'  => $string,
-				'expiry_date' => $string,
-				'source'      => $string,
+				'code'          => $string,
+				'form_id'       => $count,
+				'user_limit'    => $string,
+				'user_count'    => $string,
+				'created_date'  => $string,
+				'expiry_date'   => $string,
+				'override_role' => array( 'type' => 'boolean' ),
+				'role'          => $string,
+				'source'        => $string,
 			)
+		);
+		$invite_limit         = array(
+			'type'    => array( 'integer', 'null' ),
+			'minimum' => 1,
+			'maximum' => 1000000,
+		);
+		$invite_expiry        = array(
+			'type'      => 'string',
+			'maxLength' => 10,
+		);
+		$invite_role          = array(
+			'override_role' => array( 'type' => 'boolean' ),
+			'role'          => $key,
 		);
 		$field_changes        = array(
 			'label'       => $label,
@@ -863,7 +879,7 @@ class UR_Abilities {
 					),
 					'edit-fields' => array(
 						'label'     => __( 'Edit form fields', 'user-registration' ),
-						'abilities' => array( 'add-form-field', 'update-form-field', 'move-form-field', 'set-form-layout', 'remove-form-field', 'list-invite-codes', 'create-invite-code', 'generate-invite-codes', 'link-invite-code' ),
+						'abilities' => array( 'add-form-field', 'update-form-field', 'move-form-field', 'set-form-layout', 'remove-form-field', 'list-invite-codes', 'create-invite-code', 'generate-invite-codes', 'link-invite-code', 'update-invite-code', 'delete-invite-codes', 'import-invite-codes' ),
 					),
 					'settings'    => array(
 						'label'     => __( 'Change form settings', 'user-registration' ),
@@ -961,21 +977,14 @@ class UR_Abilities {
 					),
 					'create-invite-code'    => array(
 						'label'       => __( 'Create invite code', 'user-registration' ),
-						'description' => __( 'Add one invite code and tie it to a form, like Add New on the Invite Codes screen. Leave user_limit and expiry_date empty for no limit and no expiry. The code can use letters, numbers, hyphens and underscores.', 'user-registration' ),
+						'description' => __( 'Add one invite code and tie it to a form, like Add New on the Invite Codes screen. Leave user_limit and expiry_date empty for no limit and no expiry. Set override_role and role to give people who use the code a role other than the form role. A role that can manage the site is refused. The code can use letters, numbers, hyphens and underscores. To change a code that already exists, use update-invite-code.', 'user-registration' ),
 						'level'       => 'write',
 						'input'       => array(
 							'code'        => $invite_code,
 							'form_id'     => $id,
-							'user_limit'  => array(
-								'type'    => 'integer',
-								'minimum' => 1,
-								'maximum' => 1000000,
-							),
-							'expiry_date' => array(
-								'type'      => 'string',
-								'maxLength' => 10,
-							),
-						),
+							'user_limit'  => $invite_limit,
+							'expiry_date' => $invite_expiry,
+						) + $invite_role,
 						'required'    => array( 'code', 'form_id' ),
 						'output'      => $invite_item,
 						'permission'  => array( __CLASS__, 'forms_write_permission' ),
@@ -983,7 +992,7 @@ class UR_Abilities {
 					),
 					'generate-invite-codes' => array(
 						'label'       => __( 'Generate invite codes', 'user-registration' ),
-						'description' => __( 'Generate random invite codes and tie them to a form, like Generate Random Codes. count is how many, from 1 to 50. prefix is optional. Each code is the prefix plus five letters.', 'user-registration' ),
+						'description' => __( 'Generate random invite codes and tie them to a form, like Generate Random Codes. count is how many, from 1 to 50. prefix is optional. Each code is the prefix plus five letters. user_limit, expiry_date, override_role and role apply to every code, as on that screen.', 'user-registration' ),
 						'level'       => 'write',
 						'input'       => array(
 							'form_id'     => $id,
@@ -993,16 +1002,9 @@ class UR_Abilities {
 								'maximum' => 50,
 							),
 							'prefix'      => $invite_code,
-							'user_limit'  => array(
-								'type'    => 'integer',
-								'minimum' => 1,
-								'maximum' => 1000000,
-							),
-							'expiry_date' => array(
-								'type'      => 'string',
-								'maxLength' => 10,
-							),
-						),
+							'user_limit'  => $invite_limit,
+							'expiry_date' => $invite_expiry,
+						) + $invite_role,
 						'required'    => array( 'form_id', 'count' ),
 						'output'      => self::object_schema(
 							array(
@@ -1028,6 +1030,89 @@ class UR_Abilities {
 						'output'      => $invite_item,
 						'permission'  => array( __CLASS__, 'forms_write_permission' ),
 						'execute'     => array( 'UR_Abilities_Data', 'link_invite_code' ),
+					),
+					'update-invite-code'    => array(
+						'label'       => __( 'Update invite code', 'user-registration' ),
+						'description' => __( 'Change an invite code, like Edit on the Invite Codes screen. Pass code for the one to change. new_code renames it. form_id moves it to a form. user_limit null and an empty expiry_date clear the limit and the expiry. override_role false keeps the form role. Only the values you pass change, and how many people have already used the code stays.', 'user-registration' ),
+						'level'       => 'write',
+						'input'       => array(
+							'code'        => $invite_code,
+							'new_code'    => $invite_code,
+							'form_id'     => $id,
+							'user_limit'  => $invite_limit,
+							'expiry_date' => $invite_expiry,
+						) + $invite_role,
+						'required'    => array( 'code' ),
+						'output'      => $invite_item,
+						'permission'  => array( __CLASS__, 'forms_write_permission' ),
+						'execute'     => array( 'UR_Abilities_Data', 'update_invite_code' ),
+					),
+					'delete-invite-codes'   => array(
+						'label'       => __( 'Delete invite codes', 'user-registration' ),
+						'description' => __( 'Delete one invite code, or several, like Delete and the bulk delete on the Invite Codes screen. People can no longer register with those codes. Shows a preview first.', 'user-registration' ),
+						'level'       => 'delete',
+						'confirm'     => true,
+						'input'       => array(
+							'codes' => array(
+								'type'     => 'array',
+								'minItems' => 1,
+								'maxItems' => 100,
+								'items'    => $invite_code,
+							),
+						),
+						'required'    => array( 'codes' ),
+						'output'      => self::object_schema(
+							array(
+								'deleted' => $count,
+								'codes'   => array(
+									'type'  => 'array',
+									'items' => $string,
+								),
+							)
+						),
+						'permission'  => array( __CLASS__, 'forms_write_permission' ),
+						'preview'     => array( 'UR_Abilities_Data', 'preview_delete_invite_codes' ),
+						'execute'     => array( 'UR_Abilities_Data', 'delete_invite_codes' ),
+					),
+					'import-invite-codes'   => array(
+						'label'       => __( 'Import invite codes', 'user-registration' ),
+						'description' => __( 'Add invite codes from a list and tie them to a form, like Import Invite Codes. Each item has a code and can set user_limit, expiry_date and role. A code that already exists is left as it is. Up to 200 codes.', 'user-registration' ),
+						'level'       => 'write',
+						'input'       => array(
+							'form_id' => $id,
+							'codes'   => array(
+								'type'     => 'array',
+								'minItems' => 1,
+								'maxItems' => 200,
+								'items'    => array(
+									'type'                 => 'object',
+									'properties'           => array(
+										'code'        => $invite_code,
+										'user_limit'  => $invite_limit,
+										'expiry_date' => $invite_expiry,
+										'role'        => $key,
+									),
+									'required'             => array( 'code' ),
+									'additionalProperties' => false,
+								),
+							),
+						),
+						'required'    => array( 'form_id', 'codes' ),
+						'output'      => self::object_schema(
+							array(
+								'items'   => array(
+									'type'  => 'array',
+									'items' => $invite_item,
+								),
+								'skipped' => array(
+									'type'  => 'array',
+									'items' => $string,
+								),
+								'raw'     => $string,
+							)
+						),
+						'permission'  => array( __CLASS__, 'forms_write_permission' ),
+						'execute'     => array( 'UR_Abilities_Data', 'import_invite_codes' ),
 					),
 					'update-form-field'     => array(
 						'label'       => __( 'Update form field', 'user-registration' ),

@@ -2,7 +2,7 @@
 * Fix      - AI assistants install an addon using the product name the update server knows.
 * Fix      - One refused AI request is written once to the AI activity log.
 * Fix      - Membership Groups is a Plus module, and each module slug is listed once.
-* Enhance  - AI assistants can list, create, generate and link invite codes before adding the field.
+* Enhance  - AI assistants can list, create, generate, update, delete and import invite codes, the same actions as the Invite Codes screen.
 * Fix      - An AI call made with an administrator password is flagged, with a suggestion to use the AI user.
 * Fix      - A canceled subscription now reactivates only when the payment gateway confirms it. Old PayPal Standard subscriptions without REST credentials can no longer be reactivated.
 * Fix      - Tooltips, form previews, error and settings notices, restricted Elementor sections in REST, feeds and saved content, restricted posts in search and feed totals, colour input masks and upgrade pricing are hardened against injected markup and tampered input.

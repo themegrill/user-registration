@@ -42,6 +42,10 @@ function ur_get_registered_form_fields() {
 	return array( 'user_login', 'invite_code', 'text' );
 }
 
+function ur_registration_role_is_privileged( $role ) {
+	return in_array( $role, array( 'administrator', 'editor' ), true );
+}
+
 require __DIR__ . '/abilities-bootstrap.php';
 require dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-data.php';
 
@@ -191,3 +195,60 @@ security_assert( true === $ready, 'a form that already has a code can take the f
 
 $moved = UR_Abilities_Forms::prepare_invite_field( 9, 'WELCOME' );
 security_assert( is_array( $moved ) && 9 === $moved['form_id'] && 'WELCOME' === $moved['code'], 'passing a code links it before the field is added' );
+sync_codes();
+
+$kept    = $GLOBALS['options']['ur_invite_codes']['OPEN']['user_count'];
+$updated = UR_Abilities_Data::update_invite_code(
+	array(
+		'code'        => 'OPEN',
+		'new_code'    => 'OPENER',
+		'user_limit'  => 2,
+		'expiry_date' => '',
+		'role'        => 'subscriber',
+	)
+);
+security_assert( 'OPENER' === $updated['code'] && '2' === $updated['user_limit'] && '' === $updated['expiry_date'] && true === $updated['override_role'] && 'subscriber' === $updated['role'] && $kept === $updated['user_count'], 'editing a code renames it and keeps how many people have used it' );
+sync_codes();
+security_assert( ! isset( $GLOBALS['options']['ur_invite_codes']['OPEN'] ) && 'yes' === $GLOBALS['options']['ur_invite_codes']['OPENER']['override_role'], 'the old code is gone and the role override is saved like the screen' );
+
+$blocked_role = UR_Abilities_Forms::update_invite_code(
+	array(
+		'code' => 'OPENER',
+		'role' => 'administrator',
+	)
+);
+security_assert( is_wp_error( $blocked_role ) && 'ur_abilities_role_not_allowed' === $blocked_role->get_error_code(), 'an invite code cannot give an administrator role' );
+
+$cleared = UR_Abilities_Forms::update_invite_code(
+	array(
+		'code'          => 'OPENER',
+		'user_limit'    => null,
+		'override_role' => false,
+	)
+);
+security_assert( '' === $cleared['user_limit'] && false === $cleared['override_role'] && '' === $cleared['role'], 'clearing the limit and the role override leaves the form role in place' );
+sync_codes();
+
+$delete_preview = UR_Abilities_Data::preview_delete_invite_codes( array( 'codes' => array( 'OPENER' ) ) );
+security_assert( false !== strpos( $delete_preview, 'OPENER' ) && false !== strpos( $delete_preview, 'no longer be able to register' ), 'deleting a code is previewed first' );
+$gone = UR_Abilities_Data::delete_invite_codes( array( 'codes' => array( 'OPENER', 'MISSING' ) ) );
+security_assert( 1 === $gone['deleted'] && array( 'OPENER' ) === $gone['codes'], 'delete removes the code that exists and ignores one that does not' );
+sync_codes();
+security_assert( ! isset( $GLOBALS['options']['ur_invite_codes']['OPENER'] ), 'the deleted code is no longer saved' );
+
+$none = UR_Abilities_Forms::delete_invite_codes( array( 'codes' => array( 'NOPE' ) ) );
+security_assert( is_wp_error( $none ) && 'ur_abilities_not_found' === $none->get_error_code(), 'deleting only missing codes is refused' );
+
+$imported = UR_Abilities_Data::import_invite_codes(
+	array(
+		'form_id' => 8,
+		'codes'   => array(
+			array( 'code' => 'WELCOME' ),
+			array(
+				'code'       => 'BATCH',
+				'user_limit' => 4,
+			),
+		),
+	)
+);
+security_assert( array( 'WELCOME' ) === $imported['skipped'] && 'BATCH' === $imported['raw'] && 8 === $imported['items'][0]['form_id'] && '4' === $imported['items'][0]['user_limit'], 'import leaves an existing code alone and adds the new one to the form' );
