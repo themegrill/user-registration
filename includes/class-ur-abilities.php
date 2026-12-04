@@ -1173,7 +1173,7 @@ class UR_Abilities {
 					),
 					'remove-form-field'     => array(
 						'label'       => __( 'Remove form field', 'user-registration' ),
-						'description' => __( 'Remove a field from a form and save it like the form builder. The email and password fields cannot be removed. Shows a preview first.', 'user-registration' ),
+						'description' => __( 'Remove a field from a form and save it like the form builder. The preview refuses the email and password fields, because a registration form needs them. A form that creates the password itself can drop the password field. Shows a preview first.', 'user-registration' ),
 						'level'       => 'write',
 						'confirm'     => true,
 						'input'       => array(

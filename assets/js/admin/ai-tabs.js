@@ -81,6 +81,8 @@
 			groups.forEach(function (group, index) {
 				group.toggleClass("ur-ai-pane--off", index !== active);
 			});
+			// Generate and Remove apply at once, so Save Changes is only for the settings tab.
+			box.parent().children("p.submit").toggleClass("ur-ai-save--off", active > 0);
 			nav.children().each(function (index) {
 				var waiting = index > 0 && !on;
 

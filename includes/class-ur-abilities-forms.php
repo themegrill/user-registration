@@ -408,10 +408,17 @@ class UR_Abilities_Forms {
 			return self::field_not_found();
 		}
 
+		$field   = $form['rows'][ $at[0] ][ $at[1] ][ $at[2] ];
+		$blocked = self::required_field_removal_error( $field, $form['post']->ID );
+
+		if ( is_wp_error( $blocked ) ) {
+			return $blocked;
+		}
+
 		return sprintf(
 			/* translators: 1: field label, 2: field name, 3: form title. */
 			__( 'Remove the "%1$s" field (%2$s) from the %3$s form, like deleting it in the form builder. New sign-ups will not be asked for it. Answers members already gave stay in their profiles.', 'user-registration' ),
-			$form['rows'][ $at[0] ][ $at[1] ][ $at[2] ]->general_setting->label ?? '',
+			$field->general_setting->label ?? '',
 			$input['field_name'],
 			$form['post']->post_title
 		);
@@ -436,6 +443,12 @@ class UR_Abilities_Forms {
 
 		if ( ! $at ) {
 			return self::field_not_found();
+		}
+
+		$blocked = self::required_field_removal_error( $form['rows'][ $at[0] ][ $at[1] ][ $at[2] ], $form['post']->ID );
+
+		if ( is_wp_error( $blocked ) ) {
+			return $blocked;
 		}
 
 		array_splice( $form['rows'][ $at[0] ][ $at[1] ], $at[2], 1 );
@@ -696,6 +709,39 @@ class UR_Abilities_Forms {
 		}
 
 		return self::get_form( array( 'id' => $form['post']->ID ) );
+	}
+
+	/**
+	 * Refuse to remove a field the registration form must keep, before a preview promises the removal.
+	 *
+	 * Email and password are required. Password can go when the form creates the password itself.
+	 *
+	 * @param object $field   Field from the form layout.
+	 * @param int    $form_id Form ID.
+	 * @return WP_Error|null
+	 */
+	private static function required_field_removal_error( $field, $form_id ) {
+		$key      = isset( $field->field_key ) ? (string) $field->field_key : '';
+		$required = ur_get_required_fields();
+
+		if ( ur_string_to_bool( get_post_meta( $form_id, 'user_registration_pro_auto_password_activate', true ) ) ) {
+			$required = array_values( array_diff( $required, array( 'user_pass' ) ) );
+		}
+
+		if ( '' === $key || ! in_array( $key, $required, true ) ) {
+			return null;
+		}
+
+		$label = wp_strip_all_tags( (string) ( $field->general_setting->label ?? $key ) );
+
+		return UR_Abilities_Error::conflict(
+			'ur_abilities_field_required',
+			sprintf(
+				/* translators: %s: field label. */
+				__( 'The "%s" field is required on a registration form, so it cannot be removed.', 'user-registration' ),
+				str_replace( '%', '%%', $label )
+			)
+		);
 	}
 
 	/**

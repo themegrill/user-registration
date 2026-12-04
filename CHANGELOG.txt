@@ -7,6 +7,7 @@
 * Fix      - A canceled subscription now reactivates only when the payment gateway confirms it. Old PayPal Standard subscriptions without REST credentials can no longer be reactivated.
 * Fix      - Tooltips, form previews, error and settings notices, restricted Elementor sections in REST, feeds and saved content, restricted posts in search and feed totals, colour input masks and upgrade pricing are hardened against injected markup and tampered input.
 * Tweak    - Payments, coupons and other module features follow the Modules and addons switch, instead of each adding its own.
+* Tweak    - The Connect MCP tab hides Save Changes and explains the connection in plain words. Removing a required form field is refused in the preview.
 
 = 5.3.3    - 27/11/2026 =
 * Fix      - Images in admin notices now show correctly.
