@@ -1525,7 +1525,7 @@ class UR_Abilities {
 			),
 			'payments'    => array(
 				'label'       => __( 'Payments', 'user-registration' ),
-				'description' => __( 'Lets AI assistants see membership payments and revenue totals.', 'user-registration' ),
+				'description' => __( 'Lets AI assistants see membership payments, registration form payments and revenue totals.', 'user-registration' ),
 				'gate'        => 'modules',
 				'groups'      => array(
 					'view' => array( 'label' => __( 'See payments and revenue', 'user-registration' ) ),
