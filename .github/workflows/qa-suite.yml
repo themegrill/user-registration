@@ -7,9 +7,10 @@
 # change, run /claudegrill:write-spec themselves (giving it context), and push
 # the specs to the PR where they are needed. The developer writes none.
 #
-# It runs ONLY ON REQUEST, after QA have written and pushed the specs. Opening a
-# PR, or pushing to one, starts nothing. To run it against the PR's current
-# head, comment:
+# It runs ON REQUEST, after QA have written and pushed the specs. Opening a PR,
+# or pushing to one, starts nothing. A manual run (workflow_dispatch) is the one
+# other way in, and is deliberately not gated on a comment. To run it against the
+# PR's current head, comment:
 #
 #     @claudegrill suite
 #
