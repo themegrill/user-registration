@@ -2561,7 +2561,7 @@ class StripeService {
 		if ( empty( $subscription_id ) ) {
 			return array(
 				'status'  => false,
-				'message' => __( 'Subscription could not be found in Stripe. Please purchase the plan again or contact support.', 'user-registration' ),
+				'message' => __( 'This subscription can no longer be reactivated. Please purchase the plan again.', 'user-registration' ),
 			);
 		}
 
@@ -2613,7 +2613,7 @@ class StripeService {
 					)
 				);
 
-				$response['message'] = __( 'Subscription could not be found in Stripe. Please purchase the plan again or contact support.', 'user-registration' );
+				$response['message'] = __( 'This subscription can no longer be reactivated. Please purchase the plan again.', 'user-registration' );
 			}
 		} catch ( \Stripe\Exception\ApiErrorException $e ) {
 			$stripe_code    = method_exists( $e, 'getStripeCode' ) ? (string) $e->getStripeCode() : '';
@@ -2634,7 +2634,7 @@ class StripeService {
 			);
 
 			$response['message'] = $is_missing_sub
-				? __( 'This subscription can no longer be reactivated. Please purchase the membership again.', 'user-registration' )
+				? __( 'This subscription can no longer be reactivated. Please purchase the plan again.', 'user-registration' )
 				: __( 'Could not reach Stripe to reactivate your subscription. Please try again later or contact support.', 'user-registration' );
 		} catch ( \Exception $e ) {
 			PaymentGatewayLogging::log_error(

@@ -358,7 +358,7 @@ namespace {
 	};
 	$res = $stripe->reactivate_subscription( 'sub_missing' );
 	assert_true( false === $res['status'], 'Missing Stripe subscription returns status=false' );
-	assert_true( false !== stripos( $res['message'], 'purchase the membership again' ), 'Missing Stripe subscription tells member to purchase again' );
+	assert_true( false !== stripos( $res['message'], 'purchase the plan again' ), 'Missing Stripe subscription tells member to purchase again' );
 
 	// 5. Empty subscription ID returns status=false immediately.
 	$res = $stripe->reactivate_subscription( '' );

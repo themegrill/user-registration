@@ -15,7 +15,7 @@ test.describe("subscription reactivation regression @fresh @membership", () => {
       timeout: 30_000,
     });
     expect(result.stderr, "PHP warnings/errors must fail the regression").toBe("");
-    expect(result.stdout.trim()).toBe("21 assertions passed");
+    expect(result.stdout.trim()).toBe("26 assertions passed");
   });
 
   test("Reactivate button shows error toast on JSON refusal, string error, and HTTP 500 responses @fresh @membership", async ({
