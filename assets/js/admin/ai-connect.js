@@ -126,8 +126,8 @@
 
 	// Redraw what the server says exists: the checks, the connected apps and, once the AI user exists, the
 	// agreement that no longer talks about making a user.
-	// The status at the top right: ready, or how many things need attention. Clicking it opens the checks in a small
-	// popover, so the list is there when wanted and out of the way otherwise.
+	// The status sits with the tabs. Clicking it opens the checks. When something failed, that list is already open
+	// on load, and the close button puts it away. It stays off the Connect panel.
 	function updateSummary() {
 		var bad = $("#ur-ai-checks").children(".is-bad").length;
 		var warn = $("#ur-ai-checks").children(".is-warn").length;
@@ -179,6 +179,11 @@
 	}
 
 	selectApp(current);
+
+	// A failed check is the reason to look, so the list is open when the page loads. A warning stays closed.
+	if ($("#ur-ai-checks").children(".is-bad").length) {
+		setPop(true);
+	}
 
 	$(document).on("keydown", function (event) {
 		if ("Escape" === event.key && !$("#ur-ai-ready-pop").prop("hidden")) {
@@ -265,6 +270,10 @@
 	// The spinner shows for a moment even when the answer is instant, so the check is seen to happen.
 	$(document).on("click", "#ur-ai-ready-status", function () {
 		setPop($("#ur-ai-ready-pop").prop("hidden"));
+	});
+
+	$(document).on("click", "#ur-ai-ready-close", function () {
+		setPop(false);
 	});
 
 	// Clicking anywhere else, or pressing Escape, closes the popover.
