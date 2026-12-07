@@ -15,7 +15,10 @@ namespace WPEverest\URMembership\Admin\Services {
 		public static function __callStatic( $name, $args ) {
 			$GLOBALS['log_codes'][] = $args[2]['error_code'] ?? $name; }
 	}
-	class EmailService {}
+	class EmailService {
+		public function send_email() {
+			return true; }
+	}
 }
 
 namespace {
@@ -33,6 +36,11 @@ namespace {
 		return 'https://site.test/login'; }
 	function esc_html__( $s ) {
 		return $s; }
+	function get_user_meta() {
+		return ''; }
+	function update_user_meta() {
+		return true; }
+	function do_action() {}
 
 	$GLOBALS['options'] = array( 'user_registration_global_paypal_test_email_address' => MERCHANT );
 
@@ -53,22 +61,31 @@ namespace {
 		. 'public function validate_ipn( $mode ) { return true; }'
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'handle_membership_paypal_ipn' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'is_cancelled_with_paypal_id' )
+		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'is_pending_paypal_subscription_order' )
 		. '}'
 	);
 
 	/** Deliver a PayPal-verified IPN for membership 7 / member 9 / subscription row 3 and return every write it caused. */
-	function deliver_ipn( $fields, $stored_paypal_id = PAYPAL_SUB, $status = 'active', $update_result = 1 ) {
+	function deliver_ipn( $fields, $stored_paypal_id = PAYPAL_SUB, $status = 'active', $update_result = 1, $order_status = 'completed', $order_total = '', $order_extra = array() ) {
 		$GLOBALS['updates']                       = array();
 		$GLOBALS['log_codes']                     = array();
 		$GLOBALS['sub_reads']                     = 0;
 		$GLOBALS['update_result']                 = $update_result;
+		$order                                    = array(
+			'ID'              => 5,
+			'status'          => $order_status,
+			'user_id'         => 9,
+			'subscription_id' => 3,
+			'payment_method'  => 'paypal',
+			'order_type'      => 'subscription',
+		);
+		$order = array_merge( $order, $order_extra );
+		if ( '' !== $order_total ) {
+			$order['total_amount'] = $order_total;
+		}
 		$GLOBALS['repo']                          = array(
-			'get_member_orders'                        => array(
-				'ID'              => 5,
-				'status'          => 'completed',
-				'user_id'         => 9,
-				'subscription_id' => 3,
-			),
+			'get_member_orders'                        => $order,
+			'retrieve'                                 => $order,
 			'get_single_membership_by_ID'              => array(
 				'meta_value' => json_encode(
 					array(
@@ -146,4 +163,45 @@ namespace {
 		);
 		security_assert( array() === deliver_ipn( $fields ), "A foreign merchant's {$type} IPN changes nothing" );
 	}
+
+	$signup = array(
+		'txn_type'  => 'subscr_signup',
+		'business'  => MERCHANT,
+		'subscr_id' => 'I-ATTACKER',
+	);
+	security_assert( array() === deliver_ipn( $signup ), 'A signup IPN does not replace the PayPal subscription on an already completed order' );
+	security_assert( in_array( 'IPN_SIGNUP_NOT_PENDING', $GLOBALS['log_codes'], true ), 'A signup for a completed order is ignored' );
+	security_assert( array() === deliver_ipn( $signup, PAYPAL_SUB, 'active', 1, 'pending' ), 'A pending order that is not this checkout is not bound by a signup IPN' );
+
+	$writes = deliver_ipn(
+		array_merge( $signup, array( 'custom' => '7-9-0-3-5', 'subscr_id' => 'I-NEW' ) ),
+		'',
+		'pending',
+		1,
+		'pending'
+	);
+	$bound_id = '';
+	foreach ( $writes as $write ) {
+		if ( isset( $write[2]['subscription_id'] ) ) {
+			$bound_id = $write[2]['subscription_id'];
+		}
+	}
+	security_assert( 'I-NEW' === $bound_id, 'A pending checkout signup stores the PayPal subscription id' );
+
+	// A signup carries no payment, so it must not settle a pending bank order or a one-time PayPal order.
+	$bound_signup = array_merge( $signup, array( 'custom' => '7-9-0-3-5', 'subscr_id' => 'I-ATTACKER' ) );
+	security_assert( array() === deliver_ipn( $bound_signup, PAYPAL_SUB, 'active', 1, 'pending', '', array( 'payment_method' => 'bank' ) ), 'A signup IPN cannot complete or rebind a pending bank-transfer order' );
+	security_assert( array() === deliver_ipn( $bound_signup, '', 'pending', 1, 'pending', '', array( 'order_type' => 'paid' ) ), 'A signup IPN cannot activate a one-time plan without a payment' );
+
+	$renewal = array(
+		'txn_type'       => 'subscr_payment',
+		'business'       => MERCHANT,
+		'subscr_id'      => 'I-ATTACKER',
+		'payment_status' => 'Completed',
+		'payment_date'   => '12:00:00 Jan 01, 2035 PST',
+		'mc_gross'       => '10.00',
+		'mc_currency'    => 'USD',
+	);
+	security_assert( array() === deliver_ipn( $renewal, PAYPAL_SUB, 'active', 1, 'completed', '10.00' ), 'A later payment for a different PayPal subscription does not replace the stored id' );
+	security_assert( in_array( 'IPN_PAYMENT_SUBSCR_ID_MISMATCH', $GLOBALS['log_codes'], true ), 'A mismatched recurring payment is ignored' );
 }
