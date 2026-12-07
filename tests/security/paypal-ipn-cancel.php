@@ -53,6 +53,7 @@ namespace {
 		. 'public function validate_ipn( $mode ) { return true; }'
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'handle_membership_paypal_ipn' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'is_cancelled_with_paypal_id' )
+		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'get_merchant_email' )
 		. '}'
 	);
 
@@ -146,4 +147,19 @@ namespace {
 		);
 		security_assert( array() === deliver_ipn( $fields ), "A foreign merchant's {$type} IPN changes nothing" );
 	}
+
+	// Live mode reads the _live_ option the settings screen saves, and still honours the address older subscriptions used.
+	$live               = 'live@example.com';
+	$old                = 'old@example.com';
+	$GLOBALS['options'] = array(
+		'user_registration_global_paypal_mode' => 'production',
+		'user_registration_global_paypal_live_email_address' => $live,
+	);
+	security_assert( 1 === count( deliver_ipn( cancel_fields( $live, PAYPAL_SUB ) ) ), 'Live mode accepts the live merchant email when it is the only one saved' );
+	$GLOBALS['options']['user_registration_global_paypal_email_address'] = $old;
+	security_assert( 1 === count( deliver_ipn( cancel_fields( $live, PAYPAL_SUB ) ) ), 'The live email is accepted when an older address is also saved' );
+	security_assert( 1 === count( deliver_ipn( cancel_fields( strtoupper( $old ), PAYPAL_SUB ) ) ), 'A subscription signed up with the older address can still be cancelled' );
+	security_assert( array() === deliver_ipn( cancel_fields( 'attacker@evil.test', PAYPAL_SUB ) ), 'Live mode still ignores a foreign merchant' );
+	$GLOBALS['options']['user_registration_global_paypal_live_email_address'] = '';
+	security_assert( 1 === count( deliver_ipn( cancel_fields( $old, PAYPAL_SUB ) ) ), 'A blank live field falls back to the older address' );
 }

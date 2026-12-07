@@ -3538,7 +3538,6 @@ class NewPaypalService {
 			return true;
 		}
 
-		$mode     = $this->get_paypal_mode();
 		$mode_key = $this->get_paypal_mode_key();
 
 		$required = array(
@@ -3549,7 +3548,7 @@ class NewPaypalService {
 		// Keep compatibility with old one-time standard/email validation if needed by your UI.
 		if ( 'subscription' !== $membership_type ) {
 			$required['email'] = get_option(
-				sprintf( 'user_registration_global_paypal_%s_email_address', $mode ),
+				sprintf( 'user_registration_global_paypal_%s_email_address', $mode_key ),
 				get_option( 'user_registration_global_paypal_email_address', '' )
 			);
 		}
