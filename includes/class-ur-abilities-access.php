@@ -12,9 +12,6 @@ class UR_Abilities_Access {
 	/** Option that stores the modules (ability area slugs) AI assistants can use. Not saved yet means every module. */
 	const MODULES_OPTION = 'user_registration_ability_modules';
 
-	/** The areas the first, read-only version of AI abilities covered. An unsaved list starts with these, so an update never widens access. Payments and other module features follow Modules and addons instead. */
-	const LAUNCH_AREAS = array( 'forms', 'members', 'memberships' );
-
 	/** Option that stores whether AI assistants can also make changes in those modules. Off means they only read. */
 	const WRITE_OPTION = 'user_registration_ability_allow_changes';
 
@@ -37,15 +34,23 @@ class UR_Abilities_Access {
 	}
 
 	/**
-	 * The modules chosen before the admin saves the list: the areas AI abilities covered at launch. Areas added later, such as
-	 * settings and modules, wait until the admin chooses them. Module features follow the Modules and addons switch.
+	 * The modules chosen before the admin saves the list: every area that has its own switch. Module features such as payments
+	 * and coupons have no switch of their own and follow the Modules and addons area.
 	 *
 	 * @since xx.xx.xx
 	 *
 	 * @return string[] Area slugs.
 	 */
 	public static function default_modules() {
-		return array_values( array_intersect( array_map( 'sanitize_key', array_keys( UR_Abilities::get_areas() ) ), self::LAUNCH_AREAS ) );
+		$slugs = array();
+
+		foreach ( UR_Abilities::get_areas() as $slug => $area ) {
+			if ( is_array( $area ) && empty( $area['gate'] ) && ! empty( $area['label'] ) && is_string( $area['label'] ) && '' !== sanitize_key( $slug ) ) {
+				$slugs[] = sanitize_key( $slug );
+			}
+		}
+
+		return $slugs;
 	}
 
 	/**

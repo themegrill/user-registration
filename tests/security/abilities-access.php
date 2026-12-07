@@ -164,17 +164,17 @@ function abilities_with( $options = array() ) {
 $modules = UR_Abilities_Access::MODULES_OPTION;
 $changes = UR_Abilities_Access::WRITE_OPTION;
 
-// The areas of the first version, read only, until the admin changes it.
+// Every area with its own switch is chosen until the admin changes it.
 $GLOBALS['options'] = array();
-security_assert( array( 'forms', 'members', 'memberships' ) === UR_Abilities_Access::modules() && UR_Abilities_Access::default_modules() === UR_Abilities_Access::modules(), 'Until the admin saves the list only the areas of the first version are chosen' );
-security_assert( ! in_array( 'settings', UR_Abilities_Access::modules(), true ) && ! in_array( 'modules', UR_Abilities_Access::modules(), true ) && ! in_array( 'coupons', UR_Abilities_Access::modules(), true ), 'An update never opens the areas added later to an AI app that already had access' );
+security_assert( UR_Abilities_Access::default_modules() === UR_Abilities_Access::modules() && in_array( 'forms', UR_Abilities_Access::modules(), true ) && in_array( 'members', UR_Abilities_Access::modules(), true ) && in_array( 'memberships', UR_Abilities_Access::modules(), true ), 'Until the admin saves the list every area is chosen' );
+security_assert( in_array( 'settings', UR_Abilities_Access::modules(), true ) && in_array( 'modules', UR_Abilities_Access::modules(), true ) && ! in_array( 'coupons', UR_Abilities_Access::modules(), true ), 'Global settings and modules are chosen by default, while areas with a gate follow the Modules area' );
 security_assert( false === UR_Abilities_Access::can_change(), 'Changes are off until the admin turns them on' );
 $GLOBALS['options'][ $changes ] = 'banana';
 security_assert( false === UR_Abilities_Access::can_change(), 'A stored value that is not a clear yes keeps changes off' );
 
 $default = abilities_with();
-security_assert( in_array( 'list-forms', $default, true ) && in_array( 'list-members', $default, true ) && ! in_array( 'list-orders', $default, true ) && ! in_array( 'list-coupons', $default, true ) && ! in_array( 'get-settings', $default, true ), 'Read abilities of the first version are available by default, and the areas added later are hidden' );
-security_assert( in_array( 'create-membership', $default, true ) && in_array( 'delete-member', $default, true ) && ! in_array( 'update-coupon', $default, true ), 'Changing and deleting abilities of a chosen area stay visible by default, so the AI can say why it cannot use them' );
+security_assert( in_array( 'list-forms', $default, true ) && in_array( 'list-members', $default, true ) && in_array( 'get-settings', $default, true ), 'Abilities of every area are available by default' );
+security_assert( in_array( 'create-membership', $default, true ) && in_array( 'delete-member', $default, true ) && in_array( 'update-coupon', $default, true ), 'Changing and deleting abilities stay visible by default, so the AI can say why it cannot use them' );
 abilities_with();
 $writers = array_filter(
 	$GLOBALS['registered'],
@@ -270,7 +270,7 @@ security_assert( array( $modules, $changes ) === array_keys( $by_id ), 'The card
 security_assert( 'multiselect' === $by_id[ $modules ]['type'] && 'Enabled Abilities' === $by_id[ $modules ]['title'], 'The module list is a multiselect called Enabled Abilities' );
 security_assert( isset( $by_id[ $modules ]['options']['forms'], $by_id[ $modules ]['options']['members'], $by_id[ $modules ]['options']['modules'], $by_id[ $modules ]['options']['settings'] ), 'The switches are the areas an admin chooses, including Modules and addons' );
 security_assert( ! isset( $by_id[ $modules ]['options']['coupons'], $by_id[ $modules ]['options']['payments'], $by_id[ $modules ]['options']['content-rules'], $by_id[ $modules ]['options']['broken'], $by_id[ $modules ]['options']['nameless'] ), 'Payments, coupons, content rules and an area without a usable definition are not their own switches' );
-security_assert( array( 'forms', 'members', 'memberships' ) === $by_id[ $modules ]['default'], 'The list starts with the areas of the first version chosen, so an update never opens the later ones' );
+security_assert( UR_Abilities_Access::default_modules() === $by_id[ $modules ]['default'] && in_array( 'settings', $by_id[ $modules ]['default'], true ), 'The list starts with every area chosen' );
 security_assert( 'toggle' === $by_id[ $changes ]['type'] && 'no' === $by_id[ $changes ]['default'], 'Changes are a toggle, off by default' );
 security_assert( 'user_registration_enable_abilities' === $card['display_condition']['field'] && 'yes' === $card['display_condition']['value'], 'The card shows only while AI abilities are switched on' );
 
