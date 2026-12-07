@@ -195,8 +195,13 @@
 		}
 
 		pop = $(
-			'<div class="ur-ai-video-pop" id="ur-ai-video-pop" hidden>' +
+			'<div class="ur-ai-video-pop" id="ur-ai-video-pop" role="dialog" aria-modal="true" aria-label="' +
+				$("<div>").text(i18n.tutorial || "").html() +
+				'" hidden>' +
 				'<div class="ur-ai-video-pop__frame">' +
+				'<button type="button" class="ur-ai-video-pop__close" aria-label="' +
+				$("<div>").text(i18n.close || "Close").html() +
+				'">&times;</button>' +
 				'<iframe title="' +
 				$("<div>").text(i18n.tutorial || "").html() +
 				'" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>' +
@@ -208,11 +213,16 @@
 		return pop;
 	}
 
+	// The control that opened the tutorial, so focus goes back to it when the tutorial closes.
+	var tutorialOpener = null;
+
 	function openTutorial() {
 		var pop = tutorialPop();
 
+		tutorialOpener = document.activeElement;
 		pop.find("iframe").attr("src", tutorialSrc);
 		pop.prop("hidden", false);
+		pop.find(".ur-ai-video-pop__close").trigger("focus");
 	}
 
 	function closeTutorial() {
@@ -224,11 +234,35 @@
 
 		pop.prop("hidden", true);
 		pop.find("iframe").attr("src", "");
+
+		if (tutorialOpener && document.body.contains(tutorialOpener)) {
+			$(tutorialOpener).trigger("focus");
+		}
+
+		tutorialOpener = null;
 	}
 
 	$(document).on("click", ".ur-ai-watch", function (event) {
 		event.preventDefault();
 		openTutorial();
+	});
+
+	$(document).on("click", ".ur-ai-video-pop__close", closeTutorial);
+
+	// Keep Tab inside the open tutorial: from the close button to the video and back.
+	$(document).on("keydown", "#ur-ai-video-pop", function (event) {
+		if ("Tab" !== event.key) {
+			return;
+		}
+
+		var close = $(this).find(".ur-ai-video-pop__close")[0];
+		var frame = $(this).find("iframe")[0];
+		var first = event.shiftKey ? close : frame;
+
+		if (document.activeElement === first || !$.contains(this, document.activeElement)) {
+			event.preventDefault();
+			(event.shiftKey ? frame : close).focus();
+		}
 	});
 
 	$(document).on("click", "#ur-ai-video-pop", function (event) {

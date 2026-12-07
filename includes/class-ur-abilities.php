@@ -971,7 +971,8 @@ class UR_Abilities {
 					),
 					'list-invite-codes'     => array(
 						'label'       => __( 'List invite codes', 'user-registration' ),
-						'description' => __( 'List invite codes, and a raw list of every matching code, like the Invite Codes screen. Pass form_id to see only the codes tied to that form. The Invite Codes addon must be active.', 'user-registration' ),
+						'description' => __( 'List invite codes, and a raw list of every matching code, like the Invite Codes screen. Pass form_id to see only the codes tied to that form. The Invite Codes addon must be active. Invite codes work like passwords, so this needs Allow Changes to be on.', 'user-registration' ),
+						'level'       => 'write',
 						'input'       => array( 'form_id' => $id ) + $pagination,
 						'output'      => $invite_page,
 						'permission'  => array( __CLASS__, 'settings_permission' ),
@@ -1684,10 +1685,13 @@ class UR_Abilities {
 						'description' => __( 'Turn on a module, or install and activate an addon, like the Modules and Addons screen. An addon that is not on the site yet is downloaded and then switched on. A module or addon the site\'s plan does not include is refused with the plan it needs.', 'user-registration' ),
 						'level'       => 'write',
 						'idempotent'  => true,
+						// Turning on a module that is already on the site needs no preview. Downloading an addon does.
+						'confirm'     => array( 'UR_Abilities_Data', 'enable_module_needs_confirmation' ),
 						'input'       => array( 'slug' => $module_slug ),
 						'required'    => array( 'slug' ),
 						'output'      => $module,
 						'permission'  => array( __CLASS__, 'enable_module_permission' ),
+						'preview'     => array( 'UR_Abilities_Data', 'preview_enable_module' ),
 						'execute'     => array( 'UR_Abilities_Data', 'enable_module' ),
 					),
 					'disable-module' => array(

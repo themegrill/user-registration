@@ -867,6 +867,34 @@ class UR_Abilities_Data {
 	}
 
 	/**
+	 * Tell whether turning on a module needs a confirmation.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @see UR_Abilities_Modules::enable_module_needs_confirmation()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function enable_module_needs_confirmation( ...$args ) {
+		return UR_Abilities_Modules::enable_module_needs_confirmation( ...$args );
+	}
+
+	/**
+	 * Run the preview enable module ability.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @see UR_Abilities_Modules::preview_enable_module()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_enable_module( ...$args ) {
+		return UR_Abilities_Modules::preview_enable_module( ...$args );
+	}
+
+	/**
 	 * Run the preview disable module ability.
 	 *
 	 * @since xx.xx.xx

@@ -290,7 +290,13 @@ $area = UR_Abilities::get_areas()['modules'];
 $defs = $area['abilities'];
 security_assert( array( 'list-modules', 'enable-module', 'disable-module' ) === array_keys( $defs ), 'The Modules and addons area has the three abilities' );
 security_assert( 'read' === UR_Abilities::level( $defs['list-modules'] ) && 'write' === UR_Abilities::level( $defs['enable-module'] ) && 'write' === UR_Abilities::level( $defs['disable-module'] ), 'Listing is a read, turning on and off are changes' );
-security_assert( ! empty( $defs['disable-module']['confirm'] ) && is_callable( $defs['disable-module']['preview'] ) && empty( $defs['enable-module']['confirm'] ), 'Turning off asks for a preview, turning on does not' );
+security_assert( ! empty( $defs['disable-module']['confirm'] ) && is_callable( $defs['disable-module']['preview'] ) && is_callable( $defs['enable-module']['confirm'] ) && is_callable( $defs['enable-module']['preview'] ), 'Turning off asks for a preview, and so does turning on when it can download code' );
+security_assert( true === UR_Abilities_Data::enable_module_needs_confirmation( array( 'slug' => 'user-registration-file-upload' ) ), 'An addon that still has to be downloaded asks first' );
+security_assert( false === UR_Abilities_Data::enable_module_needs_confirmation( array( 'slug' => 'user-registration-advanced-fields' ) ) && false === UR_Abilities_Data::enable_module_needs_confirmation( array( 'slug' => 'user-registration-calculations' ) ), 'An installed addon or a module is turned on without asking' );
+$was_plan = $GLOBALS['site_plan'];
+$GLOBALS['site_plan'] = 'plus';
+security_assert( 0 === strpos( (string) UR_Abilities_Data::preview_enable_module( array( 'slug' => 'user-registration-file-upload' ) ), 'Download the File Upload addon' ), 'The preview names the download' );
+$GLOBALS['site_plan'] = $was_plan;
 security_assert( array( 'UR_Abilities', 'enable_module_permission' ) === $defs['enable-module']['permission'] && array( 'UR_Abilities', 'modules_permission' ) === $defs['list-modules']['permission'], 'Turning one on asks for the install right when the addon is missing, and listing uses the Modules screen rights' );
 
 fresh_modules();

@@ -21,8 +21,10 @@ security_assert( false === strpos( $body, "} elseif ( ( true === \$should_allow_
 
 // A template slug can be longer than 32 characters; create-form must accept every slug list-form-templates returns.
 security_assert( 1 === preg_match( "/'template'\s*=>\s*array\(\s*'maxLength'\s*=>\s*100,/", $registry ), 'The template of create-form may be up to 100 characters' );
-security_assert( 1 === preg_match( "/'maxLength'\s*=>\s*32,/", $registry ) && 1 === substr_count( $registry, "'maxLength' => 32," ), 'Other keys such as a role keep their 32 character limit' );
+security_assert( 1 === preg_match_all( "/'maxLength'\s*=>\s*32,/", $registry ), 'Other keys such as a role keep their 32 character limit' );
 
 // create-form reads private forms while it works, so it declares that right and the log stays quiet.
-$create = substr( $registry, strpos( $registry, "'create-form'          => array(" ), 1500 );
+preg_match( "/'create-form'\s*=>\s*array\(/", $registry, $found, PREG_OFFSET_CAPTURE );
+security_assert( ! empty( $found ), 'create-form is registered' );
+$create = substr( $registry, $found[0][1], 1500 );
 security_assert( 1 === preg_match( "/'caps'\s*=>\s*array\( 'read_private_user_registrations' \)/", $create ), 'create-form declares the right to read private forms' );

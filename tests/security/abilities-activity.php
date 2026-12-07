@@ -221,7 +221,7 @@ $GLOBALS['options'] = array(
 $read( array() );
 $noted = $GLOBALS['writes']['user_registration_ai_last_call'] ?? array();
 security_assert( isset( $noted['time'] ) && time() - $noted['time'] < 5 && '' === $noted['app'], 'An older record is replaced with the time of the new call' );
-security_assert( array( 'time', 'app', 'user_id' ) === array_keys( $noted ) && 3 === $noted['user_id'], 'The record holds the time, the app and the user id, and no member details' );
+security_assert( array( 'time', 'app', 'user_id', 'by_password' ) === array_keys( $noted ) && 3 === $noted['user_id'] && false === $noted['by_password'], 'The record holds the time, the app, the user id and whether an application password was used, and no member details' );
 
 // The AI app is the name of the application password. The doubles are declared only now, so the lines above had none.
 $no_app_before = false === strpos( $line, '(' );

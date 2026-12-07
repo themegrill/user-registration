@@ -252,3 +252,57 @@ $imported = UR_Abilities_Data::import_invite_codes(
 	)
 );
 security_assert( array( 'WELCOME' ) === $imported['skipped'] && 'BATCH' === $imported['raw'] && 8 === $imported['items'][0]['form_id'] && '4' === $imported['items'][0]['user_limit'], 'import leaves an existing code alone and adds the new one to the form' );
+
+// A date the addon would compare wrongly as text is refused: only YYYY-MM-DD with two digits for the month and day.
+foreach ( array( '2026-1-31', '2026-12-3x', '2026-2-05', '26-12-31' ) as $odd_date ) {
+	$odd = UR_Abilities_Forms::create_invite_code(
+		array(
+			'code'        => 'ODDDATE',
+			'form_id'     => 8,
+			'expiry_date' => $odd_date,
+		)
+	);
+	security_assert( is_wp_error( $odd ) && 'ur_abilities_invalid_input' === $odd->get_error_code(), $odd_date . ' is refused as an expiry date' );
+}
+
+// A code an admin made with a role AI may not give is left alone: it cannot be changed or moved to another form.
+$GLOBALS['options']['ur_invite_codes']['BOSS'] = array(
+	'user_limit'    => '1',
+	'user_count'    => '',
+	'created_date'  => '2026-01-01',
+	'expiry_date'   => '2026-01-31',
+	'form'          => '9',
+	'override_role' => 'yes',
+	'role'          => 'administrator',
+	'source'        => 'manual',
+);
+$protected = UR_Abilities_Forms::update_invite_code(
+	array(
+		'code'        => 'BOSS',
+		'user_limit'  => null,
+		'expiry_date' => '',
+		'form_id'     => 8,
+	)
+);
+security_assert( is_wp_error( $protected ) && 'ur_abilities_role_not_allowed' === $protected->get_error_code(), 'a code that gives Administrator cannot be changed' );
+$moved_boss = UR_Abilities_Forms::link_invite_code(
+	array(
+		'code'    => 'BOSS',
+		'form_id' => 8,
+	)
+);
+security_assert( is_wp_error( $moved_boss ) && 'ur_abilities_role_not_allowed' === $moved_boss->get_error_code(), 'a code that gives Administrator cannot be moved to another form' );
+security_assert( '9' === $GLOBALS['options']['ur_invite_codes']['BOSS']['form'] && '1' === $GLOBALS['options']['ur_invite_codes']['BOSS']['user_limit'], 'the protected code is exactly as it was' );
+$check_only = UR_Abilities_Forms::prepare_invite_field( 8, 'BOSS', false );
+security_assert( is_wp_error( $check_only ), 'adding the field with a protected code is refused before anything moves' );
+unset( $GLOBALS['options']['ur_invite_codes']['BOSS'] );
+
+// Checking a code for a new field moves nothing. The code is moved only after the field is saved.
+$before = $GLOBALS['options']['ur_invite_codes']['WELCOME']['form'];
+security_assert( true === UR_Abilities_Forms::prepare_invite_field( 9, 'WELCOME', false ) && $before === $GLOBALS['options']['ur_invite_codes']['WELCOME']['form'] && ! isset( $GLOBALS['writes']['ur_invite_codes']['WELCOME']['form'] ) || $before === $GLOBALS['writes']['ur_invite_codes']['WELCOME']['form'], 'checking a code for a new field leaves it on its form' );
+$forms_source = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-forms.php' );
+security_assert( strpos( $forms_source, '$saved = self::save_form_layout( $form );' ) < strpos( $forms_source, 'self::link_code( (string) $input[' . chr( 39 ) . 'code' . chr( 39 ) . '], (int) $input[' . chr( 39 ) . 'form_id' . chr( 39 ) . '] )' ), 'add-form-field moves the code only after the field is saved' );
+
+// Invite codes work like passwords, so reading them needs Allow Changes to be on.
+$registry_source = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-abilities.php' );
+security_assert( 1 === preg_match( "/'list-invite-codes'\s*=>\s*array\((?:(?!'create-invite-code').)*?'level'\s*=>\s*'write'/s", $registry_source ), 'listing invite codes needs Allow Changes, since a code works like a password' );

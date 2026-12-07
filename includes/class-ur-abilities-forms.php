@@ -281,7 +281,8 @@ class UR_Abilities_Forms {
 		}
 
 		if ( 'invite_code' === $input['type'] ) {
-			$ready = self::prepare_invite_field( (int) $input['form_id'], isset( $input['code'] ) ? (string) $input['code'] : '' );
+			// Only check now. The code is moved to the form after the field is saved, so a refused field leaves it where it was.
+			$ready = self::prepare_invite_field( (int) $input['form_id'], isset( $input['code'] ) ? (string) $input['code'] : '', false );
 
 			if ( is_wp_error( $ready ) ) {
 				return $ready;
@@ -358,7 +359,13 @@ class UR_Abilities_Forms {
 			$form['rows'][ $row ][ $grid ][] = $field;
 		}
 
-		return self::save_form_layout( $form );
+		$saved = self::save_form_layout( $form );
+
+		if ( ! is_wp_error( $saved ) && 'invite_code' === $input['type'] && ! empty( $input['code'] ) ) {
+			self::link_code( (string) $input['code'], (int) $input['form_id'] );
+		}
+
+		return $saved;
 	}
 
 	/**
@@ -1085,8 +1092,13 @@ class UR_Abilities_Forms {
 			return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'That invite code does not exist. List them, or create a new one.', 'user-registration' ) );
 		}
 
-		$row    = $codes[ $code ];
-		$target = $code;
+		$row     = $codes[ $code ];
+		$target  = $code;
+		$allowed = self::assert_invite_row_allowed( $row );
+
+		if ( is_wp_error( $allowed ) ) {
+			return $allowed;
+		}
 
 		if ( isset( $input['new_code'] ) ) {
 			$target = self::clean_invite_code( $input['new_code'] );
@@ -1259,17 +1271,29 @@ class UR_Abilities_Forms {
 	 *
 	 * @param int    $form_id Form ID.
 	 * @param string $code    Code to link, or empty to use one already on the form.
+	 * @param bool   $link    Whether to move the code to the form. False only checks that it can be.
 	 * @return true|array|WP_Error
 	 */
-	public static function prepare_invite_field( $form_id, $code ) {
+	public static function prepare_invite_field( $form_id, $code, $link = true ) {
 		$ready = self::invite_form( $form_id );
 
 		if ( is_wp_error( $ready ) ) {
 			return $ready;
 		}
 
-		if ( '' !== $code ) {
+		if ( '' !== $code && $link ) {
 			return self::link_code( $code, $form_id );
+		}
+
+		if ( '' !== $code ) {
+			$codes = self::invite_codes();
+			$clean = self::clean_invite_code( $code );
+
+			if ( '' === $clean || ! isset( $codes[ $clean ] ) || ! is_array( $codes[ $clean ] ) ) {
+				return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'That invite code does not exist. List them, or create a new one.', 'user-registration' ) );
+			}
+
+			return self::assert_invite_row_allowed( $codes[ $clean ] );
 		}
 
 		if ( ! empty( self::invite_rows( $form_id ) ) ) {
@@ -1453,9 +1477,12 @@ class UR_Abilities_Forms {
 			return '';
 		}
 
-		$parts = explode( '-', $date );
+		// The addon compares expiry dates as text, so only YYYY-MM-DD with two digits for month and day is kept.
+		if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $date, $parts ) ) {
+			return null;
+		}
 
-		return 3 === count( $parts ) && checkdate( (int) $parts[1], (int) $parts[2], (int) $parts[0] ) ? $date : null;
+		return checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] ) ? $date : null;
 	}
 
 	/**
@@ -1495,6 +1522,18 @@ class UR_Abilities_Forms {
 		$row['role']          = $role;
 
 		return $row;
+	}
+
+	/**
+	 * Refuse to change a code that gives a role AI may not give, such as Administrator, so a code an admin made stays as it is.
+	 *
+	 * @param array $row Stored row.
+	 * @return true|WP_Error
+	 */
+	private static function assert_invite_row_allowed( $row ) {
+		$role = sanitize_key( (string) ( $row['role'] ?? '' ) );
+
+		return '' === $role ? true : UR_Abilities_Guard::assert_role_allowed( $role );
 	}
 
 	/**
@@ -1568,6 +1607,12 @@ class UR_Abilities_Forms {
 
 		if ( '' === $code || ! isset( $codes[ $code ] ) || ! is_array( $codes[ $code ] ) ) {
 			return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'That invite code does not exist. List them, or create a new one.', 'user-registration' ) );
+		}
+
+		$allowed = self::assert_invite_row_allowed( $codes[ $code ] );
+
+		if ( is_wp_error( $allowed ) ) {
+			return $allowed;
 		}
 
 		$codes[ $code ]['form'] = (string) $form_id;

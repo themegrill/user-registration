@@ -336,6 +336,9 @@ security_assert( ! UR_Abilities_Connect::caller_is_admin() && by_id( UR_Abilitie
 
 $GLOBALS['users'][] = new WP_User( 7, 'boss', array( 'administrator' ) );
 $GLOBALS['options'][ UR_Abilities_Connect::LAST_CALL_OPTION ]['user_id'] = 7;
+$GLOBALS['options'][ UR_Abilities_Connect::LAST_CALL_OPTION ]['by_password'] = false;
+security_assert( ! UR_Abilities_Connect::caller_is_admin() && by_id( UR_Abilities_Connect::checks() )['admin-password']['ok'], 'An administrator using a cookie or WP-CLI, with no application password, is not flagged' );
+$GLOBALS['options'][ UR_Abilities_Connect::LAST_CALL_OPTION ]['by_password'] = true;
 $flagged = by_id( UR_Abilities_Connect::checks() );
 security_assert( ! $flagged['admin-password']['ok'] && ! empty( $flagged['admin-password']['warn'] ) && false !== strpos( $flagged['admin-password']['fix'], 'AI user' ), 'An administrator password is a warning that tells the owner to use the AI user' );
 $say = new ReflectionMethod( 'UR_Abilities_Connect', 'last_call_text' );

@@ -81,6 +81,55 @@ class UR_Abilities_Modules {
 	}
 
 	/**
+	 * Whether turning a module or addon on needs a confirmation: only when an addon has to be downloaded first, because
+	 * that puts new plugin code on the site.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $input Ability input.
+	 * @return bool
+	 */
+	public static function enable_module_needs_confirmation( $input ) {
+		return self::addon_needs_install( (string) ( $input['slug'] ?? '' ) );
+	}
+
+	/**
+	 * Say what turning a module or addon on would do. An addon that is not on the site is named as a download.
+	 *
+	 * @since xx.xx.xx
+	 *
+	 * @param array $input Validated input.
+	 * @return string|WP_Error
+	 */
+	public static function preview_enable_module( $input ) {
+		$entry = self::module_target( $input['slug'] );
+
+		if ( is_wp_error( $entry ) ) {
+			return $entry;
+		}
+
+		if ( 'active' === $entry['status'] ) {
+			/* translators: %s: module or addon name. */
+			return sprintf( __( '%s is already on. Nothing would change.', 'user-registration' ), $entry['name'] );
+		}
+
+		if ( ! $entry['available'] ) {
+			return UR_Abilities::plan_required_error( $entry['name'], $entry['plans'], $entry['slug'] );
+		}
+
+		if ( self::addon_needs_install( $entry['slug'] ) ) {
+			/* translators: %s: addon name. */
+			return sprintf( __( 'Download the %s addon from the plugin directory, install it on this site and activate it. This adds new plugin code to the site.', 'user-registration' ), $entry['name'] );
+		}
+
+		return 'addon' === $entry['type']
+			/* translators: %s: addon name. */
+			? sprintf( __( 'Activate the %s addon.', 'user-registration' ), $entry['name'] )
+			/* translators: %s: module name. */
+			: sprintf( __( 'Turn on the %s module.', 'user-registration' ), $entry['name'] );
+	}
+
+	/**
 	 * Say what turning a module or addon off would do.
 	 *
 	 * @since xx.xx.xx
