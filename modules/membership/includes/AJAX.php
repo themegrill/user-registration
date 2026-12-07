@@ -985,21 +985,7 @@ class AJAX {
 			( new MembersService() )->maybe_grant_pending_role( $member_id );
 
 			if ( $is_upgrading ) {
-				$next_subscription     = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
-				$previous_subscription = get_user_meta( $member_id, 'urm_previous_subscription_data', true );
-				$is_delayed            = ! empty( $next_subscription['delayed_until'] );
-				if ( ! empty( $previous_subscription ) && ! $is_delayed ) {
-					$previous_subscription = json_decode( $previous_subscription, true );
-					$previous_order        = json_decode( get_user_meta( $member_id, 'urm_previous_order_data', true ), true );
-					$subscription_service  = new SubscriptionService();
-					$cancel_result = $subscription_service->cancel_subscription( is_array( $previous_order ) ? $previous_order : array(), $previous_subscription, true );
-					if ( ! empty( $cancel_result['status'] ) || empty( $previous_subscription['subscription_id'] ) ) {
-						delete_user_meta( $member_id, 'urm_next_subscription_data' );
-						delete_user_meta( $member_id, 'urm_previous_subscription_data' );
-						delete_user_meta( $member_id, 'urm_previous_order_data' );
-						delete_user_meta( $member_id, 'urm_stripe_replaced_subscription' );
-					}
-				}
+				$stripe_service->cancel_previous_upgrade_subscription( $member_id );
 			}
 
 			$form_response = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array();
