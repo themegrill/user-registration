@@ -2328,6 +2328,7 @@ class UR_AJAX {
 
 					'user_registration_global_paypal_client_id',
 					'user_registration_global_paypal_client_secret',
+					'user_registration_global_paypal_email_address',
 
 					'user_registration_global_paypal_test_email_address',
 					'user_registration_global_paypal_test_client_id',

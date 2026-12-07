@@ -510,11 +510,14 @@ class NewPaypalService {
 		if ( empty( $paypal_options['client_id'] ) || empty( $paypal_options['secret_key'] ) ) {
 			$context['fallback_reasons'][] = 'missing_rest_credentials';
 
-			$test_admin_email = get_option( 'user_registration_global_paypal_test_admin_email', '' );
-			$live_admin_email = get_option( 'user_registration_global_paypal_live_admin_email', '' );
-			$mode             = $this->get_paypal_mode();
+			$mode_key = $this->get_paypal_mode_key();
 
-			if ( ( 'test' === $mode && ! empty( $test_admin_email ) ) || ( 'production' === $mode && ! empty( $live_admin_email ) ) ) {
+			// The settings screen saves *_email_address; *_admin_email only exists on sites set up by an older wizard.
+			$has_merchant_email = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode_key ) )
+				|| get_option( 'user_registration_global_paypal_email_address' )
+				|| get_option( sprintf( 'user_registration_global_paypal_%s_admin_email', $mode_key ) );
+
+			if ( $has_merchant_email ) {
 				$context['fallback_reasons'][] = 'Old flow due to missing client id and secrete key';
 
 				return true;

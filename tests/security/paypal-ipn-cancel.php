@@ -148,6 +148,27 @@ namespace {
 		security_assert( array() === deliver_ipn( $fields ), "A foreign merchant's {$type} IPN changes nothing" );
 	}
 
+	/** Checkout only reaches the legacy flow through this router, so a saved merchant email must be enough for it. */
+	function ur_is_paypal_old_installation() {
+		return true; }
+	eval(
+		'class PaypalRouterHarness { public function get_paypal_mode_key() { return "live"; } '
+		. security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'should_fallback_to_legacy_paypal' )
+		. '}'
+	);
+	$route = function ( $options ) {
+		$GLOBALS['options'] = $options;
+		$context            = array( 'paypal_options' => array() );
+		return ( new PaypalRouterHarness() )->should_fallback_to_legacy_paypal( $context );
+	};
+	security_assert( $route( array( 'user_registration_global_paypal_live_email_address' => 'live@example.com' ) ), 'A live merchant email alone routes to the legacy checkout' );
+	security_assert( $route( array( 'user_registration_global_paypal_email_address' => 'old@example.com' ) ), 'The older merchant email alone routes to the legacy checkout' );
+	security_assert( $route( array( 'user_registration_global_paypal_live_admin_email' => 'wizard@example.com' ) ), 'The wizard admin email still routes to the legacy checkout' );
+	security_assert( ! $route( array( 'user_registration_global_paypal_test_email_address' => 'test@example.com' ) ), 'A test email does not route a live checkout' );
+	$GLOBALS['options'] = array( 'user_registration_global_paypal_live_email_address' => 'live@example.com' );
+	$checkout_harness   = new WPEverest\URMembership\Admin\Services\Paypal\IpnHarness();
+	security_assert( 'live@example.com' === $checkout_harness->get_merchant_email( 'production', '' ), 'Live checkout pays the live merchant email' );
+
 	// Live mode reads the _live_ option the settings screen saves, and still honours the address older subscriptions used.
 	$live               = 'live@example.com';
 	$old                = 'old@example.com';
