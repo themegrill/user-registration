@@ -859,8 +859,8 @@ class AJAX {
 
 	/**
 	 * Verify a logged-out payment confirmation belongs to the browser that created
-	 * this pending registration: the cookie must match the signup transient, or
-	 * (UR-4727) the server-recomputed HMAC when the transient was cleared mid-flow.
+	 * this pending registration: the cookie must match the random token kept in user meta
+	 * at signup; fails closed once that token has expired or been cleared.
 	 *
 	 * @param int $member_id Pending member/user ID.
 	 * @return bool
@@ -869,19 +869,38 @@ class AJAX {
 		$cookie_key   = 'urm_pending_login_' . $member_id;
 		$cookie_token = isset( $_COOKIE[ $cookie_key ] ) ? wp_unslash( $_COOKIE[ $cookie_key ] ) : '';
 
-		if ( empty( $cookie_token ) ) {
+		if ( ! is_string( $cookie_token ) || '' === $cookie_token ) {
 			return false;
 		}
 
-		$saved_hash = get_transient( $cookie_key );
-		if ( ! empty( $saved_hash ) && hash_equals( (string) $saved_hash, (string) $cookie_token ) ) {
-			return true;
+		$saved_token = ur_get_pending_member_token( $member_id );
+
+		return '' !== $saved_token && hash_equals( $saved_token, $cookie_token );
+	}
+
+	/**
+	 * Whether this payment should sign the member in.
+	 *
+	 * Auto login is for a visitor who just registered. A member who is already
+	 * signed in must keep that session: login_member() rotates the auth cookie
+	 * and the payment nonce already on the page stops matching.
+	 *
+	 * @param int  $member_id  Member user ID.
+	 * @param bool $payment_ok Whether the payment succeeded.
+	 * @return bool
+	 */
+	private static function should_auto_login_after_payment( $member_id, $payment_ok ) {
+		$member_id = absint( $member_id );
+
+		if ( ! $payment_ok || 1 > $member_id ) {
+			return false;
 		}
 
-		// Fallback: transient gone but the cookie still proves this browser registered.
-		$expected_hash = hash_hmac( 'sha256', (string) $member_id, wp_salt( 'auth' ) );
+		if ( 'auto_login' !== ur_get_user_login_option( $member_id ) ) {
+			return false;
+		}
 
-		return hash_equals( $expected_hash, (string) $cookie_token );
+		return get_current_user_id() !== $member_id;
 	}
 
 	public static function confirm_payment() {
@@ -913,9 +932,24 @@ class AJAX {
 		$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $selected_membership_id, $membership_process['multiple'] );
 		$is_renewing            = absint( $member_latest_order['item_id'] ?? 0 ) === $current_membership_id && ! empty( $membership_process['renew'] ) && in_array( $current_membership_id, $membership_process['renew'] );
 
-		if ( ! $has_pending_order && ! $is_upgrading && ! $is_renewing && ! $is_purchasing_multiple ) {
+		$payment_status  = sanitize_text_field( wp_unslash( $_POST['payment_status'] ?? '' ) );
+		$payment_result  = isset( $_POST['payment_result'] ) && is_array( $_POST['payment_result'] ) ? $_POST['payment_result'] : array();
+		$submitted_pi_id = sanitize_text_field( wp_unslash( $payment_result['paymentIntent']['id'] ?? '' ) );
+		if ( '' === $submitted_pi_id || 0 === strpos( $submitted_pi_id, 'sub_' ) ) {
+			$submitted_pi_id = sanitize_text_field( wp_unslash( $payment_result['latest_invoice']['payment_intent']['id'] ?? '' ) );
+		}
+		// A Stripe invoice webhook can finish a 3DS signup before the browser's confirm_payment arrives; let it through to session/Stripe verification so auto-login and redirect still succeed.
+		$is_webhook_completed_order = 'succeeded' === $payment_status
+			&& '' !== $submitted_pi_id
+			&& ! empty( $member_latest_order )
+			&& 'completed' === ( $member_latest_order['status'] ?? '' )
+			&& 'stripe' === ( $member_latest_order['payment_method'] ?? '' )
+			&& ! empty( $member_latest_order['transaction_id'] )
+			&& hash_equals( (string) $member_latest_order['transaction_id'], $submitted_pi_id );
+
+		if ( ! $has_pending_order && ! $is_webhook_completed_order && ! $is_upgrading && ! $is_renewing && ! $is_purchasing_multiple ) {
 			// The failed attempt already discarded the pending registration; show the card error instead of a generic one.
-			$failed_message = 'failed' === sanitize_text_field( wp_unslash( $_POST['payment_status'] ?? '' ) ) && ! empty( $_POST['payment_result']['error']['message'] ) ? sanitize_text_field( wp_unslash( $_POST['payment_result']['error']['message'] ) ) : '';
+			$failed_message = 'failed' === $payment_status && ! empty( $payment_result['error']['message'] ) ? sanitize_text_field( wp_unslash( $payment_result['error']['message'] ) ) : '';
 
 			wp_send_json_error(
 				array(
@@ -942,7 +976,6 @@ class AJAX {
 			}
 		}
 		$stripe_service = new StripeService();
-		$payment_status = sanitize_text_field( $_POST['payment_status'] );
 
 		$update_stripe_order = $stripe_service->update_order( $_POST );
 
@@ -957,7 +990,7 @@ class AJAX {
 
 			$form_response = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array();
 			$data          = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() );
-			if ( 'auto_login' === ur_get_user_login_option( $member_id ) && 'failed' !== $payment_status ) {
+			if ( self::should_auto_login_after_payment( $member_id, 'failed' !== $payment_status ) ) {
 				$members_service = new MembersService();
 				$password        = isset( $data['password'] ) ? $data['password'] : '';
 				$logged_in       = $members_service->login_member( $member_id, true, $password );
@@ -972,6 +1005,7 @@ class AJAX {
 			}
 
 			delete_transient( 'urm_pending_login_' . $member_id );
+			ur_clear_pending_member_session( $member_id );
 			$response = array(
 				'message'                => $update_stripe_order['message'] ?? '',
 				'is_upgrading'           => ur_string_to_bool( $is_upgrading ),
@@ -1209,7 +1243,7 @@ class AJAX {
 
 			$data = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() );
 
-			if ( $subscription_is_active && 'auto_login' === ur_get_user_login_option( $member_id ) ) {
+			if ( self::should_auto_login_after_payment( $member_id, $subscription_is_active ) ) {
 				$members_service = new MembersService();
 				$logged_in       = $members_service->login_member( $member_id, true, isset( $data['password'] ) ? $data['password'] : '' );
 				if ( ! $logged_in ) {

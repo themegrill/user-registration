@@ -2100,6 +2100,32 @@ function urcr_elementor_has_restricted_section( $elements ) {
 }
 
 /**
+ * Drop every Elementor element switched to "Restrict This Section", with everything inside it.
+ *
+ * @param array $elements Decoded Elementor elements, as stored in the _elementor_data meta.
+ *
+ * @return array Elements without the restricted ones.
+ * @since x.x.x
+ */
+function urcr_elementor_without_restricted_sections( $elements ) {
+	$kept = array();
+
+	foreach ( (array) $elements as $element ) {
+		if ( is_array( $element ) && ! empty( $element['settings']['urcr_restrict_section'] ) && ur_string_to_bool( $element['settings']['urcr_restrict_section'] ) ) {
+			continue;
+		}
+
+		if ( is_array( $element ) && ! empty( $element['elements'] ) ) {
+			$element['elements'] = urcr_elementor_without_restricted_sections( $element['elements'] );
+		}
+
+		$kept[] = $element;
+	}
+
+	return $kept;
+}
+
+/**
  * See if the current visitor is denied a restricted Elementor section of the given post.
  *
  * Elementor also stores a plain copy of every section in post_content, which the render time

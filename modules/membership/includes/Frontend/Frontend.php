@@ -311,6 +311,7 @@ class Frontend {
 			'i18n_currency_not_supported_by'               => __( 'is not currently supported by', 'user-registration' ),
 			'i18n_choose_another_gateway_or_currency'      => __( 'Please choose another payment method or currency.', 'user-registration' ),
 			'i18n_no_gateway_available_for_currency'       => __( 'No payment gateway is currently available for %s. Please choose a different currency to continue.', 'user-registration' ),
+			'i18n_reactivate_error'                        => __( 'Could not reactivate your membership. Please try again or contact support.', 'user-registration' ),
 		);
 	}
 

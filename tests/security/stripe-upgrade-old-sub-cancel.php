@@ -110,6 +110,10 @@ namespace {
 		return true;
 	}
 
+	function ur_clear_pending_member_session( $user_id ) {
+		unset( $GLOBALS['user_meta'][ $user_id ]['urm_pending_member_session'] );
+	}
+
 	function urm_get_membership_process( $member_id ) {
 		$val = get_user_meta( $member_id, 'urm_membership_process', true );
 		return is_array( $val ) ? $val : array();

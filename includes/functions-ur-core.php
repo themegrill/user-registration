@@ -4037,31 +4037,29 @@ if ( ! function_exists( 'ur_delete_user_files_on_user_delete' ) ) {
 		}
 
 		// Delete user uploaded file when user is deleted.
-		if ( class_exists( 'URFU_Uploaded_Data' ) ) {
-			$post = get_post( ur_get_form_id_by_userid( $user_id ) );
+		$form_post = class_exists( 'URFU_Uploaded_Data' ) ? get_post( ur_get_form_id_by_userid( $user_id ) ) : null;
 
-			// Skip file cleanup if the registration form was deleted after the user registered.
-			if ( $post ) {
-				$form_data_object = json_decode( $post->post_content );
+		// No form post when the user was not registered through a form or the form was deleted, so no uploaded files to clean up.
+		if ( $form_post instanceof WP_Post ) {
+			$form_data_object = json_decode( $form_post->post_content );
 
-				$file_fields = URFU_Uploaded_Data::get_file_field( $form_data_object );
+			$file_fields = URFU_Uploaded_Data::get_file_field( $form_data_object );
 
-				foreach ( $file_fields as $field ) {
+			foreach ( $file_fields as $field ) {
 
-					$meta_key = isset( $field['key'] ) ? $field['key'] : '';
+				$meta_key = isset( $field['key'] ) ? $field['key'] : '';
 
-					$attachment_ids = get_user_meta( $user->ID, 'user_registration_' . $meta_key, true );
+				$attachment_ids = get_user_meta( $user->ID, 'user_registration_' . $meta_key, true );
 
-					if ( is_string( $attachment_ids ) ) {
-						$attachment_ids = explode( ',', $attachment_ids );
-					}
+				if ( is_string( $attachment_ids ) ) {
+					$attachment_ids = explode( ',', $attachment_ids );
+				}
 
-					foreach ( $attachment_ids as $attachment_id ) {
-						$file_path = get_attached_file( $attachment_id );
+				foreach ( $attachment_ids as $attachment_id ) {
+					$file_path = get_attached_file( $attachment_id );
 
-						if ( file_exists( $file_path ) ) {
-							unlink( $file_path );
-						}
+					if ( file_exists( $file_path ) ) {
+						unlink( $file_path );
 					}
 				}
 			}
@@ -5809,6 +5807,13 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				$user_details = get_user_by( 'login', $username );
 			}
 
+			// Key per-account rate limiting on canonical user_login so alternating username and email hits the same bucket.
+			$rate_limit_identifier = ( $user_details instanceof WP_User ) ? $user_details->user_login : $username;
+
+			if ( UR_Login_Rate_Limiter::is_locked( $rate_limit_identifier ) ) {
+				throw new Exception( '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong> ' . UR_Login_Rate_Limiter::get_lockout_message( $rate_limit_identifier ) );
+			}
+
 			if ( 'v2' === $recaptcha_type && ! $invisible_recaptcha ) {
 				$site_key   = get_option( 'user_registration_captcha_setting_recaptcha_site_key' );
 				$secret_key = get_option( 'user_registration_captcha_setting_recaptcha_site_secret' );
@@ -5937,6 +5942,9 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				}
 				$user_by_email = get_user_by( 'email', $username );
 				if ( empty( $user_by_email ) ) {
+					if ( ! UR_Login_Rate_Limiter::consume_attempt( $rate_limit_identifier ) || UR_Login_Rate_Limiter::finalize_failed_attempt( $rate_limit_identifier ) ) {
+						throw new Exception( '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong> ' . UR_Login_Rate_Limiter::get_lockout_message( $rate_limit_identifier ) );
+					}
 					if ( empty( $messages['unknown_email'] ) ) {
 						$messages['unknown_email'] = esc_html__( 'A user could not be found with this email address.', 'user-registration' );
 					}
@@ -5960,6 +5968,9 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 						if ( isset( $user_by_login->user_login ) ) {
 							$login_data['user_login'] = $user_by_login->user_login;
 						} else {
+							if ( ! UR_Login_Rate_Limiter::consume_attempt( $rate_limit_identifier ) || UR_Login_Rate_Limiter::finalize_failed_attempt( $rate_limit_identifier ) ) {
+								throw new Exception( '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong> ' . UR_Login_Rate_Limiter::get_lockout_message( $rate_limit_identifier ) );
+							}
 							if ( empty( $messages['unknown_email'] ) ) {
 								$messages['unknown_email'] = esc_html__( 'A user could not be found with this email address.', 'user-registration' );
 							}
@@ -5980,10 +5991,28 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				}
 			}
 
+			// Resolve filtered credentials before consuming an attempt so the rate-limit key matches the account actually authenticated.
+			$credentials = apply_filters( 'user_registration_login_credentials', $login_data );
+			if ( ! empty( $credentials['user_login'] ) ) {
+				$rate_limit_identifier = $credentials['user_login'];
+			}
+
+			if ( ! UR_Login_Rate_Limiter::consume_attempt( $rate_limit_identifier ) ) {
+				throw new Exception( '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong> ' . UR_Login_Rate_Limiter::get_lockout_message( $rate_limit_identifier ) );
+			}
+
+			UR_Login_Rate_Limiter::settle_on_verified_password( $rate_limit_identifier );
+
 			// Perform the login.
-			$user = wp_signon( apply_filters( 'user_registration_login_credentials', $login_data ), is_ssl() );
+			$user = wp_signon( $credentials, is_ssl() );
 
 			if ( is_wp_error( $user ) ) {
+				if ( UR_Login_Rate_Limiter::is_excluded_error_code( $user->get_error_code() ) ) {
+					UR_Login_Rate_Limiter::refund_attempt( $rate_limit_identifier );
+				} elseif ( UR_Login_Rate_Limiter::finalize_failed_attempt( $rate_limit_identifier ) ) {
+					throw new Exception( '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong> ' . UR_Login_Rate_Limiter::get_lockout_message( $rate_limit_identifier ) );
+				}
+
 				// Set custom error messages.
 				if ( ! empty( $user->errors['empty_username'] ) && ! empty( $messages['empty_username'] ) ) {
 					$user->errors['empty_username'][0] = sprintf( '<strong>%s:</strong> %s', __( 'ERROR', 'user-registration' ), $messages['empty_username'] );
@@ -6021,10 +6050,12 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				$message = str_replace( '<strong>' . esc_html( $login_data['user_login'] ) . '</strong>', '<strong>' . esc_html( $username ) . '</strong>', $message );
 				throw new Exception( $message );
 			} elseif ( isset( $user->ID ) && $is_disabled = get_user_meta( $user->ID, 'ur_disable_users', true ) ) {
+				UR_Login_Rate_Limiter::refund_attempt( $rate_limit_identifier );
 				wp_logout();
 				throw new Exception( '<strong>' . esc_html__( 'ERROR: ', 'user-registration' ) . '</strong>' . $messages['user_disabled'] );
 
 			} else {
+				UR_Login_Rate_Limiter::clear_attempts( $rate_limit_identifier );
 
 				if ( in_array( 'administrator', $user->roles, true ) && ur_option_checked( 'user_registration_login_options_prevent_core_login', false ) ) {
 					$redirect = admin_url();
@@ -6096,7 +6127,7 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				}
 
 				$error_message = apply_filters( 'login_errors', $message );
-				$error_key     = 'ur_login_error_' . uniqid();
+				$error_key     = 'ur_login_error_' . bin2hex( random_bytes( 16 ) );
 				set_transient( $error_key, $error_message, 300 ); // 5 minutes
 
 				/**
@@ -6114,6 +6145,67 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 
 			}
 		}
+	}
+}
+
+if ( ! function_exists( 'ur_is_registration_rate_limited' ) ) {
+	/**
+	 * Count this registration submission against the client IP and report whether the limit is exceeded.
+	 *
+	 * Opt-in via the `user_registration_registration_rate_limit_enabled` filter, so existing sites see no change.
+	 * Independent of the per-form CAPTCHA setting.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return bool True when the submission must be rejected.
+	 */
+	function ur_is_registration_rate_limited() {
+		/**
+		 * Filters whether registration submissions are rate limited per client IP. Default false.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param bool $enabled Whether the limiter is active.
+		 */
+		if ( ! apply_filters( 'user_registration_registration_rate_limit_enabled', false ) ) {
+			return false;
+		}
+
+		$ip = ur_get_ip_address();
+
+		if ( '' === $ip ) {
+			return false;
+		}
+
+		/**
+		 * Filters the maximum registration submissions allowed per IP in the time window.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param int $max_attempts Default 10.
+		 */
+		$max_attempts = max( 1, (int) apply_filters( 'user_registration_registration_rate_limit_max_attempts', 10 ) );
+
+		/**
+		 * Filters the registration rate limit window in seconds, counted from the last counted submission.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param int $window Default one hour.
+		 */
+		$window = max( 1, (int) apply_filters( 'user_registration_registration_rate_limit_window', HOUR_IN_SECONDS ) );
+
+		$key      = 'ur_reg_rl_' . md5( $ip );
+		$attempts = (int) get_transient( $key );
+
+		if ( $attempts >= $max_attempts ) {
+			return true;
+		}
+
+		// Non-atomic read then write: concurrent requests can overshoot the limit by the burst size.
+		set_transient( $key, $attempts + 1, $window );
+
+		return false;
 	}
 }
 
@@ -6173,6 +6265,25 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 					'message' => __( 'You are already logged in.', 'user-registration' ),
 				)
 			);
+		}
+
+		if ( ! is_user_logged_in() && ur_is_registration_rate_limited() ) {
+			$logger->warning(
+				sprintf( '[Form #%d] Registration rate limit exceeded.', $form_id ),
+				array(
+					'source'  => 'form-submission',
+					'form_id' => $form_id,
+				)
+			);
+
+			$rate_limit_message = __( 'Too many registration attempts. Please try again later.', 'user-registration' );
+
+			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				wp_send_json_error( array( 'message' => $rate_limit_message ) );
+			}
+
+			set_transient( 'ur_form_errors_' . $form_id . '_' . wp_create_nonce( 'ur_form_errors' ), array( $rate_limit_message ), 60 );
+			return;
 		}
 
 		$logger->info(
@@ -6355,7 +6466,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 				$user_ID      = get_current_user_id();
 				$user         = get_user_by( 'ID', $user_ID );
 				$current_url  = home_url( add_query_arg( array(), $wp->request ) );
-				$display_name = ! empty( $user->data->display_name ) ? $user->data->display_name : $user->data->user_email;
+				$display_name = ur_escape_shortcodes( ! empty( $user->data->display_name ) ? $user->data->display_name : $user->data->user_email );
 
 				wp_send_json_error(
 					array(
@@ -6366,7 +6477,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 							'ur_register_pre_form_message',
 							'<p class="alert" id="ur_register_pre_form_message">' .
 							/* translators: %1$1s - Link to logout. */
-							sprintf( __( 'You are currently logged in as %1$1s. %2$2s', 'user-registration' ), '<a href="#" title="' . $display_name . '">' . $display_name . '</a>', '<a href="' . wp_logout_url( $current_url ) . '" title="' . __( 'Log out of this account.', 'user-registration' ) . '">' . __( 'Logout', 'user-registration' ) . '  &raquo;</a>' ) . '</p>',
+							sprintf( __( 'You are currently logged in as %1$1s. %2$2s', 'user-registration' ), '<a href="#" title="' . esc_attr( $display_name ) . '">' . esc_html( $display_name ) . '</a>', '<a href="' . wp_logout_url( $current_url ) . '" title="' . __( 'Log out of this account.', 'user-registration' ) . '">' . __( 'Logout', 'user-registration' ) . '  &raquo;</a>' ) . '</p>',
 							$user_ID
 						),
 					)
@@ -7050,12 +7161,7 @@ if ( ! function_exists( 'ur_email_preview_link' ) ) {
 	 * @param string $email_id Email id.
 	 */
 	function ur_email_preview_link( $label, $email_id ) {
-		$url = add_query_arg(
-			array(
-				'ur_email_preview' => $email_id,
-			),
-			home_url()
-		);
+		$url = UR_Preview::get_email_preview_url( $email_id );
 
 		return '<a href="' . esc_url( $url ) . '" aria-label="' . esc_attr( $label ) . '" class="button user-registration-email-preview urm-btn-comp-v7 " style="min-width:70px; ">' . esc_html( $label ) . '</a>';
 	}
@@ -7430,6 +7536,7 @@ if ( ! function_exists( 'ur_automatic_user_login' ) ) {
 	 */
 	function ur_automatic_user_login( $user ) {
 		delete_transient( 'urm_pending_login_' . $user->ID );
+		ur_clear_pending_member_session( $user->ID );
 		wp_clear_auth_cookie();
 		$remember = apply_filters( 'user_registration_autologin_remember_user', false );
 		wp_set_auth_cookie( $user->ID, $remember );
@@ -9169,25 +9276,50 @@ if ( ! function_exists( 'ur_email_send_failed_handler' ) ) {
 			array( 'source' => 'ur_mail_logs' )
 		);
 
-		if ( '' !== json_decode( $error_instance->get_error_message() ) ) {
-			/* translators: %s: Status Log URL*/
+		$raw_error_message = trim( (string) $error_instance->get_error_message() );
+		$decoded_error     = '' !== $raw_error_message ? json_decode( $raw_error_message, true ) : null;
+		// Only link to the status log when wp_mail_failed passes a structured JSON error payload.
+		$is_json_payload = ( '' !== $raw_error_message && JSON_ERROR_NONE === json_last_error() && is_array( $decoded_error ) );
+
+		if ( $is_json_payload ) {
 			$error_message = wp_kses_post(
 				sprintf(
+					/* translators: %s: Status Log URL */
 					__( 'Please check the `ur_mail_logs` log under <a target="_blank" href="%s">Status Log</a> section.', 'user-registration' ),
 					admin_url( 'admin.php?page=user-registration-settings&tab=tools&section=logs' )
 				)
 			);
+			$raw_notice    = '';
 		} else {
-			$error_message = $error_instance->get_error_message();
+			$error_message = $raw_error_message;
+			$raw_notice    = $raw_error_message;
+		}
+
+		static $last_message_cb = null;
+		static $last_raw_cb     = null;
+
+		if ( null !== $last_message_cb ) {
+			remove_filter( 'user_registration_email_send_failed_message', $last_message_cb );
+			$last_message_cb = null;
+		}
+
+		if ( null !== $last_raw_cb ) {
+			remove_filter( 'user_registration_email_send_failed_raw_message', $last_raw_cb );
+			$last_raw_cb = null;
 		}
 
 		if ( '' !== $error_message ) {
-			add_filter(
-				'user_registration_email_send_failed_message',
-				function ( $msg ) use ( $error_message ) {
-					return $error_message;
-				}
-			);
+			$last_message_cb = function ( $msg ) use ( $error_message ) {
+				return $error_message;
+			};
+			add_filter( 'user_registration_email_send_failed_message', $last_message_cb );
+		}
+
+		if ( '' !== $raw_notice ) {
+			$last_raw_cb = function ( $msg ) use ( $raw_notice ) {
+				return $raw_notice;
+			};
+			add_filter( 'user_registration_email_send_failed_raw_message', $last_raw_cb );
 		}
 	}
 }
@@ -14345,5 +14477,79 @@ if ( ! function_exists( 'ur_escape_shortcodes' ) ) {
 		}
 
 		return $escaped;
+	}
+}
+
+if ( ! defined( 'UR_PENDING_SESSION_META_KEY' ) ) {
+	define( 'UR_PENDING_SESSION_META_KEY', 'urm_pending_session' );
+}
+
+if ( ! function_exists( 'ur_start_pending_member_session' ) ) {
+	/**
+	 * Start a pending-member session: a random token kept server-side with an expiry.
+	 *
+	 * The token lives in user meta so webhooks that clear the auto-login transient cannot lock the registering browser out; the transient only holds a presence flag, never the token.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $user_id Pending member ID.
+	 *
+	 * @return string The token to hand to the browser cookie.
+	 */
+	function ur_start_pending_member_session( $user_id ) {
+		$token = bin2hex( random_bytes( 32 ) );
+
+		update_user_meta(
+			$user_id,
+			UR_PENDING_SESSION_META_KEY,
+			array(
+				'token'   => $token,
+				'expires' => time() + 2 * HOUR_IN_SECONDS,
+			)
+		);
+		set_transient( 'urm_pending_login_' . $user_id, '1', 2 * HOUR_IN_SECONDS );
+
+		return $token;
+	}
+}
+
+if ( ! function_exists( 'ur_get_pending_member_token' ) ) {
+	/**
+	 * Get a pending member's stored session token, or an empty string when absent or expired (an expired token is purged).
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $user_id Pending member ID.
+	 *
+	 * @return string
+	 */
+	function ur_get_pending_member_token( $user_id ) {
+		$session = get_user_meta( $user_id, UR_PENDING_SESSION_META_KEY, true );
+
+		if ( ! is_array( $session ) || empty( $session['token'] ) || ! is_string( $session['token'] ) ) {
+			return '';
+		}
+
+		if ( empty( $session['expires'] ) || (int) $session['expires'] < time() ) {
+			delete_user_meta( $user_id, UR_PENDING_SESSION_META_KEY );
+			return '';
+		}
+
+		return $session['token'];
+	}
+}
+
+if ( ! function_exists( 'ur_clear_pending_member_session' ) ) {
+	/**
+	 * Remove a pending member's stored session token once the flow has finished.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $user_id Pending member ID.
+	 *
+	 * @return void
+	 */
+	function ur_clear_pending_member_session( $user_id ) {
+		delete_user_meta( $user_id, UR_PENDING_SESSION_META_KEY );
 	}
 }

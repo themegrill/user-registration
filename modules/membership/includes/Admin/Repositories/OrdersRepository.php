@@ -410,6 +410,111 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		return 1 === count( (array) $results ) ? $results[0] : array();
 	}
 
+	/**
+	 * Complete a pending or failed order, and only that order.
+	 *
+	 * The status is part of the WHERE clause, so a concurrent confirmation that already
+	 * completed the row changes nothing and returns 0. Callers must send the payment
+	 * email only when a row was claimed.
+	 *
+	 * @param int         $order_id       Order ID.
+	 * @param string|null $transaction_id PaymentIntent to store. Null leaves the current value.
+	 * @return int|false Rows matched, or false when the write fails.
+	 */
+	public function complete_open_order( $order_id, $transaction_id = null ) {
+		$order_id = absint( $order_id );
+		if ( ! $order_id ) {
+			return false;
+		}
+
+		if ( null === $transaction_id ) {
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Internal table name; values are bound by prepare().
+			$result = $this->wpdb()->query(
+				$this->wpdb()->prepare(
+					"UPDATE {$this->table} SET status = %s WHERE ID = %d AND status IN ('pending','failed','')",
+					'completed',
+					$order_id
+				)
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		} else {
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Internal table name; values are bound by prepare().
+			$result = $this->wpdb()->query(
+				$this->wpdb()->prepare(
+					"UPDATE {$this->table} SET status = %s, transaction_id = %s WHERE ID = %d AND status IN ('pending','failed','')",
+					'completed',
+					sanitize_text_field( $transaction_id ),
+					$order_id
+				)
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+
+		if ( false !== $result && $result > 0 ) {
+			$this->settle_coupon_claim( $order_id, 'completed' );
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Remember that a completed signup order still owes its payment email.
+	 *
+	 * Written immediately after the order is claimed, so a crash before the email
+	 * leaves a marker the next delivery can finish.
+	 *
+	 * @param int    $order_id Order ID.
+	 * @param string $kind     `upgrade` or `payment`.
+	 * @return bool
+	 */
+	public function mark_stripe_payment_email_due( $order_id, $kind ) {
+		$order_id = absint( $order_id );
+		if ( ! $order_id ) {
+			return false;
+		}
+
+		if ( '' !== $this->get_stripe_payment_email_due( $order_id ) ) {
+			return true;
+		}
+
+		$inserted = $this->update_order_meta(
+			array(
+				'order_id'   => $order_id,
+				'meta_key'   => 'urm_stripe_payment_email_due', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- order meta key, not a query filter.
+				'meta_value' => 'upgrade' === $kind ? 'upgrade' : 'payment', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- stored marker, not a query filter.
+			)
+		);
+
+		return false !== $inserted;
+	}
+
+	/**
+	 * The payment-email marker for an order, or an empty string when none is waiting.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return string `upgrade`, `payment`, or ''.
+	 */
+	public function get_stripe_payment_email_due( $order_id ) {
+		$meta = $this->get_order_meta_by_order_id_and_meta_key( absint( $order_id ), 'urm_stripe_payment_email_due' );
+
+		return (string) ( $meta['meta_value'] ?? '' );
+	}
+
+	/**
+	 * Drop the payment-email marker once the email has been handed to the mailer.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return bool|int|array
+	 */
+	public function clear_stripe_payment_email_due( $order_id ) {
+		return $this->delete_order_meta(
+			array(
+				'order_id' => absint( $order_id ),
+				'meta_key' => 'urm_stripe_payment_email_due', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- keyed delete on the order meta table.
+			)
+		);
+	}
+
 	public function get_all_delayed_orders( $date ) {
 		$users_meta_table = TableList::users_meta_table();
 

@@ -1206,13 +1206,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 			$save_label = __( 'Create Form', 'user-registration' );
 			if ( ! empty( $form_data ) ) {
 				$save_label   = __( 'Update form', 'user-registration' );
-				$preview_link = add_query_arg(
-					array(
-						'ur_preview' => 'true',
-						'form_id'    => $form_id,
-					),
-					home_url()
-				);
+				$preview_link = UR_Preview::get_form_preview_url( $form_id );
 			}
 
 			if ( isset( $_GET['onboarding-skipped'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
