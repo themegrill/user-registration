@@ -4,6 +4,7 @@
 * Add      - Opt-in login rate limiting for the plugin's login forms.
 * Add      - Opt-in rate limit per IP address for registration form submissions.
 * Enhance  - AI assistants can list, create, generate, update, delete and import invite codes, the same actions as the Invite Codes screen.
+* Fix      - AI assistants can use plan groups of one plan at a time on every plan, like the Membership Groups screen. Multiple and upgrade groups still need Pro with a Plus plan.
 * Fix      - A Stripe plan change now waits until the payment succeeds.
 * Fix      - A paid upgrade cancels the old Stripe subscription, and old charges are refunded only when safe.
 * Fix      - Stripe subscription orders waiting on 3D Secure are completed by the invoice webhook, and old ones are caught up.

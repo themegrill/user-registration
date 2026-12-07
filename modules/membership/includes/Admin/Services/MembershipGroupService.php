@@ -293,7 +293,8 @@ class MembershipGroupService {
 	}
 
 	/**
-	 * Whether membership groups can be used: Pro, a Plus or higher plan, and the module turned on.
+	 * Whether the site's plan allows the multiple and upgrade group modes: Pro and a Plus or higher plan.
+	 * Groups of one plan at a time work on every plan, as on the Membership Groups screen.
 	 *
 	 * Shared by the group features and the AI abilities, so the lock is the same everywhere.
 	 *
@@ -301,8 +302,19 @@ class MembershipGroupService {
 	 *
 	 * @return bool
 	 */
+	public static function supports_modes() {
+		return UR_PRO_ACTIVE && urm_check_if_plus_and_above_plan();
+	}
+
+	/**
+	 * Whether the multiple and upgrade group modes are in use: the plan allows them and the module is turned on.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @return bool
+	 */
 	public static function is_available() {
-		return UR_PRO_ACTIVE && urm_check_if_plus_and_above_plan() && ur_check_module_activation( 'membership-groups' );
+		return self::supports_modes() && ur_check_module_activation( 'membership-groups' );
 	}
 
 	public function check_if_multiple_memberships_allowed( $group_id ) {
