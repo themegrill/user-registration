@@ -89,7 +89,18 @@
 				box.append($('<p class="ur-ai-prompt__hint">').text(item.hint));
 			}
 
-			box.append($('<div class="ur-ai-prompt__code">').append($("<pre>").text(data.snippets[item.key]), $('<button type="button" class="ur-ai-iconbtn ur-ai-copy-prompt">').attr({ title: i18n.copy, "aria-label": i18n.copy }).html(cfg.copyIcon)));
+			// The one-click link sits above the box so it is the first thing to see.
+			if (item.link && data.snippets[item.link]) {
+				box.append($('<a class="ur-ai-cursor-add">').attr("href", data.snippets[item.link]).text(i18n.addToCursor));
+			}
+
+			box.append(
+				$('<div class="ur-ai-prompt__code">').append(
+					$("<pre>").text(data.snippets[item.key]),
+					$('<button type="button" class="ur-ai-iconbtn ur-ai-copy-prompt">').attr({ title: i18n.copy, "aria-label": i18n.copy }).html(cfg.copyIcon),
+					$('<button type="button" class="ur-ai-iconbtn ur-ai-download-prompt">').attr({ title: i18n.download, "aria-label": i18n.download, "data-name": "ur-ai-" + item.key }).html(cfg.downloadIcon)
+				)
+			);
 			holder.append(box);
 		});
 	}
@@ -320,6 +331,16 @@
 
 	$(document).on("click", ".ur-ai-copy-prompt", function () {
 		copyText($(this).siblings("pre").text(), this);
+	});
+
+	// The same text as Copy, kept as a plain text file for later.
+	$(document).on("click", ".ur-ai-download-prompt", function () {
+		var url = URL.createObjectURL(new Blob([$(this).siblings("pre").text()], { type: "text/plain" }));
+		var link = $("<a>").attr({ href: url, download: $(this).data("name") + ".txt" }).appendTo("body");
+
+		link[0].click();
+		link.remove();
+		URL.revokeObjectURL(url);
 	});
 
 	$(document).on("click", "#ur-ai-copy-pass", function () {
