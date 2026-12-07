@@ -1,5 +1,4 @@
-# Temporary: target the Pro AI abilities branch while it is built (pro#2062). Set back to @develop before merging.
-themegrill/user-registration-pro@2062-ai-mcp-parity:
+themegrill/user-registration-pro@develop:
     - source: assets
       exclude: |
         js/divi-vb-modules.js
@@ -28,9 +27,13 @@ themegrill/user-registration-pro@2062-ai-mcp-parity:
     - tests/security/abilities-invite-code-active.php
     - tests/security/abilities-invite-codes.php
     - tests/security/abilities-modules.php
+    - tests/security/abilities-plans.php
+    - tests/security/abilities-qa-fixes.php
     - tests/security/abilities-registry.php
     - tests/security/abilities-revenue.php
+    - tests/security/abilities-role.php
     - tests/security/abilities-safety.php
     - tests/security/abilities-settings.php
+    - tests/security/abilities-tabs.php
     - tests/security/abilities-write-actions.php
     - playwright.config.ts
