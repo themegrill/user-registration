@@ -227,25 +227,36 @@ class SubscriptionService {
 
 				return $mollie_service->cancel_subscription( $order, $subscription );
 			case 'bank':
+			case 'manual':
+				// No gateway holds these subscriptions, so there is nothing to stop remotely.
 				return array( 'status' => true );
 			default:
 				// The fourth argument tells a gateway add-on whether the cancel is immediate, so it only ends access right away then.
 				return apply_filters( 'user_registration_membership_cancel_subscription', array( 'status' => false ), $order, $subscription, $force_cancel );
 		}
 	}
+	/**
+	 * Ask the payment gateway to reactivate a canceled subscription.
+	 *
+	 * A subscription with no payment method (admin-assigned) or paid by bank transfer has no gateway, so it reactivates locally.
+	 *
+	 * @param array $order        Order the subscription belongs to.
+	 * @param array $subscription Subscription row.
+	 *
+	 * @return array{status: bool, message?: string} Gateway outcome; `status` is false when the gateway refuses.
+	 */
 	public function reactivate_subscription( $order, $subscription ) {
 		$logger   = ur_get_logger();
 		$response = array( 'status' => false );
-		switch ( $order['payment_method'] ) {
+		switch ( $order['payment_method'] ?? '' ) {
 			case 'paypal':
 				$paypal_service = new NewPaypalService();
 				$logger->notice( 'PayPal reactivation Reached', array( 'source' => 'urm-reactivation-log' ) );
 				return $paypal_service->reactivate_subscription( $subscription['subscription_id'] );
-				break;
 			case 'stripe':
 				$stripe_service = new StripeService();
 				return $stripe_service->reactivate_subscription( $subscription['subscription_id'] );
-				break;
+			case '':
 			case 'bank':
 				return array( 'status' => true );
 			default:
@@ -596,6 +607,17 @@ class SubscriptionService {
 		// Always derive the current membership from the verified subscription, not the client-submitted value.
 		$data['current_membership_id'] = (int) $subscription['item_id'];
 
+		// Re-check eligibility under the lock so the path is validated against the same state that is executed.
+		$eligibility = $this->can_upgrade( $data );
+		if ( empty( $eligibility['status'] ) ) {
+			return array(
+				'response' => array(
+					'status'  => false,
+					'message' => $eligibility['message'],
+				),
+			);
+		}
+
 		$user                                      = get_userdata( $subscription['user_id'] );
 		$payment_method                            = $data['selected_pg'];
 		$membership                                = $this->membership_repository->get_single_membership_by_ID( $subscription['item_id'] );
@@ -683,7 +705,8 @@ class SubscriptionService {
 			);
 		}
 
-		if ( ! empty( $data['coupon'] ) ) {
+		$claimed_coupon = '';
+		if ( ! empty( $data['coupon'] ) && ur_check_module_activation( 'coupon' ) ) {
 			$members_data['coupon'] = $data['coupon'];
 			$coupon_service         = new CouponService();
 			$coupon_data            = array(
@@ -695,8 +718,21 @@ class SubscriptionService {
 			$response = $coupon_service->validate( $coupon_data );
 
 			if ( $response['status'] ) {
+				// Claim the use before the order exists, so a capped coupon cannot be redeemed past its limit.
+				if ( ! ur_claim_coupon_usage( $data['coupon'] ) ) {
+					return $this->reject_used_up_upgrade_coupon( $user->ID, $data['current_membership_id'] );
+				}
+
+				$claimed_coupon                       = $data['coupon'];
 				$response                             = json_decode( $response['data'], true );
 				$upgrade_details['chargeable_amount'] = $response['discounted_amount'];
+			} else {
+				// A coupon used up since the member applied it is rejected, not silently charged at full price.
+				$coupon_details = ur_get_coupon_details( $data['coupon'] );
+
+				if ( ! empty( $coupon_details ) && ! ur_coupon_has_remaining_uses( $coupon_details ) ) {
+					return $this->reject_used_up_upgrade_coupon( $user->ID, $data['current_membership_id'] );
+				}
 			}
 		}
 
@@ -715,12 +751,17 @@ class SubscriptionService {
 		$member_service = new MembersService();
 		$member_service->update_user_meta( $members_data, $user->ID );
 
-		if ( isset( $data['upgrade'] ) && $data['upgrade'] && 'subscription' === $current_membership_details['type'] && 'bank' !== $payment_method && 'off' === $selected_membership_details['trial_status'] && ! isset( $upgrade_details['delayed_until'] ) ) {
+		// Stripe/bank cancellation is deferred until payment is confirmed; other gateways cancel now, so a later order failure leaves the old one cancelled.
+		if ( isset( $data['upgrade'] ) && $data['upgrade'] && 'subscription' === $current_membership_details['type'] && 'bank' !== $payment_method && 'stripe' !== $payment_method && 'off' === $selected_membership_details['trial_status'] && ! isset( $upgrade_details['delayed_until'] ) ) {
 
 			$cancel_subscription = $this->subscription_repository->cancel_subscription_by_id( $current_subscription_id, false, true );
 
 			if ( ! $cancel_subscription['status'] ) {
 				$response['status'] = false;
+
+				if ( '' !== $claimed_coupon ) {
+					ur_release_coupon_usage( $claimed_coupon );
+				}
 
 				$this->release_upgrade_guard( $user->ID, $data['current_membership_id'] );
 
@@ -734,6 +775,28 @@ class SubscriptionService {
 
 		$orders_data = $order_service->prepare_orders_data( $members_data, $user->ID, $subscription, $upgrade_details ); // prepare data for orders table.
 		$order       = $this->orders_repository->create( $orders_data );
+
+		// Without the order, or the marker that lets a failed order give the use back, abort rather than strand the claim.
+		$claim_kept = ! empty( $order ) && ( '' === $claimed_coupon || $this->orders_repository->keep_coupon_claim( $claimed_coupon, $order ) );
+
+		if ( ! $claim_kept ) {
+			if ( ! empty( $order['ID'] ) ) {
+				$this->orders_repository->delete( $order['ID'] );
+			}
+
+			if ( '' !== $claimed_coupon && empty( $order ) ) {
+				ur_release_coupon_usage( $claimed_coupon );
+			}
+
+			$this->release_upgrade_guard( $user->ID, $data['current_membership_id'] );
+
+			return array(
+				'response' => array(
+					'status'  => false,
+					'message' => __( 'Could not create the upgrade order. Please try again.', 'user-registration' ),
+				),
+			);
+		}
 
 		$payment_service       = new PaymentService( $payment_method, $data['selected_membership_id'], $user->data->user_email );
 		$ur_authorize_net_data = isset( $data['ur_authorize_net'] ) ? $data['ur_authorize_net'] : array();
@@ -780,8 +843,27 @@ class SubscriptionService {
 				'transaction_id'           => $orders_data['orders_data']['transaction_id'],
 				'order_id'                 => $order['ID'],
 				'updated_membership_title' => $selected_membership_details['post_title'],
+				'current_membership_id'    => $data['current_membership_id'],
 			),
 			'response' => $response,
+		);
+	}
+
+	/**
+	 * Abort an upgrade whose coupon has no uses left.
+	 *
+	 * @param int $member_id             Member user ID.
+	 * @param int $current_membership_id Membership being upgraded from.
+	 * @return array Checkout error response.
+	 */
+	private function reject_used_up_upgrade_coupon( $member_id, $current_membership_id ) {
+		$this->release_upgrade_guard( $member_id, $current_membership_id );
+
+		return array(
+			'response' => array(
+				'status'  => false,
+				'message' => __( 'This coupon has reached its usage limit.', 'user-registration' ),
+			),
 		);
 	}
 
@@ -862,13 +944,27 @@ class SubscriptionService {
 	}
 
 	/**
-	 * validate if a membership can validate from current to another
+	 * Validate that the current user may upgrade their own subscription to the selected membership.
 	 *
-	 * @param $data
+	 * The current plan is read from the owned subscription; any submitted current_membership_id is ignored.
 	 *
-	 * @return array
+	 * @param array $data Request data; needs current_subscription_id and selected_membership_id.
+	 *
+	 * @return array Array with a boolean `status` and, on failure, a `message`.
 	 */
 	public function can_upgrade( $data ) {
+		$subscription = $this->subscription_repository->retrieve( $data['current_subscription_id'] ?? 0 );
+
+		if ( empty( $subscription ) || get_current_user_id() !== (int) $subscription['user_id'] ) {
+			return array(
+				'status'  => false,
+				'message' => __( 'You do not have permission to upgrade this subscription.', 'user-registration' ),
+			);
+		}
+
+		// The upgrade path must come from the verified subscription, never the client-submitted membership ID.
+		$data['current_membership_id'] = (int) $subscription['item_id'];
+
 		$membership_service       = new MembershipService();
 		$upgrade_service          = new UpgradeMembershipService();
 		$membership_details       = $membership_service->get_membership_details( $data['current_membership_id'] );
@@ -904,15 +1000,6 @@ class SubscriptionService {
 			return array(
 				'status'  => false,
 				'message' => __( 'Sorry, you cannot upgrade to the selected plan.', 'user-registration' ),
-			);
-		}
-
-		$subscription                = $this->subscription_repository->retrieve( $data['current_subscription_id'] );
-
-		if ( empty( $subscription ) || (int) $subscription['user_id'] !== get_current_user_id() ) {
-			return array(
-				'status'  => false,
-				'message' => __( 'You do not have permission to upgrade this subscription.', 'user-registration' ),
 			);
 		}
 
@@ -1920,5 +2007,219 @@ class SubscriptionService {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Add a subscription and its order for a member, the way the Add Subscription screen does.
+	 *
+	 * Shared by the admin screen and the AI abilities, so both behave the same.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param array $subscription_data Fields of the Add Subscription form: member, plan, start_date, expiry_date,
+	 *                                 status, billing_amount, billing_cycle, subscription_id and payment_gateway.
+	 * @return array|\WP_Error The new subscription, the new order or false, and whether the plan is recurring.
+	 */
+	public function create_admin_subscription( $subscription_data ) {
+		if ( empty( $subscription_data['member'] ) || empty( $subscription_data['plan'] ) ) {
+			return new \WP_Error( 'ur_subscription_missing_fields', __( 'Please fill in all required fields.', 'user-registration' ), array( 'status' => 400 ) );
+		}
+
+		$subscription_repository = new SubscriptionRepository();
+
+		$membership_id   = absint( $subscription_data['plan'] );
+		$membership      = get_post( $membership_id );
+		$membership_meta = json_decode( wp_unslash( get_post_meta( $membership_id, 'ur_membership', true ) ), true );
+
+		if ( ! $membership || empty( $membership_meta ) ) {
+			return new \WP_Error( 'ur_subscription_invalid_plan', __( 'Invalid membership plan selected.', 'user-registration' ), array( 'status' => 400 ) );
+		}
+
+		$is_recurring = isset( $membership_meta['type'] ) && 'subscription' === $membership_meta['type'];
+
+		if ( $is_recurring && empty( $subscription_data['expiry_date'] ) ) {
+			return new \WP_Error( 'ur_subscription_missing_expiry', __( 'Expiry date is required for recurring subscription plans.', 'user-registration' ), array( 'status' => 400 ) );
+		}
+
+		$start_date     = ! empty( $subscription_data['start_date'] ) ? sanitize_text_field( $subscription_data['start_date'] ) : current_time( 'Y-m-d' );
+		$status         = isset( $subscription_data['status'] ) ? sanitize_text_field( $subscription_data['status'] ) : 'pending';
+		$billing_amount = isset( $subscription_data['billing_amount'] ) ? floatval( $subscription_data['billing_amount'] ) : ( $membership_meta['amount'] ?? 0 );
+
+		if ( $is_recurring ) {
+			$expiry_date   = ! empty( $subscription_data['expiry_date'] ) ? sanitize_text_field( $subscription_data['expiry_date'] ) : null;
+			$billing_cycle = isset( $subscription_data['billing_cycle'] ) && ! empty( $subscription_data['billing_cycle'] ) ? sanitize_text_field( $subscription_data['billing_cycle'] ) : ( $membership_meta['subscription']['duration'] ?? 'month' );
+		} else {
+			$expiry_date   = null;
+			$billing_cycle = '';
+		}
+
+		$data = array(
+			'user_id'           => absint( $subscription_data['member'] ),
+			'item_id'           => $membership_id,
+			'start_date'        => $start_date,
+			'expiry_date'       => $expiry_date,
+			'next_billing_date' => $expiry_date,
+			'billing_cycle'     => $billing_cycle,
+			'billing_amount'    => $billing_amount,
+			'status'            => $status,
+			'cancel_sub'        => $membership_meta['cancel_subscription'] ?? 'immediately',
+		);
+
+		if ( ! empty( $subscription_data['subscription_id'] ) ) {
+			$data['subscription_id'] = sanitize_text_field( $subscription_data['subscription_id'] );
+		}
+
+		$subscription = $subscription_repository->create( $data );
+
+		if ( false === $subscription ) {
+			return new \WP_Error( 'ur_subscription_create_failed', __( 'Failed to create subscription.', 'user-registration' ), array( 'status' => 500 ) );
+		}
+
+		$orders_repository = new OrdersRepository();
+		$current_user      = wp_get_current_user();
+		$transaction_id    = ! empty( $subscription_data['subscription_id'] ) ? sanitize_text_field( $subscription_data['subscription_id'] ) : 'sub_' . $subscription['ID'] . '_' . time();
+		$payment_gateway   = isset( $subscription_data['payment_gateway'] ) && ! empty( $subscription_data['payment_gateway'] ) ? sanitize_text_field( $subscription_data['payment_gateway'] ) : 'manual';
+
+		$order_type = $is_recurring ? 'subscription' : 'one-time';
+		$notes_text = $is_recurring
+			? sprintf(
+				/* translators: %s: Current user display name */
+				__( 'Recurring subscription created by %s', 'user-registration' ),
+				$current_user->display_name
+			)
+			: sprintf(
+				/* translators: %s: Current user display name */
+				__( 'One-time membership created by %s', 'user-registration' ),
+				$current_user->display_name
+			);
+
+		$order_data = array(
+			'orders_data'      => array(
+				'user_id'         => absint( $subscription_data['member'] ),
+				'item_id'         => $membership_id,
+				'subscription_id' => $subscription['ID'],
+				'created_by'      => $current_user->ID,
+				'transaction_id'  => $transaction_id,
+				'payment_method'  => $payment_gateway,
+				'total_amount'    => $billing_amount,
+				'status'          => 'pending',
+				'order_type'      => $order_type,
+				'trial_status'    => 'off',
+				'notes'           => $notes_text,
+			),
+			'orders_meta_data' => array(
+				array(
+					'meta_key'   => 'is_admin_created', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- insert into the order meta table.
+					'meta_value' => true, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- insert into the order meta table.
+				),
+			),
+		);
+
+		return array(
+			'subscription' => $subscription,
+			'order'        => $orders_repository->create( $order_data ),
+			'is_recurring' => $is_recurring,
+		);
+	}
+
+	/**
+	 * Change a subscription's dates, status or gateway id, the way the Edit Subscription screen does.
+	 *
+	 * Shared by the admin screen and the AI abilities, so both behave the same.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param int   $subscription_id   Subscription ID.
+	 * @param array $subscription_data Fields of the Edit Subscription form: expiry_date, status, subscription_id,
+	 *                                 trial_start_date and trial_end_date. Fields left out are not changed.
+	 * @return true|\WP_Error
+	 */
+	public function update_admin_subscription( $subscription_id, $subscription_data ) {
+		if ( empty( $subscription_id ) ) {
+			return new \WP_Error( 'ur_subscription_missing_id', __( 'Subscription ID is required.', 'user-registration' ), array( 'status' => 400 ) );
+		}
+
+		$subscription_repository = new SubscriptionRepository();
+		$existing_subscription   = $subscription_repository->retrieve( $subscription_id );
+
+		if ( ! $existing_subscription ) {
+			return new \WP_Error( 'ur_subscription_not_found', __( 'Subscription not found.', 'user-registration' ), array( 'status' => 404 ) );
+		}
+
+		$trial_has_ended = false;
+		if ( ! empty( $existing_subscription['trial_end_date'] ) ) {
+			$trial_end_timestamp = strtotime( $existing_subscription['trial_end_date'] );
+			$current_timestamp   = time();
+			$trial_has_ended     = $current_timestamp >= $trial_end_timestamp;
+		}
+
+		$update_data = array();
+
+		$expiry_date      = isset( $subscription_data['expiry_date'] ) && ! empty( $subscription_data['expiry_date'] ) ? sanitize_text_field( $subscription_data['expiry_date'] ) : $existing_subscription['expiry_date'];
+		$trial_start_date = isset( $subscription_data['trial_start_date'] ) && ! empty( $subscription_data['trial_start_date'] ) ? sanitize_text_field( $subscription_data['trial_start_date'] ) : $existing_subscription['trial_start_date'];
+		$trial_end_date   = isset( $subscription_data['trial_end_date'] ) && ! empty( $subscription_data['trial_end_date'] ) ? sanitize_text_field( $subscription_data['trial_end_date'] ) : $existing_subscription['trial_end_date'];
+
+		if ( ! empty( $trial_start_date ) && ! empty( $trial_end_date ) && strtotime( $trial_start_date ) > strtotime( $trial_end_date ) ) {
+			return new \WP_Error( 'ur_subscription_invalid_dates', __( 'Trial start date cannot be after trial end date.', 'user-registration' ), array( 'status' => 400 ) );
+		}
+
+		if ( ! empty( $trial_end_date ) && ! empty( $expiry_date ) && strtotime( $trial_end_date ) > strtotime( $expiry_date ) ) {
+			return new \WP_Error( 'ur_subscription_invalid_dates', __( 'Trial end date cannot exceed expiry date.', 'user-registration' ), array( 'status' => 400 ) );
+		}
+
+		if ( ! empty( $trial_start_date ) && ! empty( $expiry_date ) && strtotime( $expiry_date ) < strtotime( $trial_start_date ) ) {
+			return new \WP_Error( 'ur_subscription_invalid_dates', __( 'Expiry date cannot be less than trial start date.', 'user-registration' ), array( 'status' => 400 ) );
+		}
+
+		if ( isset( $subscription_data['expiry_date'] ) ) {
+			$update_data['expiry_date'] = ! empty( $subscription_data['expiry_date'] ) ? sanitize_text_field( $subscription_data['expiry_date'] ) : null;
+		}
+
+		if ( isset( $subscription_data['status'] ) ) {
+			$update_data['status'] = sanitize_text_field( $subscription_data['status'] );
+		}
+
+		if ( isset( $subscription_data['subscription_id'] ) ) {
+			$update_data['subscription_id'] = sanitize_text_field( $subscription_data['subscription_id'] );
+		}
+
+		if ( isset( $subscription_data['trial_start_date'] ) && ! $trial_has_ended ) {
+			$update_data['trial_start_date'] = ! empty( $subscription_data['trial_start_date'] ) ? sanitize_text_field( $subscription_data['trial_start_date'] ) : null;
+		}
+
+		if ( isset( $subscription_data['trial_end_date'] ) ) {
+			$update_data['trial_end_date'] = ! empty( $subscription_data['trial_end_date'] ) ? sanitize_text_field( $subscription_data['trial_end_date'] ) : null;
+		}
+
+		$expiry_date_changed = false;
+		if ( isset( $update_data['expiry_date'] ) ) {
+			$new_expiry_date = $update_data['expiry_date'];
+			$old_expiry_date = isset( $existing_subscription['expiry_date'] ) ? $existing_subscription['expiry_date'] : '';
+
+			$new_expiry_normalized = ! empty( $new_expiry_date ) ? gmdate( 'Y-m-d', strtotime( $new_expiry_date ) ) : '';
+			$old_expiry_normalized = ! empty( $old_expiry_date ) ? gmdate( 'Y-m-d', strtotime( $old_expiry_date ) ) : '';
+
+			if ( $new_expiry_normalized !== $old_expiry_normalized ) {
+				$expiry_date_changed = true;
+			}
+		}
+
+		if ( false === $subscription_repository->update( $subscription_id, $update_data ) ) {
+			return new \WP_Error( 'ur_subscription_update_failed', __( 'Failed to update subscription.', 'user-registration' ), array( 'status' => 500 ) );
+		}
+
+		if ( $expiry_date_changed && ! empty( $existing_subscription['user_id'] ) && ! empty( $existing_subscription['item_id'] ) ) {
+			$user_id         = absint( $existing_subscription['user_id'] );
+			$membership_id   = absint( $existing_subscription['item_id'] );
+			$new_expiry_date = isset( $update_data['expiry_date'] ) ? $update_data['expiry_date'] : '';
+
+			if ( ! empty( $new_expiry_date ) ) {
+				update_user_meta( $user_id, 'ur_membership_expiry_date', $new_expiry_date );
+			}
+
+			do_action( 'ur_membership_expiry_date_manually_updated', $user_id, $membership_id, $new_expiry_date );
+		}
+
+		return true;
 	}
 }

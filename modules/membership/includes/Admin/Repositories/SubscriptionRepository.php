@@ -180,8 +180,26 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 		}
 	}
 
+	/**
+	 * Reactivates a subscription, only restoring it locally once the payment gateway confirms.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param int  $subscription_id Local subscription ID.
+	 * @param bool $send_email      Unused; kept for caller compatibility.
+	 *
+	 * @return array Result with a `status` flag and, on failure, an optional `message`.
+	 */
 	public function reactivate_subscription_by_id( $subscription_id, $send_email = true ) {
-		$subscription       = $this->retrieve( $subscription_id );
+		$subscription = $this->retrieve( $subscription_id );
+
+		if ( empty( $subscription ) ) {
+			return array(
+				'status'  => false,
+				'message' => esc_html__( 'Subscription not found.', 'user-registration' ),
+			);
+		}
+
 		$pending_cancel_key = 'urm_pending_cancel_' . $subscription_id;
 
 		if ( 'active' === $subscription['status'] ) {
@@ -193,12 +211,12 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			}
 
 			$order  = $this->orders_repository->get_order_by_subscription( $subscription_id );
-			$result = ( new SubscriptionService() )->reactivate_subscription( $order, $subscription );
+			$result = (array) ( new SubscriptionService() )->reactivate_subscription( $order, $subscription );
 
 			if ( empty( $result['status'] ) ) {
 				return array(
 					'status'  => false,
-					'message' => $result['message'] ?? esc_html__( 'Failed to reactivate subscription with payment gateway.', 'user-registration' ),
+					'message' => ! empty( $result['message'] ) ? $result['message'] : esc_html__( 'Failed to reactivate subscription with payment gateway.', 'user-registration' ),
 				);
 			}
 
@@ -211,11 +229,16 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			$order = $this->orders_repository->get_order_by_subscription( $subscription_id );
 
 			$subscription_service = new SubscriptionService();
-			$subscription_service->reactivate_subscription( $order, $subscription );
+			$gateway_result       = (array) $subscription_service->reactivate_subscription( $order, $subscription );
 
-			// Only restore to 'active' if the order's payment has actually been approved/completed
-			// (e.g. Bank Transfer orders stay 'pending' until an admin approves them); otherwise
-			// restore to 'pending' instead of bypassing the manual payment verification flow.
+			if ( empty( $gateway_result['status'] ) ) {
+				return array(
+					'status'  => false,
+					'message' => ! empty( $gateway_result['message'] ) ? $gateway_result['message'] : esc_html__( 'Failed to reactivate subscription with payment gateway.', 'user-registration' ),
+				);
+			}
+
+			// Restore to 'active' only when payment is completed; manual/bank orders stay 'pending'.
 			$reactivated_status = ( 'completed' === ( $order['status'] ?? '' ) ) ? 'active' : 'pending';
 
 			$result = $this->update(
@@ -396,5 +419,34 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			'current_page' => $page,
 			'per_page'     => $per_page,
 		);
+	}
+
+	/**
+	 * Delete a subscription the way the Subscriptions screen does, cancelling it at its gateway first.
+	 *
+	 * Shared by the admin screen and the AI abilities, so both behave the same.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param int $id Subscription ID.
+	 * @return bool True when the gateway may still be billing, so the admin must cancel it there.
+	 */
+	public function delete_and_cancel_at_gateway( $id ) {
+		$subscription         = $this->retrieve( $id );
+		$needs_gateway_cancel = is_array( $subscription ) && ! empty( $subscription['subscription_id'] ) && 'canceled' !== ( $subscription['status'] ?? '' );
+
+		// Cancel at the gateway first (force for PayPal/Stripe) so delete does not leave live billing.
+		// send_email=false: admin cleanup should not email members. A failed cancel does not block the
+		// local delete (already-canceled / bank / unconfigured gateway rows must stay removable), but it is
+		// reported so the admin is told to cancel it in the gateway dashboard.
+		try {
+			$result = $this->cancel_subscription_by_id( $id, false, false, true );
+		} catch ( \Exception $e ) {
+			$result = array( 'status' => false );
+		}
+
+		$this->delete( $id );
+
+		return $needs_gateway_cancel && empty( $result['status'] );
 	}
 }

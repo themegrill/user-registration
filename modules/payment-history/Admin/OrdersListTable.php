@@ -170,48 +170,7 @@ class OrdersListTable extends \UR_List_Table {
 	 * @return array
 	 */
 	private function get_user_payments( $args ) {
-		$args['meta_key']               = 'ur_payment_status';
-		$args['meta_compare']           = 'EXISTS';
-		$args['meta_query']['relation'] = 'AND';
-
-		// Membership payments are listed from the orders table; the Authorize.Net add-on also stamps ur_payment_status on those users.
-		$args['meta_query'][] = array(
-			'relation' => 'OR',
-			array(
-				'key'     => 'ur_registration_source',
-				'compare' => 'NOT EXISTS',
-			),
-			array(
-				'key'     => 'ur_registration_source',
-				'value'   => 'membership',
-				'compare' => '!=',
-			),
-		);
-
-		$user_query = new \WP_User_Query( $args );
-		$users      = $user_query->get_results();
-
-		$total_items = array();
-		if ( ! empty( $users ) ) {
-			foreach ( $users as $user ) {
-				$meta_value    = get_user_meta( $user->ID, 'ur_payment_invoices', true );
-				$total_items[] = array(
-					'user_id'        => $user->ID,
-					'display_name'   => $user->user_login,
-					'user_email'     => $user->user_email,
-					'transaction_id' => $meta_value[0]['invoice_no'] ?? '',
-					'post_title'     => $meta_value[0]['invoice_plan'] ?? '',
-					'status'         => get_user_meta( $user->ID, 'ur_payment_status', true ),
-					'created_at'     => $meta_value[0]['invoice_date'] ?? '',
-					'type'           => get_user_meta( $user->ID, 'ur_payment_type', true ),
-					'payment_method' => str_replace( '_', ' ', get_user_meta( $user->ID, 'ur_payment_method', true ) ),
-					'total_amount'   => $meta_value[0]['invoice_amount'] ?? 0,
-					'currency'       => $meta_value[0]['invoice_currency'] ?? '',
-				);
-			}
-		}
-
-		return $total_items;
+		return \WPEverest\URMembership\Payment\Orders::get_form_payments( $args );
 	}
 
 	public function column_default( $item, $column_name ) {
