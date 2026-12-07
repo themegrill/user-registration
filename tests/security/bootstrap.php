@@ -77,7 +77,9 @@ function __( $s, $domain = null ) {
 function current_user_can( $cap ) {
 	return in_array( $cap, $GLOBALS['caps'] ?? array(), true ); }
 function wp_unslash( $value ) {
-	return is_array( $value ) ? array_map( 'wp_unslash', $value ) : stripslashes( $value ); }
+	if ( is_array( $value ) ) {
+		return array_map( 'wp_unslash', $value ); }
+	return is_string( $value ) ? stripslashes( $value ) : $value; }
 function sanitize_text_field( $value ) {
 	return is_scalar( $value ) ? trim( strip_tags( (string) $value ) ) : ''; }
 function sanitize_key( $value ) {
