@@ -14,4 +14,26 @@ themegrill/user-registration-pro@develop:
     - uninstall.php
     - wpml-config.xml
     - tests/e2e
+    # The PHP tests the synced abilities specs run. Listed one by one: Pro keeps its own tests/security/bootstrap.php.
+    - tests/security/abilities-access.php
+    - tests/security/abilities-activity-stubs.php
+    - tests/security/abilities-activity.php
+    - tests/security/abilities-bootstrap.php
+    - tests/security/abilities-connect.php
+    - tests/security/abilities-error-status.php
+    - tests/security/abilities-existing-site.php
+    - tests/security/abilities-form-payments.php
+    - tests/security/abilities-guard.php
+    - tests/security/abilities-invite-code-active.php
+    - tests/security/abilities-invite-codes.php
+    - tests/security/abilities-modules.php
+    - tests/security/abilities-plans.php
+    - tests/security/abilities-qa-fixes.php
+    - tests/security/abilities-registry.php
+    - tests/security/abilities-revenue.php
+    - tests/security/abilities-role.php
+    - tests/security/abilities-safety.php
+    - tests/security/abilities-settings.php
+    - tests/security/abilities-tabs.php
+    - tests/security/abilities-write-actions.php
     - playwright.config.ts

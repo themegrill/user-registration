@@ -204,7 +204,8 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 							</div>
 						</div>
 						<?php
-						$upgrade_style = ( ! isset( $membership_group['mode'] ) || ( isset( $membership_group['mode'] ) && ( empty( $membership_group['mode'] ) || 'upgrade' === $membership_group['mode'] ) ) ) ? '' : 'display:none;';
+						// The Upgrade action only waits for the Allow multiple memberships switch to be off. A group saved as single, or with no mode, shows it.
+						$upgrade_style = ( isset( $membership_group['mode'] ) && 'multiple' === $membership_group['mode'] ) ? 'display:none;' : '';
 						?>
 						<div class="ur-membership-enable-upgrade-container" style="<?php echo esc_attr( $upgrade_style ); ?>">
 							<div class="ur-membership-input-container ur-d-flex ur-p-1 ur-mt-3  <?php echo ( ! UR_PRO_ACTIVE || ! urm_check_if_plus_and_above_plan() ) ? 'upgradable-type' : ''; ?>" style="gap:20px">

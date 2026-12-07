@@ -2466,6 +2466,21 @@ function check_username( $username ) {
 }
 
 /**
+ * Whether another registration form may be created, the check the Add New form screen uses.
+ *
+ * Shared by the form screens and the AI abilities, so the Multiple Registration rule is the same everywhere.
+ *
+ * @since xx.xx.xx
+ *
+ * @return bool
+ */
+function ur_can_create_registration_form() {
+	$all_forms = ur_get_all_user_registration_form();
+
+	return ! ( ! empty( $all_forms ) && count( $all_forms ) <= 1 && ! ur_check_module_activation( 'multiple-registration' ) );
+}
+
+/**
  * Get all user registration forms title with respective id.
  *
  * @param int $post_count Post Count.
@@ -8477,6 +8492,12 @@ if ( ! function_exists( 'ur_get_coupon_details' ) ) {
 		if ( $posts->post_count > 0 ) {
 			$posts_meta                 = get_post_meta( $posts->post->ID, 'ur_coupon_meta', true );
 			$coupon_data                = json_decode( $posts_meta, true );
+
+			// The status is saved as 'true', 'false', '1' or '', so read it as a real bool for every caller.
+			if ( isset( $coupon_data['coupon_status'] ) ) {
+				$coupon_data['coupon_status'] = ur_string_to_bool( $coupon_data['coupon_status'] );
+			}
+
 			$coupon_data['coupon_id']   = $posts->post->ID;
 			$coupon_data['coupon_name'] = $posts->post->post_title;
 
