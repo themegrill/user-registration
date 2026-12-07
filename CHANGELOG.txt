@@ -33,7 +33,7 @@
 * Fix      - Deactivation feedback labels only change on this plugin's popup.
 * Fix      - AI assistants install an addon using the product name the update server knows.
 * Fix      - One refused AI request is written once to the AI activity log.
-* Fix      - Membership Groups is a Plus module, and each module slug is listed once.
+* Fix      - Each module slug is listed once in the modules list.
 * Fix      - AI assistants can list and read registration form payments again.
 * Fix      - An AI call made with an administrator password is flagged, with a suggestion to use the AI user.
 * Tweak    - Payments, coupons and other module features follow the Modules and addons switch, instead of each adding its own.
