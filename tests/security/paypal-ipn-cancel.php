@@ -186,4 +186,36 @@ namespace {
 	security_assert( array() === deliver_ipn( cancel_fields( 'attacker@evil.test', PAYPAL_SUB ) ), 'Live mode still ignores a foreign merchant' );
 	$GLOBALS['options']['user_registration_global_paypal_live_email_address'] = '';
 	security_assert( 1 === count( deliver_ipn( cancel_fields( $old, PAYPAL_SUB ) ) ), 'A blank live field falls back to the older address' );
+
+	// With no older site option, live mode used to bill the membership's email, so its subscriptions still name it.
+	$GLOBALS['options'] = array(
+		'user_registration_global_paypal_mode' => 'production',
+		'user_registration_global_paypal_live_email_address' => $live,
+	);
+	security_assert( 1 === count( deliver_ipn( cancel_fields( MERCHANT, PAYPAL_SUB ) ) ), 'A subscription billed to the membership email can still be cancelled' );
+
+	// A field saved blank is not an address: it falls through to the next one.
+	$GLOBALS['options'] = array(
+		'user_registration_global_paypal_test_email_address' => '',
+		'user_registration_global_paypal_email_address'      => $old,
+	);
+	security_assert( $old === $checkout_harness->get_merchant_email( 'test', MERCHANT ), 'A blank test field falls back to the older address' );
+	$GLOBALS['options']['user_registration_global_paypal_email_address'] = '';
+	security_assert( MERCHANT === $checkout_harness->get_merchant_email( 'test', MERCHANT ), 'Blank site fields fall back to the membership email' );
+	$GLOBALS['options']['user_registration_global_paypal_test_email_address'] = 'test@example.com';
+	security_assert( 'test@example.com' === $checkout_harness->get_merchant_email( 'test', MERCHANT ), 'Test mode pays the test email' );
+
+	// PayPal is only offered when the setup check agrees, so a blank mode field must fall back there too.
+	function urm_is_payment_gateway_enabled() {
+		return true; }
+	if ( ! function_exists( 'apply_filters' ) ) {
+		function apply_filters( $hook, $value ) {
+			return $value; }
+	}
+	eval( security_function( 'includes/Functions/CoreFunctions.php', 'urm_is_payment_gateway_configured' ) );
+	$GLOBALS['options'] = array(
+		'user_registration_global_paypal_test_email_address' => '',
+		'user_registration_global_paypal_email_address'      => $old,
+	);
+	security_assert( urm_is_payment_gateway_configured( 'paypal' ), 'PayPal stays offered when a blank mode field has an older address behind it' );
 }
