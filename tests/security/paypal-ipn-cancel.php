@@ -159,6 +159,9 @@ namespace {
 	$GLOBALS['options']['user_registration_global_paypal_email_address'] = $old;
 	security_assert( 1 === count( deliver_ipn( cancel_fields( $live, PAYPAL_SUB ) ) ), 'The live email is accepted when an older address is also saved' );
 	security_assert( 1 === count( deliver_ipn( cancel_fields( strtoupper( $old ), PAYPAL_SUB ) ) ), 'A subscription signed up with the older address can still be cancelled' );
+	// The merchant check logs a transaction failure; getting past it to the ID check logs an error code instead.
+	deliver_ipn( cancel_fields( $old, 'I-NOT-ON-RECORD' ) );
+	security_assert( in_array( 'log_transaction_failure', $GLOBALS['log_codes'], true ), 'The older address is refused for a PayPal subscription that is not on record' );
 	security_assert( array() === deliver_ipn( cancel_fields( 'attacker@evil.test', PAYPAL_SUB ) ), 'Live mode still ignores a foreign merchant' );
 	$GLOBALS['options']['user_registration_global_paypal_live_email_address'] = '';
 	security_assert( 1 === count( deliver_ipn( cancel_fields( $old, PAYPAL_SUB ) ) ), 'A blank live field falls back to the older address' );

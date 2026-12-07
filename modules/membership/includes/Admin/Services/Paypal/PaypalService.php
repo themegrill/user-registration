@@ -523,7 +523,8 @@ class PaypalService {
 	 * The PayPal merchant email for the given mode.
 	 *
 	 * Subscriptions started while live mode still used the older address keep sending IPNs for it,
-	 * so an IPN that names that address gets it back instead of the live one.
+	 * so passing such an IPN's `business` returns that address instead of the live one. Callers must
+	 * pass it only for a PayPal subscription already on record, never for a new purchase.
 	 *
 	 * @since x.x.x
 	 *
@@ -540,7 +541,7 @@ class PaypalService {
 			return get_option( 'user_registration_global_paypal_test_email_address', $previous );
 		}
 
-		if ( '' !== $ipn_business && 0 === strcasecmp( $ipn_business, trim( (string) $previous ) ) ) {
+		if ( is_string( $ipn_business ) && '' !== $ipn_business && 0 === strcasecmp( $ipn_business, trim( (string) $previous ) ) ) {
 			return $previous;
 		}
 
@@ -638,7 +639,8 @@ class PaypalService {
 
 		$mode                         = get_option( 'user_registration_global_paypal_mode', 'test' ) === 'test' ? 'test' : 'production';
 		$paypal_options['mode']       = $mode;
-		$paypal_options['email']      = $this->get_merchant_email( $mode, $paypal_options['email'] ?? '', $data['business'] ?? '' );
+		$membership_email             = $paypal_options['email'] ?? '';
+		$paypal_options['email']      = $this->get_merchant_email( $mode, $membership_email );
 		$paypal_options['cancel_url'] = get_option( 'user_registration_global_paypal_cancel_url', home_url() );
 		$paypal_options['return_url'] = get_option( 'user_registration_global_paypal_return_url', wp_login_url() );
 
@@ -647,6 +649,12 @@ class PaypalService {
 		$amount                         = $membership_metas['amount'];
 		$payment_mode                   = $paypal_options['mode'];
 		$subscription                   = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $subscription_id );
+
+		// Only a PayPal subscription already on record may still name the address it was signed up with.
+		$paypal_subscr_id = (string) ( $subscription['subscription_id'] ?? '' );
+		if ( '' !== $paypal_subscr_id && ( $data['subscr_id'] ?? '' ) === $paypal_subscr_id ) {
+			$receiver_email = $this->get_merchant_email( $mode, $membership_email, $data['business'] ?? '' );
+		}
 
 		// initialize email service.
 		$email_service = new EmailService();
