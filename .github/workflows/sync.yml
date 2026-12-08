@@ -2,7 +2,7 @@ name: Sync Files To Pro
 on:
     push:
         branches:
-            - v5.3.4
+            - develop
         workflow_dispatch:
 jobs:
     sync:
