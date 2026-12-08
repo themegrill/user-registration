@@ -393,6 +393,7 @@ namespace {
 			public static function verify_pending_member_session( $member_id ) {
 				return ! empty( $GLOBALS["valid_pending_session"] );
 			}
+			private static ' . security_function( $ajax_file, 'should_auto_login_after_payment' ) . '
 			public static ' . security_function( $ajax_file, 'confirm_payment' ) . '
 		}'
 	);
