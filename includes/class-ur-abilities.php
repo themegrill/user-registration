@@ -1366,7 +1366,7 @@ class UR_Abilities {
 					),
 					'list-membership-groups'  => array(
 						'label'       => __( 'List plan groups', 'user-registration' ),
-						'description' => __( 'List plan groups with their plans and mode, newest first. Needs Pro with a Plus or higher plan and the Membership Groups module.', 'user-registration' ),
+						'description' => __( 'List plan groups with their plans and mode, newest first.', 'user-registration' ),
 						'input'       => $pagination,
 						'output'      => self::page_schema( $group_detail ),
 						'permission'  => array( __CLASS__, 'members_permission' ),
@@ -1374,7 +1374,7 @@ class UR_Abilities {
 					),
 					'get-membership-group'    => array(
 						'label'       => __( 'Get plan group', 'user-registration' ),
-						'description' => __( 'Read one plan group in full: its name, description, whether it is on, its mode (single, multiple or upgrade), its plans and, for an upgrade group, the upgrade type and the order of the plans from the lowest to the highest. Needs Pro with a Plus or higher plan and the Membership Groups module.', 'user-registration' ),
+						'description' => __( 'Read one plan group in full: its name, description, whether it is on, its mode (single, multiple or upgrade), its plans and, for an upgrade group, the upgrade type and the order of the plans from the lowest to the highest.', 'user-registration' ),
 						'input'       => array( 'id' => $id ),
 						'required'    => array( 'id' ),
 						'output'      => $group_detail,
@@ -1407,7 +1407,7 @@ class UR_Abilities {
 					),
 					'create-membership-group' => array(
 						'label'       => __( 'Create plan group', 'user-registration' ),
-						'description' => __( 'Create a plan group from existing plans, like Add New on the Membership Groups screen. mode is single (a member holds one of its plans) or multiple (several at once). Use mode upgrade, with upgrade_type and upgrade_order, for a group where members can move up to higher plans. Needs Pro with a Plus or higher plan and the Membership Groups module. Shows a preview first.', 'user-registration' ),
+						'description' => __( 'Create a plan group from existing plans, like Add New on the Membership Groups screen. mode is single (a member holds one of its plans) or multiple (several at once). Use mode upgrade, with upgrade_type and upgrade_order, for a group where members can move up to higher plans. Multiple and upgrade groups need Pro with a Plus or higher plan. Shows a preview first.', 'user-registration' ),
 						'level'       => 'write',
 						'confirm'     => true,
 						'input'       => $group_fields,
@@ -1419,7 +1419,7 @@ class UR_Abilities {
 					),
 					'update-membership-group' => array(
 						'label'       => __( 'Change plan group', 'user-registration' ),
-						'description' => __( 'Change a plan group, like Save on the Membership Groups screen. Send only what should change. plan_ids replaces the whole list of plans. To make or change an upgrade group, send mode upgrade with upgrade_type and upgrade_order. Needs Pro with a Plus or higher plan and the Membership Groups module. Shows a preview first.', 'user-registration' ),
+						'description' => __( 'Change a plan group, like Save on the Membership Groups screen. Send only what should change. plan_ids replaces the whole list of plans. To make or change an upgrade group, send mode upgrade with upgrade_type and upgrade_order. Multiple and upgrade groups need Pro with a Plus or higher plan. Shows a preview first.', 'user-registration' ),
 						'level'       => 'write',
 						'confirm'     => true,
 						'input'       => array( 'id' => $id ) + $group_fields,
@@ -1512,7 +1512,7 @@ class UR_Abilities {
 					),
 					'delete-membership-group' => array(
 						'label'       => __( 'Delete plan group', 'user-registration' ),
-						'description' => __( 'Permanently delete one plan group, like Delete on the Membership Groups screen. Refused while a registration form uses it. Needs Pro with a Plus or higher plan. Shows a preview first.', 'user-registration' ),
+						'description' => __( 'Permanently delete one plan group, like Delete on the Membership Groups screen. Refused while a registration form uses it. Shows a preview first.', 'user-registration' ),
 						'level'       => 'delete',
 						'confirm'     => true,
 						'input'       => array( 'id' => $id ),

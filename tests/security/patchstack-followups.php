@@ -12,6 +12,8 @@ require __DIR__ . '/bootstrap.php';
 
 function is_user_logged_in() {
 	return true; }
+function is_customize_preview() {
+	return false; }
 function is_admin() {
 	return false; }
 function add_filter( $hook, $callback, $priority = 10, $args = 1 ) {
@@ -22,7 +24,12 @@ function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
 $preview_file = 'includes/class-ur-preview.php';
 eval(
 	'class UR_Preview_Harness {
+		const FORM_PREVIEW_NONCE = "ur_form_preview";
+		const EMAIL_PREVIEW_NONCE = "ur_email_preview";
 		public static function is_login_preview() { return false; }
+		public function deny_preview_access() { throw new RuntimeException( "denied" ); }
+		public function enforce_form_preview_post_type() {}
+		private static ' . security_function( $preview_file, 'current_user_can_preview' ) . '
 		public function edit_form_link() {}
 		public function pre_get_posts() {}
 		public function template_include() {}
@@ -42,7 +49,7 @@ $GLOBALS['caps']     = array();
 $GLOBALS['hooks']    = array();
 $preview             = new UR_Preview_Harness();
 $preview->init();
-security_assert( ! in_array( 'template_redirect', $GLOBALS['hooks'], true ), 'Preview hooks are not registered without manage_user_registration' );
+security_assert( array( 'template_redirect' ) === $GLOBALS['hooks'], 'Only the access denial is registered without manage_user_registration' );
 security_assert( ! in_array( 'pre_get_posts', $GLOBALS['hooks'], true ), 'Preview query changes are not registered without manage_user_registration' );
 
 $GLOBALS['hooks'] = array();
@@ -52,6 +59,7 @@ security_assert( array() === $GLOBALS['hooks'], 'handle_preview() does nothing w
 
 // 2. A manager keeps the preview.
 $GLOBALS['caps']  = array( 'manage_user_registration' );
+$_GET['_wpnonce'] = 'valid';
 $GLOBALS['hooks'] = array();
 $preview->init();
 security_assert( in_array( 'template_redirect', $GLOBALS['hooks'], true ), 'Managers still get the form preview hooks' );
@@ -66,12 +74,18 @@ $GLOBALS['caps']          = array();
 $GLOBALS['hooks']         = array();
 $preview->init();
 security_assert( ! in_array( 'template_include', $GLOBALS['hooks'], true ), 'The email preview is not registered without manage_user_registration' );
-security_assert( null === $preview->handle_email_preview(), 'handle_email_preview() returns early without manage_user_registration' );
+$denied = false;
+try {
+	$preview->handle_email_preview();
+} catch ( RuntimeException $e ) {
+	$denied = 'denied' === $e->getMessage();
+}
+security_assert( $denied, 'handle_email_preview() denies access without manage_user_registration' );
 $GLOBALS['caps']  = array( 'manage_user_registration' );
 $GLOBALS['hooks'] = array();
 $preview->init();
 security_assert( in_array( 'template_include', $GLOBALS['hooks'], true ), 'Managers still get the email preview' );
-unset( $_GET['ur_email_preview'] );
+unset( $_GET['ur_email_preview'], $_GET['_wpnonce'] );
 
 // 3. The upgrade price never comes from a missing or malformed chargeable_amount.
 class MembershipRepository {

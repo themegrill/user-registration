@@ -44,7 +44,15 @@ async function configureTurnstile(page: Page, secret: string) {
 
   await siteKey.fill(TURNSTILE_SITE_KEY);
   await card.locator("#user_registration_captcha_setting_recaptcha_site_secret_cloudflare").fill(secret);
-  await card.locator("button.captcha-save-btn").click();
+  // Reloading before the save request returns can cancel it, so wait for the response first.
+  const [saved] = await Promise.all([
+    page.waitForResponse(
+      (r) => r.request().postData()?.includes("user_registration_save_captcha_settings") === true,
+      { timeout: 30_000 },
+    ),
+    card.locator("button.captcha-save-btn").click(),
+  ]);
+  expect(await saved.json()).toMatchObject({ success: true });
 
   // Assert the saved state rather than the save notice: the settings screen
   // carries unrelated admin notices whose text a "did it save" locator matches

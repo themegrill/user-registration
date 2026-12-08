@@ -52,7 +52,7 @@ class PaypalService {
 		$paypal_options               = is_array( $data['payment_gateways']['paypal'] ) ? $data['payment_gateways']['paypal'] : array();
 		$mode                         = get_option( 'user_registration_global_paypal_mode', 'test' ) == 'test' ? 'test' : 'production';
 		$paypal_options['mode']       = $mode;
-		$paypal_options['email']      = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode ), get_option( 'user_registration_global_paypal_email_address', $paypal_options['email'] ?? '' ) );
+		$paypal_options['email']      = $this->get_merchant_email( $mode, $paypal_options['email'] ?? '' );
 		$paypal_options['cancel_url'] = get_option( 'user_registration_global_paypal_cancel_url', home_url() );
 		$paypal_options['return_url'] = get_option( 'user_registration_global_paypal_return_url', wp_login_url() );
 		$redirect                     = ( 'production' === $paypal_options['mode'] ) ? 'https://www.paypal.com/cgi-bin/webscr/?' : 'https://www.sandbox.paypal.com/cgi-bin/webscr/?';
@@ -520,6 +520,35 @@ class PaypalService {
 	}
 
 	/**
+	 * The PayPal merchant email for the given mode.
+	 *
+	 * Checkouts and subscriptions started while live mode still used the older address keep sending
+	 * IPNs for it, so an IPN that names that address gets it back instead of the live one. With no
+	 * older site option saved, that address is the membership's email.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $mode             'test' or 'production'.
+	 * @param string $membership_email Email stored on the membership, used when no site option is saved.
+	 * @param string $ipn_business     `business` value of the IPN being checked, empty at checkout.
+	 *
+	 * @return string
+	 */
+	private function get_merchant_email( $mode, $membership_email, $ipn_business = '' ) {
+		$is_live  = 'production' === $mode;
+		$previous = get_option( 'user_registration_global_paypal_email_address', '' );
+		$previous = $previous ? $previous : $membership_email;
+
+		if ( $is_live && is_string( $ipn_business ) && '' !== $ipn_business && 0 === strcasecmp( $ipn_business, trim( (string) $previous ) ) ) {
+			return $previous;
+		}
+
+		$current = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $is_live ? 'live' : 'test' ), '' );
+
+		return $current ? $current : $previous;
+	}
+
+	/**
 	 * Whether a membership is already cancelled and still bound to the given PayPal subscription.
 	 *
 	 * @param int|string $subscription_id Membership subscription row ID.
@@ -608,7 +637,7 @@ class PaypalService {
 
 		$mode                         = get_option( 'user_registration_global_paypal_mode', 'test' ) === 'test' ? 'test' : 'production';
 		$paypal_options['mode']       = $mode;
-		$paypal_options['email']      = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode ), get_option( 'user_registration_global_paypal_email_address', $paypal_options['email'] ?? '' ) );
+		$paypal_options['email']      = $this->get_merchant_email( $mode, $paypal_options['email'] ?? '', $data['business'] ?? '' );
 		$paypal_options['cancel_url'] = get_option( 'user_registration_global_paypal_cancel_url', home_url() );
 		$paypal_options['return_url'] = get_option( 'user_registration_global_paypal_return_url', wp_login_url() );
 
@@ -677,7 +706,16 @@ class PaypalService {
 			&& (int) $latest_order['subscription_id'] === (int) $subscription_id;
 		$item_bound  = (int) ( $subscription['item_id'] ?? 0 ) === (int) $membership_id;
 
-		if ( ! $order_bound || ! $item_bound ) {
+		// The membership stays on the old plan until the upgrade completes, so an upgrade IPN names a plan the row does not carry yet.
+		$membership_process = urm_get_membership_process( $member_id );
+		$upgrade            = $membership_process['upgrade'][ $current_membership_id ] ?? array();
+		$upgrade_bound      = ! $item_bound && $order_bound
+			&& (int) ( $upgrade['from'] ?? 0 ) === (int) ( $subscription['item_id'] ?? 0 )
+			&& (int) ( $upgrade['to'] ?? 0 ) === (int) $membership_id
+			&& (int) ( $upgrade['subscription_id'] ?? 0 ) === (int) $subscription_id
+			&& (int) ( $latest_order['item_id'] ?? 0 ) === (int) $membership_id;
+
+		if ( ! $order_bound || ( ! $item_bound && ! $upgrade_bound ) ) {
 			PaymentGatewayLogging::log_error(
 				'paypal',
 				'IPN custom field does not match server order/subscription',
@@ -949,6 +987,11 @@ class PaypalService {
 				update_user_meta( $member_id, 'ur_membership_welcome_email_sent', true );
 			}
 
+			// A one-time upgrade is paid in full here; a subscription upgrade waits for its first payment.
+			if ( $upgrade_bound && 'web_accept' === $txn_type ) {
+				$this->handle_upgrade_for_paypal( $member_id, $subscription_id );
+			}
+
 			return;
 		}
 		$payment_date = \DateTime::createFromFormat( 'H:i:s M d, Y T', $data['payment_date'] ?? date( 'Y-m-d' ), new \DateTimeZone( 'PDT' ) );
@@ -1022,6 +1065,10 @@ class PaypalService {
 					'subscription_id' => $subscription_id,
 				)
 			);
+
+			if ( $upgrade_bound ) {
+				$this->handle_upgrade_for_paypal( $member_id, $subscription_id );
+			}
 
 			return;
 		}
@@ -1126,8 +1173,7 @@ class PaypalService {
 			);
 		}
 
-		$membership_process = urm_get_membership_process( $member_id );
-		$is_upgrading       = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] );
+		$is_upgrading = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] );
 
 		if ( $is_upgrading ) {
 			PaymentGatewayLogging::log_general(
@@ -1455,7 +1501,8 @@ class PaypalService {
 		}
 
 		$mode          = get_option( 'user_registration_global_paypal_mode', 'test' ) == 'test' ? 'test' : 'live';
-		$email         = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode ), get_option( 'user_registration_global_paypal_email_address' ) );
+		$email         = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode ) );
+		$email         = $email ? $email : get_option( 'user_registration_global_paypal_email_address' );
 		$client_id     = get_option( sprintf( 'user_registration_global_paypal_%s_client_id', $mode ), get_option( 'user_registration_global_paypal_client_id' ) );
 		$client_secret = get_option( sprintf( 'user_registration_global_paypal_%s_client_secret', $mode ), get_option( 'user_registration_global_paypal_client_secret' ) );
 

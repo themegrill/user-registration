@@ -202,8 +202,16 @@ class UR_Abilities_Connect {
 		$name = sanitize_title( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
 		$name = '' === $name ? 'my-site' : $name;
 
+		$cursor_entry = wp_json_encode(
+			array(
+				'url'     => $endpoint,
+				'headers' => array( 'Authorization' => 'Basic ' . $code ),
+			),
+			JSON_UNESCAPED_SLASHES
+		);
+
 		return array(
-			'desktop' => wp_json_encode(
+			'desktop'     => wp_json_encode(
 				array(
 					'mcpServers' => array(
 						$name => array(
@@ -215,8 +223,8 @@ class UR_Abilities_Connect {
 				),
 				JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
 			),
-			'claude'  => 'claude mcp add --transport http --scope user ' . $name . ' "' . $endpoint . '" --header "Authorization: Basic ' . $code . '"',
-			'cursor'  => wp_json_encode(
+			'claude'      => 'claude mcp add --transport http --scope user ' . $name . ' "' . $endpoint . '" --header "Authorization: Basic ' . $code . '"',
+			'cursor'      => wp_json_encode(
 				array(
 					'mcpServers' => array(
 						$name => array(
@@ -227,8 +235,9 @@ class UR_Abilities_Connect {
 				),
 				JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
 			),
-			'codex'   => "[mcp_servers.{$name}]\nurl = \"{$endpoint}\"\nhttp_headers = { Authorization = \"Basic {$code}\" }",
-			'prompt'  => 'Add an MCP server to your own configuration. Name: ' . $name . '. Type: HTTP. URL: ' . $endpoint . '. Header: Authorization: Basic ' . $code . '. Then list my registration forms to check it works.',
+			'cursor_link' => 'cursor://anysphere.cursor-deeplink/mcp/install?name=' . rawurlencode( $name ) . '&config=' . rawurlencode( base64_encode( $cursor_entry ) ),
+			'codex'       => "[mcp_servers.{$name}]\nurl = \"{$endpoint}\"\nhttp_headers = { Authorization = \"Basic {$code}\" }",
+			'prompt'      => 'Add an MCP server to your own configuration. Name: ' . $name . '. Type: HTTP. URL: ' . $endpoint . '. Header: Authorization: Basic ' . $code . '. Then list my registration forms to check it works.',
 		);
 	}
 
@@ -267,7 +276,12 @@ class UR_Abilities_Connect {
 			'cursor' => array(
 				'label'    => 'Cursor',
 				'intro'    => __( 'Add this to ~/.cursor/mcp.json, or to Settings, MCP, then reload Cursor.', 'user-registration' ),
-				'snippets' => array( array( 'key' => 'cursor' ) ),
+				'snippets' => array(
+					array(
+						'key'  => 'cursor',
+						'link' => 'cursor_link',
+					),
+				),
 			),
 			'other'  => array(
 				'label'    => __( 'Other', 'user-registration' ),
@@ -285,6 +299,8 @@ class UR_Abilities_Connect {
 	 * @return array Checks, each with id, label, ok and fix.
 	 */
 	public static function checks() {
+		// Start the REST server before reading abilities. MCP Adapter 0.6.1 hooks its own abilities on rest_api_init; reading them first logs a notice for each.
+		$routes    = rest_get_server()->get_routes();
 		$user      = self::ai_user();
 		$has_pass  = $user && ! empty( WP_Application_Passwords::get_user_application_passwords( $user->ID ) );
 		$abilities = function_exists( 'wp_get_abilities' ) ? array_filter(
@@ -298,7 +314,6 @@ class UR_Abilities_Connect {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 
-		$routes  = rest_get_server()->get_routes();
 		$secure  = is_ssl() || in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
 		$adapter = is_plugin_active( self::ADAPTER_FILE ) && isset( $routes[ '/' . self::ROUTE ] );
 
@@ -681,7 +696,20 @@ class UR_Abilities_Connect {
 	}
 
 	/**
+	 * The icon for the download buttons: a tray with an arrow.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @return string Two inline SVG elements, fixed markup with nothing from the outside in it.
+	 */
+	private static function download_icon() {
+		return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+	}
+
+	/**
 	 * The icon for the copy buttons: a copy symbol, and a check mark that shows for a moment after copying.
+	 *
+	 * @since 5.3.4
 	 *
 	 * @return string Two inline SVG elements, fixed markup with nothing from the outside in it.
 	 */
@@ -843,7 +871,7 @@ class UR_Abilities_Connect {
 			. '.ur-ai-consent{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;font-size:13px;line-height:1.5;color:#646a7a}.ur-ai-consent strong{font-weight:600;color:#2d3559}.ur-ai-consent input{margin:3px 0 0;flex:none}'
 			. '.ur-ai-panel__actions{display:flex;align-items:center;gap:20px;margin-bottom:28px;padding-bottom:28px;border-bottom:1px solid #e1e4ed}.ur-ai-panel__actions .button{height:38px;line-height:36px;padding:0 22px;margin:0;font-size:14px}'
 			. '.ur-ai-link{border:0;background:none;padding:0;color:#475bb2;text-decoration:none;cursor:pointer;font-size:13px}.ur-ai-link:hover{color:#2d3f94}.ur-ai-connect__remove{margin:18px 0 0}.ur-ai-connect__notice{margin:8px 0 0;color:#646a7a}'
-			. '.ur-ai-prompt{position:relative}#ur-ai-prompts[hidden]{display:none}.ur-ai-prompt{margin-bottom:14px}.ur-ai-panel .ur-ai-prompt p.ur-ai-prompt__label{display:flex;align-items:center;gap:8px;margin:0 0 2px;font-size:15px;font-weight:600;color:#2d3559}.ur-ai-prompt__tag{padding:1px 8px;border-radius:999px;background:#eef1fb;color:#475bb2;font-size:11px;font-weight:500}.ur-ai-prompt--titled + .ur-ai-prompt--titled{margin-top:20px;padding-top:20px;border-top:1px solid #e1e4ed}.ur-ai-panel .ur-ai-prompt p.ur-ai-prompt__hint{margin:0 0 10px;font-size:13px;color:#646a7a}.ur-ai-prompt pre{margin:0;min-height:52px;max-height:220px;overflow:auto;padding:14px 56px 14px 14px;border:1px solid #e1e4ed;border-radius:4px;background:#f8f9fb;white-space:pre-wrap;word-break:break-all;font-size:12px;color:#2d3559}'
+			. '.ur-ai-prompt{position:relative}.ur-ai-cursor-add,.ur-ai-cursor-add:visited{display:inline-block;margin:0 0 12px;padding:10px 22px;border:1px solid #475bb2;border-radius:4px;background:#475bb2;color:#fff;font-size:14px;font-weight:600;line-height:1.3;text-decoration:none;box-shadow:0 2px 6px rgba(71,91,178,.35)}.ur-ai-cursor-add:hover,.ur-ai-cursor-add:focus{background:#2d3f94;border-color:#2d3f94;color:#fff}.ur-ai-prompt .ur-ai-iconbtn.ur-ai-download-prompt{right:52px}#ur-ai-prompts[hidden]{display:none}.ur-ai-prompt{margin-bottom:14px}.ur-ai-panel .ur-ai-prompt p.ur-ai-prompt__label{display:flex;align-items:center;gap:8px;margin:0 0 2px;font-size:15px;font-weight:600;color:#2d3559}.ur-ai-prompt__tag{padding:1px 8px;border-radius:999px;background:#eef1fb;color:#475bb2;font-size:11px;font-weight:500}.ur-ai-prompt--titled + .ur-ai-prompt--titled{margin-top:20px;padding-top:20px;border-top:1px solid #e1e4ed}.ur-ai-panel .ur-ai-prompt p.ur-ai-prompt__hint{margin:0 0 10px;font-size:13px;color:#646a7a}.ur-ai-prompt pre{margin:0;min-height:52px;max-height:220px;overflow:auto;padding:14px 98px 14px 14px;border:1px solid #e1e4ed;border-radius:4px;background:#f8f9fb;white-space:pre-wrap;word-break:break-all;font-size:12px;color:#2d3559}'
 			. '.ur-ai-prompt pre:empty{min-height:80px}.ur-ai-prompt pre:empty:before{content:attr(data-empty);color:#8a90a2}.ur-ai-panel #ur-ai-once{margin:0 0 20px;padding:10px 14px;border-radius:6px;background:#fff6e0;color:#6b4a00;font-size:13px}.ur-ai-panel #ur-ai-once[hidden]{display:none}.ur-ai-prompt .ur-ai-iconbtn{position:absolute;right:10px;top:10px;bottom:auto;padding:7px;border:1px solid #d9def2;background:#fff}.ur-ai-prompt .ur-ai-iconbtn:hover{background:#eef1fb}.ur-ai-prompt__code{position:relative}'
 			. '.ur-ai-manual{margin:12px 0 0;padding:12px 14px;border:1px solid #e1e4ed;border-radius:4px}.ur-ai-manual dt{margin-top:8px;font-weight:600}.ur-ai-manual dt:first-child{margin-top:0}.ur-ai-manual dd{margin:2px 0 0;word-break:break-all}'
 			. ''
@@ -858,14 +886,17 @@ class UR_Abilities_Connect {
 			'user-registration-ai-connect',
 			'urAiConnect',
 			array(
-				'ajaxUrl'  => admin_url( 'admin-ajax.php' ),
-				'nonce'    => wp_create_nonce( self::NONCE ),
-				'apps'     => self::apps(),
-				'asks'     => self::prompts(),
-				'copyIcon' => self::copy_icon(),
-				'i18n'     => array(
+				'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
+				'nonce'        => wp_create_nonce( self::NONCE ),
+				'apps'         => self::apps(),
+				'asks'         => self::prompts(),
+				'copyIcon'     => self::copy_icon(),
+				'downloadIcon' => self::download_icon(),
+				'i18n'         => array(
 					'copied'          => __( 'Copied', 'user-registration' ),
 					'copy'            => __( 'Copy', 'user-registration' ),
+					'download'        => __( 'Download as a text file', 'user-registration' ),
+					'addToCursor'     => __( 'Add to Cursor', 'user-registration' ),
 					'failed'          => __( 'Something went wrong. Try again.', 'user-registration' ),
 					/* translators: %s: version of the MCP Adapter plugin. */
 					'confirmInstall'  => sprintf( __( 'Install the MCP Adapter plugin, version %s, and activate it? It is made by the WordPress project and is downloaded from github.com/WordPress/mcp-adapter to your site.', 'user-registration' ), self::ADAPTER_VERSION ),
