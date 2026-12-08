@@ -33,6 +33,8 @@ namespace {
 		return 'https://site.test/login'; }
 	function esc_html__( $s ) {
 		return $s; }
+	function urm_get_membership_process() {
+		return array(); }
 
 	$GLOBALS['options'] = array( 'user_registration_global_paypal_test_email_address' => MERCHANT );
 

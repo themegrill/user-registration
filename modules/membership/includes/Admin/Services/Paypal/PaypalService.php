@@ -677,7 +677,16 @@ class PaypalService {
 			&& (int) $latest_order['subscription_id'] === (int) $subscription_id;
 		$item_bound  = (int) ( $subscription['item_id'] ?? 0 ) === (int) $membership_id;
 
-		if ( ! $order_bound || ! $item_bound ) {
+		// The membership stays on the old plan until the upgrade completes, so an upgrade IPN names a plan the row does not carry yet.
+		$membership_process = urm_get_membership_process( $member_id );
+		$upgrade            = $membership_process['upgrade'][ $current_membership_id ] ?? array();
+		$upgrade_bound      = ! $item_bound && $order_bound
+			&& (int) ( $upgrade['from'] ?? 0 ) === (int) ( $subscription['item_id'] ?? 0 )
+			&& (int) ( $upgrade['to'] ?? 0 ) === (int) $membership_id
+			&& (int) ( $upgrade['subscription_id'] ?? 0 ) === (int) $subscription_id
+			&& (int) ( $latest_order['item_id'] ?? 0 ) === (int) $membership_id;
+
+		if ( ! $order_bound || ( ! $item_bound && ! $upgrade_bound ) ) {
 			PaymentGatewayLogging::log_error(
 				'paypal',
 				'IPN custom field does not match server order/subscription',
@@ -949,6 +958,11 @@ class PaypalService {
 				update_user_meta( $member_id, 'ur_membership_welcome_email_sent', true );
 			}
 
+			// A one-time upgrade is paid in full here; a subscription upgrade waits for its first payment.
+			if ( $upgrade_bound && 'web_accept' === $txn_type ) {
+				$this->handle_upgrade_for_paypal( $member_id, $subscription_id );
+			}
+
 			return;
 		}
 		$payment_date = \DateTime::createFromFormat( 'H:i:s M d, Y T', $data['payment_date'] ?? date( 'Y-m-d' ), new \DateTimeZone( 'PDT' ) );
@@ -1022,6 +1036,10 @@ class PaypalService {
 					'subscription_id' => $subscription_id,
 				)
 			);
+
+			if ( $upgrade_bound ) {
+				$this->handle_upgrade_for_paypal( $member_id, $subscription_id );
+			}
 
 			return;
 		}
@@ -1126,8 +1144,7 @@ class PaypalService {
 			);
 		}
 
-		$membership_process = urm_get_membership_process( $member_id );
-		$is_upgrading       = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] );
+		$is_upgrading = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] );
 
 		if ( $is_upgrading ) {
 			PaymentGatewayLogging::log_general(
