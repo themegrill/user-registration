@@ -299,6 +299,8 @@ class UR_Abilities_Connect {
 	 * @return array Checks, each with id, label, ok and fix.
 	 */
 	public static function checks() {
+		// Start the REST server before reading abilities. MCP Adapter 0.6.1 hooks its own abilities on rest_api_init; reading them first logs a notice for each.
+		$routes    = rest_get_server()->get_routes();
 		$user      = self::ai_user();
 		$has_pass  = $user && ! empty( WP_Application_Passwords::get_user_application_passwords( $user->ID ) );
 		$abilities = function_exists( 'wp_get_abilities' ) ? array_filter(
@@ -312,7 +314,6 @@ class UR_Abilities_Connect {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 
-		$routes  = rest_get_server()->get_routes();
 		$secure  = is_ssl() || in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
 		$adapter = is_plugin_active( self::ADAPTER_FILE ) && isset( $routes[ '/' . self::ROUTE ] );
 
