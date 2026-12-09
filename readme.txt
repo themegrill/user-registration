@@ -1,4 +1,4 @@
-=== User Registration & Membership - Custom Registration Form, Login Form, Paid Membership, User Profile, Payment, Content Restriction ===
+=== User Registration & Membership - Custom Registration Form, Login Form, Paid Membership, User Profile, Payment, Content Restriction & more ===
 Contributors: WPEverest
 Tags: registration form, login form, membership, content restriction, user profile
 Requires at least: 5.5
