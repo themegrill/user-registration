@@ -115,7 +115,7 @@ class Crons {
 	/**
 	 * Finish cancelling the old Stripe subscription for upgrades whose cancellation failed or never ran.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @return void
 	 */

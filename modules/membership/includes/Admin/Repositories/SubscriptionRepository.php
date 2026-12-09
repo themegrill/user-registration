@@ -183,7 +183,7 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	/**
 	 * Reactivates a subscription, only restoring it locally once the payment gateway confirms.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param int  $subscription_id Local subscription ID.
 	 * @param bool $send_email      Unused; kept for caller compatibility.
@@ -426,7 +426,7 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	 *
 	 * Shared by the admin screen and the AI abilities, so both behave the same.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param int $id Subscription ID.
 	 * @return bool True when the gateway may still be billing, so the admin must cancel it there.

@@ -510,11 +510,14 @@ class NewPaypalService {
 		if ( empty( $paypal_options['client_id'] ) || empty( $paypal_options['secret_key'] ) ) {
 			$context['fallback_reasons'][] = 'missing_rest_credentials';
 
-			$test_admin_email = get_option( 'user_registration_global_paypal_test_admin_email', '' );
-			$live_admin_email = get_option( 'user_registration_global_paypal_live_admin_email', '' );
-			$mode             = $this->get_paypal_mode();
+			$mode_key = $this->get_paypal_mode_key();
 
-			if ( ( 'test' === $mode && ! empty( $test_admin_email ) ) || ( 'production' === $mode && ! empty( $live_admin_email ) ) ) {
+			// The settings screen saves *_email_address; *_admin_email only exists on sites set up by an older wizard.
+			$has_merchant_email = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode_key ) )
+				|| get_option( 'user_registration_global_paypal_email_address' )
+				|| get_option( sprintf( 'user_registration_global_paypal_%s_admin_email', $mode_key ) );
+
+			if ( $has_merchant_email ) {
 				$context['fallback_reasons'][] = 'Old flow due to missing client id and secrete key';
 
 				return true;
@@ -1875,6 +1878,25 @@ class NewPaypalService {
 	}
 
 	/**
+	 * Whether the member has an upgrade in progress that matches this PayPal checkout and has not switched the plan yet.
+	 *
+	 * @param int   $member_id           Member ID.
+	 * @param array $parsed              Parsed custom_id of the PayPal checkout.
+	 * @param array $member_subscription Local subscription row the checkout belongs to.
+	 *
+	 * @return bool
+	 */
+	private function is_pending_upgrade( $member_id, $parsed, $member_subscription ) {
+		$membership_process = urm_get_membership_process( $member_id );
+		$upgrade            = $membership_process['upgrade'][ $parsed['current_membership_id'] ?? '' ] ?? array();
+
+		return ! empty( $upgrade )
+			&& absint( $upgrade['to'] ?? 0 ) === absint( $parsed['membership'] ?? 0 )
+			&& absint( $upgrade['from'] ?? 0 ) === absint( $member_subscription['item_id'] ?? 0 )
+			&& absint( $upgrade['subscription_id'] ?? 0 ) === absint( $member_subscription['ID'] ?? 0 );
+	}
+
+	/**
 	 * Handle REST webhook event payload.
 	 *
 	 * This is a best-effort implementation for common REST webhook events.
@@ -2187,6 +2209,10 @@ class NewPaypalService {
 			) ) {
 				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'Order webhook fallback: failed to activate subscription %d.', $member_subscription['ID'] ), array( 'error_code' => 'SUBSCRIPTION_WRITE_FAILED' ) );
 				return false;
+			}
+
+			if ( $this->is_pending_upgrade( $member_id, $parsed, $member_subscription ) ) {
+				$this->handle_upgrade_for_paypal( $member_id, $member_subscription['ID'] );
 			}
 		}
 
@@ -2796,7 +2822,7 @@ class NewPaypalService {
 				return false;
 			}
 
-			return $this->process_subscription_webhook_event( $event_type, $member_id, $subscription_row_id, $paypal_subscription_id, $member_subscription );
+			return $this->process_subscription_webhook_event( $event_type, $member_id, $subscription_row_id, $paypal_subscription_id, $member_subscription, $parsed );
 		} finally {
 			if ( true === $lock ) {
 				$this->members_subscription_repository->release_lock( $lock_name );
@@ -2812,10 +2838,11 @@ class NewPaypalService {
 	 * @param string $subscription_row_id    Local subscription row ID.
 	 * @param string $paypal_subscription_id PayPal subscription ID the event is about.
 	 * @param array  $member_subscription    Row data, freshly read under the lock.
+	 * @param array  $parsed                 The event's custom_id, parsed.
 	 *
 	 * @return bool
 	 */
-	private function process_subscription_webhook_event( $event_type, $member_id, $subscription_row_id, $paypal_subscription_id, $member_subscription ) {
+	private function process_subscription_webhook_event( $event_type, $member_id, $subscription_row_id, $paypal_subscription_id, $member_subscription, $parsed = array() ) {
 		if ( ! $this->is_current_paypal_subscription( $member_subscription, $member_id, $paypal_subscription_id, $event_type ) ) {
 			PaymentGatewayLogging::log_general(
 				'paypal',
@@ -2908,6 +2935,21 @@ class NewPaypalService {
 		) ) {
 			PaymentGatewayLogging::log_error( 'paypal', sprintf( '[Member ID #%s] Subscription webhook: failed to write status %s.', $member_id, $new_status ), array( 'error_code' => 'SUBSCRIPTION_WRITE_FAILED' ) );
 			return false;
+		}
+
+		// A buyer who never returns from PayPal leaves the upgrade to this event; only the checkout that created this PayPal subscription may finish it.
+		if ( 'BILLING.SUBSCRIPTION.ACTIVATED' === $event_type && $paypal_subscription_id !== $row_paypal_id && $this->is_pending_upgrade( $member_id, $parsed, $member_subscription ) ) {
+			$upgrade_order = $this->members_orders_repository->retrieve( absint( $parsed['order_id'] ) );
+			if (
+				absint( $upgrade_order['user_id'] ?? 0 ) === absint( $member_id )
+				&& absint( $upgrade_order['subscription_id'] ?? 0 ) === absint( $member_subscription['ID'] )
+				&& 'paypal' === ( $upgrade_order['payment_method'] ?? '' )
+				&& (string) $this->get_order_checkout_meta( $upgrade_order['ID'], 'urm_paypal_subscription_paypal_id' ) === $paypal_subscription_id
+				&& $this->members_orders_repository->complete_pending_order( $upgrade_order['ID'], $paypal_subscription_id )
+			) {
+				$this->handle_upgrade_for_paypal( $member_id, $member_subscription['ID'] );
+				$member_subscription = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $subscription_row_id );
+			}
 		}
 
 		if ( 'active' === $new_status ) {
@@ -3538,7 +3580,6 @@ class NewPaypalService {
 			return true;
 		}
 
-		$mode     = $this->get_paypal_mode();
 		$mode_key = $this->get_paypal_mode_key();
 
 		$required = array(
@@ -3549,7 +3590,7 @@ class NewPaypalService {
 		// Keep compatibility with old one-time standard/email validation if needed by your UI.
 		if ( 'subscription' !== $membership_type ) {
 			$required['email'] = get_option(
-				sprintf( 'user_registration_global_paypal_%s_email_address', $mode ),
+				sprintf( 'user_registration_global_paypal_%s_email_address', $mode_key ),
 				get_option( 'user_registration_global_paypal_email_address', '' )
 			);
 		}

@@ -21,7 +21,7 @@ class Abilities {
 	/**
 	 * Add the form payment abilities to the Payments area.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $areas Areas keyed by slug.
 	 * @return array
@@ -104,7 +104,7 @@ class Abilities {
 	/**
 	 * List form payments, newest first.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array
@@ -147,7 +147,7 @@ class Abilities {
 	/**
 	 * Read the payment one member made through a form.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error

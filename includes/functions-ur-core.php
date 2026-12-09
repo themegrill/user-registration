@@ -298,7 +298,7 @@ function ur_sanitize_tooltip( $var ) {
  * @param string $tip Tooltip text or HTML.
  *
  * @return string Attribute-safe value; do not pass it through esc_attr().
- * @since x.x.x
+ * @since 5.3.4
  */
 function ur_sanitize_tip_html( $tip ) {
 	$tip = html_entity_decode( (string) $tip, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8' );
@@ -375,7 +375,7 @@ function ur_string_to_bool( $string ) {
  *
  * The template names a field by its advanced name first and its general name second, so either can be what the browser sends.
  *
- * @since x.x.x
+ * @since 5.3.4
  *
  * @param object $field Form field object.
  *
@@ -400,7 +400,7 @@ function ur_get_field_names_for_conditional_logic( $field ) {
 /**
  * Gets the names of the fields that sit inside a row with conditional logic enabled.
  *
- * @since x.x.x
+ * @since 5.3.4
  *
  * @param int $form_id Form ID.
  *
@@ -456,7 +456,7 @@ function ur_get_conditional_row_field_names( $form_id ) {
  *
  * The client-sent `urcl_hide_fields` list is only honoured for a field that has conditional logic enabled itself or sits in a row that does.
  *
- * @since x.x.x
+ * @since 5.3.4
  *
  * @param object $field   Form field object.
  * @param int    $form_id Form ID, needed to find rows with conditional logic.
@@ -619,7 +619,7 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 /**
  * Checks whether a query key refers to a plugin-owned login error transient.
  *
- * @since x.x.x
+ * @since 5.3.4
  *
  * @param string $error_key Sanitized error transient key.
  * @return bool
@@ -633,7 +633,7 @@ function ur_is_valid_login_error_key( $error_key ) {
  * Drops invalid ?urm_error= query values before the login template renders,
  * protecting sites with outdated theme overrides of myaccount/form-login.php.
  *
- * @since x.x.x
+ * @since 5.3.4
  *
  * @param string $template_name Template name being rendered.
  * @return void
@@ -2470,7 +2470,7 @@ function check_username( $username ) {
  *
  * Shared by the form screens and the AI abilities, so the Multiple Registration rule is the same everywhere.
  *
- * @since xx.xx.xx
+ * @since 5.3.4
  *
  * @return bool
  */
@@ -6170,7 +6170,7 @@ if ( ! function_exists( 'ur_is_registration_rate_limited' ) ) {
 	 * Opt-in via the `user_registration_registration_rate_limit_enabled` filter, so existing sites see no change.
 	 * Independent of the per-form CAPTCHA setting.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @return bool True when the submission must be rejected.
 	 */
@@ -6178,7 +6178,7 @@ if ( ! function_exists( 'ur_is_registration_rate_limited' ) ) {
 		/**
 		 * Filters whether registration submissions are rate limited per client IP. Default false.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param bool $enabled Whether the limiter is active.
 		 */
@@ -6195,7 +6195,7 @@ if ( ! function_exists( 'ur_is_registration_rate_limited' ) ) {
 		/**
 		 * Filters the maximum registration submissions allowed per IP in the time window.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param int $max_attempts Default 10.
 		 */
@@ -6204,7 +6204,7 @@ if ( ! function_exists( 'ur_is_registration_rate_limited' ) ) {
 		/**
 		 * Filters the registration rate limit window in seconds, counted from the last counted submission.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param int $window Default one hour.
 		 */
@@ -6821,7 +6821,7 @@ if ( ! function_exists( 'ur_get_ip_address' ) ) {
 	 * trusted proxies, so a client-supplied leftmost entry is never used. Anything invalid falls back
 	 * to REMOTE_ADDR.
 	 *
-	 * @since x.x.x Forwarded headers require a trusted proxy.
+	 * @since 5.3.4 Forwarded headers require a trusted proxy.
 	 *
 	 * @return string Valid IP address, or an empty string when REMOTE_ADDR is missing or invalid.
 	 */
@@ -6844,7 +6844,7 @@ if ( ! function_exists( 'ur_get_ip_address' ) ) {
 		/**
 		 * Filters the IPs or CIDR ranges of reverse proxies trusted to set X-Forwarded-For / X-Real-IP.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param string[] $trusted_proxies Trusted proxy IPs or CIDRs (IPv4 or IPv6). Default empty: no proxy is trusted.
 		 */
@@ -14511,7 +14511,7 @@ if ( ! function_exists( 'ur_start_pending_member_session' ) ) {
 	 *
 	 * The token lives in user meta so webhooks that clear the auto-login transient cannot lock the registering browser out; the transient only holds a presence flag, never the token.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param int $user_id Pending member ID.
 	 *
@@ -14538,7 +14538,7 @@ if ( ! function_exists( 'ur_get_pending_member_token' ) ) {
 	/**
 	 * Get a pending member's stored session token, or an empty string when absent or expired (an expired token is purged).
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param int $user_id Pending member ID.
 	 *
@@ -14564,7 +14564,7 @@ if ( ! function_exists( 'ur_clear_pending_member_session' ) ) {
 	/**
 	 * Remove a pending member's stored session token once the flow has finished.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param int $user_id Pending member ID.
 	 *

@@ -15,7 +15,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the list forms ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::list_forms()
 	 *
@@ -29,7 +29,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the get form ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::get_form()
 	 *
@@ -43,7 +43,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the set form layout ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::set_form_layout()
 	 *
@@ -57,7 +57,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the list members ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Members::list_members()
 	 *
@@ -71,7 +71,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the list memberships ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::list_memberships()
 	 *
@@ -85,7 +85,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the list subscriptions ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Subscriptions::list_subscriptions()
 	 *
@@ -99,7 +99,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the list orders ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Subscriptions::list_orders()
 	 *
@@ -113,7 +113,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the get order ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Subscriptions::get_order()
 	 *
@@ -127,7 +127,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the get revenue summary ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Subscriptions::get_revenue_summary()
 	 *
@@ -141,7 +141,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the get member ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Members::get_member()
 	 *
@@ -155,7 +155,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview approve member ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Members::preview_approve_member()
 	 *
@@ -169,7 +169,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the approve member ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Members::approve_member()
 	 *
@@ -183,7 +183,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview deny member ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Members::preview_deny_member()
 	 *
@@ -197,7 +197,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the deny member ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Members::deny_member()
 	 *
@@ -211,7 +211,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the resend verification email ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Members::resend_verification_email()
 	 *
@@ -225,7 +225,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the get registration stats ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Members::get_registration_stats()
 	 *
@@ -239,7 +239,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview assign membership ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Subscriptions::preview_assign_membership()
 	 *
@@ -253,7 +253,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the assign membership ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Subscriptions::assign_membership()
 	 *
@@ -267,7 +267,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview extend subscription ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Subscriptions::preview_extend_subscription()
 	 *
@@ -281,7 +281,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the extend subscription ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Subscriptions::extend_subscription()
 	 *
@@ -295,7 +295,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview cancel subscription ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Subscriptions::preview_cancel_subscription()
 	 *
@@ -309,7 +309,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the cancel subscription ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Subscriptions::cancel_subscription()
 	 *
@@ -323,7 +323,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview delete member ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Members::preview_delete_member()
 	 *
@@ -337,7 +337,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the delete member ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Members::delete_member()
 	 *
@@ -351,7 +351,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview delete membership ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::preview_delete_membership()
 	 *
@@ -365,7 +365,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the delete membership ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::delete_membership()
 	 *
@@ -379,7 +379,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview delete membership group ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::preview_delete_membership_group()
 	 *
@@ -393,7 +393,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the delete membership group ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::delete_membership_group()
 	 *
@@ -407,7 +407,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview delete subscription ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Subscriptions::preview_delete_subscription()
 	 *
@@ -421,7 +421,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the delete subscription ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Subscriptions::delete_subscription()
 	 *
@@ -435,7 +435,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the get membership ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::get_membership()
 	 *
@@ -449,7 +449,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview create membership ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::preview_create_membership()
 	 *
@@ -463,7 +463,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the create membership ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::create_membership()
 	 *
@@ -477,7 +477,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview update membership ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::preview_update_membership()
 	 *
@@ -491,7 +491,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the update membership ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::update_membership()
 	 *
@@ -505,7 +505,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the list membership groups ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::list_membership_groups()
 	 *
@@ -519,7 +519,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the get membership group ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::get_membership_group()
 	 *
@@ -533,7 +533,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview create membership group ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::preview_create_membership_group()
 	 *
@@ -547,7 +547,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the create membership group ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::create_membership_group()
 	 *
@@ -561,7 +561,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview update membership group ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::preview_update_membership_group()
 	 *
@@ -575,7 +575,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the update membership group ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Plans::update_membership_group()
 	 *
@@ -589,7 +589,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the list form templates ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::list_form_templates()
 	 *
@@ -603,7 +603,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the create form ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::create_form()
 	 *
@@ -617,7 +617,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the add form field ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::add_form_field()
 	 *
@@ -631,7 +631,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the list invite codes ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::list_invite_codes()
 	 *
@@ -645,7 +645,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the create invite code ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::create_invite_code()
 	 *
@@ -659,7 +659,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the generate invite codes ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::generate_invite_codes()
 	 *
@@ -673,7 +673,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the link invite code ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::link_invite_code()
 	 *
@@ -687,7 +687,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the update invite code ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::update_invite_code()
 	 *
@@ -701,7 +701,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview delete invite codes ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::preview_delete_invite_codes()
 	 *
@@ -715,7 +715,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the delete invite codes ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::delete_invite_codes()
 	 *
@@ -729,7 +729,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the import invite codes ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::import_invite_codes()
 	 *
@@ -743,7 +743,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the update form field ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::update_form_field()
 	 *
@@ -757,7 +757,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview remove form field ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::preview_remove_form_field()
 	 *
@@ -771,7 +771,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the remove form field ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::remove_form_field()
 	 *
@@ -785,7 +785,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the move form field ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::move_form_field()
 	 *
@@ -799,7 +799,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the get form settings ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::get_form_settings()
 	 *
@@ -813,7 +813,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview update form settings ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::preview_update_form_settings()
 	 *
@@ -827,7 +827,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the update form settings ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Forms::update_form_settings()
 	 *
@@ -841,7 +841,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the list modules ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Modules::list_modules()
 	 *
@@ -855,7 +855,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the enable module ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Modules::enable_module()
 	 *
@@ -869,7 +869,7 @@ class UR_Abilities_Data {
 	/**
 	 * Tell whether turning on a module needs a confirmation.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Modules::enable_module_needs_confirmation()
 	 *
@@ -883,7 +883,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview enable module ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Modules::preview_enable_module()
 	 *
@@ -897,7 +897,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview disable module ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Modules::preview_disable_module()
 	 *
@@ -911,7 +911,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the disable module ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Modules::disable_module()
 	 *
@@ -925,7 +925,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the list settings ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Site_Settings::list_settings()
 	 *
@@ -939,7 +939,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the get setting ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Site_Settings::get_setting()
 	 *
@@ -953,7 +953,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the setting needs confirmation ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Site_Settings::setting_needs_confirmation()
 	 *
@@ -967,7 +967,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the get site assistant ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Site_Settings::get_site_assistant()
 	 *
@@ -981,7 +981,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the preview update setting ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Site_Settings::preview_update_setting()
 	 *
@@ -995,7 +995,7 @@ class UR_Abilities_Data {
 	/**
 	 * Run the update setting ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @see UR_Abilities_Site_Settings::update_setting()
 	 *

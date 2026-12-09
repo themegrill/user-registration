@@ -1672,7 +1672,7 @@ class StripeService {
 	/**
 	 * Build subscription column updates from deferred upgrade user meta.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param int    $member_id              Member user ID.
 	 * @param array  $member_order           Order row for the upgrade.
@@ -1732,7 +1732,7 @@ class StripeService {
 	 *
 	 * Stripe webhooks and browser requests can fail mid-way, so a scheduled reconcile finishes the job idempotently.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @return void
 	 */
@@ -1778,7 +1778,7 @@ class StripeService {
 	/**
 	 * Confirm with Stripe that a subscription is paid and return the local status to store for it.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param string $stripe_subscription_id Stripe subscription ID.
 	 * @return string 'active', 'trial', or '' when Stripe does not report it as paid or cannot be reached.
@@ -4933,7 +4933,7 @@ class StripeService {
 	/**
 	 * Stop the unpaid Stripe charge of an abandoned upgrade so it can never be completed later.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param array  $order         Upgrade order row.
 	 * @param string $new_stripe_id New Stripe subscription ID from the order's pending marker, if any.

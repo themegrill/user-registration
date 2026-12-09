@@ -181,7 +181,7 @@ function urcr_is_page_excluded( $page_id ) {
 /**
  * Get the published content access rules, newest first, the order of the Content Access Rules list.
  *
- * @since xx.xx.xx
+ * @since 5.3.4
  *
  * @return array Rule posts.
  */
@@ -205,7 +205,7 @@ function urcr_get_access_rule_posts() {
  *
  * Shared by the frontend and the AI abilities, so an explanation matches what visitors really get.
  *
- * @since xx.xx.xx
+ * @since 5.3.4
  *
  * @param array   $access_rule_posts Rule posts from urcr_get_access_rule_posts().
  * @param WP_Post $post              Post being viewed.
@@ -2155,7 +2155,7 @@ function urcr_is_content_access_granted( $target_post ) {
  * @param array $elements Decoded Elementor elements, as stored in the _elementor_data meta.
  *
  * @return bool
- * @since x.x.x
+ * @since 5.3.4
  */
 function urcr_elementor_has_restricted_section( $elements ) {
 	foreach ( (array) $elements as $element ) {
@@ -2181,7 +2181,7 @@ function urcr_elementor_has_restricted_section( $elements ) {
  * @param array $elements Decoded Elementor elements, as stored in the _elementor_data meta.
  *
  * @return array Elements without the restricted ones.
- * @since x.x.x
+ * @since 5.3.4
  */
 function urcr_elementor_without_restricted_sections( $elements ) {
 	$kept = array();
@@ -2210,7 +2210,7 @@ function urcr_elementor_without_restricted_sections( $elements ) {
  * @param int|WP_Post $post Post ID or object.
  *
  * @return bool True when the post has a restricted section the visitor cannot read.
- * @since x.x.x
+ * @since 5.3.4
  */
 function urcr_is_elementor_section_denied( $post ) {
 	static $denials  = array();
@@ -2260,7 +2260,7 @@ function urcr_is_elementor_section_denied( $post ) {
  * @param WP_Post $post Post the section belongs to; the shortcode reads it from the global.
  *
  * @return bool
- * @since x.x.x
+ * @since 5.3.4
  */
 function urcr_is_restrict_shortcode_denied( $post ) {
 	$previous_post   = isset( $GLOBALS['post'] ) ? $GLOBALS['post'] : null;
@@ -2299,7 +2299,7 @@ function urcr_is_content_drip_pending( $target_post ) {
  * See if the content drip module is running.
  *
  * @return bool
- * @since x.x.x
+ * @since 5.3.4
  */
 function urcr_is_content_drip_enabled() {
 	return defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE && ur_check_module_activation( 'content-drip' );
@@ -2309,7 +2309,7 @@ function urcr_is_content_drip_enabled() {
  * See if any published access rule can be evaluated.
  *
  * @return bool
- * @since x.x.x
+ * @since 5.3.4
  */
 function urcr_has_evaluable_access_rule() {
 	foreach ( urcr_get_published_access_rules() as $access_rule_post ) {
@@ -2325,7 +2325,7 @@ function urcr_has_evaluable_access_rule() {
  * See if any post replaces the global restriction settings with its own.
  *
  * @return bool
- * @since x.x.x
+ * @since 5.3.4
  */
 function urcr_has_post_override() {
 	global $wpdb;
@@ -2344,7 +2344,7 @@ function urcr_has_post_override() {
  * See if anything on this site can restrict a post, so callers can skip per post access checks.
  *
  * @return bool
- * @since x.x.x
+ * @since 5.3.4
  */
 function urcr_has_restriction_source() {
 	return ur_string_to_bool( get_option( 'user_registration_content_restriction_whole_site_access', false ) )

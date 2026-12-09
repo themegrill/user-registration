@@ -484,7 +484,7 @@ class UR_Admin_Settings {
 	/**
 	 * Markup a settings notice may keep: links and light text formatting, with no class or data attributes.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @return array wp_kses allowlist.
 	 */
@@ -507,7 +507,7 @@ class UR_Admin_Settings {
 	/**
 	 * Turn an untrusted URL notice parameter into plain, escaped text.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param string|array $value Raw request value.
 	 * @return string Escaped text, empty when the value is not a string.
@@ -2054,7 +2054,7 @@ class UR_Admin_Settings {
 	 *
 	 * Shared by the settings screen and the AI abilities, so a value is cleaned the same way wherever it is set.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array  $option      Setting definition.
 	 * @param mixed  $raw_value   Value as submitted.
@@ -2088,7 +2088,7 @@ class UR_Admin_Settings {
 	 *
 	 * Shared by the settings screen and the AI abilities.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $update_options Clean values keyed by option name.
 	 */
@@ -2110,7 +2110,7 @@ class UR_Admin_Settings {
 	 *
 	 * Shared by the settings screen and the AI abilities.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param mixed $flag Result of the `user_registration_settings_prevent_default_login` filter.
 	 * @return string The message, or an empty string when the save may go ahead.
@@ -2131,7 +2131,7 @@ class UR_Admin_Settings {
 	 *
 	 * Built from the same page and section walk as the settings search, so it stays in step with the screens.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return array[] Keyed by setting ID, each with `field` (the definition), `tab`, `section` and `location`.
 	 */

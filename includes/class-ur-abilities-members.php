@@ -133,7 +133,7 @@ class UR_Abilities_Members {
 	/**
 	 * Describe what approving a member would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -152,7 +152,7 @@ class UR_Abilities_Members {
 	/**
 	 * Approve a member the same way the Users screen does.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -164,7 +164,7 @@ class UR_Abilities_Members {
 	/**
 	 * Describe what denying a member would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -183,7 +183,7 @@ class UR_Abilities_Members {
 	/**
 	 * Deny a member the same way the Users screen does.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -195,7 +195,7 @@ class UR_Abilities_Members {
 	/**
 	 * Send the email confirmation link again to a member who has not confirmed yet.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -411,7 +411,7 @@ class UR_Abilities_Members {
 	/**
 	 * Describe what deleting a member would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -444,7 +444,7 @@ class UR_Abilities_Members {
 	/**
 	 * Delete a member through the same code as the Users screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error

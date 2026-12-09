@@ -23,7 +23,7 @@ class UR_Abilities_Access {
 	/**
 	 * Get the modules AI assistants can use. The areas of the first version until the admin saves the list.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return string[] Area slugs.
 	 */
@@ -37,7 +37,7 @@ class UR_Abilities_Access {
 	 * The modules chosen before the admin saves the list: every area that has its own switch. Module features such as payments
 	 * and coupons have no switch of their own and follow the Modules and addons area.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return string[] Area slugs.
 	 */
@@ -56,7 +56,7 @@ class UR_Abilities_Access {
 	/**
 	 * Whether AI assistants may make changes, and not only read.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return bool
 	 */
@@ -70,7 +70,7 @@ class UR_Abilities_Access {
 	 * An ability that changes or deletes things stays visible while changes are off, so the AI can say why it cannot
 	 * do it, but it refuses to run. See changes_off() and changes_off_error().
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string     $slug  Area slug.
 	 * @param string     $name  Ability name, without the `user-registration/` prefix.
@@ -103,7 +103,7 @@ class UR_Abilities_Access {
 	 * Whether an ability of this level is refused because the admin has not allowed changes.
 	 * Making changes and deleting both sit under the one changes switch, and the ones that ask first still do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $level `read`, `write` or `delete`.
 	 * @return bool
@@ -115,7 +115,7 @@ class UR_Abilities_Access {
 	/**
 	 * Say that changes are off, in words an AI assistant can pass on to the person it works for.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return WP_Error
 	 */
@@ -126,7 +126,7 @@ class UR_Abilities_Access {
 	/**
 	 * The sentence that says changes are off.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return string
 	 */
@@ -137,7 +137,7 @@ class UR_Abilities_Access {
 	/**
 	 * Add one card with the module list and the switch for changes, shown only while AI abilities are switched on.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $settings Settings of the AI Integration section.
 	 * @return array

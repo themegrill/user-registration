@@ -2014,7 +2014,7 @@ class SubscriptionService {
 	 *
 	 * Shared by the admin screen and the AI abilities, so both behave the same.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $subscription_data Fields of the Add Subscription form: member, plan, start_date, expiry_date,
 	 *                                 status, billing_amount, billing_cycle, subscription_id and payment_gateway.
@@ -2127,7 +2127,7 @@ class SubscriptionService {
 	 *
 	 * Shared by the admin screen and the AI abilities, so both behave the same.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param int   $subscription_id   Subscription ID.
 	 * @param array $subscription_data Fields of the Edit Subscription form: expiry_date, status, subscription_id,

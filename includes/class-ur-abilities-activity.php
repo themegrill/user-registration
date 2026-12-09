@@ -35,7 +35,7 @@ class UR_Abilities_Activity {
 	 * The id of this AI request. It is written to the log, handed out with a preview and added to an error, so one request can
 	 * be followed from the AI app to the log.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return string
 	 */
@@ -50,7 +50,7 @@ class UR_Abilities_Activity {
 	/**
 	 * Add the request id to an error, so the AI app can quote it.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param mixed $result What an ability or a permission check returned.
 	 * @return mixed The same result.
@@ -70,7 +70,7 @@ class UR_Abilities_Activity {
 	/**
 	 * Wrap a permission check so a refused call is recorded.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string   $name     Ability name.
 	 * @param string   $level    Ability level.
@@ -105,7 +105,7 @@ class UR_Abilities_Activity {
 	/**
 	 * Wrap an ability so every run is recorded, with how it went and how long it took.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string   $name     Ability name.
 	 * @param string   $level    Ability level.
@@ -149,7 +149,7 @@ class UR_Abilities_Activity {
 	/**
 	 * Write one log line and pass the entry to the hook. Never stops the ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $entry ability, level, outcome, code, targets, items, duration_ms and the HTTP status of an error.
 	 */
@@ -180,7 +180,7 @@ class UR_Abilities_Activity {
 		/**
 		 * Fires after an AI action is recorded, so an activity log plugin can pick it up.
 		 *
-		 * @since xx.xx.xx
+		 * @since 5.3.4
 		 *
 		 * @param array $row user_id, app, ability, level, outcome, code, targets (ids), items, duration_ms and request_id. It
 		 *                   holds no member details.
@@ -315,7 +315,7 @@ class UR_Abilities_Activity {
 	/**
 	 * Get the name of the AI app, which is the name the admin gave its application password.
 	 *
-	 * @since xx.xx.xx Public, so AI-made records can note which app made them.
+	 * @since 5.3.4 Public, so AI-made records can note which app made them.
 	 *
 	 * @return string Empty when the call did not come through an application password.
 	 */

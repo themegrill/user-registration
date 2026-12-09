@@ -32,7 +32,7 @@ class UR_Abilities_Site_Settings {
 	/**
 	 * List the plugin's global settings, as shown on its settings pages. Secrets only say whether they are set.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array
@@ -61,7 +61,7 @@ class UR_Abilities_Site_Settings {
 	/**
 	 * Read one global setting.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -76,7 +76,7 @@ class UR_Abilities_Site_Settings {
 	/**
 	 * Whether changing a setting needs a preview first.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Ability input.
 	 * @return bool
@@ -87,7 +87,7 @@ class UR_Abilities_Site_Settings {
 		/**
 		 * Filters the settings that may change without a preview first.
 		 *
-		 * @since xx.xx.xx
+		 * @since 5.3.4
 		 *
 		 * @param array $ids Setting IDs.
 		 */
@@ -96,7 +96,7 @@ class UR_Abilities_Site_Settings {
 		/**
 		 * Filters the settings whose change always shows a preview first.
 		 *
-		 * @since xx.xx.xx
+		 * @since 5.3.4
 		 *
 		 * @param array $ids Setting IDs.
 		 */
@@ -109,7 +109,7 @@ class UR_Abilities_Site_Settings {
 	/**
 	 * Read the Site Assistant checklist from the same data the Site Assistant screen shows.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return array|WP_Error
 	 */
@@ -173,7 +173,7 @@ class UR_Abilities_Site_Settings {
 	/**
 	 * Describe what changing a setting would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -198,7 +198,7 @@ class UR_Abilities_Site_Settings {
 	/**
 	 * Change one global setting through the settings screen's own checks, cleaning and save.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error

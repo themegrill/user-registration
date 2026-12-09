@@ -26,7 +26,7 @@ class URCR_Abilities {
 	 * Add the area. The rules engine and the restriction on the site load whether or not the Content Restriction module is
 	 * on, and memberships keep a rule each, so the AI can always see the rules.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 */
 	public static function init() {
 		add_filter( 'user_registration_ability_areas', array( __CLASS__, 'add_area' ) );
@@ -35,7 +35,7 @@ class URCR_Abilities {
 	/**
 	 * Add the Content rules area to the AI ability areas.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $areas Areas keyed by slug.
 	 * @return array
@@ -282,7 +282,7 @@ class URCR_Abilities {
 	/**
 	 * Match the capability the Content Access Rules API asks for.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return bool
 	 */
@@ -293,7 +293,7 @@ class URCR_Abilities {
 	/**
 	 * List the rules through the rules API.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return array|WP_Error
 	 */
@@ -306,7 +306,7 @@ class URCR_Abilities {
 	/**
 	 * Read one rule through the rules API.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -320,7 +320,7 @@ class URCR_Abilities {
 	/**
 	 * Say whether a user can see a post, through the same check the site applies.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -385,7 +385,7 @@ class URCR_Abilities {
 	/**
 	 * Whether a create, update or switch changes the effect of a rule that is on, or leaves one on.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Ability input.
 	 * @return bool
@@ -403,7 +403,7 @@ class URCR_Abilities {
 	/**
 	 * Describe a rule that is about to be saved.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Ability input.
 	 * @return string|WP_Error
@@ -425,7 +425,7 @@ class URCR_Abilities {
 	/**
 	 * Describe switching a rule on or off.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Ability input.
 	 * @return string|WP_Error
@@ -448,7 +448,7 @@ class URCR_Abilities {
 	/**
 	 * Describe deleting a rule.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Ability input.
 	 * @return string|WP_Error
@@ -468,7 +468,7 @@ class URCR_Abilities {
 	/**
 	 * Create a rule through the rules API.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -494,7 +494,7 @@ class URCR_Abilities {
 	/**
 	 * Update a rule through the rules API, keeping the parts that were not given.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -523,7 +523,7 @@ class URCR_Abilities {
 	/**
 	 * Switch a rule on or off through the rules API.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -543,7 +543,7 @@ class URCR_Abilities {
 	/**
 	 * Copy a rule through the rules API.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -557,7 +557,7 @@ class URCR_Abilities {
 	/**
 	 * Delete a rule through the rules API, the same way the Content Access Rules screen does.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error

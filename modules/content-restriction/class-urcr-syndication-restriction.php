@@ -54,7 +54,7 @@ class URCR_Syndication_Restriction {
 	 * Leave inaccessible posts out of search and feed queries before WordPress counts them.
 	 * Filtering only the returned rows would leave found_posts and max_num_pages counting the restricted ones.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param WP_Query $query Query about to run.
 	 */
@@ -115,7 +115,7 @@ class URCR_Syndication_Restriction {
 	 * Elementor keeps a plain copy of every restricted section in post_content. This runs on the full content feed only,
 	 * so a hand written excerpt in the excerpt feed stays as the author wrote it.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param string $content Feed content.
 	 * @return string
@@ -129,7 +129,7 @@ class URCR_Syndication_Restriction {
 	 * Blank an auto-generated excerpt that was trimmed from restricted Elementor section text.
 	 * Runs on get_the_excerpt, so REST, feeds, search embeds and themes all share it.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param string       $excerpt Excerpt.
 	 * @param WP_Post|null $post    Post the excerpt belongs to.
@@ -171,7 +171,7 @@ class URCR_Syndication_Restriction {
 	/**
 	 * Check whether the current visitor can read a post, cached per blog, user and post for the request.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param WP_Post $post Post to check.
 	 * @return bool
@@ -192,7 +192,7 @@ class URCR_Syndication_Restriction {
 	/**
 	 * Blank the excerpt of a post the visitor may not read, whichever query or theme block asks for it.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param string           $excerpt Excerpt.
 	 * @param int|WP_Post|null $post    Post the excerpt belongs to.
@@ -215,7 +215,7 @@ class URCR_Syndication_Restriction {
 	/**
 	 * Replace the body of a restricted post when rendered outside the single main post flow.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param string $content Post content.
 	 * @return string
@@ -259,7 +259,7 @@ class URCR_Syndication_Restriction {
 	/**
 	 * Track when a core/latest-posts block renders full post content, which bypasses the_content in WP 6.9+.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param string|null $pre_render   Short-circuit output.
 	 * @param array       $parsed_block Parsed block data.
@@ -288,7 +288,7 @@ class URCR_Syndication_Restriction {
 	/**
 	 * Clear the full-content Latest Posts guard once the block finishes rendering.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param string $block_content Rendered block HTML.
 	 * @return string
@@ -304,7 +304,7 @@ class URCR_Syndication_Restriction {
 	/**
 	 * Build the restriction message shown when a secondary loop renders a restricted post's content.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @return string
 	 */

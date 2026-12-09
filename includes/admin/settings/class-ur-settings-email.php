@@ -65,7 +65,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		/**
 		 * Hide the global Save Changes button on the Email Health section.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param bool $hide Whether to hide the save button.
 		 * @return bool
@@ -83,7 +83,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		/**
 		 * Render the sidebar status dot for the Email Health submenu item.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param string $badge      Existing badge markup.
 		 * @param string $section_id Section slug.
@@ -481,7 +481,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		/**
 		 * Output the Email Health diagnostic mount container.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @return void
 		 */

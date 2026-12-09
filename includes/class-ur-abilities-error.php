@@ -15,7 +15,7 @@ class UR_Abilities_Error {
 	/**
 	 * Make an error.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $code    Error code.
 	 * @param string $message Message shown to the AI.
@@ -29,7 +29,7 @@ class UR_Abilities_Error {
 	/**
 	 * The request is not valid: a missing, wrong or out of range value.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $code    Error code.
 	 * @param string $message Message.
@@ -42,7 +42,7 @@ class UR_Abilities_Error {
 	/**
 	 * The user or the site is not allowed to do this.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $code    Error code.
 	 * @param string $message Message.
@@ -55,7 +55,7 @@ class UR_Abilities_Error {
 	/**
 	 * The thing asked about does not exist.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $code    Error code.
 	 * @param string $message Message.
@@ -68,7 +68,7 @@ class UR_Abilities_Error {
 	/**
 	 * The request is fine but clashes with the current state, for example nothing would change.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $code    Error code.
 	 * @param string $message Message.
@@ -81,7 +81,7 @@ class UR_Abilities_Error {
 	/**
 	 * The site failed to do it. A fault of the site, not a mistake of the AI.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $code    Error code.
 	 * @param string $message Message.
