@@ -53,7 +53,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Describe what deleting a plan would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -71,7 +71,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Delete a plan through the same code as the Memberships screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -93,7 +93,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Describe what deleting a plan group would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -111,7 +111,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Delete a plan group through the same code as the Membership Groups screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -131,7 +131,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Read one membership plan in full.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -149,7 +149,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Describe the plan a create request would make.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -193,7 +193,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Create a membership plan through the same code as the plan editor.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -217,7 +217,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Describe what a change to a plan would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -240,7 +240,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Change a membership plan through the same code as the plan editor.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -266,7 +266,7 @@ class UR_Abilities_Plans {
 	/**
 	 * List plan groups, newest first.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -302,7 +302,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Read one plan group in full.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -326,7 +326,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Describe the plan group a create request would make.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -353,7 +353,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Create a plan group through the same code as the Membership Groups screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -361,13 +361,20 @@ class UR_Abilities_Plans {
 	public static function create_membership_group( $input ) {
 		$values = self::group_values( $input, null );
 
-		return is_wp_error( $values ) ? $values : self::save_group( $values, null );
+		if ( is_wp_error( $values ) ) {
+			return $values;
+		}
+
+		// Opening the Add Group screen turns the module on, so creating a group does too.
+		\WPEverest\URMembership\Admin\MembershipGroups\MembershipGroups::enable_module();
+
+		return self::save_group( $values, null );
 	}
 
 	/**
 	 * Describe what a change to a plan group would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -390,7 +397,7 @@ class UR_Abilities_Plans {
 	/**
 	 * Change a plan group through the same code as the Membership Groups screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -430,7 +437,7 @@ class UR_Abilities_Plans {
 	 *
 	 * New sites do. Only sites that existed before keep a gateway switch on each plan.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return bool
 	 */
@@ -810,17 +817,14 @@ class UR_Abilities_Plans {
 	}
 
 	/**
-	 * Check plan groups can be used here: Pro, a Plus or higher plan, and the module on.
+	 * Check plan groups can be used here. Groups of one plan at a time work on every plan, as on the Membership Groups
+	 * screen. Only the multiple and upgrade modes need Pro with a Plus or higher plan, which group_values() checks.
 	 *
 	 * @return true|WP_Error
 	 */
 	private static function groups_ready() {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
-		}
-
-		if ( ! \WPEverest\URMembership\Admin\Services\MembershipGroupService::is_available() ) {
-			return UR_Abilities_Error::forbidden( 'ur_ability_plan_required', __( 'Membership groups need Pro with a Plus or higher plan and the Membership Groups module turned on.', 'user-registration' ) );
 		}
 
 		return true;
@@ -892,6 +896,17 @@ class UR_Abilities_Plans {
 
 		if ( ! in_array( $values['mode'], array( 'single', 'multiple', 'upgrade' ), true ) ) {
 			return self::invalid_plan( __( 'The mode must be single (one plan at a time), multiple (several plans at once) or upgrade (one plan at a time, and members can move up to the next plans).', 'user-registration' ) );
+		}
+
+		// The screen locks these two modes the same way. A group already in one of them can still be renamed or reordered.
+		$mode_chosen = ! $current || array_key_exists( 'mode', $input );
+
+		if ( $mode_chosen && 'single' !== $values['mode'] && ! \WPEverest\URMembership\Admin\Services\MembershipGroupService::supports_modes() ) {
+			return UR_Abilities::plan_required_error(
+				__( 'Multiple and upgrade plan groups', 'user-registration' ),
+				array( UR_Abilities::PLAN_PLUS, UR_Abilities::PLAN_PROFESSIONAL, UR_Abilities::PLAN_AGENCY ),
+				'plan-groups'
+			);
 		}
 
 		if ( ! $values['plan_ids'] ) {
@@ -1181,10 +1196,6 @@ class UR_Abilities_Plans {
 	private static function deletable_group( $input ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
-		}
-
-		if ( ! \WPEverest\URMembership\Admin\Services\MembershipGroupService::is_available() ) {
-			return UR_Abilities_Error::forbidden( 'ur_ability_plan_required', __( 'Membership groups need Pro with a Plus or higher plan and the Membership Groups module turned on.', 'user-registration' ) );
 		}
 
 		$group = get_post( $input['id'] );

@@ -333,7 +333,7 @@ class Orders {
 	/**
 	 * Read the payments made through registration forms, one row for each user who paid.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $args WP_User_Query arguments, such as a meta_query to filter by.
 	 * @return array Payment rows.

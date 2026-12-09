@@ -47,7 +47,7 @@ class CouponService {
 	 *
 	 * @param array $data Same keys as validate(): coupon, membership_id and optional upgrade_amount.
 	 * @return string|false The claimed code, '' when no coupon applies, false when the coupon is used up.
-	 * @since x.x.x
+	 * @since 5.3.4
 	 */
 	public function claim_for_checkout( $data ) {
 		if ( empty( $data['coupon'] ) || ! ur_check_module_activation( 'coupon' ) ) {

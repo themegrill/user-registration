@@ -35,7 +35,7 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		/**
 		 * Snapshot of shared ThemeGrill SDK uninstall labels while URM's popup renders.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 * @var array|null
 		 */
 		private $original_sdk_labels = null;
@@ -149,7 +149,7 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		 * Scoping the override to URM's render prevents leaking URM's heading and reasons into
 		 * other plugins' deactivation popups (e.g. Everest Forms, Magazine Blocks).
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 * @return void
 		 */
 		private function apply_urm_sdk_labels() {
@@ -202,7 +202,7 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		 * Hooked to `{slug}_themeGrill_sdk_disclosure_content_labels`, which runs inside
 		 * UninstallFeedback::render_plugin_feedback_popup() right after render_options_list().
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 * @param array $disclosure_labels Disclosure labels passed through the filter.
 		 * @return array
 		 */
@@ -215,7 +215,7 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		/**
 		 * Restore shared SDK labels if they were patched and not yet restored.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 * @return void
 		 */
 		public function restore_sdk_labels_fallback() {

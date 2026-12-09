@@ -657,7 +657,7 @@ class MembershipService {
 	 *
 	 * Shared by the plan editor and the AI abilities, so the lock is the same everywhere.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $type Plan type: free, paid or subscription.
 	 * @return bool
@@ -1006,7 +1006,7 @@ class MembershipService {
 	/**
 	 * Subscription statuses that stop a plan from being deleted.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return array
 	 */
@@ -1027,7 +1027,7 @@ class MembershipService {
 	 * Shared by the plan editor and the AI abilities, so a plan made either way is checked, saved and
 	 * synced to Stripe by the same code.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array      $data      Plan data: post_data and post_meta_data, as the plan editor posts them.
 	 * @param array|null $rule_data Content access rule data, when the editor sends it.
@@ -1096,7 +1096,7 @@ class MembershipService {
 	 *
 	 * Shared by the plan editor and the AI abilities.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array      $data      Plan data: post_data (with the ID) and post_meta_data.
 	 * @param array|null $rule_data Content access rule data, when the editor sends it.
@@ -1193,7 +1193,7 @@ class MembershipService {
 	/**
 	 * Remember a plan and the meta an update is about to change.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $data Plan data: post_data (with the ID) and post_meta_data.
 	 * @return array The post, and each meta value with whether it existed.
@@ -1218,7 +1218,7 @@ class MembershipService {
 	/**
 	 * Put a plan back as it was before a failed update, so it matches Stripe again.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $before Result of snapshot_plan().
 	 */
@@ -1246,7 +1246,7 @@ class MembershipService {
 	 *
 	 * Shared by the plan delete and the AI abilities, so they agree.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param int $membership_id Membership ID.
 	 * @return int

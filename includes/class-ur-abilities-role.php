@@ -75,7 +75,7 @@ class UR_Abilities_Role {
 	/**
 	 * Make sure the role exists.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 */
 	public static function ensure_role() {
 		if ( ! get_role( self::ROLE ) ) {
@@ -93,7 +93,7 @@ class UR_Abilities_Role {
 	/**
 	 * Whether a user is the AI user.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param WP_User|int|null $user User, id, or null for the current user.
 	 * @return bool
@@ -109,7 +109,7 @@ class UR_Abilities_Role {
 	 *
 	 * Every other user is checked exactly as before.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string   $name     Ability name.
 	 * @param callable $callback Permission check.
@@ -151,7 +151,7 @@ class UR_Abilities_Role {
 	/**
 	 * Wrap an ability: for the AI user, lend exactly the rights its permission check asked for while it works.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string   $name     Ability name.
 	 * @param callable $callback What the ability runs.
@@ -194,7 +194,7 @@ class UR_Abilities_Role {
 	/**
 	 * Whether a right may be lent to the AI user.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $cap Right.
 	 * @return bool
@@ -206,7 +206,7 @@ class UR_Abilities_Role {
 	/**
 	 * Lend a right to the AI user while an ability runs.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $allcaps Rights of the user.
 	 * @param array $caps    Basic rights the check needs.
@@ -239,7 +239,7 @@ class UR_Abilities_Role {
 	/**
 	 * Stop the AI user from signing in with a password. Its application password is its only way in.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param WP_User|WP_Error $user User trying to sign in.
 	 * @return WP_User|WP_Error

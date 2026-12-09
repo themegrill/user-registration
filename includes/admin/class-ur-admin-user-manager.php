@@ -163,7 +163,7 @@ class UR_Admin_User_Manager {
 	 *
 	 * Shared by every admin screen and the AI abilities, so they all behave the same.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param bool $approve True to approve, false to deny.
 	 * @return bool|int Result of saving the status.
@@ -188,7 +188,7 @@ class UR_Admin_User_Manager {
 	/**
 	 * Whether the current user may delete this user. Nobody can delete themselves.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return bool
 	 */
@@ -203,7 +203,7 @@ class UR_Admin_User_Manager {
 	 *
 	 * Shared by every admin screen and the AI abilities, so they all behave the same.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param int|null $reassign User ID to give the user's posts and links to, or null to delete them.
 	 * @return true|WP_Error
@@ -236,7 +236,7 @@ class UR_Admin_User_Manager {
 	/**
 	 * Whether any of the users own posts or links, so deleting them needs a choice about that content.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param int[] $user_ids User IDs.
 	 * @return bool

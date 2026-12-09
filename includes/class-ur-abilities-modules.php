@@ -12,7 +12,7 @@ class UR_Abilities_Modules {
 	/**
 	 * List the modules and addons, using the list the Modules and Addons screen shows.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array
@@ -39,7 +39,7 @@ class UR_Abilities_Modules {
 	 *
 	 * An addon that is not on the site yet is downloaded with the same installer as the Addons screen, then activated.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -84,7 +84,7 @@ class UR_Abilities_Modules {
 	 * Whether turning a module or addon on needs a confirmation: only when an addon has to be downloaded first, because
 	 * that puts new plugin code on the site.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Ability input.
 	 * @return bool
@@ -96,7 +96,7 @@ class UR_Abilities_Modules {
 	/**
 	 * Say what turning a module or addon on would do. An addon that is not on the site is named as a download.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -132,7 +132,7 @@ class UR_Abilities_Modules {
 	/**
 	 * Say what turning a module or addon off would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -159,7 +159,7 @@ class UR_Abilities_Modules {
 	/**
 	 * Turn off a module, or deactivate an installed addon, the way the Modules and Addons screen does.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -234,7 +234,7 @@ class UR_Abilities_Modules {
 	/**
 	 * Whether an addon slug is one this site still has to download.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $slug Addon slug.
 	 * @return bool
@@ -248,7 +248,7 @@ class UR_Abilities_Modules {
 	/**
 	 * Whether this request may download an addon: the install right, and a filesystem that does not ask for FTP details.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return true|WP_Error
 	 */

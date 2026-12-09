@@ -658,7 +658,7 @@ class UR_AJAX {
 	/**
 	 * Confirm test email delivery and mark the Site Assistant step complete.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @return void
 	 */
@@ -991,7 +991,7 @@ class UR_AJAX {
 	 *
 	 * Shared by the form builder and the AI abilities, so both save forms the same way.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $args {
 	 *     Form to save.
@@ -1167,6 +1167,40 @@ class UR_AJAX {
 		);
 	}
 
+	/**
+	 * Login form options that hold a list of role => page pairs instead of a single value.
+	 */
+	const LOGIN_ROLE_REDIRECTION_OPTIONS = array(
+		'user_registration_login_options_after_login_role_based_redirection',
+		'user_registration_login_options_after_logout_role_based_redirection',
+	);
+
+	/**
+	 * Sanitizes the role => page pairs sent by the Login Form role-based redirection settings.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $pairs List of arrays with a `name` (role field name) and a `value` (page ID).
+	 *
+	 * @return array List of `name`/`value` pairs with a sanitized name and an integer page ID.
+	 */
+	private static function sanitize_role_redirection_pairs( array $pairs ) {
+		$sanitized = array();
+
+		foreach ( $pairs as $pair ) {
+			if ( ! is_array( $pair ) || ! isset( $pair['name'], $pair['value'] ) || ! is_scalar( $pair['name'] ) || ! is_scalar( $pair['value'] ) ) {
+				continue;
+			}
+
+			$sanitized[] = array(
+				'name'  => sanitize_text_field( $pair['name'] ),
+				'value' => absint( $pair['value'] ),
+			);
+		}
+
+		return $sanitized;
+	}
+
 	public static function login_settings_save_action() {
 
 		check_ajax_referer( 'ur_login_settings_save_nonce', 'security' );
@@ -1189,8 +1223,14 @@ class UR_AJAX {
 		$allowed_keys = array_column( $login_section['settings'], 'id' );
 		$output       = array();
 		foreach ( $settings_data as $item ) {
-			if ( is_array( $item ) && isset( $item['option'], $item['value'] ) && is_string( $item['option'] ) && is_scalar( $item['value'] ) && in_array( $item['option'], $allowed_keys, true ) ) {
+			if ( ! is_array( $item ) || ! isset( $item['option'], $item['value'] ) || ! is_string( $item['option'] ) || ! in_array( $item['option'], $allowed_keys, true ) ) {
+				continue;
+			}
+
+			if ( is_scalar( $item['value'] ) ) {
 				$output[ $item['option'] ] = $item['value'];
+			} elseif ( in_array( $item['option'], self::LOGIN_ROLE_REDIRECTION_OPTIONS, true ) && is_array( $item['value'] ) ) {
+				$output[ $item['option'] ] = self::sanitize_role_redirection_pairs( $item['value'] );
 			}
 		}
 
@@ -2328,6 +2368,7 @@ class UR_AJAX {
 
 					'user_registration_global_paypal_client_id',
 					'user_registration_global_paypal_client_secret',
+					'user_registration_global_paypal_email_address',
 
 					'user_registration_global_paypal_test_email_address',
 					'user_registration_global_paypal_test_client_id',
@@ -3106,7 +3147,7 @@ class UR_AJAX {
 	/**
 	 * Return the current Email Health diagnostic report.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @return void
 	 */
@@ -3131,7 +3172,7 @@ class UR_AJAX {
 	/**
 	 * Apply a 1-click Email Health fix and return the refreshed diagnostic report.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @return void
 	 */
@@ -3197,7 +3238,7 @@ class UR_AJAX {
 	/**
 	 * Install and activate SmartSMTP from WordPress.org when no other SMTP plugin is active.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @return void
 	 */

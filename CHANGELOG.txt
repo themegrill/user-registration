@@ -1,17 +1,56 @@
-= 5.3.4    - Unreleased =
-* Tweak    - The Watch the tutorial link no longer shows a button shadow.
+= 5.3.4    - 08/12/2026 =
+* Feature  - AI assistants can read and change forms, members, memberships, content rules, modules and settings, with two settings to control it, previews for risky actions, an activity log and a Connect MCP tab to set up Claude, Codex or Cursor.
+* Add      - Email Health Checkup with SmartSMTP integration.
+* Add      - Opt-in login rate limiting for the plugin's login forms.
+* Add      - Opt-in rate limit per IP address for registration form submissions.
+* Enhance  - AI assistants can list, create, generate, update, delete and import invite codes, the same actions as the Invite Codes screen.
+* Enhance  - Add to Cursor button and a text file download for the prompt on the Connect MCP tab.
+* Fix      - AI assistants can use plan groups of one plan at a time on every plan, like the Membership Groups screen. Multiple and upgrade groups still need Pro with a Plus plan.
+* Fix      - A Stripe plan change now waits until the payment succeeds.
+* Fix      - A paid upgrade cancels the old Stripe subscription, and old charges are refunded only when safe.
+* Fix      - Stripe subscription orders waiting on 3D Secure are completed by the invoice webhook, and old ones are caught up.
+* Fix      - The hourly Stripe sync no longer saves an empty membership status.
+* Fix      - Auto login after payment keeps working when the plan changes.
+* Fix      - A canceled subscription now reactivates only when the payment gateway confirms it. Old PayPal Standard subscriptions without REST credentials can no longer be reactivated.
+* Fix      - PayPal cancel notices are accepted only from this site's merchant account and subscription.
+* Fix      - The registration price is worked out on the server and can no longer be changed from the browser.
+* Fix      - A membership upgrade can no longer skip the upgrade path with a forged membership ID.
+* Fix      - Coupon use is counted on membership upgrade checkout.
+* Fix      - Blank field slots no longer break the upgrade checkout.
+* Fix      - Saving the profile page no longer changes the password without the current password.
+* Fix      - Passwords with quotes or backslashes can log in after registration.
+* Fix      - Hidden conditional fields are worked out on the server, so required fields and saved data can no longer be skipped from the browser.
+* Fix      - Signed links and tokens are checked before use, and profile pictures are only moved from the temporary upload folder.
+* Fix      - The visitor IP address is read from forwarded headers only behind a trusted proxy.
+* Fix      - Login error messages in the address bar only read login errors.
+* Fix      - Shortcodes no longer run from the lost password message or builder widget output.
+* Fix      - Tooltips, form previews, error and settings notices, restricted Elementor sections in REST, feeds and saved content, restricted posts in search and feed totals, colour input masks and upgrade pricing are hardened against injected markup and tampered input.
+* Fix      - Input masks apply only to the plugin's own fields.
+* Fix      - Excerpts of restricted posts are hidden, and an empty profile no longer counts as complete.
+* Fix      - Form and email previews no longer show titles to subscribers.
+* Fix      - Page access rules apply when the page is set as the Posts page.
+* Fix      - The Membership Pricing Page selector is hidden when there are no memberships.
+* Fix      - Deleting a user who did not register through a form no longer shows a PHP notice.
+* Fix      - Deactivation feedback labels only change on this plugin's popup.
 * Fix      - AI assistants install an addon using the product name the update server knows.
 * Fix      - One refused AI request is written once to the AI activity log.
-* Fix      - Membership Groups is a Plus module, and each module slug is listed once.
-* Enhance  - AI assistants can list, create, generate, update, delete and import invite codes, the same actions as the Invite Codes screen.
+* Fix      - Each module slug is listed once in the modules list.
 * Fix      - AI assistants can list and read registration form payments again.
 * Fix      - An AI call made with an administrator password is flagged, with a suggestion to use the AI user.
-* Fix      - A canceled subscription now reactivates only when the payment gateway confirms it. Old PayPal Standard subscriptions without REST credentials can no longer be reactivated.
-* Fix      - Tooltips, form previews, error and settings notices, restricted Elementor sections in REST, feeds and saved content, restricted posts in search and feed totals, colour input masks and upgrade pricing are hardened against injected markup and tampered input.
+* Fix      - Membership Groups shows as a free module again in the modules list.
+* Fix      - A legacy PayPal upgrade moves the member to the new plan after payment.
+* Fix      - A PayPal upgrade completes even when the buyer does not return to the site.
+* Fix      - Legacy PayPal live mode reads the saved merchant email.
+* Fix      - Upgrade and renewal no longer log warnings for a blank field slot.
+* Fix      - Role-based login and logout redirect pages are saved again.
+* Fix      - The AI Integration page no longer logs MCP Adapter notices on every load.
 * Tweak    - Payments, coupons and other module features follow the Modules and addons switch, instead of each adding its own.
 * Tweak    - The Connect MCP tab hides Save Changes and explains the connection in plain words. Removing a required form field is refused in the preview.
 * Tweak    - Site checks open on the AI settings page when a check fails, and can be closed.
 * Tweak    - Watch the tutorial opens the intro video, on the AI Integration card and on Connect MCP.
+* Tweak    - The Watch the tutorial link no longer shows a button shadow.
+* Tweak    - Removed the ThemeGrill Agency Plan from upgrade notices.
+* Tweak    - Removed the unused old deactivation popup and a wrong email note.
 
 = 5.3.3    - 27/11/2026 =
 * Fix      - Images in admin notices now show correctly.

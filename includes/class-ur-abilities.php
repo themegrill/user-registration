@@ -64,7 +64,7 @@ class UR_Abilities {
 	/**
 	 * Get every ability area: the built-in ones first, then the ones added by modules and addons.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return array Areas keyed by slug.
 	 */
@@ -108,7 +108,7 @@ class UR_Abilities {
 		 *         }
 		 *     );
 		 *
-		 * @since xx.xx.xx
+		 * @since 5.3.4
 		 *
 		 * @param array $areas Areas keyed by slug.
 		 */
@@ -147,7 +147,7 @@ class UR_Abilities {
 				 * The default is the switch that covers the ability, which follows the access chosen for the area until it is saved. A module can hook in to hide
 				 * abilities for its own reasons. A hidden ability is not registered, so the AI cannot see or call it.
 				 *
-				 * @since xx.xx.xx
+				 * @since 5.3.4
 				 *
 				 * @param bool   $enabled Whether the ability is available.
 				 * @param string $slug    Area slug.
@@ -221,7 +221,7 @@ class UR_Abilities {
 	/**
 	 * Get the level of an ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $ability Ability definition.
 	 * @return string `read`, `write` or `delete`.
@@ -233,7 +233,7 @@ class UR_Abilities {
 	/**
 	 * Whether an ability has what it needs to be registered.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param mixed $ability Ability definition.
 	 * @return bool
@@ -256,7 +256,7 @@ class UR_Abilities {
 	/**
 	 * Tell the AI which plan an area needs when the site's plan does not include it.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $slug Area slug.
 	 * @param array  $area Area definition.
@@ -271,7 +271,7 @@ class UR_Abilities {
 	/**
 	 * Whether the site's plan is one of the listed plans. An empty list or a list with free in it allows every site.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $plans Plan slugs, for example personal, plus, professional.
 	 * @return bool
@@ -294,7 +294,7 @@ class UR_Abilities {
 	/**
 	 * Build the answer for something the site's plan does not include, with the plans that do and the upgrade link.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $label   What is locked, for example Coupons.
 	 * @param array  $plans   Plan slugs that include it.
@@ -338,7 +338,7 @@ class UR_Abilities {
 	/**
 	 * Name the lowest plan that includes something.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $plans Plan slugs.
 	 * @return string One of free, personal, plus, professional or themegrill agency.
@@ -358,7 +358,7 @@ class UR_Abilities {
 	/**
 	 * The areas that ship with the plugin.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return array
 	 */
@@ -1366,7 +1366,7 @@ class UR_Abilities {
 					),
 					'list-membership-groups'  => array(
 						'label'       => __( 'List plan groups', 'user-registration' ),
-						'description' => __( 'List plan groups with their plans and mode, newest first. Needs Pro with a Plus or higher plan and the Membership Groups module.', 'user-registration' ),
+						'description' => __( 'List plan groups with their plans and mode, newest first.', 'user-registration' ),
 						'input'       => $pagination,
 						'output'      => self::page_schema( $group_detail ),
 						'permission'  => array( __CLASS__, 'members_permission' ),
@@ -1374,7 +1374,7 @@ class UR_Abilities {
 					),
 					'get-membership-group'    => array(
 						'label'       => __( 'Get plan group', 'user-registration' ),
-						'description' => __( 'Read one plan group in full: its name, description, whether it is on, its mode (single, multiple or upgrade), its plans and, for an upgrade group, the upgrade type and the order of the plans from the lowest to the highest. Needs Pro with a Plus or higher plan and the Membership Groups module.', 'user-registration' ),
+						'description' => __( 'Read one plan group in full: its name, description, whether it is on, its mode (single, multiple or upgrade), its plans and, for an upgrade group, the upgrade type and the order of the plans from the lowest to the highest.', 'user-registration' ),
 						'input'       => array( 'id' => $id ),
 						'required'    => array( 'id' ),
 						'output'      => $group_detail,
@@ -1407,7 +1407,7 @@ class UR_Abilities {
 					),
 					'create-membership-group' => array(
 						'label'       => __( 'Create plan group', 'user-registration' ),
-						'description' => __( 'Create a plan group from existing plans, like Add New on the Membership Groups screen. mode is single (a member holds one of its plans) or multiple (several at once). Use mode upgrade, with upgrade_type and upgrade_order, for a group where members can move up to higher plans. Needs Pro with a Plus or higher plan and the Membership Groups module. Shows a preview first.', 'user-registration' ),
+						'description' => __( 'Create a plan group from existing plans, like Add New on the Membership Groups screen. mode is single (a member holds one of its plans) or multiple (several at once). Use mode upgrade, with upgrade_type and upgrade_order, for a group where members can move up to higher plans. Multiple and upgrade groups need Pro with a Plus or higher plan. Shows a preview first.', 'user-registration' ),
 						'level'       => 'write',
 						'confirm'     => true,
 						'input'       => $group_fields,
@@ -1419,7 +1419,7 @@ class UR_Abilities {
 					),
 					'update-membership-group' => array(
 						'label'       => __( 'Change plan group', 'user-registration' ),
-						'description' => __( 'Change a plan group, like Save on the Membership Groups screen. Send only what should change. plan_ids replaces the whole list of plans. To make or change an upgrade group, send mode upgrade with upgrade_type and upgrade_order. Needs Pro with a Plus or higher plan and the Membership Groups module. Shows a preview first.', 'user-registration' ),
+						'description' => __( 'Change a plan group, like Save on the Membership Groups screen. Send only what should change. plan_ids replaces the whole list of plans. To make or change an upgrade group, send mode upgrade with upgrade_type and upgrade_order. Multiple and upgrade groups need Pro with a Plus or higher plan. Shows a preview first.', 'user-registration' ),
 						'level'       => 'write',
 						'confirm'     => true,
 						'input'       => array( 'id' => $id ) + $group_fields,
@@ -1512,7 +1512,7 @@ class UR_Abilities {
 					),
 					'delete-membership-group' => array(
 						'label'       => __( 'Delete plan group', 'user-registration' ),
-						'description' => __( 'Permanently delete one plan group, like Delete on the Membership Groups screen. Refused while a registration form uses it. Needs Pro with a Plus or higher plan. Shows a preview first.', 'user-registration' ),
+						'description' => __( 'Permanently delete one plan group, like Delete on the Membership Groups screen. Refused while a registration form uses it. Shows a preview first.', 'user-registration' ),
 						'level'       => 'delete',
 						'confirm'     => true,
 						'input'       => array( 'id' => $id ),
@@ -1760,7 +1760,7 @@ class UR_Abilities {
 	/**
 	 * Match the capability the settings screen asks for.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return bool
 	 */
@@ -1771,7 +1771,7 @@ class UR_Abilities {
 	/**
 	 * Match the capability the form builder asks for to create or save a form.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Input.
 	 * @return bool
@@ -1794,7 +1794,7 @@ class UR_Abilities {
 	/**
 	 * Match the capability the Users screen asks for to approve, deny or resend.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return bool
 	 */
@@ -1805,7 +1805,7 @@ class UR_Abilities {
 	/**
 	 * Match the capability the Subscriptions screen asks for to add or edit a subscription.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return bool
 	 */
@@ -1816,7 +1816,7 @@ class UR_Abilities {
 	/**
 	 * Match the capability the Users screen asks for to delete members.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return bool
 	 */
@@ -1827,7 +1827,7 @@ class UR_Abilities {
 	/**
 	 * Match the capability the Modules and Addons screen asks for to turn a module or addon on or off.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return bool
 	 */
@@ -1840,7 +1840,7 @@ class UR_Abilities {
 	 *
 	 * Asking for the install right here lends it to the AI user for this call only.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array|null $input Validated input.
 	 * @return bool

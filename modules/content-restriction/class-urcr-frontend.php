@@ -68,7 +68,7 @@ class URCR_Frontend {
 	 * Elementor writes every section into post_content when it saves, so a restricted section would otherwise
 	 * sit in the database in the clear for anything that reads post_content.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param \Elementor\Core\Base\Document $document Document that was just saved.
 	 */

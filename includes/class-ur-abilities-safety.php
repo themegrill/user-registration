@@ -15,7 +15,7 @@ class UR_Abilities_Safety {
 	/**
 	 * Schema of the confirmation code an AI sends back to run a previewed ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return array
 	 */
@@ -30,7 +30,7 @@ class UR_Abilities_Safety {
 	/**
 	 * Allow a preview as an answer, next to the normal answer of the ability.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $output Output schema of the ability.
 	 * @return array
@@ -57,7 +57,7 @@ class UR_Abilities_Safety {
 	/**
 	 * Wrap an ability so it shows a preview first and only runs on a second, confirmed call.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $name    Ability name.
 	 * @param array  $ability Ability definition, with `execute` and `preview` callables.
@@ -101,7 +101,7 @@ class UR_Abilities_Safety {
 		/**
 		 * Filters how many seconds a confirmation code stays valid.
 		 *
-		 * @since xx.xx.xx
+		 * @since 5.3.4
 		 *
 		 * @param int $seconds Seconds, between 10 and 300.
 		 */

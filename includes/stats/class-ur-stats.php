@@ -269,7 +269,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		/**
 		 * Returns how many registration forms an AI assistant created, published or not.
 		 *
-		 * @since xx.xx.xx
+		 * @since 5.3.4
 		 *
 		 * @return int
 		 */
@@ -603,7 +603,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		/**
 		 * Get non-PII Email Health usage and SMTP snapshot data.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @return array<string, mixed>
 		 */
