@@ -210,16 +210,16 @@
         },
         {
             "name": "themegrill/themegrill-sdk",
-            "version": "1.0.6",
+            "version": "1.0.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/themegrill/themegrill-sdk.git",
-                "reference": "31d32cd3b64d69e94cc27119ea4cbafcc6e3a4b3"
+                "reference": "791b6a71bcaff370f3e48199ba81428bf3799b03"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/themegrill/themegrill-sdk/zipball/31d32cd3b64d69e94cc27119ea4cbafcc6e3a4b3",
-                "reference": "31d32cd3b64d69e94cc27119ea4cbafcc6e3a4b3",
+                "url": "https://api.github.com/repos/themegrill/themegrill-sdk/zipball/791b6a71bcaff370f3e48199ba81428bf3799b03",
+                "reference": "791b6a71bcaff370f3e48199ba81428bf3799b03",
                 "shasum": ""
             },
             "require": {
@@ -243,9 +243,9 @@
             "description": "A lightweight SDK that provides common functionality and shared features for ThemeGrill themes and plugins.",
             "support": {
                 "issues": "https://github.com/themegrill/themegrill-sdk/issues",
-                "source": "https://github.com/themegrill/themegrill-sdk/tree/v1.0.6"
+                "source": "https://github.com/themegrill/themegrill-sdk/tree/v1.0.7"
             },
-            "time": "2026-11-27T09:14:34+00:00"
+            "time": "2026-12-09T07:48:19+00:00"
         }
     ],
     "packages-dev": [
