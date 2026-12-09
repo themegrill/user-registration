@@ -31,7 +31,7 @@ class UR_Abilities_Common {
 	 * AI user, WordPress rewrites the quotes inside any HTML in that JSON and breaks it, for example a Terms label with a link.
 	 * What the AI sends is cleaned before it is saved, so the filter is left off for this one save only.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param callable $callback What saves the post.
 	 * @return mixed What the callback returns.

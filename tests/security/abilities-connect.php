@@ -210,6 +210,9 @@ $snippets = $result['snippets'];
 security_assert( 0 === strpos( $snippets['claude'], 'claude mcp add --transport http --scope user shop-example-com "https://shop.example.com/wp-json/mcp/mcp-adapter-default-server" --header "Authorization: Basic ' . $result['code'] . '"' ), 'Claude gets one command, saved for every folder' );
 $cursor = json_decode( $snippets['cursor'], true );
 security_assert( 'https://shop.example.com/wp-json/mcp/mcp-adapter-default-server' === $cursor['mcpServers']['shop-example-com']['url'] && 'Basic ' . $result['code'] === $cursor['mcpServers']['shop-example-com']['headers']['Authorization'], 'Cursor gets a config with the address and the login' );
+preg_match( '#^cursor://anysphere\.cursor-deeplink/mcp/install\?name=shop-example-com&config=(.+)$#', $snippets['cursor_link'], $link );
+$linked = json_decode( base64_decode( rawurldecode( $link[1] ?? '' ) ), true );
+security_assert( 'https://shop.example.com/wp-json/mcp/mcp-adapter-default-server' === ( $linked['url'] ?? '' ) && 'Basic ' . $result['code'] === ( $linked['headers']['Authorization'] ?? '' ) && ! isset( $linked['mcpServers'] ), 'The Add to Cursor link carries the server entry alone, with the address and the login' );
 security_assert( false !== strpos( $snippets['codex'], '[mcp_servers.shop-example-com]' ) && false !== strpos( $snippets['codex'], 'http_headers = { Authorization = "Basic ' . $result['code'] . '" }' ), 'Codex gets a config that signs in with Basic, not Bearer' );
 security_assert( false !== strpos( $snippets['prompt'], $result['endpoint'] ) && false !== strpos( $snippets['prompt'], 'Basic ' . $result['code'] ) && false !== strpos( $snippets['prompt'], 'list my registration forms' ), 'The ready prompt carries the address and the login and ends with a first question' );
 

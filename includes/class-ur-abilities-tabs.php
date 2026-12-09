@@ -20,7 +20,7 @@ class UR_Abilities_Tabs {
 	/**
 	 * The tab names, one for each card, in the order the cards are drawn.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $settings Settings of the AI Integration section.
 	 * @return array
@@ -40,7 +40,7 @@ class UR_Abilities_Tabs {
 	/**
 	 * Add the script and styles of the tabs. Runs only while the AI Integration section is drawn.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $settings Settings of the AI Integration section.
 	 * @return array Unchanged.

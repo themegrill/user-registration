@@ -109,7 +109,7 @@ function ur_find_my_account_in_page( $id ) {
 	return 42 === $id; }
 function ur_find_lost_password_in_page( $id ) {
 	return '43' === (string) $id; }
-foreach ( array( 'get_login_form_settings', 'get_login_field_settings' ) as $function ) {
+foreach ( array( 'get_login_form_settings', 'get_login_field_settings', 'ur_captcha_type_has_keys' ) as $function ) {
 	eval( security_function( $core, $function ) );
 }
 eval( 'class SecurityLoginAjax { public static ' . security_function( 'includes/class-ur-ajax.php', 'login_settings_save_action' ) . ' }' );

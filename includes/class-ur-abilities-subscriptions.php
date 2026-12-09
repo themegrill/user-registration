@@ -224,7 +224,7 @@ class UR_Abilities_Subscriptions {
 	/**
 	 * Describe what assigning a plan would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -252,7 +252,7 @@ class UR_Abilities_Subscriptions {
 	/**
 	 * Assign a plan through the same code as the Add Subscription screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -272,7 +272,7 @@ class UR_Abilities_Subscriptions {
 	/**
 	 * Describe what extending a subscription would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -298,7 +298,7 @@ class UR_Abilities_Subscriptions {
 	/**
 	 * Extend a subscription through the same code as the Edit Subscription screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -318,7 +318,7 @@ class UR_Abilities_Subscriptions {
 	/**
 	 * Describe what cancelling a subscription would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -363,7 +363,7 @@ class UR_Abilities_Subscriptions {
 	/**
 	 * Cancel a subscription through the same code members use to cancel their own.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -394,7 +394,7 @@ class UR_Abilities_Subscriptions {
 	/**
 	 * Describe what deleting a subscription would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -414,7 +414,7 @@ class UR_Abilities_Subscriptions {
 	/**
 	 * Delete a subscription through the same code as the Subscriptions screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error

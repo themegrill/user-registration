@@ -404,7 +404,7 @@ class Frontend {
 	/**
 	 * Drop the stored upgrade snapshots and release the upgrade guard for a member.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param int $user_id     Member user ID.
 	 * @param int $old_item_id Membership ID the member is upgrading from.

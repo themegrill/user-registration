@@ -27,7 +27,7 @@ class UR_Abilities_Guard {
 	/**
 	 * Slugs of the modules and addons AI assistants may not change.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return string[]
 	 */
@@ -35,7 +35,7 @@ class UR_Abilities_Guard {
 		/**
 		 * Filters the modules and addons AI assistants may not turn on or off.
 		 *
-		 * @since xx.xx.xx
+		 * @since 5.3.4
 		 *
 		 * @param string[] $slugs Slugs. Starts with the payment gateways.
 		 */
@@ -45,7 +45,7 @@ class UR_Abilities_Guard {
 	/**
 	 * Whether a role may be given by an AI assistant, or used in a setting it changes.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $role Role key.
 	 * @param string $for  `assign` for a role people are given (no admin-level rights, and it must exist), `block_login` for a
@@ -65,7 +65,7 @@ class UR_Abilities_Guard {
 	/**
 	 * Refuse a role with admin-level rights, so nobody is given more than the AI could give itself.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $role Role key.
 	 * @return true|WP_Error
@@ -81,7 +81,7 @@ class UR_Abilities_Guard {
 	/**
 	 * Refuse a payment gateway module or addon, which carries keys and money settings.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param string $slug Module or addon slug.
 	 * @return true|WP_Error
@@ -97,7 +97,7 @@ class UR_Abilities_Guard {
 	/**
 	 * Refuse a member an AI assistant must never change: the account it works as, or anyone who runs the site.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param WP_User $user   The member.
 	 * @param string  $action `status` or `delete`.

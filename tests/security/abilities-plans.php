@@ -97,6 +97,11 @@ namespace WPEverest\URMembership\Admin\Services {
 			return ! empty( $GLOBALS['groups_on'] );
 		}
 
+		/** Whether the plan allows the multiple and upgrade modes. */
+		public static function supports_modes() {
+			return ! empty( $GLOBALS['groups_on'] );
+		}
+
 		public function create_membership_groups( $json ) {
 			$data                 = json_decode( stripslashes( $json ), true );
 			$GLOBALS['group_in'][] = $data;
@@ -136,6 +141,15 @@ namespace WPEverest\URMembership\Admin\Services {
 				'status'              => true,
 				'membership_group_id' => $id,
 			);
+		}
+	}
+}
+
+namespace WPEverest\URMembership\Admin\MembershipGroups {
+	class MembershipGroups {
+		/** Records that the module was turned on, as the Add Group screen does. */
+		public static function enable_module() {
+			$GLOBALS['module_enabled'] = true;
 		}
 	}
 }
@@ -414,12 +428,29 @@ namespace {
 	security_assert( 'ur_abilities_not_found' === code( UR_Abilities_Data::update_membership( array( 'id' => 999, 'name' => 'X' ) ) ) && 'ur_abilities_not_found' === code( UR_Abilities_Data::update_membership( array( 'id' => 14, 'name' => 'X' ) ) ), 'A plan that does not exist cannot be changed' );
 
 	// Plan groups.
+	// Groups of one plan at a time work on every plan, as on the Membership Groups screen. Only the multiple and upgrade modes need Pro and a Plus plan.
 	$groups_on = false;
-	foreach ( array( 'list_membership_groups' => array(), 'create_membership_group' => array( 'name' => 'G', 'plan_ids' => array( 10 ) ), 'update_membership_group' => array( 'id' => 50, 'name' => 'G' ), 'preview_create_membership_group' => array( 'name' => 'G', 'plan_ids' => array( 10 ) ) ) as $method => $args ) {
-		$locked = UR_Abilities_Data::$method( $args );
-		security_assert( 'ur_ability_plan_required' === code( $locked ) && 403 === status( $locked ), 'Groups need Pro, a Plus plan and the module: ' . $method );
+	$list      = UR_Abilities_Data::list_membership_groups( array( 'page' => 1, 'per_page' => 20 ) );
+	security_assert( ! is_wp_error( $list ) && 2 === count( $list['items'] ), 'Groups can be listed on a plan without the group modes' );
+	security_assert( 50 === UR_Abilities_Data::get_membership_group( array( 'id' => 50 ) )['id'], 'A group can be read on a plan without the group modes' );
+	$GLOBALS['module_enabled'] = false;
+	$GLOBALS['group_in']       = array();
+	$free_group                = UR_Abilities_Data::create_membership_group( array( 'name' => 'Basic', 'plan_ids' => array( 10 ), 'mode' => 'single' ) );
+	security_assert( ! is_wp_error( $free_group ) && 'single' === $free_group['mode'] && true === $GLOBALS['module_enabled'], 'A group of one plan at a time can be created on any plan, and it turns the module on like the Add Group screen' );
+	unset( $posts[ $free_group['id'] ] );
+	foreach ( array( 'multiple', 'upgrade' ) as $mode ) {
+		$GLOBALS['group_in'] = array();
+		$locked              = UR_Abilities_Data::create_membership_group( array( 'name' => 'G', 'plan_ids' => array( 10, 11 ), 'mode' => $mode ) );
+		security_assert( 'ur_ability_plan_required' === code( $locked ) && 403 === status( $locked ) && array() === $GLOBALS['group_in'], 'The ' . $mode . ' mode needs Pro and a Plus plan' );
+		security_assert( 'ur_ability_plan_required' === code( UR_Abilities_Data::preview_create_membership_group( array( 'name' => 'G', 'plan_ids' => array( 10, 11 ), 'mode' => $mode ) ) ), 'The ' . $mode . ' mode is refused in the preview too' );
 	}
-	$groups_on = true;
+	security_assert( 'ur_ability_plan_required' === code( UR_Abilities_Data::update_membership_group( array( 'id' => 50, 'mode' => 'multiple' ) ) ), 'A group cannot be moved to the multiple mode without the plan' );
+	$GLOBALS['group_in'] = array();
+	$renamed             = UR_Abilities_Data::update_membership_group( array( 'id' => 51, 'name' => 'Renamed upgrades' ) );
+	security_assert( ! is_wp_error( $renamed ) && 'upgrade' === $renamed['mode'], 'A group already in the upgrade mode can still be renamed without the plan' );
+	UR_Abilities_Data::update_membership_group( array( 'id' => 51, 'name' => 'Upgrades' ) );
+	$GLOBALS['group_in'] = array();
+	$groups_on           = true;
 
 	$list = UR_Abilities_Data::list_membership_groups( array( 'page' => 1, 'per_page' => 20 ) );
 	security_assert( 2 === count( $list['items'] ) && 51 === $list['items'][0]['id'] && 'upgrade' === $list['items'][0]['mode'] && array( 10, 11 ) === $list['items'][1]['plan_ids'] && 'Tiers' === $list['items'][1]['name'] && false === $list['has_more'], 'Plan groups are listed newest first with their mode and plans' );

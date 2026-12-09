@@ -84,7 +84,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Lay a form's fields out in rows and columns and save it through the same code as the form builder.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -174,7 +174,7 @@ class UR_Abilities_Forms {
 	/**
 	 * List the form templates a new form can start from, as on the Add New form screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @return array
 	 */
@@ -201,7 +201,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Create a draft form from a template through the same code as the Add New form screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -260,7 +260,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Add a field to a form and save it through the same code as the form builder.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -371,7 +371,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Change a field's label, required setting, placeholder, description or choices.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -397,7 +397,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Describe what removing a field would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -434,7 +434,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Remove a field and save the form through the same code as the form builder.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -466,7 +466,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Move a field after another field, or to the top of the form.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -499,7 +499,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Read the form settings AI assistants may change, with the shortcode that places the form.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -541,7 +541,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Describe what changing form settings would do.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -570,7 +570,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Change form settings through the same code as the form builder.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -928,7 +928,7 @@ class UR_Abilities_Forms {
 	/**
 	 * List invite codes, including a raw list, the way the Invite Codes screen does.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -954,7 +954,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Add one invite code for a form, like Add New on the Invite Codes screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -999,7 +999,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Generate random invite codes for a form, like Generate Random Codes.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -1055,7 +1055,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Point an existing invite code at a form, like Select Form on the Invite Codes screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -1073,7 +1073,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Change an invite code, like Edit on the Invite Codes screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -1155,7 +1155,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Say which invite codes would be deleted.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
@@ -1177,7 +1177,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Delete invite codes, like Delete and the bulk delete on the Invite Codes screen.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -1206,7 +1206,7 @@ class UR_Abilities_Forms {
 	/**
 	 * Add invite codes from a list, like Import Invite Codes. A code that already exists is left as it is.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
@@ -1267,7 +1267,7 @@ class UR_Abilities_Forms {
 	/**
 	 * An invite code field stays locked until a code is tied to the form.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param int    $form_id Form ID.
 	 * @param string $code    Code to link, or empty to use one already on the form.

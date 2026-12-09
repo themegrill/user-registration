@@ -21,7 +21,7 @@ class UR_Abilities_Settings {
 	/**
 	 * Add AI Integration at the top of the Advanced sections, which also makes it the one Advanced opens on.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $sections Sections of the Advanced settings.
 	 * @return array
@@ -33,7 +33,7 @@ class UR_Abilities_Settings {
 	/**
 	 * Give the AI Integration section its settings, starting with the master switch.
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $settings Settings of the open Advanced section.
 	 * @return array
@@ -48,7 +48,7 @@ class UR_Abilities_Settings {
 		/**
 		 * Filters the settings of the AI Integration section, so each part adds its own card from its own code.
 		 *
-		 * @since xx.xx.xx
+		 * @since 5.3.4
 		 *
 		 * @param array $settings Title and cards of the section.
 		 */

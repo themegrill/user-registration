@@ -112,7 +112,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 *
 	 * Optional keys: membership_id, date_from and date_to (Y-m-d).
 	 *
-	 * @since xx.xx.xx
+	 * @since 5.3.4
 	 *
 	 * @param array $args Filters.
 	 *
@@ -249,7 +249,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @param int    $order_id            Order ID.
 	 * @param string $subscription_coupon Fallback from urms.coupon (may be empty on deferred upgrades).
 	 * @return string
-	 * @since x.x.x
+	 * @since 5.3.4
 	 */
 	public function resolve_order_coupon( $order_id, $subscription_coupon = '' ) {
 		$claim = $this->get_order_meta_by_order_id_and_meta_key( $order_id, 'urm_coupon_usage_claim' );
@@ -680,7 +680,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 *
 	 * @param int $id Order ID.
 	 * @return bool|int|\mysqli_result|null
-	 * @since x.x.x
+	 * @since 5.3.4
 	 */
 	public function delete( $id ) {
 		$this->settle_coupon_claim( $id, 'failed' );
@@ -698,7 +698,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @param string      $coupon_code Claimed coupon code.
 	 * @param array|false $order       The created order row, or false when creation failed.
 	 * @return bool True when the claim is accounted for by the order.
-	 * @since x.x.x
+	 * @since 5.3.4
 	 */
 	public function keep_coupon_claim( $coupon_code, $order ) {
 		$kept = ! empty( $order ) && ( 'completed' === $order['status'] || false !== $this->update_order_meta(

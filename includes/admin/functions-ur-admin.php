@@ -451,7 +451,7 @@ function ur_admin_form_settings( $form_id = 0 ) {
  * The save in ur_update_form_settings() expects every setting and blanks the ones left out, so this passes the
  * current value of each setting it is not asked to change.
  *
- * @since xx.xx.xx
+ * @since 5.3.4
  *
  * @param int   $form_id Form ID.
  * @param array $values  New values keyed by setting ID.

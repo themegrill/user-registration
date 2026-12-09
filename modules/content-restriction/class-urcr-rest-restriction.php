@@ -227,7 +227,7 @@ class URCR_REST_Restriction {
 	 * IDs of every post matching the query that the current user cannot access.
 	 * No post can be skipped, or the totals would leak again, so the scan runs in chunks and holds one chunk of posts in memory at a time.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param array $args WP_Query arguments built by the REST controller.
 	 * @return int[]
@@ -269,7 +269,7 @@ class URCR_REST_Restriction {
 	/**
 	 * Drop checked posts from the in-memory cache, unless an external object cache holds them for other requests.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param int[] $post_ids Post IDs that were just access checked.
 	 */
@@ -335,7 +335,7 @@ class URCR_REST_Restriction {
 	 * Leave inaccessible posts out of REST collection and search queries.
 	 * Done in the query so X-WP-Total and X-WP-TotalPages cannot be used to probe restricted content.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param array           $args    WP_Query arguments built by the REST posts or search controller.
 	 * @param WP_REST_Request $request Request object.
@@ -402,7 +402,7 @@ class URCR_REST_Restriction {
 	 * Elementor keeps a plain copy of every section in post_content, which REST serves without the render time restriction.
 	 * The edit context is left alone: it needs the edit capability and the block editor reads content.raw from it.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param WP_REST_Response $response Response object.
 	 * @param WP_Post          $post     Post being prepared.

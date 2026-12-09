@@ -33,6 +33,8 @@ namespace {
 		return 'https://site.test/login'; }
 	function esc_html__( $s ) {
 		return $s; }
+	function urm_get_membership_process() {
+		return array(); }
 
 	$GLOBALS['options'] = array( 'user_registration_global_paypal_test_email_address' => MERCHANT );
 
@@ -53,6 +55,7 @@ namespace {
 		. 'public function validate_ipn( $mode ) { return true; }'
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'handle_membership_paypal_ipn' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'is_cancelled_with_paypal_id' )
+		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'get_merchant_email' )
 		. '}'
 	);
 
@@ -146,4 +149,75 @@ namespace {
 		);
 		security_assert( array() === deliver_ipn( $fields ), "A foreign merchant's {$type} IPN changes nothing" );
 	}
+
+	/** Checkout only reaches the legacy flow through this router, so a saved merchant email must be enough for it. */
+	function ur_is_paypal_old_installation() {
+		return true; }
+	eval(
+		'class PaypalRouterHarness { public function get_paypal_mode_key() { return "live"; } '
+		. security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'should_fallback_to_legacy_paypal' )
+		. '}'
+	);
+	$route = function ( $options ) {
+		$GLOBALS['options'] = $options;
+		$context            = array( 'paypal_options' => array() );
+		return ( new PaypalRouterHarness() )->should_fallback_to_legacy_paypal( $context );
+	};
+	security_assert( $route( array( 'user_registration_global_paypal_live_email_address' => 'live@example.com' ) ), 'A live merchant email alone routes to the legacy checkout' );
+	security_assert( $route( array( 'user_registration_global_paypal_email_address' => 'old@example.com' ) ), 'The older merchant email alone routes to the legacy checkout' );
+	security_assert( $route( array( 'user_registration_global_paypal_live_admin_email' => 'wizard@example.com' ) ), 'The wizard admin email still routes to the legacy checkout' );
+	security_assert( ! $route( array( 'user_registration_global_paypal_test_email_address' => 'test@example.com' ) ), 'A test email does not route a live checkout' );
+	$GLOBALS['options'] = array( 'user_registration_global_paypal_live_email_address' => 'live@example.com' );
+	$checkout_harness   = new WPEverest\URMembership\Admin\Services\Paypal\IpnHarness();
+	security_assert( 'live@example.com' === $checkout_harness->get_merchant_email( 'production', '' ), 'Live checkout pays the live merchant email' );
+
+	// Live mode reads the _live_ option the settings screen saves, and still honours the address older subscriptions used.
+	$live               = 'live@example.com';
+	$old                = 'old@example.com';
+	$GLOBALS['options'] = array(
+		'user_registration_global_paypal_mode' => 'production',
+		'user_registration_global_paypal_live_email_address' => $live,
+	);
+	security_assert( 1 === count( deliver_ipn( cancel_fields( $live, PAYPAL_SUB ) ) ), 'Live mode accepts the live merchant email when it is the only one saved' );
+	$GLOBALS['options']['user_registration_global_paypal_email_address'] = $old;
+	security_assert( 1 === count( deliver_ipn( cancel_fields( $live, PAYPAL_SUB ) ) ), 'The live email is accepted when an older address is also saved' );
+	security_assert( 1 === count( deliver_ipn( cancel_fields( strtoupper( $old ), PAYPAL_SUB ) ) ), 'A subscription signed up with the older address can still be cancelled' );
+	// A checkout started before the update has no PayPal ID on record yet; it must still pass the merchant check.
+	deliver_ipn( cancel_fields( $old, 'I-NOT-ON-RECORD' ) );
+	security_assert( ! in_array( 'log_transaction_failure', $GLOBALS['log_codes'], true ), 'The older address passes the merchant check before a PayPal ID is on record' );
+	security_assert( array() === deliver_ipn( cancel_fields( 'attacker@evil.test', PAYPAL_SUB ) ), 'Live mode still ignores a foreign merchant' );
+	$GLOBALS['options']['user_registration_global_paypal_live_email_address'] = '';
+	security_assert( 1 === count( deliver_ipn( cancel_fields( $old, PAYPAL_SUB ) ) ), 'A blank live field falls back to the older address' );
+
+	// With no older site option, live mode used to bill the membership's email, so its subscriptions still name it.
+	$GLOBALS['options'] = array(
+		'user_registration_global_paypal_mode' => 'production',
+		'user_registration_global_paypal_live_email_address' => $live,
+	);
+	security_assert( 1 === count( deliver_ipn( cancel_fields( MERCHANT, PAYPAL_SUB ) ) ), 'A subscription billed to the membership email can still be cancelled' );
+
+	// A field saved blank is not an address: it falls through to the next one.
+	$GLOBALS['options'] = array(
+		'user_registration_global_paypal_test_email_address' => '',
+		'user_registration_global_paypal_email_address'      => $old,
+	);
+	security_assert( $old === $checkout_harness->get_merchant_email( 'test', MERCHANT ), 'A blank test field falls back to the older address' );
+	$GLOBALS['options']['user_registration_global_paypal_email_address'] = '';
+	security_assert( MERCHANT === $checkout_harness->get_merchant_email( 'test', MERCHANT ), 'Blank site fields fall back to the membership email' );
+	$GLOBALS['options']['user_registration_global_paypal_test_email_address'] = 'test@example.com';
+	security_assert( 'test@example.com' === $checkout_harness->get_merchant_email( 'test', MERCHANT ), 'Test mode pays the test email' );
+
+	// PayPal is only offered when the setup check agrees, so a blank mode field must fall back there too.
+	function urm_is_payment_gateway_enabled() {
+		return true; }
+	if ( ! function_exists( 'apply_filters' ) ) {
+		function apply_filters( $hook, $value ) {
+			return $value; }
+	}
+	eval( security_function( 'includes/Functions/CoreFunctions.php', 'urm_is_payment_gateway_configured' ) );
+	$GLOBALS['options'] = array(
+		'user_registration_global_paypal_test_email_address' => '',
+		'user_registration_global_paypal_email_address'      => $old,
+	);
+	security_assert( urm_is_payment_gateway_configured( 'paypal' ), 'PayPal stays offered when a blank mode field has an older address behind it' );
 }
