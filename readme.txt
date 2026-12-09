@@ -1,4 +1,4 @@
-=== User Registration & Membership - Custom Registration Form, Login Form, Paid Membership, User Profile, Payments, Content Restriction ===
+=== User Registration & Membership - Custom Registration Form, Login Form, Paid Membership, User Profile, Payment, Content Restriction ===
 Contributors: WPEverest
 Tags: registration form, login form, membership, content restriction, user profile
 Requires at least: 5.5
@@ -8,11 +8,11 @@ Stable tag: 5.3.4
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
-Drag-and-drop registration and login forms with user profiles. Add free or paid memberships, payments and content restriction when you need them.
+Drag-and-drop registration form and login form with user profiles. Add free or paid memberships, payments and content restriction when you need them.
 
 == Description ==
 
-== Just need better registration and login? ==
+== Just need better user registration and login? ==
 Drag-and-drop registration forms, a ready-made login form, user profiles and My Account pages, email verification, admin approval, and spam protection (reCAPTCHA, hCaptcha, Cloudflare Turnstile, Akismet, honeypot), all free.
 
 == Running a membership site? ==
@@ -24,7 +24,7 @@ Add free or paid membership plans to the same form, take payments with Stripe, P
 
 https://youtu.be/jbiBJdowxG0
 
-* __Registration Form Builder__: Build custom WordPress registration forms. Drag fields onto the canvas, arrange them visually, and configure settings in a few clicks.
+* __Registration Form Builder__: Build custom WordPress user registration forms. Drag fields onto the canvas, arrange them visually, and configure settings in a few clicks.
 * __Login Form__: Start with a ready-made login form and customize it: form style, login method, CAPTCHA, and login/logout redirects.
 * __Pre-built Form Templates__: Start from professionally designed registration form templates and adjust fields and styling to fit your site.
 * __Live Form Preview__: Check registration and login forms in real time before you publish.
@@ -42,7 +42,6 @@ https://youtu.be/czohMTVfLrw
 * __Membership Upgrade Path__: Define upgrade paths between tiers so members can move up without losing access.
 * __Masteriyo Course Integration__: Sell courses through memberships with the Masteriyo LMS integration.
 * __Membership Analytics__: See total registrations, approved users and pending requests on one dashboard.
-* __AI Abilities (MCP Ready)__: Built-in WordPress Abilities support lets AI assistants read your forms, members, plans, subscriptions and payments. Connect in a click with [Easy MCP AI](https://easymcpai.com/) or the official MCP Adapter.
 
 == User Profile & My Account ==
 
@@ -60,6 +59,12 @@ https://youtu.be/czohMTVfLrw
 * __Payment Gateways (free)__: PayPal, Stripe and bank transfer.
 * __Payment Options__: One-time, fixed-term and lifetime memberships in the free version. Recurring subscriptions are in Pro.
 * __Payment History__: Track every transaction with status, date and gateway, visible to admins and members.
+
+= Let Claude, ChatGPT or Cursor manage your members and registration forms (MCP) =
+
+Connect an AI assistant to User Registration & Membership and run your site by chatting. Ask it to build a registration form, add a field, review this week's new members, check a membership plan or read your form analytics, and it does the work for you.
+
+User Registration & Membership registers its form, member and membership actions as WordPress abilities, so any MCP-compatible assistant can use them, including Claude, ChatGPT and Cursor. Connect in a click with [Easy MCP AI](https://easymcpai.com/) or the official MCP Adapter.
 
 == User Registration & Membership Pro Features ==
 
