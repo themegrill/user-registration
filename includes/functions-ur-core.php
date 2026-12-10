@@ -2758,12 +2758,12 @@ function ur_get_user_extra_fields( $user_id, $action = '' ) {
 				if ( isset( $row_data->type ) && 'repeater' === $row_data->type ) {
 
 					if ( array_key_exists( 'user_registration_' . $row_data->field_name, $all_meta_for_user ) ) {
-						$repeater_rows = maybe_unserialize(
+						$repeater_rows = ur_maybe_unserialize(
 							$all_meta_for_user[ 'user_registration_' .
 												$row_data->field_name ]
 						);
 
-						if ( ! empty( $repeater_rows ) ) {
+						if ( is_array( $repeater_rows ) && ! empty( $repeater_rows ) ) {
 							foreach ( $repeater_rows as $fields ) {
 								foreach ( $fields as $field ) {
 									$field_value = $field->value;
@@ -2805,12 +2805,12 @@ function ur_get_user_extra_fields( $user_id, $action = '' ) {
 			$field_key = str_replace( 'user_registration_', '', $field_key );
 
 			if ( is_serialized( $value ) ) {
-				$value = unserialize( $value, array( 'allowed_classes' => false ) ); //phpcs:ignore.
+				$value = ur_maybe_unserialize( $value );
 
 				if ( is_array( $value ) ) {
 					$value = implode( ',', $value );
 				} else {
-					$value = (string) $value;
+					$value = is_scalar( $value ) ? (string) $value : '';
 				}
 			}
 
