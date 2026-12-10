@@ -16,6 +16,11 @@ function ur_string_to_bool( $value ) {
 	return in_array( $value, array( true, 1, '1', 'true', 'yes', 'on' ), true ); }
 eval( security_function( 'includes/functions-ur-core.php', 'ur_sanitize_tooltip' ) );
 eval( security_function( 'includes/functions-ur-core.php', 'ur_sanitize_checkbox_profile_value' ) );
+eval( security_function( 'includes/functions-ur-core.php', 'ur_maybe_unserialize' ) );
+function is_serialized( $value ) {
+	return is_string( $value ) && 1 === preg_match( '/^[aOs]:\d+:/', $value ); }
+function wp_parse_args( $args, $defaults ) {
+	return array_merge( $defaults, $args ); }
 eval( security_function( 'includes/functions-ur-core.php', 'urm_process_profile_fields' ) );
 eval( 'class SecurityAdminProfile { public $fields = array();' . security_function( 'includes/admin/class-ur-admin-profile.php', 'update_user_profile' ) . ' public function get_user_meta_by_form_fields() { return array( array( "fields" => $this->fields ) ); } }' );
 function ur_get_form_id_by_userid() {
@@ -120,6 +125,26 @@ $admin_profile->fields = array(
 $admin_profile->update_user_profile( 3 );
 security_assert( ! array_key_exists( 'user_registration_legacy', $GLOBALS['saved_meta'] ), 'A stored list on a no-option checkbox survives an admin save that omits it' );
 security_assert( '' === $GLOBALS['saved_meta']['user_registration_colors'], 'A checkbox with options is still cleared when unchecked' );
+
+// A legacy list stored as a serialized string survives; a stored object payload is cleared and never built.
+$GLOBALS['stored']     = array(
+	'user_registration_legacy'  => 'a:2:{i:0;s:1:"a";i:1;s:1:"b";}',
+	'user_registration_hostile' => $serialized,
+);
+$GLOBALS['saved_meta'] = array();
+$admin_profile->fields = array(
+	'user_registration_legacy'  => array(
+		'type'    => 'checkbox',
+		'choices' => array(),
+	),
+	'user_registration_hostile' => array(
+		'type'    => 'checkbox',
+		'choices' => array(),
+	),
+);
+$admin_profile->update_user_profile( 3 );
+security_assert( ! array_key_exists( 'user_registration_legacy', $GLOBALS['saved_meta'] ), 'A legacy serialized list on a no-option checkbox survives an admin save' );
+security_assert( '' === $GLOBALS['saved_meta']['user_registration_hostile'], 'A stored object payload is cleared by an admin save without being built' );
 
 $source = file_get_contents( dirname( __DIR__, 2 ) . '/includes/admin/class-ur-admin-profile.php' );
 security_assert( false === strpos( $source, "\$form_fields[ \$key ]['choices'] = \$unserialized_checkbox_value;" ), 'The admin profile no longer builds options from stored values' );

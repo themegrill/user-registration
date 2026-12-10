@@ -3411,7 +3411,7 @@ function ur_parse_name_values_for_smart_tags( $user_id, $form_id, $valid_form_da
 			$field_name = isset( $form_data['field_key'] ) ? $form_data['field_key'] : '';
 			$value      = isset( $form_data['default'] ) ? $form_data['default'] : '';
 			if ( 'checkbox' === $field_name && ! empty( $value ) ) {
-				$unserialized_value = unserialize( $form_data['default'] );
+				$unserialized_value = ur_maybe_unserialize( $form_data['default'] );
 
 				if ( is_array( $unserialized_value ) ) {
 					$value = implode( ', ', $unserialized_value );
