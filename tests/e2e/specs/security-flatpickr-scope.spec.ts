@@ -63,6 +63,8 @@ test("The date picker ignores elements outside the plugin's forms and never read
 			(document.getElementById("outside") as HTMLElement).click();
 			(document.getElementById("wrapped") as HTMLElement).click();
 			(document.getElementById("dob") as HTMLElement).click();
+			// An injected image reports its error on a later task, so give it one before reading the flag.
+			await new Promise((r) => setTimeout(r, 300));
 			const w = window as unknown as { __pwn?: number };
 			return {
 				pwn: w.__pwn ?? 0,
@@ -110,6 +112,8 @@ test("The profile screen date picker never reads arrows from data attributes (is
 	const result = await page.evaluate(async (hostile) => {
 		document.body.innerHTML = `<input id="d" type="text" class="ur-flatpickr-field" data-id="d" data-prev-arrow="${hostile.replace(/"/g, "&quot;")}" data-next-arrow="${hostile.replace(/"/g, "&quot;")}">`;
 		(document.getElementById("d") as HTMLElement).click();
+		// An injected image reports its error on a later task, so give it one before reading the flag.
+		await new Promise((r) => setTimeout(r, 300));
 		return {
 			pwn: (window as unknown as { __pwn?: number }).__pwn ?? 0,
 			images: document.querySelectorAll("img").length,
