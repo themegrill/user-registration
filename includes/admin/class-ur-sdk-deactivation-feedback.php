@@ -102,7 +102,7 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 					'type' => 'textarea',
 				),
 				'id999' => array(
-					'id'   => 'Other',
+					'id'   => 999,
 					'type' => 'textarea',
 				),
 			);
