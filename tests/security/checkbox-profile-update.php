@@ -17,6 +17,9 @@ function ur_string_to_bool( $value ) {
 eval( security_function( 'includes/functions-ur-core.php', 'ur_sanitize_tooltip' ) );
 eval( security_function( 'includes/functions-ur-core.php', 'ur_sanitize_checkbox_profile_value' ) );
 eval( security_function( 'includes/functions-ur-core.php', 'ur_maybe_unserialize' ) );
+eval( security_function( 'includes/functions-ur-core.php', 'ur_parse_name_values_for_smart_tags' ) );
+function apply_filters( $hook, $value ) {
+	return $value; }
 function is_serialized( $value ) {
 	return is_string( $value ) && 1 === preg_match( '/^[aOs]:\d+:/', $value ); }
 function wp_parse_args( $args, $defaults ) {
@@ -145,6 +148,31 @@ $admin_profile->fields = array(
 $admin_profile->update_user_profile( 3 );
 security_assert( ! array_key_exists( 'user_registration_legacy', $GLOBALS['saved_meta'] ), 'A legacy serialized list on a no-option checkbox survives an admin save' );
 security_assert( '' === $GLOBALS['saved_meta']['user_registration_hostile'], 'A stored object payload is cleared by an admin save without being built' );
+
+// A stored object payload in a checkbox value is never built, and never crashes the smart-tag output.
+/** Test double whose destructor records that a stored object payload was built. */
+class SecurityGadget {
+	public function __destruct() {
+		$GLOBALS['gadget_fired'] = true;
+	}
+}
+function smart_tag_checkbox_value( $stored ) {
+	$parsed = ur_parse_name_values_for_smart_tags(
+		3,
+		5,
+		array(
+			'user_registration_agree' => array(
+				'label'     => 'Agree',
+				'field_key' => 'checkbox',
+				'default'   => $stored,
+			),
+		)
+	);
+	return $parsed[0]['checkbox'];
+}
+security_assert( '' === smart_tag_checkbox_value( 'O:14:"SecurityGadget":0:{}' ), 'A serialized object in a checkbox value is dropped from smart tags without a fatal' );
+security_assert( empty( $GLOBALS['gadget_fired'] ), 'A serialized object in a checkbox value is never instantiated by smart tags' );
+security_assert( 'a, b' === smart_tag_checkbox_value( 'a:2:{i:0;s:1:"a";i:1;s:1:"b";}' ), 'A legacy serialized list still prints in smart tags' );
 
 $source = file_get_contents( dirname( __DIR__, 2 ) . '/includes/admin/class-ur-admin-profile.php' );
 security_assert( false === strpos( $source, "\$form_fields[ \$key ]['choices'] = \$unserialized_checkbox_value;" ), 'The admin profile no longer builds options from stored values' );

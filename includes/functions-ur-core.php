@@ -3416,7 +3416,7 @@ function ur_parse_name_values_for_smart_tags( $user_id, $form_id, $valid_form_da
 				if ( is_array( $unserialized_value ) ) {
 					$value = implode( ', ', $unserialized_value );
 				} else {
-					$value = (string) $unserialized_value;
+					$value = is_scalar( $unserialized_value ) ? (string) $unserialized_value : '';
 				}
 			}
 		} else {
@@ -8332,12 +8332,12 @@ if ( ! function_exists( 'ur_sanitize_checkbox_profile_value' ) ) {
 	 * Arrays keep only the options the field offers, using the same matching as the registration check.
 	 * A field with no options is one box, so a single value is stored as '1' when ticked and '' otherwise.
 	 *
-	 * @param mixed       $value Submitted value, an array or its JSON string.
+	 * @param mixed       $value Submitted value: an array, its JSON string, or a single on/off value.
 	 * @param object|null $field Form field definition from ur_get_form_field_data().
 	 *
 	 * @since xx.xx.xx
 	 *
-	 * @return mixed Array of values, or a sanitized scalar.
+	 * @return mixed Array of values, the matching option, or '1' or '' for a no-option checkbox.
 	 */
 	function ur_sanitize_checkbox_profile_value( $value, $field = null ) {
 		if ( is_string( $value ) ) {
