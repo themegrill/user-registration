@@ -35,11 +35,13 @@ test("The date picker ignores elements outside the plugin's forms and never read
     async ({ init, hostile }) => {
       document.body.innerHTML =
         `<span id="outside" class="ur-flatpickr-field" data-prev-arrow="${hostile.replace(/"/g, "&quot;")}" data-next-arrow="${hostile.replace(/"/g, "&quot;")}"></span>` +
-        '<div class="ur-frontend-form"><input id="dob" type="text" data-id="dob" class="ur-flatpickr-field"' +
+        '<div class="ur-frontend-form"><span id="wrapped" class="ur-flatpickr-field" data-id="wrapped"' +
+        ` data-prev-arrow="${hostile.replace(/"/g, "&quot;")}" data-next-arrow="${hostile.replace(/"/g, "&quot;")}"></span><input id="dob" type="text" data-id="dob" class="ur-flatpickr-field"` +
         ` data-prev-arrow="${hostile.replace(/"/g, "&quot;")}" data-next-arrow="${hostile.replace(/"/g, "&quot;")}"></div>`;
       // eslint-disable-next-line no-eval
       (0, eval)(init);
       (document.getElementById("outside") as HTMLElement).click();
+      (document.getElementById("wrapped") as HTMLElement).click();
       (document.getElementById("dob") as HTMLElement).click();
       await new Promise((r) => setTimeout(r, 500));
       const w = window as unknown as { __pwn?: number };
@@ -48,6 +50,8 @@ test("The date picker ignores elements outside the plugin's forms and never read
         images: document.querySelectorAll("img").length,
         outsideInitialised: !!(document.getElementById("outside") as unknown as { _flatpickr?: unknown })._flatpickr,
         insideInitialised: !!(document.getElementById("dob") as unknown as { _flatpickr?: unknown })._flatpickr,
+        // A wrapper class is author-controllable, so the static arrows, not the selector, must hold on their own.
+        wrappedInitialised: !!(document.getElementById("wrapped") as unknown as { _flatpickr?: unknown })._flatpickr,
         arrowSvgs: document.querySelectorAll(".flatpickr-prev-month svg, .flatpickr-next-month svg").length,
       };
     },
@@ -58,5 +62,22 @@ test("The date picker ignores elements outside the plugin's forms and never read
   expect(result.images).toBe(0);
   expect(result.outsideInitialised).toBe(false);
   expect(result.insideInitialised).toBe(true);
+  expect(result.wrappedInitialised).toBe(true);
+  expect(result.arrowSvgs).toBe(4);
+});
+
+test("The profile screen date picker never reads arrows from data attributes (isolated browser) @fresh @security", async ({ page }) => {
+  await datePickerPage(page);
+  await page.addScriptTag({ path: path.join(root, "assets/js/admin/ur-profile-datepicker.js") });
+
+  const result = await page.evaluate(async (hostile) => {
+    document.body.innerHTML = `<input id="d" type="text" class="ur-flatpickr-field" data-id="d" data-prev-arrow="${hostile.replace(/"/g, "&quot;")}" data-next-arrow="${hostile.replace(/"/g, "&quot;")}">`;
+    (document.getElementById("d") as HTMLElement).click();
+    await new Promise((r) => setTimeout(r, 500));
+    return { pwn: (window as unknown as { __pwn?: number }).__pwn ?? 0, images: document.querySelectorAll("img").length, arrowSvgs: document.querySelectorAll(".flatpickr-prev-month svg, .flatpickr-next-month svg").length };
+  }, HOSTILE_ARROW);
+
+  expect(result.pwn).toBe(0);
+  expect(result.images).toBe(0);
   expect(result.arrowSvgs).toBe(2);
 });
