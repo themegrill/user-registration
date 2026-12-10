@@ -123,6 +123,7 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 				array(),
 				UR_VERSION
 			);
+			wp_style_add_data( 'urm-deactivation-popup', 'rtl', 'replace' );
 			wp_enqueue_script(
 				'urm-deactivation-popup',
 				$base . 'js/admin/urm-deactivation-popup.js',
