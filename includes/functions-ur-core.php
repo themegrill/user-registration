@@ -8330,7 +8330,7 @@ if ( ! function_exists( 'ur_sanitize_checkbox_profile_value' ) ) {
 	 * Clean a checkbox value submitted through a profile update.
 	 *
 	 * Arrays keep only the options the field offers, using the same matching as the registration check.
-	 * A field with no options keeps plain, sanitized text.
+	 * A field with no options is one box, so a single value is stored as '1' when ticked and '' otherwise.
 	 *
 	 * @param mixed       $value Submitted value, an array or its JSON string.
 	 * @param object|null $field Form field definition from ur_get_form_field_data().
@@ -8376,7 +8376,7 @@ if ( ! function_exists( 'ur_sanitize_checkbox_profile_value' ) ) {
 				return '';
 			}
 			if ( empty( $allowed ) ) {
-				return is_string( $value ) ? sanitize_text_field( $value ) : $value;
+				return true === ur_string_to_bool( $value ) ? '1' : '';
 			}
 
 			return in_array( (string) $value, $allowed, true ) ? $value : array();

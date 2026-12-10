@@ -13,7 +13,7 @@ require __DIR__ . '/bootstrap.php';
 function wp_kses( $value, $allowed ) {
 	return strip_tags( $value, '<strong><em><br>' ); }
 function ur_string_to_bool( $value ) {
-	return in_array( $value, array( true, 1, '1', 'true', 'yes' ), true ); }
+	return in_array( $value, array( true, 1, '1', 'true', 'yes', 'on' ), true ); }
 eval( security_function( 'includes/functions-ur-core.php', 'ur_sanitize_tooltip' ) );
 eval( security_function( 'includes/functions-ur-core.php', 'ur_sanitize_checkbox_profile_value' ) );
 eval( security_function( 'includes/functions-ur-core.php', 'urm_process_profile_fields' ) );
@@ -23,7 +23,7 @@ function ur_get_form_id_by_userid() {
 function user_registration_form_data() {
 	return array(); }
 function maybe_unserialize( $value ) {
-	return $value; }
+	throw new RuntimeException( 'maybe_unserialize must not run on user meta' ); }
 function get_user_meta( $user_id, $key ) {
 	return $GLOBALS['stored'][ $key ] ?? ''; }
 function update_user_meta( $user_id, $key, $value ) {
@@ -55,7 +55,11 @@ $legacy_field = (object) array(
 	'advance_setting' => (object) array(),
 );
 security_assert( array( 'x' ) === ur_sanitize_checkbox_profile_value( array( $payload ), $legacy_field ), 'A field with no options keeps only plain text' );
-security_assert( 1 === ur_sanitize_checkbox_profile_value( '1', $legacy_field ) || '1' === ur_sanitize_checkbox_profile_value( '1', $legacy_field ), 'A single on/off value stays usable' );
+security_assert( '1' === ur_sanitize_checkbox_profile_value( '1', $legacy_field ), 'A single on/off value stays usable' );
+security_assert( '1' === ur_sanitize_checkbox_profile_value( 'on', $legacy_field ), 'A ticked single box is stored as 1' );
+$serialized = 'O:13:"WP_HTML_Token":2:{s:10:"on_destroy";s:6:"system";s:13:"bookmark_name";s:2:"id";}';
+security_assert( '' === ur_sanitize_checkbox_profile_value( $serialized, $legacy_field ), 'A serialized object string is never stored for a no-option checkbox' );
+security_assert( '' === ur_sanitize_checkbox_profile_value( '0', $legacy_field ), 'An unticked single box is stored empty' );
 
 security_assert( array() === ur_sanitize_checkbox_profile_value( 'Not configured', $field ), 'A single value that is not an option is dropped when the field has options' );
 security_assert( 'Red' === ur_sanitize_checkbox_profile_value( 'Red', $field ), 'A single value that is an option is kept' );
