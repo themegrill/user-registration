@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { execFile } from "node:child_process";
+import path from "node:path";
+import { promisify } from "node:util";
 import { gotoAdminPage, loginAsAdmin, restNonce } from "../support/wp";
+
+const run = promisify(execFile);
 
 const WIZARD_API = "/index.php?rest_route=/user-registration/v1/getting-started";
 const WELCOME_STEPS = {
@@ -157,5 +162,15 @@ test.describe("setup wizard membership question @fresh", () => {
     );
     await page.getByRole("button", { name: /Next/ }).click();
     expect((await saved).request().postDataJSON().membership_type).toBe("paid_membership");
+  });
+});
+
+test.describe("setup wizard usage-tracking data @fresh", () => {
+  test("Not now stores registration type and each step saves the onboarding snapshot (isolated PHP) @fresh @setup-wizard", async () => {
+    const root = path.resolve(__dirname, "../../..");
+    const script = path.join(root, "tests/e2e/support/onboarding-tracking-regression.php");
+    const result = await run(process.env.UR_SECURITY_PHP_BINARY ?? "php", [script], { cwd: root, timeout: 30_000 });
+    expect(result.stderr, "PHP warnings/errors must fail the regression").toBe("");
+    expect(result.stdout.trim()).toBe("32 assertions passed");
   });
 });
