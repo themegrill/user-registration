@@ -3,6 +3,7 @@ on:
     push:
         branches:
             - develop
+            - 2264-ai-form-generation
         workflow_dispatch:
 jobs:
     sync:
