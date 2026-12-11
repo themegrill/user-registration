@@ -13,7 +13,7 @@ function datePickerInitSource(): string {
 		"utf8"
 	);
 	const start = source.indexOf(
-		'if ($(".ur-frontend-form input.ur-flatpickr-field").length) {'
+		'if ($("input.ur-flatpickr-field").length) {'
 	);
 	const end = source.indexOf("// Handel WYSIWYG", start);
 	expect(
@@ -57,9 +57,12 @@ test("The date picker ignores elements outside the plugin's forms and never read
 				`<span id="outside" class="ur-flatpickr-field" data-prev-arrow="${hostile.replace(/"/g, "&quot;")}" data-next-arrow="${hostile.replace(/"/g, "&quot;")}"></span>` +
 				'<div class="ur-frontend-form"><span id="wrapped" class="ur-flatpickr-field" data-id="wrapped"' +
 				` data-prev-arrow="${hostile.replace(/"/g, "&quot;")}" data-next-arrow="${hostile.replace(/"/g, "&quot;")}"></span><input id="dob" type="text" data-id="dob" class="ur-flatpickr-field"` +
-				` data-prev-arrow="${hostile.replace(/"/g, "&quot;")}" data-next-arrow="${hostile.replace(/"/g, "&quot;")}"></div>`;
+				` data-prev-arrow="${hostile.replace(/"/g, "&quot;")}" data-next-arrow="${hostile.replace(/"/g, "&quot;")}"></div>` +
+				// The WooCommerce add-on prints synced date fields in a plain .user-registration wrapper.
+				'<div class="user-registration"><input id="wc" type="text" data-id="wc" class="ur-flatpickr-field"></div>';
 			// eslint-disable-next-line no-eval
 			(0, eval)(init);
+			(document.getElementById("wc") as HTMLElement).click();
 			(document.getElementById("outside") as HTMLElement).click();
 			(document.getElementById("wrapped") as HTMLElement).click();
 			(document.getElementById("dob") as HTMLElement).click();
@@ -85,6 +88,11 @@ test("The date picker ignores elements outside the plugin's forms and never read
 						_flatpickr?: unknown;
 					}
 				)._flatpickr,
+				wcInitialised: !!(
+					document.getElementById("wc") as unknown as {
+						_flatpickr?: unknown;
+					}
+				)._flatpickr,
 				arrowSvgs: document.querySelectorAll(
 					".flatpickr-prev-month svg, .flatpickr-next-month svg"
 				).length
@@ -98,7 +106,8 @@ test("The date picker ignores elements outside the plugin's forms and never read
 	expect(result.outsideInitialised).toBe(false);
 	expect(result.insideInitialised).toBe(true);
 	expect(result.wrappedInitialised).toBe(false);
-	expect(result.arrowSvgs).toBe(2);
+	expect(result.wcInitialised).toBe(true);
+	expect(result.arrowSvgs).toBe(4);
 });
 
 test("The profile screen date picker never reads arrows from data attributes (isolated browser) @fresh @security", async ({
