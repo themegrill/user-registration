@@ -533,9 +533,6 @@ class UR_Getting_Started {
 		update_option( 'urm_onboarding_membership_type', $membership_type );
 		update_option( 'urm_initial_registration_type', 'normal' === $membership_type ? 'normal' : 'membership' );
 
-		$tracking_value = ur_string_to_bool( $allow_usage_tracking ) ? true : false;
-		update_option( 'user_registration_allow_usage_tracking', $tracking_value );
-
 		if ( ! empty( $admin_email ) ) {
 			update_option( 'user_registration_updates_admin_email', $admin_email );
 		}
@@ -549,6 +546,10 @@ class UR_Getting_Started {
 
 		$next_step = self::calculate_next_step( 1, $membership_type );
 		self::update_current_step( $next_step );
+
+		// Last: opting in sends the first report from this write, so the snapshot must exist before it; the re-save records the consent.
+		update_option( 'user_registration_allow_usage_tracking', ur_string_to_bool( $allow_usage_tracking ) );
+		self::save_onboarding_snapshot();
 
 		return new \WP_REST_Response(
 			array(

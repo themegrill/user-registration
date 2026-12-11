@@ -39,6 +39,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			}
 			add_action( 'init', array( $this, 'init_usage' ), 4 );
 			add_action( 'update_option_user_registration_allow_usage_tracking', array( $this, 'run_on_save' ), 10, 3 );
+			add_action( 'user_registration_getting_started_completed', array( $this, 'send_onboarding_report' ) );
 			add_filter( 'user_registration_logger_data', array( $this, 'get_logger_data' ) );
 
 			/**
@@ -483,6 +484,29 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			}
 
 			return $value;
+		}
+
+		/**
+		 * Send a report when the setup wizard finishes, outside the 14-day limit, so the complete onboarding data is not held back.
+		 *
+		 * @since x.x.x
+		 *
+		 * @return void
+		 */
+		public function send_onboarding_report() {
+			if ( ! $this->is_usage_allowed() ) {
+				return;
+			}
+
+			$last_data = get_option( 'user_registration_stats_last_data' );
+
+			// The SDK ping replays this copy, so it must not keep a mid-wizard snapshot.
+			if ( is_array( $last_data ) ) {
+				$last_data['onboarding'] = $this->get_onboarding_data();
+				update_option( 'user_registration_stats_last_data', $last_data, false );
+			}
+
+			$this->call_api();
 		}
 
 		/**

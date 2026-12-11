@@ -6,6 +6,7 @@
  * - "Not now" stores registration type "normal", replacing a stale "membership" from an earlier run.
  * - Each wizard step saves the onboarding snapshot that usage tracking reads.
  * - Completing and skipping the wizard are recorded in that snapshot.
+ * - Opting in from a stored "off" sends the first report inside the welcome request, which must already find the snapshot.
  * - A rejected welcome request writes neither value.
  *
  * Run from the plugin root: php tests/e2e/support/onboarding-tracking-regression.php
@@ -39,8 +40,29 @@ function get_option( $name, $fallback = false ) {
 	return array_key_exists( $name, $GLOBALS['ur_test_options'] ) ? $GLOBALS['ur_test_options'][ $name ] : $fallback;
 }
 
+$GLOBALS['ur_test_actions'] = array();
+
+function add_action( $hook, $callback ) {
+	$GLOBALS['ur_test_actions'][ $hook ][] = $callback;
+}
+
 function update_option( $name, $value, $autoload = null ) {
+	// Follows WordPress: an unchanged value skips the write, a missing option takes the add path, only an existing one fires update_option_{name}.
+	$exists = array_key_exists( $name, $GLOBALS['ur_test_options'] );
+	$old    = get_option( $name );
+
+	if ( $old === $value ) {
+		return false;
+	}
+
 	$GLOBALS['ur_test_options'][ $name ] = $value;
+
+	if ( $exists ) {
+		foreach ( $GLOBALS['ur_test_actions'][ 'update_option_' . $name ] ?? array() as $callback ) {
+			$callback( $old, $value, $name );
+		}
+	}
+
 	return true;
 }
 
@@ -142,7 +164,10 @@ function onboarding() {
 }
 
 // "Not now" after an earlier "Yes" run: the stale membership type must be replaced.
-$GLOBALS['ur_test_options'] = array( 'urm_initial_registration_type' => 'membership' );
+$GLOBALS['ur_test_options'] = array(
+	'urm_initial_registration_type'                => 'membership',
+	'user_registration_first_time_activation_flag' => true,
+);
 $response                   = UR_Getting_Started::save_welcome_data(
 	new WP_REST_Request(
 		array(
@@ -188,6 +213,29 @@ $response                   = UR_Getting_Started::skip_step( new WP_REST_Request
 check( 200 === $response->status, 'skip saves' );
 check( 5 === onboarding()['current_step'], 'skip moves the snapshot to Finish' );
 check( true === onboarding()['is_skipped'], 'snapshot records the skip' );
+
+// Opting in from a stored "off" sends the first report inside the welcome request: the snapshot must already be saved then.
+$GLOBALS['ur_test_options'] = array( 'user_registration_allow_usage_tracking' => false );
+$sent_snapshot              = null;
+add_action(
+	'update_option_user_registration_allow_usage_tracking',
+	function () use ( &$sent_snapshot ) {
+		$sent_snapshot = get_option( 'urm_onboarding_snapshot', array() );
+	}
+);
+$response = UR_Getting_Started::save_welcome_data(
+	new WP_REST_Request(
+		array(
+			'membership_type'      => 'normal',
+			'allow_usage_tracking' => true,
+		)
+	)
+);
+check( 200 === $response->status, 'welcome step saves when opting in' );
+check( is_array( $sent_snapshot ) && isset( $sent_snapshot['onboarding'] ), 'first report finds the onboarding snapshot' );
+check( 'normal' === $sent_snapshot['onboarding']['welcome']['membership_type'], 'first report carries the welcome answer' );
+check( 4 === $sent_snapshot['onboarding']['current_step'], 'first report carries the next step' );
+check( true === onboarding()['welcome']['allow_usage_tracking'], 'stored snapshot records the consent after the opt-in' );
 
 // A rejected welcome request must not write tracking data.
 $GLOBALS['ur_test_options'] = array();
