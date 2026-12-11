@@ -2288,10 +2288,6 @@ class UR_Getting_Started {
 				'welcome'      => array(
 					'membership_type'      => self::get_onboarding_membership_type( '' ),
 					'allow_usage_tracking' => (bool) get_option( 'user_registration_allow_usage_tracking', true ),
-					'admin_email'          => get_option(
-						'user_registration_updates_admin_email',
-						get_option( 'admin_email' )
-					),
 				),
 
 				'memberships'  => array(

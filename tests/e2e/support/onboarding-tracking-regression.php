@@ -198,7 +198,7 @@ check( 'normal' === get_option( 'urm_initial_registration_type' ), 'Not now stor
 check( array() !== onboarding(), 'welcome step saves the onboarding snapshot' );
 check( 'normal' === onboarding()['welcome']['membership_type'], 'snapshot records Not now' );
 check( true === onboarding()['welcome']['allow_usage_tracking'], 'snapshot records the tracking consent' );
-check( 'owner@example.test' === onboarding()['welcome']['admin_email'], 'snapshot records the updates email' );
+check( ! array_key_exists( 'admin_email', onboarding()['welcome'] ), 'snapshot leaves out the updates email' );
 check( 4 === onboarding()['current_step'], 'snapshot records the next step (Settings)' );
 check( false === onboarding()['is_completed'], 'wizard is not complete yet' );
 
