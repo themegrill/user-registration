@@ -2758,12 +2758,12 @@ function ur_get_user_extra_fields( $user_id, $action = '' ) {
 				if ( isset( $row_data->type ) && 'repeater' === $row_data->type ) {
 
 					if ( array_key_exists( 'user_registration_' . $row_data->field_name, $all_meta_for_user ) ) {
-						$repeater_rows = maybe_unserialize(
+						$repeater_rows = ur_maybe_unserialize(
 							$all_meta_for_user[ 'user_registration_' .
 												$row_data->field_name ]
 						);
 
-						if ( ! empty( $repeater_rows ) ) {
+						if ( is_array( $repeater_rows ) && ! empty( $repeater_rows ) ) {
 							foreach ( $repeater_rows as $fields ) {
 								foreach ( $fields as $field ) {
 									$field_value = $field->value;
@@ -2805,12 +2805,12 @@ function ur_get_user_extra_fields( $user_id, $action = '' ) {
 			$field_key = str_replace( 'user_registration_', '', $field_key );
 
 			if ( is_serialized( $value ) ) {
-				$value = unserialize( $value, array( 'allowed_classes' => false ) ); //phpcs:ignore.
+				$value = ur_maybe_unserialize( $value );
 
 				if ( is_array( $value ) ) {
 					$value = implode( ',', $value );
 				} else {
-					$value = (string) $value;
+					$value = is_scalar( $value ) ? (string) $value : '';
 				}
 			}
 
@@ -3411,12 +3411,12 @@ function ur_parse_name_values_for_smart_tags( $user_id, $form_id, $valid_form_da
 			$field_name = isset( $form_data['field_key'] ) ? $form_data['field_key'] : '';
 			$value      = isset( $form_data['default'] ) ? $form_data['default'] : '';
 			if ( 'checkbox' === $field_name && ! empty( $value ) ) {
-				$unserialized_value = unserialize( $form_data['default'] );
+				$unserialized_value = ur_maybe_unserialize( $form_data['default'] );
 
 				if ( is_array( $unserialized_value ) ) {
 					$value = implode( ', ', $unserialized_value );
 				} else {
-					$value = (string) $unserialized_value;
+					$value = is_scalar( $unserialized_value ) ? (string) $unserialized_value : '';
 				}
 			}
 		} else {
@@ -8330,14 +8330,14 @@ if ( ! function_exists( 'ur_sanitize_checkbox_profile_value' ) ) {
 	 * Clean a checkbox value submitted through a profile update.
 	 *
 	 * Arrays keep only the options the field offers, using the same matching as the registration check.
-	 * A field with no options keeps plain, sanitized text.
+	 * A field with no options is one box, so a single value is stored as '1' when ticked and '' otherwise.
 	 *
-	 * @param mixed       $value Submitted value, an array or its JSON string.
+	 * @param mixed       $value Submitted value: an array, its JSON string, or a single on/off value.
 	 * @param object|null $field Form field definition from ur_get_form_field_data().
 	 *
 	 * @since xx.xx.xx
 	 *
-	 * @return mixed Array of values, or a sanitized scalar.
+	 * @return mixed Array of values, the matching option, or '1' or '' for a no-option checkbox.
 	 */
 	function ur_sanitize_checkbox_profile_value( $value, $field = null ) {
 		if ( is_string( $value ) ) {
@@ -8376,7 +8376,7 @@ if ( ! function_exists( 'ur_sanitize_checkbox_profile_value' ) ) {
 				return '';
 			}
 			if ( empty( $allowed ) ) {
-				return is_string( $value ) ? sanitize_text_field( $value ) : $value;
+				return true === ur_string_to_bool( $value ) ? '1' : '';
 			}
 
 			return in_array( (string) $value, $allowed, true ) ? $value : array();
