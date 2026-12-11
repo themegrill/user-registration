@@ -1,0 +1,247 @@
+<?php
+/**
+ * ThemeGrill AI Cloud gateway client.
+ *
+ * @package UserRegistration\AI
+ * @since   5.3.5
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * UR_AI_Gateway class.
+ */
+class UR_AI_Gateway {
+
+	const PRODUCT         = 'user-registration';
+	const OPTION          = 'user_registration_ai_credentials';
+	const VERIFY_PREFIX   = 'user_registration_ai_verify_';
+	const DEFAULT_GATEWAY = 'https://ai.themegrill.com';
+
+	/**
+	 * Hook into WordPress.
+	 *
+	 * @since 5.3.5
+	 */
+	public static function init() {
+		add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ) );
+	}
+
+	/**
+	 * Register the route the gateway calls to confirm this site owns its domain.
+	 *
+	 * @since 5.3.5
+	 */
+	public static function register_routes() {
+		register_rest_route(
+			'user-registration/v1',
+			'/gateway-verify',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'verify_token' ),
+				'permission_callback' => '__return_true', // The gateway has no login. The one-time token is the proof.
+				'args'                => array(
+					'token' => array(
+						'type'              => 'string',
+						'required'          => true,
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Confirm a one-time token this site issued, then delete it.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public static function verify_token( $request ) {
+		$key   = self::VERIFY_PREFIX . $request->get_param( 'token' );
+		$valid = '' !== $request->get_param( 'token' ) && false !== get_transient( $key );
+
+		if ( $valid ) {
+			delete_transient( $key );
+		}
+
+		return rest_ensure_response( array( 'valid' => $valid ) );
+	}
+
+	/**
+	 * Ask the gateway for a registration form.
+	 *
+	 * Registers the site on first use, and once more when the gateway rejects the stored token.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param string $prompt What the admin wants the form to collect.
+	 * @return array|WP_Error Form data from the gateway.
+	 */
+	public static function generate( $prompt ) {
+		$token = self::get_token();
+
+		if ( is_wp_error( $token ) ) {
+			return $token;
+		}
+
+		$response = self::generate_request( $prompt, $token );
+
+		if ( 401 === $response['code'] ) {
+			delete_option( self::OPTION );
+
+			$token = self::get_token();
+
+			if ( is_wp_error( $token ) ) {
+				return $token;
+			}
+
+			$response = self::generate_request( $prompt, $token );
+		}
+
+		if ( is_wp_error( $response['data'] ) ) {
+			return $response['data'];
+		}
+
+		if ( 200 !== $response['code'] || empty( $response['data']['form'] ) ) {
+			return new WP_Error( 'ur_ai_gateway_error', self::error_message( $response ) );
+		}
+
+		return $response['data']['form'];
+	}
+
+	/**
+	 * Get the stored site token, registering the site when there is none.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return string|WP_Error
+	 */
+	private static function get_token() {
+		$credentials = get_option( self::OPTION, array() );
+
+		if ( ! empty( $credentials['site_token'] ) ) {
+			return $credentials['site_token'];
+		}
+
+		$verify_token = wp_generate_password( 32, false );
+
+		set_transient( self::VERIFY_PREFIX . $verify_token, 1, 5 * MINUTE_IN_SECONDS );
+
+		$response = self::request(
+			'/ai/v1/register',
+			array(
+				'domain'       => (string) wp_parse_url( home_url(), PHP_URL_HOST ),
+				'product'      => self::PRODUCT,
+				'wp_version'   => get_bloginfo( 'version' ),
+				'verify_token' => $verify_token,
+			)
+		);
+
+		if ( is_wp_error( $response['data'] ) ) {
+			return $response['data'];
+		}
+
+		if ( 200 !== $response['code'] || empty( $response['data']['site_token'] ) ) {
+			return new WP_Error( 'ur_ai_gateway_register', self::error_message( $response ) );
+		}
+
+		update_option( self::OPTION, array( 'site_token' => $response['data']['site_token'] ), false );
+
+		return $response['data']['site_token'];
+	}
+
+	/**
+	 * Send one generate request.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param string $prompt Prompt.
+	 * @param string $token  Site token.
+	 * @return array HTTP status code and decoded body, or a WP_Error in place of the body.
+	 */
+	private static function generate_request( $prompt, $token ) {
+		return self::request(
+			'/ai/v1/generate',
+			array(
+				'prompt'  => $prompt,
+				'product' => self::PRODUCT,
+			),
+			$token
+		);
+	}
+
+	/**
+	 * Post JSON to the gateway.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param string $path  Gateway path.
+	 * @param array  $body  Request body.
+	 * @param string $token Site token. Empty for registration.
+	 * @return array HTTP status code and decoded body, or a WP_Error in place of the body.
+	 */
+	private static function request( $path, $body, $token = '' ) {
+		/**
+		 * Filters the ThemeGrill AI Cloud gateway address.
+		 *
+		 * @since 5.3.5
+		 *
+		 * @param string $url Gateway address without a trailing slash.
+		 */
+		$base    = apply_filters(
+			'user_registration_ai_gateway_url',
+			untrailingslashit( defined( 'TG_AI_GATEWAY_URL' ) ? TG_AI_GATEWAY_URL : self::DEFAULT_GATEWAY )
+		);
+		$headers = array( 'Content-Type' => 'application/json' );
+
+		if ( '' !== $token ) {
+			$headers['X-TG-Token'] = $token;
+		}
+
+		$response = wp_remote_post(
+			$base . $path,
+			array(
+				'timeout' => 100,
+				'headers' => $headers,
+				'body'    => wp_json_encode( $body ),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return array(
+				'code' => 0,
+				'data' => new WP_Error( 'ur_ai_gateway_unreachable', __( 'The AI service could not be reached. Please try again later.', 'user-registration' ) ),
+			);
+		}
+
+		return array(
+			'code' => (int) wp_remote_retrieve_response_code( $response ),
+			'data' => json_decode( wp_remote_retrieve_body( $response ), true ),
+		);
+	}
+
+	/**
+	 * Pick the message to show the admin for a failed gateway response.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array $response HTTP status code and decoded body.
+	 * @return string
+	 */
+	private static function error_message( $response ) {
+		$detail = is_array( $response['data'] ) && isset( $response['data']['detail'] ) ? $response['data']['detail'] : '';
+
+		if ( is_array( $detail ) && isset( $detail['message'] ) ) {
+			$detail = $detail['message'];
+		}
+
+		if ( 429 === $response['code'] && ! is_string( $detail ) ) {
+			return __( 'The daily limit for AI generation is reached. Please try again tomorrow.', 'user-registration' );
+		}
+
+		return is_string( $detail ) && '' !== $detail ? $detail : __( 'The AI service could not create a form. Please try again.', 'user-registration' );
+	}
+}

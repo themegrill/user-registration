@@ -1234,6 +1234,9 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 				array(
 					'ajax_url'                     => admin_url( 'admin-ajax.php' ),
 					'create_form_nonce'            => wp_create_nonce( 'user_registration_create_form' ),
+					'ai_form_nonce'                => wp_create_nonce( 'user_registration_generate_form_with_ai' ),
+					'i18n_ai_working'              => esc_html__( 'Creating your form...', 'user-registration' ),
+					'i18n_ai_error'                => esc_html__( 'The form could not be created. Please try again.', 'user-registration' ),
 					'template_licence_check_nonce' => wp_create_nonce( 'user_registration_template_licence_check' ),
 					'captcha_setup_check_nonce'    => wp_create_nonce( 'user_registration_captcha_setup_check' ),
 					'i18n_form_name'               => esc_html__( 'Give it a name.', 'user-registration' ),

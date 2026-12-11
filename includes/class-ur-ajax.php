@@ -65,6 +65,7 @@ class UR_AJAX {
 			'email_health_fix'                  => false,
 			'email_health_install_smart_smtp'   => false,
 			'create_form'                       => false,
+			'generate_form_with_ai'             => false,
 			'rated'                             => false,
 			'dashboard_widget'                  => false,
 			'dismiss_notice'                    => false,
@@ -2003,6 +2004,49 @@ class UR_AJAX {
 		wp_send_json_error(
 			array(
 				'error' => esc_html__( 'Something went wrong, please try again later', 'user-registration' ),
+			)
+		);
+	}
+
+	/**
+	 * AJAX create a new form from a description, using the AI gateway.
+	 *
+	 * @since 5.3.5
+	 */
+	public static function generate_form_with_ai() {
+		check_ajax_referer( 'user_registration_generate_form_with_ai', 'security' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You do not have permission to create form.', 'user-registration' ) ) );
+		}
+
+		if ( ! ur_can_create_registration_form() ) {
+			wp_send_json_error( array( 'message' => __( 'Multiple registration forms cannot be created.', 'user-registration' ) ) );
+		}
+
+		$prompt = isset( $_POST['prompt'] ) ? sanitize_textarea_field( wp_unslash( $_POST['prompt'] ) ) : '';
+
+		if ( '' === $prompt ) {
+			wp_send_json_error( array( 'message' => __( 'Describe the form you want to create.', 'user-registration' ) ) );
+		}
+
+		$data    = UR_AI_Gateway::generate( $prompt );
+		$form_id = is_wp_error( $data ) ? $data : UR_AI_Form_Builder::create( $data );
+
+		if ( is_wp_error( $form_id ) ) {
+			wp_send_json_error( array( 'message' => $form_id->get_error_message() ) );
+		}
+
+		wp_send_json_success(
+			array(
+				'id'       => $form_id,
+				'redirect' => add_query_arg(
+					array(
+						'tab'     => 'fields',
+						'form_id' => $form_id,
+					),
+					admin_url( 'admin.php?page=add-new-registration&edit-registration=' . $form_id )
+				),
 			)
 		);
 	}

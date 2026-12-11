@@ -1280,4 +1280,37 @@ jQuery(function ($) {
 	};
 
 	ur_setup_actions.init();
+
+	$("#user-registration-ai-generate").on("click", function () {
+		var $button = $(this),
+			$status = $("#user-registration-ai-status"),
+			prompt = $("#user-registration-ai-prompt").val();
+
+		if ("" === $.trim(prompt)) {
+			$("#user-registration-ai-prompt").trigger("focus");
+			return;
+		}
+
+		$button.prop("disabled", true);
+		$status.text(ur_setup_params.i18n_ai_working);
+
+		$.post(ur_setup_params.ajax_url, {
+			action: "user_registration_generate_form_with_ai",
+			prompt: prompt,
+			security: ur_setup_params.ai_form_nonce
+		})
+			.done(function (response) {
+				if (response.success) {
+					window.location.href = response.data.redirect;
+					return;
+				}
+
+				$status.text(response.data.message);
+				$button.prop("disabled", false);
+			})
+			.fail(function () {
+				$status.text(ur_setup_params.i18n_ai_error);
+				$button.prop("disabled", false);
+			});
+	});
 });

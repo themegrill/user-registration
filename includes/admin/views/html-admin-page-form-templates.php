@@ -60,6 +60,16 @@ $license_plan = ! empty( $license_data->item_plan ) ? $license_data->item_plan :
 			echo '<div id="message" class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Couldn\'t connect to templates server. Please reload again.', 'user-registration' ) . '</p><button type="button" class="notice-dismiss"><span class="screen-reader-text">x</span></button></div>';
 		}
 		?>
+		<?php if ( ur_can_create_registration_form() ) : ?>
+			<div class="user-registration-ai-form" style="margin: 16px 0;">
+				<label for="user-registration-ai-prompt"><strong><?php esc_html_e( 'Describe your form and let AI build it', 'user-registration' ); ?></strong></label>
+				<p>
+					<textarea id="user-registration-ai-prompt" class="large-text" rows="2" maxlength="1000" placeholder="<?php esc_attr_e( 'For example: a member sign up form with name, username, email and password', 'user-registration' ); ?>"></textarea>
+				</p>
+				<button type="button" id="user-registration-ai-generate" class="button button-primary"><?php esc_html_e( 'Generate with AI', 'user-registration' ); ?></button>
+				<span id="user-registration-ai-status" role="status" style="margin-left: 8px;"></span>
+			</div>
+		<?php endif; ?>
 		<div class="user-registration-form-template ur-setup-templates" data-license-type="<?php echo esc_attr( $license_plan ); ?>">
 			<?php
 			if ( empty( $templates ) ) {

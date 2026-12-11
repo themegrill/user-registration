@@ -27,6 +27,7 @@ require UR_ABSPATH . 'includes/functions-ur-account.php';
 require UR_ABSPATH . 'includes/functions-ur-deprecated.php';
 
 UR_Abilities::init();
+UR_AI_Gateway::init();
 
 /**
  * Define a constant if it is not already defined.
