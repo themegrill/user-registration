@@ -586,7 +586,6 @@ class UR_Getting_Started {
 
 		update_option( 'user_registration_enabled_features', $enabled_features );
 		update_option( 'user_registration_membership_installed_flag', true );
-		update_option( 'urm_initial_registration_type', 'membership' );
 
 		if ( class_exists( 'WPEverest\URMembership\Admin\Database\Database' ) ) {
 			Database::create_tables();
@@ -2161,6 +2160,7 @@ class UR_Getting_Started {
 
 	/**
 	 * Update current onboarding step and refresh the onboarding snapshot sent with usage tracking.
+	 * Callers must save their own options first, or the snapshot will miss them.
 	 *
 	 * @since x.x.x
 	 *
