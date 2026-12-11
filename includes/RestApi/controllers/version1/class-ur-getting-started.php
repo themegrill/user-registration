@@ -586,6 +586,7 @@ class UR_Getting_Started {
 
 		update_option( 'user_registration_enabled_features', $enabled_features );
 		update_option( 'user_registration_membership_installed_flag', true );
+		update_option( 'urm_initial_registration_type', 'membership' );
 
 		if ( class_exists( 'WPEverest\URMembership\Admin\Database\Database' ) ) {
 			Database::create_tables();
