@@ -547,7 +547,7 @@ class UR_Getting_Started {
 		$next_step = self::calculate_next_step( 1, $membership_type );
 		self::update_current_step( $next_step );
 
-		// Last: opting in sends the first report from this write, so the snapshot must exist before it; the re-save records the consent.
+		// Last: opting in sends the first report from this write, so the snapshot must exist before it; the re-save fixes the stored consent, not the report already sent.
 		update_option( 'user_registration_allow_usage_tracking', ur_string_to_bool( $allow_usage_tracking ) );
 		self::save_onboarding_snapshot();
 

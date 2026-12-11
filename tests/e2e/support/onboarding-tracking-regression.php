@@ -7,6 +7,7 @@
  * - Each wizard step saves the onboarding snapshot that usage tracking reads.
  * - Completing and skipping the wizard are recorded in that snapshot.
  * - Opting in from a stored "off" sends the first report inside the welcome request, which must already find the snapshot.
+ * - Finishing the wizard queues a usage report only when tracking is on, and the queued run sends only if it still is.
  * - A rejected welcome request writes neither value.
  *
  * Run from the plugin root: php tests/e2e/support/onboarding-tracking-regression.php
@@ -145,6 +146,21 @@ class WP_REST_Response {
 	}
 }
 
+function is_plugin_active( $plugin ) {
+	return false;
+}
+
+function add_filter( $hook, $callback ) {}
+
+function ur_option_checked( $name, $fallback = false ) {
+	return (bool) get_option( $name, $fallback );
+}
+
+function wp_schedule_single_event( $timestamp, $hook ) {
+	$GLOBALS['ur_test_scheduled'][] = $hook;
+	return true;
+}
+
 require dirname( __DIR__, 3 ) . '/includes/RestApi/controllers/version1/class-ur-getting-started.php';
 
 $assertions = 0;
@@ -236,6 +252,35 @@ check( is_array( $sent_snapshot ) && isset( $sent_snapshot['onboarding'] ), 'fir
 check( 'normal' === $sent_snapshot['onboarding']['welcome']['membership_type'], 'first report carries the welcome answer' );
 check( 4 === $sent_snapshot['onboarding']['current_step'], 'first report carries the next step' );
 check( true === onboarding()['welcome']['allow_usage_tracking'], 'stored snapshot records the consent after the opt-in' );
+
+// Finishing the wizard queues the report only when tracking is on; the queued run re-checks consent.
+require dirname( __DIR__, 3 ) . '/includes/stats/class-ur-stats.php';
+/**
+ * UR_Stats with the network call replaced by a counter.
+ */
+class UR_Stats_Spy extends UR_Stats {
+	public $sent = 0;
+
+	public function call_api() {
+		++$this->sent;
+	}
+}
+
+$finish_callbacks = $GLOBALS['ur_test_actions']['user_registration_getting_started_completed'] ?? array();
+check( 1 <= count( $finish_callbacks ), 'usage stats listen for the wizard finishing' );
+$stats                        = new UR_Stats_Spy();
+$GLOBALS['ur_test_scheduled'] = array();
+$GLOBALS['ur_test_options']   = array( 'user_registration_allow_usage_tracking' => false );
+$stats->schedule_onboarding_report();
+check( array() === $GLOBALS['ur_test_scheduled'], 'opted out: finishing queues no report' );
+$GLOBALS['ur_test_options'] = array( 'user_registration_allow_usage_tracking' => true );
+$stats->schedule_onboarding_report();
+check( array( UR_Stats::ONBOARDING_REPORT_EVENT ) === $GLOBALS['ur_test_scheduled'], 'opted in: finishing queues one report' );
+$stats->send_onboarding_report();
+check( 1 === $stats->sent, 'queued run sends when tracking is on' );
+$GLOBALS['ur_test_options'] = array( 'user_registration_allow_usage_tracking' => false );
+$stats->send_onboarding_report();
+check( 1 === $stats->sent, 'queued run sends nothing after opting out' );
 
 // A rejected welcome request must not write tracking data.
 $GLOBALS['ur_test_options'] = array();
