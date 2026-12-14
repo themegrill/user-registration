@@ -26,6 +26,7 @@ import {
 } from "@chakra-ui/react";
 import apiFetch from "@wordpress/api-fetch";
 import PluginStatus from "./PluginStatus";
+import AiGenerate from "./AiGenerate";
 import { FaHeart } from "react-icons/fa";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { __, sprintf } from "@wordpress/i18n";
@@ -350,8 +351,9 @@ const TemplateList = ({ selectedCategory, templates }) => {
 					spacing={6}
 				>
 					{templates.map((template) => (
+						<React.Fragment key={template.slug}>
+						{"blank" === template.slug && <AiGenerate />}
 						<Box
-							key={template.slug}
 							borderWidth="2px"
 							borderRadius="8px"
 							borderColor="#F6F4FA"
@@ -562,6 +564,7 @@ const TemplateList = ({ selectedCategory, templates }) => {
 								</Text>
 							</VStack>
 						</Box>
+						</React.Fragment>
 					))}
 				</SimpleGrid>
 			) : (

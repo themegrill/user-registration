@@ -78,16 +78,16 @@ class UR_AI_Gateway {
 	 * @since 5.3.5
 	 *
 	 * @param string $prompt What the admin wants the form to collect.
-	 * @return array|WP_Error Form data from the gateway.
+	 * @return array|WP_Error Gateway response with the form and the site's usage.
 	 */
-	public static function generate( $prompt ) {
+	public static function generate( $prompt, $change = '', $current = array() ) {
 		$token = self::get_token();
 
 		if ( is_wp_error( $token ) ) {
 			return $token;
 		}
 
-		$response = self::generate_request( $prompt, $token );
+		$response = self::generate_request( $prompt, $token, $change, $current );
 
 		if ( 401 === $response['code'] ) {
 			delete_option( self::OPTION );
@@ -98,7 +98,7 @@ class UR_AI_Gateway {
 				return $token;
 			}
 
-			$response = self::generate_request( $prompt, $token );
+			$response = self::generate_request( $prompt, $token, $change, $current );
 		}
 
 		if ( is_wp_error( $response['data'] ) ) {
@@ -109,7 +109,7 @@ class UR_AI_Gateway {
 			return new WP_Error( 'ur_ai_gateway_error', self::error_message( $response ) );
 		}
 
-		return $response['data']['form'];
+		return $response['data'];
 	}
 
 	/**
@@ -162,12 +162,44 @@ class UR_AI_Gateway {
 	 * @param string $token  Site token.
 	 * @return array HTTP status code and decoded body, or a WP_Error in place of the body.
 	 */
-	private static function generate_request( $prompt, $token ) {
+	private static function generate_request( $prompt, $token, $change = '', $current = array() ) {
+		$labels = ur_get_registered_form_fields_with_default_labels();
+		$types  = array();
+
+		$available = ur_get_registered_form_fields();
+
+		if ( function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) ) {
+			$available[] = 'membership';
+		}
+
+		if ( UR_AI_Addons::can_enable() ) {
+			$available = array_merge( $available, UR_AI_Addons::inactive_types() );
+		}
+
+		foreach ( $available as $type ) {
+			$types[ $type ] = isset( $labels[ $type ] ) ? $labels[ $type ] : $type;
+		}
+
+		if ( '' !== $change ) {
+			return self::request(
+				'/ai/v1/update',
+				array(
+					'prompt'        => $prompt,
+					'refine_prompt' => $change,
+					'current_form'  => $current,
+					'product'       => self::PRODUCT,
+					'field_types'   => $types,
+				),
+				$token
+			);
+		}
+
 		return self::request(
 			'/ai/v1/generate',
 			array(
-				'prompt'  => $prompt,
-				'product' => self::PRODUCT,
+				'prompt'      => $prompt,
+				'product'     => self::PRODUCT,
+				'field_types' => $types,
 			),
 			$token
 		);
