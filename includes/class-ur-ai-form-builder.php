@@ -308,7 +308,7 @@ class UR_AI_Form_Builder {
 			}
 
 			foreach ( $fields as $i => $item ) {
-				if ( isset( $item['type'] ) && is_string( $label ) && $item['type'] === trim( $label ) ) {
+				if ( isset( $item['type'] ) && is_string( $label ) && trim( $label ) === $item['type'] ) {
 					return $i;
 				}
 			}
