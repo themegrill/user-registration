@@ -14,6 +14,20 @@ defined( 'ABSPATH' ) || exit;
 class UR_AI_Form_Builder {
 
 	/**
+	 * Field types Conditional Logic cannot read an answer from.
+	 *
+	 * @var string[]
+	 */
+	const NO_TRIGGER_TYPES = array( 'section_title', 'html', 'wysiwyg', 'billing_address_title', 'shipping_address_title' );
+
+	/**
+	 * Labels of fields a condition asked to watch but cannot.
+	 *
+	 * @var string[]
+	 */
+	private static $bad_triggers = array();
+
+	/**
 	 * Describe the form the gateway data would create, without saving anything.
 	 *
 	 * @since 5.3.5
@@ -22,6 +36,8 @@ class UR_AI_Form_Builder {
 	 * @return array|WP_Error Title and the fields that would be created.
 	 */
 	public static function preview( $data ) {
+		self::$bad_triggers = array();
+
 		$data     = self::tidy_layout( $data );
 		$title    = isset( $data['form_title'] ) ? sanitize_text_field( $data['form_title'] ) : '';
 		$left_out = isset( $data['left_out'] ) && is_array( $data['left_out'] ) ? array_map( 'sanitize_text_field', array_filter( $data['left_out'], 'is_string' ) ) : array();
@@ -41,6 +57,13 @@ class UR_AI_Form_Builder {
 		}
 
 		$rows = self::build_rows( isset( $data['fields'] ) ? (array) $data['fields'] : array(), $left_out, $no_logic, isset( $data['row_conditions'] ) ? (array) $data['row_conditions'] : array(), $row_data );
+
+		if ( self::$bad_triggers ) {
+			$needs[] = array(
+				'type'   => 'condition_trigger',
+				'detail' => implode( ', ', array_unique( self::$bad_triggers ) ),
+			);
+		}
 
 		if ( $no_logic ) {
 			$needs[]         = array(
@@ -928,6 +951,11 @@ class UR_AI_Form_Builder {
 				if ( 0 === strcasecmp( (string) $candidate->general_setting->label, trim( $rule['field'] ) ) ) {
 					$trigger = $candidate;
 				}
+			}
+
+			if ( $trigger && in_array( $trigger->field_key, self::NO_TRIGGER_TYPES, true ) ) {
+				self::$bad_triggers[] = wp_strip_all_tags( (string) $trigger->general_setting->label );
+				continue;
 			}
 
 			if ( ! $trigger || in_array( $trigger->general_setting->field_name, ur_get_required_fields(), true ) ) {

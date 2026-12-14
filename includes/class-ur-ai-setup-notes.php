@@ -82,7 +82,7 @@ class UR_AI_Setup_Notes {
 	 * @return string[]
 	 */
 	public static function allowed_types() {
-		return array( 'membership', 'payment', 'captcha', 'email_marketing', 'other' );
+		return array( 'membership', 'payment', 'captcha', 'email_marketing', 'condition_trigger', 'other' );
 	}
 
 	/**
@@ -164,6 +164,19 @@ class UR_AI_Setup_Notes {
 							'docs'    => self::DOCS_URL,
 						);
 					}
+					break;
+				case 'condition_trigger':
+					$notes[] = array(
+						'title'   => __( 'A condition could not use that field', 'user-registration' ),
+						'message' => sprintf(
+							/* translators: %s: field labels. */
+							__( 'Showing or hiding fields based on %s was not added. Conditional Logic cannot read an answer from headings, HTML blocks or rich text boxes. Base the condition on a text, text area, choice or other input field instead.', 'user-registration' ),
+							'' !== $detail ? $detail : __( 'that field', 'user-registration' )
+						),
+						'url'     => self::DOCS_URL,
+						'label'   => __( 'Open documentation', 'user-registration' ),
+						'docs'    => '',
+					);
 					break;
 				case 'captcha':
 					$notes[] = array(
