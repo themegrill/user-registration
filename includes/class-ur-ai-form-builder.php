@@ -26,7 +26,8 @@ class UR_AI_Form_Builder {
 		$left_out = isset( $data['left_out'] ) && is_array( $data['left_out'] ) ? array_map( 'sanitize_text_field', array_filter( $data['left_out'], 'is_string' ) ) : array();
 		$needs    = UR_AI_Setup_Notes::clean_needs( isset( $data['needs'] ) ? $data['needs'] : array() );
 		$no_logic = false;
-		$rows     = self::build_rows( isset( $data['fields'] ) ? (array) $data['fields'] : array(), $left_out, $no_logic );
+		$row_data = array();
+		$rows     = self::build_rows( isset( $data['fields'] ) ? (array) $data['fields'] : array(), $left_out, $no_logic, isset( $data['row_conditions'] ) ? (array) $data['row_conditions'] : array(), $row_data );
 
 		if ( $no_logic ) {
 			$needs[]         = array(
@@ -45,10 +46,10 @@ class UR_AI_Form_Builder {
 
 		$flat = array();
 
-		foreach ( $rows as $row ) {
+		foreach ( $rows as $row_index => $row ) {
 			foreach ( $row as $column => $grid ) {
 				foreach ( $grid as $item ) {
-					$flat[] = array( $item, $column );
+					$flat[] = array( $item, $column, $row_index );
 				}
 			}
 		}
@@ -71,9 +72,8 @@ class UR_AI_Form_Builder {
 				$field['options'] = array_map( 'wp_strip_all_tags', (array) $settings->options );
 			}
 
-			if ( $pair[1] > 0 ) {
-				$field['column'] = 'right';
-			}
+			$field['row']    = $pair[2] + 1;
+			$field['column'] = $pair[1] + 1;
 
 			if ( 'membership' === $pair[0]->field_key ) {
 				$field['plans'] = wp_list_pluck(
@@ -105,18 +105,119 @@ class UR_AI_Form_Builder {
 			);
 		}
 
+		$row_conditions = array();
+
+		foreach ( $row_data as $entry ) {
+			$condition = self::describe_condition( (object) array( 'advance_setting' => (object) array( 'cl_map' => $entry['cl_map'] ) ), $labels );
+
+			if ( $condition ) {
+				$row_conditions[] = array(
+					'row'       => (int) $entry['row_id'] + 1,
+					'condition' => $condition,
+				);
+			}
+		}
+
 		return array(
-			'form_title' => $title,
-			'fields'     => $fields,
-			'summary'    => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
-			'left_out'   => array_values( array_unique( $left_out ) ),
-			'needs'      => $needs,
-			'notes'      => UR_AI_Setup_Notes::build( $needs ),
-			'pro_link'   => array(
+			'form_title'     => $title,
+			'editor'         => self::editor_document( $rows ),
+			'row_conditions' => $row_conditions,
+			'fields'         => $fields,
+			'summary'        => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
+			'left_out'       => array_values( array_unique( $left_out ) ),
+			'needs'          => $needs,
+			'notes'          => UR_AI_Setup_Notes::build( $needs ),
+			'pro_link'       => array(
 				'url'   => UR_AI_Setup_Notes::get_pro_url(),
 				'label' => defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE ? __( 'Open addons', 'user-registration' ) : __( 'Upgrade to Pro', 'user-registration' ),
 			),
 		);
+	}
+
+	/**
+	 * Build a page that shows the fields the way the form builder shows them.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array $rows Rows of grids of field objects.
+	 * @return string Full HTML document for an iframe.
+	 */
+	private static function editor_document( $rows ) {
+		$styles = array(
+			includes_url( 'css/dashicons.min.css' ),
+			admin_url( 'css/common.min.css' ),
+			admin_url( 'css/forms.min.css' ),
+			admin_url( 'css/nav-menus.min.css' ),
+			UR()->plugin_url() . '/assets/css/admin.css',
+			UR()->plugin_url() . '/assets/css/metabox.css',
+			UR()->plugin_url() . '/assets/css/form-modal.css',
+			UR()->plugin_url() . '/assets/css/flatpickr/flatpickr.min.css',
+			UR()->plugin_url() . '/assets/css/select2/select2.css',
+		);
+
+		$own = untrailingslashit( UR()->plugin_path() );
+
+		foreach ( (array) get_option( 'active_plugins', array() ) as $plugin ) {
+			$dir = WP_PLUGIN_DIR . '/' . dirname( $plugin );
+
+			if ( 0 !== strpos( basename( $dir ), 'user-registration-' ) ) {
+				continue;
+			}
+
+			foreach ( (array) glob( $dir . '/assets/css/*admin*.css' ) as $file ) {
+				if ( ! preg_match( '/(-rtl|\.min)\.css$/', $file ) && ! ( $dir === $own && 'admin.css' === basename( $file ) ) ) {
+					$styles[] = plugins_url( 'assets/css/' . basename( $file ), $dir . '/index.php' );
+				}
+			}
+		}
+
+		$index = 0;
+		$html  = '';
+
+		foreach ( $rows as $row ) {
+			$html .= '<div class="ur-single-row"><div class="ur-grid-lists">';
+
+			foreach ( $row as $grid ) {
+				$html .= '<div class="ur-grid-list-item" style="width:' . ( 1 === count( $row ) ? '100%' : ( 2 === count( $row ) ? '48%' : '31%' ) ) . ';min-height:70px;">';
+
+				foreach ( $grid as $field ) {
+					$template = '';
+
+					try {
+						$admin = UR_Admin_Menus::get_admin_field( $field );
+
+						if ( is_array( $admin ) && isset( $admin['template'] ) ) {
+							$template = isset( $admin['settings'] ) ? str_replace( $admin['settings'], '', $admin['template'] ) : $admin['template'];
+						}
+					} catch ( Exception $e ) {
+						$template = '';
+					}
+
+					$html .= '<div class="ur-selected-item" data-ai-index="' . esc_attr( $index ) . '">' . $template . '</div>';
+					++$index;
+				}
+
+				$html .= '</div>';
+			}
+
+			$html .= '</div></div>';
+		}
+
+		$head = '';
+
+		foreach ( $styles as $style ) {
+			$head .= '<link rel="stylesheet" href="' . esc_url( $style ) . '">'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet
+		}
+
+		$label  = wp_json_encode( __( 'Add to chat', 'user-registration' ) );
+		$script = '(function(){var sel=null,L=' . $label . ';function send(m){parent.postMessage(m,"*")}function height(){var g=document.querySelector(".ur-input-grids");send({type:"ur-ai-height",height:Math.ceil(g.getBoundingClientRect().bottom+window.scrollY)+40})}'
+			. 'function mark(i){sel=i;document.querySelectorAll(".ur-selected-item").forEach(function(e){var on=String(i)===e.getAttribute("data-ai-index");e.classList.toggle("ur-ai-selected",on);var b=e.querySelector(".ur-ai-ask");if(b){b.remove()}if(on){b=document.createElement("button");b.type="button";b.className="ur-ai-ask";b.textContent=L;b.onclick=function(ev){ev.stopPropagation();send({type:"ur-ai-ask",index:i})};e.appendChild(b)}});height()}'
+			. 'document.addEventListener("click",function(e){var t=e.target.closest(".ur-selected-item");if(!t||e.target.closest(".ur-ai-ask")){return}e.preventDefault();var i=t.getAttribute("data-ai-index");send({type:"ur-ai-select",index:String(sel)===i?null:Number(i)})},true);'
+			. 'window.addEventListener("message",function(e){if(e.data&&"ur-ai-mark"===e.data.type){mark(e.data.index)}});window.addEventListener("load",height);new ResizeObserver(height).observe(document.body);})();';
+
+		$css = 'html,body{background:#fff !important;margin:0;height:auto !important;overflow:visible !important}body{padding:0}.wrap,.ur-builder-wrapper,.ur-registered-from,.menu-edit,.ur-form-subcontainer{margin:0;height:auto !important;min-height:0 !important;max-height:none !important;overflow:visible !important}.ur-builder-wrapper-content{padding:0}.ur-selected-item{cursor:pointer;border:1px solid transparent;margin-bottom:5px}.ur-selected-item:hover{border-color:#DFDFDF}.ur-selected-item.ur-ai-selected{border-color:#475BB2;background:#F4F6FC}.ur-selected-item input,.ur-selected-item select,.ur-selected-item textarea,.ur-selected-item canvas,.ur-selected-item a{pointer-events:none}.ur-selected-item *{user-select:none}.ur-ai-ask{position:absolute;top:-12px;right:10px;background:#475BB2;color:#fff;border:0;border-radius:50px;padding:3px 12px;font-size:12px;cursor:pointer}.ur-single-row .ur-grid-lists{display:flex;gap:4%;align-items:flex-start}.ur-selected-item .ur-action-buttons{display:none}';
+
+		return '<!doctype html><html><head><meta charset="utf-8">' . $head . '<style>' . $css . '</style></head><body class="wp-admin wp-core-ui user-registration-membership_page_add-new-registration"><div class="wrap user-registration__wrap ur-form-container"><div class="ur-form-subcontainer"><div class="menu-edit"><div class="ur-registered-from"><div class="ur-builder-wrapper"><div class="ur-selected-inputs"><div class="ur-builder-wrapper-content"><div class="ur-input-grids">' . $html . '</div></div></div></div></div></div></div></div><script>' . $script . '</script></body></html>';
 	}
 
 	/**
@@ -198,7 +299,11 @@ class UR_AI_Form_Builder {
 		}
 
 		$title = $preview['form_title'];
-		$rows  = self::build_rows( $preview['fields'] );
+		$left  = array();
+		$none  = false;
+		$data  = array();
+		$rows  = self::build_rows( $preview['fields'], $left, $none, $preview['row_conditions'], $data );
+		$ids   = wp_json_encode( array_map( 'strval', array_keys( $rows ) ) );
 
 		$form_id = UR()->form->create( $title, 'blank' );
 
@@ -208,14 +313,14 @@ class UR_AI_Form_Builder {
 
 		try {
 			UR_Abilities_Common::save_without_html_filter(
-				function () use ( $form_id, $title, $rows ) {
+				function () use ( $form_id, $title, $rows, $ids, $data ) {
 					UR_AJAX::save_form_data(
 						array(
 							'form_id'      => $form_id,
 							'form_name'    => $title,
 							'form_data'    => $rows,
-							'row_ids'      => '',
-							'row_data'     => '',
+							'row_ids'      => $data ? $ids : '',
+							'row_data'     => $data ? wp_slash( wp_json_encode( $data ) ) : '',
 							'setting_data' => null,
 							'post_status'  => 'draft',
 						)
@@ -241,12 +346,15 @@ class UR_AI_Form_Builder {
 	 * @param array $fields   Fields from the gateway.
 	 * @param array $left_out Names of fields this site cannot show. Dropped fields are added to it.
 	 * @param bool  $no_logic Set to true when conditions were asked for but the site has no conditional logic.
+	 * @param array $row_conditions Show or hide rules for whole rows, each with a row number and a condition.
+	 * @param array $row_data Filled with the row settings that carry a condition.
 	 * @return array Rows of grids of fields. Empty when email or password is missing.
 	 */
-	private static function build_rows( $fields, &$left_out = array(), &$no_logic = false ) {
+	private static function build_rows( $fields, &$left_out = array(), &$no_logic = false, $row_conditions = array(), &$row_data = array() ) {
 		$list           = array();
 		$taken          = array();
 		$pending        = array();
+		$places         = array();
 		$has_membership = false;
 		$required       = ur_get_required_fields();
 
@@ -305,6 +413,11 @@ class UR_AI_Form_Builder {
 			$taken[] = $name;
 			$list[]  = $field;
 
+			$places[ count( $list ) - 1 ] = array(
+				'row'    => isset( $item['row'] ) && is_numeric( $item['row'] ) ? (int) $item['row'] : 0,
+				'column' => isset( $item['column'] ) && is_numeric( $item['column'] ) ? min( 3, max( 1, (int) $item['column'] ) ) : 1,
+			);
+
 			if ( ! empty( $item['condition'] ) && is_array( $item['condition'] ) ) {
 				if ( function_exists( 'URCL' ) ) {
 					$pending[ count( $list ) - 1 ] = $item['condition'];
@@ -320,7 +433,16 @@ class UR_AI_Form_Builder {
 			return array();
 		}
 
-		return self::layout( $list );
+		$map  = array();
+		$rows = self::layout( $list, $places, $map );
+
+		if ( $row_conditions && ! function_exists( 'URCL' ) ) {
+			$no_logic = true;
+		} elseif ( $row_conditions ) {
+			$row_data = self::row_settings( $rows, $row_conditions, $map );
+		}
+
+		return $rows;
 	}
 
 	/**
@@ -328,36 +450,106 @@ class UR_AI_Form_Builder {
 	 *
 	 * A form with a membership field gets one row of two columns, like the default membership form:
 	 * every other field stacked on the left and the membership field alone on the right. Other forms
-	 * get one field per row.
+	 * follow the row and column the AI chose, or get one field per row.
 	 *
 	 * @since 5.3.5
 	 *
-	 * @param object[] $list Field objects in order.
+	 * @param object[] $list   Field objects in order.
+	 * @param array    $places Row and column the AI chose for each position in the list.
+	 * @param array    $map    Filled with the AI row number mapped to the built row index.
 	 * @return array Rows of grids of fields.
 	 */
-	private static function layout( $list ) {
+	private static function layout( $list, $places = array(), &$map = array() ) {
 		$membership = null;
 		$others     = array();
 
-		foreach ( $list as $field ) {
+		foreach ( $list as $position => $field ) {
 			if ( 'membership' === $field->field_key ) {
 				$membership = $membership ? $membership : $field;
 				continue;
 			}
 
-			$others[] = $field;
+			$others[ $position ] = $field;
 		}
 
 		if ( $membership ) {
-			return array( array( $others, array( $membership ) ) );
+			return array( array( array_values( $others ), array( $membership ) ) );
 		}
 
-		return array_map(
-			function ( $field ) {
-				return array( array( $field ) );
-			},
-			$others
-		);
+		$buckets = array();
+		$auto    = 100000;
+
+		foreach ( $others as $position => $field ) {
+			$place = isset( $places[ $position ] ) ? $places[ $position ] : array();
+			$row   = ! empty( $place['row'] ) ? $place['row'] : ++$auto;
+			$col   = ! empty( $place['column'] ) ? $place['column'] : 1;
+
+			$buckets[ $row ][ $col ][] = $field;
+		}
+
+		$rows = array();
+
+		foreach ( $buckets as $number => $columns ) {
+			ksort( $columns );
+
+			$map[ $number ] = count( $rows );
+			$rows[]         = array_slice( array_values( $columns ), 0, 3 );
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * Build the row settings for rows that show or hide depending on earlier answers.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array $rows           Rows of grids of field objects.
+	 * @param array $row_conditions Rules from the AI, each with a row number and a condition.
+	 * @param array $map            AI row number to row index.
+	 * @return array Row settings in the form the builder saves.
+	 */
+	private static function row_settings( $rows, $row_conditions, $map ) {
+		$data     = array();
+		$required = ur_get_required_fields();
+
+		foreach ( $row_conditions as $item ) {
+			if ( ! is_array( $item ) || empty( $item['condition'] ) || ! is_array( $item['condition'] ) || ! isset( $item['row'] ) || ! isset( $map[ (int) $item['row'] ] ) ) {
+				continue;
+			}
+
+			$index  = $map[ (int) $item['row'] ];
+			$inside = array();
+
+			foreach ( $rows[ $index ] as $grid ) {
+				$inside = array_merge( $inside, $grid );
+			}
+
+			if ( array_intersect( wp_list_pluck( wp_list_pluck( $inside, 'general_setting' ), 'field_name' ), $required ) ) {
+				continue;
+			}
+
+			$before = array();
+
+			foreach ( array_slice( $rows, 0, $index ) as $earlier ) {
+				foreach ( $earlier as $grid ) {
+					$before = array_merge( $before, $grid );
+				}
+			}
+
+			$cl_map = self::cl_map_for( $item['condition'], $before );
+
+			if ( $cl_map ) {
+				$data[] = array(
+					'row_id'                    => (string) $index,
+					'type'                      => 'normal',
+					'conditional_logic_enabled' => true,
+					'cl_map'                    => $cl_map,
+				);
+			}
+		}
+
+		return $data;
 	}
 
 	/**
@@ -372,98 +564,120 @@ class UR_AI_Form_Builder {
 	 * @return void
 	 */
 	private static function apply_conditions( $list, $pending ) {
-		$operators = array( 'is', 'is_not', 'contains', 'empty', 'not_empty', 'greater_than', 'less_than' );
-		$no_value  = array( 'empty', 'not_empty' );
-
 		foreach ( $pending as $index => $condition ) {
 			$field = $list[ $index ];
 
-			if ( in_array( $field->general_setting->field_name, ur_get_required_fields(), true ) || empty( $condition['rules'] ) || ! is_array( $condition['rules'] ) ) {
+			if ( in_array( $field->general_setting->field_name, ur_get_required_fields(), true ) ) {
 				continue;
 			}
 
-			$groups = array();
+			$cl_map = self::cl_map_for( $condition, array_slice( $list, 0, $index ) );
 
-			foreach ( $condition['rules'] as $rule ) {
-				if ( ! is_array( $rule ) || empty( $rule['field'] ) || ! is_string( $rule['field'] ) || empty( $rule['operator'] ) || ! in_array( $rule['operator'], $operators, true ) ) {
-					continue;
-				}
-
-				$trigger = null;
-
-				for ( $i = 0; $i < $index; $i++ ) {
-					if ( 0 === strcasecmp( (string) $list[ $i ]->general_setting->label, trim( $rule['field'] ) ) ) {
-						$trigger = $list[ $i ];
-					}
-				}
-
-				if ( ! $trigger || in_array( $trigger->general_setting->field_name, ur_get_required_fields(), true ) ) {
-					continue;
-				}
-
-				$value = '';
-
-				if ( ! in_array( $rule['operator'], $no_value, true ) ) {
-					$value = isset( $rule['value'] ) && is_scalar( $rule['value'] ) ? sanitize_text_field( (string) $rule['value'] ) : '';
-
-					if ( isset( $trigger->general_setting->options ) ) {
-						$match = array_filter(
-							(array) $trigger->general_setting->options,
-							function ( $option ) use ( $value ) {
-								return 0 === strcasecmp( $option, $value );
-							}
-						);
-						$value = $match ? reset( $match ) : '';
-					}
-
-					if ( '' === $value ) {
-						continue;
-					}
-				}
-
-				$groups[] = array(
-					'type'         => 'field',
-					'triggerer_id' => $trigger->general_setting->field_name,
-					'operator'     => $rule['operator'],
-					'value'        => $value,
-				);
+			if ( $cl_map ) {
+				$field->advance_setting->enable_conditional_logic = '1';
+				$field->advance_setting->cl_map                   = $cl_map;
 			}
+		}
+	}
 
-			if ( empty( $groups ) ) {
+	/**
+	 * Turn the AI's show or hide rule into the Conditional Logic map the addon saves.
+	 *
+	 * Rules that point at a missing or unsuitable field, or at a choice the field does not have, are dropped.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array    $condition Action, match and rules from the AI.
+	 * @param object[] $triggers  Fields the rules may point at, all earlier than the target.
+	 * @return string JSON map, or an empty string when no rule is usable.
+	 */
+	private static function cl_map_for( $condition, $triggers ) {
+		$operators = array( 'is', 'is_not', 'contains', 'empty', 'not_empty', 'greater_than', 'less_than' );
+		$no_value  = array( 'empty', 'not_empty' );
+
+		if ( empty( $condition['rules'] ) || ! is_array( $condition['rules'] ) ) {
+			return '';
+		}
+
+		$groups = array();
+
+		foreach ( $condition['rules'] as $rule ) {
+			if ( ! is_array( $rule ) || empty( $rule['field'] ) || ! is_string( $rule['field'] ) || empty( $rule['operator'] ) || ! in_array( $rule['operator'], $operators, true ) ) {
 				continue;
 			}
 
-			$any    = isset( $condition['match'] ) && 'any' === $condition['match'];
-			$nested = array();
+			$trigger = null;
 
-			if ( $any ) {
-				foreach ( $groups as $group ) {
-					$nested[] = array(
-						'type'       => 'group',
-						'logic_gate' => '',
-						'conditions' => array( $group ),
+			foreach ( $triggers as $candidate ) {
+				if ( 0 === strcasecmp( (string) $candidate->general_setting->label, trim( $rule['field'] ) ) ) {
+					$trigger = $candidate;
+				}
+			}
+
+			if ( ! $trigger || in_array( $trigger->general_setting->field_name, ur_get_required_fields(), true ) ) {
+				continue;
+			}
+
+			$value = '';
+
+			if ( ! in_array( $rule['operator'], $no_value, true ) ) {
+				$value = isset( $rule['value'] ) && is_scalar( $rule['value'] ) ? sanitize_text_field( (string) $rule['value'] ) : '';
+
+				if ( isset( $trigger->general_setting->options ) ) {
+					$match = array_filter(
+						(array) $trigger->general_setting->options,
+						function ( $option ) use ( $value ) {
+							return 0 === strcasecmp( $option, $value );
+						}
 					);
+					$value = $match ? reset( $match ) : '';
 				}
-			} else {
-				$nested[] = array(
-					'type'       => 'group',
-					'logic_gate' => count( $groups ) > 1 ? 'AND' : '',
-					'conditions' => $groups,
-				);
+
+				if ( '' === $value ) {
+					continue;
+				}
 			}
 
-			$field->advance_setting->enable_conditional_logic = '1';
-			$field->advance_setting->cl_map                   = wp_json_encode(
-				array(
-					'action'    => isset( $condition['action'] ) && 'hide' === $condition['action'] ? 'hide' : 'show',
-					'logic_map' => array(
-						'type'       => 'group',
-						'logic_gate' => 'OR',
-						'conditions' => $nested,
-					),
-				)
+			$groups[] = array(
+				'type'         => 'field',
+				'triggerer_id' => $trigger->general_setting->field_name,
+				'operator'     => $rule['operator'],
+				'value'        => $value,
 			);
 		}
+
+		if ( empty( $groups ) ) {
+			return '';
+		}
+
+		$nested = array();
+
+		if ( isset( $condition['match'] ) && 'any' === $condition['match'] ) {
+			foreach ( $groups as $group ) {
+				$nested[] = array(
+					'type'       => 'group',
+					'logic_gate' => '',
+					'conditions' => array( $group ),
+				);
+			}
+		} else {
+			$nested[] = array(
+				'type'       => 'group',
+				'logic_gate' => count( $groups ) > 1 ? 'AND' : '',
+				'conditions' => $groups,
+			);
+		}
+
+		return wp_json_encode(
+			array(
+				'action'    => isset( $condition['action'] ) && 'hide' === $condition['action'] ? 'hide' : 'show',
+				'logic_map' => array(
+					'type'       => 'group',
+					'logic_gate' => 'OR',
+					'conditions' => $nested,
+				),
+			)
+		);
 	}
 
 	/**

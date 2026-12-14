@@ -83,190 +83,6 @@ const SparkIcon = ({ size = 30 }) => (
 	</svg>
 );
 
-const fieldHint = (field) => {
-	if (field.placeholder) {
-		return field.placeholder;
-	}
-
-	return (
-		{
-			user_email: "name@example.com",
-			user_url: "https://",
-			phone: "+1 555 0100",
-			file: __("Choose a file", "user-registration"),
-			profile_picture: __("Choose a picture", "user-registration"),
-			signature: __("Sign here", "user-registration"),
-			timepicker: __("Pick a time", "user-registration"),
-			select2: __("Choose one", "user-registration"),
-			multi_select2: __("Choose one or more", "user-registration"),
-			select: __("Choose one", "user-registration"),
-			country: __("Select a country...", "user-registration"),
-			date: __("Pick a date", "user-registration")
-		}[field.type] || ""
-	);
-};
-
-const OPERATORS = {
-	is: __("is", "user-registration"),
-	is_not: __("is not", "user-registration"),
-	contains: __("contains", "user-registration"),
-	empty: __("is empty", "user-registration"),
-	not_empty: __("is not empty", "user-registration"),
-	greater_than: __("is more than", "user-registration"),
-	less_than: __("is less than", "user-registration")
-};
-
-const conditionText = (condition) => {
-	const joiner =
-		"any" === condition.match
-			? __(" or ", "user-registration")
-			: __(" and ", "user-registration");
-	const rules = condition.rules
-		.map((rule) =>
-			[rule.field, OPERATORS[rule.operator], rule.value]
-				.filter(Boolean)
-				.join(" ")
-		)
-		.join(joiner);
-
-	return sprintf(
-		"hide" === condition.action
-			? __("Hidden when %s", "user-registration")
-			: __("Shown only when %s", "user-registration"),
-		rules
-	);
-};
-
-const ConditionTag = ({ condition }) =>
-	condition ? (
-		<Badge colorScheme="orange" borderRadius="4px" fontSize="12px" p="2px 6px" mt="6px" textTransform="none" whiteSpace="normal">
-			{conditionText(condition)}
-		</Badge>
-	) : null;
-
-const PreviewField = ({ field, selected, onSelect, onAsk }) => (
-	<Box
-		position="relative"
-		cursor="pointer"
-		p="8px"
-		m="-8px"
-		borderRadius="4px"
-		border="1px solid"
-		borderColor={selected ? "#475BB2" : "transparent"}
-		bg={selected ? "#F4F6FC" : "transparent"}
-		transition="all .15s"
-		_hover={{ borderColor: selected ? "#475BB2" : "#DFDFDF" }}
-		onClick={onSelect}
-	>
-		<PreviewFieldBody field={field} />
-		{selected && (
-			<Button
-				size="xs"
-				position="absolute"
-				top="-14px"
-				right="8px"
-				bg="#475BB2"
-				color="#FFFFFF"
-				_hover={{ bg: "#4153A2" }}
-				borderRadius="50px"
-				onClick={(event) => {
-					event.stopPropagation();
-					onAsk();
-				}}
-			>
-				{__("Add to chat", "user-registration")}
-			</Button>
-		)}
-	</Box>
-);
-
-const PreviewFieldBody = ({ field }) => {
-	const choices = ["radio", "checkbox"].includes(field.type) && field.options;
-	const isHeading = "section_title" === field.type;
-	const isMembership = "membership" === field.type;
-	const isConsent = "privacy_policy" === field.type;
-
-	if (isMembership) {
-		const plans =
-			field.plans && field.plans.length
-				? field.plans
-				: [__("Your membership plans appear here", "user-registration")];
-
-		return (
-			<Box>
-				<Text mb="6px" fontSize="14px" fontWeight="600" color="#26262E">
-					{field.label}
-				</Text>
-				<VStack align="stretch" spacing="8px">
-					{plans.map((plan) => (
-						<Flex key={plan} align="center" gap="10px" p="10px 12px" border="1px solid #DFDFDF" borderRadius="4px" bg="white" fontSize="14px">
-							<Box w="16px" h="16px" border="1px solid #DFDFDF" borderRadius="50%" />
-							{plan}
-						</Flex>
-					))}
-				</VStack>
-			</Box>
-		);
-	}
-
-	if (isHeading) {
-		return (
-			<Text
-				m="0"
-				pb="6px"
-				fontSize="16px"
-				fontWeight="600"
-				color="#26262E"
-				borderBottom="1px solid #e1e1e1"
-			>
-				{field.label}
-			</Text>
-		);
-	}
-
-	return (
-		<Box>
-			<Text mb="6px" fontSize="14px" fontWeight="600" color="#26262E">
-				{field.label}
-				{field.required ? " *" : ""}
-			</Text>
-			<ConditionTag condition={field.condition} />
-			{choices ? (
-				<VStack align="stretch" spacing="6px">
-					{field.options.map((option) => (
-						<Flex key={option} align="center" gap="10px" fontSize="14px">
-							<Box
-								w="16px"
-								h="16px"
-								border="1px solid #DFDFDF"
-								borderRadius={"radio" === field.type ? "50%" : "3px"}
-							/>
-							{option}
-						</Flex>
-					))}
-				</VStack>
-			) : isConsent ? (
-				<Flex align="center" gap="10px" fontSize="13px" color="#8E98A2">
-					<Box w="16px" h="16px" border="1px solid #DFDFDF" borderRadius="3px" />
-					{field.description}
-				</Flex>
-			) : (
-				<Box
-					p="9px 12px"
-					border="1px solid #DFDFDF"
-					borderRadius="4px"
-					bg="white"
-					fontSize="13px"
-					color="#8E98A2"
-					minH={"textarea" === field.type ? "70px" : "38px"}
-				>
-					{fieldHint(field)}
-				</Box>
-			)}
-		</Box>
-	);
-};
-
 const BUILD_STEPS = [
 	__("Reading your request", "user-registration"),
 	__("Choosing the fields", "user-registration"),
@@ -319,6 +135,8 @@ const AiGenerate = () => {
 	const { isOpen, onOpen, onClose } = useDisclosure();
 	const [prompt, setPrompt] = useState("");
 	const [selectedField, setSelectedField] = useState(null);
+	const [frameHeight, setFrameHeight] = useState(400);
+	const frameRef = useRef(null);
 	const [focusField, setFocusField] = useState(null);
 	const promptRef = useRef(null);
 	const [stage, setStage] = useState("empty");
@@ -387,6 +205,37 @@ const AiGenerate = () => {
 				}))
 		  ]
 		: [];
+
+	const markSelected = () => {
+		if (frameRef.current && frameRef.current.contentWindow) {
+			frameRef.current.contentWindow.postMessage({ type: "ur-ai-mark", index: selectedField }, "*");
+		}
+	};
+
+	useEffect(markSelected, [selectedField, form]);
+
+	useEffect(() => {
+		const onMessage = (event) => {
+			const data = event.data || {};
+
+			if (!frameRef.current || event.source !== frameRef.current.contentWindow) {
+				return;
+			}
+
+			if ("ur-ai-height" === data.type) {
+				setFrameHeight(Math.max(200, data.height));
+			} else if ("ur-ai-select" === data.type) {
+				setSelectedField(data.index);
+			} else if ("ur-ai-ask" === data.type && form && form.fields[data.index]) {
+				setFocusField(form.fields[data.index].label);
+				setTimeout(() => promptRef.current && promptRef.current.focus(), 0);
+			}
+		};
+
+		window.addEventListener("message", onMessage);
+
+		return () => window.removeEventListener("message", onMessage);
+	}, [form]);
 
 	const finish = (response, text, isChange) => {
 		const enabled = response.data.enabled || [];
@@ -464,7 +313,7 @@ const AiGenerate = () => {
 										focusField
 								  ) + text
 								: text,
-							form
+							form: { ...form, editor: undefined }
 					  }
 					: { prompt: text },
 				text,
@@ -513,7 +362,9 @@ const AiGenerate = () => {
 		setIsCreating(true);
 
 		try {
-			const response = await request("ai-create", { form });
+			const response = await request("ai-create", {
+				form: { ...form, editor: undefined }
+			});
 
 			window.location.href = response.data.redirect;
 		} catch (error) {
@@ -964,65 +815,17 @@ const AiGenerate = () => {
 										</Flex>
 									</Flex>
 									<Box flex="1" minH="0" overflowY="auto" p="24px" opacity={busy ? 0.5 : 1} transition="opacity .2s">
-										<Box maxW="760px" mx="auto" bg="white" borderRadius="4px" p="28px" border="1px solid #e1e1e1" userSelect="none">
-											<Text mb="18px" mt="0" fontSize="22px" fontWeight="600" color="#26262E">
-												{form.form_title}
-											</Text>
-											<VStack align="stretch" spacing="16px">
-												{form.fields.some((field) => "right" === field.column) ? (
-													<Flex gap="24px" align="flex-start">
-														<VStack align="stretch" spacing="16px" flex="1" minW="0">
-															{form.fields
-																.filter((field) => "right" !== field.column)
-																.map((field, index) => (
-																	<PreviewField
-																		key={index}
-																		field={field}
-																		selected={selectedField === field.label}
-																		onSelect={() => setSelectedField(selectedField === field.label ? null : field.label)}
-																		onAsk={() => {
-																			setFocusField(field.label);
-																			setTimeout(() => promptRef.current && promptRef.current.focus(), 0);
-																		}}
-																	/>
-																))}
-														</VStack>
-														<VStack align="stretch" spacing="16px" flex="1" minW="0">
-															{form.fields
-																.filter((field) => "right" === field.column)
-																.map((field, index) => (
-																	<PreviewField
-																		key={index}
-																		field={field}
-																		selected={selectedField === field.label}
-																		onSelect={() => setSelectedField(selectedField === field.label ? null : field.label)}
-																		onAsk={() => {
-																			setFocusField(field.label);
-																			setTimeout(() => promptRef.current && promptRef.current.focus(), 0);
-																		}}
-																	/>
-																))}
-														</VStack>
-													</Flex>
-												) : (
-													form.fields.map((field, index) => (
-														<PreviewField
-																		key={index}
-																		field={field}
-																		selected={selectedField === field.label}
-																		onSelect={() => setSelectedField(selectedField === field.label ? null : field.label)}
-																		onAsk={() => {
-																			setFocusField(field.label);
-																			setTimeout(() => promptRef.current && promptRef.current.focus(), 0);
-																		}}
-																	/>
-													))
-												)}
-												<Box alignSelf="flex-start" p="10px 24px" borderRadius="4px" bg="#475BB2" color="white" fontSize="14px" fontWeight="500">
-													{__("Register", "user-registration")}
-												</Box>
-											</VStack>
-										</Box>
+										<Text mb="12px" mt="0" fontSize="22px" fontWeight="600" color="#26262E">
+											{form.form_title}
+										</Text>
+										<iframe
+											ref={frameRef}
+											title={__("Form preview", "user-registration")}
+											srcDoc={form.editor}
+											sandbox="allow-scripts allow-same-origin"
+											onLoad={markSelected}
+											style={{ width: "100%", height: frameHeight + "px", border: "1px solid #e1e1e1", borderRadius: "4px", background: "#fff", display: "block" }}
+										/>
 									</Box>
 								</>
 							)}
