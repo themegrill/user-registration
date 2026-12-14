@@ -43,6 +43,38 @@ class UR_AI_Setup_Notes {
 	}
 
 	/**
+	 * Whether Pro is installed but has no active license.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return bool
+	 */
+	public static function license_missing() {
+		return defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE && ! ( function_exists( 'ur_get_license_plan' ) && ur_get_license_plan() );
+	}
+
+	/**
+	 * Where a notice about a Pro feature should send the admin.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return array Link url and label.
+	 */
+	public static function get_pro_link() {
+		if ( self::license_missing() ) {
+			return array(
+				'url'   => admin_url( 'admin.php?page=user-registration-settings&tab=license' ),
+				'label' => __( 'Activate license', 'user-registration' ),
+			);
+		}
+
+		return array(
+			'url'   => self::get_pro_url(),
+			'label' => defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE ? __( 'Open addons', 'user-registration' ) : __( 'See Pro', 'user-registration' ),
+		);
+	}
+
+	/**
 	 * Needs the AI may report.
 	 *
 	 * @since 5.3.5
@@ -93,7 +125,8 @@ class UR_AI_Setup_Notes {
 	public static function build( $needs ) {
 		$notes = array();
 		$pro   = defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE;
-		$get   = self::get_pro_url();
+		$link  = self::get_pro_link();
+		$get   = $link['url'];
 
 		foreach ( $needs as $need ) {
 			$detail = $need['detail'];
@@ -112,8 +145,8 @@ class UR_AI_Setup_Notes {
 						'message' => $pro
 							? __( 'Add the payment field to this form in the builder. Then enter your payment keys in the payment settings so people can pay.', 'user-registration' )
 							: __( 'Taking payments needs Pro. After you upgrade, add the payment field in the builder and enter your payment keys in the payment settings.', 'user-registration' ),
-						'url'     => $pro ? admin_url( 'admin.php?page=user-registration-settings&tab=payment' ) : $get,
-						'label'   => $pro ? __( 'Open payment settings', 'user-registration' ) : __( 'See Pro', 'user-registration' ),
+						'url'     => $pro && ! self::license_missing() ? admin_url( 'admin.php?page=user-registration-settings&tab=payment' ) : $get,
+						'label'   => $pro && ! self::license_missing() ? __( 'Open payment settings', 'user-registration' ) : $link['label'],
 						'docs'    => self::DOCS_URL,
 					);
 					break;
@@ -121,11 +154,13 @@ class UR_AI_Setup_Notes {
 					if ( ! function_exists( 'URCL' ) ) {
 						$notes[] = array(
 							'title'   => __( 'Conditional logic needs Pro', 'user-registration' ),
-							'message' => $pro
+							'message' => self::license_missing()
+								? __( 'Showing or hiding fields based on answers was not added because this site has no active license. Activate your license, turn on the Conditional Logic addon, then ask for it again.', 'user-registration' )
+								: ( $pro
 								? __( 'Showing or hiding fields based on answers was not added. Install and turn on the Conditional Logic addon, then ask for it again.', 'user-registration' )
-								: __( 'Showing or hiding fields based on answers was not added. It is a Pro feature. Upgrade to Pro and turn on the Conditional Logic addon, then ask for it again.', 'user-registration' ),
+								: __( 'Showing or hiding fields based on answers was not added. It is a Pro feature. Upgrade to Pro and turn on the Conditional Logic addon, then ask for it again.', 'user-registration' ) ),
 							'url'     => $get,
-							'label'   => $pro ? __( 'Open addons', 'user-registration' ) : __( 'See Pro', 'user-registration' ),
+							'label'   => $link['label'],
 							'docs'    => self::DOCS_URL,
 						);
 					}
@@ -149,7 +184,7 @@ class UR_AI_Setup_Notes {
 						),
 						'message' => __( 'The form has a newsletter checkbox. Install and connect the email marketing addon, then switch it on in the form settings so people who tick it are added to your list.', 'user-registration' ),
 						'url'     => $get,
-						'label'   => $pro ? __( 'Open addons', 'user-registration' ) : __( 'See Pro', 'user-registration' ),
+						'label'   => $link['label'],
 						'docs'    => self::DOCS_URL,
 					);
 					break;

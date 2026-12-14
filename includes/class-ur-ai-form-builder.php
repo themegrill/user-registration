@@ -152,10 +152,7 @@ class UR_AI_Form_Builder {
 			'left_out'       => array_values( array_unique( $left_out ) ),
 			'needs'          => $needs,
 			'notes'          => UR_AI_Setup_Notes::build( $needs ),
-			'pro_link'       => array(
-				'url'   => UR_AI_Setup_Notes::get_pro_url(),
-				'label' => defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE ? __( 'Open addons', 'user-registration' ) : __( 'Upgrade to Pro', 'user-registration' ),
-			),
+			'pro_link'       => UR_AI_Setup_Notes::get_pro_link(),
 		);
 	}
 

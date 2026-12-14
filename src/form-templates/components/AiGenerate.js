@@ -98,6 +98,17 @@ const CHANGE_STEPS = [
 	__("Refreshing your preview", "user-registration")
 ];
 
+const CODE_CHIP = {
+	fontSize: "12px",
+	bg: "#F3F4F8",
+	color: "#3B3F5C",
+	border: "1px solid #E3E5EE",
+	borderRadius: "4px",
+	px: "6px",
+	py: "1px",
+	whiteSpace: "nowrap"
+};
+
 const WorkingSteps = ({ steps, color = "#26262E" }) => {
 	const [current, setCurrent] = useState(0);
 
@@ -148,6 +159,7 @@ const AiGenerate = () => {
 	const [busy, setBusy] = useState(false);
 	const [confirm, setConfirm] = useState(null);
 	const [approval, setApproval] = useState(null);
+	const [noticeIndex, setNoticeIndex] = useState(0);
 	const cancelRef = useRef();
 	const toast = useToast();
 
@@ -213,6 +225,12 @@ const AiGenerate = () => {
 	};
 
 	useEffect(markSelected, [selectedField, form]);
+
+	useEffect(() => {
+		setNoticeIndex(0);
+	}, [form]);
+
+	const noticeAt = Math.min(noticeIndex, Math.max(notices.length - 1, 0));
 
 	useEffect(() => {
 		const onMessage = (event) => {
@@ -511,14 +529,14 @@ const AiGenerate = () => {
 							borderRight="1px solid #e1e1e1"
 							minH="0"
 						>
-							<Box p="22px 24px 14px" borderBottom="1px solid #e1e1e1">
+							<Flex align="baseline" gap="10px" p="22px 24px 14px" borderBottom="1px solid #e1e1e1" wrap="wrap">
 								<Text m="0" fontSize="20px" lineHeight="28px" fontWeight="600" color="#26262E">
 									{__("Generate with AI", "user-registration")}
 								</Text>
-								<Text mt="4px" mb="0" fontSize="13px" color="gray.600">
+								<Text m="0" fontSize="13px" color="gray.600">
 									{__("Describe the form you need.", "user-registration")}
 								</Text>
-							</Box>
+							</Flex>
 
 							<VStack
 								flex="1"
@@ -607,43 +625,94 @@ const AiGenerate = () => {
 							</VStack>
 
 							<Box p="14px 24px 18px" borderTop="1px solid #e1e1e1">
-								{notices.length > 0 && "working" !== stage && (
-									<VStack align="stretch" spacing="8px" maxH="170px" overflowY="auto" mb="10px">
-										{notices.map((item, index) => (
-											<Alert key={index} status="warning" borderRadius="4px" alignItems="flex-start" fontSize="13px" p="10px 12px">
-												<AlertIcon boxSize="16px" mt="2px" />
-												<Box lineHeight="1.45">
-													{item.title && <Text m="0 0 2px" fontWeight="600">{item.title}</Text>}
-													{item.names &&
-														item.names.map((name, nameIndex) => (
-															<React.Fragment key={name}>
-																{nameIndex > 0 && ", "}
-																<Code fontSize="12px">{name}</Code>
-															</React.Fragment>
-														))}
-													{item.names && ": "}
-													{item.message}
-													{item.url && (
-														<>
-															{" "}
-															<a href={item.url} target="_blank" rel="noreferrer" style={{ color: "#475BB2", fontWeight: 600 }}>
-																{item.label}
-															</a>
-														</>
-													)}
-													{item.docs && (
-														<>
-															{" "}
-															<a href={item.docs} target="_blank" rel="noreferrer" style={{ color: "#475BB2" }}>
-																{__("Read the guide", "user-registration")}
-															</a>
-														</>
-													)}
-												</Box>
-											</Alert>
-										))}
-									</VStack>
+								{usage && (
+									<Flex align="center" justify="flex-end" gap="10px" mb="10px" fontSize="12px" color="#494D50">
+										<Text m="0">{__("AI generations today", "user-registration")}</Text>
+										<Box w="64px">
+											<Progress
+												value={meterPercent}
+												size="xs"
+												borderRadius="999px"
+												sx={{ "& > div": { background: meterPercent <= 20 ? "#E53E3E" : "#475BB2" } }}
+											/>
+										</Box>
+										<Text m="0" fontWeight="600" color="#26262E">
+											{sprintf(
+												__("%1$d of %2$d left", "user-registration"),
+												usage.daily_remaining,
+												usage.daily_limit
+											)}
+										</Text>
+									</Flex>
 								)}
+								{notices.length > 0 && "working" !== stage && (() => {
+									const item = notices[noticeAt];
+
+									return (
+										<Alert status="warning" borderRadius="4px" alignItems="flex-start" fontSize="13px" p="10px 12px" mb="10px">
+											<AlertIcon boxSize="16px" mt="2px" />
+											<Box lineHeight="1.6" flex="1" minW="0">
+												{item.title && <Text m="0 0 2px" fontWeight="600">{item.title}</Text>}
+												{item.names &&
+													item.names.map((name, nameIndex) => (
+														<React.Fragment key={name}>
+															{nameIndex > 0 && " "}
+															<Code {...CODE_CHIP}>{name}</Code>
+														</React.Fragment>
+													))}
+												{item.names && " "}
+												{item.message}
+												{item.url && (
+													<>
+														{" "}
+														<a href={item.url} target="_blank" rel="noreferrer" style={{ color: "#475BB2", fontWeight: 600 }}>
+															{item.label}
+														</a>
+													</>
+												)}
+												{item.docs && (
+													<>
+														{" "}
+														<a href={item.docs} target="_blank" rel="noreferrer" style={{ color: "#475BB2" }}>
+															{__("Read the guide", "user-registration")}
+														</a>
+													</>
+												)}
+												{notices.length > 1 && (
+													<Flex align="center" gap="6px" mt="8px">
+														<IconButton
+															size="xs"
+															variant="ghost"
+															aria-label={__("Previous notice", "user-registration")}
+															isDisabled={0 === noticeAt}
+															onClick={() => setNoticeIndex(noticeAt - 1)}
+															icon={
+																<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+																	<path d="M10 3L5 8l5 5" />
+																</svg>
+															}
+														/>
+														<Text m="0" fontSize="12px" fontWeight="600">
+															{sprintf(__("%1$d of %2$d notices", "user-registration"), noticeAt + 1, notices.length)}
+														</Text>
+														<IconButton
+															size="xs"
+															variant="ghost"
+															aria-label={__("Next notice", "user-registration")}
+															isDisabled={noticeAt >= notices.length - 1}
+															onClick={() => setNoticeIndex(noticeAt + 1)}
+															icon={
+																<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+																	<path d="M6 3l5 5-5 5" />
+																</svg>
+															}
+														/>
+													</Flex>
+												)}
+											</Box>
+										</Alert>
+									);
+								})()}
 								{limitReached && (
 									<Alert status="error" borderRadius="4px" fontSize="13px" mb="10px" p="10px 12px">
 										<AlertIcon boxSize="16px" />
@@ -718,28 +787,6 @@ const AiGenerate = () => {
 										/>
 									</Box>
 								)}
-								{usage && (
-									<Box mt="12px">
-										<Flex justify="space-between" mb="6px" fontSize="12px" color="#494D50">
-											<Text m="0" fontWeight="600">
-												{__("AI generations today", "user-registration")}
-											</Text>
-											<Text m="0">
-												{sprintf(
-													__("%1$d of %2$d left", "user-registration"),
-													usage.daily_remaining,
-													usage.daily_limit
-												)}
-											</Text>
-										</Flex>
-										<Progress
-											value={meterPercent}
-											size="xs"
-											borderRadius="999px"
-											sx={{ "& > div": { background: meterPercent <= 20 ? "#E53E3E" : "#475BB2" } }}
-										/>
-									</Box>
-								)}
 							</Box>
 						</Flex>
 
@@ -808,7 +855,7 @@ const AiGenerate = () => {
 										<Text m="0" fontSize="14px" fontWeight="600" color="#26262E">
 											{__("Preview", "user-registration")}
 										</Text>
-										<Badge colorScheme="orange" borderRadius="4px" fontSize="12px" p="2px 6px" textTransform="capitalize">
+										<Badge bg="#EDEFFA" color="#475BB2" borderRadius="4px" fontSize="12px" fontWeight="500" p="2px 8px" textTransform="none">
 											{__("Not saved yet", "user-registration")}
 										</Badge>
 										<Flex ml="auto" gap="8px">
