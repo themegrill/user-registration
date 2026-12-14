@@ -4,7 +4,7 @@ Tags: registration form, login form, membership, content restriction, user profi
 Requires at least: 5.5
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 5.3.4
+Stable tag: 5.3.5
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -218,6 +218,18 @@ Report them through the Patchstack Vulnerability Disclosure Program, which valid
 9. Subscription Management
 
 == Changelog ==
+
+= 5.3.5    - 14/12/2026 =
+* Fix      - Improved security of the date picker.
+* Fix      - Improved security of checkbox fields.
+* Fix      - PayPal payments return to the site correctly on WordPress.com.
+* Fix      - Setup wizard usage data includes the registration type and onboarding answers.
+* Fix      - Deactivation feedback popup layout.
+* Fix      - Deactivation popup close button not working on RTL admin screens.
+* Fix      - Other reason in the deactivation popup can no longer be submitted empty.
+* Tweak    - Tested up to WordPress 7.2.
+* Tweak    - Updated plugin name, description, tags and FAQ in the readme.
+* Tweak    - Updated ThemeGrill SDK to 1.0.7.
 
 = 5.3.4    - 08/12/2026 =
 * Feature  - AI assistants can read and change forms, members, memberships, content rules, modules and settings, with two settings to control it, previews for risky actions, an activity log and a Connect MCP tab to set up Claude, Codex or Cursor.
