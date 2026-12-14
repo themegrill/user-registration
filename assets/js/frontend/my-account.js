@@ -483,7 +483,11 @@ jQuery(function ($) {
 		}
 	});
 
-	ur_init_tooltips($(".user-registration-help-tip"));
+	ur_init_tooltips(
+		$(
+			".user-registration .user-registration-help-tip, .ur-frontend-form .user-registration-help-tip"
+		)
+	);
 });
 
 /**
@@ -502,11 +506,17 @@ function ur_init_tooltips($elements, options) {
 			position: "bottom",
 			contentAsHTML: true,
 			functionInit: function (instance, helper) {
-				var $origin = jQuery(helper.origin),
-					dataTip = $origin.attr("data-tip");
+				// Tooltipster falls back to the title attribute, so that markup is cleaned too.
+				var tip =
+					jQuery(helper.origin).attr("data-tip") || instance.content();
 
-				if (dataTip) {
-					instance.content(dataTip);
+				if ("string" === typeof tip && tip) {
+					// Missing sanitizer: escape to text so contentAsHTML cannot run markup.
+					instance.content(
+						"function" === typeof ur_sanitize_tooltip_html
+							? ur_sanitize_tooltip_html(tip)
+							: jQuery("<div>").text(tip).html()
+					);
 				}
 			}
 		};
@@ -517,10 +527,8 @@ function ur_init_tooltips($elements, options) {
 			});
 		}
 
-		if ("string" === typeof $elements) {
-			jQuery($elements).tooltipster(args);
-		} else {
-			$elements.tooltipster(args);
-		}
+		// Tooltipster passes this attribute to $(), which parses markup, so drop it first.
+		var $targets = "string" === typeof $elements ? jQuery($elements) : $elements;
+		$targets.removeAttr("data-tooltip-content").tooltipster(args);
 	}
 }

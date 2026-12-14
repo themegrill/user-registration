@@ -39,6 +39,7 @@
       "includes/frontend/**",
       "templates/**",
       "includes/class-ur-ajax.php",
+      "includes/class-ur-preview.php",
       "includes/class-ur-frontend-scripts.php"
     ],
     "my-account": [

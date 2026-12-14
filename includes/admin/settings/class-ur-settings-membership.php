@@ -158,7 +158,7 @@ if ( ! class_exists( 'UR_Settings_Membership' ) ) {
 		 *                'inactive' (plans exist but all are deactivated) or
 		 *                'none' (no plan has been created yet).
 		 */
-		private function get_membership_plan_state() {
+		public function get_membership_plan_state() {
 			if ( ! class_exists( 'WPEverest\URMembership\Admin\Repositories\MembershipRepository' ) ) {
 				return 'active';
 			}

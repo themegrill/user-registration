@@ -292,9 +292,34 @@ class MembershipGroupService {
 		return $updated_array;
 	}
 
+	/**
+	 * Whether the site's plan allows the multiple and upgrade group modes: Pro and a Plus or higher plan.
+	 * Groups of one plan at a time work on every plan, as on the Membership Groups screen.
+	 *
+	 * Shared by the group features and the AI abilities, so the lock is the same everywhere.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @return bool
+	 */
+	public static function supports_modes() {
+		return UR_PRO_ACTIVE && urm_check_if_plus_and_above_plan();
+	}
+
+	/**
+	 * Whether the multiple and upgrade group modes are in use: the plan allows them and the module is turned on.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @return bool
+	 */
+	public static function is_available() {
+		return self::supports_modes() && ur_check_module_activation( 'membership-groups' );
+	}
+
 	public function check_if_multiple_memberships_allowed( $group_id ) {
 
-		if ( UR_PRO_ACTIVE && urm_check_if_plus_and_above_plan() && ur_check_module_activation( 'membership-groups' ) ) {
+		if ( self::is_available() ) {
 			$group_mode = get_post_meta( $group_id, 'urmg_mode', true );
 
 			return ur_string_to_bool( 'multiple' === $group_mode );
@@ -305,7 +330,7 @@ class MembershipGroupService {
 
 	public function check_if_upgrade_allowed( $group_id ) {
 
-		if ( UR_PRO_ACTIVE && urm_check_if_plus_and_above_plan() && ur_check_module_activation( 'membership-groups' ) ) {
+		if ( self::is_available() ) {
 			$group_mode = get_post_meta( $group_id, 'urmg_mode', true );
 
 			return ur_string_to_bool( 'upgrade' === $group_mode );
