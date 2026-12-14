@@ -213,6 +213,10 @@ class UR_Form_Templates {
 			}
 		}
 
+		if ( ! is_wp_error( $data ) && '' !== $change && is_array( $current ) ) {
+			$data['form'] = UR_AI_Form_Builder::apply_side( $current, $data['form'], $change );
+		}
+
 		if ( ! is_wp_error( $data ) && UR_AI_Form_Builder::has_placeholder_options( $data['form'] ) ) {
 			return new WP_Error( 'ur_ai_placeholder_choices', __( 'The AI could not list real names for that. Try a different year or topic, or name a few of the choices yourself.', 'user-registration' ), array( 'status' => 422 ) );
 		}

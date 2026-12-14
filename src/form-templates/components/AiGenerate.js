@@ -109,12 +109,15 @@ const CODE_CHIP = {
 	whiteSpace: "nowrap"
 };
 
-const WorkingSteps = ({ steps, color = "#26262E" }) => {
+const WorkingSteps = ({ steps, color = "#26262E", paused = false }) => {
 	const [current, setCurrent] = useState(0);
+	const pausedRef = useRef(paused);
+
+	pausedRef.current = paused;
 
 	useEffect(() => {
 		const timer = setInterval(
-			() => setCurrent((value) => Math.min(value + 1, steps.length - 1)),
+			() => !pausedRef.current && setCurrent((value) => Math.min(value + 1, steps.length - 1)),
 			2200
 		);
 
@@ -130,7 +133,7 @@ const WorkingSteps = ({ steps, color = "#26262E" }) => {
 							<circle cx="8" cy="8" r="8" fill="#4BCE61" />
 							<path d="M4.5 8.2l2.3 2.3 4.7-4.8" fill="none" stroke="#fff" strokeWidth="1.8" />
 						</svg>
-					) : index === current ? (
+					) : index === current && !paused ? (
 						<Spinner size="xs" color="#475BB2" thickness="2px" />
 					) : (
 						<Box w="16px" h="16px" borderRadius="50%" border="2px solid #e1e1e1" />
@@ -294,8 +297,7 @@ const AiGenerate = () => {
 
 		if (response.data.approve) {
 			setApproval({ items: response.data.approve, body, text, isChange });
-			setStage(isChange ? "ready" : "empty");
-			return;
+			return true;
 		}
 
 		if (response.data.resume) {
@@ -303,6 +305,8 @@ const AiGenerate = () => {
 		}
 
 		finish(response, text, isChange);
+
+		return false;
 	};
 
 	const recheck = async () => {
@@ -339,8 +343,12 @@ const AiGenerate = () => {
 			setBasePrompt(text);
 		}
 
+		let waiting = false;
+
+		setPrompt("");
+
 		try {
-			await send(
+			waiting = await send(
 				isChange
 					? {
 							prompt: basePrompt,
@@ -363,15 +371,19 @@ const AiGenerate = () => {
 			);
 		} catch (error) {
 			fail(error);
+			setPrompt(text);
 			setStage(isChange ? "ready" : "empty");
 		}
 
-		setBusy(false);
+		if (!waiting) {
+			setBusy(false);
+		}
 	};
 
 	const handleApproval = async (choice) => {
 		const { body, text, isChange } = approval;
 
+		setApproval(null);
 		setBusy(true);
 
 		if (!isChange) {
@@ -389,10 +401,8 @@ const AiGenerate = () => {
 				response = await request("ai-generate", { ...body, resume: true });
 			}
 
-			setApproval(null);
 			finish(response, text, isChange);
 		} catch (error) {
-			setApproval(null);
 			fail(error);
 			setStage(isChange ? "ready" : "empty");
 		}
@@ -590,33 +600,6 @@ const AiGenerate = () => {
 										{item.text}
 									</Box>
 								))}
-								{approval && !busy && (
-									<Box
-										alignSelf="flex-start"
-										maxW="85%"
-										p="10px 14px"
-										borderRadius="10px"
-										bg="#ECECF6"
-										color="#26262E"
-										fontSize="13px"
-										lineHeight="1.45"
-									>
-										<Text m="0 0 10px">
-											{sprintf(
-												__("To add these fields, turn on: %s. Do you want to turn it on? If you skip, those fields are not added.", "user-registration"),
-												approval.items.join(", ")
-											)}
-										</Text>
-										<Flex gap="8px">
-											<Button size="sm" bg="#475BB2" color="#FFFFFF" _hover={{ bg: "#4153A2" }} onClick={() => handleApproval("enable")}>
-												{__("Turn on", "user-registration")}
-											</Button>
-											<Button size="sm" variant="outline" color="#4D4D4D" bg="#FFFFFF" _hover={{ color: "#4D4D4D", bg: "#EFEFEF" }} onClick={() => handleApproval("skip")}>
-												{__("Skip", "user-registration")}
-											</Button>
-										</Flex>
-									</Box>
-								)}
 								{busy && (
 									<>
 										{"working" === stage && (
@@ -642,9 +625,37 @@ const AiGenerate = () => {
 										>
 											<WorkingSteps
 												steps={"working" === stage ? BUILD_STEPS : CHANGE_STEPS}
+												paused={!!approval}
 											/>
 										</Box>
 									</>
+								)}
+								{approval && (
+									<Box
+										alignSelf="flex-start"
+										maxW="85%"
+										p="10px 14px"
+										borderRadius="10px"
+										bg="#ECECF6"
+										color="#26262E"
+										fontSize="13px"
+										lineHeight="1.45"
+									>
+										<Text m="0 0 10px">
+											{sprintf(
+												__("To add these fields, turn on: %s. Do you want to turn it on? If you skip, those fields are not added.", "user-registration"),
+												approval.items.join(", ")
+											)}
+										</Text>
+										<Flex gap="8px">
+											<Button size="sm" bg="#475BB2" color="#FFFFFF" _hover={{ bg: "#4153A2" }} onClick={() => handleApproval("enable")}>
+												{__("Turn on", "user-registration")}
+											</Button>
+											<Button size="sm" variant="outline" color="#4D4D4D" bg="#FFFFFF" _hover={{ color: "#4D4D4D", bg: "#EFEFEF" }} onClick={() => handleApproval("skip")}>
+												{__("Skip", "user-registration")}
+											</Button>
+										</Flex>
+									</Box>
 								)}
 							</VStack>
 
@@ -759,8 +770,8 @@ const AiGenerate = () => {
 										)}
 									</Alert>
 								)}
-								{"working" !== stage && !approval && (
-									<Box position="relative">
+								{(
+									<Box position="relative" opacity={busy || approval || "working" === stage ? 0.6 : 1} pointerEvents={busy || approval || "working" === stage ? "none" : "auto"}>
 										{focusField && (
 											<Flex align="center" gap="6px" mb="8px">
 												<Badge colorScheme="blue" borderRadius="4px" fontSize="12px" p="2px 6px" textTransform="none" display="inline-flex" alignItems="center" gap="6px">
@@ -780,6 +791,7 @@ const AiGenerate = () => {
 											resize="none"
 											pr="56px"
 											_focus={{ borderColor: "#475BB2", outline: "none", boxShadow: "none" }}
+											isDisabled={busy || !!approval || "working" === stage}
 											aria-label={__("Message", "user-registration")}
 											placeholder={
 												"ready" === stage
@@ -805,7 +817,7 @@ const AiGenerate = () => {
 											_hover={{ bg: "#4153A2" }}
 											onClick={() => handleGenerate()}
 											isLoading={busy && "ready" === stage}
-											isDisabled={!prompt.trim() || limitReached || busy}
+											isDisabled={!prompt.trim() || limitReached || busy || !!approval || "working" === stage}
 											aria-label={
 												"ready" === stage
 													? __("Apply", "user-registration")

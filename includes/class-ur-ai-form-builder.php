@@ -278,6 +278,87 @@ class UR_AI_Form_Builder {
 	}
 
 	/**
+	 * Make a moved field land on the side the admin asked for.
+	 *
+	 * The AI often puts a field on the wrong side of a row. When the request names one side and exactly
+	 * one field moved to another row, that field is put at the left, middle or right of the row.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array  $before Form before the change.
+	 * @param array  $after  Form from the gateway.
+	 * @param string $change What the admin asked for.
+	 * @return array Form with the moved field on the asked side.
+	 */
+	public static function apply_side( $before, $after, $change ) {
+		$text   = strtolower( $change );
+		$sides  = array(
+			'left'   => (bool) preg_match( '/\bleft\b/', $text ),
+			'right'  => (bool) preg_match( '/\bright\b/', $text ),
+			'middle' => (bool) preg_match( '/\b(middle|centre|center)\b/', $text ),
+		);
+		$wanted = array_keys( array_filter( $sides ) );
+
+		if ( 1 !== count( $wanted ) || empty( $after['fields'] ) || empty( $before['fields'] ) || ! is_array( $after['fields'] ) || ! is_array( $before['fields'] ) ) {
+			return $after;
+		}
+
+		$old = array();
+
+		foreach ( $before['fields'] as $item ) {
+			if ( is_array( $item ) && isset( $item['label'], $item['row'] ) ) {
+				$old[ strtolower( (string) $item['label'] ) ] = (int) $item['row'];
+			}
+		}
+
+		$movers = array();
+
+		foreach ( $after['fields'] as $i => $item ) {
+			$key = is_array( $item ) && isset( $item['label'] ) ? strtolower( (string) $item['label'] ) : '';
+
+			if ( '' !== $key && ( ! isset( $old[ $key ] ) || ( isset( $item['row'] ) && $old[ $key ] !== (int) $item['row'] ) ) ) {
+				$movers[] = $i;
+			}
+		}
+
+		if ( 1 !== count( $movers ) || empty( $after['fields'][ $movers[0] ]['row'] ) ) {
+			return $after;
+		}
+
+		$mover = $movers[0];
+		$row   = (int) $after['fields'][ $mover ]['row'];
+		$mates = array();
+
+		foreach ( $after['fields'] as $i => $item ) {
+			if ( $i !== $mover && is_array( $item ) && isset( $item['row'] ) && (int) $item['row'] === $row ) {
+				$mates[ $i ] = isset( $item['column'] ) ? (int) $item['column'] : 1;
+			}
+		}
+
+		if ( ! $mates || count( $mates ) > 2 ) {
+			return $after;
+		}
+
+		asort( $mates );
+
+		$order = array_keys( $mates );
+
+		if ( 'left' === $wanted[0] ) {
+			array_unshift( $order, $mover );
+		} elseif ( 'right' === $wanted[0] || 1 === count( $order ) ) {
+			$order[] = $mover;
+		} else {
+			array_splice( $order, 1, 0, array( $mover ) );
+		}
+
+		foreach ( $order as $position => $i ) {
+			$after['fields'][ $i ]['column'] = $position + 1;
+		}
+
+		return $after;
+	}
+
+	/**
 	 * Put the rows in an order the conditions can work in.
 	 *
 	 * A condition can only look at fields in earlier rows. The AI often numbers rows loosely, so this
