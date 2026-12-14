@@ -34,6 +34,6 @@ Follow these gates automatically on every issue, bug fix, feature, and PR:
 2. **Before editing any trust boundary** (membership, payments, webhooks, content restriction, auth, tokens, transients, uploads, crypto, AJAX, REST, abilities, shortcodes): read `.agents/skills/ur-security/SKILL.md` and the matching reference under `.agents/skills/ur-security/references/`.
 3. **Before opening a PR (via CLI, skill, or MCP) or declaring a code change done:** run `.agents/skills/pr-verify/SKILL.md`.
 4. **Writing security regressions:** follow `.agents/skills/security-test/SKILL.md` (including its anti-bloat rules).
-5. **Adversarial workflow hunting (read-only, no code edits):** run `.agents/skills/security-hunt/SKILL.md`.
+5. **Defensive workflow security auditing (read-only, no code edits):** run `.agents/skills/security-hunt/SKILL.md`.
 
 `tests/security/` is tracked, but `.gitignore` (`/tests/*`) hides it from default search. Use `git grep` or `rg --no-ignore` there. Default search still sees `tests/e2e/`.

@@ -1,55 +1,55 @@
-# Adversarial hunt playbooks
+# Defensive security audit checklists
 
-Use these concrete attack matrices during Step 1 (Enumerate & hunt) of `/security-hunt`. Do not skim a file and say "looks safe" — systematically test each relevant vector in the playbook for your workflow.
+First-party code audit checklists for Step 1 (Enumerate & audit) of `/security-hunt` in our `user-registration` plugin. Do not skim a file and assume it is safe — verify every applicable invariant below against the actual code path.
 
 ## 1. Role & object-ownership matrix (AJAX, REST, Abilities, Previews)
 
-For each entry point, test only the callers that can actually reach it (e.g., `nopriv` / public routes get logged-out + subscriber + other-member; logged-in endpoints get subscriber + other-member + contributor; admin endpoints get subscriber + contributor + admin for stored XSS/CSRF):
-- **Logged-out visitor** (no cookies, forged/reused public nonce, missing nonce)
-- **Subscriber** (logged in, `read` only, valid nonce from My Account or registration page)
-- **Other member (User B)** (valid logged-in member attempting to read/modify/cancel/upgrade User A's `user_id`, `order_id`, `subscription_id`, `membership_id`, `team_id`, or `form_id`)
-- **Contributor / Author** (can create drafts or own posts, cannot `manage_options` or `edit_others_posts`)
-- **Admin** (stored XSS/CSRF escalation from lower-privileged inputs into admin screens)
+For each entry point, verify authorization for every caller tier that can reach it (e.g., `nopriv` / public routes: unauthenticated + subscriber + another member; logged-in endpoints: subscriber + another member + contributor; admin endpoints: subscriber + contributor + admin for stored output escaping / CSRF):
+- **Unauthenticated visitor** (no session cookies, missing or public-page nonce)
+- **Subscriber** (logged in with `read` only, holding a valid My Account or registration nonce)
+- **Another member (User B)** (valid logged-in member sending User A's `user_id`, `order_id`, `subscription_id`, `membership_id`, `team_id`, or `form_id`)
+- **Contributor / Author** (can edit own drafts/posts, lacks `manage_options` or `edit_others_posts`)
+- **Admin** (verify lower-privileged inputs are properly escaped before rendering on admin screens)
 
-Check specifically:
-- Is `current_user_can()` checking the right capability for the action (not just `is_user_logged_in()` or `read`)?
-- Is `wp_verify_nonce()` / `check_ajax_referer()` bypassed when a parameter is empty, array-typed, or missing?
-- Can an ID parameter (`id`, `post_id`, `user_id`, `order_id`, `subscription_id`, `form_id`, `team_id`) reference another user's object or a draft/private/trashed post?
+Verify specifically:
+- Does `current_user_can()` check the exact capability required for the action (not merely `is_user_logged_in()` or `read`)?
+- Is `wp_verify_nonce()` / `check_ajax_referer()` still enforced when a parameter is empty, array-typed, or omitted?
+- Can an ID parameter (`id`, `post_id`, `user_id`, `order_id`, `subscription_id`, `form_id`, `team_id`) resolve to another user's record or a draft/private/trashed post?
 
-## 2. Payment & membership state-machine playbook
+## 2. Payment & membership state-machine checklist
 
 Trace every step from client POST -> AJAX/REST -> Service -> Repository -> Gateway -> DB update -> Cron/Backfill:
-- **Client parameter tampering:** forge `membership_id`, `upgrade_from`, `plan_id`, `price`, `amount`, `tax`, `quantity`, `coupon`, `payment_method=free`, `payment_status=succeeded`, `team_id`, or `role`. Does any branch trust the request instead of re-deriving from the DB?
-- **Fail-open on gateway error:** simulate gateway returning `false`, `null`, `WP_Error`, HTTP 4xx/5xx, `requires_action` (3DS), or `incomplete`. Does local subscription status, order status, or `urm_pending_role` still flip?
-- **Out-of-order & replay:** replay the same Stripe PaymentIntent ID, invoice ID, webhook event, or PayPal IPN twice, or deliver webhook before return URL. Can a single payment complete two orders or extend expiry twice?
-- **Refund / dispute / retry edges:** partial refund vs full refund; dispute inquiry vs lost dispute; failed renewal retry vs premature expiry; admin-assigned subscription with empty payment method.
+- **Server-side source of truth:** check `membership_id`, `upgrade_from`, `plan_id`, `price`, `amount`, `tax`, `quantity`, `coupon`, `payment_method=free`, `payment_status=succeeded`, `team_id`, and `role`. Confirm every branch derives authoritative plan, amount, and eligibility from the DB rather than trusting client-supplied values.
+- **Fail-closed on gateway errors:** verify behavior when the gateway returns `false`, `null`, `WP_Error`, HTTP 4xx/5xx, `requires_action` (3DS), or `incomplete`. Confirm local subscription status, order status, and `urm_pending_role` do not flip to active/completed.
+- **Idempotency & event ordering:** verify duplicate delivery of the same Stripe PaymentIntent ID, invoice ID, webhook event, or PayPal IPN, and webhook arriving before the return URL. Confirm one payment cannot complete two orders or extend expiry twice.
+- **Refund / dispute / retry edges:** partial refund vs. full refund; dispute inquiry vs. lost dispute; failed renewal retry (`past_due`) vs. premature expiry; admin-assigned subscription with empty payment method.
 - **Legacy & install-flag branches:** check `urm_is_legacy_paypal_user`, `urm_is_legacy_payment_fields_user`, frozen form payment fields (`ur_legacy_payment_fields_enabled()`), and module-off paths (`ur_check_module_activation()`).
 
-## 3. Content restriction & privacy channel parity matrix
+## 3. Content restriction & privacy channel parity checklist
 
-Whenever a post, product, form, or section is restricted, check **every** delivery surface for leaks:
+Whenever a post, product, form, or section is restricted, verify **every** delivery channel calls `urcr_is_content_access_granted()`:
 - Frontend single view, archive/blog/Posts page (`page_for_posts`), secondary `WP_Query` loops
 - Core REST API: `/wp/v2/posts`, `/wp/v2/posts/<id>`, `/wp/v2/comments`, `/wp/v2/search`, `/wp/v2/users`
 - WooCommerce REST & Store API (`/wc/v*/products`, `/wc/store/*`, variations, linked products, cart/checkout)
 - Syndication & discovery: RSS/Atom feeds, comment feeds, auto-generated excerpts, site search, oEmbed, XML sitemaps
 - Page builders & blocks: Elementor saved sections & widgets, Oxygen widgets, Gutenberg blocks
 - Previews & notifications: form preview, email preview, admin/front AJAX preview endpoints
-- Caching & multisite: does any static/in-memory cache leak access across re-entrant excerpts, different users, or `switch_to_blog()`?
+- Caching & multisite: confirm no static/in-memory cache leaks access decisions across re-entrant excerpts, different users, or `switch_to_blog()`
 
-## 4. Auth, tokens, transients & session playbook
+## 4. Auth, tokens, transients & session checklist
 
-- **Re-authentication bypass:** can profile save or AJAX update `user_pass` or `user_email` without verifying the current password? Can partial payload keys overwrite protected user meta (`wp_capabilities`, `wp_user_level`, `urm_pending_role`)?
-- **Transient key injection:** grep every `get_transient`, `set_transient`, `delete_transient` reachable from user input. Can an attacker pass an unprefixed key (or traversal/wildcard) to read or delete another feature's transient (e.g., pending login, rate limit, lock, or another plugin's transient)?
-- **Token & crypto weaknesses:** check `crypt_the_string()` callers for `$allow_legacy`, missing HMAC verification, non-`hash_equals()` comparisons, missing expiry, missing user binding, or reusable tokens.
-- **Rate-limit & redirect bypass:** can `X-Forwarded-For` / proxy headers spoof IP when trusted proxies aren't configured? Can `redirect_to` or login/payment return URLs redirect off-site?
+- **Re-authentication checks:** confirm profile save and AJAX cannot update `user_pass` or `user_email` without verifying the current password, and partial request keys cannot overwrite protected user meta (`wp_capabilities`, `wp_user_level`, `urm_pending_role`).
+- **Transient key isolation:** grep every `get_transient`, `set_transient`, `delete_transient` reachable from request input. Confirm keys are strictly prefixed and sanitized so user input cannot read or delete another feature's transient (pending login, rate limit, lock, or third-party transient).
+- **Token & crypto validation:** check `crypt_the_string()` callers for `$allow_legacy`, HMAC verification before decrypt, `hash_equals()` comparisons, expiry enforcement, user binding, and single-use invalidation.
+- **Rate-limit & redirect safety:** confirm proxy headers (`X-Forwarded-For`, etc.) are ignored unless trusted proxies are explicitly configured, and `redirect_to` / login / payment return URLs use `wp_safe_redirect()` / `wp_validate_redirect()`.
 
-## 5. Files, imports & second-order injection playbook
+## 5. Files, imports & output escaping checklist
 
-- **File move/delete confinement:** trace every `move_uploaded_file`, `rename`, `copy`, `unlink`, `file_get_contents`, `file_put_contents`. Can `../`, null bytes, symlinks, or forged encrypted file tokens move/read/delete files outside the `realpath()`-verified upload directory?
-- **Upload type & polyglot checks:** can a non-image extension, double extension, or SVG/HTML payload land in a public upload directory?
-- **Import/export mass assignment:** in form/user/settings import, can crafted JSON set arbitrary `post_type`, `post_status`, `post_author`, or dangerous `post_meta` / `options`?
-- **Second-order XSS & shortcode injection:** trace user-controlled fields (display name, bio, checkboxes, custom profile fields, form titles, error notices, smart tags) into:
+- **File path confinement:** trace every `move_uploaded_file`, `rename`, `copy`, `unlink`, `file_get_contents`, `file_put_contents`. Confirm relative segments (`../`), null bytes, symlinks, or untrusted file tokens cannot escape the `realpath()`-verified upload directory.
+- **Upload type validation:** confirm non-image extensions, double extensions, and SVG/HTML files are rejected for public upload directories.
+- **Import/export allowlisting:** in form/user/settings import, confirm imported JSON cannot set arbitrary `post_type`, `post_status`, `post_author`, or unallowlisted `post_meta` / `options`.
+- **Late output escaping & shortcode safety:** trace user-controlled fields (display name, bio, checkboxes, custom profile fields, form titles, error notices, smart tags) into:
   - Admin list tables & user profile screens
-  - Tooltipster / help-tip attributes (rendered as HTML!)
-  - `do_shortcode()` / smart-tag expansion (can a user value execute arbitrary shortcodes?)
+  - Tooltipster / help-tip attributes (rendered as HTML)
+  - `do_shortcode()` / smart-tag expansion (confirm user values cannot trigger shortcode execution)
   - Elementor/Oxygen widget output and lost-password/notice messages
