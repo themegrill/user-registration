@@ -100,7 +100,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					'label'       => 'Invitation Code',
 					'icon'        => 'ur-icon ur-icon-invite-codes',
 					'field_class' => 'UR_Form_Field_Invite_Code',
-					'plan'        => 'ThemeGrill Agency Plan or Professional Plan or Plus Plan',
+					'plan'        => 'Plus Plan',
 					'slug'        => 'invite-codes',
 					'video_id'    => 'IhqQLAc-yuQ',
 					'name'        => __( 'User Registration Invite Codes', 'user-registration' ),
@@ -110,7 +110,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					'label'       => 'LearnDash Course',
 					'icon'        => 'ur-icon ur-icon-course',
 					'field_class' => 'UR_Form_Field_Learndash_Course',
-					'plan'        => 'ThemeGrill Agency Plan or Professional Plan or Plus Plan',
+					'plan'        => 'Plus Plan',
 					'slug'        => 'learndash',
 					'name'        => __( 'User Registration LearnDash', 'user-registration' ),
 				),
@@ -119,7 +119,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					'label'       => 'Stripe Gateway',
 					'icon'        => 'ur-icon ur-icon-credit-card',
 					'field_class' => 'UR_Form_Field_Stripe_Gateway',
-					'plan'        => 'ThemeGrill Agency Plan or Professional Plan or Plus Plan',
+					'plan'        => 'Plus Plan',
 					'video_id'    => 'TxmXryAqhXE',
 					'slug'        => array( 'stripe' ),
 					'name'        => array( __( 'User Registration Stripe', 'user-registration' ) ),
@@ -383,7 +383,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 				array(
 					'section_title'       => 'Payment Fields',
 					'fields_parent_class' => 'User_Registration_Payments_Admin',
-					'plan'                => 'ThemeGrill Agency Plan or Professional Plan or Plus Plan',
+					'plan'                => 'Plus Plan',
 					'slug'                => array( 'payments', 'stripe' ),
 					'name'                => array(
 						__( 'User Registration Payments', 'user-registration' ),
@@ -1206,13 +1206,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 			$save_label = __( 'Create Form', 'user-registration' );
 			if ( ! empty( $form_data ) ) {
 				$save_label   = __( 'Update form', 'user-registration' );
-				$preview_link = add_query_arg(
-					array(
-						'ur_preview' => 'true',
-						'form_id'    => $form_id,
-					),
-					home_url()
-				);
+				$preview_link = UR_Preview::get_form_preview_url( $form_id );
 			}
 
 			if ( isset( $_GET['onboarding-skipped'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended

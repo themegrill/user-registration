@@ -1,6 +1,173 @@
-= 5.3.0    - 08/10/2026 =
-* Fix - Undefined array key warning on subscription cancel with no order.
+= 5.3.4    - 08/12/2026 =
+* Feature  - AI assistants can read and change forms, members, memberships, content rules, modules and settings, with two settings to control it, previews for risky actions, an activity log and a Connect MCP tab to set up Claude, Codex or Cursor.
+* Add      - Email Health Checkup with SmartSMTP integration.
+* Add      - Opt-in login rate limiting for the plugin's login forms.
+* Add      - Opt-in rate limit per IP address for registration form submissions.
+* Enhance  - AI assistants can list, create, generate, update, delete and import invite codes, the same actions as the Invite Codes screen.
+* Enhance  - Add to Cursor button and a text file download for the prompt on the Connect MCP tab.
+* Fix      - AI assistants can use plan groups of one plan at a time on every plan, like the Membership Groups screen. Multiple and upgrade groups still need Pro with a Plus plan.
+* Fix      - A Stripe plan change now waits until the payment succeeds.
+* Fix      - A paid upgrade cancels the old Stripe subscription, and old charges are refunded only when safe.
+* Fix      - Stripe subscription orders waiting on 3D Secure are completed by the invoice webhook, and old ones are caught up.
+* Fix      - The hourly Stripe sync no longer saves an empty membership status.
+* Fix      - Auto login after payment keeps working when the plan changes.
+* Fix      - A canceled subscription now reactivates only when the payment gateway confirms it. Old PayPal Standard subscriptions without REST credentials can no longer be reactivated.
+* Fix      - PayPal cancel notices are accepted only from this site's merchant account and subscription.
+* Fix      - The registration price is worked out on the server and can no longer be changed from the browser.
+* Fix      - A membership upgrade can no longer skip the upgrade path with a forged membership ID.
+* Fix      - Coupon use is counted on membership upgrade checkout.
+* Fix      - Blank field slots no longer break the upgrade checkout.
+* Fix      - Saving the profile page no longer changes the password without the current password.
+* Fix      - Passwords with quotes or backslashes can log in after registration.
+* Fix      - Hidden conditional fields are worked out on the server, so required fields and saved data can no longer be skipped from the browser.
+* Fix      - Signed links and tokens are checked before use, and profile pictures are only moved from the temporary upload folder.
+* Fix      - The visitor IP address is read from forwarded headers only behind a trusted proxy.
+* Fix      - Login error messages in the address bar only read login errors.
+* Fix      - Shortcodes no longer run from the lost password message or builder widget output.
+* Fix      - Tooltips, form previews, error and settings notices, restricted Elementor sections in REST, feeds and saved content, restricted posts in search and feed totals, colour input masks and upgrade pricing are hardened against injected markup and tampered input.
+* Fix      - Input masks apply only to the plugin's own fields.
+* Fix      - Excerpts of restricted posts are hidden, and an empty profile no longer counts as complete.
+* Fix      - Form and email previews no longer show titles to subscribers.
+* Fix      - Page access rules apply when the page is set as the Posts page.
+* Fix      - The Membership Pricing Page selector is hidden when there are no memberships.
+* Fix      - Deleting a user who did not register through a form no longer shows a PHP notice.
+* Fix      - Deactivation feedback labels only change on this plugin's popup.
+* Fix      - AI assistants install an addon using the product name the update server knows.
+* Fix      - One refused AI request is written once to the AI activity log.
+* Fix      - Each module slug is listed once in the modules list.
+* Fix      - AI assistants can list and read registration form payments again.
+* Fix      - An AI call made with an administrator password is flagged, with a suggestion to use the AI user.
+* Fix      - Membership Groups shows as a free module again in the modules list.
+* Fix      - A legacy PayPal upgrade moves the member to the new plan after payment.
+* Fix      - A PayPal upgrade completes even when the buyer does not return to the site.
+* Fix      - Legacy PayPal live mode reads the saved merchant email.
+* Fix      - Upgrade and renewal no longer log warnings for a blank field slot.
+* Fix      - Role-based login and logout redirect pages are saved again.
+* Fix      - The AI Integration page no longer logs MCP Adapter notices on every load.
+* Tweak    - Payments, coupons and other module features follow the Modules and addons switch, instead of each adding its own.
+* Tweak    - The Connect MCP tab hides Save Changes and explains the connection in plain words. Removing a required form field is refused in the preview.
+* Tweak    - Site checks open on the AI settings page when a check fails, and can be closed.
+* Tweak    - Watch the tutorial opens the intro video, on the AI Integration card and on Connect MCP.
+* Tweak    - The Watch the tutorial link no longer shows a button shadow.
+* Tweak    - Removed the ThemeGrill Agency Plan from upgrade notices.
+* Tweak    - Removed the unused old deactivation popup and a wrong email note.
 
+= 5.3.3    - 27/11/2026 =
+* Fix      - Images in admin notices now show correctly.
+
+= 5.3.2    - 05/11/2026 =
+* Feature  - AI assistants can read membership plans, subscriptions and payments.
+* Enhance  - AI assistants can install and activate an addon that is not on the site yet.
+* Enhance  - AI assistants can filter members by approval status and email verification.
+* Add      - Enable AI Abilities setting under Advanced > Others.
+* Fix      - The newest whole-site content rule decides what a restricted visitor sees.
+* Fix      - Membership tax is now worked out on the server at checkout.
+* Fix      - Failed renewals no longer move the billing date forward.
+* Fix      - Comments on restricted content are hidden from the REST API.
+* Fix      - Auto login no longer signs in members waiting for approval. Thanks fccsec.dev.
+* Fix      - 100% off coupons must be active, in date and set for the plan. Thanks Maciek Komorowski.
+* Fix      - PayPal payments complete only the order they were started for. Thanks fccsec.dev.
+* Fix      - Checkbox values saved from the profile page are shown safely in admin. Thanks Maciej Komorowski.
+* Fix      - Payment before login now applies to every sign up from that form. Thanks Filip Kecman.
+* Fix      - Shortcodes no longer run from login error notices or the login preview.
+* Fix      - Custom column values in the Users and Members lists are shown safely.
+* Fix      - User Bio is now cleaned on save to block stored script injection. Thanks crow.
+* Fix      - Renewing a membership now needs a verified payment. Thanks Wai Linn Oo.
+* Fix      - Legacy PayPal activates memberships only for completed payments in the right currency.
+* Tweak    - Removed unused registration nonce code. Thanks Harry Nguyen.
+
+
+= 5.3.1    - 17/10/2026 =
+* Fix      - Plugins page no longer goes blank when Everest Forms is also active on PHP 8.
+
+= 5.3.0    - 12/10/2026 =
+* Feature  - Set a maximum number of times a coupon can be used.
+* Enhance  - Members and admins get an email when a paid plan changes to a free plan.
+* Enhance  - Setup wizard asks one clear question: whether you want membership plans.
+* Enhance  - Content Rules editor explains how a page rule works with Whole Site rules.
+* Enhance  - Easier to turn on Multiple Registration Forms when you only have one form.
+* Enhance  - New sites use form payment fields only; Stripe is available on the Personal plan.
+* Enhance  - Tools (Logs, System Info, Setup Wizard) redesigned to match the Settings screens.
+* Enhance  - Site Assistant can suggest linking existing WordPress users to registration forms.
+* Enhance  - Optionally assign a default free membership when Social Connect skips plan selection.
+* Add      - Show or hide secret payment keys in the setup wizard.
+* Add      - Read-only WordPress abilities for forms, stats, and members (works with the official MCP Adapter).
+* Fix      - Clearer wording for the Force Captcha setting.
+* Fix      - Profile picture is kept when saving a profile.
+* Fix      - Safer tax amount inputs on membership checkout.
+* Fix      - Member names are cleaned before display in admin.
+* Fix      - Delete User works again from the user edit screen.
+* Fix      - Only allowed captcha and login settings can be saved.
+* Fix      - Send Test Email no longer fires twice from one click.
+* Fix      - Full Stripe refunds cancel the membership subscription.
+* Fix      - Safer refresh of form security tokens on the front end.
+* Fix      - Bulk user status changes require a valid security check.
+* Fix      - Importing a form no longer clears complex form settings.
+* Fix      - Declined Stripe payments show the real error from Stripe.
+* Fix      - Form payment View links open the correct payment history.
+* Fix      - Stronger checks when saving content restriction settings.
+* Fix      - Usage tracking docs link points to the current help page.
+* Fix      - No warning when cancelling a subscription that has no order.
+* Fix      - Renew and upgrade links on My Account open the correct forms.
+* Fix      - Send Test Email now uses your Email Header and Footer template.
+* Fix      - Authorize.Net payments no longer appear twice in payment history.
+* Fix      - Membership emails no longer mix in details from a different order.
+* Fix      - Form import only updates fields that belong on a registration form.
+* Fix      - Hide the "My Account page setting has moved" notice on new installs.
+* Fix      - Marketing and upgrade links include the correct tracking parameters.
+* Fix      - Membership upgrade form shows the correct price and payment options.
+* Fix      - Restricted content stays hidden in feeds and public discovery tools.
+* Fix      - Setup wizard keeps the answer you picked while it was still loading.
+* Fix      - Deleting a subscription in admin also cancels it in Stripe or PayPal.
+* Fix      - Remove an unused payment-approval email option that could never send.
+* Fix      - Login Form Builder View Live button is clickable across its full area.
+* Fix      - Membership Groups list no longer warns when a group has empty content.
+* Fix      - Content restriction applies to WooCommerce product data in the REST API.
+* Fix      - Invite Codes and Popups upgrade prompts show the right text in Settings.
+* Fix      - Locked Pro settings cards show the add-on's full name on licensed sites.
+* Fix      - Stripe can be turned off even if the publishable key format looks wrong.
+* Fix      - Closing the deactivation feedback popup no longer deactivates the plugin.
+* Fix      - Cloudflare Turnstile lets visitors try again after a failed registration.
+* Fix      - Confirm before deactivating your license on Settings and Plugins screens.
+* Fix      - PayPal is labeled correctly and lines up in the My Account payments list.
+* Fix      - Stripe and PayPal secret keys can be shown or hidden in payment settings.
+* Fix      - Stripe webhooks are created when you save payment keys in the setup wizard.
+* Fix      - Members screen no longer crashes for some older Stripe members after renewal.
+* Fix      - Older custom membership templates keep working after recent template changes.
+* Fix      - Opening a member profile no longer overwrites the admin's own uploaded files.
+* Fix      - Settings search finds options inside sections and shows where each result is.
+* Fix      - Member names and other user-controlled tags in messages cannot run shortcodes.
+* Fix      - Upgrade path list shows higher plans first and keeps your drag-and-drop order.
+* Fix      - "Redirect to previous page" after login no longer loops back to the login page.
+* Fix      - Pro upsell headings use the correct label (for example "2FA" instead of "2fa").
+* Fix      - Profile picture upload shows a loading state and a Remove button on My Account.
+* Fix      - Safer handling of checkbox values and form submission security on registration.
+* Fix      - WordPress profile screens no longer load form builder scripts they do not need.
+* Fix      - Extra membership purchases use the registration page from that form's shortcode.
+* Fix      - Stripe and PayPal chargebacks flag the member, remove access, and notify admins.
+* Fix      - No PHP warnings when deleting a user whose registration form was already removed.
+* Fix      - Members who already cancelled at period end no longer get renewal reminder emails.
+* Fix      - Login no longer crashes when the Payment Before Login message contains a % character.
+* Fix      - Multi-step forms no longer show step 1 fields inside step 2 after rows are reordered.
+* Fix      - Remove the stuck database update notice; updates run automatically in the background.
+* Fix      - Failed payments stop retrying after the final attempt and send the final notice email.
+* Fix      - A renewed subscription no longer carries an old failed-payment retry count into its next failure, and every failed retry sends the retry-failed email.
+* Fix      - Renewal and expiring-soon reminder emails still send if the daily schedule was missed.
+* Fix      - Forms save correctly when no captcha type is set, and captcha is not skipped by mistake.
+* Fix      - Form preview no longer loads the block editor; Stripe's script loads only when Stripe is on.
+* Fix      - Login and Lost Password show missing-field errors in the browser without a full page reload.
+* Fix      - Addons page sorting and filters (Newest/Oldest, Plan, Status) work together without crashing.
+* Fix      - My Account opens on Profile Details for new installs when you visit the plain My Account URL.
+* Fix      - Turning off the admin cancellation email no longer turns off the member's cancellation email.
+* Fix      - Addon install shows a clear error when it fails; Two-Factor Authentication install works again.
+* Fix      - Logged-out visitors no longer see "You are already logged in" on cached login or account pages.
+* Fix      - Uploaded files are restricted so non-image files cannot be served publicly from upload folders.
+* Fix      - Clearer keyboard focus, required-field markers, and autocomplete on login and lost-password forms.
+* Fix      - A page kept its own content-restriction message or redirect instead of the Whole Site rule taking over.
+* Fix      - Content rules can block WooCommerce product purchases by post type; Whole Site rules no longer turn product rules off.
+* Fix      - Username length setting accepts numbers correctly; form preview and admin screens no longer show related console warnings.
+* Fix      - Paid Stripe renewals are recorded correctly; members stay active while Stripe retries a failed payment; a temporary Stripe error no longer skips a billing period.
+* Fix      - PayPal upgrades no longer double-charge; renewals extend access; old subscription events no longer change the wrong member; missed payments are recovered correctly.
 
 = 5.2.8    - 10/09/2026 =
 * Fix      - Stop retrying deleted Stripe subscriptions.

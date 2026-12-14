@@ -210,16 +210,16 @@
         },
         {
             "name": "themegrill/themegrill-sdk",
-            "version": "1.0.4",
+            "version": "1.0.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/themegrill/themegrill-sdk.git",
-                "reference": "2787bc7bcd0c5d6bf470c986682fd74b390d34c3"
+                "reference": "791b6a71bcaff370f3e48199ba81428bf3799b03"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/themegrill/themegrill-sdk/zipball/2787bc7bcd0c5d6bf470c986682fd74b390d34c3",
-                "reference": "2787bc7bcd0c5d6bf470c986682fd74b390d34c3",
+                "url": "https://api.github.com/repos/themegrill/themegrill-sdk/zipball/791b6a71bcaff370f3e48199ba81428bf3799b03",
+                "reference": "791b6a71bcaff370f3e48199ba81428bf3799b03",
                 "shasum": ""
             },
             "require": {
@@ -243,9 +243,9 @@
             "description": "A lightweight SDK that provides common functionality and shared features for ThemeGrill themes and plugins.",
             "support": {
                 "issues": "https://github.com/themegrill/themegrill-sdk/issues",
-                "source": "https://github.com/themegrill/themegrill-sdk/tree/v1.0.4"
+                "source": "https://github.com/themegrill/themegrill-sdk/tree/v1.0.7"
             },
-            "time": "2026-06-12T10:51:17+00:00"
+            "time": "2026-12-09T07:48:19+00:00"
         }
     ],
     "packages-dev": [
@@ -4801,5 +4801,5 @@
     "platform-overrides": {
         "php": "7.4.3"
     },
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.9.0"
 }

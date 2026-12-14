@@ -196,6 +196,150 @@ if ( ! class_exists( 'Admin' ) ) :
 			add_action( 'user_registration_check_token_complete', array( $this, 'send_membership_welcome_on_email_confirmation' ), 10, 2 );
 			// Orders cascade away with their user, so unfinished ones give their coupon use back first.
 			add_action( 'delete_user', array( new OrdersRepository(), 'release_member_coupon_claims' ) );
+			add_action( 'user_registration_after_register_user_action', array( $this, 'maybe_assign_default_free_membership_on_social_connect' ), 25, 3 );
+			add_filter( 'user_registration_other_social_settings', array( $this, 'add_social_connect_membership_settings' ), 10, 1 );
+		}
+
+		/**
+		 * Add Free membership Social Connect options under Registration & Login → Social Connect → Advanced Settings.
+		 *
+		 * @since 5.3.0
+		 *
+		 * @param array $settings Social Connect advanced settings.
+		 * @return array
+		 */
+		public function add_social_connect_membership_settings( $settings ) {
+			if ( ! ur_check_module_activation( 'membership' ) ) {
+				return $settings;
+			}
+
+			if ( empty( $settings['sections']['user_registration_social_advance_options']['settings'] ) || ! is_array( $settings['sections']['user_registration_social_advance_options']['settings'] ) ) {
+				return $settings;
+			}
+
+			$settings_list = &$settings['sections']['user_registration_social_advance_options']['settings'];
+			$insert_at     = null;
+
+			foreach ( $settings_list as $index => &$field ) {
+				if ( empty( $field['id'] ) || 'user_registration_social_setting_default_user_role' !== $field['id'] ) {
+					continue;
+				}
+
+				// Membership assignment replaces the social default role on signup; hide this when that path is active.
+				$field['desc']              = __( 'WordPress role for social registrants when Assign Free Membership is disabled.', 'user-registration' );
+				$field['display_condition'] = array(
+					'field'    => 'user_registration_membership_assign_free_on_social_connect',
+					'operator' => 'not_equals',
+					'value'    => 'yes',
+					'case'     => 'insensitive',
+				);
+				$insert_at                  = $index + 1;
+				break;
+			}
+			unset( $field );
+
+			$membership_fields = array(
+				array(
+					'title'    => __( 'Assign Free Membership', 'user-registration' ),
+					'desc'     => __( 'Assign a Free plan when Social Connect skips membership selection. The plan’s WordPress role is applied instead of Default user role.', 'user-registration' ),
+					'id'       => 'user_registration_membership_assign_free_on_social_connect',
+					'type'     => 'toggle',
+					'default'  => false,
+					'autoload' => false,
+					'desc_tip' => true,
+				),
+				array(
+					'title'             => __( 'Default Free Membership', 'user-registration' ),
+					'desc'              => __( 'Free membership assigned when Social Connect registration skips membership selection.', 'user-registration' ),
+					'id'                => 'user_registration_membership_social_connect_default_plan',
+					'type'              => 'select',
+					'default'           => '',
+					'class'             => 'ur-enhanced-select',
+					'css'               => 'min-width: 350px;',
+					'options'           => $this->get_free_membership_options_for_social_connect(),
+					'autoload'          => false,
+					'desc_tip'          => true,
+					'display_condition' => array(
+						'field'    => 'user_registration_membership_assign_free_on_social_connect',
+						'operator' => 'equals',
+						'value'    => 'yes',
+						'case'     => 'insensitive',
+					),
+				),
+			);
+
+			if ( null === $insert_at ) {
+				$settings_list = array_merge( $settings_list, $membership_fields );
+			} else {
+				array_splice( $settings_list, $insert_at, 0, $membership_fields );
+			}
+
+			return $settings;
+		}
+
+		/**
+		 * Build select options for active free membership plans.
+		 *
+		 * @since 5.3.0
+		 *
+		 * @return array
+		 */
+		private function get_free_membership_options_for_social_connect() {
+			$options = array(
+				'' => __( '— Select a Free membership —', 'user-registration' ),
+			);
+
+			$membership_service = new MembershipService();
+			$memberships        = $membership_service->list_active_memberships();
+
+			foreach ( $memberships as $membership ) {
+				$type = isset( $membership['type'] ) ? $membership['type'] : '';
+				if ( 'free' !== $type ) {
+					continue;
+				}
+
+				$id = isset( $membership['ID'] ) ? absint( $membership['ID'] ) : 0;
+				if ( ! $id ) {
+					continue;
+				}
+
+				$title          = isset( $membership['title'] ) ? $membership['title'] : (string) $id;
+				$options[ $id ] = $title;
+			}
+
+			return $options;
+		}
+
+		/**
+		 * Assign a default Free membership after Social Connect registration when pricing was skipped.
+		 *
+		 * Opt-in via Registration & Login → Social Connect → Advanced Settings. Skips users who already have a subscription.
+		 *
+		 * @since 5.3.0
+		 *
+		 * @param array $valid_form_data Validated form field data.
+		 * @param int   $form_id         Registration form ID (may be 0 for Social Connect).
+		 * @param int   $user_id         Newly created user ID.
+		 * @return void
+		 */
+		public function maybe_assign_default_free_membership_on_social_connect( $valid_form_data, $form_id, $user_id ) {
+			$user_id = absint( $user_id );
+
+			if ( ! $user_id || ! ur_check_module_activation( 'membership' ) ) {
+				return;
+			}
+
+			if ( ! ur_string_to_bool( get_option( 'user_registration_membership_assign_free_on_social_connect', false ) ) ) {
+				return;
+			}
+
+			// Social Connect sets this meta before firing user_registration_after_register_user_action.
+			if ( ! get_user_meta( $user_id, 'user_registration_social_connect_bypass_current_password', true ) ) {
+				return;
+			}
+
+			$membership_service = new MembershipService();
+			$membership_service->assign_default_free_membership_for_social_connect( $user_id );
 		}
 
 		/**
@@ -410,6 +554,23 @@ if ( ! class_exists( 'Admin' ) ) :
 			return $success_params;
 		}
 
+		/**
+		 * Drop the price-driving keys a first registration must never take from the browser.
+		 *
+		 * A first registration is never an upgrade, and `team_id` is only ever set from the server
+		 * response, so none of these may reach `PaymentService::get_payment_data()` from `members_data`.
+		 *
+		 * @since 5.3.4
+		 *
+		 * @param array $data Registration data decoded from the client `members_data`.
+		 * @return array Data without the client-supplied price keys.
+		 */
+		private function remove_client_price_fields( $data ) {
+			unset( $data['upgrade'], $data['chargeable_amount'], $data['remaining_subscription_value'], $data['team_id'] );
+
+			return $data;
+		}
+
 		public function process_membership_after_registration( $success_params, $valid_form_data, $form_id, $user_id ) {
 
 			// module active
@@ -453,9 +614,15 @@ if ( ! class_exists( 'Admin' ) ) :
 			// Authoritative membership id from the server-side field value, not client members_data.
 			$data['membership'] = $selected_membership;
 
-			// Client-submitted tax_rate must never be negative (would reduce the charge below base).
-			if ( isset( $data['tax_rate'] ) ) {
-				$data['tax_rate'] = max( 0, floatval( $data['tax_rate'] ) );
+			// Tax comes from the submitted country and the tax settings, never from client members_data.
+			unset( $data['tax_rate'], $data['tax_calculation_method'] );
+
+			$data = $this->remove_client_price_fields( $data );
+			foreach ( $valid_form_data as $field_data ) {
+				if ( isset( $field_data->extra_params['field_key'] ) && 'country' === $field_data->extra_params['field_key'] ) {
+					$data = array_merge( $data, urm_get_tax_details( $field_data->value ) );
+					break;
+				}
 			}
 
 			// Validate that the submitted membership ID is one the form is actually configured to offer.
@@ -599,25 +766,16 @@ if ( ! class_exists( 'Admin' ) ) :
 			}
 
 			// Claim the coupon use before the order exists, so concurrent signups cannot pass its cap.
-			$claimed_coupon = '';
-			if ( ! empty( $data['coupon'] ) && ur_check_module_activation( 'coupon' ) && function_exists( 'ur_claim_coupon_usage' ) ) {
-				$coupon_check = ( new CouponService() )->validate(
-					array(
-						'coupon'        => sanitize_text_field( $data['coupon'] ),
-						'membership_id' => absint( $data['membership'] ),
-					)
-				);
+			$claimed_coupon = ( new CouponService() )->claim_for_checkout(
+				array(
+					'coupon'        => $data['coupon'] ?? '',
+					'membership_id' => absint( $data['membership'] ),
+				)
+			);
 
-				// Only a coupon the order will apply consumes a use; prepare_members_data() drops the rest, but a used-up one is rejected rather than silently charged in full.
-				$coupon_details = $coupon_check['status'] ? array() : ur_get_coupon_details( sanitize_text_field( $data['coupon'] ) );
-				$coupon_used_up = ! empty( $coupon_details ) && function_exists( 'ur_coupon_has_remaining_uses' ) && ! ur_coupon_has_remaining_uses( $coupon_details );
-				if ( $coupon_used_up || ( $coupon_check['status'] && ! ur_claim_coupon_usage( $data['coupon'] ) ) ) {
-					wp_delete_user( absint( $member_id ) );
-					wp_send_json_error( array( 'message' => esc_html__( 'This coupon has reached its usage limit.', 'user-registration' ) ) );
-				}
-				if ( $coupon_check['status'] ) {
-					$claimed_coupon = sanitize_text_field( $data['coupon'] );
-				}
+			if ( false === $claimed_coupon ) {
+				wp_delete_user( absint( $member_id ) );
+				wp_send_json_error( array( 'message' => esc_html__( 'This coupon has reached its usage limit.', 'user-registration' ) ) );
 			}
 
 			// Create order + subscription
@@ -631,18 +789,7 @@ if ( ! class_exists( 'Admin' ) ) :
 				$orders_repository = new OrdersRepository();
 				$new_order         = empty( $response['status'] ) ? false : $orders_repository->retrieve( $response['order_id'] );
 
-				if ( ! $new_order ) {
-					ur_release_coupon_usage( $claimed_coupon );
-				} elseif ( 'completed' !== $new_order['status'] ) {
-					// Free and 100% coupon orders complete here and keep the use; the rest settle on their final status.
-					$orders_repository->update_order_meta(
-						array(
-							'order_id'   => $new_order['ID'],
-							'meta_key'   => 'urm_coupon_usage_claim', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- insert into the order meta table.
-							'meta_value' => $claimed_coupon, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- insert into the order meta table.
-						)
-					);
-				}
+				$orders_repository->keep_coupon_claim( $claimed_coupon, $new_order );
 			}
 
 			// PaymentGatewayLogging — order creation + free activation

@@ -4,7 +4,7 @@
  * Plugin Name: User Registration & Membership
  * Plugin URI: https://wpuserregistration.com/
  * Description: The most flexible User Registration and Membership plugin for WordPress.
- * Version: 5.3.0
+ * Version: 5.3.4
  * Author: WPEverest
  * Author URI: https://wpuserregistration.com
  * Text Domain: user-registration
@@ -29,6 +29,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 	 * @class   UserRegistration
 	 * @version 1.0.0
 	 */
+	
 	final class UserRegistration {
 
 		/**
@@ -36,7 +37,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *
 		 * @var string
 		 */
-		public $version = '5.3.0';
+		public $version = '5.3.4';
 
 		/**
 		 * Session instance.
@@ -349,6 +350,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 			include_once UR_ABSPATH . 'includes/class-ur-smart-tags.php'; // User Approval class.
 			include_once UR_ABSPATH . 'includes/class-ur-emailer.php';
 			include_once UR_ABSPATH . 'includes/class-ur-ajax.php';
+			include_once UR_ABSPATH . 'includes/class-ur-preview.php';
 			include_once UR_ABSPATH . 'includes/class-ur-query.php';
 			include_once UR_ABSPATH . 'includes/class-ur-email-confirmation.php';
 			include_once UR_ABSPATH . 'includes/class-ur-email-approval.php';
@@ -468,7 +470,6 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 			include_once UR_ABSPATH . 'includes/class-ur-form-handler.php';                   // Form Handlers.
 			include_once UR_ABSPATH . 'includes/class-ur-frontend-scripts.php';               // Frontend Scripts.
 			include_once UR_ABSPATH . 'includes/frontend/class-ur-frontend.php';
-			include_once UR_ABSPATH . 'includes/class-ur-preview.php';
 		}
 
 		/**

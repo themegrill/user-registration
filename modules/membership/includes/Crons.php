@@ -8,6 +8,7 @@
 
 namespace WPEverest\URMembership;
 
+use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 
 class Crons {
@@ -27,6 +28,7 @@ class Crons {
 			// for both membership and non membership payments.
 			add_action( 'urm_daily_payment_retry_check', array( $this, 'payment_retry_check' ), 10, 1 );
 			add_action( 'urm_missed_payment_events_check', array( $this, 'membership_missed_payment_check' ), 10, 1 );
+			add_action( 'urm_missed_payment_events_check', array( $this, 'retry_upgrade_cancellations' ), 20, 0 );
 
 		}
 	}
@@ -55,7 +57,8 @@ class Crons {
 	 * @return void
 	 */
 	public function membership_renewal_check() {
-		if ( ! ur_option_checked( 'user_registration_membership_enable_renewal_reminder_user_email', true ) || 'automatic' !== get_option( 'user_registration_renewal_behaviour', 'automatic' ) ) {
+		// Each subscription is matched to the reminder of the renewal behaviour it was created under.
+		if ( ! ur_option_checked( 'user_registration_membership_enable_renewal_reminder_user_email', true ) ) {
 			return;
 		}
 		$subscription_service = new SubscriptionService();
@@ -69,7 +72,7 @@ class Crons {
 	 */
 	public function membership_expiring_soon_check() {
 
-		if ( ! ur_option_checked( 'user_registration_membership_enable_expiring_soon_user_email', true ) || 'manual' !== get_option( 'user_registration_renewal_behaviour', 'automatic' ) ) {
+		if ( ! ur_option_checked( 'user_registration_membership_enable_expiring_soon_user_email', true ) ) {
 			return;
 		}
 
@@ -107,5 +110,16 @@ class Crons {
 	public function membership_missed_payment_check() {
 		$subscription_service = new SubscriptionService();
 		$subscription_service->membership_missed_payment_check();
+	}
+
+	/**
+	 * Finish cancelling the old Stripe subscription for upgrades whose cancellation failed or never ran.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @return void
+	 */
+	public function retry_upgrade_cancellations() {
+		( new StripeService() )->retry_pending_upgrade_cancellations();
 	}
 }
