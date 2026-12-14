@@ -126,32 +126,23 @@ class UR_Form_Templates {
 
 		$resume_key = 'ur_ai_resume_' . get_current_user_id();
 		$saved      = $request->get_param( 'resume' ) ? get_transient( $resume_key ) : false;
+		$choice     = sanitize_key( (string) $request->get_param( 'addons' ) );
 		$enabled    = array();
 
 		if ( is_array( $saved ) ) {
-			delete_transient( $resume_key );
-
 			$data    = $saved['data'];
 			$enabled = $saved['enabled'];
-		} else {
-			$data = UR_AI_Gateway::generate( $prompt, $change, is_array( $current ) ? $current : array() );
-		}
 
-		if ( ! is_array( $saved ) && ! is_wp_error( $data ) && UR_AI_Addons::can_enable() ) {
-			$missing = UR_AI_Addons::missing( $data['form'] );
-
-			if ( $missing ) {
-				$enabled = UR_AI_Addons::enable( $missing );
+			if ( ! empty( $saved['awaiting'] ) ) {
+				if ( 'enable' === $choice ) {
+					$enabled = UR_AI_Addons::enable( $saved['missing'] );
+				}
 
 				if ( $enabled ) {
-					set_transient(
-						$resume_key,
-						array(
-							'data'    => $data,
-							'enabled' => $enabled,
-						),
-						10 * MINUTE_IN_SECONDS
-					);
+					$saved['awaiting'] = false;
+					$saved['enabled']  = $enabled;
+
+					set_transient( $resume_key, $saved, 10 * MINUTE_IN_SECONDS );
 
 					return rest_ensure_response(
 						array(
@@ -163,6 +154,40 @@ class UR_Form_Templates {
 						)
 					);
 				}
+
+				$data['form'] = UR_AI_Addons::skip( $data['form'], $saved['missing'] );
+			}
+
+			delete_transient( $resume_key );
+		} else {
+			$data = UR_AI_Gateway::generate( $prompt, $change, is_array( $current ) ? $current : array() );
+		}
+
+		if ( ! is_array( $saved ) && ! is_wp_error( $data ) && UR_AI_Addons::can_enable() ) {
+			$missing = UR_AI_Addons::missing( $data['form'] );
+
+			if ( $missing ) {
+				set_transient(
+					$resume_key,
+					array(
+						'data'     => $data,
+						'enabled'  => array(),
+						'missing'  => $missing,
+						'awaiting' => true,
+					),
+					10 * MINUTE_IN_SECONDS
+				);
+
+				$names = UR_AI_Addons::names();
+
+				return rest_ensure_response(
+					array(
+						'success' => true,
+						'data'    => array(
+							'approve' => array_values( array_intersect_key( $names, array_flip( $missing ) ) ),
+						),
+					)
+				);
 			}
 		}
 

@@ -115,6 +115,46 @@ class UR_AI_Addons {
 	}
 
 	/**
+	 * Take out the fields that need addons the admin chose not to turn on.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array    $form    Form from the gateway.
+	 * @param string[] $missing Addon slugs that stay off.
+	 * @return array Form without those fields and conditions. Removed field names go to left_out.
+	 */
+	public static function skip( $form, $missing ) {
+		$blocked  = array();
+		$left_out = isset( $form['left_out'] ) && is_array( $form['left_out'] ) ? $form['left_out'] : array();
+		$items    = isset( $form['fields'] ) && is_array( $form['fields'] ) ? $form['fields'] : array();
+		$fields   = array();
+
+		foreach ( self::field_types() as $slug => $list ) {
+			if ( in_array( $slug, $missing, true ) ) {
+				$blocked = array_merge( $blocked, $list );
+			}
+		}
+
+		foreach ( $items as $item ) {
+			if ( is_array( $item ) && isset( $item['type'] ) && in_array( $item['type'], $blocked, true ) ) {
+				$left_out[] = ! empty( $item['label'] ) && is_string( $item['label'] ) ? $item['label'] : $item['type'];
+				continue;
+			}
+
+			if ( is_array( $item ) && in_array( self::CONDITIONAL_LOGIC, $missing, true ) ) {
+				unset( $item['condition'] );
+			}
+
+			$fields[] = $item;
+		}
+
+		$form['fields']   = $fields;
+		$form['left_out'] = $left_out;
+
+		return $form;
+	}
+
+	/**
 	 * Install and turn on addons, skipping any that fail.
 	 *
 	 * @since 5.3.5
