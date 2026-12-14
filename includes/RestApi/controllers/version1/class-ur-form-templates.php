@@ -64,6 +64,15 @@ class UR_Form_Templates {
 		);
 		register_rest_route(
 			$this->namespace,
+			'/' . $this->rest_base . '/ai-recheck',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'recheck_ai_notes' ),
+				'permission_callback' => array( __CLASS__, 'check_admin_permissions' ),
+			)
+		);
+		register_rest_route(
+			$this->namespace,
 			'/' . $this->rest_base . '/ai-create',
 			array(
 				'methods'             => 'POST',
@@ -160,7 +169,20 @@ class UR_Form_Templates {
 
 			delete_transient( $resume_key );
 		} else {
-			$data = UR_AI_Gateway::generate( $prompt, $change, is_array( $current ) ? $current : array() );
+			$history = array();
+
+			foreach ( array_slice( (array) $request->get_param( 'history' ), -3 ) as $earlier ) {
+				$earlier = is_string( $earlier ) ? mb_substr( sanitize_textarea_field( $earlier ), 0, 300 ) : '';
+
+				if ( '' !== $earlier ) {
+					$history[] = array(
+						'role' => 'user',
+						'text' => $earlier,
+					);
+				}
+			}
+
+			$data = UR_AI_Gateway::generate( $prompt, $change, is_array( $current ) ? $current : array(), '' !== $change ? $history : array() );
 		}
 
 		if ( ! is_array( $saved ) && ! is_wp_error( $data ) && UR_AI_Addons::can_enable() ) {
@@ -214,6 +236,29 @@ class UR_Form_Templates {
 					'form'    => $preview,
 					'usage'   => isset( $data['usage'] ) ? $data['usage'] : array(),
 					'enabled' => $enabled,
+				),
+			)
+		);
+	}
+
+	/**
+	 * Work out the setup notes again, after the admin fixed something such as the license.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public static function recheck_ai_notes( WP_REST_Request $request ) {
+		$needs = UR_AI_Setup_Notes::clean_needs( (array) $request->get_param( 'needs' ) );
+
+		return rest_ensure_response(
+			array(
+				'success' => true,
+				'data'    => array(
+					'notes'    => UR_AI_Setup_Notes::build( $needs ),
+					'pro_link' => UR_AI_Setup_Notes::get_pro_link(),
+					'can_add'  => defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE && ! UR_AI_Setup_Notes::license_missing(),
 				),
 			)
 		);

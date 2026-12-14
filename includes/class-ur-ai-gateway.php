@@ -77,17 +77,20 @@ class UR_AI_Gateway {
 	 *
 	 * @since 5.3.5
 	 *
-	 * @param string $prompt What the admin wants the form to collect.
+	 * @param string $prompt  What the admin wants the form to collect.
+	 * @param string $change  A change to make to the current form, empty for a new form.
+	 * @param array  $current The form the change applies to.
+	 * @param array  $history The admin's earlier requests, oldest first.
 	 * @return array|WP_Error Gateway response with the form and the site's usage.
 	 */
-	public static function generate( $prompt, $change = '', $current = array() ) {
+	public static function generate( $prompt, $change = '', $current = array(), $history = array() ) {
 		$token = self::get_token();
 
 		if ( is_wp_error( $token ) ) {
 			return $token;
 		}
 
-		$response = self::generate_request( $prompt, $token, $change, $current );
+		$response = self::generate_request( $prompt, $token, $change, $current, $history );
 
 		if ( 401 === $response['code'] ) {
 			delete_option( self::OPTION );
@@ -98,7 +101,7 @@ class UR_AI_Gateway {
 				return $token;
 			}
 
-			$response = self::generate_request( $prompt, $token, $change, $current );
+			$response = self::generate_request( $prompt, $token, $change, $current, $history );
 		}
 
 		if ( is_wp_error( $response['data'] ) ) {
@@ -158,11 +161,14 @@ class UR_AI_Gateway {
 	 *
 	 * @since 5.3.5
 	 *
-	 * @param string $prompt Prompt.
-	 * @param string $token  Site token.
+	 * @param string $prompt  Prompt.
+	 * @param string $token   Site token.
+	 * @param string $change  A change to make to the current form, empty for a new form.
+	 * @param array  $current The form the change applies to.
+	 * @param array  $history The admin's earlier requests, oldest first.
 	 * @return array HTTP status code and decoded body, or a WP_Error in place of the body.
 	 */
-	private static function generate_request( $prompt, $token, $change = '', $current = array() ) {
+	private static function generate_request( $prompt, $token, $change = '', $current = array(), $history = array() ) {
 		$labels = ur_get_registered_form_fields_with_default_labels();
 		$types  = array();
 
@@ -187,6 +193,7 @@ class UR_AI_Gateway {
 					'prompt'        => $prompt,
 					'refine_prompt' => $change,
 					'current_form'  => $current,
+					'history'       => $history,
 					'product'       => self::PRODUCT,
 					'field_types'   => $types,
 				),

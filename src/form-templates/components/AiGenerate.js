@@ -160,6 +160,7 @@ const AiGenerate = () => {
 	const [confirm, setConfirm] = useState(null);
 	const [approval, setApproval] = useState(null);
 	const [noticeIndex, setNoticeIndex] = useState(0);
+	const [checking, setChecking] = useState(false);
 	const cancelRef = useRef();
 	const toast = useToast();
 
@@ -304,8 +305,27 @@ const AiGenerate = () => {
 		finish(response, text, isChange);
 	};
 
-	const handleGenerate = async () => {
-		const text = prompt.trim();
+	const recheck = async () => {
+		setChecking(true);
+
+		try {
+			const response = await request("ai-recheck", { needs: form.needs || [] });
+
+			setForm((current) => ({
+				...current,
+				notes: response.data.notes,
+				pro_link: response.data.pro_link,
+				can_add: response.data.can_add
+			}));
+		} catch (error) {
+			fail(error);
+		}
+
+		setChecking(false);
+	};
+
+	const handleGenerate = async (override) => {
+		const text = ("string" === typeof override ? override : prompt).trim();
 		const isChange = "ready" === stage;
 
 		if (!text || busy || limitReached) {
@@ -331,7 +351,11 @@ const AiGenerate = () => {
 										focusField
 								  ) + text
 								: text,
-							form: { ...form, editor: undefined }
+							form: { ...form, editor: undefined },
+							history: chat
+								.filter((item) => "user" === item.role)
+								.slice(-3)
+								.map((item) => item.text.slice(0, 300))
 					  }
 					: { prompt: text },
 				text,
@@ -662,6 +686,14 @@ const AiGenerate = () => {
 													))}
 												{item.names && " "}
 												{item.message}
+												{item.names && form.can_add && (
+													<>
+														{" "}
+														<Button size="xs" variant="outline" color="#4D4D4D" bg="#FFFFFF" _hover={{ color: "#4D4D4D", bg: "#EFEFEF" }} isDisabled={busy || limitReached} onClick={() => handleGenerate(sprintf(__("Add the fields that were left out: %s", "user-registration"), item.names.join(", ")))}>
+															{__("Add them now", "user-registration")}
+														</Button>
+													</>
+												)}
 												{item.url && (
 													<>
 														{" "}
@@ -678,8 +710,12 @@ const AiGenerate = () => {
 														</a>
 													</>
 												)}
+												<Flex align="center" gap="6px" mt="8px" wrap="wrap">
+													<Button size="xs" variant="outline" color="#4D4D4D" bg="#FFFFFF" _hover={{ color: "#4D4D4D", bg: "#EFEFEF" }} isDisabled={busy || checking} isLoading={checking} onClick={recheck}>
+														{__("Check again", "user-registration")}
+													</Button>
 												{notices.length > 1 && (
-													<Flex align="center" gap="6px" mt="8px">
+													<>
 														<IconButton
 															size="xs"
 															variant="ghost"
@@ -707,8 +743,9 @@ const AiGenerate = () => {
 																</svg>
 															}
 														/>
-													</Flex>
+													</>
 												)}
+												</Flex>
 											</Box>
 										</Alert>
 									);
@@ -766,7 +803,7 @@ const AiGenerate = () => {
 											bg="#475BB2"
 											color="white"
 											_hover={{ bg: "#4153A2" }}
-											onClick={handleGenerate}
+											onClick={() => handleGenerate()}
 											isLoading={busy && "ready" === stage}
 											isDisabled={!prompt.trim() || limitReached || busy}
 											aria-label={
