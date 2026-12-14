@@ -116,6 +116,54 @@ class UR_AI_Gateway {
 	}
 
 	/**
+	 * Ask the gateway for the choices of one field.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param string   $prompt   What the choices should be.
+	 * @param string   $label    Label of the field.
+	 * @param string[] $existing Choices the field has now.
+	 * @return array|WP_Error Gateway response with the choices and the site's usage.
+	 */
+	public static function choices( $prompt, $label = '', $existing = array() ) {
+		$token = self::get_token();
+
+		if ( is_wp_error( $token ) ) {
+			return $token;
+		}
+
+		$body     = array(
+			'prompt'   => $prompt,
+			'label'    => $label,
+			'existing' => $existing,
+			'product'  => self::PRODUCT,
+		);
+		$response = self::request( '/ai/v1/choices', $body, $token );
+
+		if ( 401 === $response['code'] ) {
+			delete_option( self::OPTION );
+
+			$token = self::get_token();
+
+			if ( is_wp_error( $token ) ) {
+				return $token;
+			}
+
+			$response = self::request( '/ai/v1/choices', $body, $token );
+		}
+
+		if ( is_wp_error( $response['data'] ) ) {
+			return $response['data'];
+		}
+
+		if ( 200 !== $response['code'] || empty( $response['data']['choices'] ) ) {
+			return new WP_Error( 'ur_ai_gateway_error', self::error_message( $response, __( 'The AI service could not write the choices. Please try again.', 'user-registration' ) ) );
+		}
+
+		return $response['data'];
+	}
+
+	/**
 	 * Get the stored site token, registering the site when there is none.
 	 *
 	 * @since 5.3.5
@@ -267,10 +315,11 @@ class UR_AI_Gateway {
 	 *
 	 * @since 5.3.5
 	 *
-	 * @param array $response HTTP status code and decoded body.
+	 * @param array  $response HTTP status code and decoded body.
+	 * @param string $fallback Message when the gateway gave none.
 	 * @return string
 	 */
-	private static function error_message( $response ) {
+	private static function error_message( $response, $fallback = '' ) {
 		$detail = is_array( $response['data'] ) && isset( $response['data']['detail'] ) ? $response['data']['detail'] : '';
 
 		if ( is_array( $detail ) && isset( $detail['message'] ) ) {
@@ -281,6 +330,10 @@ class UR_AI_Gateway {
 			return __( 'The daily limit for AI generation is reached. Please try again tomorrow.', 'user-registration' );
 		}
 
-		return is_string( $detail ) && '' !== $detail ? $detail : __( 'The AI service could not create a form. Please try again.', 'user-registration' );
+		if ( is_string( $detail ) && '' !== $detail ) {
+			return $detail;
+		}
+
+		return '' !== $fallback ? $fallback : __( 'The AI service could not create a form. Please try again.', 'user-registration' );
 	}
 }

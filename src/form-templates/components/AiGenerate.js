@@ -561,12 +561,15 @@ const AiGenerate = () => {
 							borderRight="1px solid #e1e1e1"
 							minH="0"
 						>
-							<Flex align="baseline" gap="10px" p="22px 24px 14px" borderBottom="1px solid #e1e1e1" wrap="wrap">
-								<Text m="0" fontSize="20px" lineHeight="28px" fontWeight="600" color="#26262E">
-									{__("Generate with AI", "user-registration")}
-								</Text>
-								<Text m="0" fontSize="13px" color="gray.600">
-									{__("Describe the form you need.", "user-registration")}
+							<Flex align="center" gap="10px" p="20px 24px 16px" borderBottom="1px solid #e1e1e1">
+								<Box color="#475BB2" flexShrink="0" lineHeight="0">
+									<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+										<path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z" />
+										<path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" />
+									</svg>
+								</Box>
+								<Text m="0" fontSize="16px" lineHeight="24px" fontWeight="600" color="#26262E">
+									{__("Describe the form you need and AI builds it.", "user-registration")}
 								</Text>
 							</Flex>
 

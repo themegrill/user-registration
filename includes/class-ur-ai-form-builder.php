@@ -38,14 +38,30 @@ class UR_AI_Form_Builder {
 	public static function preview( $data ) {
 		self::$bad_triggers = array();
 
-		$data     = self::tidy_layout( $data );
-		$title    = isset( $data['form_title'] ) ? sanitize_text_field( $data['form_title'] ) : '';
-		$left_out = isset( $data['left_out'] ) && is_array( $data['left_out'] ) ? array_map( 'sanitize_text_field', array_filter( $data['left_out'], 'is_string' ) ) : array();
-		$needs    = UR_AI_Setup_Notes::clean_needs( isset( $data['needs'] ) ? $data['needs'] : array() );
-		$no_logic = false;
-		$row_data = array();
+		$data      = self::tidy_layout( $data );
+		$title     = isset( $data['form_title'] ) ? sanitize_text_field( $data['form_title'] ) : '';
+		$left_out  = isset( $data['left_out'] ) && is_array( $data['left_out'] ) ? array_map( 'sanitize_text_field', array_filter( $data['left_out'], 'is_string' ) ) : array();
+		$needs     = UR_AI_Setup_Notes::clean_needs( isset( $data['needs'] ) ? $data['needs'] : array() );
+		$no_logic  = false;
+		$row_data  = array();
+		$new_plans = UR_AI_Memberships::clean( isset( $data['new_memberships'] ) ? $data['new_memberships'] : array() );
 
-		if ( ! empty( $data['row_conditions'] ) || array_filter( wp_list_pluck( array_filter( (array) ( isset( $data['fields'] ) ? $data['fields'] : array() ), 'is_array' ), 'condition' ) ) ) {
+		if ( $new_plans ) {
+			$needs   = array_values(
+				array_filter(
+					$needs,
+					function ( $need ) {
+						return 'membership' !== $need['type'];
+					}
+				)
+			);
+			$needs[] = array(
+				'type'   => 'new_memberships',
+				'detail' => UR_AI_Memberships::summary( $new_plans ),
+			);
+		}
+
+		if ( ! empty( $data['row_conditions'] ) || array_filter( array_column( array_filter( (array) ( isset( $data['fields'] ) ? $data['fields'] : array() ), 'is_array' ), 'condition' ) ) ) {
 			$needs = array_values(
 				array_filter(
 					$needs,
@@ -112,7 +128,7 @@ class UR_AI_Form_Builder {
 			$field['column'] = $pair[1] + 1;
 
 			if ( 'membership' === $pair[0]->field_key ) {
-				$field['plans'] = wp_list_pluck(
+				$field['plans'] = $new_plans ? wp_list_pluck( $new_plans, 'name' ) : wp_list_pluck(
 					get_posts(
 						array(
 							'post_type'      => 'ur_membership',
@@ -167,15 +183,16 @@ class UR_AI_Form_Builder {
 		}
 
 		return array(
-			'form_title'     => $title,
-			'editor'         => self::editor_document( $rows ),
-			'row_conditions' => $row_conditions,
-			'fields'         => $fields,
-			'summary'        => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
-			'left_out'       => array_values( array_unique( $left_out ) ),
-			'needs'          => $needs,
-			'notes'          => UR_AI_Setup_Notes::build( $needs ),
-			'pro_link'       => UR_AI_Setup_Notes::get_pro_link(),
+			'form_title'      => $title,
+			'editor'          => self::editor_document( $rows ),
+			'row_conditions'  => $row_conditions,
+			'new_memberships' => $new_plans,
+			'fields'          => $fields,
+			'summary'         => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
+			'left_out'        => array_values( array_unique( $left_out ) ),
+			'needs'           => $needs,
+			'notes'           => UR_AI_Setup_Notes::build( $needs ),
+			'pro_link'        => UR_AI_Setup_Notes::get_pro_link(),
 		);
 	}
 
@@ -634,8 +651,20 @@ class UR_AI_Form_Builder {
 		$left  = array();
 		$none  = false;
 		$data  = array();
-		$rows  = self::build_rows( $preview['fields'], $left, $none, $preview['row_conditions'], $data );
-		$ids   = wp_json_encode( array_map( 'strval', array_keys( $rows ) ) );
+		$group = 0;
+
+		if ( ! empty( $preview['new_memberships'] ) ) {
+			$made = UR_AI_Memberships::create( $preview['new_memberships'], $title );
+
+			if ( is_wp_error( $made ) ) {
+				return $made;
+			}
+
+			$group = $made['group_id'];
+		}
+
+		$rows = self::build_rows( $preview['fields'], $left, $none, $preview['row_conditions'], $data, $group );
+		$ids  = wp_json_encode( array_map( 'strval', array_keys( $rows ) ) );
 
 		$form_id = UR()->form->create( $title, 'blank' );
 
@@ -680,9 +709,10 @@ class UR_AI_Form_Builder {
 	 * @param bool  $no_logic Set to true when conditions were asked for but the site has no conditional logic.
 	 * @param array $row_conditions Show or hide rules for whole rows, each with a row number and a condition.
 	 * @param array $row_data Filled with the row settings that carry a condition.
+	 * @param int   $membership_group Group the membership field lists, 0 to list every membership.
 	 * @return array Rows of grids of fields. Empty when email or password is missing.
 	 */
-	private static function build_rows( $fields, &$left_out = array(), &$no_logic = false, $row_conditions = array(), &$row_data = array() ) {
+	private static function build_rows( $fields, &$left_out = array(), &$no_logic = false, $row_conditions = array(), &$row_data = array(), $membership_group = 0 ) {
 		$list           = array();
 		$taken          = array();
 		$pending        = array();
@@ -741,8 +771,8 @@ class UR_AI_Form_Builder {
 			if ( 'membership' === $type ) {
 				$has_membership = true;
 
-				$field->general_setting->membership_listing_option     = 'all';
-				$field->general_setting->membership_group              = '0';
+				$field->general_setting->membership_listing_option     = $membership_group ? 'group' : 'all';
+				$field->general_setting->membership_group              = (string) (int) $membership_group;
 				$field->general_setting->membership_active_memberships = array();
 			}
 

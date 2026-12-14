@@ -376,6 +376,30 @@ class UR_Admin_Assets {
 			wp_enqueue_script( 'user-registration-admin' );
 			wp_enqueue_script( 'user-registration-form-builder' );
 			wp_enqueue_script( 'user-registration-form-settings' );
+
+			if ( class_exists( 'UR_AI_Gateway' ) ) {
+				wp_enqueue_style( 'ur-ai-choices', UR()->plugin_url() . '/assets/css/ai-choices.css', array(), UR_VERSION );
+				wp_enqueue_script( 'ur-ai-choices', UR()->plugin_url() . '/assets/js/admin/ai-choices' . $suffix . '.js', array( 'jquery', 'user-registration-form-builder' ), UR_VERSION, true );
+				wp_localize_script(
+					'ur-ai-choices',
+					'urAiChoices',
+					array(
+						'url'   => esc_url_raw( rest_url( 'user-registration/v1/form-templates/ai-choices' ) ),
+						'nonce' => wp_create_nonce( 'wp_rest' ),
+						'i18n'  => array(
+							'title'       => __( 'Generate choices with AI', 'user-registration' ),
+							'placeholder' => __( 'Vegan dishes for a dinner menu', 'user-registration' ),
+							'generate'    => __( 'Generate', 'user-registration' ),
+							'generating'  => __( 'Generating...', 'user-registration' ),
+							'empty'       => __( 'Describe the choices you want.', 'user-registration' ),
+							'done'        => __( 'Choices replaced. Review and edit them below.', 'user-registration' ),
+							'failed'      => __( 'The AI could not write the choices. Add them by hand.', 'user-registration' ),
+							/* translators: 1: generations left today, 2: daily limit. */
+							'left'        => __( '%1$s of %2$s left today', 'user-registration' ),
+						),
+					)
+				);
+			}
 			wp_enqueue_script( 'jquery-confirm' );
 			wp_enqueue_script( 'jquery-ui-sortable' );
 			wp_enqueue_script( 'jquery-ui-autocomplete' );

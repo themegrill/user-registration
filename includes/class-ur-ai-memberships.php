@@ -1,0 +1,217 @@
+<?php
+/**
+ * Memberships that a form made with AI asks to create.
+ *
+ * @package UserRegistration
+ * @since   5.3.5
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * UR_AI_Memberships Class.
+ */
+class UR_AI_Memberships {
+
+	const MAX_PLANS = 5;
+
+	/**
+	 * Clean the plans the AI listed.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param mixed $plans Plans from the gateway.
+	 * @return array[] Plans with a name, type, price, billing period, trial and description. Empty when the membership module is off.
+	 */
+	public static function clean( $plans ) {
+		if ( ! is_array( $plans ) || ! function_exists( 'ur_check_module_activation' ) || ! ur_check_module_activation( 'membership' ) ) {
+			return array();
+		}
+
+		$periods = array( 'day', 'week', 'month', 'year' );
+		$clean   = array();
+		$names   = array();
+
+		foreach ( $plans as $plan ) {
+			if ( ! is_array( $plan ) || empty( $plan['name'] ) || ! is_string( $plan['name'] ) || empty( $plan['type'] ) || ! in_array( $plan['type'], array( 'free', 'paid', 'subscription' ), true ) ) {
+				continue;
+			}
+
+			$name = mb_substr( sanitize_text_field( $plan['name'] ), 0, 60 );
+
+			if ( '' === $name || in_array( strtolower( $name ), $names, true ) ) {
+				continue;
+			}
+
+			$names[] = strtolower( $name );
+			$amount  = isset( $plan['amount'] ) && is_numeric( $plan['amount'] ) ? round( (float) $plan['amount'], 2 ) : 0;
+			$item    = array(
+				'name'             => $name,
+				'type'             => $plan['type'],
+				'amount'           => 'free' === $plan['type'] ? 0 : ( $amount > 0 ? $amount : 10 ),
+				'billing_interval' => null,
+				'billing_period'   => null,
+				'trial_interval'   => null,
+				'trial_period'     => null,
+				'description'      => isset( $plan['description'] ) && is_string( $plan['description'] ) ? mb_substr( sanitize_text_field( $plan['description'] ), 0, 200 ) : '',
+			);
+
+			if ( 'subscription' === $plan['type'] ) {
+				$interval = isset( $plan['billing_interval'] ) ? (int) $plan['billing_interval'] : 0;
+				$period   = isset( $plan['billing_period'] ) ? (string) $plan['billing_period'] : '';
+
+				$item['billing_interval'] = $interval > 0 && in_array( $period, $periods, true ) ? $interval : 1;
+				$item['billing_period']   = $interval > 0 && in_array( $period, $periods, true ) ? $period : 'month';
+
+				$trial_interval = isset( $plan['trial_interval'] ) ? (int) $plan['trial_interval'] : 0;
+				$trial_period   = isset( $plan['trial_period'] ) ? (string) $plan['trial_period'] : '';
+
+				if ( $trial_interval > 0 && in_array( $trial_period, $periods, true ) ) {
+					$item['trial_interval'] = $trial_interval;
+					$item['trial_period']   = $trial_period;
+				}
+			}
+
+			$clean[] = $item;
+
+			if ( count( $clean ) >= self::MAX_PLANS ) {
+				break;
+			}
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Describe the plans in one line for the admin.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array[] $plans Clean plans.
+	 * @return string For example "Basic (free), Gold (paid, 10), Pro (subscription, 10 every 1 month, 1 week free trial)".
+	 */
+	public static function summary( $plans ) {
+		$parts    = array();
+		$currency = get_option( 'user_registration_payment_currency', 'USD' );
+
+		foreach ( $plans as $plan ) {
+			if ( 'free' === $plan['type'] ) {
+				$text = __( 'free', 'user-registration' );
+			} elseif ( 'paid' === $plan['type'] ) {
+				/* translators: 1: currency, 2: price. */
+				$text = sprintf( __( 'one time payment, %1$s %2$s', 'user-registration' ), $currency, $plan['amount'] );
+			} else {
+				/* translators: 1: currency, 2: price, 3: number, 4: day, week, month or year. */
+				$text = sprintf( __( 'subscription, %1$s %2$s every %3$s %4$s', 'user-registration' ), $currency, $plan['amount'], $plan['billing_interval'], $plan['billing_period'] );
+
+				if ( $plan['trial_interval'] ) {
+					/* translators: 1: number, 2: day, week, month or year. */
+					$text .= ', ' . sprintf( __( '%1$s %2$s free trial', 'user-registration' ), $plan['trial_interval'], $plan['trial_period'] );
+				}
+			}
+
+			$parts[] = $plan['name'] . ' (' . $text . ')';
+		}
+
+		return implode( '; ', $parts );
+	}
+
+	/**
+	 * Create the plans and put them in a new group, so a form can show only them.
+	 *
+	 * Uses the same code as the Memberships screen, through the abilities. A name that is taken gets a number added.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array[] $plans Clean plans.
+	 * @param string  $title Form title, used to name the group.
+	 * @return array|WP_Error The new group's ID and the plan IDs, or an error when no plan could be made.
+	 */
+	public static function create( $plans, $title ) {
+		$ids     = array();
+		$message = '';
+
+		foreach ( $plans as $plan ) {
+			$input = array(
+				'name'        => self::free_name( $plan['name'], 'ur_membership' ),
+				'description' => $plan['description'],
+				'enabled'     => true,
+				'type'        => $plan['type'],
+				'amount'      => (string) $plan['amount'],
+			);
+
+			if ( 'subscription' === $plan['type'] ) {
+				$input['billing_interval'] = $plan['billing_interval'];
+				$input['billing_period']   = $plan['billing_period'];
+				$input['trial_interval']   = $plan['trial_interval'];
+				$input['trial_period']     = $plan['trial_period'];
+			}
+
+			$result = UR_Abilities_Plans::create_membership( $input );
+
+			if ( is_wp_error( $result ) || empty( $result['id'] ) ) {
+				$message = '' === $message && is_wp_error( $result ) ? wp_strip_all_tags( $result->get_error_message() ) : $message;
+				continue;
+			}
+
+			$ids[] = (int) $result['id'];
+		}
+
+		if ( ! $ids ) {
+			return new WP_Error( 'ur_ai_memberships_failed', '' !== $message ? $message : __( 'The memberships could not be created.', 'user-registration' ) );
+		}
+
+		$group = UR_Abilities_Plans::create_membership_group(
+			array(
+				'name'     => self::free_name( sprintf( /* translators: %s: form title. */ __( '%s plans', 'user-registration' ), $title ), 'ur_membership_groups' ),
+				'enabled'  => true,
+				'mode'     => 'single',
+				'plan_ids' => $ids,
+			)
+		);
+
+		if ( is_wp_error( $group ) || empty( $group['id'] ) ) {
+			return new WP_Error( 'ur_ai_memberships_group_failed', is_wp_error( $group ) ? wp_strip_all_tags( $group->get_error_message() ) : __( 'The membership group could not be created.', 'user-registration' ) );
+		}
+
+		return array(
+			'group_id' => (int) $group['id'],
+			'plan_ids' => $ids,
+		);
+	}
+
+	/**
+	 * Add a number to a name until no plan or group has it.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param string $name      Wanted name.
+	 * @param string $post_type ur_membership or ur_membership_groups.
+	 * @return string
+	 */
+	private static function free_name( $name, $post_type ) {
+		$taken = array_map(
+			'strtolower',
+			wp_list_pluck(
+				get_posts(
+					array(
+						'post_type'      => $post_type,
+						'post_status'    => 'any',
+						'posts_per_page' => -1,
+					)
+				),
+				'post_title'
+			)
+		);
+		$name  = wp_strip_all_tags( $name );
+		$try   = $name;
+		$count = 1;
+
+		while ( in_array( strtolower( $try ), $taken, true ) ) {
+			++$count;
+			$try = $name . ' ' . $count;
+		}
+
+		return $try;
+	}
+}

@@ -64,6 +64,15 @@ class UR_Form_Templates {
 		);
 		register_rest_route(
 			$this->namespace,
+			'/' . $this->rest_base . '/ai-choices',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'generate_ai_choices' ),
+				'permission_callback' => array( __CLASS__, 'check_admin_permissions' ),
+			)
+		);
+		register_rest_route(
+			$this->namespace,
 			'/' . $this->rest_base . '/ai-recheck',
 			array(
 				'methods'             => 'POST',
@@ -240,6 +249,49 @@ class UR_Form_Templates {
 					'form'    => $preview,
 					'usage'   => isset( $data['usage'] ) ? $data['usage'] : array(),
 					'enabled' => $enabled,
+				),
+			)
+		);
+	}
+
+	/**
+	 * Write the choices of one field in the form builder, using the AI gateway.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function generate_ai_choices( WP_REST_Request $request ) {
+		$prompt = mb_substr( sanitize_text_field( wp_unslash( (string) $request->get_param( 'prompt' ) ) ), 0, 300 );
+		$label  = mb_substr( sanitize_text_field( wp_unslash( (string) $request->get_param( 'label' ) ) ), 0, 120 );
+
+		if ( '' === $prompt ) {
+			return new WP_Error( 'invalid_prompt', __( 'Describe the choices you want.', 'user-registration' ), array( 'status' => 400 ) );
+		}
+
+		$existing = array();
+
+		foreach ( array_slice( (array) $request->get_param( 'existing' ), 0, 40 ) as $choice ) {
+			if ( is_string( $choice ) && '' !== trim( $choice ) ) {
+				$existing[] = mb_substr( sanitize_text_field( wp_unslash( $choice ) ), 0, 80 );
+			}
+		}
+
+		$data = UR_AI_Gateway::choices( $prompt, $label, $existing );
+
+		if ( is_wp_error( $data ) ) {
+			$data->add_data( array( 'status' => 502 ) );
+
+			return $data;
+		}
+
+		return rest_ensure_response(
+			array(
+				'success' => true,
+				'data'    => array(
+					'choices' => array_map( 'sanitize_text_field', (array) $data['choices'] ),
+					'usage'   => isset( $data['usage'] ) ? $data['usage'] : array(),
 				),
 			)
 		);
