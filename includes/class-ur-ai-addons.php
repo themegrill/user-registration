@@ -111,6 +111,10 @@ class UR_AI_Addons {
 			}
 		}
 
+		if ( ! empty( $form['row_conditions'] ) && ! self::is_active( self::CONDITIONAL_LOGIC ) ) {
+			$missing[] = self::CONDITIONAL_LOGIC;
+		}
+
 		return array_values( array_unique( $missing ) );
 	}
 
@@ -151,7 +155,52 @@ class UR_AI_Addons {
 		$form['fields']   = $fields;
 		$form['left_out'] = $left_out;
 
+		if ( in_array( self::CONDITIONAL_LOGIC, $missing, true ) ) {
+			unset( $form['row_conditions'] );
+		}
+
 		return $form;
+	}
+
+	/**
+	 * Make the builder templates of addon fields available outside the admin screens.
+	 *
+	 * The addons only register these when an admin page loads, so a REST request needs them added here.
+	 *
+	 * @since 5.3.5
+	 */
+	public static function load_builder_templates() {
+		static $loaded = false;
+
+		if ( $loaded ) {
+			return;
+		}
+
+		$loaded = true;
+
+		if ( defined( 'URAF_ABSPATH' ) ) {
+			foreach ( self::field_types()['user-registration-advanced-fields'] as $type ) {
+				add_filter(
+					'user_registration_' . $type . '_admin_template',
+					function ( $path ) {
+						return str_replace( UR_ABSPATH, URAF_ABSPATH, $path );
+					}
+				);
+			}
+		}
+
+		if ( defined( 'URFU_ABSPATH' ) ) {
+			add_filter(
+				'user_registration_file_admin_template',
+				function () {
+					return URFU_ABSPATH . 'includes/form/views/admin/admin-file.php';
+				}
+			);
+
+			if ( function_exists( 'urfu_form_field_file' ) ) {
+				add_filter( 'user_registration_form_field_file_path', 'urfu_form_field_file' );
+			}
+		}
 	}
 
 	/**

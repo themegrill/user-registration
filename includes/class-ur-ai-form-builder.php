@@ -174,6 +174,8 @@ class UR_AI_Form_Builder {
 		$index = 0;
 		$html  = '';
 
+		UR_AI_Addons::load_builder_templates();
+
 		foreach ( $rows as $row ) {
 			$html .= '<div class="ur-single-row"><div class="ur-grid-lists">';
 
@@ -384,6 +386,10 @@ class UR_AI_Form_Builder {
 				if ( ! empty( $item[ $key ] ) && is_string( $item[ $key ] ) ) {
 					$input[ $key ] = $item[ $key ];
 				}
+			}
+
+			if ( in_array( $type, array( 'select2', 'multi_select2' ), true ) && ! isset( $field->general_setting->options ) ) {
+				$field->general_setting->options = array();
 			}
 
 			if ( isset( $field->general_setting->options ) && ! empty( $item['options'] ) && is_array( $item['options'] ) ) {
