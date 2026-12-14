@@ -548,6 +548,33 @@ const AiGenerate = () => {
 										{item.text}
 									</Box>
 								))}
+								{approval && !busy && (
+									<Box
+										alignSelf="flex-start"
+										maxW="85%"
+										p="10px 14px"
+										borderRadius="10px"
+										bg="#ECECF6"
+										color="#26262E"
+										fontSize="13px"
+										lineHeight="1.45"
+									>
+										<Text m="0 0 10px">
+											{sprintf(
+												__("To add these fields, turn on: %s. Do you want to turn it on? If you skip, those fields are not added.", "user-registration"),
+												approval.items.join(", ")
+											)}
+										</Text>
+										<Flex gap="8px">
+											<Button size="sm" bg="#475BB2" color="#FFFFFF" _hover={{ bg: "#4153A2" }} onClick={() => handleApproval("enable")}>
+												{__("Turn on", "user-registration")}
+											</Button>
+											<Button size="sm" variant="outline" color="#4D4D4D" bg="#FFFFFF" _hover={{ color: "#4D4D4D", bg: "#EFEFEF" }} onClick={() => handleApproval("skip")}>
+												{__("Skip", "user-registration")}
+											</Button>
+										</Flex>
+									</Box>
+								)}
 								{busy && (
 									<>
 										{"working" === stage && (
@@ -616,27 +643,6 @@ const AiGenerate = () => {
 											</Alert>
 										))}
 									</VStack>
-								)}
-								{approval && !busy && (
-									<Alert status="info" borderRadius="4px" alignItems="flex-start" fontSize="13px" mb="10px" p="10px 12px">
-										<AlertIcon boxSize="16px" mt="2px" />
-										<Box lineHeight="1.45">
-											<Text m="0 0 8px">
-												{sprintf(
-													__("To add these fields, turn on: %s. Do you want to turn it on? If you skip, those fields are not added.", "user-registration"),
-													approval.items.join(", ")
-												)}
-											</Text>
-											<Flex gap="8px">
-												<Button size="sm" bg="#475BB2" color="#FFFFFF" _hover={{ bg: "#4153A2" }} onClick={() => handleApproval("enable")}>
-													{__("Turn on", "user-registration")}
-												</Button>
-												<Button size="sm" variant="outline" color="#4D4D4D" bg="#FFFFFF" _hover={{ color: "#4D4D4D", bg: "#EFEFEF" }} onClick={() => handleApproval("skip")}>
-													{__("Skip", "user-registration")}
-												</Button>
-											</Flex>
-										</Box>
-									</Alert>
 								)}
 								{limitReached && (
 									<Alert status="error" borderRadius="4px" fontSize="13px" mb="10px" p="10px 12px">

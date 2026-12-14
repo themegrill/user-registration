@@ -28,7 +28,19 @@ class UR_AI_Form_Builder {
 		$needs    = UR_AI_Setup_Notes::clean_needs( isset( $data['needs'] ) ? $data['needs'] : array() );
 		$no_logic = false;
 		$row_data = array();
-		$rows     = self::build_rows( isset( $data['fields'] ) ? (array) $data['fields'] : array(), $left_out, $no_logic, isset( $data['row_conditions'] ) ? (array) $data['row_conditions'] : array(), $row_data );
+
+		if ( ! empty( $data['row_conditions'] ) || array_filter( wp_list_pluck( array_filter( (array) ( isset( $data['fields'] ) ? $data['fields'] : array() ), 'is_array' ), 'condition' ) ) ) {
+			$needs = array_values(
+				array_filter(
+					$needs,
+					function ( $need ) {
+						return 'other' !== $need['type'] || ! preg_match( '/\b(show|hide|conditions?|conditional|depends?|based on|only when|only if)\b/i', (string) $need['detail'] );
+					}
+				)
+			);
+		}
+
+		$rows = self::build_rows( isset( $data['fields'] ) ? (array) $data['fields'] : array(), $left_out, $no_logic, isset( $data['row_conditions'] ) ? (array) $data['row_conditions'] : array(), $row_data );
 
 		if ( $no_logic ) {
 			$needs[]         = array(
@@ -300,6 +312,16 @@ class UR_AI_Form_Builder {
 			}
 		}
 
+		foreach ( $fields as $i => $item ) {
+			$fields[ $i ]['row'] = $item['row'] * 2;
+		}
+
+		foreach ( $conds as $k => $cond ) {
+			if ( isset( $cond['row'] ) && is_numeric( $cond['row'] ) ) {
+				$conds[ $k ]['row'] = (int) $cond['row'] * 2;
+			}
+		}
+
 		$find = function ( $label ) use ( &$fields ) {
 			foreach ( $fields as $i => $item ) {
 				if ( isset( $item['label'] ) && is_string( $label ) && 0 === strcasecmp( trim( (string) $item['label'] ), trim( $label ) ) ) {
@@ -347,6 +369,36 @@ class UR_AI_Form_Builder {
 			}
 
 			$conds[ $k ]['row'] = $home;
+		}
+
+		foreach ( $fields as $i => $item ) {
+			if ( ! isset( $item['type'] ) || 'section_title' !== $item['type'] ) {
+				continue;
+			}
+
+			$shared = false;
+
+			foreach ( $fields as $j => $other ) {
+				if ( $j !== $i && $other['row'] === $item['row'] ) {
+					$shared = true;
+				}
+			}
+
+			if ( ! $shared ) {
+				continue;
+			}
+
+			$old                    = $item['row'];
+			$fields[ $i ]['row']    = $old - 1;
+			$fields[ $i ]['column'] = 1;
+
+			foreach ( $conds as $cond ) {
+				if ( isset( $cond['row'], $cond['fields'] ) && $cond['row'] === $old && in_array( $item['label'], $cond['fields'], true ) ) {
+					$cond['row']    = $old - 1;
+					$cond['fields'] = array( $item['label'] );
+					$conds[]        = $cond;
+				}
+			}
 		}
 
 		$order = array_unique( wp_list_pluck( $fields, 'row' ) );
