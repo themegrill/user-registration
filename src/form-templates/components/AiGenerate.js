@@ -20,6 +20,7 @@ import {
 	ModalContent,
 	ModalOverlay,
 	Progress,
+	Skeleton,
 	Spinner,
 	Text,
 	Textarea,
@@ -28,7 +29,7 @@ import {
 	useToast
 } from "@chakra-ui/react";
 import apiFetch from "@wordpress/api-fetch";
-import { __, sprintf } from "@wordpress/i18n";
+import { __, _n, sprintf } from "@wordpress/i18n";
 
 const { security } = ur_templates_script;
 
@@ -125,33 +126,24 @@ const WorkingSteps = ({ steps, color = "#26262E", paused = false }) => {
 	}, []);
 
 	return (
-		<VStack align="stretch" spacing="8px">
-			{steps.map((step, index) => (
-				<Flex key={step} align="center" gap="10px" fontSize="13px" color={index > current ? "#A7AAB5" : color}>
-					{index < current ? (
-						<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-							<circle cx="8" cy="8" r="8" fill="#4BCE61" />
-							<path d="M4.5 8.2l2.3 2.3 4.7-4.8" fill="none" stroke="#fff" strokeWidth="1.8" />
-						</svg>
-					) : index === current && !paused ? (
-						<Spinner size="xs" color="#475BB2" thickness="2px" />
-					) : (
-						<Box w="16px" h="16px" borderRadius="50%" border="2px solid #e1e1e1" />
-					)}
-					{step}
-				</Flex>
-			))}
-		</VStack>
+		<Flex key={current} align="center" gap="10px" fontSize="13px" color={color} sx={{ animation: "urAiStep .3s ease" }}>
+			{paused ? (
+				<Box w="16px" h="16px" borderRadius="50%" border="2px solid #A7AAB5" flexShrink="0" />
+			) : (
+				<Spinner size="xs" color="#475BB2" thickness="2px" flexShrink="0" />
+			)}
+			{steps[current]}
+			<style>{"@keyframes urAiStep{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}"}</style>
+		</Flex>
 	);
 };
 
 const AiGenerate = () => {
 	const { isOpen, onOpen, onClose } = useDisclosure();
 	const [prompt, setPrompt] = useState("");
-	const [selectedField, setSelectedField] = useState(null);
+	const [selected, setSelected] = useState([]);
 	const [frameHeight, setFrameHeight] = useState(400);
 	const frameRef = useRef(null);
-	const [focusField, setFocusField] = useState(null);
 	const promptRef = useRef(null);
 	const [stage, setStage] = useState("empty");
 	const [form, setForm] = useState(null);
@@ -222,13 +214,18 @@ const AiGenerate = () => {
 		  ]
 		: [];
 
+	const focusFields = form
+		? selected.map((index) => form.fields[index] && form.fields[index].label).filter(Boolean)
+		: [];
+	const focusNames = focusFields.join(", ");
+
 	const markSelected = () => {
 		if (frameRef.current && frameRef.current.contentWindow) {
-			frameRef.current.contentWindow.postMessage({ type: "ur-ai-mark", index: selectedField }, "*");
+			frameRef.current.contentWindow.postMessage({ type: "ur-ai-mark", indexes: selected }, "*");
 		}
 	};
 
-	useEffect(markSelected, [selectedField, form]);
+	useEffect(markSelected, [selected, form]);
 
 	useEffect(() => {
 		setNoticeIndex(0);
@@ -246,10 +243,8 @@ const AiGenerate = () => {
 
 			if ("ur-ai-height" === data.type) {
 				setFrameHeight(Math.max(200, data.height));
-			} else if ("ur-ai-select" === data.type) {
-				setSelectedField(data.index);
-			} else if ("ur-ai-ask" === data.type && form && form.fields[data.index]) {
-				setFocusField(form.fields[data.index].label);
+			} else if ("ur-ai-select" === data.type && Array.isArray(data.indexes)) {
+				setSelected(data.indexes);
 				setTimeout(() => promptRef.current && promptRef.current.focus(), 0);
 			}
 		};
@@ -266,7 +261,7 @@ const AiGenerate = () => {
 		setUsage(response.data.usage);
 		setChat((items) => [
 			...items,
-			{ role: "user", text, field: isChange ? focusField : null },
+			{ role: "user", text, fields: isChange ? focusFields : [] },
 			{
 				role: "ai",
 				text:
@@ -287,8 +282,7 @@ const AiGenerate = () => {
 			}
 		]);
 		setPrompt("");
-		setFocusField(null);
-		setSelectedField(null);
+		setSelected([]);
 		setStage("ready");
 	};
 
@@ -352,11 +346,16 @@ const AiGenerate = () => {
 				isChange
 					? {
 							prompt: basePrompt,
-							change: focusField
+							change: focusFields.length
 								? sprintf(
-										/* translators: %s: field label */
-										__("About the field \"%s\": ", "user-registration"),
-										focusField
+										/* translators: %s: field labels */
+										_n(
+											"About the field %s: ",
+											"About the fields %s: ",
+											focusFields.length,
+											"user-registration"
+										),
+										focusFields.map((label) => '"' + label + '"').join(", ")
 								  ) + text
 								: text,
 							form: { ...form, editor: undefined },
@@ -451,8 +450,7 @@ const AiGenerate = () => {
 		setStage("empty");
 		setForm(null);
 		setPrompt("");
-		setFocusField(null);
-		setSelectedField(null);
+		setSelected([]);
 		setApproval(null);
 		setChat([]);
 		setBasePrompt("");
@@ -592,9 +590,12 @@ const AiGenerate = () => {
 										fontSize="13px"
 										lineHeight="1.45"
 									>
-										{item.field && (
-											<Text m="0 0 4px" fontSize="11px" color="inherit" opacity={0.85}>
-												{sprintf(__("Field: %s", "user-registration"), item.field)}
+										{item.fields && item.fields.length > 0 && (
+											<Text m="0 0 4px" fontSize="11px" color={"user" === item.role ? "white" : "#6B6F87"} opacity={0.85}>
+												{sprintf(
+													_n("Field: %s", "Fields: %s", item.fields.length, "user-registration"),
+													item.fields.join(", ")
+												)}
 											</Text>
 										)}
 										{item.text}
@@ -772,14 +773,24 @@ const AiGenerate = () => {
 								)}
 								{(
 									<Box position="relative" opacity={busy || approval || "working" === stage ? 0.6 : 1} pointerEvents={busy || approval || "working" === stage ? "none" : "auto"}>
-										{focusField && (
-											<Flex align="center" gap="6px" mb="8px">
-												<Badge colorScheme="blue" borderRadius="4px" fontSize="12px" p="2px 6px" textTransform="none" display="inline-flex" alignItems="center" gap="6px">
-													{sprintf(__("Field: %s", "user-registration"), focusField)}
-													<Box as="button" type="button" aria-label={__("Remove", "user-registration")} onClick={() => setFocusField(null)} lineHeight="1">
-														&times;
-													</Box>
-												</Badge>
+										{focusFields.length > 0 && (
+											<Flex align="center" gap="6px" mb="8px" wrap="wrap">
+												{selected.map((index) =>
+													form.fields[index] ? (
+														<Badge key={index} bg="#EDEFFA" color="#2E44A1" borderRadius="999px" fontSize="12px" fontWeight="600" p="3px 6px 3px 10px" textTransform="none" display="inline-flex" alignItems="center" gap="6px">
+															{form.fields[index].label}
+															<Box
+																as="button"
+																type="button"
+																aria-label={sprintf(__("Remove %s", "user-registration"), form.fields[index].label)}
+																onClick={() => setSelected((items) => items.filter((item) => item !== index))}
+																lineHeight="1"
+															>
+																&times;
+															</Box>
+														</Badge>
+													) : null
+												)}
 											</Flex>
 										)}
 										<Textarea
@@ -795,10 +806,16 @@ const AiGenerate = () => {
 											aria-label={__("Message", "user-registration")}
 											placeholder={
 												"ready" === stage
-													? __(
-															"Ask for a change, like: add a phone number",
-															"user-registration"
-													  )
+													? focusFields.length
+														? sprintf(
+																/* translators: %s: field labels */
+																__("What should change on %s?", "user-registration"),
+																focusNames
+														  )
+														: __(
+																"Ask for a change, like: add a phone number",
+																"user-registration"
+														  )
 													: __(
 															"A registration form for a two day conference",
 															"user-registration"
@@ -834,6 +851,13 @@ const AiGenerate = () => {
 												</svg>
 											}
 										/>
+										{"ready" === stage && (
+											<Text m="6px 0 0" fontSize="12px" color="#6B6F87">
+												{focusFields.length
+													? __("The AI will only change the selected fields.", "user-registration")
+													: __("No field selected, so the AI may change any part of the form.", "user-registration")}
+											</Text>
+										)}
 									</Box>
 								)}
 							</Box>
@@ -888,15 +912,24 @@ const AiGenerate = () => {
 								</Flex>
 							)}
 							{"working" === stage && (
-								<Flex flex="1" direction="column" align="center" justify="center" gap="14px">
-									<Spinner size="lg" color="#475BB2" thickness="4px" />
-									<Text m="0" fontSize="15px" fontWeight="600" color="#26262E">
-										{__("Building your form...", "user-registration")}
-									</Text>
-									<Text m="0" fontSize="13px" color="gray.600">
-										{__("This usually takes a few seconds.", "user-registration")}
-									</Text>
-								</Flex>
+								<Box flex="1" minH="0" overflowY="auto" p="24px" aria-busy="true" aria-label={__("Building your form", "user-registration")}>
+									<Box bg="white" border="1px solid #e1e1e1" borderRadius="4px" p="24px">
+										<Skeleton h="22px" w="40%" mb="20px" />
+										<Flex direction="column" gap="18px">
+											{[0, 1, 2, 3, 4].map((row) => (
+												<Flex key={row} gap="20px">
+													{(1 === row ? [0, 1] : [0]).map((col) => (
+														<Box key={col} flex="1">
+															<Skeleton h="12px" w="30%" mb="8px" />
+															<Skeleton h="38px" />
+														</Box>
+													))}
+												</Flex>
+											))}
+											<Skeleton h="36px" w="110px" />
+										</Flex>
+									</Box>
+								</Box>
 							)}
 							{"ready" === stage && form && (
 								<>
@@ -917,6 +950,23 @@ const AiGenerate = () => {
 										</Flex>
 									</Flex>
 									<Box flex="1" minH="0" overflowY="auto" p="24px" opacity={busy ? 0.5 : 1} transition="opacity .2s">
+										<Flex align="center" justify="space-between" mb="10px" fontSize="12px" color="#6B6F87">
+											<Text m="0">{__("Select fields to change them.", "user-registration")}</Text>
+											<Flex gap="12px">
+												<Box
+													as="button"
+													type="button"
+													color="#475BB2"
+													fontWeight="600"
+													onClick={() => setSelected(form.fields.map((item, index) => index))}
+												>
+													{__("Select all", "user-registration")}
+												</Box>
+												<Box as="button" type="button" color="#475BB2" fontWeight="600" onClick={() => setSelected([])}>
+													{__("Clear", "user-registration")}
+												</Box>
+											</Flex>
+										</Flex>
 										<Text mb="12px" mt="0" fontSize="22px" fontWeight="600" color="#26262E">
 											{form.form_title}
 										</Text>
@@ -926,7 +976,7 @@ const AiGenerate = () => {
 											srcDoc={form.editor}
 											sandbox="allow-scripts allow-same-origin"
 											onLoad={markSelected}
-											style={{ width: "100%", height: frameHeight + "px", border: "1px solid #e1e1e1", borderRadius: "4px", background: "#fff", display: "block" }}
+											style={{ width: "100%", height: frameHeight + "px", border: "1px solid #e1e1e1", borderRadius: "4px", background: "#fff", display: "block", pointerEvents: busy ? "none" : "auto" }}
 										/>
 									</Box>
 								</>
