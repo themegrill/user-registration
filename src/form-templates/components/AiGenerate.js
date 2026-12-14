@@ -593,7 +593,7 @@ const AiGenerate = () => {
 										lineHeight="1.45"
 									>
 										{item.field && (
-											<Text m="0 0 4px" fontSize="11px" opacity={0.8}>
+											<Text m="0 0 4px" fontSize="11px" color="inherit" opacity={0.85}>
 												{sprintf(__("Field: %s", "user-registration"), item.field)}
 											</Text>
 										)}
