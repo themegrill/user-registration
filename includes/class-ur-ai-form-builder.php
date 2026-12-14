@@ -22,6 +22,7 @@ class UR_AI_Form_Builder {
 	 * @return array|WP_Error Title and the fields that would be created.
 	 */
 	public static function preview( $data ) {
+		$data     = self::tidy_layout( $data );
 		$title    = isset( $data['form_title'] ) ? sanitize_text_field( $data['form_title'] ) : '';
 		$left_out = isset( $data['left_out'] ) && is_array( $data['left_out'] ) ? array_map( 'sanitize_text_field', array_filter( $data['left_out'], 'is_string' ) ) : array();
 		$needs    = UR_AI_Setup_Notes::clean_needs( isset( $data['needs'] ) ? $data['needs'] : array() );
@@ -106,6 +107,17 @@ class UR_AI_Form_Builder {
 		}
 
 		$row_conditions = array();
+		$in_row         = array();
+
+		foreach ( $rows as $row_index => $row ) {
+			$in_row[ $row_index ] = array();
+
+			foreach ( $row as $grid ) {
+				foreach ( $grid as $item ) {
+					$in_row[ $row_index ][] = wp_strip_all_tags( (string) $item->general_setting->label );
+				}
+			}
+		}
 
 		foreach ( $row_data as $entry ) {
 			$condition = self::describe_condition( (object) array( 'advance_setting' => (object) array( 'cl_map' => $entry['cl_map'] ) ), $labels );
@@ -113,6 +125,7 @@ class UR_AI_Form_Builder {
 			if ( $condition ) {
 				$row_conditions[] = array(
 					'row'       => (int) $entry['row_id'] + 1,
+					'fields'    => $in_row[ (int) $entry['row_id'] ],
 					'condition' => $condition,
 				);
 			}
@@ -256,6 +269,151 @@ class UR_AI_Form_Builder {
 	}
 
 	/**
+	 * Put the rows in an order the conditions can work in.
+	 *
+	 * A condition can only look at fields in earlier rows. The AI often numbers rows loosely, so this
+	 * gathers the fields of a row condition into one row, then moves any row that has to come after
+	 * the field it depends on.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array $form Form from the gateway.
+	 * @return array Form with the row numbers fixed.
+	 */
+	public static function tidy_layout( $form ) {
+		if ( empty( $form['fields'] ) || ! is_array( $form['fields'] ) ) {
+			return $form;
+		}
+
+		$fields = array_values( array_filter( $form['fields'], 'is_array' ) );
+		$conds  = isset( $form['row_conditions'] ) && is_array( $form['row_conditions'] ) ? array_values( array_filter( $form['row_conditions'], 'is_array' ) ) : array();
+		$max    = 0;
+
+		foreach ( $fields as $i => $item ) {
+			$fields[ $i ]['row'] = isset( $item['row'] ) && is_numeric( $item['row'] ) && (int) $item['row'] > 0 ? (int) $item['row'] : 0;
+			$max                 = max( $max, $fields[ $i ]['row'] );
+		}
+
+		foreach ( $fields as $i => $item ) {
+			if ( ! $item['row'] ) {
+				$fields[ $i ]['row'] = ++$max;
+			}
+		}
+
+		$find = function ( $label ) use ( &$fields ) {
+			foreach ( $fields as $i => $item ) {
+				if ( isset( $item['label'] ) && is_string( $label ) && 0 === strcasecmp( trim( (string) $item['label'] ), trim( $label ) ) ) {
+					return $i;
+				}
+			}
+
+			foreach ( $fields as $i => $item ) {
+				if ( isset( $item['type'] ) && is_string( $label ) && $item['type'] === trim( $label ) ) {
+					return $i;
+				}
+			}
+
+			return null;
+		};
+
+		foreach ( $conds as $k => $cond ) {
+			if ( empty( $cond['fields'] ) || ! is_array( $cond['fields'] ) ) {
+				continue;
+			}
+
+			$found = array();
+
+			foreach ( $cond['fields'] as $label ) {
+				$index = $find( $label );
+
+				if ( null !== $index ) {
+					$found[] = $index;
+				}
+			}
+
+			if ( ! $found ) {
+				unset( $conds[ $k ]['row'] );
+				continue;
+			}
+
+			$rows = array_unique( wp_list_pluck( array_intersect_key( $fields, array_flip( $found ) ), 'row' ) );
+			$home = $fields[ $found[0] ]['row'];
+
+			if ( count( $rows ) > 1 ) {
+				foreach ( $found as $n => $index ) {
+					$fields[ $index ]['row']    = $home;
+					$fields[ $index ]['column'] = min( 3, $n + 1 );
+				}
+			}
+
+			$conds[ $k ]['row'] = $home;
+		}
+
+		$order = array_unique( wp_list_pluck( $fields, 'row' ) );
+		sort( $order );
+
+		$targets = array();
+
+		foreach ( $fields as $item ) {
+			if ( ! empty( $item['condition']['rules'] ) ) {
+				$targets[] = array( $item['row'], $item['condition']['rules'] );
+			}
+		}
+
+		foreach ( $conds as $cond ) {
+			if ( isset( $cond['row'], $cond['condition']['rules'] ) ) {
+				$targets[] = array( (int) $cond['row'], $cond['condition']['rules'] );
+			}
+		}
+
+		for ( $pass = 0; $pass < 10; $pass++ ) {
+			$moved = false;
+
+			foreach ( $targets as $target ) {
+				foreach ( (array) $target[1] as $rule ) {
+					$trigger = is_array( $rule ) && isset( $rule['field'] ) ? $find( $rule['field'] ) : null;
+
+					if ( null === $trigger || $fields[ $trigger ]['row'] === $target[0] ) {
+						continue;
+					}
+
+					$from = array_search( $target[0], $order, true );
+					$to   = array_search( $fields[ $trigger ]['row'], $order, true );
+
+					if ( false === $from || false === $to || $from > $to ) {
+						continue;
+					}
+
+					array_splice( $order, $from, 1 );
+					array_splice( $order, $to, 0, array( $target[0] ) );
+					$moved = true;
+				}
+			}
+
+			if ( ! $moved ) {
+				break;
+			}
+		}
+
+		$number = array_flip( $order );
+
+		foreach ( $fields as $i => $item ) {
+			$fields[ $i ]['row'] = $number[ $item['row'] ] + 1;
+		}
+
+		foreach ( $conds as $k => $cond ) {
+			if ( isset( $cond['row'], $number[ $cond['row'] ] ) ) {
+				$conds[ $k ]['row'] = $number[ $cond['row'] ] + 1;
+			}
+		}
+
+		$form['fields']         = $fields;
+		$form['row_conditions'] = $conds;
+
+		return $form;
+	}
+
+	/**
 	 * Make sure a request about members or memberships gets the membership field.
 	 *
 	 * @since 5.3.5
@@ -270,6 +428,26 @@ class UR_AI_Form_Builder {
 		}
 
 		if ( ! preg_match( '/\b(member|members|membership|memberships|plans?|tiers?|subscriptions?|subscribers?)\b/i', $prompt ) ) {
+			$form['fields'] = array_values(
+				array_filter(
+					$form['fields'],
+					function ( $item ) {
+						return ! is_array( $item ) || ! isset( $item['type'] ) || 'membership' !== $item['type'];
+					}
+				)
+			);
+
+			if ( isset( $form['needs'] ) && is_array( $form['needs'] ) ) {
+				$form['needs'] = array_values(
+					array_filter(
+						$form['needs'],
+						function ( $need ) {
+							return ! is_array( $need ) || ! isset( $need['type'] ) || 'membership' !== $need['type'];
+						}
+					)
+				);
+			}
+
 			return $form;
 		}
 
@@ -492,6 +670,8 @@ class UR_AI_Form_Builder {
 
 			$buckets[ $row ][ $col ][] = $field;
 		}
+
+		ksort( $buckets );
 
 		$rows = array();
 
