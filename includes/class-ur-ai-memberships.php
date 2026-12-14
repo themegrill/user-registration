@@ -83,6 +83,54 @@ class UR_AI_Memberships {
 	}
 
 	/**
+	 * Shape the plans like the memberships the membership field lists, for the preview before they exist.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array[] $plans Clean plans.
+	 * @return array[]
+	 */
+	public static function as_listing( $plans ) {
+		$currency   = get_option( 'user_registration_payment_currency', 'USD' );
+		$currencies = function_exists( 'ur_payment_integration_get_currencies' ) ? ur_payment_integration_get_currencies() : array();
+		$symbol     = isset( $currencies[ $currency ]['symbol'] ) ? $currencies[ $currency ]['symbol'] : '$';
+		$items      = array();
+
+		foreach ( $plans as $index => $plan ) {
+			$price = $symbol . number_format( (float) $plan['amount'], 2 );
+
+			if ( 'free' === $plan['type'] ) {
+				$period = __( 'Free', 'user-registration' );
+			} elseif ( 'subscription' === $plan['type'] ) {
+				/* translators: 1: price, 2: number, 3: day, week, month or year. */
+				$period = sprintf( __( '%1$s every %2$s %3$s', 'user-registration' ), $price, $plan['billing_interval'], $plan['billing_period'] );
+			} else {
+				$period = $price;
+			}
+
+			$item = array(
+				'ID'     => 'new-' . ( $index + 1 ),
+				'title'  => $plan['name'],
+				'period' => $period,
+				'type'   => $plan['type'],
+				'amount' => $plan['amount'],
+			);
+
+			if ( $plan['trial_interval'] ) {
+				$item['trial_status'] = 'on';
+				$item['trial_data']   = array(
+					'value'    => $plan['trial_interval'],
+					'duration' => $plan['trial_period'],
+				);
+			}
+
+			$items[] = $item;
+		}
+
+		return $items;
+	}
+
+	/**
 	 * Describe the plans in one line for the admin.
 	 *
 	 * @since 5.3.5

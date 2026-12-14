@@ -184,7 +184,7 @@ class UR_AI_Form_Builder {
 
 		return array(
 			'form_title'      => $title,
-			'editor'          => self::editor_document( $rows ),
+			'editor'          => self::editor_document( $rows, $new_plans ),
 			'row_conditions'  => $row_conditions,
 			'new_memberships' => $new_plans,
 			'fields'          => $fields,
@@ -202,9 +202,10 @@ class UR_AI_Form_Builder {
 	 * @since 5.3.5
 	 *
 	 * @param array $rows Rows of grids of field objects.
+	 * @param array $new_plans Memberships the form will create, shown in the membership field until they exist.
 	 * @return string Full HTML document for an iframe.
 	 */
-	private static function editor_document( $rows ) {
+	private static function editor_document( $rows, $new_plans = array() ) {
 		$styles = array(
 			includes_url( 'css/dashicons.min.css' ),
 			admin_url( 'css/common.min.css' ),
@@ -237,6 +238,14 @@ class UR_AI_Form_Builder {
 		$html  = '';
 
 		UR_AI_Addons::load_builder_templates();
+
+		$show_plans = function () use ( $new_plans ) {
+			return UR_AI_Memberships::as_listing( $new_plans );
+		};
+
+		if ( $new_plans ) {
+			add_filter( 'user_registration_membership_field_admin_memberships', $show_plans );
+		}
 
 		foreach ( $rows as $row ) {
 			$html .= '<div class="ur-single-row"><div class="ur-grid-lists">';
@@ -279,6 +288,8 @@ class UR_AI_Form_Builder {
 			. 'window.addEventListener("message",function(e){if(e.data&&"ur-ai-mark"===e.data.type){mark(e.data.indexes)}});window.addEventListener("load",height);new ResizeObserver(height).observe(document.body);})();';
 
 		$css = 'html,body{background:#fff !important;margin:0;height:auto !important;overflow:visible !important}body{padding:0}.wrap,.ur-builder-wrapper,.ur-registered-from,.menu-edit,.ur-form-subcontainer{margin:0;height:auto !important;min-height:0 !important;max-height:none !important;overflow:visible !important}.ur-builder-wrapper-content{padding:0}.ur-selected-item{cursor:pointer;border:1px solid transparent;margin-bottom:5px}.ur-selected-item:hover{border-color:#DFDFDF}.ur-selected-item.ur-ai-selected{border-color:#475BB2;background:#F4F6FC}.ur-selected-item input,.ur-selected-item select,.ur-selected-item textarea,.ur-selected-item canvas,.ur-selected-item a{pointer-events:none}.ur-selected-item *{user-select:none}.ur-single-row .ur-grid-lists{display:flex;gap:4%;align-items:flex-start}.ur-selected-item .ur-action-buttons{display:none}';
+
+		remove_filter( 'user_registration_membership_field_admin_memberships', $show_plans );
 
 		return '<!doctype html><html><head><meta charset="utf-8">' . $head . '<style>' . $css . '</style></head><body class="wp-admin wp-core-ui user-registration-membership_page_add-new-registration"><div class="wrap user-registration__wrap ur-form-container"><div class="ur-form-subcontainer"><div class="menu-edit"><div class="ur-registered-from"><div class="ur-builder-wrapper"><div class="ur-selected-inputs"><div class="ur-builder-wrapper-content"><div class="ur-input-grids">' . $html . '</div></div></div></div></div></div></div></div><script>' . $script . '</script></body></html>';
 	}

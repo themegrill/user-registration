@@ -72,6 +72,15 @@ if ( 'group' === $membership_list_options ) {
 	$memberships        = $membership_service->list_active_memberships();
 }
 
+/**
+ * Filters the memberships the Membership field lists in the form builder.
+ *
+ * @since 5.3.5
+ *
+ * @param array $memberships Memberships the field lists.
+ */
+$memberships = apply_filters( 'user_registration_membership_field_admin_memberships', $memberships );
+
 // Set empty label style based on whether memberships array is empty
 $empty_label_style = empty( $memberships ) ? '' : " style='display:none;'";
 

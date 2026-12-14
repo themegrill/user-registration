@@ -138,8 +138,18 @@ const WorkingSteps = ({ steps, color = "#26262E", paused = false }) => {
 	);
 };
 
-const AiGenerate = () => {
+const AiGenerate = ({ asTile = true }) => {
 	const { isOpen, onOpen, onClose } = useDisclosure();
+
+	useEffect(() => {
+		if (asTile) {
+			return undefined;
+		}
+
+		window.addEventListener("ur-ai-generate-open", onOpen);
+
+		return () => window.removeEventListener("ur-ai-generate-open", onOpen);
+	}, [asTile]);
 	const [prompt, setPrompt] = useState("");
 	const [selected, setSelected] = useState([]);
 	const [frameHeight, setFrameHeight] = useState(400);
@@ -465,6 +475,7 @@ const AiGenerate = () => {
 
 	return (
 		<>
+			{asTile && (
 			<Box
 				as="button"
 				type="button"
@@ -549,6 +560,7 @@ const AiGenerate = () => {
 					</Text>
 				</VStack>
 			</Box>
+			)}
 
 			<Modal isOpen={isOpen} onClose={requestClose} size="6xl" isCentered closeOnOverlayClick={false}>
 				<ModalOverlay />
