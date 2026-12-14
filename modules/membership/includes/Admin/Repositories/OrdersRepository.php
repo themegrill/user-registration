@@ -577,12 +577,18 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	}
 
 	/**
-	 * Delete an order and its meta, which the schema no longer cascades.
+	 * Delete an order, its coupon claim, and its meta.
+	 *
+	 * The claim is settled first, while the marker row still exists. Meta is removed next, and the
+	 * order is kept when that delete fails, because the schema no longer cascades it.
 	 *
 	 * @param int $id Order ID.
 	 * @return bool|int|\mysqli_result|null False when its meta could not be deleted, in which case the order is kept.
+	 * @since 5.3.4
 	 */
 	public function delete( $id ) {
+		$this->settle_coupon_claim( $id, 'failed' );
+
 		if ( false === $this->wpdb()->delete( $this->orders_meta_table, array( 'order_id' => absint( $id ) ) ) ) {
 			return false;
 		}
@@ -750,21 +756,6 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		if ( $deleted && 'completed' !== $status && function_exists( 'ur_release_coupon_usage' ) ) {
 			ur_release_coupon_usage( $claim['meta_value'] );
 		}
-	}
-
-	/**
-	 * Delete an order, first giving back any coupon use it still holds.
-	 *
-	 * An order that still has its claim marker never finished, so deleting it must not strand the use.
-	 *
-	 * @param int $id Order ID.
-	 * @return bool|int|\mysqli_result|null
-	 * @since 5.3.4
-	 */
-	public function delete( $id ) {
-		$this->settle_coupon_claim( $id, 'failed' );
-
-		return parent::delete( $id );
 	}
 
 	/**
