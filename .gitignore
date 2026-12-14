@@ -67,3 +67,5 @@ phpunit-watcher.yml
 # Claude Code: personal, machine-local overrides (shared config in .claude/ is committed)
 .claude/settings.local.json
 CLAUDE.local.md
+.security-hunt/
+.gstack/

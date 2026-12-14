@@ -13,4 +13,8 @@ phpunit.xml.dist export-ignore
 README.md export-ignore
 tests export-ignore
 playwright.config.ts export-ignore
+AGENTS.md export-ignore
 CLAUDE.md export-ignore
+.agents export-ignore
+.claude export-ignore
+.cursor export-ignore
