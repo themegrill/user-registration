@@ -3660,9 +3660,9 @@ class StripeService {
 			$membership_process = urm_get_membership_process( $member_id );
 			$is_renewing        = ! $is_replay && $this->is_renewing_membership( $membership_process, $membership_id );
 
-			if ( $is_renewing ) {
+			if ( $is_renewing && is_array( $stored_subscription ) ) {
 				$subscription_service = new SubscriptionService();
-				$subscription_service->update_subscription_data_for_renewal( $this->members_subscription_repository->retrieve( $current_subscription['sub_id'] ), $membership_metas );
+				$subscription_service->update_subscription_data_for_renewal( $stored_subscription, $membership_metas );
 			}
 
 			// The renewal above stamps dates from today, so the invoice's own billing period is written last to win.
