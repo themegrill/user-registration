@@ -3662,7 +3662,7 @@ class StripeService {
 
 			if ( $is_renewing ) {
 				$subscription_service = new SubscriptionService();
-				$subscription_service->update_subscription_data_for_renewal( $current_subscription, $membership_metas );
+				$subscription_service->update_subscription_data_for_renewal( $this->members_subscription_repository->retrieve( $current_subscription['sub_id'] ), $membership_metas );
 			}
 
 			// The renewal above stamps dates from today, so the invoice's own billing period is written last to win.

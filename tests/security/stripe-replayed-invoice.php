@@ -28,7 +28,8 @@ class SubscriptionService {
 		return ( new DateTime( $start ) )->modify( "+{$value} {$period}" )->format( 'Y-m-d' );
 	}
 	public function update_subscription_data_for_renewal( $subscription, $metas ) {
-		$GLOBALS['renewals'][]  = $subscription['sub_id'];
+		$GLOBALS['renewals'][]  = $subscription['ID'];
+		$GLOBALS['renewal_has_billing_date'] = isset( $subscription['next_billing_date'] );
 		$GLOBALS['sequence'][] = 'renewal';
 	}
 }
@@ -55,6 +56,7 @@ class SubscriptionRepositoryDouble {
 	public $row;
 	public function get_membership_by_subscription_id( $id, $secondary = false ) {
 		return array(
+			'ID'      => 12,
 			'user_id' => 76,
 			'item_id' => 12,
 			'sub_id'  => 7,
@@ -62,7 +64,7 @@ class SubscriptionRepositoryDouble {
 		);
 	}
 	public function retrieve( $id ) {
-		return $this->row;
+		return array( 'ID' => $id, 'next_billing_date' => '2026-10-08 00:00:00' ) + $this->row;
 	}
 	public function update( $id, $data ) {
 		$GLOBALS['sequence'][] = 'dates';
@@ -279,3 +281,7 @@ security_assert( array() === $GLOBALS['orders_created'], 'An unlinked registrati
 security_assert( array() === array_filter( $GLOBALS['general_logs'], function ( $log ) { return false !== strpos( $log, 'renewal_order_created' ); } ), 'No order-created log when no order was created' );
 $deliver( $due );
 security_assert( 1 === count( array_filter( $GLOBALS['general_logs'], function ( $log ) { return false !== strpos( $log, 'renewal_order_created' ); } ) ), 'The order-created log is written when an order is created' );
+
+// 19. The renewal is stamped on the subscription row itself: the plan-joined lookup row carries the plan's ID, so passing it would rewrite another member's row.
+$deliver( $due, array(), array( 'renewing' => true ) );
+security_assert( array( 7 ) === $GLOBALS['renewals'] && true === $GLOBALS['renewal_has_billing_date'], 'The renewal receives the subscription row, not the plan-joined lookup row' );
