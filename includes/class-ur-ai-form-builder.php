@@ -72,7 +72,22 @@ class UR_AI_Form_Builder {
 			);
 		}
 
-		$rows = self::build_rows( isset( $data['fields'] ) ? (array) $data['fields'] : array(), $left_out, $no_logic, isset( $data['row_conditions'] ) ? (array) $data['row_conditions'] : array(), $row_data );
+		$skipped       = array();
+		$form_settings = UR_AI_Settings::clean_form( isset( $data['form_settings'] ) ? $data['form_settings'] : array(), $skipped );
+
+		$items = isset( $data['fields'] ) ? (array) $data['fields'] : array();
+
+		if ( empty( $form_settings['auto_password'] ) && ! in_array( 'user_pass', array_column( array_filter( $items, 'is_array' ), 'type' ), true ) ) {
+			// Without the auto password setting the form needs a password field, so put one back.
+			$items[]    = array(
+				'type'     => 'user_pass',
+				'label'    => __( 'Password', 'user-registration' ),
+				'required' => true,
+			);
+			$left_out[] = __( 'Passwordless registration', 'user-registration' );
+		}
+
+		$rows = self::build_rows( $items, $left_out, $no_logic, isset( $data['row_conditions'] ) ? (array) $data['row_conditions'] : array(), $row_data, 0, ! empty( $form_settings['auto_password'] ) );
 
 		if ( self::$bad_triggers ) {
 			$needs[] = array(
@@ -193,23 +208,27 @@ class UR_AI_Form_Builder {
 			}
 		}
 
-		$skipped       = array();
-		$form_settings = UR_AI_Settings::clean_form( isset( $data['form_settings'] ) ? $data['form_settings'] : array(), $skipped );
+		$has_membership = in_array( 'membership', wp_list_pluck( $fields, 'type' ), true );
+		$source         = isset( $data['membership_source'] ) && is_string( $data['membership_source'] ) ? $data['membership_source'] : '';
+		$source         = $new_plans ? 'new' : ( in_array( $source, array( 'existing', 'ask' ), true ) ? $source : '' );
+		$question       = $has_membership && 'ask' === $source ? UR_AI_Memberships::question() : array();
 
 		return array(
-			'form_title'       => $title,
-			'editor'           => self::editor_document( $rows, $new_plans ),
-			'row_conditions'   => $row_conditions,
-			'new_memberships'  => $new_plans,
-			'form_settings'    => $form_settings,
-			'settings'         => array_merge( UR_AI_Settings::describe( $form_settings ), $field_setting_lines ),
-			'settings_skipped' => $skipped,
-			'fields'           => $fields,
-			'summary'          => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
-			'left_out'         => array_values( array_unique( $left_out ) ),
-			'needs'            => $needs,
-			'notes'            => UR_AI_Setup_Notes::build( $needs ),
-			'pro_link'         => UR_AI_Setup_Notes::get_pro_link(),
+			'form_title'        => $title,
+			'editor'            => self::editor_document( $rows, $new_plans ),
+			'row_conditions'    => $row_conditions,
+			'new_memberships'   => $new_plans,
+			'membership_source' => $has_membership ? $source : '',
+			'question'          => $question,
+			'form_settings'     => $form_settings,
+			'settings'          => array_merge( UR_AI_Settings::describe( $form_settings ), $field_setting_lines ),
+			'settings_skipped'  => $skipped,
+			'fields'            => $fields,
+			'summary'           => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
+			'left_out'          => array_values( array_unique( $left_out ) ),
+			'needs'             => $needs,
+			'notes'             => UR_AI_Setup_Notes::build( $needs ),
+			'pro_link'          => UR_AI_Setup_Notes::get_pro_link(),
 		);
 	}
 
@@ -300,11 +319,12 @@ class UR_AI_Form_Builder {
 		}
 
 		$script = '(function(){var sel=[];function send(m){parent.postMessage(m,"*")}function height(){var g=document.querySelector(".ur-input-grids");send({type:"ur-ai-height",height:Math.ceil(g.getBoundingClientRect().bottom+window.scrollY)+40})}'
-			. 'function mark(a){sel=a||[];document.querySelectorAll(".ur-selected-item").forEach(function(e){e.classList.toggle("ur-ai-selected",sel.indexOf(Number(e.getAttribute("data-ai-index")))>-1)});height()}'
-			. 'document.addEventListener("click",function(e){var t=e.target.closest(".ur-selected-item");if(!t){return}e.preventDefault();var i=Number(t.getAttribute("data-ai-index"));if(isNaN(i)){return}send({type:"ur-ai-select",indexes:sel.indexOf(i)>-1?sel.filter(function(x){return x!==i}):sel.concat([i])})},true);'
+			. 'function mark(a){sel=a||[];document.querySelectorAll(".ur-selected-item").forEach(function(e){var on=sel.indexOf(Number(e.getAttribute("data-ai-index")))>-1;e.classList.toggle("ur-ai-selected",on);var b=e.querySelector(".ur-ai-add");if(b){b.title=on?"Added to chat. Click to remove":"Add to chat";b.setAttribute("aria-label",b.title)}});height()}'
+			. 'document.querySelectorAll(".ur-selected-item").forEach(function(e){if(isNaN(Number(e.getAttribute("data-ai-index")))){return}var b=document.createElement("button");b.type="button";b.className="ur-ai-add";b.title="Add to chat";b.setAttribute("aria-label","Add to chat");b.innerHTML="<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.6-.8L3 21l1.9-5.2A8.4 8.4 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z\"/></svg>";e.appendChild(b)});'
+			. 'document.addEventListener("click",function(e){var t=e.target.closest(".ur-selected-item");if(!t){return}e.preventDefault();if(!e.target.closest(".ur-ai-add")){return}var i=Number(t.getAttribute("data-ai-index"));if(isNaN(i)){return}send({type:"ur-ai-select",indexes:sel.indexOf(i)>-1?sel.filter(function(x){return x!==i}):sel.concat([i])})},true);'
 			. 'window.addEventListener("message",function(e){if(e.data&&"ur-ai-mark"===e.data.type){mark(e.data.indexes)}});window.addEventListener("load",height);new ResizeObserver(height).observe(document.body);})();';
 
-		$css = 'html,body{background:#fff !important;margin:0;height:auto !important;overflow:visible !important}body{padding:0}.wrap,.ur-builder-wrapper,.ur-registered-from,.menu-edit,.ur-form-subcontainer{margin:0;height:auto !important;min-height:0 !important;max-height:none !important;overflow:visible !important}.ur-builder-wrapper-content{padding:0}.ur-selected-item{cursor:pointer;border:1px solid transparent;margin-bottom:5px}.ur-selected-item:hover{border-color:#DFDFDF}.ur-selected-item.ur-ai-selected{border-color:#475BB2;background:#F4F6FC}.ur-selected-item input,.ur-selected-item select,.ur-selected-item textarea,.ur-selected-item canvas,.ur-selected-item a{pointer-events:none}.ur-selected-item *{user-select:none}.ur-single-row .ur-grid-lists{display:flex;gap:4%;align-items:flex-start}.ur-selected-item .ur-action-buttons{display:none}';
+		$css = 'html,body{background:#fff !important;margin:0;height:auto !important;overflow:visible !important}body{padding:0}.wrap,.ur-builder-wrapper,.ur-registered-from,.menu-edit,.ur-form-subcontainer{margin:0;height:auto !important;min-height:0 !important;max-height:none !important;overflow:visible !important}.ur-builder-wrapper-content{padding:0}.ur-selected-item{position:relative;border:1px solid transparent;margin-bottom:5px}.ur-selected-item:hover{border-color:#DFDFDF}.ur-selected-item.ur-ai-selected{border-color:#A9B4E0;background:#F7F8FD;border-radius:4px}.ur-ai-add{position:absolute;top:6px;right:6px;z-index:2;display:none;cursor:pointer;border:1px solid #C7CEEA;background:#fff;color:#475BB2;border-radius:4px;width:28px;height:28px;padding:0;line-height:0;align-items:center;justify-content:center}.ur-ai-add svg{pointer-events:none}.ur-ai-add:hover{background:#475BB2;color:#fff}.ur-selected-item:hover .ur-ai-add,.ur-selected-item.ur-ai-selected .ur-ai-add{display:flex}.ur-selected-item.ur-ai-selected .ur-ai-add{background:#475BB2;color:#fff}.ur-selected-item input,.ur-selected-item select,.ur-selected-item textarea,.ur-selected-item canvas,.ur-selected-item a{pointer-events:none}.ur-selected-item *{user-select:none}.ur-single-row .ur-grid-lists{display:flex;gap:4%;align-items:flex-start}.ur-selected-item .ur-action-buttons{display:none}';
 
 		remove_filter( 'user_registration_membership_field_admin_memberships', $show_plans );
 
@@ -691,13 +711,19 @@ class UR_AI_Form_Builder {
 			$group = $made['group_id'];
 		}
 
-		$rows = self::build_rows( $preview['fields'], $left, $none, $preview['row_conditions'], $data, $group );
+		$auto = ! empty( $preview['form_settings']['auto_password'] );
+
+		$rows = self::build_rows( $preview['fields'], $left, $none, $preview['row_conditions'], $data, $group, $auto );
 		$ids  = wp_json_encode( array_map( 'strval', array_keys( $rows ) ) );
 
 		$form_id = UR()->form->create( $title, 'blank' );
 
 		if ( ! $form_id || is_wp_error( $form_id ) ) {
 			return new WP_Error( 'ur_ai_create_failed', __( 'Something went wrong, please try again later', 'user-registration' ) );
+		}
+
+		if ( $auto ) {
+			update_post_meta( $form_id, UR_AI_Settings::FORM_SETTINGS['auto_password'], '1' );
 		}
 
 		try {
@@ -745,18 +771,19 @@ class UR_AI_Form_Builder {
 	 * @param array $row_conditions Show or hide rules for whole rows, each with a row number and a condition.
 	 * @param array $row_data Filled with the row settings that carry a condition.
 	 * @param int   $membership_group Group the membership field lists, 0 to list every membership.
+	 * @param bool  $auto_password True when the form makes the password itself, so it has no password fields.
 	 * @return array Rows of grids of fields. Empty when email or password is missing.
 	 */
-	private static function build_rows( $fields, &$left_out = array(), &$no_logic = false, $row_conditions = array(), &$row_data = array(), $membership_group = 0 ) {
+	private static function build_rows( $fields, &$left_out = array(), &$no_logic = false, $row_conditions = array(), &$row_data = array(), $membership_group = 0, $auto_password = false ) {
 		$list           = array();
 		$taken          = array();
 		$pending        = array();
 		$places         = array();
 		$has_membership = false;
-		$required       = ur_get_required_fields();
+		$required       = $auto_password ? array_diff( ur_get_required_fields(), array( 'user_pass' ) ) : ur_get_required_fields();
 
 		foreach ( $fields as $item ) {
-			if ( ! is_array( $item ) || empty( $item['type'] ) ) {
+			if ( ! is_array( $item ) || empty( $item['type'] ) || ( $auto_password && in_array( $item['type'], array( 'user_pass', 'user_confirm_password' ), true ) ) ) {
 				continue;
 			}
 

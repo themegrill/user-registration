@@ -46,6 +46,7 @@ class UR_AI_Settings {
 		'success_message_position'    => 'user_registration_form_setting_success_message_position',
 		'form_class'                  => 'user_registration_form_custom_class',
 		'akismet'                     => 'user_registration_enable_akismet',
+		'auto_password'               => 'user_registration_pro_auto_password_activate',
 	);
 
 	/**
@@ -399,6 +400,18 @@ class UR_AI_Settings {
 		self::$form_specs = array();
 
 		foreach ( self::FORM_SETTINGS as $key => $id ) {
+			if ( 'auto_password' === $key && defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE && file_exists( UR_ABSPATH . 'includes/pro/class-ur-pro-admin.php' ) && function_exists( 'ur_get_license_plan' ) && ur_get_license_plan() ) {
+				// Pro keeps this setting out of the core list, so it is described here and saved as a form meta.
+				self::$form_specs[ $key ] = array(
+					'type'    => 'toggle',
+					'label'   => __( 'Auto-Generate Passwords', 'user-registration' ),
+					'options' => array(),
+					'group'   => 'form',
+					'default' => '',
+				);
+				continue;
+			}
+
 			if ( ! isset( $by_id[ $id ] ) ) {
 				continue;
 			}

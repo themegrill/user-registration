@@ -83,6 +83,37 @@ class UR_AI_Memberships {
 	}
 
 	/**
+	 * The question to ask when a form has a membership field and the request does not say which plans to use.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return array Text and the answers, each with a button label and the message it sends.
+	 */
+	public static function question() {
+		$answers = array();
+		$count   = (int) wp_count_posts( 'ur_membership' )->publish;
+
+		if ( $count ) {
+			$answers[] = array(
+				'label'   => __( 'Use existing memberships', 'user-registration' ),
+				'message' => __( 'Use the existing memberships for the membership field.', 'user-registration' ),
+			);
+		}
+
+		$answers[] = array(
+			'label'   => __( 'Create new memberships', 'user-registration' ),
+			'message' => __( 'Create new memberships for this form: new ones, not the existing ones.', 'user-registration' ),
+		);
+
+		return array(
+			'text'    => $count
+				? __( 'This form signs people up to a membership. Should it use your existing memberships or create new ones?', 'user-registration' )
+				: __( 'This form signs people up to a membership, but this site has none yet. Should I create new ones?', 'user-registration' ),
+			'answers' => $answers,
+		);
+	}
+
+	/**
 	 * Shape the plans like the memberships the membership field lists, for the preview before they exist.
 	 *
 	 * @since 5.3.5

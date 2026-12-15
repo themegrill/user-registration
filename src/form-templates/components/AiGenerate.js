@@ -565,12 +565,12 @@ const AiGenerate = ({ asTile = true }) => {
 
 			<Modal isOpen={isOpen} onClose={requestClose} size="6xl" isCentered closeOnOverlayClick={false}>
 				<ModalOverlay />
-				<ModalContent borderRadius="8px" overflow="hidden" h="min(780px, calc(100vh - 110px))" maxW="1360px" w={{ base: "96vw", md: "calc(100vw - 260px)" }} ml={{ base: 0, md: "220px" }}>
+				<ModalContent borderRadius="8px" overflow="hidden" h="min(780px, calc(100vh - 110px))" maxW="2400px" w={{ base: "96vw", md: "calc(100vw - 260px)" }} ml={{ base: 0, md: "220px" }}>
 					<ModalCloseButton top="12px" right="12px" zIndex="2" />
 					<Flex h="100%">
 						<Flex
 							direction="column"
-							flex="0 0 500px"
+							flex="0 0 clamp(500px, 28vw, 660px)"
 							borderRight="1px solid #e1e1e1"
 							minH="0"
 						>
@@ -696,6 +696,18 @@ const AiGenerate = ({ asTile = true }) => {
 											)}
 										</Text>
 									</Flex>
+								)}
+								{form && form.question && form.question.text && "working" !== stage && (
+									<Box border="1px solid #C7CEEA" borderRadius="4px" bg="#F3F5FD" fontSize="13px" p="10px 12px" mb="10px">
+										<Text m="0 0 8px" lineHeight="1.6" color="#383838">{form.question.text}</Text>
+										<Flex gap="8px" wrap="wrap">
+											{form.question.answers.map((answer) => (
+												<Button key={answer.label} size="sm" variant="outline" color="#475BB2" bg="#FFFFFF" borderColor="#475BB2" _hover={{ bg: "#475BB2", color: "#FFFFFF" }} isDisabled={busy || limitReached} onClick={() => handleGenerate(answer.message)}>
+													{answer.label}
+												</Button>
+											))}
+										</Flex>
+									</Box>
 								)}
 								{form && "working" !== stage && ((form.settings || []).length > 0 || (form.settings_skipped || []).length > 0) && (
 									<Box border="1px solid #E1E1E1" borderRadius="4px" bg="#FFFFFF" fontSize="13px" p="8px 12px" mb="10px">
@@ -955,24 +967,35 @@ const AiGenerate = ({ asTile = true }) => {
 								</Flex>
 							)}
 							{"working" === stage && (
-								<Box flex="1" minH="0" overflowY="auto" p="24px" aria-busy="true" aria-label={__("Building your form", "user-registration")}>
-									<Box bg="white" border="1px solid #e1e1e1" borderRadius="4px" p="24px">
-										<Skeleton h="22px" w="40%" mb="20px" />
-										<Flex direction="column" gap="18px">
-											{[0, 1, 2, 3, 4].map((row) => (
-												<Flex key={row} gap="20px">
-													{(1 === row ? [0, 1] : [0]).map((col) => (
-														<Box key={col} flex="1">
-															<Skeleton h="12px" w="30%" mb="8px" />
-															<Skeleton h="38px" />
-														</Box>
+								<>
+									<Flex align="center" gap="10px" p="14px 56px 14px 24px" bg="white" borderBottom="1px solid #e1e1e1">
+										<Skeleton h="16px" w="56px" />
+										<Skeleton h="22px" w="92px" borderRadius="4px" />
+										<Flex ml="auto" gap="8px">
+											<Skeleton h="32px" w="88px" borderRadius="4px" />
+											<Skeleton h="32px" w="170px" borderRadius="4px" />
+										</Flex>
+									</Flex>
+									<Box flex="1" minH="0" overflowY="hidden" p="24px" aria-busy="true" aria-label={__("Building your form", "user-registration")}>
+										<Skeleton h="24px" w="26%" mb="14px" />
+										<Box border="1px solid #e1e1e1" bg="#F6F6F6" p="30px 32px">
+											<Box bg="white" borderRadius="8px" p="48px 36px">
+												<Flex direction="column" gap="44px">
+													{[0, 1, 2, 3, 4].map((row) => (
+														<Flex key={row} gap="24px">
+															{(1 === row ? [0, 1] : [0]).map((col) => (
+																<Box key={col} flex="1">
+																	<Skeleton h="14px" w="22%" mb="10px" />
+																	<Skeleton h={3 === row ? "78px" : "38px"} />
+																</Box>
+															))}
+														</Flex>
 													))}
 												</Flex>
-											))}
-											<Skeleton h="36px" w="110px" />
-										</Flex>
+											</Box>
+										</Box>
 									</Box>
-								</Box>
+								</>
 							)}
 							{"ready" === stage && form && (
 								<>
@@ -993,23 +1016,6 @@ const AiGenerate = ({ asTile = true }) => {
 										</Flex>
 									</Flex>
 									<Box flex="1" minH="0" overflowY="auto" p="24px" opacity={busy ? 0.5 : 1} transition="opacity .2s">
-										<Flex align="center" justify="space-between" mb="10px" fontSize="12px" color="#6B6F87">
-											<Text m="0">{__("Select fields to change them.", "user-registration")}</Text>
-											<Flex gap="12px">
-												<Box
-													as="button"
-													type="button"
-													color="#475BB2"
-													fontWeight="600"
-													onClick={() => setSelected(form.fields.map((item, index) => index))}
-												>
-													{__("Select all", "user-registration")}
-												</Box>
-												<Box as="button" type="button" color="#475BB2" fontWeight="600" onClick={() => setSelected([])}>
-													{__("Clear", "user-registration")}
-												</Box>
-											</Flex>
-										</Flex>
 										<Text mb="12px" mt="0" fontSize="22px" fontWeight="600" color="#26262E">
 											{form.form_title}
 										</Text>
