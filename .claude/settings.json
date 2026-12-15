@@ -34,12 +34,15 @@
       "Write(/package-lock.json)",
       "Bash(git diff --no-index*)",
       "Bash(git diff * --no-index*)",
+      "Bash(git diff --output*)",
       "Bash(git diff * --output*)",
       "Bash(git push --force*)",
       "Bash(git push -f*)",
       "Bash(git push * --force*)",
       "Bash(git push * -f*)",
+      "Bash(git push --mirror*)",
       "Bash(git push * --mirror*)",
+      "Bash(git push --delete*)",
       "Bash(git push * --delete*)"
     ]
   }
