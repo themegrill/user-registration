@@ -64,7 +64,7 @@ class SubscriptionRepositoryDouble {
 		);
 	}
 	public function retrieve( $id ) {
-		return array( 'ID' => $id, 'next_billing_date' => '2026-10-08 00:00:00' ) + $this->row;
+		return $this->row + array( 'ID' => $id, 'start_date' => '2026-10-08 00:00:00', 'next_billing_date' => '2026-10-08 00:00:00' );
 	}
 	public function update( $id, $data ) {
 		$GLOBALS['sequence'][] = 'dates';
@@ -251,7 +251,7 @@ security_assert( array() === $writes, 'A redelivered invoice without a billing p
 // 15a. A failed order for the PaymentIntent is not proof the payment was applied: the success webhook recovers it.
 $writes = $deliver( $due, array(), array( 'order' => array( 'ID' => 55, 'status' => 'failed' ) ) );
 security_assert( 1 === count( $writes ) && '2026-11-08 00:00:00' === $writes[0]['expiry_date'], 'A success webhook for a failed order extends the subscription' );
-security_assert( array( array( 'status' => 'active' ) ) === $deliver( $renewed, array(), array( 'order' => array( 'ID' => 55, 'status' => 'failed' ), 'renewing' => true ) ) && array( 7 ) === $GLOBALS['renewals'], 'A failed order does not make the success webhook a replay' );
+security_assert( 'active' === $deliver( $renewed, array(), array( 'order' => array( 'ID' => 55, 'status' => 'failed' ), 'renewing' => true ) )[0]['status'] && array( 7 ) === $GLOBALS['renewals'], 'A failed order does not make the success webhook a replay' );
 
 // 15b. A line without a period start cannot anchor a billing period, so it is not trusted for a 1970 start date.
 $writes = $deliver( $renewed, array( 'lines' => array( 'data' => array( array( 'period' => array( 'end' => PERIOD_END ) ) ) ) ) );
@@ -285,3 +285,11 @@ security_assert( 1 === count( array_filter( $GLOBALS['general_logs'], function (
 // 19. The renewal is stamped on the subscription row itself: the plan-joined lookup row carries the plan's ID, so passing it would rewrite another member's row.
 $deliver( $due, array(), array( 'renewing' => true ) );
 security_assert( array( 7 ) === $GLOBALS['renewals'] && true === $GLOBALS['renewal_has_billing_date'], 'The renewal receives the subscription row, not the plan-joined lookup row' );
+
+// 20. A renewal whose invoice period is already stored must not leave the roll-forward behind: the stored dates are written back.
+$writes = $deliver( $renewed + array( 'next_billing_date' => '2026-11-08 00:00:00', 'start_date' => '2026-10-08 00:00:00' ), array(), array( 'renewing' => true ) );
+security_assert( 1 === count( $writes ) && '2026-11-08 00:00:00' === $writes[0]['expiry_date'] && '2026-11-08 00:00:00' === $writes[0]['next_billing_date'] && '2026-10-08 00:00:00' === $writes[0]['start_date'], 'A renewal that does not extend the stored period keeps the stored dates' );
+
+// 21. When the invoice does extend the period, its dates win over the restored ones.
+$writes = $deliver( $due + array( 'next_billing_date' => '2026-10-08 00:00:00' ), array(), array( 'renewing' => true ) );
+security_assert( '2026-11-08 00:00:00' === $writes[0]['expiry_date'] && '2026-10-08 00:00:00' === $writes[0]['start_date'], 'The invoice period still wins when it extends access' );

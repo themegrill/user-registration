@@ -3663,6 +3663,8 @@ class StripeService {
 			if ( $is_renewing && is_array( $stored_subscription ) ) {
 				$subscription_service = new SubscriptionService();
 				$subscription_service->update_subscription_data_for_renewal( $stored_subscription, $membership_metas );
+				// The renewal rolls the dates a cycle forward; when the invoice period is not applied, put the stored ones back.
+				$subscription_update += array_intersect_key( $stored_subscription, array_flip( array( 'start_date', 'expiry_date', 'next_billing_date' ) ) );
 			}
 
 			// The renewal above stamps dates from today, so the invoice's own billing period is written last to win.
