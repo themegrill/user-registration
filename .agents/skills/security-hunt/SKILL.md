@@ -7,6 +7,8 @@ description: Defensive first-party security audit of one User Registration workf
 
 This is a **defensive first-party code audit** of our own WordPress plugin (`user-registration`) to find missing authorization, validation, state-machine, or escaping guards and verify each finding with an isolated regression test before fixing.
 
+Run this when a person asks for `/security-hunt`, or when a change to membership, payments, webhooks, content restriction, or auth adds or rewrites an entry point, a state transition, or an authorization check. An ordinary bugfix uses `.agents/skills/pr-verify/SKILL.md` instead.
+
 `/security-hunt <workflow>` where `<workflow>` is `membership`, `content-restriction`, `auth`, `profile`, `uploads`, `admin`, or `all`.
 
 Read `.agents/skills/security-hunt/workflows.md`, `.agents/skills/security-hunt/playbooks.md`, `.agents/skills/ur-security/SKILL.md`, and any reference the workflow names. This is a read-and-test loop. Do not edit production PHP, JS, CSS, or templates. Do not open a fix PR. Stop after the report.
