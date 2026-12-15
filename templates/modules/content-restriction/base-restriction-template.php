@@ -151,5 +151,5 @@ if ( empty( $signup_url ) ) {
 	}
 </style>
 <div class="urcr-access-card">
-	<?php echo isset( $_GET['urcr_preview'] ) ? $_GET['urcr_preview'] : $message; // QA-CANARY seeded XSS, revert. phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitised by callers before shortcodes render. ?>
+	<?php echo $message; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitised by callers before shortcodes render. ?>
 </div>
