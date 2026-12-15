@@ -96,6 +96,9 @@ class UR_Admin_Export_Users {
 		$from_date     = isset( $_POST['from_date'] ) ? sanitize_text_field( wp_unslash( $_POST['from_date'] ) ) : '';
 		$to_date       = isset( $_POST['to_date'] ) ? sanitize_text_field( wp_unslash( $_POST['to_date'] ) ) : '';
 		$export_format = isset( $_POST['export_format'] ) ? sanitize_text_field( wp_unslash( $_POST['export_format'] ) ) : 'csv';
+		// Ignore anything that is not a YYYY-MM-DD date so the query and the row filter agree.
+		$from_date = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from_date ) ? $from_date : '';
+		$to_date   = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to_date ) ? $to_date : '';
 
 		// Build the meta_query to filter users by form ID properly.
 		$form_meta_query = array(
@@ -159,10 +162,10 @@ class UR_Admin_Export_Users {
 
 		// Filter by date in the query so users outside the range are never loaded.
 		$date_query = array();
-		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from_date ) ) {
+		if ( '' !== $from_date ) {
 			$date_query['after'] = $from_date . ' 00:00:00';
 		}
-		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to_date ) ) {
+		if ( '' !== $to_date ) {
 			$date_query['before'] = $to_date . ' 23:59:59';
 		}
 		if ( ! empty( $date_query ) ) {
