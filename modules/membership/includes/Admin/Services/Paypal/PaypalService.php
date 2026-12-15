@@ -52,7 +52,7 @@ class PaypalService {
 		$paypal_options               = is_array( $data['payment_gateways']['paypal'] ) ? $data['payment_gateways']['paypal'] : array();
 		$mode                         = get_option( 'user_registration_global_paypal_mode', 'test' ) == 'test' ? 'test' : 'production';
 		$paypal_options['mode']       = $mode;
-		$paypal_options['email']      = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode ), get_option( 'user_registration_global_paypal_email_address', $paypal_options['email'] ?? '' ) );
+		$paypal_options['email']      = $this->get_merchant_email( $mode, $paypal_options['email'] ?? '' );
 		$paypal_options['cancel_url'] = get_option( 'user_registration_global_paypal_cancel_url', home_url() );
 		$paypal_options['return_url'] = get_option( 'user_registration_global_paypal_return_url', wp_login_url() );
 		$redirect                     = ( 'production' === $paypal_options['mode'] ) ? 'https://www.paypal.com/cgi-bin/webscr/?' : 'https://www.sandbox.paypal.com/cgi-bin/webscr/?';
@@ -218,7 +218,7 @@ class PaypalService {
 		$return_url = esc_url_raw(
 			add_query_arg(
 				array(
-					'ur-membership-return' => base64_encode( $query_args ),
+					'urm_paypal_return' => base64_encode( $query_args ),
 				),
 				apply_filters( 'user_registration_paypal_return_url', $return_url, array() )
 			)
@@ -520,6 +520,35 @@ class PaypalService {
 	}
 
 	/**
+	 * The PayPal merchant email for the given mode.
+	 *
+	 * Checkouts and subscriptions started while live mode still used the older address keep sending
+	 * IPNs for it, so an IPN that names that address gets it back instead of the live one. With no
+	 * older site option saved, that address is the membership's email.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $mode             'test' or 'production'.
+	 * @param string $membership_email Email stored on the membership, used when no site option is saved.
+	 * @param string $ipn_business     `business` value of the IPN being checked, empty at checkout.
+	 *
+	 * @return string
+	 */
+	private function get_merchant_email( $mode, $membership_email, $ipn_business = '' ) {
+		$is_live  = 'production' === $mode;
+		$previous = get_option( 'user_registration_global_paypal_email_address', '' );
+		$previous = $previous ? $previous : $membership_email;
+
+		if ( $is_live && is_string( $ipn_business ) && '' !== $ipn_business && 0 === strcasecmp( $ipn_business, trim( (string) $previous ) ) ) {
+			return $previous;
+		}
+
+		$current = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $is_live ? 'live' : 'test' ), '' );
+
+		return $current ? $current : $previous;
+	}
+
+	/**
 	 * Whether a membership is already cancelled and still bound to the given PayPal subscription.
 	 *
 	 * @param int|string $subscription_id Membership subscription row ID.
@@ -550,6 +579,25 @@ class PaypalService {
 			&& 'pending' === ( $order['status'] ?? '' )
 			&& 'paypal' === ( $order['payment_method'] ?? '' )
 			&& 'subscription' === ( $order['order_type'] ?? '' );
+	}
+
+	/**
+	 * Whether a recurring IPN belongs to the PayPal subscription already stored on this membership.
+	 *
+	 * An empty stored id does not match, so a payment cannot attach a new one to a finished checkout.
+	 * An upgrade the site started is handled by the caller and may carry a different id.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $subscription Subscription row.
+	 * @param array $data         IPN fields.
+	 * @return bool
+	 */
+	private function recurring_payment_uses_stored_paypal_id( $subscription, $data ) {
+		$stored   = (string) ( $subscription['subscription_id'] ?? '' );
+		$incoming = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
+
+		return '' !== $stored && $incoming === $stored;
 	}
 
 	/**
@@ -625,7 +673,7 @@ class PaypalService {
 
 		$mode                         = get_option( 'user_registration_global_paypal_mode', 'test' ) === 'test' ? 'test' : 'production';
 		$paypal_options['mode']       = $mode;
-		$paypal_options['email']      = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode ), get_option( 'user_registration_global_paypal_email_address', $paypal_options['email'] ?? '' ) );
+		$paypal_options['email']      = $this->get_merchant_email( $mode, $paypal_options['email'] ?? '', $data['business'] ?? '' );
 		$paypal_options['cancel_url'] = get_option( 'user_registration_global_paypal_cancel_url', home_url() );
 		$paypal_options['return_url'] = get_option( 'user_registration_global_paypal_return_url', wp_login_url() );
 
@@ -694,7 +742,16 @@ class PaypalService {
 			&& (int) $latest_order['subscription_id'] === (int) $subscription_id;
 		$item_bound  = (int) ( $subscription['item_id'] ?? 0 ) === (int) $membership_id;
 
-		if ( ! $order_bound || ! $item_bound ) {
+		// The membership stays on the old plan until the upgrade completes, so an upgrade IPN names a plan the row does not carry yet.
+		$membership_process = urm_get_membership_process( $member_id );
+		$upgrade            = $membership_process['upgrade'][ $current_membership_id ] ?? array();
+		$upgrade_bound      = ! $item_bound && $order_bound
+			&& (int) ( $upgrade['from'] ?? 0 ) === (int) ( $subscription['item_id'] ?? 0 )
+			&& (int) ( $upgrade['to'] ?? 0 ) === (int) $membership_id
+			&& (int) ( $upgrade['subscription_id'] ?? 0 ) === (int) $subscription_id
+			&& (int) ( $latest_order['item_id'] ?? 0 ) === (int) $membership_id;
+
+		if ( ! $order_bound || ( ! $item_bound && ! $upgrade_bound ) ) {
 			PaymentGatewayLogging::log_error(
 				'paypal',
 				'IPN custom field does not match server order/subscription',
@@ -934,14 +991,13 @@ class PaypalService {
 					)
 				);
 			} else {
-				$signup_update      = array(
-					'start_date' => date( 'Y-m-d 00:00:00' ),
-				);
 				$incoming_paypal_id = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
+				$signup_update      = array();
 				// Reached only while the checkout order is still pending, so this binds the id for that checkout (including an upgrade) and cannot rewrite an already completed membership.
 				if ( '' !== $incoming_paypal_id ) {
 					$signup_update['subscription_id'] = $incoming_paypal_id;
 				}
+				$signup_update['start_date'] = date( 'Y-m-d 00:00:00' );
 				$this->members_subscription_repository->update(
 					$subscription_id,
 					$signup_update
@@ -985,6 +1041,11 @@ class PaypalService {
 				update_user_meta( $member_id, 'ur_membership_welcome_email_sent', true );
 			}
 
+			// A one-time upgrade is paid in full here; a subscription upgrade waits for its first payment.
+			if ( $upgrade_bound && 'web_accept' === $txn_type ) {
+				$this->handle_upgrade_for_paypal( $member_id, $subscription_id );
+			}
+
 			return;
 		}
 		$payment_date = \DateTime::createFromFormat( 'H:i:s M d, Y T', $data['payment_date'] ?? date( 'Y-m-d' ), new \DateTimeZone( 'PDT' ) );
@@ -992,6 +1053,20 @@ class PaypalService {
 		$payment_date = $payment_date->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d' );
 		// handle first ipn of the day appart from the signup ipn.
 		if ( 'subscr_payment' === $txn_type && $payment_date == date( 'Y-m-d' ) ) {
+			// A payment for another PayPal subscription must not activate this membership. An upgrade the site started may carry the new id.
+			if ( ! $upgrade_bound && ! $this->recurring_payment_uses_stored_paypal_id( $subscription, $data ) ) {
+				PaymentGatewayLogging::log_error(
+					'paypal',
+					'Recurring payment ignored: PayPal subscription ID does not match this membership',
+					array(
+						'error_code'      => 'IPN_PAYMENT_SUBSCR_ID_MISMATCH',
+						'member_id'       => $member_id,
+						'subscription_id' => $subscription_id,
+					)
+				);
+				return;
+			}
+
 			$first_payment_status = strtolower( $data['payment_status'] ?? '' );
 
 			if ( 'completed' !== $first_payment_status ) {
@@ -1059,6 +1134,24 @@ class PaypalService {
 				)
 			);
 
+			if ( $upgrade_bound ) {
+				$this->handle_upgrade_for_paypal( $member_id, $subscription_id );
+			}
+
+			return;
+		}
+		// A later payment for another PayPal subscription must not create an order or replace the stored id.
+		// Checked before the amount failure below, so a foreign notice cannot fail this order.
+		if ( 'subscr_payment' === $txn_type && $payment_date > date( 'Y-m-d' ) && ! $upgrade_bound && ! $this->recurring_payment_uses_stored_paypal_id( $subscription, $data ) ) {
+			PaymentGatewayLogging::log_error(
+				'paypal',
+				'Recurring payment ignored: PayPal subscription ID does not match this membership',
+				array(
+					'error_code'      => 'IPN_PAYMENT_SUBSCR_ID_MISMATCH',
+					'member_id'       => $member_id,
+					'subscription_id' => $subscription_id,
+				)
+			);
 			return;
 		}
 		$payment_status = strtolower( $data['payment_status'] );
@@ -1095,22 +1188,6 @@ class PaypalService {
 		}
 
 		if ( 'subscr_payment' == $txn_type && $payment_date > date( 'Y-m-d' ) ) { // only create new order if ipn comes after the payment date since min subscription period is of a day.
-
-			$stored_paypal_id   = (string) ( $subscription['subscription_id'] ?? '' );
-			$incoming_paypal_id = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
-			// A later payment must belong to the PayPal subscription already stored. It must not replace that id with a different one.
-			if ( '' !== $stored_paypal_id && $incoming_paypal_id !== $stored_paypal_id ) {
-				PaymentGatewayLogging::log_error(
-					'paypal',
-					'Recurring payment ignored: PayPal subscription ID does not match this membership',
-					array(
-						'error_code'      => 'IPN_PAYMENT_SUBSCR_ID_MISMATCH',
-						'member_id'       => $member_id,
-						'subscription_id' => $subscription_id,
-					)
-				);
-				return;
-			}
 
 			// create new order for ipn
 			$order_info                                   = array(
@@ -1178,8 +1255,7 @@ class PaypalService {
 			);
 		}
 
-		$membership_process = urm_get_membership_process( $member_id );
-		$is_upgrading       = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] );
+		$is_upgrading = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] );
 
 		if ( $is_upgrading ) {
 			PaymentGatewayLogging::log_general(
@@ -1507,7 +1583,8 @@ class PaypalService {
 		}
 
 		$mode          = get_option( 'user_registration_global_paypal_mode', 'test' ) == 'test' ? 'test' : 'live';
-		$email         = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode ), get_option( 'user_registration_global_paypal_email_address' ) );
+		$email         = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode ) );
+		$email         = $email ? $email : get_option( 'user_registration_global_paypal_email_address' );
 		$client_id     = get_option( sprintf( 'user_registration_global_paypal_%s_client_id', $mode ), get_option( 'user_registration_global_paypal_client_id' ) );
 		$client_secret = get_option( sprintf( 'user_registration_global_paypal_%s_client_secret', $mode ), get_option( 'user_registration_global_paypal_client_secret' ) );
 

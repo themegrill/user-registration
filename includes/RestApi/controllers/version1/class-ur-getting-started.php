@@ -531,9 +531,7 @@ class UR_Getting_Started {
 		}
 
 		update_option( 'urm_onboarding_membership_type', $membership_type );
-
-		$tracking_value = ur_string_to_bool( $allow_usage_tracking ) ? true : false;
-		update_option( 'user_registration_allow_usage_tracking', $tracking_value );
+		update_option( 'urm_initial_registration_type', 'normal' === $membership_type ? 'normal' : 'membership' );
 
 		if ( ! empty( $admin_email ) ) {
 			update_option( 'user_registration_updates_admin_email', $admin_email );
@@ -548,6 +546,10 @@ class UR_Getting_Started {
 
 		$next_step = self::calculate_next_step( 1, $membership_type );
 		self::update_current_step( $next_step );
+
+		// Last: opting in sends the first report from this write, so the snapshot must exist before it; the re-save fixes the stored consent, not the report already sent.
+		update_option( 'user_registration_allow_usage_tracking', ur_string_to_bool( $allow_usage_tracking ) );
+		self::save_onboarding_snapshot();
 
 		return new \WP_REST_Response(
 			array(
@@ -2077,7 +2079,6 @@ class UR_Getting_Started {
 		$membership_type = self::get_onboarding_membership_type( '' );
 
 		$next_step = self::calculate_next_step( $current_step, $membership_type );
-		self::update_current_step( $next_step );
 
 		$skipped_steps   = get_option( 'user_registration_onboarding_skipped_steps', array() );
 		$skipped_steps[] = $current_step;
@@ -2088,6 +2089,9 @@ class UR_Getting_Started {
 			update_option( 'user_registration_onboarding_skipped', true );
 			update_option( 'user_registration_onboarding_skipped_step', $current_step );
 		}
+
+		// Runs after the skip flags so the onboarding snapshot it saves records the skip.
+		self::update_current_step( $next_step );
 
 		return new \WP_REST_Response(
 			array(
@@ -2157,7 +2161,8 @@ class UR_Getting_Started {
 	}
 
 	/**
-	 * Update current onboarding step.
+	 * Update current onboarding step and refresh the onboarding snapshot sent with usage tracking.
+	 * Callers must save their own options first, or the snapshot will miss them.
 	 *
 	 * @since x.x.x
 	 *
@@ -2165,7 +2170,11 @@ class UR_Getting_Started {
 	 * @return bool
 	 */
 	protected static function update_current_step( $step ) {
-		return update_option( 'urm_onboarding_current_step', (int) $step );
+		$updated = update_option( 'urm_onboarding_current_step', (int) $step );
+
+		self::save_onboarding_snapshot();
+
+		return $updated;
 	}
 
 	/**
@@ -2279,10 +2288,6 @@ class UR_Getting_Started {
 				'welcome'      => array(
 					'membership_type'      => self::get_onboarding_membership_type( '' ),
 					'allow_usage_tracking' => (bool) get_option( 'user_registration_allow_usage_tracking', true ),
-					'admin_email'          => get_option(
-						'user_registration_updates_admin_email',
-						get_option( 'admin_email' )
-					),
 				),
 
 				'memberships'  => array(

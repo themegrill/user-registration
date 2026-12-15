@@ -7,7 +7,7 @@
  * escalating lockout durations.
  *
  * @package UserRegistration/Classes
- * @since   x.x.x
+ * @since   5.3.4
  */
 
 defined( 'ABSPATH' ) || exit;

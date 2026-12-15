@@ -298,7 +298,7 @@ function ur_sanitize_tooltip( $var ) {
  * @param string $tip Tooltip text or HTML.
  *
  * @return string Attribute-safe value; do not pass it through esc_attr().
- * @since x.x.x
+ * @since 5.3.4
  */
 function ur_sanitize_tip_html( $tip ) {
 	$tip = html_entity_decode( (string) $tip, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8' );
@@ -375,7 +375,7 @@ function ur_string_to_bool( $string ) {
  *
  * The template names a field by its advanced name first and its general name second, so either can be what the browser sends.
  *
- * @since x.x.x
+ * @since 5.3.4
  *
  * @param object $field Form field object.
  *
@@ -400,7 +400,7 @@ function ur_get_field_names_for_conditional_logic( $field ) {
 /**
  * Gets the names of the fields that sit inside a row with conditional logic enabled.
  *
- * @since x.x.x
+ * @since 5.3.4
  *
  * @param int $form_id Form ID.
  *
@@ -456,7 +456,7 @@ function ur_get_conditional_row_field_names( $form_id ) {
  *
  * The client-sent `urcl_hide_fields` list is only honoured for a field that has conditional logic enabled itself or sits in a row that does.
  *
- * @since x.x.x
+ * @since 5.3.4
  *
  * @param object $field   Form field object.
  * @param int    $form_id Form ID, needed to find rows with conditional logic.
@@ -619,7 +619,7 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 /**
  * Checks whether a query key refers to a plugin-owned login error transient.
  *
- * @since x.x.x
+ * @since 5.3.4
  *
  * @param string $error_key Sanitized error transient key.
  * @return bool
@@ -633,7 +633,7 @@ function ur_is_valid_login_error_key( $error_key ) {
  * Drops invalid ?urm_error= query values before the login template renders,
  * protecting sites with outdated theme overrides of myaccount/form-login.php.
  *
- * @since x.x.x
+ * @since 5.3.4
  *
  * @param string $template_name Template name being rendered.
  * @return void
@@ -2466,6 +2466,21 @@ function check_username( $username ) {
 }
 
 /**
+ * Whether another registration form may be created, the check the Add New form screen uses.
+ *
+ * Shared by the form screens and the AI abilities, so the Multiple Registration rule is the same everywhere.
+ *
+ * @since 5.3.4
+ *
+ * @return bool
+ */
+function ur_can_create_registration_form() {
+	$all_forms = ur_get_all_user_registration_form();
+
+	return ! ( ! empty( $all_forms ) && count( $all_forms ) <= 1 && ! ur_check_module_activation( 'multiple-registration' ) );
+}
+
+/**
  * Get all user registration forms title with respective id.
  *
  * @param int $post_count Post Count.
@@ -2743,12 +2758,12 @@ function ur_get_user_extra_fields( $user_id, $action = '' ) {
 				if ( isset( $row_data->type ) && 'repeater' === $row_data->type ) {
 
 					if ( array_key_exists( 'user_registration_' . $row_data->field_name, $all_meta_for_user ) ) {
-						$repeater_rows = maybe_unserialize(
+						$repeater_rows = ur_maybe_unserialize(
 							$all_meta_for_user[ 'user_registration_' .
 												$row_data->field_name ]
 						);
 
-						if ( ! empty( $repeater_rows ) ) {
+						if ( is_array( $repeater_rows ) && ! empty( $repeater_rows ) ) {
 							foreach ( $repeater_rows as $fields ) {
 								foreach ( $fields as $field ) {
 									$field_value = $field->value;
@@ -2790,12 +2805,12 @@ function ur_get_user_extra_fields( $user_id, $action = '' ) {
 			$field_key = str_replace( 'user_registration_', '', $field_key );
 
 			if ( is_serialized( $value ) ) {
-				$value = unserialize( $value, array( 'allowed_classes' => false ) ); //phpcs:ignore.
+				$value = ur_maybe_unserialize( $value );
 
 				if ( is_array( $value ) ) {
 					$value = implode( ',', $value );
 				} else {
-					$value = (string) $value;
+					$value = is_scalar( $value ) ? (string) $value : '';
 				}
 			}
 
@@ -3396,12 +3411,12 @@ function ur_parse_name_values_for_smart_tags( $user_id, $form_id, $valid_form_da
 			$field_name = isset( $form_data['field_key'] ) ? $form_data['field_key'] : '';
 			$value      = isset( $form_data['default'] ) ? $form_data['default'] : '';
 			if ( 'checkbox' === $field_name && ! empty( $value ) ) {
-				$unserialized_value = unserialize( $form_data['default'] );
+				$unserialized_value = ur_maybe_unserialize( $form_data['default'] );
 
 				if ( is_array( $unserialized_value ) ) {
 					$value = implode( ', ', $unserialized_value );
 				} else {
-					$value = (string) $unserialized_value;
+					$value = is_scalar( $unserialized_value ) ? (string) $unserialized_value : '';
 				}
 			}
 		} else {
@@ -6155,7 +6170,7 @@ if ( ! function_exists( 'ur_is_registration_rate_limited' ) ) {
 	 * Opt-in via the `user_registration_registration_rate_limit_enabled` filter, so existing sites see no change.
 	 * Independent of the per-form CAPTCHA setting.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @return bool True when the submission must be rejected.
 	 */
@@ -6163,7 +6178,7 @@ if ( ! function_exists( 'ur_is_registration_rate_limited' ) ) {
 		/**
 		 * Filters whether registration submissions are rate limited per client IP. Default false.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param bool $enabled Whether the limiter is active.
 		 */
@@ -6180,7 +6195,7 @@ if ( ! function_exists( 'ur_is_registration_rate_limited' ) ) {
 		/**
 		 * Filters the maximum registration submissions allowed per IP in the time window.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param int $max_attempts Default 10.
 		 */
@@ -6189,7 +6204,7 @@ if ( ! function_exists( 'ur_is_registration_rate_limited' ) ) {
 		/**
 		 * Filters the registration rate limit window in seconds, counted from the last counted submission.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param int $window Default one hour.
 		 */
@@ -6806,7 +6821,7 @@ if ( ! function_exists( 'ur_get_ip_address' ) ) {
 	 * trusted proxies, so a client-supplied leftmost entry is never used. Anything invalid falls back
 	 * to REMOTE_ADDR.
 	 *
-	 * @since x.x.x Forwarded headers require a trusted proxy.
+	 * @since 5.3.4 Forwarded headers require a trusted proxy.
 	 *
 	 * @return string Valid IP address, or an empty string when REMOTE_ADDR is missing or invalid.
 	 */
@@ -6829,7 +6844,7 @@ if ( ! function_exists( 'ur_get_ip_address' ) ) {
 		/**
 		 * Filters the IPs or CIDR ranges of reverse proxies trusted to set X-Forwarded-For / X-Real-IP.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param string[] $trusted_proxies Trusted proxy IPs or CIDRs (IPv4 or IPv6). Default empty: no proxy is trusted.
 		 */
@@ -8315,14 +8330,14 @@ if ( ! function_exists( 'ur_sanitize_checkbox_profile_value' ) ) {
 	 * Clean a checkbox value submitted through a profile update.
 	 *
 	 * Arrays keep only the options the field offers, using the same matching as the registration check.
-	 * A field with no options keeps plain, sanitized text.
+	 * A field with no options is one box, so a single value is stored as '1' when ticked and '' otherwise.
 	 *
-	 * @param mixed       $value Submitted value, an array or its JSON string.
+	 * @param mixed       $value Submitted value: an array, its JSON string, or a single on/off value.
 	 * @param object|null $field Form field definition from ur_get_form_field_data().
 	 *
 	 * @since xx.xx.xx
 	 *
-	 * @return mixed Array of values, or a sanitized scalar.
+	 * @return mixed Array of values, the matching option, or '1' or '' for a no-option checkbox.
 	 */
 	function ur_sanitize_checkbox_profile_value( $value, $field = null ) {
 		if ( is_string( $value ) ) {
@@ -8361,7 +8376,7 @@ if ( ! function_exists( 'ur_sanitize_checkbox_profile_value' ) ) {
 				return '';
 			}
 			if ( empty( $allowed ) ) {
-				return is_string( $value ) ? sanitize_text_field( $value ) : $value;
+				return true === ur_string_to_bool( $value ) ? '1' : '';
 			}
 
 			return in_array( (string) $value, $allowed, true ) ? $value : array();
@@ -8477,6 +8492,12 @@ if ( ! function_exists( 'ur_get_coupon_details' ) ) {
 		if ( $posts->post_count > 0 ) {
 			$posts_meta                 = get_post_meta( $posts->post->ID, 'ur_coupon_meta', true );
 			$coupon_data                = json_decode( $posts_meta, true );
+
+			// The status is saved as 'true', 'false', '1' or '', so read it as a real bool for every caller.
+			if ( isset( $coupon_data['coupon_status'] ) ) {
+				$coupon_data['coupon_status'] = ur_string_to_bool( $coupon_data['coupon_status'] );
+			}
+
 			$coupon_data['coupon_id']   = $posts->post->ID;
 			$coupon_data['coupon_name'] = $posts->post->post_title;
 
@@ -14490,7 +14511,7 @@ if ( ! function_exists( 'ur_start_pending_member_session' ) ) {
 	 *
 	 * The token lives in user meta so webhooks that clear the auto-login transient cannot lock the registering browser out; the transient only holds a presence flag, never the token.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param int $user_id Pending member ID.
 	 *
@@ -14517,7 +14538,7 @@ if ( ! function_exists( 'ur_get_pending_member_token' ) ) {
 	/**
 	 * Get a pending member's stored session token, or an empty string when absent or expired (an expired token is purged).
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param int $user_id Pending member ID.
 	 *
@@ -14543,7 +14564,7 @@ if ( ! function_exists( 'ur_clear_pending_member_session' ) ) {
 	/**
 	 * Remove a pending member's stored session token once the flow has finished.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 *
 	 * @param int $user_id Pending member ID.
 	 *

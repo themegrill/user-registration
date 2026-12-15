@@ -4,7 +4,7 @@
  * Kept in its own file so ur-my-account can load it in admin without pulling in
  * the full frontend user-registration bundle.
  *
- * @since x.x.x
+ * @since 5.3.4
  */
 
 /**

@@ -420,7 +420,7 @@ class UR_Frontend_Form_Handler {
 				$success_params = apply_filters( 'user_registration_success_params_before_send_json', $success_params, self::$valid_form_data, $form_id, $user_id );
 
 				$logger->debug(
-					sprintf( '[Form #%d] Success params:', $form_id ) . "\n" . wp_json_encode( $success_params, JSON_PRETTY_PRINT ),
+					sprintf( '[Form #%d] Success params:', $form_id ) . "\n" . wp_json_encode( array_diff_key( $success_params, array( 'checkout_token' => true ) ), JSON_PRETTY_PRINT ),
 					array(
 						'source'  => 'form-submission',
 						'form_id' => $form_id,
@@ -489,6 +489,10 @@ class UR_Frontend_Form_Handler {
 		foreach ( $post_content_array as $row_index => $row ) {
 			foreach ( $row as $grid_index => $grid ) {
 				foreach ( $grid as $field_index => $field ) {
+					// A blank slot saved in the form content is not a field, and callers read field_key unchecked.
+					if ( empty( $field->field_key ) ) {
+						continue;
+					}
 					$field_name = isset( $field->advance_setting->field_name ) ? $field->advance_setting->field_name : ( isset( $field->general_setting->field_name ) ? $field->general_setting->field_name : '' );
 					if ( 'confirm_user_pass' != $field_name ) {
 						array_push( $form_field_data_array, $field );

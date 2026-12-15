@@ -18,7 +18,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 	/**
 	 * UR_Email_Health Class.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 */
 	class UR_Email_Health {
 
@@ -196,7 +196,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Build the full Email Health diagnostic report.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param string $incoming_issue Optional issue context ('spam' | 'not_received' | 'failed').
 		 * @param string $probe_mode     One of the PROBE_* constants controlling third-party callback probing.
@@ -237,7 +237,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Record an email delivery failure for Email Health independent of notice dismissals.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param string $error_message Failure message captured from wp_mail_failed or fallback.
 		 * @param string $source        Failure origin ('test' | 'registration' | 'mail').
@@ -274,7 +274,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Clear stored Email Health and legacy mail failure telemetry.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @return void
 		 */
@@ -286,7 +286,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Reset the per-request and stored third-party probe caches.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @return void
 		 */
@@ -298,7 +298,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Compute the sidebar indicator state for Email Health using only lightweight options and transients.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param string $incoming_issue Optional incoming issue context.
 		 * @return string 'critical' | 'warning' | ''
@@ -358,7 +358,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Detect active SMTP / transactional mail transport configuration.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param array|string $recent_failures Recent failure telemetry array (or legacy error string).
 		 * @param string|bool  $probe_mode      One of the PROBE_* constants; false is treated as PROBE_SKIP.
@@ -1541,7 +1541,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Sanitize incoming issue query/request parameter.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param string $issue Raw issue identifier.
 		 * @return string
@@ -1590,7 +1590,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Print a defensive scroll helper on the SmartSMTP setup screen when opened from UR Email Health.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @return void
 		 */
@@ -1736,7 +1736,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Record an allowlisted Email Health event into the non-autoloaded stats option when tracking is opted in.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param string $event   Event slug ('visit' | 'smart_smtp_installed').
 		 * @param string $context Optional entry issue context ('failed' | 'not_received' | 'spam').
@@ -1776,7 +1776,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		/**
 		 * Return non-sensitive Email Health adoption and abstract issue-category data when tracking is opted in.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @return array<string, mixed>
 		 */

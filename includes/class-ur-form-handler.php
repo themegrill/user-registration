@@ -49,7 +49,7 @@ class UR_Form_Handler {
 	 *
 	 * @return WP_User|WP_Error The user, reloaded when its hash was upgraded, otherwise as received.
 	 *
-	 * @since x.x.x
+	 * @since 5.3.4
 	 */
 	public static function upgrade_legacy_unslashed_password( $user, $password ) {
 		$posted = $_POST['password'] ?? $_POST['pwd'] ?? null; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash

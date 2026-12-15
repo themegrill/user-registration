@@ -13,9 +13,17 @@ require __DIR__ . '/bootstrap.php';
 function wp_kses( $value, $allowed ) {
 	return strip_tags( $value, '<strong><em><br>' ); }
 function ur_string_to_bool( $value ) {
-	return in_array( $value, array( true, 1, '1', 'true', 'yes' ), true ); }
+	return in_array( $value, array( true, 1, '1', 'true', 'yes', 'on' ), true ); }
 eval( security_function( 'includes/functions-ur-core.php', 'ur_sanitize_tooltip' ) );
 eval( security_function( 'includes/functions-ur-core.php', 'ur_sanitize_checkbox_profile_value' ) );
+eval( security_function( 'includes/functions-ur-core.php', 'ur_maybe_unserialize' ) );
+eval( security_function( 'includes/functions-ur-core.php', 'ur_parse_name_values_for_smart_tags' ) );
+function apply_filters( $hook, $value ) {
+	return $value; }
+function is_serialized( $value ) {
+	return is_string( $value ) && 1 === preg_match( '/^[aOs]:\d+:/', $value ); }
+function wp_parse_args( $args, $defaults ) {
+	return array_merge( $defaults, $args ); }
 eval( security_function( 'includes/functions-ur-core.php', 'urm_process_profile_fields' ) );
 eval( 'class SecurityAdminProfile { public $fields = array();' . security_function( 'includes/admin/class-ur-admin-profile.php', 'update_user_profile' ) . ' public function get_user_meta_by_form_fields() { return array( array( "fields" => $this->fields ) ); } }' );
 function ur_get_form_id_by_userid() {
@@ -23,7 +31,7 @@ function ur_get_form_id_by_userid() {
 function user_registration_form_data() {
 	return array(); }
 function maybe_unserialize( $value ) {
-	return $value; }
+	throw new RuntimeException( 'maybe_unserialize must not run on user meta' ); }
 function get_user_meta( $user_id, $key ) {
 	return $GLOBALS['stored'][ $key ] ?? ''; }
 function update_user_meta( $user_id, $key, $value ) {
@@ -55,7 +63,11 @@ $legacy_field = (object) array(
 	'advance_setting' => (object) array(),
 );
 security_assert( array( 'x' ) === ur_sanitize_checkbox_profile_value( array( $payload ), $legacy_field ), 'A field with no options keeps only plain text' );
-security_assert( 1 === ur_sanitize_checkbox_profile_value( '1', $legacy_field ) || '1' === ur_sanitize_checkbox_profile_value( '1', $legacy_field ), 'A single on/off value stays usable' );
+security_assert( '1' === ur_sanitize_checkbox_profile_value( '1', $legacy_field ), 'A single on/off value stays usable' );
+security_assert( '1' === ur_sanitize_checkbox_profile_value( 'on', $legacy_field ), 'A ticked single box is stored as 1' );
+$serialized = 'O:13:"WP_HTML_Token":2:{s:10:"on_destroy";s:6:"system";s:13:"bookmark_name";s:2:"id";}';
+security_assert( '' === ur_sanitize_checkbox_profile_value( $serialized, $legacy_field ), 'A serialized object string is never stored for a no-option checkbox' );
+security_assert( '' === ur_sanitize_checkbox_profile_value( '0', $legacy_field ), 'An unticked single box is stored empty' );
 
 security_assert( array() === ur_sanitize_checkbox_profile_value( 'Not configured', $field ), 'A single value that is not an option is dropped when the field has options' );
 security_assert( 'Red' === ur_sanitize_checkbox_profile_value( 'Red', $field ), 'A single value that is an option is kept' );
@@ -116,6 +128,51 @@ $admin_profile->fields = array(
 $admin_profile->update_user_profile( 3 );
 security_assert( ! array_key_exists( 'user_registration_legacy', $GLOBALS['saved_meta'] ), 'A stored list on a no-option checkbox survives an admin save that omits it' );
 security_assert( '' === $GLOBALS['saved_meta']['user_registration_colors'], 'A checkbox with options is still cleared when unchecked' );
+
+// A legacy list stored as a serialized string survives; a stored object payload is cleared and never built.
+$GLOBALS['stored']     = array(
+	'user_registration_legacy'  => 'a:2:{i:0;s:1:"a";i:1;s:1:"b";}',
+	'user_registration_hostile' => $serialized,
+);
+$GLOBALS['saved_meta'] = array();
+$admin_profile->fields = array(
+	'user_registration_legacy'  => array(
+		'type'    => 'checkbox',
+		'choices' => array(),
+	),
+	'user_registration_hostile' => array(
+		'type'    => 'checkbox',
+		'choices' => array(),
+	),
+);
+$admin_profile->update_user_profile( 3 );
+security_assert( ! array_key_exists( 'user_registration_legacy', $GLOBALS['saved_meta'] ), 'A legacy serialized list on a no-option checkbox survives an admin save' );
+security_assert( '' === $GLOBALS['saved_meta']['user_registration_hostile'], 'A stored object payload is cleared by an admin save without being built' );
+
+// A stored object payload in a checkbox value is never built, and never crashes the smart-tag output.
+/** Test double whose destructor records that a stored object payload was built. */
+class SecurityGadget {
+	public function __destruct() {
+		$GLOBALS['gadget_fired'] = true;
+	}
+}
+function smart_tag_checkbox_value( $stored ) {
+	$parsed = ur_parse_name_values_for_smart_tags(
+		3,
+		5,
+		array(
+			'user_registration_agree' => array(
+				'label'     => 'Agree',
+				'field_key' => 'checkbox',
+				'default'   => $stored,
+			),
+		)
+	);
+	return $parsed[0]['checkbox'];
+}
+security_assert( '' === smart_tag_checkbox_value( 'O:14:"SecurityGadget":0:{}' ), 'A serialized object in a checkbox value is dropped from smart tags without a fatal' );
+security_assert( empty( $GLOBALS['gadget_fired'] ), 'A serialized object in a checkbox value is never instantiated by smart tags' );
+security_assert( 'a, b' === smart_tag_checkbox_value( 'a:2:{i:0;s:1:"a";i:1;s:1:"b";}' ), 'A legacy serialized list still prints in smart tags' );
 
 $source = file_get_contents( dirname( __DIR__, 2 ) . '/includes/admin/class-ur-admin-profile.php' );
 security_assert( false === strpos( $source, "\$form_fields[ \$key ]['choices'] = \$unserialized_checkbox_value;" ), 'The admin profile no longer builds options from stored values' );

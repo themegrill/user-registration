@@ -560,7 +560,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * A first registration is never an upgrade, and `team_id` is only ever set from the server
 		 * response, so none of these may reach `PaymentService::get_payment_data()` from `members_data`.
 		 *
-		 * @since x.x.x
+		 * @since 5.3.4
 		 *
 		 * @param array $data Registration data decoded from the client `members_data`.
 		 * @return array Data without the client-supplied price keys.
