@@ -2,7 +2,7 @@
 
 Plugin `user-registration`, text domain `user-registration`. Registration and login forms, membership and subscriptions (Stripe and PayPal), and content restriction. If this file and the code disagree, trust the code and fix this file.
 
-Pro (`themegrill/user-registration-pro`) is a separate plugin. It deactivates free and runs a synced copy of this repo defined in `.github/sync-file-list.yml` (including `.gitignore` and `.gitattributes`). About 30 add-ons are separate repos and are not in this checkout. A hook, function, option, meta key, or table with no caller here can still be their API.
+Pro (`themegrill/user-registration-pro`) is a separate plugin. It deactivates free and runs a synced copy of this repo defined in `.github/sync-file-list.yml` (including `.gitignore` and `.gitattributes`). Separate add-on repos are not in this checkout. A hook, function, option, meta key, or table with no caller here can still be their API.
 
 ## Compatibility
 
@@ -13,7 +13,7 @@ PHP 7.4 and WordPress 5.5 (`readme.txt`; `phpcs.xml` `testVersion` `7.4-`). Do n
 - Changed PHP files: `php vendor/bin/phpcs -s -p <files>`. If `vendor/bin/phpcs` is missing, run `composer install` (`vendor/` is gitignored). Do not run `phpcbf` on a whole legacy file.
 - Whole-repo phpcs: `composer run-script phpcs` or `pnpm phpcs`.
 - JS/TS/SCSS: `pnpm prettier` and `pnpm typecheck`.
-- After editing `assets/**/*.js`, run `pnpm exec grunt js`. After editing SCSS, run `pnpm exec grunt css`. Commit the regenerated output with the source.
+- After editing `assets/**/*.js`, run `pnpm exec grunt js`. After editing SCSS, run `pnpm exec grunt css`. Commit the files grunt writes, including `*.min.js`, `*.min.css`, and `*-rtl.css`. Do not edit those generated files by hand.
 - `src/` builds with `pnpm build:no-makepot` into gitignored `build/` and `chunks/`. `pnpm build` also rewrites `languages/*.pot`.
 - Isolated security case, from the plugin root: `php tests/security/<case>.php`. No site and no database. Unexpected PHP warnings fail the run. Cases that need WordPress core (`smart-tags.php`, `admin-settings-notice-markup.php`, `help-tip-markup.php`, `notice-error-markup.php`) take a WordPress checkout path as `$argv[1]`.
 - Playwright wrapper for those cases: `pnpm exec playwright test --grep "isolated PHP"`. One spec: `pnpm exec playwright test tests/e2e/specs/<file>`. Do not run the full e2e suite unless asked.

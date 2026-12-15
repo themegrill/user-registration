@@ -46,7 +46,7 @@ In this order:
 
 - **Behavior.** Reproduce the reported bug, or exercise the changed behavior, before calling the work done. Record what you ran and what you saw.
 - Changed `src/**/*.{js,jsx,ts,tsx}` or any `*.scss`: `pnpm exec prettier --check` on those files (`pnpm prettier` checks the same set). Changed `*.ts` or `*.tsx`: `pnpm typecheck`.
-- Changed `assets/**/*.js`: `pnpm exec grunt js`. Changed an `.scss` file that has a sibling `.css`: `pnpm exec grunt css`. Commit the regenerated output with the source.
+- Changed `assets/**/*.js`: `pnpm exec grunt js`. Changed an `.scss` file that has a sibling `.css`: `pnpm exec grunt css`. Commit the files grunt writes, including `*.min.js`, `*.min.css`, and `*-rtl.css`. Do not edit those generated files by hand.
 - `php vendor/bin/phpcs -s -p` on changed PHP files only (if `vendor/bin/phpcs` is missing, run `composer install` first). Do not run `phpcbf` across a whole legacy file. Pre-existing violations on untouched lines are not part of this review; say so.
 - For each changed handler, `git grep -l <symbol> -- tests/security tests/e2e/specs` and run every matching case: `php tests/security/<case>.php`.
 - **A check that could not run means the gate is not passed.** Do not report "clean" if `phpcs`, a matching security test, prettier, typecheck, or a grunt rebuild was skipped or missing. If an existing `tests/security/` case already crashes on `origin/develop` from an outdated test double (pre-existing test rot, not caused by this PR), verify it fails identically on `origin/develop`, record it under **Not checked**, and do not mistake it for a PR regression.
