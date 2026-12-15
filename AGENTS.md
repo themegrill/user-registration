@@ -13,7 +13,7 @@ PHP 7.4 and WordPress 5.5 (`readme.txt`; `phpcs.xml` `testVersion` `7.4-`). Do n
 - Changed PHP files: `php vendor/bin/phpcs -s -p <files>`. If `vendor/bin/phpcs` is missing, run `composer install` (`vendor/` is gitignored). Do not run `phpcbf` on a whole legacy file.
 - Whole-repo phpcs: `composer run-script phpcs` or `pnpm phpcs`.
 - JS/TS/SCSS: `pnpm prettier` and `pnpm typecheck`.
-- After editing `assets/**/*.js`, run `pnpm exec grunt js`. After editing SCSS, run `pnpm exec grunt css`. Commit the files grunt writes, including `*.min.js`, `*.min.css`, and `*-rtl.css`. Do not edit those generated files by hand.
+- After editing `assets/**/*.js`, run `pnpm exec grunt js`. After editing SCSS, run `pnpm exec grunt css`. Commit the `.css` and `-rtl.css` files grunt writes next to the SCSS. Do not commit `*.min.js` or `*.min.css`; release builds regenerate them. Never hand-edit generated files.
 - `src/` builds with `pnpm build:no-makepot` into gitignored `build/` and `chunks/`. `pnpm build` also rewrites `languages/*.pot`.
 - Isolated security case, from the plugin root: `php tests/security/<case>.php`. No site and no database. Unexpected PHP warnings fail the run. Cases that need WordPress core (`smart-tags.php`, `admin-settings-notice-markup.php`, `help-tip-markup.php`, `notice-error-markup.php`) take a WordPress checkout path as `$argv[1]`.
 - Playwright wrapper for those cases: `pnpm exec playwright test --grep "isolated PHP"`. One spec: `pnpm exec playwright test tests/e2e/specs/<file>`. Do not run the full e2e suite unless asked.
