@@ -93,8 +93,9 @@ class UR_AI_Form_Builder {
 			return new WP_Error( 'ur_ai_invalid_form', __( 'The AI service returned a form that could not be used. Please try again.', 'user-registration' ) );
 		}
 
-		$fields = array();
-		$labels = array();
+		$fields              = array();
+		$labels              = array();
+		$field_setting_lines = array();
 
 		$flat = array();
 
@@ -126,6 +127,16 @@ class UR_AI_Form_Builder {
 
 			$field['row']    = $pair[2] + 1;
 			$field['column'] = $pair[1] + 1;
+
+			$field_settings = UR_AI_Settings::read_field( $pair[0] );
+
+			if ( $field_settings ) {
+				$field['settings']     = $field_settings;
+				$field_setting_lines[] = array(
+					'label' => $field['label'],
+					'value' => implode( '; ', UR_AI_Settings::describe_field( $pair[0]->field_key, $field_settings ) ),
+				);
+			}
 
 			if ( 'membership' === $pair[0]->field_key ) {
 				$field['plans'] = $new_plans ? wp_list_pluck( $new_plans, 'name' ) : wp_list_pluck(
@@ -182,17 +193,23 @@ class UR_AI_Form_Builder {
 			}
 		}
 
+		$skipped       = array();
+		$form_settings = UR_AI_Settings::clean_form( isset( $data['form_settings'] ) ? $data['form_settings'] : array(), $skipped );
+
 		return array(
-			'form_title'      => $title,
-			'editor'          => self::editor_document( $rows, $new_plans ),
-			'row_conditions'  => $row_conditions,
-			'new_memberships' => $new_plans,
-			'fields'          => $fields,
-			'summary'         => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
-			'left_out'        => array_values( array_unique( $left_out ) ),
-			'needs'           => $needs,
-			'notes'           => UR_AI_Setup_Notes::build( $needs ),
-			'pro_link'        => UR_AI_Setup_Notes::get_pro_link(),
+			'form_title'       => $title,
+			'editor'           => self::editor_document( $rows, $new_plans ),
+			'row_conditions'   => $row_conditions,
+			'new_memberships'  => $new_plans,
+			'form_settings'    => $form_settings,
+			'settings'         => array_merge( UR_AI_Settings::describe( $form_settings ), $field_setting_lines ),
+			'settings_skipped' => $skipped,
+			'fields'           => $fields,
+			'summary'          => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
+			'left_out'         => array_values( array_unique( $left_out ) ),
+			'needs'            => $needs,
+			'notes'            => UR_AI_Setup_Notes::build( $needs ),
+			'pro_link'         => UR_AI_Setup_Notes::get_pro_link(),
 		);
 	}
 
@@ -705,6 +722,13 @@ class UR_AI_Form_Builder {
 			return new WP_Error( 'ur_ai_save_failed', wp_strip_all_tags( $e->getMessage() ) );
 		}
 
+		$values = UR_AI_Settings::form_values( $preview['form_settings'] );
+
+		if ( $values ) {
+			include_once UR_ABSPATH . 'includes/admin/functions-ur-admin.php';
+			ur_update_form_setting_values( $form_id, $values );
+		}
+
 		update_post_meta( $form_id, UR_Abilities_Forms::AI_CREATED_META, gmdate( 'c' ) );
 
 		return $form_id;
@@ -774,6 +798,20 @@ class UR_AI_Form_Builder {
 			}
 
 			UR_Abilities_Forms::apply_field_changes( $field, $input );
+
+			$settings = UR_AI_Settings::clean_field( $type, isset( $item['settings'] ) ? $item['settings'] : array() );
+
+			if ( isset( $settings['default_value'] ) && in_array( $type, array( 'select', 'radio', 'checkbox' ), true ) ) {
+				$chosen = array_values( array_intersect( (array) $settings['default_value'], isset( $field->general_setting->options ) ? (array) $field->general_setting->options : array() ) );
+
+				if ( $chosen ) {
+					$settings['default_value'] = 'checkbox' === $type ? $chosen : $chosen[0];
+				} else {
+					unset( $settings['default_value'] );
+				}
+			}
+
+			UR_AI_Settings::apply_field( $field, $settings );
 
 			if ( in_array( $name, $required, true ) ) {
 				$field->general_setting->required = '1';

@@ -244,6 +244,7 @@ class UR_AI_Gateway {
 					'history'       => $history,
 					'product'       => self::PRODUCT,
 					'field_types'   => $types,
+					'settings'      => UR_AI_Settings::catalog( array_keys( $types ) ),
 				),
 				$token
 			);
@@ -255,6 +256,7 @@ class UR_AI_Gateway {
 				'prompt'      => $prompt,
 				'product'     => self::PRODUCT,
 				'field_types' => $types,
+				'settings'    => UR_AI_Settings::catalog( array_keys( $types ) ),
 			),
 			$token
 		);

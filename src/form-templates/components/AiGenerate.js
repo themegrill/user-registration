@@ -166,6 +166,7 @@ const AiGenerate = ({ asTile = true }) => {
 	const [approval, setApproval] = useState(null);
 	const [noticeIndex, setNoticeIndex] = useState(0);
 	const [checking, setChecking] = useState(false);
+	const [showSettings, setShowSettings] = useState(false);
 	const cancelRef = useRef();
 	const toast = useToast();
 
@@ -695,6 +696,33 @@ const AiGenerate = ({ asTile = true }) => {
 											)}
 										</Text>
 									</Flex>
+								)}
+								{form && "working" !== stage && ((form.settings || []).length > 0 || (form.settings_skipped || []).length > 0) && (
+									<Box border="1px solid #E1E1E1" borderRadius="4px" bg="#FFFFFF" fontSize="13px" p="8px 12px" mb="10px">
+										<Flex as="button" type="button" w="100%" align="center" justify="space-between" onClick={() => setShowSettings((value) => !value)} aria-expanded={showSettings}>
+											<Text as="span" fontWeight="600" color="#383838">
+												{sprintf(__("Settings applied (%d)", "user-registration"), (form.settings || []).length)}
+											</Text>
+											<Text as="span" color="#475BB2">
+												{showSettings ? __("Hide", "user-registration") : __("Show", "user-registration")}
+											</Text>
+										</Flex>
+										{showSettings && (
+											<Box mt="6px" maxH="200px" overflowY="auto">
+												{(form.settings || []).map((item, settingIndex) => (
+													<Text key={settingIndex} m="0" lineHeight="1.7" color="#4D4D4D">
+														<Text as="span" fontWeight="500">{item.label}</Text>
+														{": " + item.value}
+													</Text>
+												))}
+											</Box>
+										)}
+										{(form.settings_skipped || []).map((message, skippedIndex) => (
+											<Text key={"skipped" + skippedIndex} m="4px 0 0" lineHeight="1.6" color="#B45309">
+												{message}
+											</Text>
+										))}
+									</Box>
 								)}
 								{notices.length > 0 && "working" !== stage && (() => {
 									const item = notices[noticeAt];
