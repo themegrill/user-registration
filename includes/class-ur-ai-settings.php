@@ -47,6 +47,7 @@ class UR_AI_Settings {
 		'form_class'                  => 'user_registration_form_custom_class',
 		'akismet'                     => 'user_registration_enable_akismet',
 		'auto_password'               => 'user_registration_pro_auto_password_activate',
+		'social_login'                => 'user_registration_social_connect_btn',
 	);
 
 	/**
@@ -380,6 +381,33 @@ class UR_AI_Settings {
 	}
 
 	/**
+	 * Get the social login choices of the Social Connect addon: each enabled network, and None.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return array Choices by saved value, empty when the addon is off or no network is enabled.
+	 */
+	private static function social_choices() {
+		if ( ! function_exists( 'user_registration_social_networks' ) ) {
+			return array();
+		}
+
+		$choices = array();
+
+		foreach ( user_registration_social_networks() as $network_key => $network_data ) {
+			if ( ur_string_to_bool( get_option( $network_data['enable_id'] ) ) ) {
+				$choices[ ucfirst( $network_key ) ] = ucfirst( $network_key );
+			}
+		}
+
+		if ( $choices ) {
+			$choices['None'] = 'None';
+		}
+
+		return $choices;
+	}
+
+	/**
 	 * Read the form settings from the form builder.
 	 *
 	 * @return array Specs by name: type, label, options, group and default.
@@ -409,6 +437,23 @@ class UR_AI_Settings {
 					'group'   => 'form',
 					'default' => '',
 				);
+				continue;
+			}
+
+			if ( 'social_login' === $key ) {
+				$networks = self::social_choices();
+
+				if ( $networks ) {
+					// The Social Connect addon adds this setting through its own filter, so it is described here.
+					self::$form_specs[ $key ] = array(
+						'type'    => 'select',
+						'label'   => __( 'Social login buttons on this form. None hides them all', 'user-registration' ),
+						'options' => $networks,
+						'group'   => 'form',
+						'default' => '',
+					);
+				}
+
 				continue;
 			}
 

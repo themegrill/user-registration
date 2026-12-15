@@ -755,6 +755,11 @@ class UR_AI_Form_Builder {
 			ur_update_form_setting_values( $form_id, $values );
 		}
 
+		if ( isset( $values[ UR_AI_Settings::FORM_SETTINGS['social_login'] ] ) ) {
+			// The Social Connect addon adds this setting outside the core list, so the core save skips it.
+			update_post_meta( $form_id, UR_AI_Settings::FORM_SETTINGS['social_login'], $values[ UR_AI_Settings::FORM_SETTINGS['social_login'] ] );
+		}
+
 		update_post_meta( $form_id, UR_Abilities_Forms::AI_CREATED_META, gmdate( 'c' ) );
 
 		return $form_id;
