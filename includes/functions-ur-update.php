@@ -34,9 +34,9 @@ function ur_update_120_usermeta() {
 		$json_val    = json_decode( $metadata->meta_value );
 		$explode_val = explode( '__', $metadata->meta_value );
 
-		if ( $json_val && $metadata->meta_value != $json_val ) {
+		if ( $json_val && $json_val != $metadata->meta_value ) {
 			update_user_meta( $user_id, $metadata->meta_key, json_decode( $metadata->meta_value ) );
-		} elseif ( $metadata->meta_value !== end( $explode_val ) ) {
+		} elseif ( end( $explode_val ) !== $metadata->meta_value ) {
 			update_user_meta( $user_id, $metadata->meta_key, trim( end( $explode_val ) ) );
 		}
 	}
@@ -116,31 +116,38 @@ function ur_update_130_post() {
 					if ( isset( $field->field_key ) && isset( $field->general_setting->field_name ) ) {
 						switch ( $field->field_key ) {
 							case 'user_username':
-								$field->general_setting->field_name = $field->field_key = 'user_login';
+								$field->field_key                   = 'user_login';
+								$field->general_setting->field_name = 'user_login';
 								break;
 							case 'user_password':
-								$field->general_setting->field_name = $field->field_key  = 'user_pass';
+								$field->field_key                   = 'user_pass';
+								$field->general_setting->field_name = 'user_pass';
 								break;
 							case 'user_display_name':
-								$field->general_setting->field_name = $field->field_key = 'display_name';
+								$field->field_key                   = 'display_name';
+								$field->general_setting->field_name = 'display_name';
 								break;
 							case 'user_description':
-								$field->general_setting->field_name = $field->field_key = 'description';
+								$field->field_key                   = 'description';
+								$field->general_setting->field_name = 'description';
 								break;
 							case 'user_first_name':
-								$field->general_setting->field_name = $field->field_key = 'first_name';
+								$field->field_key                   = 'first_name';
+								$field->general_setting->field_name = 'first_name';
 								break;
 							case 'user_last_name':
-								$field->general_setting->field_name = $field->field_key = 'last_name';
+								$field->field_key                   = 'last_name';
+								$field->general_setting->field_name = 'last_name';
 								break;
 							case 'user_nickname':
-								$field->general_setting->field_name = $field->field_key = 'nickname';
+								$field->field_key                   = 'nickname';
+								$field->general_setting->field_name = 'nickname';
 								break;
 						}
 					}
 				}
 			}
-			$post_content       = json_encode( $post_content_array );
+			$post_content       = json_encode( $post_content_array ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 			$post->post_content = $post_content;
 		}
 		wp_update_post( $post );

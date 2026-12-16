@@ -42,11 +42,7 @@ class UR_OXYGEN_WIDGET_REGISTRATION extends UR_OXYGEN_WIDGET {
 				'css'     => false,
 			)
 		);
-		// echo '<style>.
-		// .oxygen-add-section-element[data-searchid="registration_form"] *:not(img) {
-		// line-height: 1.5; /* Adjust this value as needed */.
-		// }
-		// </style>';.
+		// Oxygen registration element line-height styles are not printed here.
 		$templates_control->rebuildElementOnChange();
 		$this->form_container_style_controls();
 		$this->form_input_labels_style();

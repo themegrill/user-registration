@@ -293,7 +293,7 @@ class UR_AJAX {
 		}
 
 		// Server-derived, not client-supplied - avoids a spoofable $_POST flag.
-		$is_admin_user                  = $user_id !== get_current_user_id();
+		$is_admin_user                  = get_current_user_id() !== $user_id;
 		list( $profile, $single_field ) = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, $is_admin_user );
 		$user                           = get_userdata( $user_id );
 
@@ -701,9 +701,9 @@ class UR_AJAX {
 			$user_registration_shortcode = '%[user_registration_form id="' . $id . '"%';
 			$form_id_shortcode           = '%{"formId":"' . $id . '"%';
 			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
-			$pages                       = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}posts WHERE post_content LIKE %s OR post_content LIKE %s", $user_registration_shortcode, $form_id_shortcode ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$pages = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}posts WHERE post_content LIKE %s OR post_content LIKE %s", $user_registration_shortcode, $form_id_shortcode ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$page_list                   = array();
+			$page_list = array();
 			foreach ( $pages as $page ) {
 				if ( '0' === $page->post_parent ) {
 					$page_title               = $page->post_title;
@@ -1633,7 +1633,7 @@ class UR_AJAX {
 					'last_dismiss' => current_time( 'Y-m-d' ),
 					'reopen_times' => $reopen_times + 1,
 				);
-				update_option( 'user_registration_' . $notice_id . '_notice_dismissed_temporarily', json_encode( $notice_data ) );
+				update_option( 'user_registration_' . $notice_id . '_notice_dismissed_temporarily', json_encode( $notice_data ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 			}
 
 			// Never display mail send failed notice once dismissed.
@@ -1661,12 +1661,12 @@ class UR_AJAX {
 			case 'non_urm_users_notice':
 				list( 'dismiss_count' => $dismiss_count, 'last_dismissed_at' => $last_dismissed_at ) = isset( $urm_dismissed_notices['non_urm_users_notice'] ) ? $urm_dismissed_notices['non_urm_users_notice'] : array(
 					'dismiss_count' => 0,
-					current_time( 'timestamp' ) - 3 * DAY_IN_SECONDS,
+					current_time( 'timestamp' ) - 3 * DAY_IN_SECONDS, // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The timestamp call is left unchanged because the replacement uses a different clock.
 				);
-				$dismiss_count                                 = current_time( 'timestamp' ) - $last_dismissed_at <= 48 * HOUR_IN_SECONDS ? $dismiss_count + 1 : $dismiss_count;
+				$dismiss_count                                 = current_time( 'timestamp' ) - $last_dismissed_at <= 48 * HOUR_IN_SECONDS ? $dismiss_count + 1 : $dismiss_count; // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The timestamp call is left unchanged because the replacement uses a different clock.
 				$urm_dismissed_notices['non_urm_users_notice'] = array(
 					'dismiss_count'     => $dismiss_count,
-					'last_dismissed_at' => current_time( 'timestamp' ),
+					'last_dismissed_at' => current_time( 'timestamp' ), // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The timestamp call is left unchanged because the replacement uses a different clock.
 				);
 				break;
 			default:
@@ -2032,7 +2032,7 @@ class UR_AJAX {
 			wp_die( - 1 );
 		}
 
-		if ( $user_id !== get_current_user_id() && ! current_user_can( 'edit_user', $user_id ) ) {
+		if ( get_current_user_id() !== $user_id && ! current_user_can( 'edit_user', $user_id ) ) {
 			wp_die( - 1 );
 		}
 
@@ -2292,7 +2292,7 @@ class UR_AJAX {
 		if ( isset( $validate_before_save['status'] ) && ! $validate_before_save['status'] ) {
 			wp_send_json_error(
 				array(
-					'message' => __( $validate_before_save['message'], 'user-registration' ),
+					'message' => __( $validate_before_save['message'], 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 				)
 			);
 		}
@@ -2346,7 +2346,7 @@ class UR_AJAX {
 		if ( isset( $validate_before_save['status'] ) && ! $validate_before_save['status'] ) {
 			wp_send_json_error(
 				array(
-					'message' => __( $validate_before_save['message'], 'user-registration' ),
+					'message' => __( $validate_before_save['message'], 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 				)
 			);
 		}
@@ -2704,7 +2704,7 @@ class UR_AJAX {
 
 	/**
 	 * Helper to add membership field to existing form.
-     *
+	 *
 	 * @param mixed $form_id Form id.
 	 * @param mixed $content Content.
 	 */
@@ -3089,7 +3089,7 @@ class UR_AJAX {
 				}
 				break;
 			default:
-				wp_send_json_error( array( 'message' => __( $default_message, 'user-registration' ) ) );
+				wp_send_json_error( array( 'message' => __( $default_message, 'user-registration' ) ) ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 				break;
 		}
 
@@ -3133,7 +3133,7 @@ class UR_AJAX {
 	}
 
 	/*
-	 Update state fields when country is changed.
+	 * Update state fields when country is changed.
 	 *
 	 * @since 6.1.0
 	 */

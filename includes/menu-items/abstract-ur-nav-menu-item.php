@@ -25,7 +25,7 @@ abstract class UR_Nav_Menu_Item {
 	 *
 	 * @var mixed
 	 */
-	protected $menu_item_group  = '';
+	protected $menu_item_group = '';
 	/**
 	 * Get fields.
 	 */
@@ -56,7 +56,7 @@ abstract class UR_Nav_Menu_Item {
 	 * @return array Modified array with the 'Login | Logout' menu item added.
 	 */
 	public function add_to_ur_nav_menu_item_list( $endpoints ) {
-		$endpoints[ $this->get_key_identifier() ] = __( $this->get_title(), 'user-registration' );
+		$endpoints[ $this->get_key_identifier() ] = __( $this->get_title(), 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 		return $endpoints;
 	}
 	/**
@@ -100,7 +100,7 @@ abstract class UR_Nav_Menu_Item {
 				<?php echo esc_html( $field_data['label'] ); ?><br />
 				<?php
 				$pages = get_pages();
-				echo '<select class="edit-menu-item-' . esc_attr( $field_id ) . 'name="menu-item-' . esc_attr( $field_id ) . '[' . esc_attr( $item_id ) . ']" ' . '>';
+				echo '<select class="edit-menu-item-' . esc_attr( $field_id ) . 'name="menu-item-' . esc_attr( $field_id ) . '[' . esc_attr( $item_id ) . ']" >';
 				$login_page_id = get_option( 'user_registration_login_page_id' );
 
 				foreach ( $pages as $page ) {

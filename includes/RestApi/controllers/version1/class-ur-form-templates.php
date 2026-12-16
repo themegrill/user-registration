@@ -86,7 +86,7 @@ class UR_Form_Templates {
 
 		$headers      = $request->get_headers( 'cookie' );
 		$url          = isset( $headers['referer'][0] ) ? $headers['referer'][0] : '';
-		$parsed_url   = parse_url( $url );
+		$parsed_url   = parse_url( $url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- parse_url() is left unchanged because wp_parse_url() can change the parsed URL.
 		$query_string = isset( $parsed_url['query'] ) ? $parsed_url['query'] : '';
 		$query_params = array();
 		parse_str( $query_string, $query_params );
@@ -128,14 +128,14 @@ class UR_Form_Templates {
 			foreach ( $templates as $template ) {
 				foreach ( $template->templates as $temp ) {
 					$image_url      = isset( $temp->image ) ? $temp->image : ( $template_url . 'images/' . $temp->slug . '.png' );
-					$temp->imageUrl = $image_url;
+					$temp->imageUrl = $image_url; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- The property name is left unchanged because renaming it would change the value that is read.
 
 					$temp_name     = explode( '/', $image_url );
 					$relative_path = $folder_path . '/' . end( $temp_name );
 					$exists        = file_exists( $relative_path );
 
 					if ( $exists ) {
-						$temp->imageUrl = untrailingslashit( plugin_dir_url( UR_PLUGIN_FILE ) ) . '/assets/images/templates/' . $temp->slug . '.png';
+						$temp->imageUrl = untrailingslashit( plugin_dir_url( UR_PLUGIN_FILE ) ) . '/assets/images/templates/' . $temp->slug . '.png'; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- The property name is left unchanged because renaming it would change the value that is read.
 					}
 
 					$user_id = get_current_user_id();
@@ -269,7 +269,8 @@ class UR_Form_Templates {
 				$user_favorites[ $user_id ][] = $slug;
 			}
 		} elseif ( 'remove_favorite' === $action ) {
-			if ( ( $key = array_search( $slug, $user_favorites[ $user_id ] ) ) !== false ) {
+			$key = array_search( $slug, $user_favorites[ $user_id ] );
+			if ( false !== $key ) {
 				unset( $user_favorites[ $user_id ][ $key ] );
 			}
 		} else {

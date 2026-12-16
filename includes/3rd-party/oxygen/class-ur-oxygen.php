@@ -20,7 +20,7 @@ class UR_OXYGEN {
 	 */
 	public function __construct() {
 
-		// $this->setup();
+		// Setup runs on wp_loaded instead of the constructor.
 		add_action( 'wp_loaded', array( $this, 'setup' ) );
 	}
 
@@ -69,7 +69,7 @@ class UR_OXYGEN {
 	 * Enqueue oxygen editor styles.
 	 */
 	public function enqueue_oxygen_editor_styles() {
-		if ( ! isset( $_GET['ct_builder'] ) ) {
+		if ( ! isset( $_GET['ct_builder'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
 			return; // not Oxygen panel.
 		}
 		wp_register_style( 'user-registration-admin', UR()->plugin_url() . '/assets/css/admin.css', array(), UR()->version );

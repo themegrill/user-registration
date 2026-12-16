@@ -48,8 +48,8 @@ class Analytics {
 
 	/**
 	 * Wakeup.
-     *
-     * @throws \Exception Thrown when the request fails.
+	 *
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function __wakeup() {
 		throw new \Exception( 'Cannot unserialize a singleton.' );

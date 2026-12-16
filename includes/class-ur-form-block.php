@@ -56,7 +56,7 @@ class UR_Form_Block {
 		if ( 'widgets.php' === $pagenow ) {
 			unset( $enqueue_script[ array_search( 'wp-editor', $enqueue_script ) ] );
 		}
-		wp_register_script(
+		wp_register_script( // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.NotInFooter -- The script is left in the header because moving it to the footer would change the output.
 			'user-registration-block-editor',
 			UR()->plugin_url() . '/chunks/formblock.js',
 			$enqueue_script,

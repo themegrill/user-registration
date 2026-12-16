@@ -43,7 +43,7 @@ class UR_Shortcode_Login {
 		if ( isset( $atts['userState'] ) ) {
 			$check_state = 'logged_out' === $atts['userState'];
 		}
-		if ( ! is_user_logged_in() || $check_state || ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ) ) {
+		if ( ! is_user_logged_in() || $check_state || ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
 			// After password reset, add confirmation message.
 			$is_password_resetted = get_transient( 'ur_password_resetted_flag' );
 			if ( ! empty( $is_password_resetted ) ) {
@@ -55,7 +55,7 @@ class UR_Shortcode_Login {
 
 			if ( isset( $wp->query_vars['ur-lost-password'] ) ) {
 				UR_Shortcode_My_Account::lost_password();
-			} else if ( $render_default ) {
+			} elseif ( $render_default ) {
 				$recaptcha_enabled = ur_option_checked( 'user_registration_login_options_enable_recaptcha', false );
 				wp_enqueue_script( 'ur-common' );
 				wp_enqueue_script( 'user-registration' );

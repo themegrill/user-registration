@@ -126,7 +126,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 
 		if ( false !== get_option( 'user-registration_license_key', false ) && ! empty( $_REQUEST['download_user_registration_pro'] ) ) {
 			$this->install_extension();
-			wp_redirect( remove_query_arg( array( 'deactivated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'activated_license', $this->plugin_slug ) ) );
+			wp_redirect( remove_query_arg( array( 'deactivated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'activated_license', $this->plugin_slug ) ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 			exit;
 		}
 
@@ -167,10 +167,10 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 			if ( ! is_plugin_active( 'user-registration-pro/user-registration.php' ) ) {
 				setcookie( 'urm_license_status', 'license_activated', time() + 300, '/', '', is_ssl(), false );
 			}
-			wp_redirect( remove_query_arg( array( 'deactivated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'activated_license', $this->plugin_slug ) ) );
+			wp_redirect( remove_query_arg( array( 'deactivated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'activated_license', $this->plugin_slug ) ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 			exit;
 		} else {
-			wp_redirect( remove_query_arg( array( 'activated_license', 'deactivated_license', $this->plugin_slug . '_deactivate_license' ) ) );
+			wp_redirect( remove_query_arg( array( 'activated_license', 'deactivated_license', $this->plugin_slug . '_deactivate_license' ) ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 			exit;
 		}
 	}
@@ -197,7 +197,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 */
 	private function deactivate_license_request() {
 		$this->deactivate_license();
-		wp_redirect( remove_query_arg( array( 'activated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'deactivated_license', $this->plugin_slug ) ) );
+		wp_redirect( remove_query_arg( array( 'activated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'deactivated_license', $this->plugin_slug ) ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 		exit;
 	}
 
@@ -337,7 +337,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 */
 	public function plugin_deactivation() {
 		delete_option( 'user_registration_activated' );
-		// $this->deactivate_license();
+		// License deactivation is not run from this callback.
 	}
 
 	/**
@@ -745,7 +745,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 					</div>
 					<div class="user-registration-notice-text">
 						<div class="user-registration-notice-header">
-							<h3 class="ur-error extra-pad"><?php echo wp_kses_post( sprintf( __( '<strong> Upgrade To PRO!!</strong>', 'user-registration' ) ) ); ?></h3>
+							<h3 class="ur-error extra-pad"><?php echo wp_kses_post( sprintf( __( '<strong> Upgrade To PRO!!</strong>', 'user-registration' ) ) ); // phpcs:ignore WordPress.WP.I18n.NoHtmlWrappedStrings -- The HTML string is left unchanged because moving the tags would change the output. ?></h3>
 						</div>
 
 						<p class="extra-pad"><?php echo wp_kses_post( sprintf( __( 'It seems you are using some premium addons of User Registration & Membership plugin. <br>', 'user-registration' ) ) ); ?></p>

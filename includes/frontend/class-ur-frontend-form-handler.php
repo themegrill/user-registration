@@ -160,9 +160,9 @@ class UR_Frontend_Form_Handler {
 			)
 		);
 
-		// $logger->info( __( 'Getting response', 'user-registration' ), array( 'source' => 'form-submission' ) );
+		// The response step is not written to the submission log.
 		self::$response_array = apply_filters( 'user_registration_response_array', self::$response_array, $form_data, $form_id );
-		// $logger->info( __( 'Response received', 'user-registration' ), array( 'source' => 'form-submission' ) );
+		// Receiving the response is not written to the submission log.
 
 		if ( count( self::$response_array ) === 0 ) {
 			$configured_user_role    = ur_get_form_setting_by_key( $form_id, 'user_registration_form_setting_default_user_role' );
@@ -271,7 +271,7 @@ class UR_Frontend_Form_Handler {
 				wp_send_json_error(
 					array(
 						/* translators: %s: value. */
-						'message' => sprintf( __( '%s', 'user-registration' ), $err_msg ),
+						'message' => sprintf( __( '%s', 'user-registration' ), $err_msg ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings -- The passthrough translation is left unchanged because removing it would change the output.
 					)
 				);
 			}
@@ -386,7 +386,7 @@ class UR_Frontend_Form_Handler {
 					$success_params['redirect_url'] = $redirect_url;
 				}
 				$success_params = apply_filters( 'user_registration_success_params', $success_params, self::$valid_form_data, $form_id, $user_id );
-				// $logger->info( __( 'Processing form data', 'user-registration' ), array( 'source' => 'form-submission' ) );
+				// Processing the saved fields is not written to the submission log.
 				foreach ( self::$valid_form_data as $field_key => $field_value ) {
 					if ( isset( $field_value->extra_params ) && isset( $field_value->extra_params['field_key'] ) ) {
 						if ( 'file' === $field_value->extra_params['field_key'] ) {
@@ -481,7 +481,7 @@ class UR_Frontend_Form_Handler {
 					set_transient( $form_errors_key, self::$response_array, 60 );
 				}
 			}
-		}// End if().
+		}// Finished the conditional.
 	}
 
 	/**

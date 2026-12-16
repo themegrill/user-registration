@@ -238,12 +238,12 @@ class UR_Frontend {
 				ur_get_logger()->info( sprintf( 'Invalid page ID %s set for after login redirection.', $page_id ), array( 'source' => 'user-registration' ) );
 			}
 		} elseif ( 'previous-page' === $redirect_option ) {
-			$referer = ! empty( $_REQUEST['previous_page'] ) ? esc_url_raw( wp_unslash( $_REQUEST['previous_page'] ) ) : wp_get_referer();
+			$referer = ! empty( $_REQUEST['previous_page'] ) ? esc_url_raw( wp_unslash( $_REQUEST['previous_page'] ) ) : wp_get_referer(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
 			$referer = $referer ? wp_validate_redirect( $referer, '' ) : '';
 
 			if ( $referer ) {
 				$login_page_id = absint( get_option( 'user_registration_login_page_id' ) );
-				if ( $login_page_id && $login_page_id === url_to_postid( $referer ) ) {
+				if ( $login_page_id && url_to_postid( $referer ) === $login_page_id ) {
 					$redirect = ur_get_my_account_url();
 				} else {
 					$redirect = $referer;
@@ -352,7 +352,7 @@ class UR_Frontend {
 		}
 
 		// Check if the request is for registration action.
-		$request_action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
+		$request_action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
 		$current_action = ! empty( $action ) ? $action : $request_action;
 
 		if ( ! empty( $current_action ) && 'register' === $current_action ) {
@@ -527,10 +527,10 @@ class UR_Frontend {
 
 		$current_page = 1;
 
-		if ( isset( $_GET['paged'] ) && intval( $_GET['paged'] ) > 0 ) {
-			$current_page = intval( $_GET['paged'] );
+		if ( isset( $_GET['paged'] ) && intval( $_GET['paged'] ) > 0 ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+			$current_page = intval( $_GET['paged'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
 		} else {
-			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass. parse_url() is left unchanged because wp_parse_url() can change the parsed URL.
 			$segments     = explode( '/', $request_path );
 
 			$page_index = array_search( 'page', $segments );
@@ -552,11 +552,10 @@ class UR_Frontend {
 	/**
 	 * Get user payments.
 	 *
-	 * @param mixed $args
+	 * @param mixed $page     Page number.
+	 * @param mixed $per_page Items per page.
 	 *
 	 * @return array
-	 * @param mixed $page Page.
-	 * @param mixed $per_page Per page.
 	 */
 	private function get_user_payments( $page = 1, $per_page = 10 ) {
 		$user_id     = get_current_user_id();
@@ -592,7 +591,7 @@ class UR_Frontend {
 					'transaction_id' => '',
 					'post_title'     => __( 'Product/Service', 'user-registration' ),
 					'status'         => get_user_meta( $user_id, 'ur_payment_status', true ),
-					'created_at'     => date( 'Y-m-d', strtotime( $user_registered ) ),
+					'created_at'     => date( 'Y-m-d', strtotime( $user_registered ) ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 					'type'           => 'paid',
 					'payment_method' => str_replace( '_', ' ', get_user_meta( $user_id, 'ur_payment_method', true ) ),
 					'total_amount'   => get_user_meta( $user_id, 'ur_payment_total_amount', true ),

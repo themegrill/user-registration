@@ -224,11 +224,11 @@ class UR_Plugin_Status {
 			$new_products      = $new_product->products;
 
 			$merged_products = array_merge(
-				json_decode( json_encode( $existing_products ), true ),
-				json_decode( json_encode( $new_products ), true )
+				json_decode( json_encode( $existing_products ), true ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
+				json_decode( json_encode( $new_products ), true ) // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 			);
 
-			$addons_data->products = json_decode( json_encode( $merged_products ) );
+			$addons_data->products = json_decode( json_encode( $merged_products ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 		}
 		return apply_filters( 'user_registration_addons_section_data', $addons_data );
 	}

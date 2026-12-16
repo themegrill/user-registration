@@ -522,7 +522,7 @@ class UR_Form_Handler {
 					}
 					break;
 				case 'coupon':
-					$value = json_encode( $field->advance_setting );
+					$value = json_encode( $field->advance_setting ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 					break;
 
 				default:
@@ -773,7 +773,7 @@ class UR_Form_Handler {
 			$result = UR_Shortcode_My_Account::retrieve_password();
 
 			if ( true === $result ) {
-				wp_redirect(
+				wp_redirect( // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 					add_query_arg(
 						'reset-link-sent',
 						'true',
@@ -809,7 +809,7 @@ class UR_Form_Handler {
 
 				$error_message = isset( $result['message'] ) ? sanitize_text_field( $result['message'] ) : '';
 
-				wp_redirect(
+				wp_redirect( // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 					esc_url_raw(
 						add_query_arg(
 							array(
@@ -907,7 +907,7 @@ class UR_Form_Handler {
 				$redirect = add_query_arg( 'password-reset', 'true', $ur_login_or_account_page );
 				$redirect = apply_filters( 'user_registration_reset_password_redirect', $redirect, $user );
 
-				wp_redirect( $redirect );
+				wp_redirect( $redirect ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 				exit;
 			}
 		}

@@ -204,6 +204,6 @@ abstract class UR_Field_Settings {
 			}
 
 			$this->fields_html .= '</div>';
-		} // End foreach().
+		} // Finished the loop.
 	}
 }

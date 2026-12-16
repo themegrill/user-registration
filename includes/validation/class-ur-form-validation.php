@@ -61,9 +61,9 @@ class UR_Form_Validation extends UR_Validation {
 	/**
 	 * Reorganize form data according to the actual form structure instead of the submitted data structure
 	 *
-	 * @param mixed $valid_form_data
-	 * @param mixed $form_field_data
-	 * @param mixed $form_id
+	 * @param mixed $valid_form_data Submitted form data.
+	 * @param mixed $form_field_data Saved form field structure.
+	 * @param mixed $form_id         Form ID.
 	 *
 	 * @return array
 	 */
@@ -678,7 +678,7 @@ class UR_Form_Validation extends UR_Validation {
 		$filteredfields = array_filter(
 			$form_field_data,
 			function ( $fields ) use ( $logger, $form_id ) {
-				$fields = json_decode( json_encode( $fields ) );
+				$fields = json_decode( json_encode( $fields ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 				if ( ! is_object( $fields ) ) {
 					$logger->warning(
 						sprintf(

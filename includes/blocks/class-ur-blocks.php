@@ -48,7 +48,7 @@ class UR_Blocks {
 			UR_VERSION
 		);
 
-		wp_register_script(
+		wp_register_script( // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.NotInFooter -- The script is left in the header because moving it to the footer would change the output.
 			'user-registration-blocks-editor',
 			UR()->plugin_url() . '/chunks/blocks.js',
 			$enqueue_script,
@@ -145,7 +145,7 @@ class UR_Blocks {
 				'bank_details_settings'       => admin_url( 'admin.php?page=user-registration-settings&tab=payment' ),
 			)
 		);
-		wp_register_script(
+		wp_register_script( // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.NotInFooter -- The script is left in the header because moving it to the footer would change the output.
 			'user-registration-shortcode-embed-form',
 			UR()->plugin_url() . '/assets/js/admin/shortcode-form-embed.js',
 			$enqueue_script,
@@ -153,7 +153,7 @@ class UR_Blocks {
 		);
 
 		wp_enqueue_script( 'user-registration-blocks-editor' );
-		if ( 'post.php' === $pagenow && isset( $_GET['action'] ) && 'edit' === $_GET['action'] && isset( $_GET['form'] ) && 'user_registration' === $_GET['form'] ) {
+		if ( 'post.php' === $pagenow && isset( $_GET['action'] ) && 'edit' === $_GET['action'] && isset( $_GET['form'] ) && 'user_registration' === $_GET['form'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
 			wp_enqueue_script( 'user-registration-shortcode-embed-form' );
 			wp_localize_script(
 				'user-registration-shortcode-embed-form',

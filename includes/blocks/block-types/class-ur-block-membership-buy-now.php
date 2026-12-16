@@ -34,7 +34,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 		if ( strpos( $value, 'var:preset|color|' ) !== false ) {
 			$slug = str_replace( 'var:preset|color|', '', $value );
 			return 'var(--wp--preset--color--' . $slug . ')';
-		} else if ( strpos( $value, 'accent-' !== false ) ) {
+		} elseif ( strpos( $value, 'accent-' !== false ) ) { // phpcs:ignore WordPress.PHP.YodaConditions.NotYoda -- A Yoda rewrite would change this strpos() check.
 			return 'var(--wp--preset--color--' . $value . ')';
 		}
 		return $value;
@@ -55,7 +55,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 
 	/**
 	 * Build HTML.
-     *
+	 *
 	 * @param mixed $content Content.
 	 */
 	protected function build_html( $content ) {
@@ -293,7 +293,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 		$membership_repository = new MembershipRepository();
 		$membership_service    = new MembershipService();
 		$current_plan          = false;
-		$button_text           = ! empty( $attr['text'] ) ? esc_html__( sanitize_text_field( $attr['text'] ), 'user-registration' ) : __( 'Buy Now', 'user-registration' );
+		$button_text           = ! empty( $attr['text'] ) ? esc_html__( sanitize_text_field( $attr['text'] ), 'user-registration' ) : __( 'Buy Now', 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 
 		if ( $current_user_id ) {
 			$user_memberships    = $members_repository->get_member_membership_by_id( $current_user_id );

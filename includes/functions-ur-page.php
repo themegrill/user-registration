@@ -312,7 +312,7 @@ function ur_get_endpoint_url( $endpoint, $value = '', $permalink = '' ) {
 
 	if ( get_option( 'permalink_structure' ) ) {
 		if ( strstr( $permalink, '?' ) ) {
-			$query_string = '?' . parse_url( $permalink, PHP_URL_QUERY );
+			$query_string = '?' . parse_url( $permalink, PHP_URL_QUERY ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- parse_url() is left unchanged because wp_parse_url() can change the parsed URL.
 			$permalink    = current( explode( '?', $permalink ) );
 		} else {
 			$query_string = '';

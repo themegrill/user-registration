@@ -53,8 +53,8 @@ class UR_Frontend_Scripts {
 	/**
 	 * Localize_scripts_with_form_id
 	 *
-	 * @param mixed $form_data
-	 * @param mixed $form_id
+	 * @param mixed $form_data Form data.
+	 * @param mixed $form_id   Form ID.
 	 *
 	 * @return void
 	 */
@@ -101,7 +101,7 @@ class UR_Frontend_Scripts {
 
 		if ( $custom_params['minimum_uppercase'] > 0 ) {
 			/* translators: %d: Minimum number of uppercase letters required. */
-			$hint      .= ' ' . sprintf(
+			$hint .= ' ' . sprintf(
 				/* translators: %d: value. */
 				__( 'and contain at least %d uppercase letters', 'user-registration' ),
 				$custom_params['minimum_uppercase']
@@ -111,7 +111,7 @@ class UR_Frontend_Scripts {
 
 		if ( $custom_params['minimum_digits'] > 0 ) {
 			/* translators: %d: Minimum number of digits required. */
-			$hint      .= ' ' . sprintf(
+			$hint .= ' ' . sprintf(
 				$add_prefix
 				/* translators: %d: value. */
 				? __( 'and contain at least %d number', 'user-registration' )
@@ -124,7 +124,7 @@ class UR_Frontend_Scripts {
 
 		if ( $custom_params['minimum_special_chars'] > 0 ) {
 			/* translators: %d: Minimum number of special characters required. */
-			$hint      .= ' ' . sprintf(
+			$hint .= ' ' . sprintf(
 				$add_prefix
 				/* translators: %d: value. */
 				? __( 'and contain at least %d special character', 'user-registration' )

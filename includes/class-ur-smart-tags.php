@@ -63,9 +63,9 @@ class UR_Smart_Tags {
 	 * @return array array of smart tags.
 	 */
 	public static function smart_tags_list() {
-		if ( isset( $_GET['page'] ) && 'yith_wpv_panel' === $_GET['page'] &&
-			isset( $_GET['tab'] ) && 'vendors' === $_GET['tab'] &&
-			isset( $_GET['sub_tab'] ) && 'vendors-list' === $_GET['sub_tab'] ) {
+		if ( isset( $_GET['page'] ) && 'yith_wpv_panel' === $_GET['page'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+			isset( $_GET['tab'] ) && 'vendors' === $_GET['tab'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+			isset( $_GET['sub_tab'] ) && 'vendors-list' === $_GET['sub_tab'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
 			$smart_tags = array();
 		} else {
 			$smart_tags = array_merge( self::ur_unauthenticated_parsable_smart_tags_list(), self::ur_authenticated_parsable_smart_tags_list() );
@@ -843,13 +843,13 @@ class UR_Smart_Tags {
 							$new_content = '<ul>';
 							foreach ( $details as $k => $value ) {
 								if ( is_array( $value ) ) {
-									$new_content .= sprintf( '<li style="margin-top: 10px;"><b>%s</b>:<ul>', esc_html__( $k, 'user-registration' ) );
+									$new_content .= sprintf( '<li style="margin-top: 10px;"><b>%s</b>:<ul>', esc_html__( $k, 'user-registration' ) ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 									foreach ( $value as $sub_key => $sub_value ) {
-										$new_content .= sprintf( '<li style="margin-top: 10px;"><b>%s</b> - %s</li>', esc_html__( $sub_key, 'user-registration' ), esc_html( $sub_value ) );
+										$new_content .= sprintf( '<li style="margin-top: 10px;"><b>%s</b> - %s</li>', esc_html__( $sub_key, 'user-registration' ), esc_html( $sub_value ) ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 									}
 									$new_content .= '</ul></li>';
 								} else {
-									$new_content .= sprintf( '<li style="margin-top: 10px;"><b>%s</b> - %s</li>', esc_html__( $k, 'user-registration' ), esc_html( $value ) );
+									$new_content .= sprintf( '<li style="margin-top: 10px;"><b>%s</b> - %s</li>', esc_html__( $k, 'user-registration' ), esc_html( $value ) ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 								}
 							}
 							$new_content .= '</ul>';
@@ -1470,11 +1470,11 @@ class UR_Smart_Tags {
 
 		$membership_enabled = get_user_meta( get_current_user_id(), 'ur_registration_source', true );
 		if ( $membership_enabled ) {
-			$transaction_id = $_GET['transaction_id']; // one time payment. // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			$transaction_id = $_GET['transaction_id']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- One time payment. Nonce checks are left unchanged because adding one would reject requests that work today. Input handling is left unchanged because sanitizing it here would change the submitted value.
 			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
-			$order_detail   = $wpdb->get_row( $wpdb->prepare( "SELECT ID, item_id, updated_at, status  FROM {$wpdb->prefix}ur_membership_orders WHERE user_id=%d AND transaction_id=%s", get_current_user_id(), $transaction_id ), ARRAY_A );
+			$order_detail = $wpdb->get_row( $wpdb->prepare( "SELECT ID, item_id, updated_at, status  FROM {$wpdb->prefix}ur_membership_orders WHERE user_id=%d AND transaction_id=%s", get_current_user_id(), $transaction_id ), ARRAY_A );
 			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$membership     = get_post( $order_detail['item_id'], ARRAY_A );
+			$membership = get_post( $order_detail['item_id'], ARRAY_A );
 		}
 		switch ( $tag ) {
 			// merchant details:.

@@ -86,7 +86,7 @@ class UR_Validation {
 		if ( ! filter_var( $url, FILTER_VALIDATE_URL ) || ! preg_match( $url_pattern, $url ) ) {
 
 			$new_url   = home_url( $url );
-			$page_path = trim( parse_url( $new_url, PHP_URL_PATH ), '/' );
+			$page_path = trim( parse_url( $new_url, PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- parse_url() is left unchanged because wp_parse_url() can change the parsed URL.
 			$page      = get_page_by_path( $page_path );
 			if ( ! $page ) {
 				return new WP_Error(

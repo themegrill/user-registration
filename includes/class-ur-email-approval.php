@@ -72,7 +72,7 @@ class UR_Email_Approval {
 				add_action( 'admin_notices', array( __CLASS__, 'approved_success' ) );
 
 				$redirect_url = admin_url() . 'users.php';
-				wp_redirect( $redirect_url );
+				wp_redirect( $redirect_url ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 				exit;
 
 			} else {
@@ -130,7 +130,7 @@ class UR_Email_Approval {
 				add_action( 'admin_notices', array( __CLASS__, 'denied_success' ) );
 
 				$redirect_url = admin_url() . 'users.php';
-				wp_redirect( $redirect_url );
+				wp_redirect( $redirect_url ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 				exit;
 
 			} else {

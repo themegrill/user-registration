@@ -429,8 +429,8 @@ if ( ! function_exists( 'ur_membership_redirect_to_thank_you_page' ) ) {
 	/**
 	 * Redirect to thank you page
 	 *
-	 * @param mixed $member_id
-	 * @param mixed $member_order
+	 * @param mixed $member_id    Member ID.
+	 * @param mixed $member_order Member order data.
 	 *
 	 * @return void
 	 */
@@ -445,7 +445,7 @@ if ( ! function_exists( 'ur_membership_redirect_to_thank_you_page' ) ) {
 		);
 		$url            = $thank_you_page . '?' . http_build_query( $params );
 
-		wp_redirect( $url );
+		wp_redirect( $url ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 		exit;
 	}
 }
@@ -453,16 +453,14 @@ if ( ! function_exists( 'ur_membership_redirect_now' ) ) {
 	/**
 	 * Redirect to thank you page
 	 *
-	 * @param mixed $member_id
-	 * @param mixed $member_order
+	 * @param mixed $url    Redirect URL.
+	 * @param mixed $params Query parameters.
 	 *
 	 * @return void
-	 * @param mixed $url Url.
-	 * @param mixed $params Params.
 	 */
 	function ur_membership_redirect_now( $url, $params ) {
 		$url = $url . '?' . http_build_query( $params );
-		wp_redirect( $url );
+		wp_redirect( $url ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 		exit;
 	}
 }
@@ -542,7 +540,7 @@ if ( ! function_exists( 'build_membership_list_frontend' ) ) {
 
 				if ( $is_new_installation ) {
 					// Get all active gateways.
-					$all_active_gateways = urm_get_all_active_payment_gateways( $membership_type ?: 'paid' );
+					$all_active_gateways = urm_get_all_active_payment_gateways( $membership_type ? $membership_type : 'paid' );
 					foreach ( $all_active_gateways as $key => $label ) {
 						$active_payment_gateways[ $key ] = true;
 					}
@@ -603,10 +601,10 @@ if ( ! function_exists( 'get_membership_menus' ) ) {
 			'memberships'       => array(
 				'label'  => __( 'Memberships', 'user-registration' ),
 				'url'    => admin_url( 'admin.php?page=user-registration-membership' ),
-				'active' => isset( $_GET['page'] ) &&
-							'user-registration-membership' === $_GET['page'] &&
-							( isset( $_GET['action'] ) ? ! in_array(
-								$_GET['action'],
+				'active' => isset( $_GET['page'] ) && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+							'user-registration-membership' === $_GET['page'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+							( isset( $_GET['action'] ) ? ! in_array( // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+								$_GET['action'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
 								array(
 									'list_groups',
 									'add_groups',
@@ -616,14 +614,14 @@ if ( ! function_exists( 'get_membership_menus' ) ) {
 			'membership_groups' => array(
 				'label'  => __( 'Membership Groups', 'user-registration' ),
 				'url'    => admin_url( 'admin.php?page=user-registration-membership&action=list_groups' ),
-				'active' => isset( $_GET['page'], $_GET['action'] ) &&
-							'user-registration-membership' === $_GET['page'] &&
-							in_array( $_GET['action'], array( 'list_groups', 'add_groups' ) ),
+				'active' => isset( $_GET['page'], $_GET['action'] ) && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+							'user-registration-membership' === $_GET['page'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+							in_array( $_GET['action'], array( 'list_groups', 'add_groups' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
 			),
 			'members'           => array(
 				'label'  => __( 'Members', 'user-registration' ),
 				'url'    => admin_url( 'admin.php?page=user-registration-members' ),
-				'active' => isset( $_GET['page'] ) && 'user-registration-members' === $_GET['page'],
+				'active' => isset( $_GET['page'] ) && 'user-registration-members' === $_GET['page'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
 			),
 			'settings'          => array(
 				'label'  => __( 'Settings', 'user-registration' ),
@@ -660,7 +658,7 @@ if ( ! function_exists( 'urm_is_divi_active' ) ) {
 	 */
 	function urm_is_divi_active() {
 		$active_theme_details = wp_get_theme();
-		$theme_name           = $active_theme_details->Name;
+		$theme_name           = $active_theme_details->Name; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- The property name is left unchanged because renaming it would change the value that is read.
 
 		return 'Divi' === $theme_name;
 	}
@@ -684,8 +682,8 @@ if ( ! function_exists( 'convert_to_days' ) ) {
 	/**
 	 * Convert_to_days
 	 *
-	 * @param mixed $value
-	 * @param mixed $unit
+	 * @param mixed $value Amount to convert.
+	 * @param mixed $unit  Time unit.
 	 *
 	 * @return float|int|mixed
 	 */
@@ -777,8 +775,8 @@ if ( ! function_exists( 'urm_get_thank_you_page' ) ) {
 	function urm_get_thank_you_page() {
 		$thank_you_page_id = get_option( 'user_registration_thank_you_page_id' );
 		$thank_you_page    = get_permalink( $thank_you_page_id );
-		if ( ! empty( $_GET['urm_uuid'] ) ) {
-			$uuid           = sanitize_text_field( $_GET['urm_uuid'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
+		if ( ! empty( $_GET['urm_uuid'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+			$uuid           = sanitize_text_field( $_GET['urm_uuid'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass. Nonce checks are left unchanged because adding one would reject requests that work today.
 			$transient_id   = "uuid_{$uuid}_thank_you";
 			$thank_you_page = get_transient( $transient_id );
 
@@ -791,26 +789,27 @@ if ( ! function_exists( 'urm_get_date_at_percent_interval' ) ) {
 	/**
 	 * Urm get date at percent interval.
 	 *
-	 * @param mixed $startDateStr StartDateStr.
-	 * @param mixed $endDateStr EndDateStr.
-	 * @param mixed $percent Percent.
-     * @throws Exception Thrown when the request fails.
+	 * @param mixed $start_date_str Start date string.
+	 * @param mixed $end_date_str   End date string.
+	 * @param mixed $percent        Percent through the interval.
+	 *
+	 * @throws InvalidArgumentException When the percent is outside 0 to 100.
 	 */
-	function urm_get_date_at_percent_interval( $startDateStr, $endDateStr, $percent ) {
+	function urm_get_date_at_percent_interval( $start_date_str, $end_date_str, $percent ) {
 
-		$startDate = new \DateTime( $startDateStr );
-		$endDate   = new \DateTime( $endDateStr );
+		$start_date = new \DateTime( $start_date_str );
+		$end_date   = new \DateTime( $end_date_str );
 		if ( $percent < 0 || $percent > 100 ) {
 			throw new InvalidArgumentException( 'Percent must be between 0 and 100.' );
 		}
 
-		$durationSeconds = $endDate->getTimestamp() - $startDate->getTimestamp();
-		$offsetSeconds   = $durationSeconds * ( $percent / 100 );
-		$targetTimestamp = $startDate->getTimestamp() + (int) $offsetSeconds;
-		$targetDate      = new \DateTime();
-		$targetDate->setTimestamp( $targetTimestamp );
+		$duration_seconds = $end_date->getTimestamp() - $start_date->getTimestamp();
+		$offset_seconds   = $duration_seconds * ( $percent / 100 );
+		$target_timestamp = $start_date->getTimestamp() + (int) $offset_seconds;
+		$target_date      = new \DateTime();
+		$target_date->setTimestamp( $target_timestamp );
 
-		return $targetDate->format( 'Y-m-d 00:00:00' );
+		return $target_date->format( 'Y-m-d 00:00:00' );
 	}
 }
 
@@ -1129,7 +1128,7 @@ if ( ! function_exists( 'urcr_create_membership_rule' ) ) {
 				'post_type'      => 'urcr_access_rule',
 				'post_status'    => 'any',
 				'posts_per_page' => 1,
-				'meta_query'     => array(
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The meta_query is left unchanged because removing it would change the SQL.
 					array(
 						'key'   => 'urcr_membership_id',
 						'value' => $membership_id,
@@ -1230,7 +1229,7 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 				'post_type'      => 'urcr_access_rule',
 				'post_status'    => 'any',
 				'posts_per_page' => 1,
-				'meta_query'     => array(
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The meta_query is left unchanged because removing it would change the SQL.
 					array(
 						'key'   => 'urcr_membership_id',
 						'value' => $membership_id,

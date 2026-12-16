@@ -833,11 +833,11 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 
 		foreach ( $files as $file ) {
 			if ( wp_mkdir_p( $file['base'] ) && ! file_exists( trailingslashit( $file['base'] ) . $file['file'] ) ) {
-				$file_handle = @fopen( trailingslashit( $file['base'] ) . $file['file'], 'w' );
+				$file_handle = @fopen( trailingslashit( $file['base'] ) . $file['file'], 'w' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write. The silence operator is left unchanged because removing it would change the error output.
 
 				if ( $file_handle ) {
-					fwrite( $file_handle, $file['content'] );
-					fclose( $file_handle );
+					fwrite( $file_handle, $file['content'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fwrite -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write.
+					fclose( $file_handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write.
 				}
 			}
 		}
@@ -846,7 +846,7 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 	/**
 	 * Create_membership_form
 	 *
-	 * @param mixed $group_id
+	 * @param mixed $group_id Membership group ID.
 	 *
 	 * @return int|void|WP_Error
 	 */
@@ -919,8 +919,8 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 				'ping_status'    => 'closed',
 			)
 		);
-		add_post_meta( $default_post_id, 'urmg_memberships', json_encode( $membership_ids ) );
-		add_post_meta( $default_post_id, "urm_form_group_$default_post_id", json_encode( $membership_ids ) );
+		add_post_meta( $default_post_id, 'urmg_memberships', json_encode( $membership_ids ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
+		add_post_meta( $default_post_id, "urm_form_group_$default_post_id", json_encode( $membership_ids ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 		add_post_meta( $default_post_id, 'urmg_default_group', $default_post_id );
 		update_option( 'user_registration_default_membership_form_id', $default_post_id );
 

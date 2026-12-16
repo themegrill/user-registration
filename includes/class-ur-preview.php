@@ -325,7 +325,7 @@ class UR_Preview {
 		wp_enqueue_style( 'ur-form-preview-tooltip' );
 		wp_enqueue_style( 'ur-form-preview-min-css' );
 
-		wp_register_script( 'user-registration-form-preview-script', UR()->plugin_url() . '/assets/js/frontend/ur-form-preview.js', array( 'jquery', 'tooltipster' ), UR()->version );
+		wp_register_script( 'user-registration-form-preview-script', UR()->plugin_url() . '/assets/js/frontend/ur-form-preview.js', array( 'jquery', 'tooltipster' ), UR()->version ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.NotInFooter -- The script is left in the header because moving it to the footer would change the output.
 		wp_register_script( 'ur-form-preview-copy', UR()->plugin_url() . '/assets/js/admin/ur-copy.js', array( 'jquery' ), UR()->version, true );
 		wp_enqueue_script( 'user-registration-form-preview-script' );
 		wp_enqueue_script( 'ur-form-preview-copy' );
@@ -416,10 +416,7 @@ class UR_Preview {
 	 */
 	public static function login_form_preview_title( $title ) {
 		if ( in_the_loop() ) {
-			/*
-			 * Translators: %s - Form name.
-			 */
-			// return sprintf( esc_html__( '%s &ndash; Preview', 'user-registration' ), sanitize_text_field( 'Login Form' ) );.
+			// The login preview title is intentionally blank.
 			return '';
 		}
 
@@ -604,7 +601,7 @@ class UR_Preview {
 		$html .= '<div class="ur-form-preview-save-title">' . esc_html__( 'Save', 'user-registration' ) . '</div>';
 		$html .= '</div>';
 		$html .= '<div class="ur-form-preview-pro-features">';
-		$html .= '<p class="ur-form-preview-pro-features-title">' . esc_html__( $heading, 'user-registration' ) . '</p>';
+		$html .= '<p class="ur-form-preview-pro-features-title">' . esc_html__( $heading, 'user-registration' ) . '</p>'; // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 		foreach ( $pro_features as $list ) {
 			$html .= '<div class="ur-form-preview-sidebar__body--list-item">';
 

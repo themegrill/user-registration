@@ -151,9 +151,9 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			$min_order = max( 0, (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->prefix}ur_membership_orders" ) - 2000 );
 			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
-			$min_sub   = max( 0, (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->prefix}ur_membership_subscriptions" ) - 2000 );
+			$min_sub = max( 0, (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->prefix}ur_membership_subscriptions" ) - 2000 );
 			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$to_int    = function ( $rows ) {
+			$to_int = function ( $rows ) {
 				return array_map(
 					function ( $row ) {
 						$row['total'] = (int) $row['total'];
@@ -190,7 +190,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 
 			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $events ) ) === $events ) {
 				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
-				$min_event            = max( 0, (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->prefix}ur_membership_subscription_events" ) - 2000 );
+				$min_event = max( 0, (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->prefix}ur_membership_subscription_events" ) - 2000 );
 				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				$health['events_30d'] = $to_int( $wpdb->get_results( $wpdb->prepare( "SELECT event_type, event_status, COUNT(*) AS total FROM {$wpdb->prefix}ur_membership_subscription_events WHERE ID > %d AND created_at >= NOW() - INTERVAL 30 DAY GROUP BY event_type, event_status", $min_event ), ARRAY_A ) );

@@ -912,7 +912,7 @@ abstract class UR_Form_Field {
 
 				case 'multiselect':
 					if ( isset( $setting_value['options'] )
-						 && gettype( $setting_value['options'] ) == 'array' ) {
+						&& gettype( $setting_value['options'] ) == 'array' ) {
 
 						$general_setting_wrapper .= '<select data-field="' . esc_attr( $setting_key ) . '" class="ur-general-setting-field ur-multiselect ur-type-' . esc_attr( $setting_value['type'] ) . '"  name="' . esc_attr( $setting_value['name'] ) . '" multiple>';
 
@@ -987,7 +987,7 @@ abstract class UR_Form_Field {
 						}
 					} elseif ( 'image_captcha_options' === $setting_key ) {
 						foreach ( $image_options as $key => $option ) {
-							$option_json = json_encode( $option );
+							$option_json = json_encode( $option ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 							$option      = json_decode( $option_json, true );
 							if ( isset( $option['icon_tag'] ) ) {
 								$icon_tag = $option['icon_tag'];
@@ -1033,13 +1033,13 @@ abstract class UR_Form_Field {
 					 */
 					$general_setting_wrapper .= apply_filters( 'user_registration_form_field_general_setting_' . $setting_value['type'], $this );
 
-			}// End switch().
+			}// Finished the switch.
 
 				$general_setting_wrapper .= $smart_tags;
 				$general_setting_wrapper .= '</div>';
 				$general_setting_html    .= $general_setting_wrapper;
 
-		}// End foreach().
+		}// Finished the loop.
 
 		return $general_setting_html;
 	}
