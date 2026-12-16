@@ -1,0 +1,20 @@
+# Reports ESLint findings on changed JS/TS files without failing the check. PHPCS is in lint.yml.
+# A separate workflow name keeps the two runs out of each other's concurrency group.
+name: ESLint
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '**.js'
+      - '**.jsx'
+      - '**.ts'
+      - '**.tsx'
+      - '.github/workflows/eslint.yml'
+
+jobs:
+  eslint:
+    uses: themegrill/workflows/.github/workflows/lint.yml@master
+    with:
+      run-phpcs: false
+      fail-on-violations: false

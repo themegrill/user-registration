@@ -1,5 +1,5 @@
-# Lints only the files a PR changes, using this repo's own phpcs.xml / ESLint config.
-# Logic lives in themegrill/workflows (lint.yml); see that repo for inputs.
+# Runs PHPCS on only the PHP files a PR changes, using this repo's own phpcs.xml.
+# An error fails the check; warnings are annotations only. Logic lives in themegrill/workflows (lint.yml).
 name: Lint
 
 on:
@@ -7,10 +7,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '**.php'
-      - '**.js'
-      - '**.jsx'
-      - '**.ts'
-      - '**.tsx'
+      - 'phpcs.xml'
+      - 'composer.lock'
       - '.github/workflows/lint.yml'
 
 jobs:
@@ -18,4 +16,5 @@ jobs:
     uses: themegrill/workflows/.github/workflows/lint.yml@master
     with:
       php-version: '7.4'
-      fail-on-violations: false
+      run-eslint: false
+      fail-on-violations: true
