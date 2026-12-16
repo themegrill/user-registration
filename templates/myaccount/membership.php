@@ -234,7 +234,7 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 											<?php endif; ?>
 												<?php
 												$membership_type = isset( $membership['post_content'] ) && ! empty( $membership['post_content'] ) ? esc_html( ucfirst( wp_unslash( $membership['post_content']['type'] ) ) ) : 'NA';
-												if ( ( 'canceled' === $membership['status'] || $pending_cancel_date ) && ( 'subscription' !== $membership_type || $date_to_renew > date( 'Y-m-d 00:00:00' ) ) ) {
+												if ( ( 'canceled' === $membership['status'] || $pending_cancel_date ) && ( 'subscription' !== $membership_type || $date_to_renew > gmdate( 'Y-m-d 00:00:00' ) ) ) {
 													$buttons[] = '<a class="ur-account-action-link membership-tab-btn reactivate-membership-button" href="#" data-id="' . esc_attr( $membership['subscription_id'] ?? '' ) . '">' . esc_html__( 'Reactivate', 'user-registration' ) . '</a>';
 												}
 												?>
@@ -243,7 +243,7 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 												// Provide manual renew in case of failed payment attempts exhausted via payment retry engine.
 												$can_renew = $can_renew || ( ur_string_to_bool( get_option( 'user_registration_payment_retry_enabled', false ) ) && intval( get_user_meta( $user_id, 'urm_is_payment_retrying', true ) ) >= intval( get_option( 'user_registration_payment_retry_count', 999 ) ) );
 
-												if ( $can_renew && $date_to_renew <= date( 'Y-m-d 00:00:00' ) && 'canceled' !== $membership['status'] && ! $pending_cancel_date ) {
+												if ( $can_renew && $date_to_renew <= gmdate( 'Y-m-d 00:00:00' ) && 'canceled' !== $membership['status'] && ! $pending_cancel_date ) {
 													$redirect_link_builder['action'] = 'renew';
 													$redirect_page_url              .= $concatenator . http_build_query(
 														$redirect_link_builder

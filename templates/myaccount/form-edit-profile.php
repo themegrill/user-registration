@@ -506,7 +506,7 @@ if ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
 													if ( empty( $value ) && isset( $profile[ $profile_index ]['type'] ) && 'date' === $profile[ $profile_index ]['type'] ) {
 														if ( isset( $profile[ $profile_index ]['custom_attributes']['data-default-date'] ) && 1 === absint( $profile[ $profile_index ]['custom_attributes']['data-default-date'] ) ) {
 															$date_format = isset( $profile[ $profile_index ]['custom_attributes']['data-date-format'] ) ? $profile[ $profile_index ]['custom_attributes']['data-date-format'] : 'd/m/Y';
-															$value       = date( $date_format, time() );
+															$value       = gmdate( $date_format, time() );
 														}
 													}
 												}

@@ -96,18 +96,18 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 
 				switch ( $date_range ) {
 					case 'day':
-						$start_date = strtotime( date( 'm/d/Y' ) . '00:00:00' );
-						$start_date = date( 'Y-m-d H:i:s', $start_date );
+						$start_date = strtotime( gmdate( 'm/d/Y' ) . '00:00:00' );
+						$start_date = gmdate( 'Y-m-d H:i:s', $start_date );
 						break;
 
 					case 'week':
-						$start_date = current_time( 'timestamp' ) - WEEK_IN_SECONDS;
-						$start_date = date( 'Y-m-d H:i:s', $start_date );
+						$start_date = current_time( 'timestamp' ) - WEEK_IN_SECONDS; // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The date filter window is site-local; time() would shift it.
+						$start_date = date( 'Y-m-d H:i:s', $start_date ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- Formats the site-local value from current_time(); PHP is on UTC, so no second offset.
 						break;
 
 					case 'month':
-						$start_date = current_time( 'timestamp' ) - MONTH_IN_SECONDS;
-						$start_date = date( 'Y-m-d H:i:s', $start_date );
+						$start_date = current_time( 'timestamp' ) - MONTH_IN_SECONDS; // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The date filter window is site-local; time() would shift it.
+						$start_date = date( 'Y-m-d H:i:s', $start_date ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- Formats the site-local value from current_time(); PHP is on UTC, so no second offset.
 						break;
 
 					case 'year':
@@ -801,7 +801,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 
 									$expiry_date = new \DateTime( $sub['expiry_date'] );
 
-									if ( ! empty( $sub['billing_cycle'] ) && date( 'Y-m-d' ) > $expiry_date->format( 'Y-m-d' ) ) {
+									if ( ! empty( $sub['billing_cycle'] ) && gmdate( 'Y-m-d' ) > $expiry_date->format( 'Y-m-d' ) ) {
 										$subscriptions[ $key ]['status'] = 'expired';
 									}
 								}
@@ -881,7 +881,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 								if ( ! empty( $user_subs_object['expiry_date'] ) ) {
 									$expiry_date = new \DateTime( $user_subs_object['expiry_date'] );
 
-									if ( ! empty( $user_subs_object['payment_method'] ) && ( 'subscription' == $user_subs_object['payment_method'] ) && date( 'Y-m-d' ) > $expiry_date->format( 'Y-m-d' ) ) {
+									if ( ! empty( $user_subs_object['payment_method'] ) && ( 'subscription' == $user_subs_object['payment_method'] ) && gmdate( 'Y-m-d' ) > $expiry_date->format( 'Y-m-d' ) ) {
 										$status = 'expired';
 									}
 								}

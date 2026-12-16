@@ -93,18 +93,18 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 
 				switch ( $date_range ) {
 					case 'day':
-						$start_date = strtotime( date( 'm/d/Y' ) . '00:00:00' );
-						$start_date = date( 'Y-m-d H:i:s', $start_date );
+						$start_date = strtotime( gmdate( 'm/d/Y' ) . '00:00:00' );
+						$start_date = gmdate( 'Y-m-d H:i:s', $start_date );
 						break;
 
 					case 'week':
-						$start_date = current_time( 'timestamp' ) - WEEK_IN_SECONDS;
-						$start_date = date( 'Y-m-d H:i:s', $start_date );
+						$start_date = current_time( 'timestamp' ) - WEEK_IN_SECONDS; // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The date filter window is site-local; time() would shift it.
+						$start_date = date( 'Y-m-d H:i:s', $start_date ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- Formats the site-local value from current_time(); PHP is on UTC, so no second offset.
 						break;
 
 					case 'month':
-						$start_date = current_time( 'timestamp' ) - MONTH_IN_SECONDS;
-						$start_date = date( 'Y-m-d H:i:s', $start_date );
+						$start_date = current_time( 'timestamp' ) - MONTH_IN_SECONDS; // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The date filter window is site-local; time() would shift it.
+						$start_date = date( 'Y-m-d H:i:s', $start_date ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- Formats the site-local value from current_time(); PHP is on UTC, so no second offset.
 						break;
 
 					case 'year':

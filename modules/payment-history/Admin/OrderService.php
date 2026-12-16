@@ -291,7 +291,7 @@ class OrderService {
 					$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
 					$membership_metas['post_title'] = $membership['post_title'];
 					$subscription_service->update_subscription_data_for_renewal( $member_subscription, $membership_metas );
-					$subscription_data['start_date'] = date( 'Y-m-d 00:00:00' );
+					$subscription_data['start_date'] = gmdate( 'Y-m-d 00:00:00' );
 				}
 
 				$this->subscription_repository->update( $subscription_id, $subscription_data );

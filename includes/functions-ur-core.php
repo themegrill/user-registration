@@ -8978,7 +8978,7 @@ if ( ! function_exists( 'ur_check_is_disabled' ) ) {
 	function ur_check_is_disabled() {
 		$is_auto_enable = get_user_meta( get_current_user_id(), 'ur_auto_enable_time', true );
 		if ( $is_auto_enable ) {
-			$current_time = current_time( 'timestamp' );
+			$current_time = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- Changing it would alter when a disabled user is re-enabled.
 			if ( $current_time >= $is_auto_enable ) {
 				delete_user_meta( get_current_user_id(), 'ur_auto_enable_time' );
 				delete_user_meta( get_current_user_id(), 'ur_disable_users' );

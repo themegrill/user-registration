@@ -390,7 +390,7 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 																	$default_date = isset( $profile[ $key ]['custom_attributes']['data-default-date'] ) ? absint( $profile[ $key ]['custom_attributes']['data-default-date'] ) : 1;
 
 																	if ( 1 === $default_date ) {
-																		$value = date( $date_format, time() );
+																		$value = gmdate( $date_format, time() );
 																	}
 																}
 															} else {

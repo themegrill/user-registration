@@ -110,7 +110,7 @@ class Frontend {
 
 							if ( ! empty( $memberships ) ) {
 
-								$current_timestamp = current_time( 'timestamp' );
+								$current_timestamp = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- Compared with site-local drip dates; time() would shift the unlock.
 
 								$earliest_drip_timestamp = null;
 
