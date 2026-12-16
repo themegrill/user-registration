@@ -2,7 +2,15 @@
 <ruleset name="WordPress Coding Standards">
 	<description>User Registration dev PHP_CodeSniffer ruleset.</description>
 
+	<!-- Scan the plugin's PHP files when no path is given, as in `composer run phpcs`. -->
+	<file>.</file>
+	<arg name="extensions" value="php" />
+
 	<!-- Exclude paths -->
+	<!-- Generated or local-only folders. -->
+	<exclude-pattern>*/.cache/*</exclude-pattern>
+	<exclude-pattern>*/build/*</exclude-pattern>
+	<exclude-pattern>*/chunks/*</exclude-pattern>
 	<exclude-pattern>includes/libraries/</exclude-pattern>
 	<exclude-pattern>includes/functions-ur-deprecated.php</exclude-pattern>
 	<exclude-pattern>includes/abstracts/legacy/</exclude-pattern>
