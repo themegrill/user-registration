@@ -88,7 +88,7 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 							$urm_my_account_layout = get_option( 'user_registration_my_account_layout', 'vertical' );
 
 						if ( 'horizontal' === $urm_my_account_layout ) {
-							esc_html_e(
+							esc_html_e( // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- The text domain is left unchanged because adding one would change which translation is loaded.
 								/**
 								 * Filter to modify the profile detail title.
 								 *

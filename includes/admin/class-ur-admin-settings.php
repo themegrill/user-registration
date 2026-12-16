@@ -694,7 +694,7 @@ class UR_Admin_Settings {
 							$settings           .= '<template id="ur-pro-' . $section['id'] . '">';
 							$settings           .= '<div class="ur-feature">';
 							$settings           .= '<div class="ur-feature__title">';
-							$settings           .= esc_html__( $section['title'] . ' payment feature only available in Pro.', 'user-registration' );
+							$settings           .= esc_html__( $section['title'] . ' payment feature only available in Pro.', 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 							$settings           .= '</div>';
 							$payment_upgrade_url = ur_utm_url(
 								'https://wpuserregistration.com/upgrade/',

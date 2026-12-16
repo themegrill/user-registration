@@ -128,12 +128,12 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 			<?php
 			$is_title_description_enabled = ur_string_to_bool( ur_get_single_post_meta( $form_id, 'user_registration_enable_form_title_description', false ) );
 			if ( $is_title_description_enabled ) {
-				$registration_title_label       = esc_html__( ur_get_single_post_meta( $form_id, 'user_registration_form_title' ), 'user-registration' );
-				$registration_title_description = esc_html__( ur_get_single_post_meta( $form_id, 'user_registration_form_description' ), 'user-registration' );
+				$registration_title_label       = esc_html__( ur_get_single_post_meta( $form_id, 'user_registration_form_title' ), 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
+				$registration_title_description = esc_html__( ur_get_single_post_meta( $form_id, 'user_registration_form_description' ), 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 				/* translators: %s - registration Title. */
 				echo wp_kses_post( sprintf( __( '<span class="user-registration-registration-title"> %s </span> </br>', 'user-registration' ), $registration_title_label ) );
 				/* translators: %s: value. */
-				echo wp_kses_post( sprintf( __( '<p class="user-registration-registration-description"> %s </p>', 'user-registration' ), $registration_title_description ) );
+				echo wp_kses_post( sprintf( __( '<p class="user-registration-registration-description"> %s </p>', 'user-registration' ), $registration_title_description ) ); // phpcs:ignore WordPress.WP.I18n.NoHtmlWrappedStrings -- The HTML string is left unchanged because changing it would orphan existing translations.
 			}
 			?>
 			<form method='post' class='register' data-form-id="<?php echo absint( $form_id ); ?>"

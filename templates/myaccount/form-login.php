@@ -149,7 +149,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						 */
 						apply_filters(
 							'ur_login_title',
-							esc_html__( get_option( 'user_registration_general_setting_login_form_title', __( 'Welcome', 'user-registration' ) ), 'user-registration' )
+							esc_html__( get_option( 'user_registration_general_setting_login_form_title', __( 'Welcome', 'user-registration' ) ), 'user-registration' ) // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 						);
 					$login_title_description =
 						/**
@@ -161,8 +161,8 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						 */
 						apply_filters(
 							'ur_login_title_description',
-							esc_html__(
-								get_option(
+							esc_html__( // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- The text domain is left unchanged because adding one would change which translation is loaded.
+								get_option( // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 									'user_registration_general_setting_login_form_desc',
 									__( 'Please enter your details to access your account.', 'user-registration' ),
 									'user-registration'
@@ -176,7 +176,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 					/* translators: %s - Login Title. */
 					echo wp_kses_post( sprintf( __( '<span class="user-registration-login-title"> %s </span> </br>', 'user-registration' ), $login_title_label ) );
 					/* translators: %s: value. */
-					echo wp_kses_post( sprintf( __( '<p class="user-registration-login-description"> %s </p>', 'user-registration' ), $login_title_description ) );
+					echo wp_kses_post( sprintf( __( '<p class="user-registration-login-description"> %s </p>', 'user-registration' ), $login_title_description ) ); // phpcs:ignore WordPress.WP.I18n.NoHtmlWrappedStrings -- The HTML string is left unchanged because changing it would orphan existing translations.
 					echo '</div>';
 				}
 				?>

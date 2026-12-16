@@ -38,7 +38,7 @@ $fields = array(
 foreach ( $fields as $key => $label ) :
 	?>
 	<div class="payment-detail-box">
-		<div class="payment-detail-label"><?php echo esc_html__( $label, 'user-registration' ); ?></div>
+		<div class="payment-detail-label"><?php echo esc_html__( $label, 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output. ?></div>
 		<div class="payment-detail-data">
 			<?php
 			switch ( $key ) {
@@ -94,7 +94,7 @@ foreach ( $fields as $key => $label ) :
 				case 'trial_order':
 					$completed = ( 'on' === $trial_status );
 					echo '<span class="payment-status-btn ' . esc_attr( $completed ? 'completed' : 'pending' ) . '">' .
-						esc_html__( $completed ? '✓' : 'x', 'user-registration' ) . '</span>';
+						esc_html__( $completed ? '✓' : 'x', 'user-registration' ) . '</span>'; // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 					break;
 
 				case 'trial_start_date':

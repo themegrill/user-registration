@@ -726,7 +726,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 									$user_manager = new UR_Admin_User_Manager( $user_id );
 
 									if ( current_user_can( 'manage_options' ) && get_current_user_id() === $user_id ) {
-										$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, Admin cannot deny themselves.', 'user_registration' ) );
+										$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, Admin cannot deny themselves.', 'user-registration' ) );
 										continue;
 									}
 									$user_manager->set_approval( false );
@@ -1841,7 +1841,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 							<form action="" class="edit-profile user-registration-EditProfileForm" method="post"
 								enctype="multipart/form-data"
 								data-form-id="<?php echo esc_attr( $form_id ); ?>"
-								data-user-id="<?php echo esc_attr__( $user_id ); ?>">
+								data-user-id="<?php echo esc_attr__( $user_id ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>">
 								<div class="user-registration-edit-user-form-details">
 									<div class="ur-form-grid">
 										<?php

@@ -51,7 +51,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 											echo '<form id="ur-login-form-setting">';
 											foreach ( $login_form_settings['sections'] as $section ) {
 												echo '<div class="ur-login-form-setting-block" style="display:block;">';
-												echo '<h2 class="ur-toggle-heading">' . __( $section['title'], 'user-registration' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
+												echo '<h2 class="ur-toggle-heading">' . __( $section['title'], 'user-registration' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.WP.I18n.NonSingularStringLiteralText -- Output escaping is left unchanged in this standards pass. The translated text is left unchanged because a string literal would change the output.
 												echo '<hr/>';
 												echo '<div class="ur-toggle-content" style="display:none;">';
 												render_login_option_settings( $section );

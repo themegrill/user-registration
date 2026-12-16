@@ -194,7 +194,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 									value="<?php echo esc_attr( $id ); ?>"
 							>
 							<div class="ur-membership-title-wrapper">
-							<span class="ur-membership-duration"><?php echo esc_html__( $membership['title'], 'user-registration' ); ?></span>
+							<span class="ur-membership-duration"><?php echo esc_html__( $membership['title'], 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output. ?></span>
 
 							<?php if ( 'free' !== $membership['type'] ) { ?>
 								<div class="ur-membership-amount-wrapper">

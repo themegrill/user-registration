@@ -300,7 +300,7 @@ class URCR_AJAX {
 						array(
 							'rule_id' => $saved_post,
 							/* translators: %s: value. */
-							'message' => esc_html__( sprintf( 'Successfully %s the Access Rule.', $enabled_text ), 'user-registration' ),
+							'message' => esc_html__( sprintf( 'Successfully %s the Access Rule.', $enabled_text ), 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 						)
 					);
 				} else {
@@ -371,7 +371,7 @@ class URCR_AJAX {
 					array(
 						'rule_id' => $saved_post,
 						/* translators: %s: value. */
-						'message' => esc_html__( sprintf( 'Successfully %s the Access Rule.', $enabled_text ), 'user-registration' ),
+						'message' => esc_html__( sprintf( 'Successfully %s the Access Rule.', $enabled_text ), 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 					)
 				);
 			} else {
