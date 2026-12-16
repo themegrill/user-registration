@@ -163,6 +163,7 @@ namespace {
 
 	$writes = deliver_ipn( $payment );
 	security_assert( array( array( '9', '3' ) ) === $GLOBALS['upgraded'], 'An upgrade payment IPN that arrives before the signup IPN also moves the plan' );
+	security_assert( in_array( array( '3', array( 'status' => 'active', 'start_date' => date( 'Y-m-d 00:00:00' ), 'subscription_id' => 'I-NEW' ) ), $writes, true ), 'An upgrade payment IPN that arrives before the signup IPN stores the new PayPal subscription ID' );
 
 	$web_accept = array_merge( $payment, array( 'txn_type' => 'web_accept' ) );
 	deliver_ipn( $web_accept, array( 'type' => 'paid' ) );

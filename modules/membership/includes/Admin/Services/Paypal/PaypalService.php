@@ -1127,9 +1127,10 @@ class PaypalService {
 				'status'     => 'active',
 				'start_date' => date( 'Y-m-d 00:00:00' ),
 			);
-			// The payment can arrive before the signup notice, so bind the id here too.
-			if ( empty( $subscription['subscription_id'] ) ) {
-				$first_payment_update['subscription_id'] = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
+			$incoming_paypal_id = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
+			// The payment can arrive before the signup notice, which a completed order would then reject, so bind the id here too.
+			if ( '' !== $incoming_paypal_id && ( $upgrade_bound || empty( $subscription['subscription_id'] ) ) ) {
+				$first_payment_update['subscription_id'] = $incoming_paypal_id;
 			}
 			$this->members_subscription_repository->update( $subscription_id, $first_payment_update );
 			PaymentGatewayLogging::log_transaction_success(
