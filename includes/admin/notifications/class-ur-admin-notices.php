@@ -881,12 +881,13 @@ class UR_Admin_Notices {
 			}
 		}
 
-		$group_ids = array_keys( $group_memberships );
+		$group_ids   = array_keys( $group_memberships );
+		$group_count = count( $group_ids );
 
 		self::remove_notice( 'membership_group_conflict' );
 
-		for ( $i = 0; $i < count( $group_ids ); $i++ ) {
-			for ( $j = $i + 1; $j < count( $group_ids ); $j++ ) {
+		for ( $i = 0; $i < $group_count; $i++ ) {
+			for ( $j = $i + 1; $j < $group_count; $j++ ) {
 
 				if ( array_intersect(
 					$group_memberships[ $group_ids[ $i ] ],

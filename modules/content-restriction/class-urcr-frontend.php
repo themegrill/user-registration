@@ -1002,15 +1002,15 @@ class URCR_Frontend {
 			if ( ur_string_to_bool( $override_global_settings ) ) {
 				if ( '0' == $get_meta_data_allow_to ) {
 					if ( is_user_logged_in() ) {
-						return $result = $this->compareTaxonomy( $product_terms, $terms );
+						return $this->compareTaxonomy( $product_terms, $terms );
 					}
 				} elseif ( '1' === $get_meta_data_allow_to ) {
 					if ( is_array( $allowed_roles ) && array_intersect( $current_user_roles, (array) $get_meta_data_roles ) ) {
-						return $result = $this->compareTaxonomy( $product_terms, $terms );
+						return $this->compareTaxonomy( $product_terms, $terms );
 					}
 				} elseif ( '2' === $get_meta_data_allow_to ) {
 					if ( ! is_user_logged_in() ) {
-						return $result = $this->compareTaxonomy( $product_terms, $terms );
+						return $this->compareTaxonomy( $product_terms, $terms );
 					}
 				}
 			}

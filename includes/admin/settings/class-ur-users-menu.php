@@ -1491,7 +1491,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 								}
 
 								// User cannot self-update their own role.
-								if ( $id === get_current_user_id() ) {
+								if ( get_current_user_id() === $id ) {
 									$this->errors[] = new WP_Error( 'edit_users', 'Sorry, you are not allowed to change your own role.' );
 									continue;
 								}
@@ -1651,7 +1651,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 								try {
 									$user_manager = new UR_Admin_User_Manager( $user_id );
 
-									if ( current_user_can( 'manage_options' ) && $user_id === get_current_user_id() ) {
+									if ( current_user_can( 'manage_options' ) && get_current_user_id() === $user_id ) {
 										$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, Admin cannot deny themselves.', 'user-registration' ) );
 										continue;
 									}

@@ -24,7 +24,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		/**
 		 * Construct.
 		 */
-		function __construct() {
+		public function __construct() {
 			parent::__construct();
 
 			add_filter( 'ur_manage_users_custom_column', array( $this, 'output_custom_column_data' ), 10, 3 );
@@ -440,7 +440,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 							$enable_link,
 							__( 'Enable', 'user-registration' )
 						);
-					} elseif ( $user_id !== get_current_user_id() ) {
+					} elseif ( get_current_user_id() !== $user_id ) {
 
 							$actions['disable_user'] = sprintf(
 								'<a>

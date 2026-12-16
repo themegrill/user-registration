@@ -594,7 +594,7 @@ class Orders {
 
 		// Convert $plan_amount into $currency for the "Original Plan Amount" row; $fx_ratio also scales the coupon below.
 		if (
-			$currency !== get_option( 'user_registration_payment_currency', 'USD' ) &&
+			get_option( 'user_registration_payment_currency', 'USD' ) !== $currency &&
 			! empty( $membership['local_currency'] ) &&
 			ur_string_to_bool( $membership['local_currency']['is_enable'] ) &&
 			class_exists( CoreFunctions::class )
