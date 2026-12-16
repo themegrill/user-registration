@@ -120,7 +120,6 @@ class UR_Cache_Helper {
 		if ( $enabled && ! in_array( '_ur_session_', $settings, true ) ) {
 			?>
 			<div class="error">
-				/* translators: %1$s: value, %2$s: value. */
 				<p>
 				<?php
 				// translators: %1$s is the ignored query string, %2$s is the W3 Total Cache settings URL.
