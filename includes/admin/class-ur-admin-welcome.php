@@ -26,6 +26,7 @@ class UR_Admin_Welcome {
 	 * @since 4.5.0
 	 * @return void
 	 */
+	
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'add_menu' ) );
 		add_action( 'admin_init', array( __CLASS__, 'render_welcome_page' ), 30 );
@@ -37,6 +38,7 @@ class UR_Admin_Welcome {
 	 * @since 4.5.0
 	 * @return void
 	 */
+	
 	public static function add_menu() {
 		add_menu_page(
 			esc_html__( 'Welcome to User Registration', 'user-registration' ),
@@ -53,6 +55,7 @@ class UR_Admin_Welcome {
 	 * @since 4.5.0
 	 * @return void
 	 */
+	
 	public static function render_welcome_page() {
 		if ( empty( $_GET['page'] ) || 'user-registration-welcome' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification
 			return;

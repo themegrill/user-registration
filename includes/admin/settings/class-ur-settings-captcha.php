@@ -28,6 +28,7 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		/**
 		 * Constructor.
 		 */
+		
 		public function __construct() {
 
 			$this->id    = 'captcha';
@@ -46,6 +47,7 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		 * @param string $setting_id Selected section ID.
 		 * @return void
 		 */
+		
 		public function save_captcha_settings( $form_data, $setting_id ) {
 			if ( ! is_array( $form_data ) ) {
 				return;
@@ -77,6 +79,7 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function get_settings() {
 			$recaptcha_type = get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
 			$invisible      = get_option( 'user_registration_captcha_setting_invisible_recaptcha_v2', 'no' );
@@ -105,6 +108,7 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		/**
 		 * Save settings.
 		 */
+		
 		public function save() {
 			$settings = $this->get_settings();
 			UR_Admin_Settings::save_fields( $settings );
@@ -116,6 +120,7 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		 *
 		 * @return array or boolean
 		 */
+		
 		public static function get_active_captcha( $value ) {
 			$captcha_type = $value['captcha_type'];
 
@@ -203,6 +208,7 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		/**
 		 * Output the settings.
 		 */
+		
 		public function output() {
 			global $current_section, $hide_save_button;
 			$settings = $this->get_settings();
@@ -212,6 +218,9 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 			$GLOBALS['hide_save_button'] = true;
 		}
 
+		/**
+		 * Get captcha global settings.
+		 */
 		public function get_captcha_global_settings() {
 			$captcha_global_settings = array();
 
@@ -231,13 +240,13 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 							'default'  => false,
 							'type'     => 'toggle',
 							'css'      => 'min-width: 350px;',
-							'desc_tip' => true
+							'desc_tip' => true,
 						),
 						array(
 							'title' => __( 'Save', 'user-registration' ),
 							'id'    => 'user_registration_captcha_save_settings',
 							'type'  => 'button',
-							'class' => 'captcha-save-btn'
+							'class' => 'captcha-save-btn',
 						),
 					),
 				),
@@ -456,7 +465,7 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 							'class' => 'captcha-save-btn',
 						),
 					),
-				)
+				),
 			);
 
 			return $captcha_global_settings;
@@ -470,6 +479,7 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function validate_captcha_settings( $setting_id, $form_data ) {
 			$validation = array( 'status' => true );
 
@@ -479,21 +489,21 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 					'secret_key_field'           => 'user_registration_captcha_setting_recaptcha_site_secret',
 					'invisible_site_key_field'   => 'user_registration_captcha_setting_recaptcha_invisible_site_key',
 					'invisible_secret_key_field' => 'user_registration_captcha_setting_recaptcha_invisible_site_secret',
-					'invisible_toggle_field'     => 'user_registration_captcha_setting_invisible_recaptcha_v2'
+					'invisible_toggle_field'     => 'user_registration_captcha_setting_invisible_recaptcha_v2',
 				),
 				'v3'         => array(
 					'site_key_field'   => 'user_registration_captcha_setting_recaptcha_site_key_v3',
-					'secret_key_field' => 'user_registration_captcha_setting_recaptcha_site_secret_v3'
+					'secret_key_field' => 'user_registration_captcha_setting_recaptcha_site_secret_v3',
 				),
 				'hCaptcha'   => array(
 					'site_key_field'   => 'user_registration_captcha_setting_recaptcha_site_key_hcaptcha',
-					'secret_key_field' => 'user_registration_captcha_setting_recaptcha_site_secret_hcaptcha'
+					'secret_key_field' => 'user_registration_captcha_setting_recaptcha_site_secret_hcaptcha',
 				),
 				'cloudflare' => array(
 					'site_key_field'   => 'user_registration_captcha_setting_recaptcha_site_key_cloudflare',
 					'secret_key_field' => 'user_registration_captcha_setting_recaptcha_site_secret_cloudflare',
-					'theme_mode'       => 'user_registration_captcha_setting_recaptcha_cloudflare_theme'
-				)
+					'theme_mode'       => 'user_registration_captcha_setting_recaptcha_cloudflare_theme',
+				),
 			);
 
 			if ( isset( $validation_config[ $setting_id ] ) ) {
@@ -519,10 +529,11 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		 *
 		 * @return array Validation result
 		 */
+		
 		private static function validate_captcha_keys( $form_data, $config ) {
 			$is_invisible = false;
 			$theme_mode   = '';
-			// Handle v2 invisible recaptcha special case
+			// Handle v2 invisible recaptcha special case.
 			if ( isset( $config['invisible_toggle_field'] ) && isset( $form_data[ $config['invisible_toggle_field'] ] ) && $form_data[ $config['invisible_toggle_field'] ] ) {
 				$is_invisible     = true;
 				$site_key_field   = $config['invisible_site_key_field'];
@@ -536,14 +547,14 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 			if ( empty( $form_data[ $site_key_field ] ) ) {
 				return array(
 					'status'  => false,
-					'message' => __( 'Site Key is required.', 'user-registration' )
+					'message' => __( 'Site Key is required.', 'user-registration' ),
 				);
 			}
 
 			if ( empty( $form_data[ $secret_key_field ] ) ) {
 				return array(
 					'status'  => false,
-					'message' => __( 'Secret Key is required.', 'user-registration' )
+					'message' => __( 'Secret Key is required.', 'user-registration' ),
 				);
 			}
 
@@ -552,8 +563,8 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 				'ur_recaptcha_code' => array(
 					'site_key'     => $form_data[ $site_key_field ],
 					'is_invisible' => $is_invisible,
-					'theme_mode'   => $theme_mode
-				)
+					'theme_mode'   => $theme_mode,
+				),
 			);
 		}
 	}

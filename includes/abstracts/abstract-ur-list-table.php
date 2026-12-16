@@ -125,6 +125,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @throws RuntimeException RuntimeException.
 	 */
+	
 	protected function get_bulk_actions() {
 		if ( isset( $_GET['status'] ) && ( 'trashed' == $_GET['status'] || 'trash' == $_GET['status'] ) ) { //phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$actions = array(
@@ -154,6 +155,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 * Prepares the _column_headers property which is used by WP_Table_List at rendering.
 	 * It merges the columns and the sortable columns.
 	 */
+	
 	protected function prepare_column_headers() {
 		$this->_column_headers = array(
 			$this->get_columns(),
@@ -166,6 +168,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 * Reads $this->sort_by and returns the columns name in a format that WP_Table_List
 	 * expects
 	 */
+	
 	public function get_sortable_columns() {
 		$sort_by = array();
 		foreach ( $this->sort_by as $column => $value ) {
@@ -178,6 +181,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 * Returns the columns names for rendering. It adds a checkbox for selecting everything
 	 * as the first column
 	 */
+	
 	public function get_columns() {
 		$columns = array_merge(
 			array( 'cb' => '<input type="checkbox" />' ),
@@ -196,6 +200,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 * Beside populating the items this function will also count all the records that matches
 	 * the filtering criteria and will do fill the pagination variables.
 	 */
+	
 	public function prepare_items() {
 
 		$this->prepare_column_headers();
@@ -240,6 +245,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	/**
 	 * Implements the logic behind processing an action once an action link is clicked on the list table.
 	 */
+	
 	protected function process_row_actions() {
 		if ( isset( $_GET['page'] ) ) {
 			$action = ! empty( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : null;
@@ -318,6 +324,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 * @param mixed $post_id Post Id.
 	 * @since 2.0.0
 	 */
+	
 	public function duplicate_post( $post_id ) {
 		$post         = get_post( $post_id );
 		$current_user = wp_get_current_user();
@@ -402,6 +409,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @param array $post_list Post List.
 	 */
+	
 	public function bulk_trash( $post_list = array() ) {
 		if ( ! empty( $post_list ) ) {
 			$qty = count( $post_list );
@@ -426,6 +434,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @param array $post_list Post List.
 	 */
+	
 	private function bulk_untrash( $post_list = array() ) {
 		foreach ( $post_list as $post_id ) {
 			wp_untrash_post( $post_id );
@@ -442,6 +451,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @param array $post_list Post List.
 	 */
+	
 	private function bulk_delete( $post_list = array() ) {
 		$qty = is_array( $post_list ) ? count( $post_list ) : 0;
 		if ( $qty > 0 ) {
@@ -461,6 +471,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @since 2.0.0
 	 */
+	
 	public function empty_trash() {
 		$post_list = get_posts(
 			array(
@@ -485,6 +496,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @param string $which Which.
 	 */
+	
 	protected function extra_tablenav( $which ) {
 		if ( 'top' === $which && isset( $_GET['status'] ) && 'trash' === $_GET['status'] && current_user_can( 'delete_posts' ) ) { //phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$empty_trash_link = esc_url( wp_nonce_url( admin_url( 'admin.php?page=' . $this->page . '&action=empty_trash' ), 'empty_trash' ) );
@@ -504,6 +516,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @param object $row Row.
 	 */
+	
 	public function column_cb( $row ) {
 		return sprintf( '<input type="checkbox" name="%1$s[]" value="%2$s" />', esc_attr( $this->_args['singular'] ), esc_attr( $row->ID ) );
 	}
@@ -515,6 +528,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function column_title( $post ) {
 		$edit_link            = $this->get_edit_links( $post );
 		$title                = _draft_or_post_title( $post->ID );
@@ -561,6 +575,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function column_date( $items ) {
 		$post = get_post( $items->ID );
 
@@ -599,6 +614,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function column_author( $items ) {
 		$user = get_user_by( 'id', $items->post_author );
 
@@ -627,6 +643,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @param mixed $post Post.
 	 */
+	
 	abstract public function get_row_actions( $post );
 
 	/**
@@ -634,6 +651,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @param mixed $post Post.
 	 */
+	
 	abstract public function get_edit_links( $post );
 
 	/**
@@ -641,6 +659,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @param mixed $post Post.
 	 */
+	
 	abstract public function get_duplicate_link( $post );
 
 
@@ -649,6 +668,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @return array
 	 */
+	
 	protected function get_views() {
 		$status_links = array();
 		$post_counts  = wp_count_posts( $this->post_type, 'readable' );
@@ -712,6 +732,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	/**
 	 * Process any pending actions.
 	 */
+	
 	public function process_actions() {
 		// TODO :: process bulk action.
 		$this->process_row_actions();
@@ -728,6 +749,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	 *
 	 * @return array
 	 */
+	
 	protected function get_hidden_columns() {
 		return get_hidden_columns( $this->screen );
 	}

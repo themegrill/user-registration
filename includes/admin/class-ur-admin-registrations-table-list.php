@@ -24,6 +24,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 	/**
 	 * Initialize the registration table list.
 	 */
+	
 	public function __construct() {
 		$this->post_type       = 'user_registration';
 		$this->page            = 'user-registration';
@@ -40,6 +41,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 	/**
 	 * No items found text.
 	 */
+	
 	public function no_items() {
 		UR_Base_Layout::no_items( 'Registration Forms' );
 	}
@@ -49,6 +51,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 	 *
 	 * @return array
 	 */
+	
 	public function get_columns() {
 		return array(
 			'cb'        => '<input type="checkbox" />',
@@ -66,6 +69,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function get_edit_links( $row ) {
 		return admin_url( 'admin.php?page=add-new-registration&amp;edit-registration=' . $row->ID );
 	}
@@ -78,6 +82,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function get_duplicate_link( $post_id ) {
 		return admin_url( 'admin.php?page=add-new-registration&edit-registration=' . $post_id );
 	}
@@ -89,6 +94,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function get_row_actions( $row ) {
 		$edit_link            = $this->get_edit_links( $row );
 		$post_status          = $row->post_status;
@@ -141,6 +147,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 	 *
 	 * @return void
 	 */
+	
 	public function column_shortcode( $registration ) {
 		?>
 		<div class='urm-shortcode'>
@@ -162,6 +169,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 	/**
 	 * Render the list table page, including header, notices, status filters and table.
 	 */
+	
 	public function display_page() {
 		$class = '';
 		$attr  = '';
@@ -198,6 +206,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 	 * @param string $text search button Text.
 	 * @param string $input_id Input field id.
 	 */
+	
 	public function display_search_box( $input_id ) {
 		if ( empty( $_REQUEST['s'] ) && ! $this->has_items() ) { // phpcs:ignore;
 			return;
@@ -233,6 +242,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 	 *
 	 * @since 3.1.0
 	 */
+	
 	public function display() {
 		$singular = $this->_args['singular'];
 
@@ -273,6 +283,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 	 *
 	 * @param string $which
 	 */
+	
 	protected function display_tablenav( $which ) {
 		if ( 'top' === $which ) {
 			wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -309,6 +320,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 	 *
 	 * @param string $which The location of the pagination: Either 'top' or 'bottom'.
 	 */
+	
 	protected function pagination( $which ) {
 		if ( empty( $this->_pagination_args['total_items'] ) ) {
 			return;

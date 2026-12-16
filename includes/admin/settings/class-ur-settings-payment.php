@@ -19,12 +19,16 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 		/**
 		 * Constructor.
 		 */
+		
 		private function __construct() {
 			$this->id    = 'payment';
 			$this->label = __( 'Payment', 'user-registration' );
 			parent::__construct();
 			$this->handle_hooks();
 		}
+		/**
+		 * Get instance.
+		 */
 		public static function get_instance() {
 			if ( null === self::$_instance ) {
 				self::$_instance = new self();
@@ -36,6 +40,7 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
@@ -51,6 +56,11 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 			add_action( 'urm_save_bank_payment_section', array( $this, 'save_section_settings' ), 10, 1 );
 		}
 
+		/**
+		 * Validate bank section.
+		 *
+		 * @param mixed $form_data Form data.
+		 */
 		public function validate_bank_section( $form_data ) {
 			$response = array(
 				'status' => true,
@@ -67,6 +77,11 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 			return $response;
 		}
 
+		/**
+		 * Save section settings.
+		 *
+		 * @param mixed $form_data Form data.
+		 */
 		public function save_section_settings( $form_data ) {
 			$section = $this->get_bank_transfer_settings();
 			ur_save_settings_options( $section, $form_data );
@@ -75,6 +90,7 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 		/**
 		 * Filter to provide sections submenu for payment settings.
 		 */
+		
 		public function get_sections_callback( $sections ) {
 			$sections['payment-method'] = __( 'Payment Method', 'user-registration' );
 			$sections['store']          = __( 'Store', 'user-registration' );
@@ -83,6 +99,7 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 		/**
 		 * Filter to provide sections UI for payment settings.
 		 */
+		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 			if ( ! in_array( $current_section, array( 'payment-method', 'store', 'tax-vat', 'invoices', 'payment-retry' ) ) ) {
@@ -128,6 +145,7 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 		/**
 		 * Function to get general Settings
 		 */
+		
 		public function get_general_settings() {
 			$currencies      = ur_payment_integration_get_currencies();
 			$currencies_list = array();
@@ -167,6 +185,9 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 			return apply_filters( 'user_registration_payment_settings', $settings );
 		}
 
+		/**
+		 * Get paypal settings.
+		 */
 		public function get_paypal_settings() {
 
 			$test_admin_email   = get_option( 'user_registration_global_paypal_test_admin_email', '' );
@@ -307,10 +328,13 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 				),
 			);
 		}
+		/**
+		 * Get stripe settings.
+		 */
 		public function get_stripe_settings() {
 			$stripe_enabled = get_option( 'user_registration_stripe_enabled', '' );
 
-			// Determine default toggle value based on urm_is_new_installation option
+			// Determine default toggle value based on urm_is_new_installation option.
 			$stripe_toggle_default = ur_string_to_bool( get_option( 'urm_is_new_installation', false ) );
 
 			return array(
@@ -384,10 +408,13 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 			);
 		}
 
+		/**
+		 * Get bank transfer settings.
+		 */
 		public function get_bank_transfer_settings() {
 			$bank_transfer_enabled = get_option( 'user_registration_bank_enabled', '' );
 
-			// Determine default toggle value based on urm_is_new_installation option
+			// Determine default toggle value based on urm_is_new_installation option.
 			$bank_toggle_default = ur_string_to_bool( get_option( 'urm_is_new_installation', false ) );
 
 			return array(
@@ -425,6 +452,9 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 			);
 		}
 
+		/**
+		 * Get free mollie transfer settings.
+		 */
 		public function get_free_mollie_transfer_settings() {
 
 			return array(
@@ -439,6 +469,9 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 			);
 		}
 
+		/**
+		 * Get free authorize net transfer settings.
+		 */
 		public function get_free_authorize_net_transfer_settings() {
 
 			return array(

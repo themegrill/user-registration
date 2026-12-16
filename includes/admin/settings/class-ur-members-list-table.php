@@ -25,6 +25,9 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 	class User_Registration_Members_List_Table extends WP_Users_List_Table {
 
 
+		/**
+		 * Construct.
+		 */
 		public function __construct() {
 			parent::__construct();
 
@@ -40,6 +43,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 * @global string $role
 		 * @global string $usersearch
 		 */
+		
 		public function prepare_items() {
 			global $role, $usersearch, $wpdb;
 
@@ -58,7 +62,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 				'fields' => 'all_with_meta',
 			);
 
-			if ( $role !== 'all' ) {
+			if ( 'all' !== $role ) {
 				$args['role'] = $role;
 			}
 
@@ -329,6 +333,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		/**
 		 * No items found text.
 		 */
+		
 		public function no_items() {
 			UR_Base_Layout::no_items( 'Members' );
 		}
@@ -341,6 +346,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		private function get_user_meta_query_by_user_status( $user_status ) {
 			switch ( $user_status ) {
 				case 'approved':
@@ -467,6 +473,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 * @param string $which Whether this is being invoked above ("top")
 		 *                      or below the table ("bottom").
 		 */
+		
 		protected function extra_tablenav( $which ) {
 			$id        = 'bottom' === $which ? 'new_role2' : 'new_role';
 			$button_id = 'bottom' === $which ? 'changeit2' : 'changeit';
@@ -523,6 +530,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *                             to zero, as in, a new user has made zero posts.
 		 * @return string Output for a single row.
 		 */
+		
 		public function single_row( $user_object, $style = '', $role = '', $numposts = 0 ) {
 			if ( ! ( $user_object instanceof WP_User ) ) {
 				$user_id         = $user_object['ID'];
@@ -755,7 +763,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 
 								$user_source = get_user_meta( $user_id, 'ur_registration_source', true );
 
-								if ( $user_source === 'membership' && 'approved' === strtolower( $status_label ) ) {
+								if ( 'membership' === $user_source && 'approved' === strtolower( $status_label ) ) {
 
 									$order_status = apply_filters( 'user_registration_check_user_order_status', $user_id );
 									if ( ! empty( $order_status ) && 'pending' === $order_status ) {
@@ -815,9 +823,9 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 								foreach ( $known_statuses as $status ) {
 									if ( $status_counts[ $status ] === $total_subs && $total_subs > 0 ) {
 										$status_class = 'user-subscription-secondary';
-										if ( $status == 'active' ) {
+										if ( 'active' == $status ) {
 											$status_class = 'user-subscription-active';
-										} elseif ( $status == 'pending' ) {
+										} elseif ( 'pending' == $status ) {
 											$status_class = 'user-subscription-pending';
 										} else {
 											$status_class = 'user-subscription-expired';
@@ -834,9 +842,9 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 									foreach ( $known_statuses as $status ) {
 										if ( $status_counts[ $status ] > 0 ) {
 											$status_class = 'user-subscription-secondary';
-											if ( $status == 'active' ) {
+											if ( 'active' == $status ) {
 												$status_class = 'user-subscription-active';
-											} elseif ( $status == 'pending' ) {
+											} elseif ( 'pending' == $status ) {
 												$status_class = 'user-subscription-pending';
 											} else {
 												$status_class = 'user-subscription-expired';
@@ -881,9 +889,9 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 								}
 
 								$status_class = 'user-subscription-secondary';
-								if ( $status == 'active' ) {
+								if ( 'active' == $status ) {
 									$status_class = 'user-subscription-active';
-								} elseif ( $status == 'pending' ) {
+								} elseif ( 'pending' == $status ) {
 									$status_class = 'user-subscription-pending';
 								} else {
 									$status_class = 'user-subscription-expired';
@@ -928,6 +936,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function display_filters() {
 			?>
 				<select name="form_filter" id="user_registration_pro_users_form_filter">
@@ -1051,6 +1060,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @since 4.1
 		 */
+		
 		public function display_search_box() {
 			if ( empty( $_REQUEST['s'] ) && ! $this->has_items() ) {
 				return;
@@ -1089,6 +1099,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		protected function get_all_registration_forms() {
 			$forms = array(
 				'0' => __( 'All Forms', 'user-registration' ),
@@ -1104,6 +1115,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_all_memberships() {
 			$posts        = get_posts(
 				array(
@@ -1130,6 +1142,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		protected function get_role_filters() {
 			$roles = wp_roles()->role_names;
 
@@ -1151,6 +1164,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 * @param WP_User $user_object The WP_User object.
 		 * @return string[] An array of user role names keyed by role.
 		 */
+		
 		protected function get_role_list( $user_object ) {
 			$wp_roles = wp_roles();
 
@@ -1184,6 +1198,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		protected function get_sortable_columns() {
 			return apply_filters(
 				'user_registration_pro_users_table_sortable_columns',
@@ -1202,6 +1217,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @since 4.1
 		 */
+		
 		public function display() {
 			$singular = $this->_args['singular'];
 
@@ -1237,6 +1253,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @param bool $with_id Whether to set the ID attribute or not
 		 */
+		
 		public function print_column_headers( $with_id = true ) {
 			list( $columns, $hidden, $sortable, $primary ) = $this->get_column_info();
 
@@ -1394,6 +1411,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @param string $which
 		 */
+		
 		protected function display_tablenav( $which ) {
 			if ( 'top' === $which ) {
 				wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -1435,21 +1453,22 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @return void
 		 */
-		// protected function footer_text() {
+		// protected function footer_text() {.
 		// $total_items    = $this->_pagination_args['total_items'];
 		// $current        = $this->get_pagenum();
 		// $users_per_page = $this->_pagination_args['per_page'];
 
-		// echo esc_html(
-		// sprintf(
+		// echo esc_html(.
+		// sprintf(.
 		// 'Showing results %d-%d of %d users',
 		// ( ( $current - 1 ) * $users_per_page ) + 1,
-		// min( ( $current ) * $users_per_page, $total_items ),
+		// min( ( $current ) * $users_per_page, $total_items ),.
 		// $total_items
 		// )
 		// );
 		// }
 
+		
 		public function output_custom_column_data( $output, $column_name, $user_id ) {
 			$meta_key = 'user_registration_' . $column_name;
 
@@ -1469,6 +1488,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @param object $query WP_User_Query instance.
 		 */
+		
 		public function urm_search_user_on_name( $query ) {
 			global $wpdb;
 
@@ -1538,6 +1558,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @param string $which The location of the pagination: Either 'top' or 'bottom'.
 		 */
+		
 		protected function pagination( $which ) {
 			if ( empty( $this->_pagination_args['total_items'] ) ) {
 				return;

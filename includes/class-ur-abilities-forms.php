@@ -18,6 +18,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array
 	 */
+	
 	public static function list_forms( $input ) {
 		$page             = UR_Abilities_Common::page( $input );
 		$query            = new WP_Query(
@@ -46,6 +47,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function get_form( $input ) {
 		$post = get_post( $input['id'] );
 		if ( ! $post || 'user_registration' !== $post->post_type || in_array( $post->post_status, array( 'trash', 'auto-draft' ), true ) ) {
@@ -89,6 +91,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function set_form_layout( $input ) {
 		$form = self::form_layout( $input['form_id'] );
 
@@ -163,6 +166,7 @@ class UR_Abilities_Forms {
 	 * @param WP_Post $post Form.
 	 * @return array
 	 */
+	
 	private static function form( $post ) {
 		return array(
 			'id'     => (int) $post->ID,
@@ -178,6 +182,7 @@ class UR_Abilities_Forms {
 	 *
 	 * @return array
 	 */
+	
 	public static function list_form_templates() {
 		$items = array();
 
@@ -206,6 +211,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function create_form( $input ) {
 		if ( ! ur_can_create_registration_form() ) {
 			return UR_Abilities_Error::forbidden( 'ur_abilities_forbidden', __( 'Multiple registration forms cannot be created. Turn on the Multiple Registration module first.', 'user-registration' ) );
@@ -265,6 +271,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function add_form_field( $input ) {
 		$form = self::form_layout( $input['form_id'] );
 
@@ -376,6 +383,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function update_form_field( $input ) {
 		$form = self::form_layout( $input['form_id'] );
 
@@ -402,6 +410,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
+	
 	public static function preview_remove_form_field( $input ) {
 		$form = self::form_layout( $input['form_id'] );
 
@@ -439,6 +448,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function remove_form_field( $input ) {
 		$form = self::form_layout( $input['form_id'] );
 
@@ -471,6 +481,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function move_form_field( $input ) {
 		$form = self::form_layout( $input['form_id'] );
 
@@ -504,6 +515,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function get_form_settings( $input ) {
 		$post = self::form_post( $input['id'] );
 
@@ -546,6 +558,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
+	
 	public static function preview_update_form_settings( $input ) {
 		$values = self::form_setting_values( $input );
 
@@ -575,6 +588,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function update_form_settings( $input ) {
 		$values = self::form_setting_values( $input );
 
@@ -593,6 +607,7 @@ class UR_Abilities_Forms {
 	 *
 	 * @return array
 	 */
+	
 	private static function form_templates() {
 		$sections = UR_Admin_Form_Templates::get_template_data();
 
@@ -610,6 +625,7 @@ class UR_Abilities_Forms {
 	 * @param object $template Template.
 	 * @return bool
 	 */
+	
 	private static function template_available( $template ) {
 		if ( empty( $template->isPro ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Remote template data.
 			return true;
@@ -642,6 +658,7 @@ class UR_Abilities_Forms {
 	 *
 	 * @return array
 	 */
+	
 	private static function field_types() {
 		return array_values( array_diff( ur_get_registered_form_fields(), array( 'user_pass', 'user_confirm_password', 'password' ) ) );
 	}
@@ -652,6 +669,7 @@ class UR_Abilities_Forms {
 	 * @param int $id Form ID.
 	 * @return array|WP_Error Post, rows, row IDs and row details.
 	 */
+	
 	private static function form_layout( $id ) {
 		$post = self::form_post( $id );
 
@@ -679,6 +697,7 @@ class UR_Abilities_Forms {
 	 * @param int $id Form ID.
 	 * @return WP_Post|WP_Error
 	 */
+	
 	private static function form_post( $id ) {
 		$post = get_post( $id );
 
@@ -691,10 +710,11 @@ class UR_Abilities_Forms {
 	 * @param array $form Form from form_layout().
 	 * @return array|WP_Error
 	 */
+	
 	private static function save_form_layout( $form ) {
 		try {
-			// The form is saved as JSON in the post content. An existing label can hold HTML, such as a link in a Terms
-			// checkbox, and the HTML filter for the AI user would rewrite its quotes and break the form. The fields the AI
+			// The form is saved as JSON in the post content. An existing label can hold HTML, such as a link in a Terms.
+			// checkbox, and the HTML filter for the AI user would rewrite its quotes and break the form. The fields the AI.
 			// sends were cleaned when they were set.
 			UR_Abilities_Common::save_without_html_filter(
 				function () use ( $form ) {
@@ -727,6 +747,7 @@ class UR_Abilities_Forms {
 	 * @param int    $form_id Form ID.
 	 * @return WP_Error|null
 	 */
+	
 	private static function required_field_removal_error( $field, $form_id ) {
 		$key      = isset( $field->field_key ) ? (string) $field->field_key : '';
 		$required = ur_get_required_fields();
@@ -758,6 +779,7 @@ class UR_Abilities_Forms {
 	 * @param array  $input Validated input.
 	 * @return true|WP_Error
 	 */
+	
 	private static function apply_field_changes( $field, $input ) {
 		$settings = $field->general_setting;
 
@@ -793,6 +815,7 @@ class UR_Abilities_Forms {
 	 * @param string $field_name Field name.
 	 * @return array|null Row, grid and position, or null.
 	 */
+	
 	private static function find_field( $rows, $field_name ) {
 		foreach ( $rows as $r => $grids ) {
 			foreach ( (array) $grids as $g => $fields ) {
@@ -813,6 +836,7 @@ class UR_Abilities_Forms {
 	 * @param array $rows Rows of grids of fields.
 	 * @return array
 	 */
+	
 	private static function field_names( $rows ) {
 		$names = array();
 
@@ -834,6 +858,7 @@ class UR_Abilities_Forms {
 	 *
 	 * @return WP_Error
 	 */
+	
 	private static function field_not_found() {
 		return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'Field not found in this form. Read the form to see its field names.', 'user-registration' ) );
 	}
@@ -843,6 +868,7 @@ class UR_Abilities_Forms {
 	 *
 	 * @return array
 	 */
+	
 	private static function form_setting_ids() {
 		return array(
 			'login_option'                => 'user_registration_form_setting_login_options',
@@ -861,6 +887,7 @@ class UR_Abilities_Forms {
 	 *
 	 * @return array
 	 */
+	
 	private static function allowed_roles() {
 		return array_values(
 			array_filter(
@@ -878,6 +905,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error Form post and values keyed by setting ID.
 	 */
+	
 	private static function form_setting_values( $input ) {
 		$post = self::form_post( $input['form_id'] );
 
@@ -933,6 +961,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function list_invite_codes( $input ) {
 		$missing = self::invite_addon_missing();
 
@@ -959,6 +988,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function create_invite_code( $input ) {
 		$ready = self::invite_form( (int) $input['form_id'] );
 
@@ -1004,6 +1034,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function generate_invite_codes( $input ) {
 		$ready = self::invite_form( (int) $input['form_id'] );
 
@@ -1060,6 +1091,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function link_invite_code( $input ) {
 		$ready = self::invite_form( (int) $input['form_id'] );
 
@@ -1078,6 +1110,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function update_invite_code( $input ) {
 		$missing = self::invite_addon_missing();
 
@@ -1160,6 +1193,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
+	
 	public static function preview_delete_invite_codes( $input ) {
 		$picked = self::pick_invite_codes( $input['codes'] ?? array() );
 
@@ -1182,6 +1216,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function delete_invite_codes( $input ) {
 		$picked = self::pick_invite_codes( $input['codes'] ?? array() );
 
@@ -1211,6 +1246,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function import_invite_codes( $input ) {
 		$ready = self::invite_form( (int) $input['form_id'] );
 
@@ -1274,6 +1310,7 @@ class UR_Abilities_Forms {
 	 * @param bool   $link    Whether to move the code to the form. False only checks that it can be.
 	 * @return true|array|WP_Error
 	 */
+	
 	public static function prepare_invite_field( $form_id, $code, $link = true ) {
 		$ready = self::invite_form( $form_id );
 
@@ -1321,6 +1358,7 @@ class UR_Abilities_Forms {
 	 *
 	 * @return true|WP_Error
 	 */
+	
 	private static function invite_addon_missing() {
 		return function_exists( 'ur_register_invite_code_field' ) ? true : UR_Abilities_Error::invalid( 'ur_abilities_addon_inactive', __( 'The Invite Codes addon is not active. Turn on user-registration-invite-codes first.', 'user-registration' ) );
 	}
@@ -1331,6 +1369,7 @@ class UR_Abilities_Forms {
 	 * @param int $form_id Form ID.
 	 * @return true|WP_Error
 	 */
+	
 	private static function invite_form( $form_id ) {
 		$missing = self::invite_addon_missing();
 
@@ -1348,6 +1387,7 @@ class UR_Abilities_Forms {
 	 *
 	 * @return array
 	 */
+	
 	private static function invite_codes() {
 		$codes = get_option( 'ur_invite_codes', array() );
 
@@ -1359,6 +1399,7 @@ class UR_Abilities_Forms {
 	 *
 	 * @param array $codes Codes keyed by the code.
 	 */
+	
 	private static function save_invite_codes( $codes ) {
 		update_option( 'ur_invite_codes', $codes );
 	}
@@ -1369,6 +1410,7 @@ class UR_Abilities_Forms {
 	 * @param int $form_id Form ID, or 0 for every code.
 	 * @return array
 	 */
+	
 	private static function invite_rows( $form_id ) {
 		$rows = array();
 
@@ -1394,6 +1436,7 @@ class UR_Abilities_Forms {
 	 * @param array  $row  Stored row.
 	 * @return array
 	 */
+	
 	private static function invite_output( $code, $row ) {
 		$override = $row['override_role'] ?? '';
 
@@ -1418,6 +1461,7 @@ class UR_Abilities_Forms {
 	 * @param string $source  manual or random.
 	 * @return array
 	 */
+	
 	private static function new_invite_row( $form_id, $details, $source ) {
 		return array(
 			'user_limit'    => $details['user_limit'],
@@ -1437,6 +1481,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	private static function invite_limits( $input ) {
 		$expiry = '';
 
@@ -1460,6 +1505,7 @@ class UR_Abilities_Forms {
 	 * @param mixed $value Limit, or null for none.
 	 * @return string
 	 */
+	
 	private static function clean_user_limit( $value ) {
 		return null === $value || '' === $value ? '' : (string) absint( $value );
 	}
@@ -1470,6 +1516,7 @@ class UR_Abilities_Forms {
 	 * @param mixed $date Date.
 	 * @return string|null
 	 */
+	
 	private static function clean_expiry( $date ) {
 		$date = sanitize_text_field( (string) $date );
 
@@ -1492,6 +1539,7 @@ class UR_Abilities_Forms {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	private static function with_invite_role( $row, $input ) {
 		if ( ! array_key_exists( 'role', $input ) && ! array_key_exists( 'override_role', $input ) ) {
 			return $row;
@@ -1530,6 +1578,7 @@ class UR_Abilities_Forms {
 	 * @param array $row Stored row.
 	 * @return true|WP_Error
 	 */
+	
 	private static function assert_invite_row_allowed( $row ) {
 		$role = sanitize_key( (string) ( $row['role'] ?? '' ) );
 
@@ -1542,6 +1591,7 @@ class UR_Abilities_Forms {
 	 * @param array $names Codes.
 	 * @return array|WP_Error
 	 */
+	
 	private static function pick_invite_codes( $names ) {
 		$missing = self::invite_addon_missing();
 
@@ -1569,6 +1619,7 @@ class UR_Abilities_Forms {
 	 * @param string $code Code.
 	 * @return string
 	 */
+	
 	private static function clean_invite_code( $code ) {
 		$code = sanitize_text_field( (string) $code );
 
@@ -1582,6 +1633,7 @@ class UR_Abilities_Forms {
 	 * @param array  $codes  Codes already saved.
 	 * @return string Empty when a unique code could not be made.
 	 */
+	
 	private static function random_invite_code( $prefix, $codes ) {
 		for ( $try = 0; $try < 20; $try++ ) {
 			$code = $prefix . substr( str_shuffle( 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' ), 0, 5 );
@@ -1601,6 +1653,7 @@ class UR_Abilities_Forms {
 	 * @param int    $form_id Form ID.
 	 * @return array|WP_Error
 	 */
+	
 	private static function link_code( $code, $form_id ) {
 		$code  = self::clean_invite_code( $code );
 		$codes = self::invite_codes();

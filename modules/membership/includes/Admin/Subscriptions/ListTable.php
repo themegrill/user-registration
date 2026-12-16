@@ -16,6 +16,9 @@ if ( ! class_exists( 'UR_Base_Layout' ) ) {
 
 class ListTable extends \UR_List_Table {
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->post_type       = 'ur_membership';
 		$this->page            = 'user-registration-subscriptions';
@@ -42,18 +45,32 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * No items found text.
 	 */
+	
 	public function no_items() {
 		UR_Base_Layout::no_items( 'Subscriptions' );
 	}
 
+	/**
+	 * Get duplicate link.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function get_duplicate_link( $subscription ) {
 		return '';
 	}
 
+	/**
+	 * Get edit links.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function get_edit_links( $subscription ) {
 		return admin_url( "admin.php?page={$this->page}&action=edit&id={$subscription->ID}" );
 	}
 
+	/**
+	 * Get columns.
+	 */
 	public function get_columns() {
 		return apply_filters(
 			'ur_membership_subscriptions_list_table_columns',
@@ -68,10 +85,18 @@ class ListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Get hidden columns.
+	 */
 	public function get_hidden_columns() {
 		return array();
 	}
 
+	/**
+	 * Column id.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function column_id( $subscription ) {
 		$edit_link = $this->get_edit_links( $subscription );
 		foreach ( $this->get_row_actions( $subscription ) as $action => $link ) {
@@ -85,6 +110,11 @@ class ListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Column user id.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function column_user_id( $subscription ) {
 		$user              = get_user( $subscription->user_id );
 		$first_name        = get_user_meta( $subscription->user_id, 'first_name', true );
@@ -112,6 +142,11 @@ class ListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Column item id.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function column_item_id( $subscription ) {
 		$membership = ( new MembershipRepository() )->get_single_membership_by_ID( $subscription->item_id );
 		if ( ! $membership ) {
@@ -124,14 +159,29 @@ class ListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Column start date.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function column_start_date( $subscription ) {
 		return date_i18n( get_option( 'date_format' ), strtotime( $subscription->start_date ) );
 	}
 
+	/**
+	 * Column next billing date.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function column_next_billing_date( $subscription ) {
 		return date_i18n( get_option( 'date_format' ), strtotime( $subscription->next_billing_date ) );
 	}
 
+	/**
+	 * Column status.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function column_status( $subscription ) {
 		$pending_cancel_date = get_user_meta( $subscription->user_id, 'urm_pending_cancel_' . $subscription->ID, true );
 
@@ -166,6 +216,9 @@ class ListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Prepare items.
+	 */
 	public function prepare_items() {
 		$this->prepare_column_headers();
 
@@ -205,6 +258,7 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Render the list table page, including header, notices, status filters and table.
 	 */
+	
 	public function display_page() {
 		UR_Base_Layout::render_layout(
 			$this,
@@ -225,6 +279,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return void
 	 */
+	
 	public function display_search_box( $search_id ) {
 		?>
 			<p class="search-box">
@@ -239,6 +294,11 @@ class ListTable extends \UR_List_Table {
 		<?php
 	}
 
+	/**
+	 * Get row actions.
+	 *
+	 * @param mixed $row Row.
+	 */
 	public function get_row_actions( $row ) {
 		$delete_url = wp_nonce_url(
 			admin_url( 'admin.php?page=user-registration-subscriptions&action=delete&id=' . $row->ID ),
@@ -255,6 +315,9 @@ class ListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Get bulk actions.
+	 */
 	protected function get_bulk_actions() {
 		return array(
 			'delete' => __( 'Delete', 'user-registration' ),
@@ -267,6 +330,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @since 3.1.0
 	 */
+	
 	public function display() {
 		$singular = $this->_args['singular'];
 
@@ -304,6 +368,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @param string $which
 	 */
+	
 	protected function display_tablenav( $which ) {
 		if ( 'top' === $which ) {
 			wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -340,6 +405,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @param string $which The location of the pagination: Either 'top' or 'bottom'.
 	 */
+	
 	protected function pagination( $which ) {
 		if ( empty( $this->_pagination_args['total_items'] ) ) {
 			return;

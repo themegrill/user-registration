@@ -63,6 +63,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 * @param string $icon     The icon for the widget.
 	 * @param int    $priority The button priority for the widget.
 	 */
+	
 	public function __construct( $name = 'Default Name', $slug = 'default_slug', $icon = null, $priority = 10 ) {
 		parent::__construct();
 		$this->name     = $name;
@@ -77,6 +78,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 *
 	 * @return string The name.
 	 */
+	
 	public function name() {
 		return $this->name;
 	}
@@ -86,6 +88,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 *
 	 * @return string The slug.
 	 */
+	
 	public function slug() {
 		return $this->slug;
 	}
@@ -95,6 +98,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 *
 	 * @return string The icon.
 	 */
+	
 	public function icon() {
 		return $this->icon;
 	}
@@ -104,6 +108,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 *
 	 * @return int The button priority.
 	 */
+	
 	public function button_priority() {
 		return $this->priority;
 	}
@@ -114,6 +119,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 *
 	 * @return array The class names.
 	 */
+	
 	public function class_names() {
 		return array(
 			'oxy-ur-widget',
@@ -126,6 +132,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 *
 	 * @return string The button place.
 	 */
+	
 	public function button_place() {
 		$button_place = $this->accordion_button_place();
 
@@ -141,6 +148,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 *
 	 * @return string The accordion button place.
 	 */
+	
 	public function accordion_button_place() {
 		return 'forms';
 	}
@@ -151,6 +159,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 * @param string $svg The SVG content.
 	 * @return string The base64 encoded SVG.
 	 */
+	
 	public function get_icon_svg( $svg ) {
 		return 'data:image/svg+xml;base64,' . base64_encode( $svg );
 	}
@@ -162,6 +171,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 * @param string $type The type of form to retrieve.
 	 * @return array The forms array.
 	 */
+	
 	public function get_forms( $type ) {
 
 		$forms = array();
@@ -189,6 +199,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function form_container_style_controls() {
 		$section_container = $this->addControlSection(
 			'ur_container',
@@ -252,6 +263,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function form_input_labels_style() {
 		$section_label = $this->addControlSection(
 			'ur-label',
@@ -285,6 +297,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function submit_btn_style( $selector = '.ur-submit-button' ) {
 		$section_submit_btn = $this->addControlSection(
 			'ur-submit-button',

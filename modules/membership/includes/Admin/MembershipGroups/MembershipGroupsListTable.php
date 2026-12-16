@@ -23,6 +23,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	/**
 	 * Initialize the Membership table list.
 	 */
+	
 	public function __construct() {
 
 		$this->post_type       = 'ur_membership_groups';
@@ -45,6 +46,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	/**
 	 * No items found text.
 	 */
+	
 	public function no_items() {
 		UR_Base_Layout::no_items( 'Membership Groups' );
 	}
@@ -54,6 +56,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @return array
 	 */
+	
 	public function get_columns() {
 		return array(
 			'cb'        => '<input type="checkbox" />',
@@ -70,10 +73,16 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function get_edit_links( $row ) {
 		return admin_url( 'admin.php?post_id=' . $row->ID . '&action=' . $this->addnew_action . '&page=' . $this->page );
 	}
 
+	/**
+	 * Get delete links.
+	 *
+	 * @param mixed $row Row.
+	 */
 	public function get_delete_links( $row ) {
 		$membership_group_service = new MembershipGroupService();
 		$is_form_related          = $membership_group_service->get_group_form_id( $row->ID );
@@ -91,6 +100,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function get_duplicate_link( $row ) {
 		return admin_url( 'post.php?post=' . $row->ID . '&action=edit' );
 	}
@@ -100,19 +110,20 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @return array
 	 */
+	
 	public function get_row_actions( $membership_group ) {
 		$actions = array();
 
 		$actions['id'] = "ID: $membership_group->ID";
 
-		// Add Edit action
+		// Add Edit action.
 		$actions['edit'] = sprintf(
 			'<a href="%s" class="ur-row-actions">%s</a>',
 			esc_url( $this->get_edit_links( $membership_group ) ),
 			__( 'Edit', 'user-registration' )
 		);
 
-		// Add Delete action
+		// Add Delete action.
 		$actions['delete'] = sprintf(
 			'<a href="%s" class="delete-membership-groups ur-row-actions" data-membership-group-id="' . esc_attr( $membership_group->ID ) . '" aria-label="' . esc_attr__( 'Delete this item', 'user-registration' ) . '">%s</a>',
 			esc_url( wp_nonce_url( $this->get_delete_links( $membership_group ), 'urm_delete_nonce' ) ),
@@ -127,6 +138,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function column_status( $membership_group ) {
 		$membership_content = json_decode( $membership_group->post_content, true );
 		$enabled            = ! empty( $membership_content['status'] ) && ur_string_to_bool( $membership_content['status'] );
@@ -148,6 +160,11 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	}
 
 
+	/**
+	 * Column shortcode.
+	 *
+	 * @param mixed $membership_group Membership group.
+	 */
 	public function column_shortcode( $membership_group ) {
 
 		$shortcode = '[user_registration_groups  id="' . $membership_group->ID . '"]';
@@ -166,6 +183,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	/**
 	 * Render the list table page, including header, notices, status filters and table.
 	 */
+	
 	public function display_page() {
 		UR_Base_Layout::render_layout(
 			$this,
@@ -187,6 +205,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @return void
 	 */
+	
 	public function display_search_box( $search_id ) {
 		?>
 			<input type="hidden" name="action" value="list_groups">
@@ -206,6 +225,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 * @return array
 	 * @global string $comment_status
 	 */
+	
 	protected function get_bulk_actions() {
 		$actions = array(
 			'delete' => __( 'Delete permanently', 'user-registration' ),
@@ -222,6 +242,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 * @param string $which The location of the bulk actions: 'top' or 'bottom'.
 	 *                      This is designated as optional for backward compatibility.
 	 */
+	
 	protected function bulk_actions( $which = '' ) {
 		if ( is_null( $this->_actions ) ) {
 			$this->_actions = $this->get_bulk_actions();
@@ -280,6 +301,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @since 3.1.0
 	 */
+	
 	public function display() {
 		$singular = $this->_args['singular'];
 
@@ -317,6 +339,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @param string $which
 	 */
+	
 	protected function display_tablenav( $which ) {
 		if ( 'top' === $which ) {
 			wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -353,6 +376,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @param string $which The location of the pagination: Either 'top' or 'bottom'.
 	 */
+	
 	protected function pagination( $which ) {
 		if ( empty( $this->_pagination_args['total_items'] ) ) {
 			return;

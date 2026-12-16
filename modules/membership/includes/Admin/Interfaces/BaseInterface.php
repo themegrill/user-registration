@@ -18,6 +18,7 @@ interface BaseInterface {
 	 *
 	 * @return mixed The created entry.
 	 */
+	
 	public function create( $data );
 
 	/**
@@ -27,6 +28,7 @@ interface BaseInterface {
 	 *
 	 * @return mixed The retrieved entry.
 	 */
+	
 	public function retrieve( $id );
 
 	/**
@@ -37,6 +39,7 @@ interface BaseInterface {
 	 *
 	 * @return mixed The updated entry.
 	 */
+	
 	public function update( $id, $data );
 
 	/**
@@ -46,6 +49,7 @@ interface BaseInterface {
 	 *
 	 * @return bool Returns true on success.
 	 */
+	
 	public function delete( $id );
 
 	/**
@@ -55,9 +59,21 @@ interface BaseInterface {
 	 *
 	 * @return void
 	 */
+	
 	public function delete_multiple( $ids );
 
+	/**
+	 * Acquire lock.
+	 *
+	 * @param mixed $name Name.
+	 * @param mixed $timeout Timeout.
+	 */
 	public function acquire_lock( $name, $timeout = 5 );
 
+	/**
+	 * Release lock.
+	 *
+	 * @param mixed $name Name.
+	 */
 	public function release_lock( $name );
 }

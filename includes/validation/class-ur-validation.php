@@ -26,6 +26,7 @@ class UR_Validation {
 	 * @param [string] $value Value.
 	 * @return boolean or WP_Error.
 	 */
+	
 	public static function required( $value ) {
 		$value = is_array( $value ) ? $value : trim( $value );
 		if ( empty( $value ) ) { //phpcs:ignore;
@@ -47,6 +48,7 @@ class UR_Validation {
 	 * @param [mixed] $value Value to check.
 	 * @return boolean or WP_Error.
 	 */
+	
 	public static function is_numeric( $value ) {
 		if ( ! is_numeric( $value ) ) {
 			return new WP_Error(
@@ -63,6 +65,7 @@ class UR_Validation {
 	 * @param [string] $value Value.
 	 * @return boolean or WP_Error.
 	 */
+	
 	public static function is_email( $value ) {
 		if ( false === is_email( $value ) ) {
 			return new WP_Error(
@@ -79,6 +82,7 @@ class UR_Validation {
 	 * @param [string] $url Url.
 	 * @return boolean or WP_Error.
 	 */
+	
 	public static function is_url( $url ) {
 
 		$url_pattern = "/^https?:\\/\\/(?:www\\.)?[-a-zA-Z0-9@:%._\\+~#=]{1,256}(\\.[a-zA-Z0-9()]{1,6})?\\b(?:[-a-zA-Z0-9()@:%_\\+.~#?&\\/=]*)$/";
@@ -104,6 +108,7 @@ class UR_Validation {
 	 * @param [string] $date Date String.
 	 * @return boolean or WP_Error.
 	 */
+	
 	public static function is_date( $date ) {
 		$date = str_replace( '/', '.', $date );
 		if ( ! empty( $date ) && false === strtotime( $date ) ) {
@@ -121,6 +126,7 @@ class UR_Validation {
 	 * @param [mixed] $value Value to check.
 	 * @return boolean or WP_Error.
 	 */
+	
 	public static function is_boolean( $value ) {
 		$boolean_values = array( true, false, null, 0, 1, '0', '1', 'yes', 'Yes', 'YES', 'no', 'No', 'NO', 'true', 'True', 'TRUE', 'false', 'False', 'FALSE' );
 
@@ -140,6 +146,7 @@ class UR_Validation {
 	 * @param [int]   $size Max Size.
 	 * @return boolean or WP_Error.
 	 */
+	
 	public static function validate_length( $value, $size ) {
 		if ( mb_strlen( $value ) > $size ) {
 			return new WP_Error(
@@ -158,6 +165,7 @@ class UR_Validation {
 	 * @param [int]   $size Min Size.
 	 * @return boolean or WP_Error.
 	 */
+	
 	public static function validate_min_length( $value, $size ) {
 		if ( strlen( $value ) < $size ) {
 			return new WP_Error(
@@ -176,6 +184,7 @@ class UR_Validation {
 	 * @param [int]   $size Max Size.
 	 * @return boolean or WP_Error.
 	 */
+	
 	public static function validate_max_words_length( $value, $size ) {
 		if ( count( preg_split( '/\s+/', rtrim( $value ) ) ) > $size ) {
 			return new WP_Error(
@@ -194,6 +203,7 @@ class UR_Validation {
 	 * @param [int]   $size Min Size.
 	 * @return boolean or WP_Error.
 	 */
+	
 	public static function validate_min_words_length( $value, $size ) {
 		if ( count( preg_split( '/\s+/', $value ) ) < $size ) {
 			return new WP_Error(
@@ -211,6 +221,7 @@ class UR_Validation {
 	 * @param [mixed] $value Value.
 	 * @return boolean or WP_Error
 	 */
+	
 	public static function is_integer( $value ) {
 		if ( intval( $value ) != floatval( $value ) ) { //phpcs:ignore
 			return new WP_Error(
@@ -227,6 +238,7 @@ class UR_Validation {
 	 * @param [mixed] $value Value.
 	 * @return boolean or WP_Error.
 	 */
+	
 	public static function is_non_negative( $value ) {
 		if ( ! self::is_numeric( $value ) || intval( $value ) < 0 ) {
 			return new WP_Error(

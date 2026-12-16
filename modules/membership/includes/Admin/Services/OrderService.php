@@ -11,6 +11,9 @@ class OrderService {
 	 */
 	protected $orders_repository, $response;
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->orders_repository = new OrdersRepository();
 		$this->response          = array(
@@ -18,6 +21,15 @@ class OrderService {
 		);
 	}
 
+	/**
+	 * Prepare orders data.
+	 *
+	 * @param mixed $data Data.
+	 * @param mixed $member_id Member id.
+	 * @param mixed $subscription Subscription.
+	 * @param mixed $upgrade_details Upgrade details.
+	 * @param mixed $is_renewal Is renewal.
+	 */
 	public function prepare_orders_data( $data, $member_id, $subscription, $upgrade_details = null, $is_renewal = false ) {
 
 		$current_user = wp_get_current_user();
@@ -53,11 +65,11 @@ class OrderService {
 				$team_seats    = isset( $data['team_seats'] ) ? absint( $data['team_seats'] ) : 0;
 
 				if ( 'per_seat' === $pricing_model ) {
-					// Per seat pricing: team_seats × per_seat_price
+					// Per seat pricing: team_seats × per_seat_price.
 					$per_seat_price = isset( $team_data['per_seat_price'] ) ? floatval( $team_data['per_seat_price'] ) : 0;
 					$total          = $team_seats * $per_seat_price;
 				} elseif ( 'tier' === $pricing_model ) {
-					// Tier pricing: team_seats × tier_per_seat_price (from selected tier)
+					// Tier pricing: team_seats × tier_per_seat_price (from selected tier).
 					if ( isset( $data['tier'] ) && isset( $data['tier']['tier_per_seat_price'] ) ) {
 						$tier_per_seat_price = floatval( $data['tier']['tier_per_seat_price'] );
 						$total               = $team_seats * $tier_per_seat_price;
@@ -84,7 +96,7 @@ class OrderService {
 			$total                  = max( 0, $total - $coupon_discount_amount );
 		}
 
-		// For upgrades, replace $total with the pre-tax prorated amount so that
+		// For upgrades, replace $total with the pre-tax prorated amount so that.
 		// tax and total_amount are both calculated on the correct base.
 		// PayPal bills a trial-plan upgrade nothing up front, so its order stays 0; other gateways keep the prorated amount.
 		$is_proration_upgrade_order = false;
@@ -104,8 +116,8 @@ class OrderService {
 				$local_currency_data = ! empty( $membership_meta['local_currency'] ) ? $membership_meta['local_currency'] : array();
 
 				if ( ! empty( $local_currency_data ) && ur_string_to_bool( $local_currency_data['is_enable'] ) ) {
-					$currency                        = $local_currency;
-					// Pass $base_amount so manual pricing scales the flat price by the discount
+					$currency = $local_currency;
+					// Pass $base_amount so manual pricing scales the flat price by the discount.
 					// ratio (a 100% coupon converts 0 to 0, not back to the full local price).
 					$total                           = CoreFunctions::ur_get_amount_after_conversion( $total, $currency, $pricing_data, $local_currency_data, $ur_zone_id, $base_amount );
 					$local_currency_converted_amount = CoreFunctions::ur_get_amount_after_conversion( $membership_meta['amount'], $currency, $pricing_data, $local_currency_data, $ur_zone_id );
@@ -136,11 +148,11 @@ class OrderService {
 			'item_id'         => absint( $data['membership_data']['membership'] ),
 			'subscription_id' => absint( $subscription['ID'] ),
 			'user_id'         => absint( $member_id ),
-			'created_by'      => isset( $current_user ) && $current_user->ID != 0 ? $current_user->ID : absint( $member_id ),
+			'created_by'      => isset( $current_user ) && 0 != $current_user->ID ? $current_user->ID : absint( $member_id ),
 			'transaction_id'  => $transaction_id,
 			'payment_method'  => ( $data['membership_data']['payment_method'] ) ? sanitize_text_field( $data['membership_data']['payment_method'] ) : '',
 			'total_amount'    => number_format( $total, 2, '.', '' ),
-			// UR-4386: a one-time free order (paid plan + 100% coupon, payment_method="free") has no
+			// UR-4386: a one-time free order (paid plan + 100% coupon, payment_method="free") has no.
 			// gateway step, so complete it immediately like a free plan.
 			'status'          => ( 'free' === $membership_meta['type'] || $is_admin || ( 'free' === ( $data['membership_data']['payment_method'] ?? '' ) && 0.0 === (float) $total && $coupon_discount_amount > 0 ) ) ? 'completed' : 'pending',
 			'order_type'      => $order_type,

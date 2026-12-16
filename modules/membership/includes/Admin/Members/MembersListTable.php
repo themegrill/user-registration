@@ -39,6 +39,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 * @global string $role
 		 * @global string $usersearch
 		 */
+		
 		public function prepare_items() {
 			global $role, $usersearch, $wpdb;
 
@@ -104,6 +105,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		/**
 		 * No items found text.
 		 */
+		
 		public function no_items() {
 			$image_url = esc_url( plugin_dir_url( UR_PLUGIN_FILE ) . 'assets/images/empty-table.png' );
 			?>
@@ -126,6 +128,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 * @return string
 		 * @throws Exception exception type.
 		 */
+		
 		public function single_row( $user_object, $style = '', $role = '', $numposts = 0 ) {
 			$user_id = $user_object['ID'];
 
@@ -223,9 +226,9 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 						case 'subscription_status':
 							$status       = $user_object['status'] ?? '';
 							$status_class = 'user-registration-badge user-registration-badge--secondary-subtle';
-							if ( $status == 'active' ) {
+							if ( 'active' == $status ) {
 								$status_class = 'user-registration-badge user-registration-badge--success-subtle';
-							} elseif ( $status == 'pending' ) {
+							} elseif ( 'pending' == $status ) {
 								$status_class = 'user-registration-badge user-registration-badge--warning';
 							}
 
@@ -233,7 +236,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 
 							if ( $pending_cancel_date ) {
 								$clock_icon = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
-								$row .= sprintf(
+								$row       .= sprintf(
 									'<span class="user-registration-badge user-registration-badge--danger-subtle urm-canceling-badge">%s%s</span>',
 									$clock_icon,
 									sprintf(
@@ -278,6 +281,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 *
 		 * @since 4.1
 		 */
+		
 		public function display_search_box() {
 
 			$input_id = 'user-registration-users-search-input';
@@ -333,6 +337,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 * @return array
 		 * @since 4.1
 		 */
+		
 		protected function get_all_membership_types() {
 			$forms = array(
 				'0' => __( 'All Plans', 'user-registration' ),
@@ -350,6 +355,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 * @return array
 		 * @since 4.1
 		 */
+		
 		protected function get_sortable_columns() {
 			return apply_filters(
 				'user_registration_pro_users_table_sortable_columns',
@@ -368,6 +374,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 *
 		 * @since 4.1
 		 */
+		
 		public function display() {
 			$this->display_tablenav( 'top' );
 			$this->screen->render_screen_reader_content( 'heading_list' );
@@ -393,6 +400,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 *
 		 * @since 4.1
 		 */
+		
 		protected function display_tablenav( $which ) {
 			if ( 'top' === $which ) {
 				wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -427,6 +435,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		protected function footer_text() {
 			$total_items    = $this->_pagination_args['total_items'];
 			$current        = $this->get_pagenum();
@@ -447,6 +456,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		protected function get_bulk_actions() {
 			$actions = array();
 			if ( is_multisite() ) {
@@ -465,6 +475,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 *
 		 * @return string[]
 		 */
+		
 		public function get_roles() {
 			$roles = wp_roles()->role_names;
 
@@ -476,6 +487,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_all_memberships() {
 			$posts        = get_posts(
 				array(
@@ -502,6 +514,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 *
 		 * @return array|object|\stdClass|void|null
 		 */
+		
 		public function get_user_membership( $userId ) {
 			$members_repository = new MembersRepository();
 

@@ -24,6 +24,7 @@ class UR_Form_Field_Checkbox extends UR_Form_Field {
 	/**
 	 * Get Instance of class.
 	 */
+	
 	public static function get_instance() {
 		// If the single instance hasn't been set, set it now.
 		if ( is_null( self::$_instance ) ) {
@@ -36,6 +37,7 @@ class UR_Form_Field_Checkbox extends UR_Form_Field {
 	/**
 	 * Constructor.
 	 */
+	
 	public function __construct() {
 
 		$this->id                       = 'user_registration_checkbox';
@@ -73,6 +75,7 @@ class UR_Form_Field_Checkbox extends UR_Form_Field {
 	/**
 	 * Get Registered admin fields.
 	 */
+	
 	public function get_registered_admin_fields() {
 
 		return '<li id="' . esc_attr( $this->id ) . '_list " class="ur-registered-item draggable" data-field-id="' . esc_attr( $this->id ) . '"><span class="' . esc_attr( $this->registered_fields_config['icon'] ) . '"></span>' . esc_html( $this->registered_fields_config['label'] ) . '</li>';
@@ -86,6 +89,7 @@ class UR_Form_Field_Checkbox extends UR_Form_Field {
 	 * @param [string] $filter_hook Hook.
 	 * @param [int]    $form_id Form id.
 	 */
+	
 	public function validation( $single_form_field, $form_data, $filter_hook, $form_id ) {
 		// Custom Field Validation here..
 
@@ -93,8 +97,8 @@ class UR_Form_Field_Checkbox extends UR_Form_Field {
 		$value       = $form_data->value;
 		$values      = is_array( $value ) ? $value : json_decode( (string) $value, true );
 		// Saving a profile with every option unticked sends 0, which means nothing is selected.
-		$values      = is_array( $values ) ? $values : ( '' === $value || null === $value || '0' === (string) $value ? array() : array( array() ) );
-		$options     = isset( $single_form_field->general_setting->options ) ? (array) $single_form_field->general_setting->options : array();
+		$values  = is_array( $values ) ? $values : ( '' === $value || null === $value || '0' === (string) $value ? array() : array( array() ) );
+		$options = isset( $single_form_field->general_setting->options ) ? (array) $single_form_field->general_setting->options : array();
 		if ( empty( $options ) && ! empty( $single_form_field->advance_setting->choices ) ) {
 			$options = explode( ',', $single_form_field->advance_setting->choices );
 		}

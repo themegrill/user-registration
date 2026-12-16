@@ -9,6 +9,9 @@ use WPEverest\URMembership\TableList;
 class MembershipRepository extends BaseRepository implements MembershipInterface {
 	protected $table, $members_meta, $posts_meta_table, $subscription_table;
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->table              = TableList::posts_table();
 		$this->members_meta       = TableList::users_meta_table();
@@ -20,8 +23,9 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	/**
 	 * @return array
 	 */
+	
 	public function get_all_membership() {
-		// TODO : maybe change this raw queries to wp_Query
+		// TODO : maybe change this raw queries to wp_Query.
 		global $wpdb;
 		$sql = "
 				SELECT wpp.ID,
@@ -51,6 +55,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	 *
 	 * @return array
 	 */
+	
 	public function get_all_memberships_without_status_filter() {
 		global $wpdb;
 		$sql = "
@@ -83,8 +88,9 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	 *
 	 * @return array|object|\stdClass|void|null
 	 */
+	
 	public function get_single_membership_by_ID( $id ) {
-		// TODO : maybe change this raw queries to wp_Query
+		// TODO : maybe change this raw queries to wp_Query.
 		global $wpdb;
 
 		return $wpdb->get_row(
@@ -109,6 +115,12 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	}
 
 
+	/**
+	 * Get multiple membership by ID.
+	 *
+	 * @param mixed $ids Ids.
+	 * @param mixed $order Order.
+	 */
 	public function get_multiple_membership_by_ID( $ids, $order = true ) {
 		global $wpdb;
 
@@ -119,7 +131,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 		$ids = array_filter( array_map( 'absint', $ids ) );
 
 		if ( empty( $ids ) ) {
-			return [];
+			return array();
 		}
 
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
@@ -141,10 +153,10 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 		";
 
 		if ( $order ) {
-			$sql .= ' ORDER BY wpp.ID DESC';
+			$sql       .= ' ORDER BY wpp.ID DESC';
 			$query_args = $ids;
 		} else {
-			$sql .= " ORDER BY FIELD(wpp.ID, $placeholders)";
+			$sql       .= " ORDER BY FIELD(wpp.ID, $placeholders)";
 			$query_args = array_merge( $ids, $ids );
 		}
 
@@ -163,6 +175,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	 *
 	 * @return bool
 	 */
+	
 	public function replace_old_form_shortcode_with_new( $form_id ) {
 		global $wpdb;
 		$new_shortcode = '[user_registration_form id="' . $form_id . '"]';
@@ -202,6 +215,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	 *
 	 * @return array|mixed|object|\stdClass[]|null
 	 */
+	
 	public function get_membership_forms() {
 		$like = '"field_key":"membership"';
 		$sql  = "
@@ -222,6 +236,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	 *
 	 * @return void
 	 */
+	
 	public function assign_users_to_new_form( $form_id ) {
 		$sql = "
 				 SELECT user_id
@@ -237,7 +252,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 		foreach ( $users as $user ) {
 
 			if ( ! add_user_meta( $user['user_id'], 'ur_form_id', $form_id, true ) ) {
-				// If the meta already exists, update it
+				// If the meta already exists, update it.
 				update_user_meta( $user['user_id'], 'ur_form_id', $form_id );
 			}
 		}
@@ -251,6 +266,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	 *
 	 * @return array|false|object|\stdClass|null
 	 */
+	
 	public function check_deletable_membership( $id, $statuses ) {
 		if ( ! is_array( $statuses ) ) {
 			return false;
@@ -285,6 +301,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	 * @param string $status Subscription status.
 	 * @return array Membership ID => member count.
 	 */
+	
 	public function count_members_by_membership( $status ) {
 		global $wpdb;
 		$sql  = "SELECT item_id, COUNT(DISTINCT user_id) AS total FROM {$this->subscription_table} WHERE status = %s GROUP BY item_id";
@@ -298,6 +315,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	 * @param int $id Membership post ID
 	 * @return bool|int|\mysqli_result|null
 	 */
+	
 	public function delete( $id ) {
 		$id = absint( $id );
 		if ( ! $id ) {
@@ -319,6 +337,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	 * @param string $ids Comma-separated membership IDs
 	 * @return bool|int|\mysqli_result|null
 	 */
+	
 	public function delete_multiple( $ids ) {
 		if ( empty( $ids ) ) {
 			return false;

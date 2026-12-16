@@ -16,6 +16,7 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 	/**
 	 *
 	 */
+	
 	public function __construct() {
 		$this->table       = TableList::orders_table();
 		$this->users_table = TableList::users_table();
@@ -28,6 +29,7 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 	 *
 	 * @return array|false|object|\stdClass|void
 	 */
+	
 	public function get_member_orders( $member_id ) {
 		$result = $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
@@ -50,6 +52,7 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 	 *
 	 * @return bool True for the one caller that moved the order from pending to completed.
 	 */
+	
 	public function complete_pending_order( $order_id, $transaction_id ) {
 		// phpcs:disable WordPress.DB.PreparedSQL -- Bound by prepare(); the sniff trips on the internal table name.
 		$updated = $this->wpdb()->query(
@@ -71,6 +74,7 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 	 *
 	 * @return array|false|object|\stdClass|void
 	 */
+	
 	public function get_member_all_orders( $member_id ) {
 		$result = $this->wpdb()->get_results(
 			$this->wpdb()->prepare(
@@ -85,11 +89,17 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 		return ! $result ? false : $result;
 	}
 
+	/**
+	 * Delete member order.
+	 *
+	 * @param mixed $member_id Member id.
+	 * @param mixed $delete_all Delete all.
+	 */
 	public function delete_member_order( $member_id, $delete_all = true ) {
 		( new OrdersRepository() )->release_member_coupon_claims( $member_id, ! $delete_all );
 
 		if ( $delete_all ) {
-			// Delete all orders for the member
+			// Delete all orders for the member.
 			$deleted = $this->wpdb()->query(
 				$this->wpdb()->prepare(
 					"DELETE FROM $this->table WHERE user_id = %d",
@@ -97,7 +107,7 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 				)
 			);
 		} else {
-			// Delete only the latest order for the member
+			// Delete only the latest order for the member.
 
 			$deleted = $this->wpdb()->query(
 				$this->wpdb()->prepare(
@@ -115,9 +125,14 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 			);
 		}
 
-		return $deleted !== false && $deleted > 0;
+		return false !== $deleted && $deleted > 0;
 	}
 
+	/**
+	 * Create member order.
+	 *
+	 * @param mixed $order_data Order data.
+	 */
 	public function create_member_order( $order_data ) {
 		$data = array(
 			'user_id'        => absint( $order_data['ur_member_id'] ),
@@ -151,6 +166,7 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 	 * @param string $status         Only match orders with this status, empty for any.
 	 * @return bool
 	 */
+	
 	public function does_transaction_id_exists( $transaction_id, $order_id, $status = '' ) {
 		global $wpdb;
 

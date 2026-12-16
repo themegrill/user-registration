@@ -35,6 +35,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		/**
 		 * Constructor of the class.
 		 */
+		
 		public function __construct() {
 			if ( ! function_exists( 'is_plugin_active' ) ) {
 				include_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -63,6 +64,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return string License key, empty string when none is saved.
 		 */
+		
 		public function get_base_product_license() {
 			return (string) get_option( 'user-registration_license_key', '' );
 		}
@@ -70,6 +72,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		/**
 		 * Get Pro addon file.
 		 */
+		
 		public function get_base_product() {
 			if ( $this->is_premium() ) {
 				return 'user-registration-pro';
@@ -83,6 +86,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return boolean
 		 */
+		
 		public function is_premium() {
 			if ( is_plugin_active( 'user-registration-pro/user-registration.php' ) ) {
 				return true;
@@ -96,6 +100,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_form_wise_user() {
 			return array(
 				'membership_form_users' => $this->get_form_users_count( true ),
@@ -113,6 +118,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array An array of payment methods and their corresponding order counts.
 		 */
+		
 		public function get_membership_gateway_usage() {
 			global $wpdb;
 
@@ -133,6 +139,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_payment_health() {
 			global $wpdb;
 
@@ -185,6 +192,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_form_users_count( $for_membership = false ) {
 			global $wpdb;
 			if ( $for_membership ) {
@@ -238,6 +246,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return int
 		 */
+		
 		public function get_user_count() {
 			global $wpdb;
 
@@ -257,6 +266,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return int
 		 */
+		
 		public function get_form_count() {
 			global $wpdb;
 
@@ -276,6 +286,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return int
 		 */
+		
 		public function get_ai_form_count() {
 			global $wpdb;
 
@@ -294,6 +305,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_plugin_lists() {
 			$is_premium        = $this->is_premium();
 			$base_product      = $this->get_base_product();
@@ -396,6 +408,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_global_settings() {
 			$global_settings = array();
 			$settings        = $this->setting_keys();
@@ -432,6 +445,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return boolean
 		 */
+		
 		public function is_usage_allowed() {
 			return ur_option_checked( 'user_registration_allow_usage_tracking', false );
 		}
@@ -443,6 +457,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_logger_data( $data ) {
 			// The tracking API keeps only the latest payload per site, so an empty SDK ping would wipe the full report.
 			if ( ! $this->is_usage_allowed() ) {
@@ -459,6 +474,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function init_usage() {
 			if ( wp_doing_cron() ) {
 				add_action( 'user_registration_usage_stats_scheduled_events', array( $this, 'process' ) );
@@ -475,6 +491,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return mixed
 		 */
+		
 		public function run_on_save( $old_value, $value, $option ) {
 			// Opting out removes the stored copy of the last report and Email Health usage counters.
 			if ( ! ur_string_to_bool( $value ) ) {
@@ -497,6 +514,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function schedule_onboarding_report() {
 			if ( $this->is_usage_allowed() ) {
 				wp_schedule_single_event( time(), self::ONBOARDING_REPORT_EVENT );
@@ -510,6 +528,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function send_onboarding_report() {
 			if ( $this->is_usage_allowed() ) {
 				$this->call_api();
@@ -521,6 +540,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function process() {
 
 			if ( ! $this->is_usage_allowed() ) {
@@ -548,6 +568,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 * @return string
 		 * @since 4.3.0
 		 */
+		
 		private function get_stats_api_url() {
 			return self::REMOTE_URL . ( ( defined( 'UR_DEV' ) && UR_DEV ) ? 'dev/log' : 'tracking/log' );
 		}
@@ -557,6 +578,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_form_settings() {
 			$form_settings = array();
 			$forms         = ur_get_all_user_registration_form();
@@ -580,6 +602,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		private function get_form_specific_settings( $form_id ) {
 
 			$form_settings = ur_admin_form_settings_fields( $form_id );
@@ -621,6 +644,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_onboarding_data() {
 			$onboarding = get_option( self::OPTION_ONBOARDING_SNAPSHOT, array() );
 
@@ -638,6 +662,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array<string, mixed>
 		 */
+		
 		public function get_email_health_data() {
 			if ( ! class_exists( 'UR_Email_Health' ) ) {
 				return array();
@@ -652,6 +677,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function call_api() {
 			global $wpdb;
 			ur_get_logger()->debug( '------------- TG SDK API log tracking initiated -------------', array( 'source' => 'urm-tg-sdk-logs' ) );
@@ -701,6 +727,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return int
 		 */
+		
 		private function get_sites_total() {
 
 			return function_exists( 'get_blog_count' ) ? (int) get_blog_count() : 1;
@@ -709,6 +736,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		/**
 		 * Get Timezone Offset.
 		 */
+		
 		private function get_timezone_offset() {
 
 			// It was added in WordPress 5.3.
@@ -744,6 +772,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 * @param string $url URL.
 		 * @param array  $data Data.
 		 */
+		
 		public function send_request( $url, $data ) {
 			$headers  = array(
 				'Content-Type' => 'application/json',
@@ -772,6 +801,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		private function setting_keys() {
 			return array(
 				'user-registration'                => array(
@@ -895,6 +925,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @since 4.0
 		 */
+		
 		public function on_module_activate( $slug ) {
 			$our_modules  = $this->get_modules();
 			$module_lists = wp_list_pluck( $our_modules, 'slug' );
@@ -911,6 +942,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @since 4.0
 		 */
+		
 		public function get_modules() {
 			$all_modules = file_get_contents( ur()->plugin_path() . '/assets/extensions-json/all-features.json' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin file, not a remote URL.
 
@@ -926,6 +958,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_base_info() {
 			$data                = array();
 			$theme               = wp_get_theme();

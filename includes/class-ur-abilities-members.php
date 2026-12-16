@@ -15,6 +15,7 @@ class UR_Abilities_Members {
 	 * @param array $input Validated input.
 	 * @return array
 	 */
+	
 	public static function list_members( $input ) {
 		$page = UR_Abilities_Common::page( $input );
 		if ( isset( $input['status'] ) || isset( $input['email_verified'] ) ) {
@@ -44,6 +45,7 @@ class UR_Abilities_Members {
 	 * @param array $page  Page response.
 	 * @return array|WP_Error
 	 */
+	
 	private static function filter_members( $input, $page ) {
 		$filters = array();
 		if ( isset( $input['status'] ) ) {
@@ -99,6 +101,7 @@ class UR_Abilities_Members {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function get_member( $input ) {
 		$query = new WP_User_Query(
 			self::member_query( array() ) + array(
@@ -138,6 +141,7 @@ class UR_Abilities_Members {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
+	
 	public static function preview_approve_member( $input ) {
 		$user = self::moderated_member( $input['id'], 'approved' );
 
@@ -157,6 +161,7 @@ class UR_Abilities_Members {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function approve_member( $input ) {
 		return self::moderate( $input['id'], true );
 	}
@@ -169,6 +174,7 @@ class UR_Abilities_Members {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
+	
 	public static function preview_deny_member( $input ) {
 		$user = self::moderated_member( $input['id'], 'denied' );
 
@@ -188,6 +194,7 @@ class UR_Abilities_Members {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function deny_member( $input ) {
 		return self::moderate( $input['id'], false );
 	}
@@ -200,6 +207,7 @@ class UR_Abilities_Members {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function resend_verification_email( $input ) {
 		$user = self::moderated_member( $input['id'] );
 
@@ -225,6 +233,7 @@ class UR_Abilities_Members {
 	 * @param string $target Status the change would set, to stop a change that does nothing.
 	 * @return WP_User|WP_Error
 	 */
+	
 	private static function moderated_member( $id, $target = '' ) {
 		$query = new WP_User_Query(
 			self::member_query( array() ) + array(
@@ -259,6 +268,7 @@ class UR_Abilities_Members {
 	 * @param bool $approve True to approve, false to deny.
 	 * @return array|WP_Error
 	 */
+	
 	private static function moderate( $id, $approve ) {
 		$user = self::moderated_member( $id, $approve ? 'approved' : 'denied' );
 
@@ -277,6 +287,7 @@ class UR_Abilities_Members {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function get_registration_stats( $input ) {
 		$from  = isset( $input['date_from'] ) ? $input['date_from'] : gmdate( 'Y-m-d', strtotime( '-29 days' ) );
 		$to    = isset( $input['date_to'] ) ? $input['date_to'] : gmdate( 'Y-m-d' );
@@ -347,6 +358,7 @@ class UR_Abilities_Members {
 	 * @param array $input Validated input.
 	 * @return array
 	 */
+	
 	private static function member_query( $input ) {
 		$forms = array(
 			'key'     => 'ur_form_id',
@@ -376,6 +388,7 @@ class UR_Abilities_Members {
 	 * @param WP_User $user Member.
 	 * @return array
 	 */
+	
 	private static function member( $user ) {
 		$email_status = get_user_meta( $user->ID, 'ur_confirm_email', true );
 		return array(
@@ -396,6 +409,7 @@ class UR_Abilities_Members {
 	 * @param WP_User $user Member.
 	 * @return string
 	 */
+	
 	private static function status( $user ) {
 		$manager = new UR_Admin_User_Manager( $user );
 		$result  = $manager->get_user_status();
@@ -416,6 +430,7 @@ class UR_Abilities_Members {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
+	
 	public static function preview_delete_member( $input ) {
 		$request = self::member_deletion( $input );
 
@@ -449,6 +464,7 @@ class UR_Abilities_Members {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function delete_member( $input ) {
 		$request = self::member_deletion( $input );
 
@@ -467,6 +483,7 @@ class UR_Abilities_Members {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error User, whether they own content, and who gets it.
 	 */
+	
 	private static function member_deletion( $input ) {
 		$query = new WP_User_Query(
 			self::member_query( array() ) + array(

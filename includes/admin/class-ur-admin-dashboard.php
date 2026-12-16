@@ -18,6 +18,7 @@ class UR_Admin_Dashboard {
 	/**
 	 * Show the Dashboard Page.
 	 */
+	
 	public static function output() {
 		$dashboard_asset = file_exists( UR()->plugin_path() . '/chunks/dashboard.asset.php' ) ? require_once UR()->plugin_path() . '/chunks/dashboard.asset.php' : array(
 			'dependencies' => array(),
@@ -48,13 +49,13 @@ class UR_Admin_Dashboard {
 		$installed_theme_slugs = array_keys( wp_get_themes() );
 		$current_theme         = get_stylesheet();
 
-		// Get site assistant data from core function
+		// Get site assistant data from core function.
 		$site_assistant_data = ur_get_site_assistant_data();
 
 		// Built here, not in ur_get_site_assistant_data(), because that also runs on every admin page for the menu badge.
 		$site_assistant_data['unlinked_users_preview'] = $site_assistant_data['unlinked_users_handled'] ? array() : ur_get_unlinked_users_preview();
 
-		// Count custom content restriction rules (excluding membership rules)
+		// Count custom content restriction rules (excluding membership rules).
 		$custom_rules_count = urcr_get_custom_rules_count( array( 'custom', 'is_migrated' ) );
 
 		wp_localize_script(
@@ -126,6 +127,7 @@ class UR_Admin_Dashboard {
 	 *
 	 * @since 1.0.0
 	 */
+	
 	public static function dashboard_page_body() {
 		?>
 		<body class="user-registration-dashboard notranslate" translate="no">
@@ -141,6 +143,7 @@ class UR_Admin_Dashboard {
 	 *
 	 * @since 1.0.0
 	 */
+	
 	public static function dashboard_page_footer() {
 		if ( function_exists( 'wp_print_media_templates' ) ) {
 			wp_print_media_templates();

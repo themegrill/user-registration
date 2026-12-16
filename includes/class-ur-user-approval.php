@@ -19,10 +19,11 @@ class UR_User_Approval {
 	/**
 	 * UR_User_Approval constructor.
 	 */
+	
 	public function __construct() {
 
 		// -------------------- ACTIONS & FILTERS --------------------
-		// Additional checks
+		// Additional checks.
 		add_action( 'after_setup_theme', array( $this, 'check_status_on_page' ) );
 
 		// Handle user Sign in.
@@ -63,6 +64,7 @@ class UR_User_Approval {
 	 *
 	 * @return mixed
 	 */
+	
 	public function registration_completed_message( $errors ) {
 
 		if ( ! ( isset( $_GET['checkemail'] ) && 'registered' === $_GET['checkemail'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -78,6 +80,7 @@ class UR_User_Approval {
 	 * @param mixed $user_login Username.
 	 * @param mixed $user Users Object.
 	 */
+	
 	public function track_first_login( $user_login, $user ) {
 
 		$form_id = ur_get_form_id_by_userid( $user->ID );
@@ -96,6 +99,7 @@ class UR_User_Approval {
 	 * @param int   $user_id User ID.
 	 * @param mixed $alert_user Alert User.
 	 */
+	
 	public function send_notification_to_user_about_status_changing( $status, $user_id, $alert_user ) {
 
 		$form_id = ur_get_form_id_by_userid( $user_id );
@@ -126,6 +130,7 @@ class UR_User_Approval {
 	 *
 	 * @param int $user_id User ID.
 	 */
+	
 	public function send_request_notification_to_admin( $user_id ) {
 
 		// If the user is created by admin or if the admin alert is disabled, doesn't send the email to the admin.
@@ -141,6 +146,7 @@ class UR_User_Approval {
 	 * @param int   $form_id Form ID.
 	 * @param int   $user_id User ID.
 	 */
+	
 	public function set_user_status( $form_data, $form_id, $user_id ) {
 
 		if ( 'admin_approval' === ur_get_user_login_option( $user_id ) ) {
@@ -177,6 +183,7 @@ class UR_User_Approval {
 	 *
 	 * @return string
 	 */
+	
 	private static function format_pending_payment_message( $template, $payment_url ) {
 		return strtr(
 			$template,
@@ -196,6 +203,7 @@ class UR_User_Approval {
 	 *
 	 * @return \WP_Error
 	 */
+	
 	public function check_status_on_login( $user, $password ) {
 
 		if ( ! $user instanceof WP_User ) {
@@ -400,12 +408,20 @@ class UR_User_Approval {
 		return $user;
 	}
 
+	/**
+	 * Check user membership.
+	 *
+	 * @param mixed $membership Membership.
+	 * @param mixed $user User.
+	 * @param mixed $last_order Last order.
+	 * @param mixed $login_option Login option.
+	 */
 	public function check_user_membership( $membership, $user, $last_order, $login_option ) {
 		$membership_status = count( $membership ) < 2 && ! empty( $membership ) ? $membership[0]['status'] : 'active';
 
 		switch ( $membership_status ) {
 			case 'pending':
-				if ( ( $last_order['payment_method'] === 'paypal' || $last_order['payment_method'] === 'mollie' ) && $last_order['status'] === 'pending' && 'payment' === $login_option ) {
+				if ( ( 'paypal' === $last_order['payment_method'] || 'mollie' === $last_order['payment_method'] ) && 'pending' === $last_order['status'] && 'payment' === $login_option ) {
 					break;
 				}
 				$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your subscription is not active. Please contact administrator.', 'user-registration' );
@@ -418,6 +434,11 @@ class UR_User_Approval {
 		}
 	}
 
+	/**
+	 * Check membership payment status.
+	 *
+	 * @param mixed $user User.
+	 */
 	public function check_membership_payment_status( $user ) {
 	}
 
@@ -425,6 +446,7 @@ class UR_User_Approval {
 	 * Check on every page if the current user is actual approved, otherwise logout him
 	 * This is an additional protection against that themes or plugins that login users automatically after sign up
 	 */
+	
 	public function check_status_on_page() {
 
 		if ( ! is_user_logged_in() ) {
@@ -474,6 +496,7 @@ class UR_User_Approval {
 	 *
 	 * @return bool
 	 */
+	
 	protected function is_admin_creation_process() {
 		return (
 			is_admin() &&
@@ -488,6 +511,7 @@ class UR_User_Approval {
 	 *
 	 * @param int $user_id User Id.
 	 */
+	
 	public function disconnect_user_session( $user_id ) {
 
 		if ( 'admin_approval' === ur_get_user_login_option( $user_id ) ) {
@@ -507,6 +531,7 @@ class UR_User_Approval {
 	 *
 	 * @return \WP_Error
 	 */
+	
 	public function allow_password_reset( $result, $user_id ) {
 
 		$user_manager = new UR_Admin_User_Manager( $user_id );
@@ -526,6 +551,7 @@ class UR_User_Approval {
 	 *
 	 * @param \WP_Query $query Query.
 	 */
+	
 	public function hide_not_approved_users_in_frontend( $query ) {
 
 		// If this is not a frontend page, then do nothing.

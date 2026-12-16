@@ -27,7 +27,7 @@
 						<option
 							value="access_period"><?php esc_html_e( 'Period after Registration', 'user-registration' ); ?></option>
 						<option value="user_state"><?php esc_html_e( 'User State', 'user-registration' ); ?></option>
-						<?php if ( (function_exists('ur_check_module_activation')) && ur_check_module_activation('membership') ): ?>
+						<?php if ( ( function_exists( 'ur_check_module_activation' ) ) && ur_check_module_activation( 'membership' ) ) : ?>
 							<option
 								value="membership"><?php esc_html_e( 'Membership', 'user-registration' ); ?></option>
 						<?php endif; ?>

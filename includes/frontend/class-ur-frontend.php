@@ -38,6 +38,7 @@ class UR_Frontend {
 	/**
 	 * Class Constructor.
 	 */
+	
 	public function __construct() {
 		add_action( 'init', array( $this, 'includes' ) );
 		add_action( 'after_setup_theme', array( $this, 'prevent_admin_access' ) );
@@ -53,6 +54,7 @@ class UR_Frontend {
 	/**
 	 * Set instance.
 	 */
+	
 	public static function instance() {
 		// If the single instance hasn't been set, set it now.
 		if ( is_null( self::$_instance ) ) {
@@ -69,6 +71,7 @@ class UR_Frontend {
 	 * @param int   $user_id User ID.
 	 * @param int   $form_id Form ID.
 	 */
+	
 	public function user_registration_before_save_profile_details( $profile, $user_id, $form_id ) {
 
 		// phpcs:disable WordPress.Security.NonceVerification
@@ -135,6 +138,7 @@ class UR_Frontend {
 	/**
 	 * Prevent any user who cannot 'edit_posts' from accessing admin.
 	 */
+	
 	public function prevent_admin_access() {
 		$user_id = get_current_user_id();
 
@@ -160,6 +164,7 @@ class UR_Frontend {
 	/**
 	 * Includes files.
 	 */
+	
 	public function includes() {
 		include_once UR_ABSPATH . 'includes' . UR_DS . 'frontend' . UR_DS . 'class-ur-frontend-form-handler.php';
 	}
@@ -170,6 +175,7 @@ class UR_Frontend {
 	 * @param mixed $field_object Field Object.
 	 * @param int   $form_id Form ID.
 	 */
+	
 	public function user_registration_frontend_form( $field_object, $form_id ) {
 		$class_name = ur_load_form_field_class( $field_object->field_key );
 		if ( class_exists( $class_name ) ) {
@@ -195,6 +201,7 @@ class UR_Frontend {
 	 * @since  1.4.2
 	 * @return  $attributes
 	 */
+	
 	public function user_registration_my_account_layout( $attributes ) {
 
 		if ( is_user_logged_in() ) {
@@ -203,6 +210,12 @@ class UR_Frontend {
 		}
 		return $attributes;
 	}
+	/**
+	 * Login redirect.
+	 *
+	 * @param mixed $redirect Redirect.
+	 * @param mixed $user User.
+	 */
 	public function login_redirect( $redirect, $user ) {
 		if ( ! ur_string_to_bool( get_option( 'user_registration_login_options_enable_custom_redirect', false ) ) ) {
 			return $redirect;
@@ -254,6 +267,7 @@ class UR_Frontend {
 	 * @param string[] $hosts Allowed redirect host names.
 	 * @return string[] Allowed redirect host names.
 	 */
+	
 	public function allow_custom_redirect_host( $hosts ) {
 		if ( ! ur_string_to_bool( get_option( 'user_registration_login_options_enable_custom_redirect', false ) ) ) {
 			return $hosts;
@@ -278,6 +292,11 @@ class UR_Frontend {
 		return $hosts;
 	}
 
+	/**
+	 * Logout redirect.
+	 *
+	 * @param mixed $redirect Redirect.
+	 */
 	public function logout_redirect( $redirect ) {
 		if ( ! ur_string_to_bool( get_option( 'user_registration_login_options_enable_custom_redirect', false ) ) ) {
 			return $redirect;
@@ -314,6 +333,7 @@ class UR_Frontend {
 	 *
 	 * @since 1.6.0
 	 */
+	
 	public function prevent_core_login_page() {
 		global $action;
 		$login_page     = get_post( get_option( 'user_registration_login_options_login_redirect_url', 'unset' ) );
@@ -406,6 +426,7 @@ class UR_Frontend {
 	/**
 	 * Check if can add payment tabs.
 	 */
+	
 	public function ur_register_payment_tab_if_eligible() {
 		// Rewrite rules are global, so the endpoints are always registered regardless of the current user.
 		$this->ur_add_payments_tab_endpoint();
@@ -451,6 +472,7 @@ class UR_Frontend {
 	 *
 	 * @param array $items Items.
 	 */
+	
 	public function urm_payment_history_tab( $items ) {
 		$new_items                 = array();
 		$new_items['urm-payments'] = __( 'Payments', 'user-registration' );
@@ -466,6 +488,7 @@ class UR_Frontend {
 	 * @param mixed $new_items New items.
 	 * @param mixed $before Before item.
 	 */
+	
 	public function insert_after_helper( $items, $new_items, $after ) {
 
 		$keys     = array_keys( $items );
@@ -488,6 +511,7 @@ class UR_Frontend {
 	/**
 	 * Membership tab content.
 	 */
+	
 	public function user_registration_urm_payments_tab_endpoint_content() {
 
 		$user = wp_get_current_user();
@@ -540,6 +564,7 @@ class UR_Frontend {
 	 *
 	 * @return array
 	 */
+	
 	private function get_user_payments( $page = 1, $per_page = 10 ) {
 		$user_id     = get_current_user_id();
 		$user_source = get_user_meta( $user_id, 'ur_registration_source', true );
@@ -605,6 +630,7 @@ class UR_Frontend {
 	/**
 	 * Add Membership tab endpoint.
 	 */
+	
 	public function ur_add_payments_tab_endpoint() {
 		$mask = Ur()->query->get_endpoints_mask();
 
@@ -615,6 +641,7 @@ class UR_Frontend {
 	/**
 	 * Add Membership tab endpoint.
 	 */
+	
 	public function ur_add_membership_tab_endpoint() {
 		$mask = Ur()->query->get_endpoints_mask();
 
@@ -627,6 +654,7 @@ class UR_Frontend {
 	 *
 	 * @param array $items Items.
 	 */
+	
 	public function ur_membership_tab( $items ) {
 		$new_items                  = array();
 		$new_items['ur-membership'] = __( 'Subscriptions', 'user-registration' );
@@ -638,6 +666,7 @@ class UR_Frontend {
 	/**
 	 * Membership tab content.
 	 */
+	
 	public function user_registration_membership_tab_endpoint_content() {
 		$user_id         = get_current_user_id();
 		$user_source     = get_user_meta( $user_id, 'ur_registration_source', true );
@@ -687,7 +716,7 @@ class UR_Frontend {
 
 					$last_order = $members_order_repository->get_member_orders( $user_id );
 					$bank_data  = array();
-					if ( ! empty( $last_order ) && $last_order['status'] == 'pending' && $last_order['payment_method'] === 'bank' ) {
+					if ( ! empty( $last_order ) && 'pending' == $last_order['status'] && 'bank' === $last_order['payment_method'] ) {
 						$bank_data = array(
 							'show_bank_notice' => true,
 							'bank_data'        => get_option( 'user_registration_global_bank_details', '' ),
@@ -779,7 +808,7 @@ class UR_Frontend {
 						$data['period'] = $amount;
 					}
 
-					// UR-4386: Local Currency terms show the full recurring price via the stored converted
+					// UR-4386: Local Currency terms show the full recurring price via the stored converted.
 					// amount, not total_amount (a coupon discounts the first order, e.g. 100% => 0).
 					if ( 'free' !== ( $membership['post_content']['type'] ?? '' ) ) {
 						$period_order = $orders_repository->get_order_by_subscription( $membership['subscription_id'] );
@@ -813,7 +842,7 @@ class UR_Frontend {
 					}
 
 					$subscription_last_order = $orders_repository->get_order_by_subscription( $membership['subscription_id'] );
-					if ( ! empty( $subscription_last_order ) && $subscription_last_order['status'] === 'completed' ) {
+					if ( ! empty( $subscription_last_order ) && 'completed' === $subscription_last_order['status'] ) {
 						$data = apply_filters( 'user_registration_membership_add_team_data_if_exists', $data, $subscription_last_order );
 					}
 
@@ -841,11 +870,11 @@ class UR_Frontend {
 			$payment_details['membership']['user_id']         = $user_id;
 			$payment_details['membership']['cancel_sub']      = get_user_meta( $user_id, 'ur_payment_cancel_sub', true );
 
-			$payment_details['membership']['post_content']       = array(
+			$payment_details['membership']['post_content'] = array(
 				'type'   => 'subscription',
 				'status' => 'active' === $ur_payment_subscription_status,
 			);
-			$payment_details['membership']['status'] = $ur_payment_subscription_status;
+			$payment_details['membership']['status']       = $ur_payment_subscription_status;
 
 			$subscription_expiry = get_user_meta( $user_id, 'ur_payment_subscription_expiry', true );
 			$next_billing_date   = get_user_meta( $user_id, 'ur_payment_next_billing_date', true );

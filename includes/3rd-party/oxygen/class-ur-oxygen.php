@@ -20,6 +20,7 @@ class UR_OXYGEN {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function __construct() {
 
 		// $this->setup();
@@ -31,6 +32,7 @@ class UR_OXYGEN {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function setup() {
 		if ( ! class_exists( 'OxyEl' ) ) {
 			return;
@@ -49,6 +51,7 @@ class UR_OXYGEN {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function add_accordion_section() {
 		$brand_name = __( 'User Registration & Membership', 'user-registration' );
 		\CT_Toolbar::oxygen_add_plus_accordion_section( 'user-registration', $brand_name );
@@ -59,6 +62,7 @@ class UR_OXYGEN {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function custom_init() {
 		wp_register_style( 'user-registration-general', UR()->plugin_url() . '/assets/css/user-registration.css', array(), UR()->version );
 		wp_register_style( 'user-registration-my-account', UR()->plugin_url() . '/assets/css/my-account-layout.css', array(), UR()->version );
@@ -67,9 +71,12 @@ class UR_OXYGEN {
 		wp_enqueue_style( 'user-registration-my-account' );
 	}
 
+	/**
+	 * Enqueue oxygen editor styles.
+	 */
 	public function enqueue_oxygen_editor_styles() {
 		if ( ! isset( $_GET['ct_builder'] ) ) {
-			return; // not Oxygen panel
+			return; // not Oxygen panel.
 		}
 		wp_register_style( 'user-registration-admin', UR()->plugin_url() . '/assets/css/admin.css', array(), UR()->version );
 		wp_enqueue_style( 'user-registration-admin' );
@@ -80,6 +87,7 @@ class UR_OXYGEN {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function register_add_plus_subsections() {
 		do_action( 'oxygen_add_plus_user-registration_forms' );
 	}
@@ -89,6 +97,7 @@ class UR_OXYGEN {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function register_widgets() {
 		require_once UR_ABSPATH . 'includes/3rd-party/oxygen/widgets/class-ur-oxygen-widget-registration.php';
 		require_once UR_ABSPATH . 'includes/3rd-party/oxygen/widgets/class-ur-oxygen-widget-login.php';
@@ -102,7 +111,7 @@ class UR_OXYGEN {
 		new UR_OXYGEN_WIDGET_EDITPROFILE();
 		new UR_OXYGEN_WIDGET_EDITPASSWORD();
 
-		// include if pro version
+		// include if pro version.
 		if ( is_plugin_active( 'user-registration-pro/user-registration.php' ) ) {
 			require_once UR_ABSPATH . 'includes/3rd-party/oxygen/widgets/class-ur-oxygen-widget-popup.php';
 			require_once UR_ABSPATH . 'includes/3rd-party/oxygen/widgets/class-ur-oxygen-widget-profile-details.php';

@@ -581,7 +581,7 @@ if ( ! function_exists( 'urm_get_membership_process' ) ) {
 	function urm_get_membership_process( $user_id ) {
 		$process = get_user_meta( $user_id, 'urm_membership_process', true );
 
-		// If nothing is stored, initialize fresh structure
+		// If nothing is stored, initialize fresh structure.
 		if ( empty( $process ) || ! is_array( $process ) ) {
 			$process = array(
 				'upgrade'  => array(),
@@ -592,7 +592,7 @@ if ( ! function_exists( 'urm_get_membership_process' ) ) {
 			return $process;
 		}
 
-		// Ensure all keys exist
+		// Ensure all keys exist.
 		if ( ! isset( $process['upgrade'] ) || ! is_array( $process['upgrade'] ) ) {
 			$process['upgrade'] = array();
 		}
@@ -901,4 +901,4 @@ foreach ( $modules as $module_key => $function_name ) {
 		);
 	}
 }
-// deprecating function code ends
+// deprecating function code ends.

@@ -38,6 +38,7 @@ class Frontend {
 	/**
 	 * Hook in tabs.
 	 */
+	
 	public function __construct() {
 		$this->init_hooks();
 	}
@@ -48,6 +49,7 @@ class Frontend {
 	 * @return void
 	 * @since 1.0.0
 	 */
+	
 	private function init_hooks() {
 		add_action( 'wp_enqueue_membership_scripts', array( $this, 'load_scripts' ), 10, 2 );
 
@@ -58,6 +60,12 @@ class Frontend {
 	}
 
 	// UR-4710: Grant a deferred paid-membership role once the member logs in with an active subscription.
+	/**
+	 * Reconcile membership role.
+	 *
+	 * @param mixed $user_login User login.
+	 * @param mixed $user User.
+	 */
 	public function reconcile_membership_role( $user_login, $user ) {
 		if ( $user instanceof \WP_User ) {
 			( new \WPEverest\URMembership\Admin\Services\MembersService() )->maybe_grant_pending_role( $user->ID );
@@ -71,6 +79,7 @@ class Frontend {
 	 * @param mixed $new_items New items.
 	 * @param mixed $before Before item.
 	 */
+	
 	public function delete_account_insert_before_helper( $items, $new_items, $before ) {
 
 		// Search for the item position.
@@ -87,6 +96,7 @@ class Frontend {
 	/**
 	 * Membership tab content.
 	 */
+	
 	public function user_registration_membership_tab_endpoint_content( $membership_data ) {
 
 		if ( ur_check_module_activation( 'membership' ) ) {
@@ -145,6 +155,7 @@ class Frontend {
 	 *
 	 * @return bool
 	 */
+	
 	private function is_stripe_script_needed() {
 		$stripe_settings = StripeService::get_stripe_settings();
 
@@ -166,6 +177,7 @@ class Frontend {
 	 *
 	 * @since 1.0.0
 	 */
+	
 	public function load_scripts() {
 
 		// Enqueue frontend scripts here.
@@ -195,6 +207,7 @@ class Frontend {
 	 *
 	 * @return void
 	 */
+	
 	public function localize_scripts() {
 		$currency             = get_option( 'user_registration_payment_currency', 'USD' );
 		$currencies           = ur_payment_integration_get_currencies();
@@ -267,6 +280,7 @@ class Frontend {
 	 *
 	 * @return array An associative array of internationalized labels.
 	 */
+	
 	public function get_i18_labels() {
 
 		return array(
@@ -301,7 +315,7 @@ class Frontend {
 			'i18n_close'                                   => __( 'Close', 'user-registration' ),
 			'i18n_cancel_membership_subtitle'              => __( 'Are you sure you want to cancel this membership permanently?', 'user-registration' ),
 			'i18n_sending_text'                            => __( 'Sending ...', 'user-registration' ),
-			// Payment processing overlay labels
+			// Payment processing overlay labels.
 			'i18n_payment_processing_title'                => __( 'Processing Payment', 'user-registration' ),
 			'i18n_payment_processing_message'              => __( 'Please wait while we securely process your payment. Do not close this page.', 'user-registration' ),
 			'i18n_payment_completing_title'                => __( 'Completing Payment', 'user-registration' ),
@@ -315,6 +329,9 @@ class Frontend {
 		);
 	}
 
+	/**
+	 * Set thank you transient.
+	 */
 	public function set_thank_you_transient() {
 		if ( ! isset( $_GET['urm_uuid'] ) || ! isset( $_GET['thank_you'] ) ) {
 			return;
@@ -331,6 +348,7 @@ class Frontend {
 	 *
 	 * @return void
 	 */
+	
 	public function clear_upgrade_data() {
 		// Never clear in-flight upgrade meta during AJAX, REST, or cron requests.
 		if ( wp_doing_ajax() || wp_doing_cron() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
@@ -410,6 +428,7 @@ class Frontend {
 	 * @param int $old_item_id Membership ID the member is upgrading from.
 	 * @return void
 	 */
+	
 	private function release_stripe_upgrade_state( $user_id, $old_item_id ) {
 		delete_user_meta( $user_id, 'urm_next_subscription_data' );
 		delete_user_meta( $user_id, 'urm_previous_subscription_data' );
@@ -435,6 +454,7 @@ class Frontend {
 	 * @param int   $form_id        Form ID.
 	 * @return void
 	 */
+	
 	public function validate_stripe_card_before_register( $valid_form_data, $form_id ) {
 		$pm_id_value = isset( $_POST['urm_stripe_pm_id'] ) ? sanitize_text_field( wp_unslash( $_POST['urm_stripe_pm_id'] ) ) : 'NOT_SET'; // phpcs:ignore WordPress.Security.NonceVerification
 

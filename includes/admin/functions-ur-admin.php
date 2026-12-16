@@ -741,17 +741,17 @@ if ( ! function_exists( 'ur_check_products_version' ) ) {
 							$sub_operator = $version_to_compare;
 						} else {
 							$plugin_version = get_plugin_version( $plugin_slug );
-							// Extract the operator and the number
+							// Extract the operator and the number.
 							preg_match( '/([<>!=]=?)(\d+(\.\d+)+)/', $version_to_compare, $matches );
 							$numeric_operator   = $matches[1];
 							$version_to_compare = $matches[2];
 
 							if ( ! empty( $plugin_version ) ) {
 								$valid = version_compare( $plugin_version, $version_to_compare, $numeric_operator );
-								if ( $valid && $sub_operator == 'OR' ) {
+								if ( $valid && 'OR' == $sub_operator ) {
 									array_push( $valid_plugins, $valid );
 									break;
-								} elseif ( $valid && $sub_operator == 'AND' ) {
+								} elseif ( $valid && 'AND' == $sub_operator ) {
 									array_push( $valid_plugins, $valid );
 									continue;
 								}
@@ -767,7 +767,7 @@ if ( ! function_exists( 'ur_check_products_version' ) ) {
 				if ( 'themes' === $key ) {
 					foreach ( $value as $theme_slug => $version_to_compare ) {
 						$theme_version = get_theme_version( $theme_slug );
-						// Extract the operator and the number
+						// Extract the operator and the number.
 						preg_match( '/([<>!=]=?)(\d+(\.\d+)+)/', $version_to_compare, $matches );
 						$numeric_operator   = $matches[1];
 						$version_to_compare = $matches[2];
@@ -802,7 +802,7 @@ if ( ! function_exists( 'ur_check_condition_operator' ) ) {
 	 * @return bool
 	 */
 	function ur_check_condition_operator( $condition_to_validate, $expected_value, $response_value ) {
-		// Extract the operator and the number
+		// Extract the operator and the number.
 		$condition_met = false;
 
 		switch ( $condition_to_validate ) {
@@ -846,7 +846,7 @@ if ( ! function_exists( 'ur_check_numeric_operator' ) ) {
 	 * @return bool
 	 */
 	function ur_check_numeric_operator( $value, $condition ) {
-		// Extract the operator and the number
+		// Extract the operator and the number.
 		preg_match( '/([<>]=?|==|!=|<=|>=)?(\d+)/', $condition, $matches );
 		$operator = $matches[1];
 		$number   = (int) $matches[2];
@@ -920,7 +920,6 @@ if ( ! function_exists( 'get_theme_version' ) ) {
 
 		return false;
 	}
-
 }
 
 if ( ! function_exists( 'ur_check_notice_already_permanent_dismissed' ) ) {
@@ -955,7 +954,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 
 		$all_forms = ur_get_all_user_registration_form();
 
-		// Only include Site Assistant if there are unhandled options
+		// Only include Site Assistant if there are unhandled options.
 		$site_assistant_item = ur_should_show_site_assistant_menu() ? array(
 			'dashboard' => array(
 				'page_slug' => 'user-registration-dashboard',
@@ -980,7 +979,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 					),
 				) : array(),
 				// ( ur_check_module_activation( 'membership-groups' ) || ! empty( $membership_groups ) ) ?
-				// array(
+				// array(.
 				// 	'groups' => array(
 				// 		'page_slug' => 'user-registration-membership&action=list_groups',
 				// 		'label' 	=> esc_html__( 'Groups', 'user-registration' )
@@ -990,8 +989,8 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 				array(
 					'content-rules' => array(
 						'page_slug' => 'user-registration-content-restriction',
-						'label' 	=> esc_html__( 'Content Rules', 'user-registration' )
-					)
+						'label' 	=> esc_html__( 'Content Rules', 'user-registration' ),
+					),
 				) : array(),
 				( count( $all_forms ) > 1 || ur_check_module_activation( 'multiple-registration' ) ) ?
 					array(
@@ -1002,12 +1001,12 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 								'registration-form' => array(
 									'page_slug' => 'user-registration',
 									'label'     => sprintf( esc_html__( 'Registration %s', 'user-registration' ), $postfix ),
+								),
+								'login-form'        => array(
+									'page_slug' => 'user-registration-login-forms',
+									'label'     => esc_html__( 'Login Form', 'user-registration' ),
+								),
 							),
-							'login-form'        => array(
-								'page_slug' => 'user-registration-login-forms',
-								'label'     => esc_html__( 'Login Form', 'user-registration' ),
-							),
-						),
 						),
 					) : array(
 						'registration-form' => array(
@@ -1239,7 +1238,7 @@ if ( ! function_exists( 'user_registration_set_login_page' ) ) {
 	function user_registration_set_login_page( $post_id, $post ) {
 		$flag = get_option( 'ur_login_page_processed', false );
 
-		if ( ! $flag && $post->post_status == 'publish' ) {
+		if ( ! $flag && 'publish' == $post->post_status ) {
 			if ( ! class_exists( 'UR_Admin_Embed_Wizard' ) ) {
 				include_once __DIR__ . '/class-ur-admin-embed-wizard.php';
 			}

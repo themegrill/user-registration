@@ -16,6 +16,9 @@ use WPEverest\URMembership\Admin\Repositories\MembershipGroupRepository;
 class MembershipGroupService {
 	protected $logger, $membership_group_repository;
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->logger                      = ur_get_logger();
 		$this->membership_group_repository = new MembershipGroupRepository();
@@ -26,10 +29,16 @@ class MembershipGroupService {
 	 *
 	 * @return string|null
 	 */
+	
 	public function get_default_group_id() {
 		return $this->membership_group_repository->get_default_group_id();
 	}
 
+	/**
+	 * Remove form related groups.
+	 *
+	 * @param mixed $ids Ids.
+	 */
 	public function remove_form_related_groups( $ids ) {
 
 		return array_filter(
@@ -40,9 +49,14 @@ class MembershipGroupService {
 		);
 	}
 
+	/**
+	 * Check if group used in form.
+	 *
+	 * @param mixed $id Id.
+	 */
 	public function check_if_group_used_in_form( $id ) {
 		$form_id = $this->get_group_form_id( $id );
-		return $form_id == '';
+		return '' == $form_id;
 	}
 
 	/**
@@ -50,6 +64,7 @@ class MembershipGroupService {
 	 *
 	 * @return array
 	 */
+	
 	public function get_membership_groups() {
 		$membership_groups = $this->membership_group_repository->get_all_membership_groups();
 
@@ -63,6 +78,7 @@ class MembershipGroupService {
 	 *
 	 * @return bool
 	 */
+	
 	public function get_group_form_id( $group_id ) {
 		return $this->membership_group_repository->get_group_form_id( $group_id );
 	}
@@ -74,15 +90,26 @@ class MembershipGroupService {
 	 *
 	 * @return array|object|\stdClass|null
 	 */
+	
 	public function get_membership_group_by_id( $group_id ) {
 		return $this->membership_group_repository->get_single_membership_group_by_ID( $group_id );
 	}
 
+	/**
+	 * Get group memberships.
+	 *
+	 * @param mixed $group_id Group id.
+	 */
 	public function get_group_memberships( $group_id ) {
 		$memberships = $this->membership_group_repository->get_group_memberships_by_id( $group_id );
 		return apply_filters( 'build_membership_list_frontend', $memberships );
 	}
 
+	/**
+	 * Validate membership group data.
+	 *
+	 * @param mixed $data Data.
+	 */
 	public function validate_membership_group_data( $data ) {
 
 		$response = array(
@@ -118,6 +145,11 @@ class MembershipGroupService {
 		return $response;
 	}
 
+	/**
+	 * Prepare membership group data.
+	 *
+	 * @param mixed $post_data Post data.
+	 */
 	public function prepare_membership_group_data( $post_data ) {
 
 		$membership_group_id = ! empty( $post_data['post_data']['ID'] )
@@ -188,6 +220,7 @@ class MembershipGroupService {
 	 *
 	 * @param [type] $upgrade_path Upgrade Path.
 	 */
+	
 	private function sanitize_upgrade_paths( $upgrade_path ) {
 
 		if ( empty( $upgrade_path ) ) {
@@ -234,6 +267,7 @@ class MembershipGroupService {
 	 *
 	 * @return int|true[]|\WP_Error
 	 */
+	
 	public function create_membership_groups( $post_data ) {
 		$post_data = json_decode( wp_unslash( $post_data ), true );
 
@@ -264,6 +298,11 @@ class MembershipGroupService {
 		return $data;
 	}
 
+	/**
+	 * Structure membership group data.
+	 *
+	 * @param mixed $membership_groups Membership groups.
+	 */
 	public function structure_membership_group_data( $membership_groups ) {
 		$updated_array = array();
 		if ( ! function_exists( 'post_exists' ) ) {
@@ -302,6 +341,7 @@ class MembershipGroupService {
 	 *
 	 * @return bool
 	 */
+	
 	public static function supports_modes() {
 		return UR_PRO_ACTIVE && urm_check_if_plus_and_above_plan();
 	}
@@ -313,10 +353,16 @@ class MembershipGroupService {
 	 *
 	 * @return bool
 	 */
+	
 	public static function is_available() {
 		return self::supports_modes() && ur_check_module_activation( 'membership-groups' );
 	}
 
+	/**
+	 * Check if multiple memberships allowed.
+	 *
+	 * @param mixed $group_id Group id.
+	 */
 	public function check_if_multiple_memberships_allowed( $group_id ) {
 
 		if ( self::is_available() ) {
@@ -328,6 +374,11 @@ class MembershipGroupService {
 		return false;
 	}
 
+	/**
+	 * Check if upgrade allowed.
+	 *
+	 * @param mixed $group_id Group id.
+	 */
 	public function check_if_upgrade_allowed( $group_id ) {
 
 		if ( self::is_available() ) {

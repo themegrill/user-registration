@@ -40,6 +40,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 * @param string $threshold Optional. Define an explicit threshold. May be configured
 	 *                          via  user_registration_register_log_handlers UR_LOG_THRESHOLD. By default, all logs will be processed.
 	 */
+	
 	public function __construct( $handlers = null, $threshold = null ) {
 		if ( null === $handlers ) {
 			/**
@@ -90,6 +91,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 *
 	 * @return bool True if the log should be handled.
 	 */
+	
 	protected function should_handle( $level ) {
 		if ( null === $this->threshold ) {
 			return true;
@@ -110,6 +112,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 *
 	 * @return bool
 	 */
+	
 	public function add( $handle, $message, $level = UR_Log_Levels::NOTICE ) {
 		/**
 		 * Filter to modify the logger message.
@@ -145,6 +148,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 * @param string $message Log message.
 	 * @param array  $context Optional. Additional information for log handlers.
 	 */
+	
 	public function log( $level, $message, $context = array() ) {
 
 		if (
@@ -195,6 +199,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 * @param string $message Message.
 	 * @param array  $context Context.
 	 */
+	
 	public function emergency( $message, $context = array() ) {
 		$this->log( UR_Log_Levels::EMERGENCY, $message, $context );
 	}
@@ -210,6 +215,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 * @param string $message Message.
 	 * @param array  $context Context.
 	 */
+	
 	public function alert( $message, $context = array() ) {
 		$this->log( UR_Log_Levels::ALERT, $message, $context );
 	}
@@ -225,6 +231,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 * @param string $message Message.
 	 * @param array  $context Context.
 	 */
+	
 	public function critical( $message, $context = array() ) {
 		$this->log( UR_Log_Levels::CRITICAL, $message, $context );
 	}
@@ -240,6 +247,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 * @param string $message Message.
 	 * @param array  $context Context.
 	 */
+	
 	public function error( $message, $context = array() ) {
 		$this->log( UR_Log_Levels::ERROR, $message, $context );
 	}
@@ -257,6 +265,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 * @param string $message Message.
 	 * @param array  $context Context.
 	 */
+	
 	public function warning( $message, $context = array() ) {
 		$this->log( UR_Log_Levels::WARNING, $message, $context );
 	}
@@ -271,6 +280,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 * @param string $message Message.
 	 * @param array  $context Context.
 	 */
+	
 	public function notice( $message, $context = array() ) {
 		$this->log( UR_Log_Levels::NOTICE, $message, $context );
 	}
@@ -286,6 +296,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 * @param string $message Message.
 	 * @param array  $context Context.
 	 */
+	
 	public function success( $message, $context = array() ) {
 		$this->log( UR_Log_Levels::SUCCESS, $message, $context );
 	}
@@ -301,6 +312,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 * @param string $message Message.
 	 * @param array  $context Context.
 	 */
+	
 	public function info( $message, $context = array() ) {
 		$this->log( UR_Log_Levels::INFO, $message, $context );
 	}
@@ -315,6 +327,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 * @param string $message Message.
 	 * @param array  $context Context.
 	 */
+	
 	public function debug( $message, $context = array() ) {
 		$this->log( UR_Log_Levels::DEBUG, $message, $context );
 	}
@@ -326,6 +339,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 *
 	 * @return bool
 	 */
+	
 	public function clear( $handle ) {
 		$handler = new UR_Log_Handler_File();
 
@@ -338,6 +352,7 @@ class UR_Logger implements UR_Logger_Interface {
 	 *
 	 * @since x.x.x
 	 */
+	
 	public function clear_expired_logs() {
 		$days      = absint( apply_filters( 'user_registration_logger_days_to_retain_logs', 15 ) );
 		$timestamp = strtotime( "-{$days} days" );

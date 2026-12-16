@@ -26,6 +26,7 @@ class LoginFormModule implements DependencyInterface {
 	 *
 	 * @since xx.xx.xx
 	 */
+	
 	public function load(): void {
 		ModuleRegistration::register_module(
 			__DIR__,
@@ -45,6 +46,7 @@ class LoginFormModule implements DependencyInterface {
 	 * @param WP_Block $block   Block instance (unused).
 	 * @return string Rendered HTML.
 	 */
+	
 	public static function render_callback( array $attrs, string $content, WP_Block $block ): string {
 		$d5_values       = $attrs['content']['innerContent']['desktop']['value'] ?? array();
 		$redirect_url    = esc_url_raw( $d5_values['redirectUrl'] ?? '' );
@@ -69,10 +71,10 @@ class LoginFormModule implements DependencyInterface {
 			$parameters['logout_redirect'] = $logout_redirect;
 		}
 
-		// Do NOT pass userState — UR_Shortcode_Login::output() treats userState='logged_out'
-		// as a force-render flag that bypasses its own is_user_logged_in() check, causing
-		// the form to appear for logged-in users. The shortcode's own logic already handles
-		// both states: "You are already logged in. Log out?" for logged-in users, the
+		// Do NOT pass userState — UR_Shortcode_Login::output() treats userState='logged_out'.
+		// as a force-render flag that bypasses its own is_user_logged_in() check, causing.
+		// the form to appear for logged-in users. The shortcode's own logic already handles.
+		// both states: "You are already logged in. Log out?" for logged-in users, the.
 		// login form for guests.
 		return \UR_Shortcodes::login( $parameters );
 	}

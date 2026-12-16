@@ -14,6 +14,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	/**
 	 * Constructor of this class
 	 */
+	
 	public function __construct() {
 		$this->table            = TableList::subscriptions_table();
 		$this->users_table      = TableList::users_table();
@@ -32,9 +33,10 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @return int Number of subscriptions activated.
 	 */
+	
 	public function activate_pending_with_completed_orders() {
-		// Only activate subscriptions whose start date has already arrived, so a future-dated /
-		// scheduled subscription is never activated early. A completed order with a non-future
+		// Only activate subscriptions whose start date has already arrived, so a future-dated /.
+		// scheduled subscription is never activated early. A completed order with a non-future.
 		// start date that is still pending is an anomaly left by a partial confirmation.
 		$updated = $this->wpdb()->query(
 			"UPDATE $this->table s
@@ -55,6 +57,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
+	
 	public function get_member_subscription( $member_id ) {
 		$result = $this->wpdb()->get_results(
 			$this->wpdb()->prepare(
@@ -69,7 +72,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 		return ! $result ? false : $result;
 	}
 
-	// TODO - Handle Multiple ( Remove after multiple memberships merge )
+	// TODO - Handle Multiple ( Remove after multiple memberships merge ).
 	/**
 	 * Get members subscription by their ID
 	 *
@@ -77,6 +80,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
+	
 	public function get_member_subscriptions( $member_id ) {
 		$result = $this->wpdb()->get_results(
 			$this->wpdb()->prepare(
@@ -98,6 +102,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
+	
 	public function get_subscription_data_by_subscription_id( $subscription_id ) {
 		$result = $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
@@ -122,6 +127,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @return int|false Rows affected (0 means the row had already moved on), false on DB error.
 	 */
+	
 	public function update_if_subscription_id_matches( $id, $data, $expected_subscription_id ) {
 		return $this->wpdb()->update(
 			$this->table,
@@ -141,6 +147,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
+	
 	public function get_subscription_data_by_member_and_membership_id( $member_id, $membership_id ) {
 		$result = $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
@@ -163,6 +170,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
+	
 	public function get_membership_by_subscription_id( $subscription_id, $secondary = false ) {
 		$compare_id = ! $secondary ? 'wpus.ID = %d' : 'wpus.subscription_id = %s';
 
@@ -205,6 +213,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @return array
 	 */
+	
 	public function get_about_to_expire_subscriptions( $start_date, $end_date = null ) {
 		// Back-compat: single argument used to mean an exact calendar day.
 		if ( null === $end_date ) {
@@ -257,6 +266,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @return array|object|stdClass[]
 	 */
+	
 	public function get_expired_subscriptions( $check_date ) {
 		$sql = sprintf(
 			"
@@ -289,6 +299,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @return array|object|stdClass[]
 	 */
+	
 	public function get_subscriptions_to_expire( $check_date ) {
 		$sql = sprintf(
 			"
@@ -322,6 +333,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
+	
 	public function get_subscription_by_subscription_id( $subscription_id ) {
 		$result = $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
@@ -338,21 +350,22 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	/**
 	 * Fetches the list of subscriptions to retry based on payment retry settings and billing expiry.
 	 */
+	
 	public function get_subscriptions_to_retry() {
-		// Check if payment retry is enabled
+		// Check if payment retry is enabled.
 		if ( ! ur_string_to_bool( get_option( 'user_registration_payment_retry_enabled', 'no' ) ) ) {
 			return array();
 		}
 
-		// Get retry settings
+		// Get retry settings.
 		$retry_count    = (int) get_option( 'user_registration_payment_retry_count', 3 );
 		$retry_interval = (int) get_option( 'user_registration_payment_retry_interval', 3 );
 
-		// Calculate a retry window in days
+		// Calculate a retry window in days.
 		$retry_window_days = $retry_count * $retry_interval;
 
-		// Calculate the date from which we need to fetch subscriptions
-		// We want subscriptions updated within the last X days based on the retry window
+		// Calculate the date from which we need to fetch subscriptions.
+		// We want subscriptions updated within the last X days based on the retry window.
 		$current_date = current_time( 'mysql' );
 		$check_date   = date( 'Y-m-d H:i:s', strtotime( "-{$retry_window_days} days", strtotime( $current_date ) ) );
 
@@ -386,6 +399,11 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 		return ! $result ? array() : $result;
 	}
 
+	/**
+	 * Get subscription by subscription id meta.
+	 *
+	 * @param mixed $subscription_id Subscription id.
+	 */
 	public function get_subscription_by_subscription_id_meta( $subscription_id ) {
 		$result = $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
@@ -404,6 +422,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @return array
 	 */
+	
 	public function get_paypal_subscriptions_for_backfill() {
 		$result = $this->wpdb()->get_results(
 			"SELECT DISTINCT wums.*

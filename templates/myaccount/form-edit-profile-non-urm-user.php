@@ -57,7 +57,16 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 					<p class="existing-users">
 					<strong>Existing users:</strong> Your site has <span class="highlight"><?php echo $existing_non_urm_user; ?> users</span> registered before this plugin.
 					Want them to enjoy the new profile features too? Use the
-					<a class="addon-link" href="<?php echo esc_url( ur_utm_url( 'https://wpuserregistration.com/features/profile-connect/', array( 'source' => 'my-account', 'medium' => 'button', 'content' => 'profile-connect' ) ) ); ?>" rel="noreferrer noopener" target="_blank">Profile Connect addon</a> to link these existing users to your new registration form.
+					<a class="addon-link" href="<?php echo esc_url(
+                        ur_utm_url(
+                            'https://wpuserregistration.com/features/profile-connect/',
+                            array(
+								'source' => 'my-account',
+								'medium' => 'button',
+								'content' => 'profile-connect',
+                            )
+                        )
+                    ); ?>" rel="noreferrer noopener" target="_blank">Profile Connect addon</a> to link these existing users to your new registration form.
 					</p>
 				<?php endif; ?>
 			</div>
@@ -174,7 +183,7 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 											<div class="ur-field-item field-user_email" data-field-id="user_email" data-ref-id="user_registration_user_email">
 												<?php
 												// Same pending-email notice non-ajax UR-form fields get (see functions-ur-template.php).
-												// Rendered right after the input - matches where the ajax success handler
+												// Rendered right after the input - matches where the ajax success handler.
 												// looks (input.next('div.email-updated')) so it gets replaced, not duplicated.
 												$pending_email       = get_user_meta( $user_id, 'user_registration_pending_email', true );
 												$expiration          = get_user_meta( $user_id, 'user_registration_pending_email_expiration', true );

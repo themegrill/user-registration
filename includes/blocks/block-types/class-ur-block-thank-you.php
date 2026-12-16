@@ -28,6 +28,7 @@ class UR_Block_Thank_You extends UR_Block_Abstract {
 	 *
 	 * @return string
 	 */
+	
 	protected function build_html( $content ) {
 		$attr = $this->attributes;
 

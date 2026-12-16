@@ -23,6 +23,7 @@ class UR_Admin_User_List_Manager {
 	/**
 	 * UR_Admin_User_List_Manager constructor.
 	 */
+	
 	public function __construct() {
 
 		// -------------------- ACTIONS & FILTERS --------------------
@@ -54,6 +55,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @return array
 	 */
+	
 	public function create_quick_links( $actions, $user ) {
 
 		$user_manager = new UR_Admin_User_Manager( $user );
@@ -120,6 +122,7 @@ class UR_Admin_User_List_Manager {
 	 * @param  string $user The id of the user.
 	 * @return void
 	 */
+	
 	public function ceate_quick_links( $actions, $user ) {
 		ur_deprecated_function( 'UR_Email_Confirmation::ceate_quick_links', '1.8.7', 'UR_Email_Confirmation::create_quick_links' );
 	}
@@ -127,6 +130,7 @@ class UR_Admin_User_List_Manager {
 	/**
 	 * Trigger the action query and check if some users have been approved or denied
 	 */
+	
 	public function trigger_query_actions() {
 
 		$action = isset( $_REQUEST['action'] ) ? sanitize_key( $_REQUEST['action'] ) : false;
@@ -162,6 +166,7 @@ class UR_Admin_User_List_Manager {
 	/**
 	 * Display a notice to admin notifying the pending users.
 	 */
+	
 	public function user_registration_pending_users_notices() {
 		global $wpdb;
 
@@ -178,7 +183,7 @@ class UR_Admin_User_List_Manager {
 			JOIN {$prefix}usermeta AS meta1 ON users.ID = meta1.user_id
 			WHERE meta1.meta_key = 'ur_user_status' AND meta1.meta_value = '0'
 			AND (
-				((meta1.meta_key = 'ur_confirm_email' AND meta1.meta_value != '0')
+				((meta1.meta_key = 'ur_confirm_email' AND meta1.meta_value != '0' )
 				OR NOT EXISTS (
 					SELECT 1 FROM {$prefix}usermeta WHERE user_id = users.ID AND meta_key = 'ur_confirm_email'
 				))
@@ -205,6 +210,7 @@ class UR_Admin_User_List_Manager {
 	/**
 	 * Display a notice to admin notifying the users registered via non URM forms.
 	 */
+	
 	public function user_registration_non_urm_users_notices() {
 
 		$current_user_id = get_current_user_id();
@@ -269,6 +275,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @return void
 	 */
+	
 	public function pending_users_notices() {
 		ur_deprecated_function( 'UR_Admin_User_List_Manager::pending_users_notices', '1.9.0', 'UR_Admin_User_List_Manager::user_registration_pending_users_notices' );
 	}
@@ -276,6 +283,7 @@ class UR_Admin_User_List_Manager {
 	/**
 	 * Display a notice to admin if some users have been approved or denied
 	 */
+	
 	public function user_registration_display_admin_notices() {
 		$screen = get_current_screen();
 
@@ -307,6 +315,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @return void
 	 */
+	
 	public function display_admin_notices() {
 		ur_deprecated_function( 'UR_Admin_User_List_Manager::display_admin_notices', '1.9.0', 'UR_Admin_User_List_Manager::user_registration_display_admin_notices' );
 	}
@@ -318,6 +327,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @return array
 	 */
+	
 	public function add_column_head( $columns ) {
 
 		$the_columns['ur_user_user_registered_source'] = esc_html__( 'Source', 'user-registration' );
@@ -337,6 +347,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @return string
 	 */
+	
 	public function add_column_cell( $val, $column_name, $user_id ) {
 
 		if ( 'ur_user_user_status' === $column_name ) {
@@ -412,6 +423,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @param array $columns Array of all user sortable columns.
 	 */
+	
 	public function make_registered_at_column_sortable( $columns ) {
 		return wp_parse_args( array( 'ur_user_user_registered_log' => 'user_registered' ), $columns );
 	}
@@ -421,6 +433,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @param string $which Used to determine which filter selector i.e. top or bottom is used to filter.
 	 */
+	
 	public function add_status_filter( $which ) {
 
 		// Get the filter selector id for approval status and the selected status.
@@ -481,6 +494,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @param object $query Database query.
 	 */
+	
 	public function filter_users_by_approval_status( $query ) {
 
 		$ur_user_filter_action = ( isset( $_REQUEST['ur_user_filter_action'] ) && ! empty( $_REQUEST['ur_user_filter_action'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['ur_user_filter_action'] ) ) : false; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -572,6 +586,7 @@ class UR_Admin_User_List_Manager {
 	 * Seems that doesn't exists a properaction or filter that allow to add custom bulk actions, so this function add them
 	 * in the select form at runtime, using javascript
 	 */
+	
 	public function add_bulk_actions() {
 
 		if ( ! UR_Admin_User_Manager::is_user_allowed_to_change_status() ) {
@@ -610,6 +625,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @throws Exception Throw exception if permissions not met.
 	 */
+	
 	public function trigger_bulk_action() {
 
 		$wp_list_table = _get_list_table( 'WP_Users_List_Table' );
@@ -679,6 +695,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @param object $user User data.
 	 */
+	
 	public function render_profile_field( $user ) {
 
 		$user_manager = new UR_Admin_User_Manager( $user );
@@ -721,6 +738,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @return bool
 	 */
+	
 	public function save_profile_field( $user_id ) {
 		$user_manager = new UR_Admin_User_Manager( $user_id );
 
@@ -757,6 +775,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @return array
 	 */
+	
 	private function get_approved_users_meta_query() {
 		$meta_query = array(
 			'relation' => 'OR',
@@ -806,6 +825,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @return array
 	 */
+	
 	private function get_pending_users_meta_query() {
 		$meta_query = array(
 			'meta_query' => array(
@@ -853,6 +873,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @return array
 	 */
+	
 	private function get_denied_users_meta_query() {
 		$meta_query = array(
 			'meta_query' => array(
@@ -878,6 +899,7 @@ class UR_Admin_User_List_Manager {
 	 *
 	 * @return array
 	 */
+	
 	private function get_pending_email_meta_query() {
 		$meta_query = array(
 			'meta_query' => array(

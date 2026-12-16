@@ -104,6 +104,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return object A single instance of this class.
 		 */
+		
 		public static function get_instance() {
 			// If the single instance hasn't been set, set it now.
 			if ( is_null( self::$instance ) ) {
@@ -118,6 +119,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @since 1.0.0
 		 */
+		
 		private function __construct() {
 			// Actions and Filters.
 
@@ -136,7 +138,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			add_action( 'init', array( $this, 'add_membership_options' ) );
 			add_action( 'plugins_loaded', array( $this, 'include_membership_payment_files' ) );
 			add_action( 'admin_notices', array( 'WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService', 'user_registration_scheduled_cancellation_notice' ) );
-			// add_filter( 'user_registration_get_settings_pages', array( $this, 'add_membership_settings_page' ), 10, 1 );
+			// add_filter( 'user_registration_get_settings_pages', array( $this, 'add_membership_settings_page' ), 10, 1 );.
 
 			add_filter(
 				'user_registration_form_redirect_url',
@@ -208,6 +210,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param array $settings Social Connect advanced settings.
 		 * @return array
 		 */
+		
 		public function add_social_connect_membership_settings( $settings ) {
 			if ( ! ur_check_module_activation( 'membership' ) ) {
 				return $settings;
@@ -284,6 +287,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return array
 		 */
+		
 		private function get_free_membership_options_for_social_connect() {
 			$options = array(
 				'' => __( '— Select a Free membership —', 'user-registration' ),
@@ -322,6 +326,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param int   $user_id         Newly created user ID.
 		 * @return void
 		 */
+		
 		public function maybe_assign_default_free_membership_on_social_connect( $valid_form_data, $form_id, $user_id ) {
 			$user_id = absint( $user_id );
 
@@ -355,6 +360,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param int  $user_id             Confirmed user ID.
 		 * @param bool $user_reg_successful Whether the token check succeeded.
 		 */
+		
 		public function send_membership_welcome_on_email_confirmation( $user_id, $user_reg_successful ) {
 			if ( empty( $user_reg_successful ) || 'email_confirmation' !== ur_get_user_login_option( $user_id ) ) {
 				return;
@@ -396,6 +402,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param array $data      Member data prepared during registration.
 		 * @param int   $member_id Newly created WP user ID.
 		 */
+		
 		public function maybe_fire_deferred_after_register( $data, $member_id ) {
 			$deferred = get_user_meta( $member_id, 'ur_deferred_after_register_args', true );
 
@@ -422,6 +429,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param array $data      Member data prepared during registration.
 		 * @param int   $member_id Newly created WP user ID.
 		 */
+		
 		public function send_registration_emails( $data, $member_id ) {
 			static $queued = array();
 			if ( isset( $queued[ $member_id ] ) ) {
@@ -456,6 +464,9 @@ if ( ! class_exists( 'Admin' ) ) :
 			);
 		}
 
+		/**
+		 * Register membership admin scripts.
+		 */
 		public function register_membership_admin_scripts() {
 			if ( isset( $_GET['post'] ) && isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
 				// Enqueue frontend scripts here.
@@ -468,6 +479,11 @@ if ( ! class_exists( 'Admin' ) ) :
 			}
 		}
 
+		/**
+		 * Add memberships in urcr settings.
+		 *
+		 * @param mixed $settings Settings.
+		 */
 		public function add_memberships_in_urcr_settings( $settings ) {
 			if ( empty( $settings['sections']['user_registration_content_restriction_settings']['settings'] ) ) {
 				return $settings;
@@ -500,6 +516,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * Set payment_process = true for paid membership registrations so the welcome email
 		 * is not sent during form submission — it should only fire after payment is confirmed.
 		 */
+		
 		public function set_payment_process_for_membership( $success_params, $valid_form_data, $form_id, $user_id ) {
 			$selected_membership = 0;
 			foreach ( (array) $valid_form_data as $field_data ) {
@@ -522,7 +539,7 @@ if ( ! class_exists( 'Admin' ) ) :
 
 			$success_params['payment_process'] = true;
 
-			// payment_process suppresses the core after_register hook for paid memberships; stash its
+			// payment_process suppresses the core after_register hook for paid memberships; stash its.
 			// args so maybe_fire_deferred_after_register() can replay it once payment completes. UR-4681.
 			update_user_meta(
 				$user_id,
@@ -536,6 +553,14 @@ if ( ! class_exists( 'Admin' ) ) :
 			return $success_params;
 		}
 
+		/**
+		 * Update success params for membership.
+		 *
+		 * @param mixed $success_params Success params.
+		 * @param mixed $valid_form_data Valid form data.
+		 * @param mixed $form_id Form id.
+		 * @param mixed $user_id User id.
+		 */
 		public function update_success_params_for_membership( $success_params, $valid_form_data, $form_id, $user_id ) {
 			$keyFound = false;
 
@@ -565,20 +590,29 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param array $data Registration data decoded from the client `members_data`.
 		 * @return array Data without the client-supplied price keys.
 		 */
+		
 		private function remove_client_price_fields( $data ) {
 			unset( $data['upgrade'], $data['chargeable_amount'], $data['remaining_subscription_value'], $data['team_id'] );
 
 			return $data;
 		}
 
+		/**
+		 * Process membership after registration.
+		 *
+		 * @param mixed $success_params Success params.
+		 * @param mixed $valid_form_data Valid form data.
+		 * @param mixed $form_id Form id.
+		 * @param mixed $user_id User id.
+		 */
 		public function process_membership_after_registration( $success_params, $valid_form_data, $form_id, $user_id ) {
 
-			// module active
+			// module active.
 			if ( ! ur_check_module_activation( 'membership' ) ) {
 				return $success_params;
 			}
-			// Membership processing requirement is derived from the server-side selected value of the
-			// membership field, never from client POST signals (is_membership_active / membership_type)
+			// Membership processing requirement is derived from the server-side selected value of the.
+			// membership field, never from client POST signals (is_membership_active / membership_type).
 			// or members_data — those are trivially omitted to skip enrollment and the payment gate.
 			$membership_field_data = null;
 			foreach ( $valid_form_data as $field_data ) {
@@ -626,7 +660,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			}
 
 			// Validate that the submitted membership ID is one the form is actually configured to offer.
-			// Read field config from the stored form definition (post_content), not the runtime
+			// Read field config from the stored form definition (post_content), not the runtime.
 			// submission object — submission objects do not carry general_setting at this point.
 			$stored_membership_config = null;
 			$form_post                = get_post( absint( $form_id ) );
@@ -691,7 +725,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			$data['username'] = $member->user_login;
 			$data['email']    = $member->user_email;
 
-			// Stripe validation
+			// Stripe validation.
 			if ( 'stripe' === $data['payment_method'] ) {
 				if ( ! empty( $data['stripe_pm_error'] ) ) {
 					wp_delete_user( absint( $member_id ) );
@@ -717,7 +751,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			$membership_meta = json_decode( wp_unslash( $membership_data['meta_value'] ), true );
 			$membership_type = $membership_meta['type'] ?? 'unknown';
 
-			// A paid plan needs a payment method to produce a payable order. Missing method (forged or
+			// A paid plan needs a payment method to produce a payable order. Missing method (forged or.
 			// omitted members_data) must fail closed, not create an unpaid payment-gated account.
 			if ( 'free' === $membership_type ) {
 				$data['payment_method'] = 'free';
@@ -733,7 +767,7 @@ if ( ! class_exists( 'Admin' ) ) :
 				wp_send_json_error( array( 'message' => esc_html__( 'Invalid payment method for this membership.', 'user-registration' ) ) );
 			}
 
-			// PaymentGatewayLogging — session start + form submission
+			// PaymentGatewayLogging — session start + form submission.
 			if ( class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
 				PaymentGatewayLogging::log_general(
 					$payment_gateway,
@@ -778,8 +812,8 @@ if ( ! class_exists( 'Admin' ) ) :
 				wp_send_json_error( array( 'message' => esc_html__( 'This coupon has reached its usage limit.', 'user-registration' ) ) );
 			}
 
-			// Create order + subscription
-			// UR-4573: This is a fresh membership registration, so the membership role should
+			// Create order + subscription.
+			// UR-4573: This is a fresh membership registration, so the membership role should.
 			// replace the default role the registration assigned (not stack on top of it).
 			$data['is_initial_registration'] = true;
 			$membership_service              = new MembershipService();
@@ -792,7 +826,7 @@ if ( ! class_exists( 'Admin' ) ) :
 				$orders_repository->keep_coupon_claim( $claimed_coupon, $new_order );
 			}
 
-			// PaymentGatewayLogging — order creation + free activation
+			// PaymentGatewayLogging — order creation + free activation.
 			if ( $response['status'] && class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
 				$initial_status = ( 'free' === $payment_gateway ) ? 'active' : 'pending';
 				PaymentGatewayLogging::log_general(
@@ -830,7 +864,7 @@ if ( ! class_exists( 'Admin' ) ) :
 				}
 			}
 
-			// Set data fields from response
+			// Set data fields from response.
 			$transaction_id          = isset( $response['transaction_id'] ) ? $response['transaction_id'] : 0;
 			$data['member_id']       = $member_id;
 			$data['subscription_id'] = isset( $response['subscription_id'] ) ? $response['subscription_id'] : 0;
@@ -840,7 +874,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			$data['email']    = $response['member_email'];
 			$data['order_id'] = $response['order_id'];
 
-			// Build payment gateway data
+			// Build payment gateway data.
 			$pg_data = array();
 			if ( 'free' !== $data['payment_method'] && $response['status'] ) {
 				$payment_service  = new PaymentService( $data['payment_method'], $data['membership'], $data['email'] );
@@ -857,7 +891,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			}
 
 			if ( $response['status'] ) {
-				// Auto-login for free memberships
+				// Auto-login for free memberships.
 				if ( ! empty( $success_params['auto_login'] ) && 'free' === $data['payment_method'] ) {
 					$members_service = new MembersService();
 					$password        = isset( $data['password'] ) ? $data['password'] : '';
@@ -867,20 +901,20 @@ if ( ! class_exists( 'Admin' ) ) :
 					}
 				}
 
-				// Free and bank settle synchronously at registration — no gateway redirect/webhook fires
-				// urm_member_registered later — so fire it now (drives send_registration_emails and the
+				// Free and bank settle synchronously at registration — no gateway redirect/webhook fires.
+				// urm_member_registered later — so fire it now (drives send_registration_emails and the.
 				// deferred after_register replay). Async gateways fire it on payment completion. UR-4681.
 				//
-				// Exception: bank + 'payment' (payment before login). The bank order is still pending until an
-				// admin confirms it, so the welcome must wait for that confirmation — defer it like an async
-				// gateway. approve_payment() replays urm_member_registered once the order is marked 'completed',
+				// Exception: bank + 'payment' (payment before login). The bank order is still pending until an.
+				// admin confirms it, so the welcome must wait for that confirmation — defer it like an async.
+				// gateway. approve_payment() replays urm_member_registered once the order is marked 'completed',.
 				// so the welcome is delivered exactly once, after payment, instead of prematurely at submission.
 				$defer_bank_payment = ( 'bank' === $data['payment_method'] && 'payment' === ur_get_user_login_option( $member_id ) );
 
 				if ( in_array( $data['payment_method'], array( 'free', 'bank' ), true ) && ! $defer_bank_payment ) {
 					do_action( 'urm_member_registered', $data, $member_id );
 				} else {
-					// Paid async path (and deferred bank+payment) skips user_registration_after_register_user_action
+					// Paid async path (and deferred bank+payment) skips user_registration_after_register_user_action.
 					// (payment_process=true), so the core login-gate setters never run before payment. Seed the gate
 					// now; the emails follow on completion via maybe_fire_deferred_after_register(). UR-4681.
 					$this->set_login_gate_for_pending_member( $member_id );
@@ -920,6 +954,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @param int $member_id New member user ID.
 		 */
+		
 		private function set_login_gate_for_pending_member( $member_id ) {
 			$login_option = ur_get_user_login_option( $member_id );
 
@@ -944,6 +979,12 @@ if ( ! class_exists( 'Admin' ) ) :
 				update_user_meta( $member_id, 'ur_user_status', \UR_Admin_User_Manager::PENDING );
 			}
 		}
+		/**
+		 * Update redirect url for membership.
+		 *
+		 * @param mixed $redirect_url Redirect url.
+		 * @param mixed $form_id Form id.
+		 */
 		public function update_redirect_url_for_membership( $redirect_url, $form_id ) {
 			$thank_you_page_id           = get_option( 'user_registration_thank_you_page_id' );
 			$login_option                = ur_get_form_setting_by_key( $form_id, 'user_registration_form_setting_login_options' );
@@ -970,6 +1011,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		/**
 		 * Includes.
 		 */
+		
 		public function includes() {
 			$this->ajax = new AJAX();
 			if ( $this->is_admin() ) {
@@ -990,6 +1032,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @return bool
 		 * @since 1.0.0
 		 */
+		
 		public function is_admin() {
 			$check_ajax    = defined( 'DOING_AJAX' ) && DOING_AJAX;
 			$check_context = isset( $_REQUEST['context'] ) && 'frontend' === $_REQUEST['context'];
@@ -1004,6 +1047,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function plugin_action_links( $actions ) {
 			$new_actions = array(
 				'settings' => '<a href="' . admin_url( 'admin.php?page=user-registration-membership' ) . '" title="' . esc_attr( __( 'View User Registration & Membership Settings', 'user-registration' ) ) . '">' . __( 'Settings', 'user-registration' ) . '</a>',
@@ -1017,6 +1061,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return string
 		 */
+		
 		public function plugin_url() {
 			return untrailingslashit( plugins_url( '/', __FILE__ ) );
 		}
@@ -1025,6 +1070,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		/**
 		 * Rgister Custom Post Type.
 		 */
+		
 		public function create_membership_post_type() {
 			$raw_referer = wp_parse_args( wp_parse_url( wp_get_raw_referer(), PHP_URL_QUERY ) );
 
@@ -1076,6 +1122,9 @@ if ( ! class_exists( 'Admin' ) ) :
 			);
 		}
 
+		/**
+		 * Create membership groups post type.
+		 */
 		public function create_membership_groups_post_type() {
 			$raw_referer = wp_parse_args( wp_parse_url( wp_get_raw_referer(), PHP_URL_QUERY ) );
 
@@ -1139,6 +1188,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return array Capability map for register_post_type().
 		 */
+		
 		private function get_membership_post_type_capabilities() {
 			return array(
 				'edit_posts'             => 'manage_options',
@@ -1165,6 +1215,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @since 5.2.8
 		 */
+		
 		public function protect_membership_post_meta() {
 			$protected_meta = array(
 				'ur_membership'        => array( 'ur_membership', 'ur_membership_description' ),
@@ -1203,6 +1254,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param array  $caps      Primitive capabilities required.
 		 * @return bool True when the evaluated user can manage the site's options.
 		 */
+		
 		public function can_manage_membership_meta( $allowed = false, $meta_key = '', $object_id = 0, $user_id = 0, $cap = '', $caps = array() ) {
 			// Check the user WordPress is evaluating, not the current request user, so the callback is correct when caps are tested for another user.
 			return user_can( $user_id, 'manage_options' );
@@ -1217,6 +1269,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return void
 		 */
+		
 		public function add_membership_options() {
 			/**
 			 * Filters that holds the list of payment gateways to be stored in ur_membership_payment_gateways option.
@@ -1243,6 +1296,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return void
 		 */
+		
 		public function include_membership_payment_files() {
 			new PaymentGatewaysWebhookActions();
 		}
@@ -1254,6 +1308,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return void
 		 */
+		
 		public static function on_activation() {
 			Database::create_tables();
 		}
@@ -1263,6 +1318,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return void
 		 */
+		
 		public static function on_deactivation() {
 			if ( get_option( 'user_registration_general_setting_uninstall_option' ) ) {
 				Database::drop_tables();
@@ -1276,6 +1332,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return mixed
 		 */
+		
 		public function add_membership_settings_page( $settings ) {
 			if ( class_exists( 'UR_Settings_Page' ) ) {
 				$settings[] = include 'Admin/Settings/class-ur-settings-membership.php';
@@ -1289,6 +1346,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return void
 		 */
+		
 		public static function ur_membership_maybe_run_migrations() {
 			if ( ! is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
 				return;
@@ -1309,6 +1367,12 @@ if ( ! class_exists( 'Admin' ) ) :
 			}
 		}
 
+		/**
+		 * Render user membership details.
+		 *
+		 * @param mixed $user_id User id.
+		 * @param mixed $form_id Form id.
+		 */
 		public function render_user_membership_details( $user_id, $form_id ) {
 
 			if ( ur_check_module_activation( 'membership' ) === false ) {

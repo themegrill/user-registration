@@ -45,15 +45,16 @@ class UR_Frontend_Form_Handler {
 	 * Handle frontend form POST data.
 	 *
 	 * @param array $form_data Submitted form data.
-	 * @param int $form_id ID of the form.
+	 * @param int   $form_id ID of the form.
 	 *
 	 * @return void
 	 */
+	
 	public static function handle_form( $form_data, $form_id ) {
 
 		$logger = ur_get_logger();
 		$logger->debug(
-			sprintf( '[Form #%d] Function == ***%s()*** - Started execution', $form_id, __FUNCTION__ ),
+			sprintf( '[Form #%d] Function == ***%s( )*** - Started execution', $form_id, __FUNCTION__ ),
 			array(
 				'source'  => 'form-submission',
 				'form_id' => $form_id,
@@ -65,7 +66,13 @@ class UR_Frontend_Form_Handler {
 		self::$valid_form_data = array();
 
 		self::$form_id      = $form_id;
-		$post_content_array = ( $form_id ) ? UR()->form->get_form( $form_id, array( 'content_only' => true, 'publish' => true ) ) : array();
+		$post_content_array = ( $form_id ) ? UR()->form->get_form(
+			$form_id,
+			array(
+				'content_only' => true,
+				'publish'      => true,
+			)
+		) : array();
 
 		if ( empty( $post_content_array ) ) {
 			$logger->error(
@@ -159,13 +166,13 @@ class UR_Frontend_Form_Handler {
 		// $logger->info( __( 'Response received', 'user-registration' ), array( 'source' => 'form-submission' ) );
 
 		if ( count( self::$response_array ) === 0 ) {
-			$configured_user_role     = ur_get_form_setting_by_key( $form_id, 'user_registration_form_setting_default_user_role' );
-			$is_known_role            = in_array( $configured_user_role, array_keys( ur_get_default_admin_roles() ) );
-			$current_user_capability  = apply_filters( 'ur_registration_user_capability', 'create_users' );
+			$configured_user_role    = ur_get_form_setting_by_key( $form_id, 'user_registration_form_setting_default_user_role' );
+			$is_known_role           = in_array( $configured_user_role, array_keys( ur_get_default_admin_roles() ) );
+			$current_user_capability = apply_filters( 'ur_registration_user_capability', 'create_users' );
 			// A logged-in submitter already passed this same capability check in ur_process_registration(); an anonymous one never has.
-			$is_trusted_submitter     = is_user_logged_in() && ( current_user_can( 'manage_options' ) || current_user_can( $current_user_capability ) );
-			$user_role                = ( $is_known_role && ( $is_trusted_submitter || ! ur_registration_role_is_privileged( $configured_user_role ) ) ) ? $configured_user_role : 'subscriber';
-			$user_role                = apply_filters( 'user_registration_user_role', $user_role, self::$valid_form_data, $form_id );
+			$is_trusted_submitter = is_user_logged_in() && ( current_user_can( 'manage_options' ) || current_user_can( $current_user_capability ) );
+			$user_role            = ( $is_known_role && ( $is_trusted_submitter || ! ur_registration_role_is_privileged( $configured_user_role ) ) ) ? $configured_user_role : 'subscriber';
+			$user_role            = apply_filters( 'user_registration_user_role', $user_role, self::$valid_form_data, $form_id );
 			$user_registered_date = apply_filters( 'user_registration_user_registered_date', current_time( 'Y-m-d H:i:s' ) );
 			$userdata             = array(
 				'user_login'      => isset( self::$valid_form_data['user_login'] ) ? self::$valid_form_data['user_login']->value : '',
@@ -214,7 +221,7 @@ class UR_Frontend_Form_Handler {
 
 			$userdata = apply_filters( 'user_registration_before_insert_user', $userdata, self::$valid_form_data, $form_id );
 
-			// If spam and reject registration return early
+			// If spam and reject registration return early.
 			$akismet_result = apply_filters( 'user_registration_get_akismet_validate', $form_id, self::$valid_form_data );
 			if ( $akismet_result ) {
 
@@ -404,7 +411,7 @@ class UR_Frontend_Form_Handler {
 						}
 					}
 				}
-				if ( ! isset( $success_params['payment_process'] ) || $success_params['payment_process'] == false ) {
+				if ( ! isset( $success_params['payment_process'] ) || false == $success_params['payment_process'] ) {
 
 					do_action( 'user_registration_after_register_user_action', self::$valid_form_data, $form_id, $user_id );
 
@@ -468,7 +475,7 @@ class UR_Frontend_Form_Handler {
 					)
 				);
 			} else {
-				// Store errors in transient for traditional form submission display
+				// Store errors in transient for traditional form submission display.
 				if ( ! empty( self::$response_array ) ) {
 					$form_errors_key = 'ur_form_errors_' . $form_id . '_' . wp_create_nonce( 'ur_form_errors' );
 					set_transient( $form_errors_key, self::$response_array, 60 );
@@ -484,6 +491,7 @@ class UR_Frontend_Form_Handler {
 	 *
 	 * @return array
 	 */
+	
 	public static function get_form_field_data( $post_content_array ) {
 		$form_field_data_array = array();
 		foreach ( $post_content_array as $row_index => $row ) {
@@ -506,18 +514,19 @@ class UR_Frontend_Form_Handler {
 	/**
 	 * Update form data to usermeta table.
 	 *
-	 * @param int $user_id User ID.
+	 * @param int   $user_id User ID.
 	 * @param array $valid_form_data All valid form data.
-	 * @param int $form_id Form ID.
+	 * @param int   $form_id Form ID.
 	 *
 	 * @return void
 	 */
+	
 	public static function ur_update_user_meta( $user_id, $valid_form_data, $form_id ) {
 
 		foreach ( $valid_form_data as $data ) {
 			$field_key = isset( $data->extra_params['field_key'] ) ? $data->extra_params['field_key'] : '';
 
-			if ( ! in_array( trim( $data->field_name ), ur_get_user_table_fields() ) && $field_key !== 'file' ) {
+			if ( ! in_array( trim( $data->field_name ), ur_get_user_table_fields() ) && 'file' !== $field_key ) {
 				$field_name            = $data->field_name;
 				$fields_without_prefix = ur_get_fields_without_prefix();
 
@@ -590,21 +599,21 @@ class UR_Frontend_Form_Handler {
 	}
 }
 
-// Add filter to populate user_registration_post_registration_errors with actual errors
+// Add filter to populate user_registration_post_registration_errors with actual errors.
 add_filter(
 	'user_registration_post_registration_errors',
 	function ( $errors ) {
-		// Check if we're in a traditional form submission context
+		// Check if we're in a traditional form submission context.
 		if ( ! empty( $_POST['ur_fallback_submit'] ) ) {
-			// Get the current form ID
+			// Get the current form ID.
 			$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0;
 			if ( $form_id > 0 ) {
-				// Check for stored errors in transient
+				// Check for stored errors in transient.
 				$form_errors_key = 'ur_form_errors_' . $form_id . '_' . wp_create_nonce( 'ur_form_errors' );
 				$stored_errors   = get_transient( $form_errors_key );
 				if ( $stored_errors ) {
 					$errors = $stored_errors;
-					// Delete the transient after retrieving
+					// Delete the transient after retrieving.
 					delete_transient( $form_errors_key );
 				}
 			}
@@ -613,11 +622,11 @@ add_filter(
 	}
 );
 
-// Add filter to provide success message
+// Add filter to provide success message.
 add_filter(
 	'user_registration_post_success_message',
 	function ( $success_message ) {
-		// Check if we're in a traditional form submission context
+		// Check if we're in a traditional form submission context.
 		if ( ! empty( $_POST['ur_fallback_submit'] ) ) {
 			$success_message = __( 'User successfully registered.', 'user-registration' );
 		}

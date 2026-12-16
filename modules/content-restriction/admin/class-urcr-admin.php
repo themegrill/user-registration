@@ -19,6 +19,7 @@ class URCR_Admin {
 	/**
 	 * Hook in tabs.
 	 */
+	
 	public function __construct() {
 
 		/**
@@ -29,12 +30,12 @@ class URCR_Admin {
 		/**
 		 * Register admin menus.
 		 */
-		// add_action( 'admin_menu', array( $this, 'add_urcr_menus' ), 30 );
+		// add_action( 'admin_menu', array( $this, 'add_urcr_menus' ), 30 );.
 
 		/**
 		 * Register a settings in the core settings list.
 		 */
-		// add_filter( 'user_registration_get_settings_pages', array( $this, 'add_content_restriction_setting' ), 10, 1 );
+		// add_filter( 'user_registration_get_settings_pages', array( $this, 'add_content_restriction_setting' ), 10, 1 );.
 
 		/**
 		 * Elementor Section Restriction
@@ -76,6 +77,7 @@ class URCR_Admin {
 	 * @param mixed $element Element.
 	 * @param mixed $args Arguments.
 	 */
+	
 	public function urcr_add_option_to_restrict_elementor_section( $element, $section_id, $args ) {
 		if ( 'section_layout_additional_options' === $section_id ) {
 			$element->add_control(
@@ -95,6 +97,7 @@ class URCR_Admin {
 	/**
 	 * Remove Notices.
 	 */
+	
 	public static function hide_unrelated_notices() {
 		global $wp_filter;
 
@@ -119,11 +122,11 @@ class URCR_Admin {
 
 	/**
 	 * Add admin menus for Content Restriction settings.
-	 *
 	 */
+	
 	public function add_urcr_menus() {
 
-		// Check if membership module is enabled and count memberships
+		// Check if membership module is enabled and count memberships.
 		$membership_count         = 0;
 		$has_multiple_memberships = false;
 
@@ -136,7 +139,7 @@ class URCR_Admin {
 			}
 		}
 
-		// Determine menu title based on membership count
+		// Determine menu title based on membership count.
 		$menu_title = $has_multiple_memberships
 			? __( 'Content Rules', 'user-registration' )
 			: __( 'Content Rules', 'user-registration' );
@@ -157,15 +160,15 @@ class URCR_Admin {
 
 	/**
 	 * Render settings page with Content Access Rules (React version).
-	 *
 	 */
+	
 	public function render_content_access_rules() {
 		$script_url = UR()->plugin_url() . '/chunks/content-access-rules.js';
 
-		// Enqueue WordPress editor (free TinyMCE) for rich text editing
+		// Enqueue WordPress editor (free TinyMCE) for rich text editing.
 		wp_enqueue_editor();
 
-		// Enqueue standalone content access rules script
+		// Enqueue standalone content access rules script.
 		wp_enqueue_script(
 			'ur-content-access-rules-script',
 			$script_url,
@@ -178,7 +181,7 @@ class URCR_Admin {
 			true
 		);
 
-		// Localize script with necessary data
+		// Localize script with necessary data.
 		wp_localize_script(
 			'ur-content-access-rules-script',
 			'_URCR_DASHBOARD_',
@@ -190,12 +193,12 @@ class URCR_Admin {
 			)
 		);
 
-		// Localize urcr_localized_data for React components
+		// Localize urcr_localized_data for React components.
 		if ( class_exists( 'URCR_Admin_Assets' ) ) {
 			URCR_Admin_Assets::localize_react_scripts( 'ur-content-access-rules-script' );
 		}
 
-		// Render React mount point
+		// Render React mount point.
 		?>
 		<div>
 			<?php echo user_registration_plugin_main_header(); ?>
@@ -210,6 +213,7 @@ class URCR_Admin {
 	 *
 	 * @param array $settings List of setting pages.
 	 */
+	
 	public function add_content_restriction_setting( $settings ) {
 		if ( class_exists( 'UR_Settings_Page' ) ) {
 			$settings[] = include 'settings/class-urcr-settings-file.php';
@@ -223,6 +227,7 @@ class URCR_Admin {
 	 *
 	 * @param array $response The response array containing membership_id.
 	 */
+	
 	public function create_rule_for_new_membership( $response ) {
 		if ( ! isset( $response['membership_id'] ) || empty( $response['membership_id'] ) ) {
 			return $response;
@@ -230,17 +235,17 @@ class URCR_Admin {
 
 		$membership_id = absint( $response['membership_id'] );
 
-		// Check if content restriction module is active
+		// Check if content restriction module is active.
 		if ( ! function_exists( 'ur_check_module_activation' ) || ! ur_check_module_activation( 'content-restriction' ) ) {
 			return $response;
 		}
 
-		// Check if rule data was provided from the UI
+		// Check if rule data was provided from the UI.
 		$rule_data = isset( $_POST['urcr_membership_access_rule_data'] )
 			? json_decode( wp_unslash( $_POST['urcr_membership_access_rule_data'] ), true )
 			: null;
 
-		// Create or update rule for the new membership
+		// Create or update rule for the new membership.
 		if ( function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 			urcr_create_or_update_membership_rule( $membership_id, $rule_data );
 		} elseif ( function_exists( 'urcr_create_membership_rule' ) ) {
@@ -256,17 +261,18 @@ class URCR_Admin {
 	 *
 	 * @param int $membership_id The membership ID.
 	 */
+	
 	private function delete_rules_for_membership( $membership_id ) {
 
 		$membership_id = absint( $membership_id );
 
-		// Verify this is actually a membership post
+		// Verify this is actually a membership post.
 		$post = get_post( $membership_id );
 		if ( ! $post || 'ur_membership' !== $post->post_type ) {
 			return;
 		}
 
-		// Find and delete the associated content access rules
+		// Find and delete the associated content access rules.
 		$existing_rules = get_posts(
 			array(
 				'post_type'      => 'urcr_access_rule',
@@ -281,14 +287,14 @@ class URCR_Admin {
 			)
 		);
 
-		// Delete all associated rules
+		// Delete all associated rules.
 		foreach ( $existing_rules as $rule ) {
-			// Clear rule meta before deletion
+			// Clear rule meta before deletion.
 			delete_post_meta( $rule->ID, 'urcr_rule_type' );
 			delete_post_meta( $rule->ID, 'urcr_membership_id' );
 			delete_post_meta( $rule->ID, 'urcr_is_migrated' );
 
-			wp_delete_post( $rule->ID, true ); // true = force delete (skip trash)
+			wp_delete_post( $rule->ID, true ); // true = force delete (skip trash).
 		}
 	}
 
@@ -297,6 +303,7 @@ class URCR_Admin {
 	 *
 	 * @param int $post_id The post ID being deleted.
 	 */
+	
 	public function delete_rule_for_membership( $post_id ) {
 		$this->delete_rules_for_membership( $post_id );
 	}
@@ -305,6 +312,7 @@ class URCR_Admin {
 	/**
 	 * AJAX handler to get membership rule data.
 	 */
+	
 	public function ajax_get_membership_rule() {
 		check_ajax_referer( 'urcr_manage_content_access_rule', 'nonce' );
 
@@ -318,7 +326,7 @@ class URCR_Admin {
 			wp_send_json_error( array( 'message' => __( 'Membership ID is required', 'user-registration' ) ) );
 		}
 
-		// Find existing rule for this membership
+		// Find existing rule for this membership.
 		$existing_rules = get_posts(
 			array(
 				'post_type'      => 'urcr_access_rule',
@@ -344,12 +352,12 @@ class URCR_Admin {
 			wp_send_json_success( array( 'data' => null ) );
 		}
 
-		// Add rule ID and other metadata
+		// Add rule ID and other metadata.
 		$rule_content['id']    = $rule_post->ID;
 		$rule_content['title'] = $rule_post->post_title;
 
-		// Get enabled status from rule content (stored in post_content JSON)
-		// Default to true if not set (matches default for new rules)
+		// Get enabled status from rule content (stored in post_content JSON).
+		// Default to true if not set (matches default for new rules).
 		if ( ! isset( $rule_content['enabled'] ) ) {
 			$rule_content['enabled'] = true;
 		}
@@ -360,25 +368,25 @@ class URCR_Admin {
 	/**
 	 * Run migration script to migrate old restriction settings to new content rules.
 	 * This runs only once or when there are unmigrated posts/pages.
-	 *
 	 */
+	
 	public function run_migration() {
-		// Only run in admin and for users with proper capabilities
+		// Only run in admin and for users with proper capabilities.
 		if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 
-		//For new fresh user.
+		// For new fresh user.
 		if ( ur_string_to_bool( get_option( 'urm_is_new_installation' ) ) ) {
 			return;
 		}
 
-		// Check if we should run migration
+		// Check if we should run migration.
 		$global_migrated      = get_option( 'urcr_global_restriction_migrated', false );
 		$post_page_migrated   = get_option( 'urcr_post_page_restrictions_migrated', false );
 		$memberships_migrated = get_option( 'urcr_memberships_migrated', false );
 
-		// Check if there are unmigrated posts/pages
+		// Check if there are unmigrated posts/pages.
 		$has_unmigrated_posts = false;
 		if ( ! $post_page_migrated ) {
 			global $wpdb;
@@ -410,7 +418,7 @@ class URCR_Admin {
 			$has_unmigrated_posts = ! empty( $posts );
 		}
 
-		// Check if there are unmigrated memberships
+		// Check if there are unmigrated memberships.
 		$has_unmigrated_memberships = false;
 		if ( ! $memberships_migrated ) {
 			if ( function_exists( 'urcr_has_unmigrated_memberships' ) ) {
@@ -418,7 +426,7 @@ class URCR_Admin {
 			}
 		}
 
-		// Run migration if any step needs to run
+		// Run migration if any step needs to run.
 		if ( ! $global_migrated || $has_unmigrated_posts || ! $memberships_migrated || $has_unmigrated_memberships ) {
 			if ( function_exists( 'urcr_run_migration' ) ) {
 				urcr_run_migration();

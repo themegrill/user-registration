@@ -47,6 +47,7 @@ class BuilderAbstract extends \ET_Builder_Module {
 	 *
 	 * @since xx.xx.xx
 	 */
+	
 	public function init() {
 
 		$this->name = $this->title;
@@ -62,6 +63,7 @@ class BuilderAbstract extends \ET_Builder_Module {
 	 *
 	 * @since xx.xx.xx
 	 */
+	
 	public function get_advanced_fields_config() {
 		return array(
 			'link_options' => false,
@@ -85,6 +87,7 @@ class BuilderAbstract extends \ET_Builder_Module {
 	 * @param string $render_slug The slug of rendering module for rendering output.
 	 * @return string HTML content for rendering.
 	 */
+	
 	public function render( $unprocessed_props, $content, $render_slug ) {
 		return $this->_render_module_wrapper( static::render_module( $this->props ), $render_slug );
 	}
@@ -94,6 +97,7 @@ class BuilderAbstract extends \ET_Builder_Module {
 	 *
 	 * @since xx.xx.xx
 	 */
+	
 	public function load_scripts() {
 
 		if ( wp_script_is( 'urm-divi-builder', 'enqueued' ) ) {
@@ -113,9 +117,9 @@ class BuilderAbstract extends \ET_Builder_Module {
 		if ( defined( 'UR_VERSION' ) ) {
 			$suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 
-			wp_register_script( 'user-registration-membership-frontend-script', UR()->plugin_url(). '/assets/js/modules/membership/frontend/user-registration-membership-frontend' . $suffix . '.js', array( 'jquery' ), UR_VERSION, true );
+			wp_register_script( 'user-registration-membership-frontend-script', UR()->plugin_url() . '/assets/js/modules/membership/frontend/user-registration-membership-frontend' . $suffix . '.js', array( 'jquery' ), UR_VERSION, true );
 
-			wp_register_style( 'user-registration-membership-frontend-style', UR()->plugin_url(). '/assets/css/modules/membership/user-registration-membership-frontend.css', array(), UR_VERSION );
+			wp_register_style( 'user-registration-membership-frontend-style', UR()->plugin_url() . '/assets/css/modules/membership/user-registration-membership-frontend.css', array(), UR_VERSION );
 
 			wp_enqueue_script( 'user-registration-membership-frontend-script' );
 			wp_enqueue_style( 'user-registration-membership-frontend-style' );

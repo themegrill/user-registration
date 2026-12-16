@@ -22,10 +22,10 @@ $instance = UR_Form_Field_Country::get_instance();
 	</div>
 	<?php
 		$inline = '';
-		if ( empty( $instance->admin_data->advance_setting->enable_state ) ) {
-			$inline = 'style="display: none"';
-		}
-		?>
+	if ( empty( $instance->admin_data->advance_setting->enable_state ) ) {
+		$inline = 'style="display: none"';
+	}
+	?>
 	<div class="ur-state-container-wrapper" <?php echo $inline; ?> >
 		<div class="ur-label">
 			<label><?php echo __( 'State', 'user-registration' ); ?></label>

@@ -23,6 +23,7 @@ class UR_Elementor_Widget_MyAccount extends Widget_Base {
 	 *
 	 * @return string Widget name.
 	 */
+	
 	public function get_name() {
 		return 'user-registration-myaccount';
 	}
@@ -33,6 +34,7 @@ class UR_Elementor_Widget_MyAccount extends Widget_Base {
 	 *
 	 * @return string Widget title.
 	 */
+	
 	public function get_title() {
 		return __( 'My Account', 'user-registration' );
 	}
@@ -43,6 +45,7 @@ class UR_Elementor_Widget_MyAccount extends Widget_Base {
 	 *
 	 * @return string Widget icon.
 	 */
+	
 	public function get_icon() {
 		return 'ur-icon-myaccount';
 	}
@@ -51,6 +54,7 @@ class UR_Elementor_Widget_MyAccount extends Widget_Base {
 	 *
 	 * @return array Widget categories.
 	 */
+	
 	public function get_categories() {
 
 		return array(
@@ -64,12 +68,14 @@ class UR_Elementor_Widget_MyAccount extends Widget_Base {
 	 *
 	 * @return array Widget keywords.
 	 */
+	
 	public function get_keywords() {
 		return array( 'form', 'forms', 'user-registration', 'my-account', 'user-registration-login', 'my account' );
 	}
 	/**
 	 * Register controls.
 	 */
+	
 	protected function register_controls() {
 		do_action( 'user_registration_elementor_myaccount_style', $this );
 
@@ -77,6 +83,7 @@ class UR_Elementor_Widget_MyAccount extends Widget_Base {
 	/**
 	 * Retrieve the shortcode.
 	 */
+	
 	private function get_shortcode() {
 
 		$settings = $this->get_settings_for_display();
@@ -88,6 +95,9 @@ class UR_Elementor_Widget_MyAccount extends Widget_Base {
 		$shortcode = sprintf( apply_filters( 'user_registration_elementor_shortcode_my_account', $shortcode, $settings ) );
 		return $shortcode;
 	}
+	/**
+	 * Get style depends.
+	 */
 	public function get_style_depends() {
 		return array( 'user-registration-general' );
 	}
@@ -95,10 +105,11 @@ class UR_Elementor_Widget_MyAccount extends Widget_Base {
 	/**
 	 * Render widget output.
 	 */
+	
 	protected function render() {
 
 		// To preview in builder editor.
-		if ( Elementor\Plugin::$instance->editor->is_edit_mode()  ) {
+		if ( Elementor\Plugin::$instance->editor->is_edit_mode() ) {
 			echo '<div id="user-registration" class= "user-registration horizontal">';
 			ur_get_template( 'myaccount/my-account.php' );
 			echo '</div>';
@@ -109,6 +120,7 @@ class UR_Elementor_Widget_MyAccount extends Widget_Base {
 	/**
 	 * Retrieve the  available  forms.
 	 */
+	
 	public function get_forms() {
 		$user_registration_forms = array();
 

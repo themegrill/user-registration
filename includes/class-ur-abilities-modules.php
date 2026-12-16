@@ -17,6 +17,7 @@ class UR_Abilities_Modules {
 	 * @param array $input Validated input.
 	 * @return array
 	 */
+	
 	public static function list_modules( $input ) {
 		$page  = UR_Abilities_Common::page( $input );
 		$items = array_values(
@@ -44,6 +45,7 @@ class UR_Abilities_Modules {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function enable_module( $input ) {
 		$entry = self::module_target( $input['slug'] );
 
@@ -89,6 +91,7 @@ class UR_Abilities_Modules {
 	 * @param array $input Ability input.
 	 * @return bool
 	 */
+	
 	public static function enable_module_needs_confirmation( $input ) {
 		return self::addon_needs_install( (string) ( $input['slug'] ?? '' ) );
 	}
@@ -101,6 +104,7 @@ class UR_Abilities_Modules {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
+	
 	public static function preview_enable_module( $input ) {
 		$entry = self::module_target( $input['slug'] );
 
@@ -137,6 +141,7 @@ class UR_Abilities_Modules {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
+	
 	public static function preview_disable_module( $input ) {
 		$entry = self::module_target( $input['slug'] );
 
@@ -164,6 +169,7 @@ class UR_Abilities_Modules {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function disable_module( $input ) {
 		$entry = self::module_target( $input['slug'] );
 
@@ -194,6 +200,7 @@ class UR_Abilities_Modules {
 	 *
 	 * @return array Entries with slug, name, type, status, required_plan, available, plans and install_name.
 	 */
+	
 	private static function modules() {
 		if ( ! class_exists( 'UR_Modules' ) ) {
 			return array();
@@ -239,6 +246,7 @@ class UR_Abilities_Modules {
 	 * @param string $slug Addon slug.
 	 * @return bool
 	 */
+	
 	public static function addon_needs_install( $slug ) {
 		$entry = self::module_find( $slug );
 
@@ -252,6 +260,7 @@ class UR_Abilities_Modules {
 	 *
 	 * @return true|WP_Error
 	 */
+	
 	private static function can_install_addon() {
 		if ( ! current_user_can( 'install_plugins' ) ) {
 			return UR_Abilities_Error::forbidden( 'ur_abilities_addon_install', __( 'Installing an addon needs permission to install plugins.', 'user-registration' ) );
@@ -278,6 +287,7 @@ class UR_Abilities_Modules {
 	 * @param string $slug Slug.
 	 * @return array|null
 	 */
+	
 	private static function module_find( $slug ) {
 		foreach ( self::modules() as $entry ) {
 			if ( $slug === $entry['slug'] ) {
@@ -294,6 +304,7 @@ class UR_Abilities_Modules {
 	 * @param string $slug Slug.
 	 * @return array|WP_Error
 	 */
+	
 	private static function module_target( $slug ) {
 		$entry = self::module_find( $slug );
 
@@ -316,6 +327,7 @@ class UR_Abilities_Modules {
 	 * @param array $entry Entry from self::modules().
 	 * @return array
 	 */
+	
 	private static function module_output( $entry ) {
 		return array_diff_key(
 			$entry,

@@ -20,18 +20,20 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 	protected $block_name = 'membership-buy-now';
 
 	/** Parse preset color */
+	
 	private function parse_preset_color( $value ) {
 
 		if ( strpos( $value, 'var:preset|color|' ) !== false ) {
 			$slug = str_replace( 'var:preset|color|', '', $value );
 			return 'var(--wp--preset--color--' . $slug . ')';
-		} else if(  strpos( $value, 'accent-' !== false )  ) {
+		} else if ( strpos( $value, 'accent-' !== false ) ) {
 			return 'var(--wp--preset--color--' . $value . ')';
 		}
 		return $value;
 	}
 
 	/** Parse preset spacing */
+	
 	private function parse_preset_spacing( $value ) {
 		if ( strpos( $value, 'var:preset|spacing|' ) !== false ) {
 			$slug = str_replace( 'var:preset|spacing|', '', $value );
@@ -43,6 +45,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 	/**
 	 * Build HTML.
 	 */
+	
 	protected function build_html( $content ) {
 		// This block renders the visitor's own plan state instead of routing through the membership wrapper.
 		UR_Cache_Helper::disable_page_cache( 'membership' );
@@ -81,7 +84,6 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 			$button_classes .= ' ' . $attr['className'];
 		}
 
-
 		$text_color_raw = '';
 		if ( isset( $attr['textColor'] ) && ! empty( $attr['textColor'] ) ) {
 			$text_color_raw = $attr['textColor'];
@@ -89,7 +91,6 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 			$text_color_raw = $style['elements']['link']['color']['text'];
 		}
 		$text_color = $this->parse_preset_color( $text_color_raw );
-
 
 		$background_raw = '';
 		if ( isset( $attr['backgroundColor'] ) && ! empty( $attr['backgroundColor'] ) ) {
@@ -110,7 +111,6 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 		}
 		$border_color = $this->parse_preset_color( $border_color_raw );
 
-
 		$border_width = '';
 		if ( isset( $attr['borderWidth'] ) && ! empty( $attr['borderWidth'] ) ) {
 			$border_width = $attr['borderWidth'];
@@ -118,9 +118,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 			$border_width = $style['border']['width'];
 		}
 
-
 		$border_style = isset( $attr['borderStyle'] ) ? $attr['borderStyle'] : 'solid';
-
 
 		if ( isset( $attr['borderRadius'] ) && ! empty( $attr['borderRadius'] ) ) {
 
@@ -136,7 +134,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 			$radius = isset( $style['border']['radius'] ) ? $style['border']['radius'] : array();
 		}
 
-		// Spacing
+		// Spacing.
 		$padding = isset( $style['spacing']['padding'] ) ? $style['spacing']['padding'] : array();
 
 		$padding_top    = isset( $padding['top'] ) ? $this->parse_preset_spacing( $padding['top'] ) : '';
@@ -144,7 +142,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 		$padding_left   = isset( $padding['left'] ) ? $this->parse_preset_spacing( $padding['left'] ) : '';
 		$padding_right  = isset( $padding['right'] ) ? $this->parse_preset_spacing( $padding['right'] ) : '';
 
-		// TYPOGRAPHY
+		// TYPOGRAPHY.
 		$typography = isset( $style['typography'] ) ? $style['typography'] : array();
 
 		$font_style      = isset( $typography['fontStyle'] ) ? $typography['fontStyle'] : '';
@@ -154,10 +152,10 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 		$text_transform  = isset( $typography['textTransform'] ) ? $typography['textTransform'] : '';
 		$font_size       = isset( $typography['fontSize'] ) ? $typography['fontSize'] : ( isset( $attr['fontSize'] ) ? $attr['fontSize'] : '' );
 
-		// Build BUTTON inline style
+		// Build BUTTON inline style.
 		$button_style = 'width:100%;';
 
-		// Style variations - default styles
+		// Style variations - default styles.
 		if ( strpos( $button_classes, 'is-style-fill' ) !== false ) {
 			$button_style .= 'background:#000;color:#fff;';
 		}
@@ -166,7 +164,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 			$button_style .= 'background:transparent;border:1px solid #000;color:#000;';
 		}
 
-		// Apply custom colors
+		// Apply custom colors.
 		if ( $text_color ) {
 			$button_style .= 'color:' . $text_color . ';';
 		}
@@ -180,7 +178,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 			$button_style .= 'border-width:' . $border_width . ';border-style:' . $border_style . ';';
 		}
 
-		// Padding
+		// Padding.
 		if ( $padding_top ) {
 			$button_style .= 'padding-top:' . $padding_top . ';';
 		}
@@ -194,7 +192,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 			$button_style .= 'padding-right:' . $padding_right . ';';
 		}
 
-		// Border Radius
+		// Border Radius.
 		if ( ! empty( $radius['topLeft'] ) ) {
 			$button_style .= 'border-top-left-radius:' . $radius['topLeft'] . ';';
 		}
@@ -211,7 +209,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 			$button_style .= 'border-bottom-left-radius:' . $radius['bottomLeft'] . ';';
 		}
 
-		// Typography
+		// Typography.
 		if ( $font_style ) {
 			$button_style .= 'font-style:' . $font_style . ';';
 		}
@@ -241,7 +239,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 			}
 		}
 
-		// Wrapper attributes
+		// Wrapper attributes.
 		$justify = isset( $attr['justifyContent'] ) ? $attr['justifyContent'] : 'flex-start';
 
 		$wrapper_attributes = get_block_wrapper_attributes(
@@ -257,7 +255,7 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 			$link_extra_attributes = $attr['openInNewTab'] ? 'target="_blank"' : '';
 		}
 
-		// Build inline hover styles
+		// Build inline hover styles.
 		$inline_hover_styles = '';
 		if ( $text_hover_color ) {
 			$inline_hover_styles .= '.urm-' . $block_id . ':hover{color:' . esc_attr( $text_hover_color ) . ' !important;}';
@@ -266,28 +264,28 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 			$inline_hover_styles .= '.urm-' . $block_id . ':hover{background-color:' . esc_attr( $text_hover_bg_color ) . ' !important;}';
 		}
 
-		// FINAL HTML
+		// FINAL HTML.
 		$html = '';
 
-		// Add inline hover styles if needed
+		// Add inline hover styles if needed.
 		if ( ! empty( $inline_hover_styles ) ) {
 			$html .= '<style>' . $inline_hover_styles . '</style>';
 		}
 
-		$membership_id = isset( $attr['membershipId'] ) ? $attr['membershipId'] : '';
+		$membership_id  = isset( $attr['membershipId'] ) ? $attr['membershipId'] : '';
 		$action_to_take = 'upgrade';
 
-		$current_user_id     = get_current_user_id();
-		$user_membership_ids = array();
-		$members_repository      = new MembersRepository();
-		$membership_repository      = new MembershipRepository();
-		$membership_service      = new MembershipService();
-		$current_plan = false;
-		$button_text = ! empty( $attr['text'] ) ? esc_html__( sanitize_text_field( $attr['text'] ), 'user-registration' ) : __( 'Buy Now', 'user-registration' );
+		$current_user_id       = get_current_user_id();
+		$user_membership_ids   = array();
+		$members_repository    = new MembersRepository();
+		$membership_repository = new MembershipRepository();
+		$membership_service    = new MembershipService();
+		$current_plan          = false;
+		$button_text           = ! empty( $attr['text'] ) ? esc_html__( sanitize_text_field( $attr['text'] ), 'user-registration' ) : __( 'Buy Now', 'user-registration' );
 
 		if ( $current_user_id ) {
-			$user_memberships            = $members_repository->get_member_membership_by_id( $current_user_id );
-			$user_membership_ids         = array_filter(
+			$user_memberships    = $members_repository->get_member_membership_by_id( $current_user_id );
+			$user_membership_ids = array_filter(
 				array_map(
 					function ( $user_memberships ) {
 						return $user_memberships['post_id'];
@@ -304,15 +302,15 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 
 		$membership_details = $membership_repository->get_single_membership_by_ID( $membership_id );
 
-		$intended_action = $membership_service->fetch_intended_action( $action_to_take, $membership_details, $user_membership_ids );
-		$thank_you_page_id   = ur_get_translated_page_id( get_option( 'user_registration_thank_you_page_id', false ) );
+		$intended_action   = $membership_service->fetch_intended_action( $action_to_take, $membership_details, $user_membership_ids );
+		$thank_you_page_id = ur_get_translated_page_id( get_option( 'user_registration_thank_you_page_id', false ) );
 
 		$redirect_link_builder = array(
-				'action'  => $intended_action,
-				'membership_id' => $membership_id,
-				'thank_you' => $thank_you_page_id,
-			);
-		$concatenator       = strpos( $page_url, '?' ) === false ? '?' : '&';
+			'action'        => $intended_action,
+			'membership_id' => $membership_id,
+			'thank_you'     => $thank_you_page_id,
+		);
+		$concatenator          = strpos( $page_url, '?' ) === false ? '?' : '&';
 		$registration_page_url = $page_url . $concatenator . http_build_query(
 			$redirect_link_builder
 		);

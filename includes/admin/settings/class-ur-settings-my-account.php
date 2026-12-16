@@ -19,12 +19,16 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 		/**
 		 * Constructor.
 		 */
+		
 		private function __construct() {
 			$this->id    = 'my_account';
 			$this->label = __( 'My Account', 'user-registration' );
 			parent::__construct();
 			$this->handle_hooks();
 		}
+		/**
+		 * Get instance.
+		 */
 		public static function get_instance() {
 			if ( null === self::$_instance ) {
 				self::$_instance = new self();
@@ -36,6 +40,7 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
@@ -43,6 +48,7 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 		/**
 		 * Filter to provide sections submenu for my_account settings.
 		 */
+		
 		public function get_sections_callback( $sections ) {
 			$sections['general']              = __( 'General', 'user-registration' );
 			$sections['customize-my-account'] = __( 'Customize My Account', 'user-registration' );
@@ -53,6 +59,7 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 		/**
 		 * Filter to provide sections UI for my_account settings.
 		 */
+		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 			if ( 'general' === $current_section ) {
@@ -65,6 +72,9 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 				return $this->upgrade_to_pro_setting();
 			}
 		}
+		/**
+		 * Get general settings.
+		 */
 		public function get_general_settings() {
 
 			$all_roles = ur_get_default_admin_roles();
@@ -144,6 +154,9 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 			 */
 			return apply_filters( 'user_registration_' . $this->id . '_general_settings', $settings );
 		}
+		/**
+		 * Get endpoint settings.
+		 */
 		public function get_endpoint_settings() {
 
 			$all_roles = ur_get_default_admin_roles();

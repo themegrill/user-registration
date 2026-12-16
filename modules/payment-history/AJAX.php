@@ -33,6 +33,7 @@ class AJAX {
 	/**
 	 * Hook in tabs.
 	 */
+	
 	public function __construct() {
 		self::add_ajax_events();
 	}
@@ -40,6 +41,7 @@ class AJAX {
 	/**
 	 * Hook in methods - uses WordPress ajax handlers (admin-ajax)
 	 */
+	
 	public static function add_ajax_events() {
 
 		$ajax_events = array(
@@ -70,6 +72,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function delete_orders() {
 		if ( current_user_can( 'manage_options' ) ) {
 			if ( ! check_ajax_referer( 'ur_member_orders', 'security' ) ) {
@@ -102,6 +105,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function delete_order() {
 		if ( current_user_can( 'manage_options' ) ) {
 			if ( ! check_ajax_referer( 'ur_member_orders', 'security' ) ) {
@@ -135,6 +139,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function show_order_detail() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -176,6 +181,7 @@ class AJAX {
 	/**
 	 * Create membership orders from backend.
 	 */
+	
 	public static function create_order() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -241,6 +247,9 @@ class AJAX {
 		wp_die();
 	}
 
+	/**
+	 * Edit order.
+	 */
 	public static function edit_order() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -471,7 +480,7 @@ class AJAX {
 			}
 		}
 
-		if ( $status === 'completed' ) {
+		if ( 'completed' === $status ) {
 			self::approve_payment( absint( $order_id ) );
 		}
 		$status = in_array( $status, array( 'completed', 'pending', 'failed', 'refunded' ), true ) ? $status : false;
@@ -506,6 +515,11 @@ class AJAX {
 		);
 	}
 
+	/**
+	 * Approve payment.
+	 *
+	 * @param mixed $order_id Order id.
+	 */
 	public static function approve_payment( $order_id ) {
 		$order_controller = new OrdersController();
 		$order            = $order_controller->get( $order_id );

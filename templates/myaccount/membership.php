@@ -73,7 +73,7 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 						if ( 'subscription' == $membership_type ) {
 							$start_date    = $data['subscription_data']['start_date'];
 							$expiry_date   = $data['subscription_data']['expiry_date'];
-							$date_to_renew = urm_get_date_at_percent_interval( $start_date, $expiry_date, apply_filters( 'urm_show_membership_renewal_btn_in_percent', 80 ) ); // keeping this static for now can be changed to a setting in future
+							$date_to_renew = urm_get_date_at_percent_interval( $start_date, $expiry_date, apply_filters( 'urm_show_membership_renewal_btn_in_percent', 80 ) ); // keeping this static for now can be changed to a setting in future.
 						}
 
 						$currency = get_option( 'user_registration_payment_currency', 'USD' );
@@ -234,7 +234,7 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 											<?php endif; ?>
 												<?php
 												$membership_type = isset( $membership['post_content'] ) && ! empty( $membership['post_content'] ) ? esc_html( ucfirst( wp_unslash( $membership['post_content']['type'] ) ) ) : 'NA';
-												if ( ( 'canceled' === $membership['status'] || $pending_cancel_date ) && ( $membership_type !== 'subscription' || $date_to_renew > date( 'Y-m-d 00:00:00' ) ) ) {
+												if ( ( 'canceled' === $membership['status'] || $pending_cancel_date ) && ( 'subscription' !== $membership_type || $date_to_renew > date( 'Y-m-d 00:00:00' ) ) ) {
 													$buttons[] = '<a class="ur-account-action-link membership-tab-btn reactivate-membership-button" href="#" data-id="' . esc_attr( $membership['subscription_id'] ?? '' ) . '">' . esc_html__( 'Reactivate', 'user-registration' ) . '</a>';
 												}
 												?>

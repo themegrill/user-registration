@@ -12,7 +12,7 @@
 <!--								payment gateway container-->
 <div id="payment-gateway-container"
 	style="gap: 20px"
-	class="ur-payment-gateway-wrapper ur-d-flex ur-align-items-center ur-g-2 <?php echo isset( $membership_details['type'] ) && $membership_details['type'] !== 'free' ? '' : 'ur-d-none'; ?>">
+	class="ur-payment-gateway-wrapper ur-d-flex ur-align-items-center ur-g-2 <?php echo isset( $membership_details['type'] ) && 'free' !== $membership_details['type'] ? '' : 'ur-d-none'; ?>">
 	<div class="ur-label" style="width: 30%">
 		<label for="ur-membership-free-type"> <?php echo __( 'Payment Gateways', 'user-registration' ); ?> :</label>
 	</div>
@@ -33,13 +33,13 @@
  */
 function render_payment_gateways( $membership_details ) {
 	$enabled_features = get_option( 'user_registration_enabled_features', array() );
-	// render paypal settings
+	// render paypal settings.
 	render_paypal_settings( $membership_details );
 
-	// render bank settings
+	// render bank settings.
 	render_bank_settings( $membership_details );
 
-	// render stripe settings
+	// render stripe settings.
 	render_stripe_settings( $membership_details );
 	/**
 	 * Fires when payment gateway settings is rendered on the form settings.
@@ -81,7 +81,7 @@ function render_paypal_settings( $membership_details ) {
 						data-key-name="Payment Gateway"
 						id="ur-membership-pg-paypal" type="checkbox"
 						class="user-registration-switch__control hide-show-check enabled pg-switch"
-						<?php echo isset( $membership_details['payment_gateways']['paypal'] ) && $membership_details['payment_gateways']['paypal']['status'] == 'on' && ! $is_incomplete ? 'checked' : ''; ?>
+						<?php echo isset( $membership_details['payment_gateways']['paypal'] ) && 'on' == $membership_details['payment_gateways']['paypal']['status'] && ! $is_incomplete ? 'checked' : ''; ?>
 						name="ur_membership_pg_paypal_status"
 					>
 				<span class="slider round"></span>
@@ -216,7 +216,7 @@ function render_paypal_settings( $membership_details ) {
 
 				</div>
 				<div
-					class="ur-membership-subscription-field-container <?php echo isset( $membership_details['type'] ) && $membership_details['type'] == 'subscription' ? '' : 'ur-d-none'; ?>"
+					class="ur-membership-subscription-field-container <?php echo isset( $membership_details['type'] ) && 'subscription' == $membership_details['type'] ? '' : 'ur-d-none'; ?>"
 				>
 					<!--														client id-->
 					<div
@@ -307,7 +307,7 @@ function render_bank_settings( $membership_details ) {
 						data-key-name="Payment Gateway"
 						id="ur-membership-pg-bank" type="checkbox"
 						class="user-registration-switch__control hide-show-check ur-payment-option-header enabled pg-switch"
-						<?php echo isset( $bank_details['status'] ) && $bank_details['status'] == 'on' && ! empty( $global_bank_details ) ? 'checked' : ''; ?>
+						<?php echo isset( $bank_details['status'] ) && 'on' == $bank_details['status'] && ! empty( $global_bank_details ) ? 'checked' : ''; ?>
 						name="ur_membership_pg_bank_status"
 					>
 				<span class="slider round"></span>
@@ -364,7 +364,7 @@ function render_stripe_settings( $membership_details ) {
 						data-key-name="Payment Gateway"
 						id="ur-membership-pg-stripe" type="checkbox"
 						class="user-registration-switch__control hide-show-check ur-payment-option-header enabled pg-switch"
-						<?php echo isset( $stripe_details['status'] ) && $stripe_details['status'] == 'on' && ! $setup_incomplete ? 'checked' : ''; ?>
+						<?php echo isset( $stripe_details['status'] ) && 'on' == $stripe_details['status'] && ! $setup_incomplete ? 'checked' : ''; ?>
 						name="ur_membership_pg_bank_status"
 					>
 				<span class="slider round"></span>

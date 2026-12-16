@@ -19,6 +19,7 @@ class Database {
 	 *
 	 * @return bool
 	 */
+	
 	public static function tables_exist() {
 		global $wpdb;
 		foreach ( self::get_tables() as $table ) {
@@ -34,6 +35,7 @@ class Database {
 	 *
 	 * @return array An associative array with table names as keys and their corresponding table names as values.
 	 */
+	
 	public static function get_tables() {
 		return array(
 			'subscription_events_table' => TableList::subscription_events_table(),
@@ -51,6 +53,7 @@ class Database {
 	 *
 	 * @return void
 	 */
+	
 	public static function create_tables() {
 		$orders_table        = TableList::orders_table();
 		$orders_meta_table   = TableList::order_meta_table();
@@ -180,6 +183,7 @@ class Database {
 	 *
 	 * @return void
 	 */
+	
 	public static function drop_tables() {
 		global $wpdb;
 		foreach ( self::get_tables() as $table ) {

@@ -15,6 +15,7 @@ class CouponService {
 	/**
 	 * Constructor of this class.
 	 */
+	
 	public function __construct() {
 		$this->table                 = TableList::posts_table();
 		$this->membership_repository = new MembershipRepository();
@@ -30,6 +31,7 @@ class CouponService {
 	 *
 	 * @return array
 	 */
+	
 	public function set_coupon_response( $status, $code, $message, array $data = array() ) {
 		return array(
 			'status'  => $status,
@@ -49,6 +51,7 @@ class CouponService {
 	 * @return string|false The claimed code, '' when no coupon applies, false when the coupon is used up.
 	 * @since 5.3.4
 	 */
+	
 	public function claim_for_checkout( $data ) {
 		if ( empty( $data['coupon'] ) || ! ur_check_module_activation( 'coupon' ) ) {
 			return '';
@@ -73,6 +76,7 @@ class CouponService {
 	 *
 	 * @return array
 	 */
+	
 	public function validate( $data ) {
 
 		if ( ! isset( $data['coupon'] ) ) {
@@ -83,7 +87,7 @@ class CouponService {
 		}
 		$coupon        = sanitize_text_field( $data['coupon'] );
 		$membership_id = absint( $data['membership_id'] );
-		// get coupon details
+		// get coupon details.
 		$coupon_details = ur_get_coupon_details( $coupon );
 
 		if ( empty( $coupon_details ) ) {
@@ -135,7 +139,7 @@ class CouponService {
 			$membership_amount = $data['upgrade_amount'];
 		}
 
-		$discount_amount = ( $coupon_details['coupon_discount_type'] === 'fixed' ) ? $coupon_details['coupon_discount'] : $membership_amount * $coupon_details['coupon_discount'] / 100;
+		$discount_amount = ( 'fixed' === $coupon_details['coupon_discount_type'] ) ? $coupon_details['coupon_discount'] : $membership_amount * $coupon_details['coupon_discount'] / 100;
 
 		if ( $discount_amount > $membership_amount ) {
 			return $this->set_coupon_response( false, 422, 'Coupon is Invalid. Discount amount is greater than membership amount.', );
@@ -163,7 +167,7 @@ class CouponService {
 					$local_full_amount = CoreFunctions::ur_get_amount_after_conversion( $membership_amount, $currency, $pricing_data, $local_currency_data, $ur_zone_id );
 					$amount            = CoreFunctions::ur_get_amount_after_conversion( $amount, $currency, $pricing_data, $local_currency_data, $ur_zone_id, $membership_amount );
 
-					if ( $coupon_details['coupon_discount_type'] === 'fixed' ) {
+					if ( 'fixed' === $coupon_details['coupon_discount_type'] ) {
 						$coupon_details['coupon_discount'] = max( 0, $local_full_amount - $amount );
 					}
 				}
@@ -180,7 +184,7 @@ class CouponService {
 		$final_data['discounted_amount'] = $amount;
 		$final_data['discount_amount']   = $discount_amount;
 
-		$final_data['coupon_details']['coupon_discount'] = ( $coupon_details['coupon_discount_type'] === 'fixed' ) ? html_entity_decode( ur_get_currency_symbol( $currency ) ) . $coupon_details['coupon_discount'] : $coupon_details['coupon_discount'];
+		$final_data['coupon_details']['coupon_discount'] = ( 'fixed' === $coupon_details['coupon_discount_type'] ) ? html_entity_decode( ur_get_currency_symbol( $currency ) ) . $coupon_details['coupon_discount'] : $coupon_details['coupon_discount'];
 
 		if ( 'subscription' === $membership_meta['type'] ) {
 			return $this->set_coupon_response( true, 200, $message, $final_data );

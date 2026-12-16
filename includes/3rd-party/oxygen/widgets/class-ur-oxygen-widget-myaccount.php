@@ -8,6 +8,7 @@ class UR_OXYGEN_WIDGET_MYACCOUNT extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function __construct() {
 		$this->name     = __( 'Myaccount', 'user-registration' );
 		$this->slug     = 'ur-myaccount';
@@ -21,6 +22,7 @@ class UR_OXYGEN_WIDGET_MYACCOUNT extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function controls() {
 		$templates_control = $this->addOptionControl(
 			array(
@@ -48,6 +50,7 @@ class UR_OXYGEN_WIDGET_MYACCOUNT extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function render( $options, $defaults, $content ) {
 
 		$shortcode = isset( $options['ur_oxygen_myaccount'] ) ? $options['ur_oxygen_myaccount'] : '';
@@ -59,6 +62,7 @@ class UR_OXYGEN_WIDGET_MYACCOUNT extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function add_form( $shortcode ) {
 		if ( ! empty( $shortcode ) ) {
 			$shortcode = '[' . $shortcode . ']';

@@ -19,12 +19,16 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 		/**
 		 * Constructor.
 		 */
+		
 		private function __construct() {
 			$this->id    = 'advanced';
 			$this->label = __( 'Advanced', 'user-registration' );
 			parent::__construct();
 			$this->handle_hooks();
 		}
+		/**
+		 * Get instance.
+		 */
 		public static function get_instance() {
 			if ( null === self::$_instance ) {
 				self::$_instance = new self();
@@ -36,14 +40,18 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
 
 			// handle settings HTML UI via action hook.
-			// add_action( "user_registration_settings_{$this->id}", array( $this, 'output_import_export' ) );
+			// add_action( "user_registration_settings_{$this->id}", array( $this, 'output_import_export' ) );.
 		}
 
+		/**
+		 * Output import export.
+		 */
 		public function output_import_export() {
 			global $current_section;
 			if ( 'import-export' === $current_section ) {
@@ -60,6 +68,7 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 		/**
 		 * Filter to provide sections submenu for advanced settings.
 		 */
+		
 		public function get_sections_callback( $sections ) {
 			$sections['import-export']   = __( 'Import/Export', 'user-registration' );
 			$sections['plugin-deletion'] = __( 'Plugin Deletion', 'user-registration' );
@@ -70,6 +79,7 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 		/**
 		 * Filter to provide sections UI for advanced settings.
 		 */
+		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 
@@ -81,6 +91,9 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 			}
 			return $settings;
 		}
+		/**
+		 * Get plugin deletion settings.
+		 */
 		public function get_plugin_deletion_settings() {
 			return apply_filters(
 				'user_registration_settings_advanced_plugin-deletion',
@@ -108,6 +121,9 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 			);
 		}
 
+		/**
+		 * Get others settings.
+		 */
 		public function get_others_settings() {
 			/**
 			 * Modifies the others section inside the Advanced settting.

@@ -44,6 +44,7 @@ class AJAX {
 	/**
 	 * Hook in tabs.
 	 */
+	
 	public function __construct() {
 		self::add_ajax_events();
 	}
@@ -51,6 +52,7 @@ class AJAX {
 	/**
 	 * Hook in methods - uses WordPress ajax handlers (admin-ajax)
 	 */
+	
 	public static function add_ajax_events() {
 
 		$ajax_events = array(
@@ -108,6 +110,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function create_membership() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -121,7 +124,7 @@ class AJAX {
 		$membership = new MembershipService();
 		$data       = isset( $_POST['membership_data'] ) ? (array) json_decode( wp_unslash( $_POST['membership_data'] ), true ) : array();
 
-		// Get rule data from POST if available (check both in POST directly and in membership_data)
+		// Get rule data from POST if available (check both in POST directly and in membership_data).
 		$rule_data = null;
 		if ( isset( $_POST['urcr_membership_access_rule_data'] ) && ! empty( $_POST['urcr_membership_access_rule_data'] ) ) {
 			$rule_data_raw = wp_unslash( $_POST['urcr_membership_access_rule_data'] );
@@ -155,6 +158,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function update_membership() {
 		if ( empty( $_POST['membership_id'] ) ) {
 			wp_send_json_error(
@@ -174,7 +178,7 @@ class AJAX {
 
 		$membership = new MembershipService();
 		$data       = isset( $_POST['membership_data'] ) ? (array) json_decode( wp_unslash( $_POST['membership_data'] ), true ) : array();
-		// Get rule data from POST if available (check both in POST directly and in membership_data)
+		// Get rule data from POST if available (check both in POST directly and in membership_data).
 		$rule_data = null;
 		if ( isset( $_POST['urcr_membership_access_rule_data'] ) && ! empty( $_POST['urcr_membership_access_rule_data'] ) ) {
 			$rule_data_raw = wp_unslash( $_POST['urcr_membership_access_rule_data'] );
@@ -206,6 +210,7 @@ class AJAX {
 	 *
 	 * @since 5.0.0
 	 */
+	
 	public static function get_membership_details() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( array( 'message' => __( 'You do not have permission to view membership details.', 'user-registration' ) ) );
@@ -274,6 +279,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function delete_membership() {
 
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -317,6 +323,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function delete_memberships() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -359,6 +366,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function delete_membership_group() {
 
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -410,6 +418,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function delete_membership_groups() {
 
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -457,6 +466,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function delete_members() {
 		if ( ! current_user_can( 'delete_users' ) ) {
 			wp_send_json_error(
@@ -499,6 +509,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function update_membership_status() {
 
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -538,6 +549,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function update_membership_order() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -547,7 +559,7 @@ class AJAX {
 			);
 		}
 
-		// Verify nonce
+		// Verify nonce.
 		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'ur_membership_update_order' ) ) {
 			wp_send_json_error(
 				array(
@@ -556,7 +568,7 @@ class AJAX {
 			);
 		}
 
-		// Get membership order array
+		// Get membership order array.
 		if ( ! isset( $_POST['membership_order'] ) || ! is_array( $_POST['membership_order'] ) ) {
 			wp_send_json_error(
 				array(
@@ -565,10 +577,10 @@ class AJAX {
 			);
 		}
 
-		// Sanitize membership IDs
+		// Sanitize membership IDs.
 		$membership_order = array_map( 'absint', $_POST['membership_order'] );
 
-		// Validate that all IDs are valid membership posts
+		// Validate that all IDs are valid membership posts.
 		$valid_ids = array();
 		foreach ( $membership_order as $membership_id ) {
 			$post = get_post( $membership_id );
@@ -585,10 +597,10 @@ class AJAX {
 			);
 		}
 
-		// Save order to WordPress option
+		// Save order to WordPress option.
 		$updated = update_option( 'ur_membership_order', $valid_ids, false );
 
-		if ( $updated !== false ) {
+		if ( false !== $updated ) {
 			wp_send_json_success(
 				array(
 					'message' => esc_html__( 'Membership order updated successfully.', 'user-registration' ),
@@ -608,6 +620,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function create_member() {
 
 		if ( ! current_user_can( 'add_users' ) ) {
@@ -645,6 +658,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function edit_member() {
 
 		if ( ! current_user_can( 'edit_users' ) ) {
@@ -682,6 +696,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function validate_coupon() {
 		ur_membership_verify_nonce( 'ur_members_frontend' );
 
@@ -728,6 +743,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function validate_stripe_card_mode() {
 		ur_membership_verify_nonce( 'ur_members_frontend' );
 
@@ -755,6 +771,7 @@ class AJAX {
 	 * @param int $member_id Pending member/user ID.
 	 * @return bool
 	 */
+	
 	public static function verify_pending_member_session( $member_id ) {
 		$cookie_key   = 'urm_pending_login_' . $member_id;
 		$cookie_token = isset( $_COOKIE[ $cookie_key ] ) ? wp_unslash( $_COOKIE[ $cookie_key ] ) : '';
@@ -779,6 +796,7 @@ class AJAX {
 	 * @param bool $payment_ok Whether the payment succeeded.
 	 * @return bool
 	 */
+	
 	private static function should_auto_login_after_payment( $member_id, $payment_ok ) {
 		$member_id = absint( $member_id );
 
@@ -793,6 +811,9 @@ class AJAX {
 		return get_current_user_id() !== $member_id;
 	}
 
+	/**
+	 * Confirm payment.
+	 */
 	public static function confirm_payment() {
 
 		ur_membership_verify_nonce( 'urm_confirm_payment' );
@@ -811,11 +832,11 @@ class AJAX {
 			);
 		}
 
-		$member_id           = absint( $_POST['member_id'] );
-		$orders_repository   = new MembersOrderRepository();
-		$member_latest_order = $orders_repository->get_member_orders( $member_id );
-		$has_pending_order   = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
-		$membership_process  = urm_get_membership_process( $member_id );
+		$member_id              = absint( $_POST['member_id'] );
+		$orders_repository      = new MembersOrderRepository();
+		$member_latest_order    = $orders_repository->get_member_orders( $member_id );
+		$has_pending_order      = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
+		$membership_process     = urm_get_membership_process( $member_id );
 		$selected_membership_id = isset( $_POST['selected_membership_id'] ) && '' !== $_POST['selected_membership_id'] ? absint( $_POST['selected_membership_id'] ) : 0;
 		$current_membership_id  = isset( $_POST['current_membership_id'] ) && '' !== $_POST['current_membership_id'] ? absint( $_POST['current_membership_id'] ) : 0;
 		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( absint( $_POST['team_id'] ) );
@@ -944,6 +965,7 @@ class AJAX {
 	/**
 	 * cancel_subscription
 	 */
+	
 	public static function cancel_subscription() {
 		$security = isset( $_POST['security'] ) ? sanitize_text_field( wp_unslash( $_POST['security'] ) ) : '';
 		if ( '' === $security || ! wp_verify_nonce( $security, 'ur_members_frontend' ) ) {
@@ -977,13 +999,13 @@ class AJAX {
 			);
 		}
 
-		// Get user and order data for logging
+		// Get user and order data for logging.
 		$user              = get_userdata( $user_id );
 		$orders_repository = new OrdersRepository();
 		$order             = $orders_repository->get_order_by_subscription( $subscription_id );
 		$payment_gateway   = ! empty( $order['payment_method'] ) ? $order['payment_method'] : 'unknown';
 
-		// Get membership type for logging
+		// Get membership type for logging.
 		$membership_repository = new MembershipRepository();
 		$membership_type       = 'unknown';
 		if ( ! empty( $user_subscription['item_id'] ) ) {
@@ -994,9 +1016,9 @@ class AJAX {
 			}
 		}
 
-		// Log session start with divider
+		// Log session start with divider.
 		if ( class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
-			// Add session divider
+			// Add session divider.
 
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 				$payment_gateway,
@@ -1011,7 +1033,7 @@ class AJAX {
 				'notice'
 			);
 
-			// Log cancellation initiation
+			// Log cancellation initiation.
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 				$payment_gateway,
 				'Membership cancellation initiated' . "\n" . wp_json_encode(
@@ -1078,10 +1100,13 @@ class AJAX {
 		}
 	}
 
+	/**
+	 * Create stripe subscription.
+	 */
 	public static function create_stripe_subscription() {
 		ur_membership_verify_nonce( 'urm_confirm_payment' );
-		$customer_id       = isset( $_POST['customer_id'] ) ? $_POST['customer_id'] : '';
-		$payment_method_id = isset( $_POST['payment_method_id'] ) ? sanitize_text_field( $_POST['payment_method_id'] ) : '';
+		$customer_id         = isset( $_POST['customer_id'] ) ? $_POST['customer_id'] : '';
+		$payment_method_id   = isset( $_POST['payment_method_id'] ) ? sanitize_text_field( $_POST['payment_method_id'] ) : '';
 		$member_id           = absint( wp_unslash( $_POST['member_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		$orders_repository   = new MembersOrderRepository();
 		$member_latest_order = $orders_repository->get_member_orders( $member_id );
@@ -1160,6 +1185,9 @@ class AJAX {
 		}
 	}
 
+	/**
+	 * Create subscription.
+	 */
 	public static function create_subscription() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -1201,6 +1229,7 @@ class AJAX {
 	/**
 	 * Reactivate membership.
 	 */
+	
 	public static function reactivate_membership() {
 		$security = isset( $_POST['security'] ) ? sanitize_text_field( wp_unslash( $_POST['security'] ) ) : '';
 		if ( '' === $security || ! wp_verify_nonce( $security, 'ur_members_frontend' ) ) {
@@ -1238,7 +1267,7 @@ class AJAX {
 			if ( isset( $membership_details['type'] ) && 'subscription' !== $membership_details['type'] ) {
 				$subscription_repository = new SubscriptionRepository();
 
-				// Only restore to 'active' if the order's payment has actually been approved/completed
+				// Only restore to 'active' if the order's payment has actually been approved/completed.
 				// (e.g. Bank Transfer orders stay 'pending' until an admin approves them); otherwise
 				// restore to 'pending' instead of bypassing the manual payment verification flow.
 				$reactivated_status = ( 'completed' === ( $order_associated_with_subscription_id['status'] ?? '' ) ) ? 'active' : 'pending';
@@ -1308,6 +1337,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function get_group_memberships() {
 		ur_membership_verify_nonce( 'ur_membership_group' );
 		if ( ! isset( $_POST['group_id'] ) ) {
@@ -1347,6 +1377,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function get_selected_memberships() {
 		ur_membership_verify_nonce( 'ur_membership_group' );
 
@@ -1402,6 +1433,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function create_membership_group() {
 		ur_membership_verify_nonce( 'ur_membership_group' );
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -1444,6 +1476,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function verify_pages() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -1481,6 +1514,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function validate_pg() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -1506,6 +1540,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function fetch_upgradable_memberships() {
 
 		$security = isset( $_POST['security'] ) ? sanitize_text_field( wp_unslash( $_POST['security'] ) ) : '';
@@ -1560,6 +1595,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function fetch_intended_membership_details() {
 
 		$security = isset( $_POST['security'] ) ? sanitize_text_field( wp_unslash( $_POST['security'] ) ) : '';
@@ -1601,6 +1637,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function upgrade_membership() {
 
 		ur_membership_verify_nonce( 'urm_upgrade_membership' );
@@ -1686,7 +1723,7 @@ class AJAX {
 				2
 			);
 
-			[ $profile, $single_field ] = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
+			list( $profile, $single_field ) = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
 			$user                       = get_userdata( $user_id );
 			urm_update_user_profile_data( $user, $profile, $single_field, $form_id );
 
@@ -1739,15 +1776,15 @@ class AJAX {
 			$member_id                     = $upgrade_membership_response['extra']['member_id'];
 			$member                        = get_userdata( $member_id );
 
-			// Get membership type for logging
+			// Get membership type for logging.
 			$membership_repository = new MembershipRepository();
 			$new_membership        = $membership_repository->get_single_membership_by_ID( $data['selected_membership_id'] );
 			$membership_metas      = json_decode( $new_membership['meta_value'], true );
 			$membership_type       = $membership_metas['type'] ?? 'unknown';
 
-			// Log session start with divider
+			// Log session start with divider.
 			if ( class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
-				// Add session divider
+				// Add session divider.
 				\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 					$selected_pg,
 					'========== UPGRADE PAYMENT SESSION ==========',
@@ -1759,7 +1796,7 @@ class AJAX {
 					)
 				);
 
-				// Log upgrade initiation
+				// Log upgrade initiation.
 				\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 					$selected_pg,
 					'Membership upgrade initiated',
@@ -1776,7 +1813,7 @@ class AJAX {
 				);
 			}
 
-			if ( $selected_pg !== 'free' ) {
+			if ( 'free' !== $selected_pg ) {
 				$membership_process = urm_get_membership_process( $member_id );
 				if ( $membership_process && ! isset( $membership_process['upgrade'][ $data['current_membership_id'] ] ) ) {
 					$membership_process['upgrade'][ $data['current_membership_id'] ] = array(
@@ -1788,7 +1825,7 @@ class AJAX {
 					update_user_meta( $member_id, 'urm_membership_process', $membership_process );
 				}
 			} else {
-				// Free upgrade completes immediately
+				// Free upgrade completes immediately.
 
 				PaymentGatewayLogging::log_transaction_success(
 					'free',
@@ -1874,6 +1911,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function add_multiple_membership() {
 
 		ur_membership_verify_nonce( 'urm_upgrade_membership' );
@@ -1956,7 +1994,7 @@ class AJAX {
 				10,
 				2
 			);
-			[ $profile, $single_field ] = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
+			list( $profile, $single_field ) = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
 			$user                       = get_userdata( $user_id );
 			urm_update_user_profile_data( $user, $profile, $single_field, $form_id );
 
@@ -2018,11 +2056,11 @@ class AJAX {
 			}
 		}
 
-		// Get membership type for logging
+		// Get membership type for logging.
 		$membership_repository = new MembershipRepository();
 		$membership_data       = $membership_repository->get_single_membership_by_ID( $data['selected_membership_id'] );
 		$membership_meta       = json_decode( wp_unslash( $membership_data['meta_value'] ), true );
-		$membership_type       = $membership_meta['type'] ?? 'unknown'; // free, paid, or subscription
+		$membership_type       = $membership_meta['type'] ?? 'unknown'; // free, paid, or subscription.
 
 		// Reject a payment method the plan does not accept: 'free' on a paid plan would grant the plan's role at once, unpaid.
 		if ( ! ( new MembershipService() )->is_valid_payment_method_for_membership( $membership_meta, $data['payment_method'], $data ) ) {
@@ -2038,7 +2076,7 @@ class AJAX {
 		$member          = get_userdata( $member_id );
 
 		if ( class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
-			// Add session divider
+			// Add session divider.
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 				$payment_gateway,
 				sprintf( ' [Member ID #%s] ========== ***NEW PAYMENT SESSION*** ==========', $member_id ) . "\n" . wp_json_encode(
@@ -2052,7 +2090,7 @@ class AJAX {
 				'notice'
 			);
 
-			// Log form submission
+			// Log form submission.
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 				$payment_gateway,
 				sprintf( ' [Member ID #%s] Membership registration form submitted.', $member_id ) . "\n" . wp_json_encode(
@@ -2102,7 +2140,7 @@ class AJAX {
 		}
 
 		if ( $response['status'] && class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
-			// For free and bank, status is 'active' immediately. For others, it's 'pending'
+			// For free and bank, status is 'active' immediately. For others, it's 'pending'.
 			$initial_status = ( 'free' === $payment_gateway ) ? 'active' : 'pending';
 
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
@@ -2122,7 +2160,7 @@ class AJAX {
 				'info'
 			);
 
-			// Log activation for free and bank immediately
+			// Log activation for free and bank immediately.
 			if ( 'free' === $payment_gateway ) {
 
 				\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
@@ -2163,13 +2201,13 @@ class AJAX {
 			$member_username        = $member ? $member->user_login : 'unknown';
 			$added_membership_title = get_post( $data['selected_membership_id'] )->post_title;
 
-			// Get membership type for logging
+			// Get membership type for logging.
 			$membership_repository = new MembershipRepository();
 			$new_membership        = $membership_repository->get_single_membership_by_ID( $data['selected_membership_id'] );
 			$membership_metas      = json_decode( $new_membership['meta_value'], true );
 			$membership_type       = $membership_metas['type'] ?? 'unknown';
 
-			if ( $selected_pg !== 'free' ) {
+			if ( 'free' !== $selected_pg ) {
 				$membership_process = urm_get_membership_process( $member_id );
 				if ( $membership_process && ! in_array( $data['selected_membership_id'], $membership_process['multiple'] ) ) {
 					$membership_process['multiple'][] = $data['selected_membership_id'];
@@ -2184,7 +2222,7 @@ class AJAX {
 					);
 				}
 			} else {
-				// Free membership updates immediately
+				// Free membership updates immediately.
 
 				PaymentGatewayLogging::log_transaction_success(
 					'free',
@@ -2211,7 +2249,7 @@ class AJAX {
 					'updated_membership_title' => $added_membership_title,
 					'message'                  => $message,
 					'selected_membership_id'   => $data['selected_membership_id'],
-					// Include order_id so the Stripe confirmation step can identify this order
+					// Include order_id so the Stripe confirmation step can identify this order.
 					// (matches the upgrade response); without it the payment stays pending.
 					'order_id'                 => $data['order_id'],
 				)
@@ -2230,6 +2268,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function cancel_upcoming_subscription() {
 		ur_membership_verify_nonce( 'urm_upgrade_membership' );
 		$member_id                = get_current_user_id();
@@ -2262,6 +2301,7 @@ class AJAX {
 	 *
 	 * @return void
 	 */
+	
 	public static function renew_membership() {
 		ur_membership_verify_nonce( 'urm_renew_membership' );
 		$member_id            = get_current_user_id();
@@ -2271,7 +2311,7 @@ class AJAX {
 		$membership_id        = absint( $_POST['membership_id'] );
 		$team_id              = ! empty( $_POST['team_id'] ) ? absint( $_POST['team_id'] ) : 0;
 
-		// Get membership type for logging
+		// Get membership type for logging.
 		$members_subscription_repo = new MembersSubscriptionRepository();
 		$membership_repository     = new MembershipRepository();
 		$member_subscription       = $members_subscription_repo->get_subscription_data_by_member_and_membership_id( $member_id, $membership_id );
@@ -2340,7 +2380,7 @@ class AJAX {
 				2
 			);
 
-			[ $profile, $single_field ] = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
+			list( $profile, $single_field ) = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
 			$user                       = get_userdata( $user_id );
 			urm_update_user_profile_data( $user, $profile, $single_field, $form_id );
 
@@ -2351,9 +2391,9 @@ class AJAX {
 			);
 		}
 
-		// Log session start with divider
+		// Log session start with divider.
 		if ( class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
-			// Add session divider
+			// Add session divider.
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 				$selected_pg,
 				'========== RENEWAL PAYMENT SESSION ==========',
@@ -2365,7 +2405,7 @@ class AJAX {
 				)
 			);
 
-			// Log renewal initiation
+			// Log renewal initiation.
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 				$selected_pg,
 				'Membership renewal initiated',
@@ -2425,6 +2465,9 @@ class AJAX {
 		);
 	}
 
+	/**
+	 * Update subscription.
+	 */
 	public static function update_subscription() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -2459,6 +2502,7 @@ class AJAX {
 	/**
 	 * Get addons list.
 	 */
+	
 	public static function addons_get_lists() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( array( 'message' => __( 'You do not have permission to change membership details.', 'user-registration' ) ) );
@@ -2499,6 +2543,7 @@ class AJAX {
 	/**
 	 * Fetch upgrade path for selected memberships in the group.
 	 */
+	
 	public static function fetch_upgrade_path() {
 		ur_membership_verify_nonce( 'ur_membership_group' ); // nonce verification.
 
@@ -2559,6 +2604,7 @@ class AJAX {
 	 *
 	 * @since 6.1.0
 	 */
+	
 	public static function validate_payment_currency() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(

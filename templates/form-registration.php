@@ -29,7 +29,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-// Add custom CSS for error messages
+// Add custom CSS for error messages.
 ?>
 <?php
 
@@ -89,7 +89,7 @@ if ( 'default' === $is_theme_style ) {
 } else {
 	$default_class = '';
 }
-// For small screen
+// For small screen.
 wp_register_style( 'ur-frontend-small-screen', UR()->plugin_url() . '/assets/css/user-registration-smallscreen.css', array(), UR()->version );
 wp_enqueue_style( 'ur-frontend-small-screen' );
 ?>
@@ -385,7 +385,7 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 				 * @param int $form_id Form ID.
 				 */
 				do_action( 'user_registration_form_registration_end', $form_id );
-				// Display form submission errors at the top of the form
+				// Display form submission errors at the top of the form.
 				$errors = apply_filters( 'user_registration_post_registration_errors', array() );
 
 				if ( ! empty( $errors ) && is_array( $errors ) ) {
@@ -404,7 +404,7 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 					echo '</svg>';
 					echo '<ul class="ur-error-list">';
 
-					// Process different types of errors
+					// Process different types of errors.
 					foreach ( $errors as $error ) {
 						if ( is_string( $error ) ) {
 							echo '<li>' . esc_html( $error ) . '</li>';
@@ -412,9 +412,9 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 							if ( isset( $error['message'] ) ) {
 								echo '<li>' . esc_html( $error['message'] ) . '</li>';
 							} elseif ( isset( $error['individual'] ) ) {
-								// Field-specific error
+								// Field-specific error.
 								foreach ( $error as $field_name => $field_error ) {
-									if ( $field_name !== 'individual' && is_string( $field_error ) ) {
+									if ( 'individual' !== $field_name && is_string( $field_error ) ) {
 										echo '<li>' . esc_html( $field_error ) . '</li>';
 									}
 								}
@@ -425,7 +425,7 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 					echo '</ul>';
 					echo '</div>';
 				} else {
-					// Check for successful submission
+					// Check for successful submission.
 					$success_message = apply_filters( 'user_registration_post_success_message', '' );
 					if ( ! empty( $success_message ) ) {
 						echo '<div class="ur-message user-registration-message" id="ur-submit-message-node">';

@@ -136,7 +136,7 @@ $delete_url = wp_nonce_url(
 	'ur_subscription_delete'
 );
 
-$payment_method       = $subscription_order['payment_method'] ?? 'bank';
+$payment_method        = $subscription_order['payment_method'] ?? 'bank';
 $is_admin_created_meta = $orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'is_admin_created' );
 $is_admin_created      = ! empty( $is_admin_created_meta['meta_value'] );
 ?>

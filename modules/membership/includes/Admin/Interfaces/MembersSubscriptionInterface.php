@@ -24,6 +24,7 @@ interface MembersSubscriptionInterface extends BaseInterface {
 	 *
 	 * @return mixed
 	 */
+	
 	public function get_member_subscription( $member_id );
 
 	/**
@@ -33,5 +34,6 @@ interface MembersSubscriptionInterface extends BaseInterface {
 	 *
 	 * @return mixed
 	 */
+	
 	public function get_membership_by_subscription_id( $subscription_id );
 }

@@ -16,6 +16,7 @@ class UR_Privacy {
 	/**
 	 * Init - hook into events.
 	 */
+	
 	public function __construct() {
 		add_action( 'admin_init', array( $this, 'add_privacy_message' ) );
 	}
@@ -23,6 +24,7 @@ class UR_Privacy {
 	/**
 	 * Adds the privacy message on UR privacy page.
 	 */
+	
 	public function add_privacy_message() {
 		if ( function_exists( 'wp_add_privacy_policy_content' ) ) {
 			$content = $this->get_privacy_message();
@@ -38,6 +40,7 @@ class UR_Privacy {
 	 *
 	 * @since 1.5.0
 	 */
+	
 	public function get_privacy_message() {
 		$content = '
 			<div contenteditable="false">' .

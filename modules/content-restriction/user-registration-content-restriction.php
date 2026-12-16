@@ -11,6 +11,7 @@ class User_Registration_Content_Restriction {
 	/**
 	 * FlashToolkit Constructor.
 	 */
+	
 	public function __construct() {
 
 		$this->define( 'URCR_TEMPLATES_DIR', UR()->plugin_path() . '/templates/modules/content-restriction/' );
@@ -24,6 +25,7 @@ class User_Registration_Content_Restriction {
 	 * @param string      $name
 	 * @param string|bool $value
 	 */
+	
 	private function define( $name, $value ) {
 		if ( ! defined( $name ) ) {
 			define( $name, $value );
@@ -37,6 +39,7 @@ class User_Registration_Content_Restriction {
 	 *
 	 * @return bool
 	 */
+	
 	private function is_request( $type ) {
 		switch ( $type ) {
 			case 'admin':
@@ -53,6 +56,7 @@ class User_Registration_Content_Restriction {
 	/**
 	 * Includes.
 	 */
+	
 	private function includes() {
 
 		if ( $this->is_request( 'admin' ) ) {

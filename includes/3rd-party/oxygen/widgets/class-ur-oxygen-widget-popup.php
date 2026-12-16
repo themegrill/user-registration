@@ -8,6 +8,7 @@ class UR_OXYGEN_WIDGET_POPUP extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function __construct() {
 		$this->name     = __( 'Popup', 'user-registration' );
 		$this->slug     = 'ur-popup';
@@ -21,6 +22,7 @@ class UR_OXYGEN_WIDGET_POPUP extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function controls() {
 		$templates_control = $this->addOptionControl(
 			array(
@@ -44,6 +46,7 @@ class UR_OXYGEN_WIDGET_POPUP extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function render( $options, $defaults, $content ) {
 
 		$shortcode = isset( $options['ur_oxygen_popup'] ) ? $options['ur_oxygen_popup'] : 0;
@@ -55,6 +58,7 @@ class UR_OXYGEN_WIDGET_POPUP extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function add_form( $shortcode ) {
 		if ( 0 === $shortcode || '0' === $shortcode ) {
 			$forms = $this->get_forms( 'popup' );

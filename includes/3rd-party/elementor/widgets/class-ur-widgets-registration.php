@@ -21,6 +21,7 @@ class UR_Elementor_Widget_Registration extends Widget_Base {
 	 *
 	 * @return string Widget name.
 	 */
+	
 	public function get_name() {
 		return 'user-registration-form';
 	}
@@ -31,6 +32,7 @@ class UR_Elementor_Widget_Registration extends Widget_Base {
 	 *
 	 * @return string Widget title.
 	 */
+	
 	public function get_title() {
 		return __( 'Registration Form', 'user-registration' );
 	}
@@ -41,6 +43,7 @@ class UR_Elementor_Widget_Registration extends Widget_Base {
 	 *
 	 * @return string Widget icon.
 	 */
+	
 	public function get_icon() {
 		return 'form';
 	}
@@ -49,6 +52,7 @@ class UR_Elementor_Widget_Registration extends Widget_Base {
 	 *
 	 * @return array Widget categories.
 	 */
+	
 	public function get_categories() {
 
 		return array(
@@ -62,12 +66,14 @@ class UR_Elementor_Widget_Registration extends Widget_Base {
 	 *
 	 * @return array Widget keywords.
 	 */
+	
 	public function get_keywords() {
 		return array( 'form', 'forms', 'user-registration', 'registration form', 'userregistration', 'userregistrations' );
 	}
 	/**
 	 * Register controls.
 	 */
+	
 	protected function register_controls() { // phpcs:ignore PSR2.Methods.MethodDeclaration.Underscore
 		$this->start_controls_section(
 			'ur_elementor_registration_form',
@@ -93,6 +99,7 @@ class UR_Elementor_Widget_Registration extends Widget_Base {
 	/**
 	 * Retrieve the shortcode.
 	 */
+	
 	private function get_shortcode() {
 
 		$settings = $this->get_settings_for_display();
@@ -111,6 +118,9 @@ class UR_Elementor_Widget_Registration extends Widget_Base {
 		$shortcode   = sprintf( apply_filters( 'user_registration_elementor_shortcode_registration_form', $shortcode, $settings ) );
 		return $shortcode;
 	}
+	/**
+	 * Get style depends.
+	 */
 	public function get_style_depends() {
 		return array( 'user-registration-general' );
 	}
@@ -118,12 +128,14 @@ class UR_Elementor_Widget_Registration extends Widget_Base {
 	/**
 	 * Render widget output.
 	 */
+	
 	protected function render() {
 		echo ur_escape_shortcodes( do_shortcode( $this->get_shortcode() ) );
 	}
 	/**
 	 * Retrieve the  available UR forms.
 	 */
+	
 	public function get_forms() {
 		$user_registration_forms = array();
 

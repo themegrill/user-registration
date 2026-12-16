@@ -47,6 +47,7 @@ if ( ! class_exists( 'UR_Settings_Registration_Pending_Email', false ) ) :
 		/**
 		 * Constructor.
 		 */
+		
 		public function __construct() {
 			$this->id          = 'registration_pending_email';
 			$this->title       = __( 'Account Status Changed: Pending Approval', 'user-registration' );
@@ -59,6 +60,7 @@ if ( ! class_exists( 'UR_Settings_Registration_Pending_Email', false ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function get_settings() {
 
 			/**
@@ -131,6 +133,7 @@ if ( ! class_exists( 'UR_Settings_Registration_Pending_Email', false ) ) :
 		 *
 		 * @return string $message Message content for registration pending email.
 		 */
+		
 		public function ur_get_registration_pending_email() {
 
 			/**

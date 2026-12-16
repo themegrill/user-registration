@@ -29,6 +29,7 @@ class URCR_Frontend {
 	/**
 	 * Hook in tabs.
 	 */
+	
 	public function __construct() {
 
 		$content_restriction_enabled = ur_string_to_bool( get_option( 'user_registration_content_restriction_enable', true ) );
@@ -72,6 +73,7 @@ class URCR_Frontend {
 	 *
 	 * @param \Elementor\Core\Base\Document $document Document that was just saved.
 	 */
+	
 	public function strip_restricted_sections_from_saved_content( $document ) {
 		if ( ! class_exists( '\Elementor\Plugin' ) || ! is_object( $document ) || ! $document->get_post() ) {
 			return;
@@ -105,6 +107,7 @@ class URCR_Frontend {
 	 *
 	 * @return array List of access rule posts.
 	 */
+	
 	private function get_all_access_rules() {
 		return urcr_get_access_rule_posts();
 	}
@@ -113,6 +116,7 @@ class URCR_Frontend {
 	 * Disable Elementor element caching to ensure dynamic content works.
 	 * Only writes the option once — skips the DB write if already disabled.
 	 */
+	
 	public function disable_elementor_element_cache() {
 		if ( 'disable' !== get_option( 'elementor_element_cache_ttl' ) ) {
 			update_option( 'elementor_element_cache_ttl', 'disable' );
@@ -127,6 +131,7 @@ class URCR_Frontend {
 	/**
 	 * Perform content restriction task.
 	 */
+	
 	public function include_run_content_restrictions( $template ) {
 
 		if ( is_embed() ) {
@@ -144,7 +149,7 @@ class URCR_Frontend {
 		}
 
 		if ( null !== $post_id ) {
-			// Check if this page should be excluded from whole site restriction
+			// Check if this page should be excluded from whole site restriction.
 			if ( function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( $post_id ) ) {
 				return $template;
 			}
@@ -164,6 +169,7 @@ class URCR_Frontend {
 	 *
 	 * @param mixed $element Section Element.
 	 */
+	
 	public function urcr_elementor_before_section_render( $element ) {
 		if ( ur_string_to_bool( $element->get_settings( 'urcr_restrict_section' ) ) ) {
 			ob_start();
@@ -175,6 +181,7 @@ class URCR_Frontend {
 	 *
 	 * @param mixed $element Section Element.
 	 */
+	
 	public function urcr_elementor_after_section_render( $element ) {
 		if ( ur_string_to_bool( $element->get_settings( 'urcr_restrict_section' ) ) ) {
 			echo '[/urcr_restrict]';
@@ -187,6 +194,7 @@ class URCR_Frontend {
 	 *
 	 * @param mixed $template Template.
 	 */
+	
 	public function restrict_whole_site( $template ) {
 		if ( is_embed() ) {
 			return $template;
@@ -195,7 +203,7 @@ class URCR_Frontend {
 		global $wp_query, $post;
 		$current_post_id = get_queried_object_id();
 
-		// Get the current post object properly
+		// Get the current post object properly.
 		if ( ( empty( $post ) || ! is_object( $post ) ) && ! ( is_plugin_active( 'learning-management-system/lms.php' )
 				|| is_plugin_active( 'learning-management-system-pro/lms.php' ) ) ) {
 			$post = get_queried_object();
@@ -204,7 +212,7 @@ class URCR_Frontend {
 			}
 		}
 
-		// Check if this page should be excluded from whole site restriction
+		// Check if this page should be excluded from whole site restriction.
 		if ( function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( $current_post_id ) ) {
 			return $template;
 		}
@@ -231,7 +239,7 @@ class URCR_Frontend {
 			$whole_site_access_restricted = ur_string_to_bool( get_option( 'user_registration_content_restriction_whole_site_access', false ) );
 
 			if ( $is_whole_site_restriction ) {
-				// Ensure we have a valid post object
+				// Ensure we have a valid post object.
 				if ( empty( $post ) || ! is_object( $post ) ) {
 					$post = get_queried_object();
 					if ( ! is_object( $post ) && $current_post_id ) {
@@ -320,7 +328,7 @@ class URCR_Frontend {
 					}
 				}
 
-				// If no rule granted access and we have a restriction rule, apply it
+				// If no rule granted access and we have a restriction rule, apply it.
 				if ( null !== $restriction_rule && ! is_super_admin() ) {
 					// A post targeted rule already restricted this post, and its action is the more specific one.
 					if ( is_singular() && is_object( $post ) && in_array( absint( $post->ID ), $this->restricted_post_ids, true ) ) {
@@ -359,6 +367,7 @@ class URCR_Frontend {
 	 * @param array $restriction_rule The matched restriction rule.
 	 * @param int   $post_id          ID of the page the rule targets, so the same-page redirect guard works. -1 when there is none.
 	 */
+	
 	private function apply_loop_content_restriction( $restriction_rule, $post_id = -1 ) {
 		$placeholder = (object) array(
 			'ID'             => $post_id,
@@ -384,6 +393,7 @@ class URCR_Frontend {
 	 * @param WP_Post $blog_page The page set as the Posts page.
 	 * @return mixed
 	 */
+	
 	private function apply_loop_basic_restriction( $template, $blog_page ) {
 		$page               = clone $blog_page;
 		$page->post_content = '';
@@ -400,6 +410,7 @@ class URCR_Frontend {
 	 *
 	 * @param string $styled_content Restriction message. Nothing happens when empty.
 	 */
+	
 	private function replace_loop_content( $styled_content ) {
 		if ( '' === $styled_content ) {
 			return;
@@ -419,6 +430,7 @@ class URCR_Frontend {
 	 *
 	 * @param mixed $template Template.
 	 */
+	
 	public function restrict_wc_product_post( $template ) {
 
 		if ( is_embed() ) {
@@ -442,7 +454,7 @@ class URCR_Frontend {
 			}
 
 			if ( null !== $post_id ) {
-				// Check if this page should be excluded from restriction
+				// Check if this page should be excluded from restriction.
 				if ( function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( $post_id ) ) {
 					return $template;
 				}
@@ -462,6 +474,7 @@ class URCR_Frontend {
 	/**
 	 * Restrict Blog Page.
 	 */
+	
 	public function restrict_blog_page( $template ) {
 		if ( is_embed() ) {
 			return $template;
@@ -473,20 +486,20 @@ class URCR_Frontend {
 		}
 
 		$page_for_posts_id = get_option( 'page_for_posts' );
-		$blog_page         = $page_for_posts_id != 0 ? get_post( $page_for_posts_id ) : array();
+		$blog_page         = 0 != $page_for_posts_id ? get_post( $page_for_posts_id ) : array();
 
 		if ( empty( $blog_page ) ) {
 			return $template;
 		}
 
-		// Check if this page should be excluded from restriction
+		// Check if this page should be excluded from restriction.
 		if ( function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( $blog_page->ID ) ) {
 			return $template;
 		}
 
 		$body_classes = get_body_class();
 
-		// Check if "blog" class exists in the array
+		// Check if "blog" class exists in the array.
 		if ( in_array( 'blog', $body_classes, true ) ) {
 
 			$urcr_meta_override_global_settings = get_post_meta( $blog_page->ID, 'urcr_meta_override_global_settings', true );
@@ -526,6 +539,7 @@ class URCR_Frontend {
 	 *
 	 * @param mixed $template Template.
 	 */
+	
 	public function restrict_wc_shop_page( $template ) {
 		if ( is_embed() ) {
 			return $template;
@@ -546,7 +560,7 @@ class URCR_Frontend {
 		}
 
 		if ( ( is_post_type_archive( 'product' ) || is_page( $shop_page_id ) ) ) {
-			// Check if this page should be excluded from restriction
+			// Check if this page should be excluded from restriction.
 			if ( function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( $shop_page->ID ) ) {
 				return $template;
 			}
@@ -569,13 +583,14 @@ class URCR_Frontend {
 	 * @param mixed $template Template.
 	 * @param mixed $post Post Data.
 	 */
+	
 	public function advanced_restriction_wc_with_access_rule( $template, $post ) {
 
 		if ( is_super_admin() ) {
 			return $template;
 		}
 
-		// Get post ID from post object
+		// Get post ID from post object.
 		$post_id = null;
 		if ( is_object( $post ) && isset( $post->ID ) ) {
 			$post_id = absint( $post->ID );
@@ -607,9 +622,9 @@ class URCR_Frontend {
 
 		$whole_site_access_restricted = ur_string_to_bool( get_option( 'user_registration_content_restriction_whole_site_access', false ) );
 
-		// Check if this page should be excluded from whole site restriction
+		// Check if this page should be excluded from whole site restriction.
 		if ( ! empty( $post_id ) && function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( $post_id ) ) {
-			// If whole site restriction is active (via access rules or old option), skip restriction for excluded pages
+			// If whole site restriction is active (via access rules or old option), skip restriction for excluded pages.
 			if ( $is_whole_site_restriction || $whole_site_access_restricted ) {
 				return $template;
 			}
@@ -641,10 +656,10 @@ class URCR_Frontend {
 							return 'whole_site' !== ( $target['type'] ?? '' );
 						}
 					);
-					$is_target = urcr_is_target_post( $post_targets, $post );
+					$is_target    = urcr_is_target_post( $post_targets, $post );
 
 					if ( true === $is_target ) {
-						// Check if this page should be excluded from restriction
+						// Check if this page should be excluded from restriction.
 						if ( ! empty( $post_id ) && function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( $post_id ) ) {
 							continue;
 						}
@@ -677,7 +692,7 @@ class URCR_Frontend {
 
 							do_action( 'urcr_post_content_restriction_applied', $access_rule, $post );
 
-							// Return the original template so normal theme structure is used
+							// Return the original template so normal theme structure is used.
 							return $template;
 						}
 					}
@@ -693,6 +708,7 @@ class URCR_Frontend {
 	 * @param WP_Query $q The WP_Query object.
 	 * @return void
 	 */
+	
 	public function urcr_woocommerce_product_query( $q ) {
 
 		if ( is_super_admin() ) {
@@ -710,7 +726,7 @@ class URCR_Frontend {
 			return;
 		}
 		$action = isset( $post_content->actions[0]->access_control ) ? $post_content->actions[0]->access_control : 'access';
-		if ( $action !== 'restrict' ) {
+		if ( 'restrict' !== $action ) {
 			return;
 		}
 
@@ -743,20 +759,20 @@ class URCR_Frontend {
 						$access_control      = isset( $access_rule['actions'][0]['access_control'] ) && ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
 						if ( ( true === $should_allow_access && 'restrict' === $access_control ) || ( false == $should_allow_access && 'access' === $access_control ) ) {
 							foreach ( $target_contents as $target_content ) {
-								if ( isset( $target_content->taxonomy ) && $target_content->taxonomy === 'product_cat' ) {
+								if ( isset( $target_content->taxonomy ) && 'product_cat' === $target_content->taxonomy ) {
 									$values = isset( $target_content->value ) ? $target_content->value : array();
 									foreach ( $values as $value ) {
 										$cat_values[] = $value;
 
 									}
 								}
-								if ( isset( $target_content->taxonomy ) && $target_content->taxonomy === 'product_tag' ) {
+								if ( isset( $target_content->taxonomy ) && 'product_tag' === $target_content->taxonomy ) {
 									$values = isset( $target_content->value ) ? $target_content->value : array();
 									foreach ( $values as $value ) {
 										$tag_value[] = $value;
 									}
 								}
-								if ( isset( $target_content->taxonomy ) && $target_content->taxonomy === 'product_shipping_class' ) {
+								if ( isset( $target_content->taxonomy ) && 'product_shipping_class' === $target_content->taxonomy ) {
 									$values = isset( $target_content->value ) ? $target_content->value : array();
 									foreach ( $values as $value ) {
 										$product_shipping_class[] = $value;
@@ -806,6 +822,7 @@ class URCR_Frontend {
 	 * @since   4.0
 	 * @return  bool
 	 */
+	
 	public function is_wc_product_visible( $ret, $product_id ) {
 		if ( ! $ret ) {
 			return $ret;
@@ -832,6 +849,7 @@ class URCR_Frontend {
 	 * @since  4.0
 	 * @return  bool
 	 */
+	
 	public function is_wc_purchasable( $ret, $product ) {
 		if ( ! $ret ) {
 			return $ret;
@@ -849,6 +867,7 @@ class URCR_Frontend {
 	 * @since x.x.x
 	 * @return string
 	 */
+	
 	public function hide_wc_price_if_restricted( $price_html, $product ) {
 		if ( '' === $price_html || current_user_can( 'edit_post', $product->get_id() ) ) {
 			return $price_html;
@@ -863,6 +882,7 @@ class URCR_Frontend {
 	 * @param int $product_id ID of a WooCommerce product or variation.
 	 * @return int
 	 */
+	
 	private function get_rule_product_id( $product_id ) {
 		return 'product_variation' === get_post_type( $product_id ) ? (int) wp_get_post_parent_id( $product_id ) : $product_id;
 	}
@@ -875,6 +895,7 @@ class URCR_Frontend {
 	 * @since 4.0
 	 * @return bool
 	 */
+	
 	public function ur_user_can_view_woocommerce_product( $product_id ) {
 		$can_view = true;
 
@@ -912,6 +933,7 @@ class URCR_Frontend {
 	 * @since 4.0
 	 * @return bool
 	 */
+	
 	public function ur_user_can_purchase_woocommerce_product( $product_id ) {
 		$can_purchase = true;
 
@@ -947,6 +969,7 @@ class URCR_Frontend {
 	 *
 	 * @since 4.0
 	 */
+	
 	public function ur_basic_wc_product_restriction( $product_id ) {
 
 		if ( is_super_admin() ) {
@@ -1018,6 +1041,12 @@ class URCR_Frontend {
 		}
 	}
 
+	/**
+	 * CompareTaxonomy.
+	 *
+	 * @param mixed $array1 Array1.
+	 * @param mixed $array2 Array2.
+	 */
 	public function compareTaxonomy( $array1, $array2 ) {
 		$result = array();
 
@@ -1048,6 +1077,7 @@ class URCR_Frontend {
 	 * @param int $product_id ID of the WooCommerce product.
 	 * @return bool
 	 */
+	
 	public function wc_advanced_restriction_with_access_rule( $product_id ) {
 		$can_view_purchase = true;
 
@@ -1112,6 +1142,7 @@ class URCR_Frontend {
 	/**
 	 * Perform content restriction task.
 	 */
+	
 	public function run_content_restrictions() {
 		global $post;
 
@@ -1131,7 +1162,7 @@ class URCR_Frontend {
 			$post_id = $post->ID;
 		}
 
-		// Check if this page should be excluded from restriction
+		// Check if this page should be excluded from restriction.
 		if ( function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( $post_id ) ) {
 			return;
 		}
@@ -1146,6 +1177,7 @@ class URCR_Frontend {
 	/**
 	 * Restrict contents with Access Rules.
 	 */
+	
 	public function advanced_restriction_with_access_rules() {
 
 		global $wp_query;
@@ -1200,6 +1232,7 @@ class URCR_Frontend {
 	/**
 	 * Check access with Access Rules.
 	 */
+	
 	public function check_access_with_access_rules() {
 		global $wp_query;
 		$access_rule_posts = $this->get_all_access_rules();
@@ -1246,6 +1279,7 @@ class URCR_Frontend {
 	/**
 	 * Perform basic restriction task for blogs.
 	 */
+	
 	public function basic_restrictions_templates( $template, $post ) {
 
 		if ( is_super_admin() ) {
@@ -1266,7 +1300,7 @@ class URCR_Frontend {
 			$post_id = is_shop() ? wc_get_page_id( 'shop' ) : $post_id;
 		}
 
-		// Check if this page should be excluded from restriction
+		// Check if this page should be excluded from restriction.
 		if ( function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( $post_id ) ) {
 			return $template;
 		}
@@ -1310,23 +1344,23 @@ class URCR_Frontend {
 					}
 					$template = $this->urcr_restrict_contents_template( $template, $post );
 				}
-			} elseif ( $get_meta_data_allow_to == '0' ) {
+			} elseif ( '0' == $get_meta_data_allow_to ) {
 
 				if ( ! is_user_logged_in() ) {
 					$template = $this->urcr_restrict_contents_template( $template, $post );
 				}
-			} elseif ( $get_meta_data_allow_to == '1' ) {
+			} elseif ( '1' == $get_meta_data_allow_to ) {
 				if ( isset( $get_meta_data_roles ) && ! empty( $get_meta_data_roles ) ) {
 					if ( is_array( $get_meta_data_roles ) && array_intersect( $current_user_roles, (array) $get_meta_data_roles ) ) {
 						return $template;
 					}
 					$template = $this->urcr_restrict_contents_template( $template, $post );
 				}
-			} elseif ( $get_meta_data_allow_to === '2' ) {
+			} elseif ( '2' === $get_meta_data_allow_to ) {
 				if ( is_user_logged_in() ) {
 					$template = $this->urcr_restrict_contents_template( $template, $post );
 				}
-			} elseif ( $get_meta_data_allow_to === '3' ) {
+			} elseif ( '3' === $get_meta_data_allow_to ) {
 				if ( $is_membership_active && is_array( $allowed_memberships ) && urm_check_user_membership_has_access( $allowed_memberships ) ) {
 					return $template;
 				}
@@ -1342,6 +1376,7 @@ class URCR_Frontend {
 	/**
 	 * Perform content restriction task.
 	 */
+	
 	public function basic_restrictions() {
 		global $post;
 
@@ -1356,7 +1391,7 @@ class URCR_Frontend {
 			$post_id = is_shop() ? wc_get_page_id( 'shop' ) : $post_id;
 		}
 
-		// Check if this page should be excluded from restriction
+		// Check if this page should be excluded from restriction.
 		if ( function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( $post_id ) ) {
 			return;
 		}
@@ -1397,25 +1432,25 @@ class URCR_Frontend {
 				}
 				$this->urcr_apply_basic_restriction_template();
 			}
-		} elseif ( $get_meta_data_allow_to == '0' ) {
+		} elseif ( '0' == $get_meta_data_allow_to ) {
 			if ( ! is_user_logged_in() ) {
 				$this->urcr_apply_basic_restriction_template();
 			}
 			return $post;
-		} elseif ( $get_meta_data_allow_to == '1' ) {
+		} elseif ( '1' == $get_meta_data_allow_to ) {
 			if ( isset( $get_meta_data_roles ) && ! empty( $get_meta_data_roles ) ) {
 				if ( is_array( $get_meta_data_roles ) && array_intersect( $current_user_roles, (array) $get_meta_data_roles ) ) {
 					return;
 				}
 				$this->urcr_apply_basic_restriction_template();
 			}
-		} elseif ( $get_meta_data_allow_to === '2' ) {
+		} elseif ( '2' === $get_meta_data_allow_to ) {
 			if ( is_user_logged_in() ) {
 				$this->urcr_apply_basic_restriction_template();
 			}
 
 			return $post;
-		} elseif ( $get_meta_data_allow_to === '3' ) {
+		} elseif ( '3' === $get_meta_data_allow_to ) {
 			if ( $is_membership_active && is_array( $get_meta_data_memberships ) && urm_check_user_membership_has_access( $get_meta_data_memberships ) ) {
 				return $post;
 			}
@@ -1426,6 +1461,7 @@ class URCR_Frontend {
 	/**
 	 * Apply basic restriction using base template (similar to urcr_apply_content_restriction).
 	 */
+	
 	private function urcr_apply_basic_restriction_template() {
 		global $post;
 
@@ -1434,7 +1470,7 @@ class URCR_Frontend {
 			$this->restrict_products();
 		}
 
-		// Get message
+		// Get message.
 		$restricted_message      = get_post_meta( $post->ID, 'urcr_meta_content', true );
 		$override_global_message = get_post_meta( $post->ID, 'urcr_meta_override_global_settings', true );
 		$message                 = ! empty( $restricted_message ) && $override_global_message ? wp_kses_post( $restricted_message ) : get_option( 'user_registration_content_restriction_message', '' );
@@ -1449,6 +1485,12 @@ class URCR_Frontend {
 		$this->urcr_apply_restriction_template_to_post( $post, $message );
 	}
 
+	/**
+	 * Urcr apply restriction template to post.
+	 *
+	 * @param mixed $post Post.
+	 * @param mixed $message Message.
+	 */
 	private function urcr_apply_restriction_template_to_post( $post, $message ) {
 		$login_page_id        = get_option( 'user_registration_login_page_id' );
 		$registration_page_id = get_option( 'user_registration_member_registration_page_id' );
@@ -1463,7 +1505,7 @@ class URCR_Frontend {
 			}
 		}
 
-		// Check if this is a whole site restriction
+		// Check if this is a whole site restriction.
 		$is_whole_site_restriction    = false;
 		$whole_site_access_restricted = ur_string_to_bool( get_option( 'user_registration_content_restriction_whole_site_access', false ) );
 
@@ -1490,7 +1532,7 @@ class URCR_Frontend {
 			}
 		}
 
-		// Use base template to generate styled content
+		// Use base template to generate styled content.
 		ob_start();
 		urcr_get_template(
 			'base-restriction-template.php',
@@ -1534,15 +1576,19 @@ class URCR_Frontend {
 	 * @param  mixed $template Post Template.
 	 * @param  mixed $post Post. d
 	 */
+	
 	public function urcr_restrict_contents_template( $template, $post ) {
 		$message = $this->message();
 
 		$this->urcr_apply_restriction_template_to_post( $post, $message );
 
-		// Return the original template so theme header/footer are preserved
+		// Return the original template so theme header/footer are preserved.
 		return $template;
 	}
 
+	/**
+	 * Urcr restrict contents.
+	 */
 	public function urcr_restrict_contents() {
 
 		global $post;
@@ -1552,11 +1598,11 @@ class URCR_Frontend {
 			$this->restrict_products();
 		}
 
-		// Check if this is a whole site restriction
+		// Check if this is a whole site restriction.
 		$whole_site_access_restricted = ur_string_to_bool( get_option( 'user_registration_content_restriction_whole_site_access', false ) );
 		$is_whole_site_restriction    = $whole_site_access_restricted;
 
-		// Also check access rules for whole site restriction
+		// Also check access rules for whole site restriction.
 		if ( ! $is_whole_site_restriction ) {
 			$access_rule_posts = get_posts(
 				array(
@@ -1613,6 +1659,7 @@ class URCR_Frontend {
 	 *
 	 * @return string Content restriction message.
 	 */
+	
 	public function message() {
 
 		$message = get_option( 'user_registration_content_restriction_message' );
@@ -1638,6 +1685,7 @@ class URCR_Frontend {
 	 *
 	 * @return void
 	 */
+	
 	public function restrict_products() {
 
 		// Add restritction notice on products page.
@@ -1657,12 +1705,15 @@ class URCR_Frontend {
 		remove_all_actions( 'woocommerce_after_shop_loop_item_title' );
 		remove_all_actions( 'woocommerce_after_shop_loop_item' );
 
-		// Remove all
+		// Remove all.
 		remove_all_actions( 'woocommerce_before_single_product_summary' );
 		remove_all_actions( 'woocommerce_single_product_summary' );
 		remove_all_actions( 'woocommerce_after_single_product_summary' );
 	}
 
+	/**
+	 * Products restriction message.
+	 */
 	public function products_restriction_message() {
 		echo $this->message();
 	}
@@ -1673,6 +1724,7 @@ class URCR_Frontend {
 	 * @param  $content actual content
 	 * @return string restricted content
 	 */
+	
 	public function elementor_restrict( $content ) {
 		return $this->message();
 	}

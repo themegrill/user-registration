@@ -24,6 +24,7 @@ class UR_Shortcode_My_Account {
 	 * @param array $atts Shortcode attributes.
 	 * @return mixed
 	 */
+	
 	public static function get( $atts ) {
 		return UR_Shortcodes::shortcode_wrapper( array( __CLASS__, 'output' ), $atts );
 	}
@@ -40,6 +41,7 @@ class UR_Shortcode_My_Account {
 	 * @param array  $attr List of shortcode attributes.
 	 * @param array  $matches List of matches obtained while doing regex for shortcodes.
 	 */
+	
 	public static function pre_do_shortcode_tag( $return, $tag, $attr, $matches ) {
 		// Prevent shortcode rendering for Elementor.
 		if ( 'user_registration_my_account' === $tag && is_elementor_editing_page() ) {
@@ -54,6 +56,7 @@ class UR_Shortcode_My_Account {
 	 *
 	 * @param array $atts Shortcode attributes.
 	 */
+	
 	public static function output( $atts ) {
 
 		global $wp, $post;
@@ -174,6 +177,7 @@ class UR_Shortcode_My_Account {
 	 *
 	 * @param array $atts Shortcode attributes.
 	 */
+	
 	private static function my_account( $atts ) {
 		wp_enqueue_script( 'ur-my-account' );
 		$is_disabled = get_user_meta( get_current_user_id(), 'ur_disable_users', true );
@@ -193,6 +197,7 @@ class UR_Shortcode_My_Account {
 	/**
 	 * Edit profile details page.
 	 */
+	
 	public static function edit_profile() {
 		wp_enqueue_media();
 		wp_enqueue_script( 'ur-my-account' );
@@ -267,6 +272,7 @@ class UR_Shortcode_My_Account {
 	/**
 	 * Edit account details page.
 	 */
+	
 	public static function edit_account() {
 		$user_id                   = get_current_user_id();
 		$form_id                   = ur_get_form_id_by_userid( $user_id );
@@ -302,6 +308,7 @@ class UR_Shortcode_My_Account {
 	 *
 	 * @since 2.2.7
 	 */
+	
 	public static function edit_password() {
 		$user_id                   = get_current_user_id();
 		$form_id                   = ur_get_form_id_by_userid( $user_id );
@@ -339,6 +346,7 @@ class UR_Shortcode_My_Account {
 	/**
 	 * Lost password page handling.
 	 */
+	
 	public static function lost_password() {
 		if ( ! headers_sent() ) {
 			nocache_headers();
@@ -452,6 +460,7 @@ class UR_Shortcode_My_Account {
 	 * @uses $wpdb WordPress Database object
 	 * @return bool True: when finish. False: on error
 	 */
+	
 	public static function retrieve_password() {
 		global $wpdb, $wp_hasher;
 
@@ -545,6 +554,11 @@ class UR_Shortcode_My_Account {
 		return true;
 	}
 
+	/**
+	 * Reset password form.
+	 *
+	 * @param mixed $atts Atts.
+	 */
 	public static function reset_password_form( $atts ) {
 
 		if ( isset( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ] ) && 0 < strpos( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ], ':' ) ) {
@@ -612,6 +626,7 @@ class UR_Shortcode_My_Account {
 	 * @param string $login The user login.
 	 * @return WP_User|bool User's database row on success, false for invalid keys.
 	 */
+	
 	public static function check_password_reset_key( $key, $login ) {
 		// Check for the password reset key.
 		// Get user data or an error message in case of invalid or expired key.
@@ -631,6 +646,7 @@ class UR_Shortcode_My_Account {
 	 * @param object $user The user.
 	 * @param string $new_pass New password for the user in plaintext.
 	 */
+	
 	public static function reset_password( $user, $new_pass ) {
 		do_action( 'password_reset', $user, $new_pass );
 		wp_set_password( $new_pass, $user->ID );
@@ -653,6 +669,7 @@ class UR_Shortcode_My_Account {
 	 *
 	 * @param string $value Value.
 	 */
+	
 	public static function set_reset_password_cookie( $value = '' ) {
 		$rp_cookie = 'wp-resetpass-' . COOKIEHASH;
 

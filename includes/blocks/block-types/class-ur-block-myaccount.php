@@ -24,6 +24,7 @@ class UR_Block_Myaccount extends UR_Block_Abstract {
 	 * @param string $content Build html content.
 	 * @return string
 	 */
+	
 	protected function build_html( $content ) {
 		$attr       = $this->attributes;
 		$parameters = array();

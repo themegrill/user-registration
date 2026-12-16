@@ -29,7 +29,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 	 * @class   UserRegistration
 	 * @version 1.0.0
 	 */
-	
+
 	final class UserRegistration {
 
 		/**
@@ -79,6 +79,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *
 		 * @return object A single instance of this class.
 		 */
+		
 		public static function instance() {
 			// If the single instance hasn't been set, set it now.
 			if ( is_null( self::$_instance ) ) {
@@ -93,6 +94,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *
 		 * @since 1.0
 		 */
+		
 		public function __clone() {
 			_doing_it_wrong( __FUNCTION__, __( 'Cheatin&#8217; huh?', 'user-registration' ), '1.0' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
@@ -102,6 +104,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *
 		 * @since 1.0
 		 */
+		
 		public function __wakeup() {
 			_doing_it_wrong( __FUNCTION__, __( 'Cheatin&#8217; huh?', 'user-registration' ), '1.0' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
@@ -109,6 +112,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		/**
 		 * UserRegistration Constructor.
 		 */
+		
 		public function __construct() {
 			$this->define_constants();
 			$this->includes();
@@ -122,6 +126,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		/**
 		 * Hook into actions and filters.
 		 */
+		
 		private function init_hooks() {
 			register_activation_hook( __FILE__, array( 'UR_Install', 'install' ) );
 			register_shutdown_function( array( $this, 'log_errors' ) );
@@ -143,6 +148,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *
 		 * @since 5.2.1
 		 */
+		
 		public function init_wpml_compat() {
 			if ( ( defined( 'ICL_SITEPRESS_VERSION' ) || class_exists( 'SitePress', false ) ) && class_exists( 'UR_WPML' ) ) {
 				UR_WPML::instance();
@@ -154,6 +160,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *
 		 * @since 3.0.5
 		 */
+		
 		public function log_errors() {
 			$error = error_get_last();
 
@@ -224,6 +231,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		/**
 		 * Define FT Constants.
 		 */
+		
 		private function define_constants() {
 			$upload_dir = apply_filters( 'user_registration_upload_dir', wp_upload_dir() );
 			$this->define( 'UR_LOG_DIR', $upload_dir['basedir'] . '/ur-logs/' );
@@ -251,6 +259,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 * @param string      $name Name.
 		 * @param string|bool $value Value.
 		 */
+		
 		private function define( $name, $value ) {
 			if ( ! defined( $name ) ) {
 				define( $name, $value );
@@ -263,6 +272,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 * @param  string $type admin, ajax, cron or frontend.
 		 * @return bool
 		 */
+		
 		private function is_request( $type ) {
 			switch ( $type ) {
 				case 'admin':
@@ -279,6 +289,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		/**
 		 * Includes.
 		 */
+		
 		private function includes() {
 
 			if ( file_exists( __DIR__ . '/vendor/autoload.php' ) ) {
@@ -465,6 +476,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		/**
 		 * Include required frontend files.
 		 */
+		
 		public function frontend_includes() {
 			include_once UR_ABSPATH . 'includes/functions-ur-notice.php';
 			include_once UR_ABSPATH . 'includes/class-ur-form-handler.php';                   // Form Handlers.
@@ -475,6 +487,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		/**
 		 * Function used to Init UserRegistration Template Functions - This makes them pluggable by plugins and themes.
 		 */
+		
 		public function include_template_functions() {
 			include_once UR_ABSPATH . 'includes/functions-ur-template.php';
 		}
@@ -484,10 +497,11 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *
 		 * @since 1.7.2
 		 */
+		
 		public function objects() {
 			$this->form = new UR_Form_Handler();
 
-			// Initialize captcha conflict manager only on frontend
+			// Initialize captcha conflict manager only on frontend.
 			if ( $this->is_request( 'frontend' ) ) {
 				new UR_Captcha_Conflict_Manager();
 			}
@@ -496,6 +510,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		/**
 		 * Init UserRegistration when WordPress Initialises.
 		 */
+		
 		public function init() {
 			// Before init action.
 			do_action( 'before_user_registration_init' );
@@ -525,6 +540,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *      - WP_LANG_DIR/user-registration/user-registration-LOCALE.mo
 		 *      - WP_LANG_DIR/plugins/user-registration-LOCALE.mo
 		 */
+		
 		public function load_plugin_textdomain() {
 			$locale = is_admin() && function_exists( 'get_user_locale' ) ? get_user_locale() : get_locale();
 			$locale = apply_filters( 'plugin_locale', $locale, 'user-registration' );
@@ -539,6 +555,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *
 		 * @return string
 		 */
+		
 		public function plugin_url() {
 			return untrailingslashit( plugins_url( '/', __FILE__ ) );
 		}
@@ -548,6 +565,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *
 		 * @return string
 		 */
+		
 		public function plugin_path() {
 			return untrailingslashit( plugin_dir_path( __FILE__ ) );
 		}
@@ -557,6 +575,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *
 		 * @return string
 		 */
+		
 		public function template_path() {
 			return apply_filters( 'user_registration_template_path', 'user-registration/' );
 		}
@@ -566,6 +585,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *
 		 * @return string
 		 */
+		
 		public function ajax_url() {
 			return admin_url( 'admin-ajax.php', 'relative' );
 		}
@@ -576,6 +596,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 * @param  array $actions Plugin Action links.
 		 * @return array
 		 */
+		
 		public static function plugin_action_links( $actions ) {
 			$new_actions = array(
 				'settings' => '<a href="' . admin_url( 'admin.php?page=user-registration-settings' ) . '" aria-label="' . esc_attr__( 'View User Registration & Membership settings', 'user-registration' ) . '">' . esc_html__( 'Settings', 'user-registration' ) . '</a>',
@@ -591,6 +612,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 * @param  string $plugin_file Plugin Row Meta.
 		 * @return array
 		 */
+		
 		public static function plugin_row_meta( $plugin_meta, $plugin_file ) {
 			if ( UR_PLUGIN_BASENAME === $plugin_file ) {
 				$new_plugin_meta = array(
@@ -610,6 +632,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 *
 		 * @param array $args Plugin args.
 		 */
+		
 		public static function in_plugin_update_message( $plugin_data, $response ) {
 			if ( empty( $response ) || empty( $response->new_version ) ) {
 				return;
@@ -637,17 +660,18 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		 * @param string $content Readme content.
 		 * @param string $new_version New version.
 		 */
+		
 		private static function parse_update_notice( $content, $new_version ) {
 			$upgrade_notice = '';
 
-			// Match all version blocks under "== Upgrade Notice =="
+			// Match all version blocks under "== Upgrade Notice ==".
 			$blocks_regex = '~=\s*([\d\.]+)\s*=(.*?)(?==\s*[\d\.]+\s*=|$)~s';
 			if ( preg_match_all( $blocks_regex, $content, $matches, PREG_SET_ORDER ) ) {
 				foreach ( $matches as $match ) {
 					$version_line = trim( $match[1] );
 					$block_text   = trim( $match[2] );
 
-					// Only process the block if it matches $new_version
+					// Only process the block if it matches $new_version.
 					if ( $version_line !== $new_version ) {
 						continue;
 					}
@@ -669,7 +693,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 							$line
 						);
 
-						// Convert headings
+						// Convert headings.
 						if ( preg_match( '~^###\s*(.*)~', $line, $heading ) ) {
 							$line = '<p class="upgrade-title" style="font-size:13px;font-weight:600;">' . $heading[1] . '</p>';
 						} elseif ( preg_match( '~^##\s*(.*)~', $line, $heading ) ) {

@@ -12,6 +12,7 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	 *
 	 * @return \wpdb
 	 */
+	
 	public function wpdb() {
 		global $wpdb;
 
@@ -25,6 +26,7 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
+	
 	public function create( $data ) {
 		$result    = $this->wpdb()->insert(
 			$this->table,
@@ -42,6 +44,7 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
+	
 	public function retrieve( $id ) {
 		$result = $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
@@ -62,6 +65,7 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	 *
 	 * @return bool|int|mixed|\mysqli_result|null
 	 */
+	
 	public function update( $id, $data ) {
 		$result = $this->wpdb()->update(
 			$this->table,
@@ -84,9 +88,10 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	 *
 	 * @return bool|int|\mysqli_result|void|null
 	 */
+	
 	public function delete_multiple( $ids ) {
-		$id_array     = array_map( 'absint', explode( ',', $ids ) );
-		$id_array     = array_filter( $id_array );
+		$id_array = array_map( 'absint', explode( ',', $ids ) );
+		$id_array = array_filter( $id_array );
 		if ( empty( $id_array ) ) {
 			return false;
 		}
@@ -102,17 +107,29 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	 *
 	 * @return bool|int|\mysqli_result|null
 	 */
+	
 	public function delete( $id ) {
 		return $this->wpdb()->delete( $this->table, array( 'ID' => $id ) );
 	}
 
 	// Returns true if acquired, false on contention/timeout, null if the DB has no GET_LOCK support.
+	/**
+	 * Acquire lock.
+	 *
+	 * @param mixed $name Name.
+	 * @param mixed $timeout Timeout.
+	 */
 	public function acquire_lock( $name, $timeout = 5 ) {
 		$result = $this->wpdb()->get_var( $this->wpdb()->prepare( 'SELECT GET_LOCK(%s, %d)', $name, $timeout ) );
 
 		return null === $result ? null : ( '1' === (string) $result );
 	}
 
+	/**
+	 * Release lock.
+	 *
+	 * @param mixed $name Name.
+	 */
 	public function release_lock( $name ) {
 		return $this->wpdb()->get_var( $this->wpdb()->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
 	}

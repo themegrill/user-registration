@@ -8,6 +8,7 @@ class UR_OXYGEN_WIDGET_EDITPROFILE extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function __construct() {
 		$this->name     = __( 'Edit Profile', 'user-registration' );
 		$this->slug     = 'ur-editprofile';
@@ -19,8 +20,9 @@ class UR_OXYGEN_WIDGET_EDITPROFILE extends UR_OXYGEN_WIDGET {
 	/**
 	 * Register widget controls.
 	 *
-	 * @since 3.3.5 
+	 * @since 3.3.5
 	 */
+	
 	public function controls() {
 		$templates_control = $this->addOptionControl(
 			array(
@@ -49,6 +51,7 @@ class UR_OXYGEN_WIDGET_EDITPROFILE extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function render( $options, $defaults, $content ) {
 
 		$shortcode = isset( $options['ur_oxygen_editprofile'] ) ? $options['ur_oxygen_editprofile'] : '';
@@ -60,6 +63,7 @@ class UR_OXYGEN_WIDGET_EDITPROFILE extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function add_form( $shortcode ) {
 		if ( ! empty( $shortcode ) ) {
 			$shortcode = '[' . $shortcode . ']';

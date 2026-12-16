@@ -20,14 +20,13 @@ abstract class UR_Meta_Boxes {
 	 *
 	 * @param array $field Metabox Field.
 	 */
+	
 	public function ur_metabox_checkbox( $field ) {
 
 		global $thepostid, $post;
 
 		$get_meta_data = get_post_meta( $post->ID, $field['id'], true );
-		$has_checkbox = get_post_meta( $post->ID, 'urcr_meta_checkbox', true );
-
-
+		$has_checkbox  = get_post_meta( $post->ID, 'urcr_meta_checkbox', true );
 
 		$thepostid              = empty( $thepostid ) ? $post->ID : $thepostid;
 		$field['class']         = isset( $field['class'] ) ? $field['class'] : 'urfl-checkbox';
@@ -62,7 +61,7 @@ abstract class UR_Meta_Boxes {
 			),
 		);
 
-		if ( ( 'on' === $get_meta_data && 'on' === $has_checkbox ) || $get_meta_data) {
+		if ( ( 'on' === $get_meta_data && 'on' === $has_checkbox ) || $get_meta_data ) {
 			echo wp_kses( $checked, $metabox__allowedtags );
 		} else {
 			echo wp_kses( $non_checked, $metabox__allowedtags );
@@ -78,6 +77,7 @@ abstract class UR_Meta_Boxes {
 	 *
 	 * @param array $field Metabox Field.
 	 */
+	
 	public function ur_metabox_select( $field ) {
 
 		global $thepostid, $post;
@@ -127,6 +127,7 @@ abstract class UR_Meta_Boxes {
 	 *
 	 * @param array $field Metabox Field.
 	 */
+	
 	public function ur_metabox_multiple_select( $field ) {
 
 		global $thepostid, $post;
@@ -177,6 +178,7 @@ abstract class UR_Meta_Boxes {
 	 *
 	 * @param array $field Metabox Field.
 	 */
+	
 	public function ur_metabox_input( $field ) {
 
 		global $thepostid, $post;
@@ -209,6 +211,7 @@ abstract class UR_Meta_Boxes {
 	 *
 	 * @param array $field Metabox Field.
 	 */
+	
 	public function ur_metabox_toggle( $field ) {
 
 		global $thepostid, $post;
@@ -262,15 +265,20 @@ abstract class UR_Meta_Boxes {
 		echo '</div>';
 	}
 
+	/**
+	 * Metabox textarea.
+	 *
+	 * @param mixed $field Field.
+	 */
 	public function ur_metabox_textarea( $field ) {
 		global $thepostid, $post;
 
 		$thepostid = empty( $thepostid ) ? $post->ID : $thepostid;
 
-		$saved_value = get_post_meta( $post->ID, $field['id'], true );
+		$saved_value   = get_post_meta( $post->ID, $field['id'], true );
 		$default_value = isset( $field['default'] ) ? $field['default'] : '';
 
-		$field['value'] = ! empty( $saved_value ) ? $saved_value : $default_value;
+		$field['value']         = ! empty( $saved_value ) ? $saved_value : $default_value;
 		$field['class']         = isset( $field['class'] ) ? $field['class'] : 'urfl-textarea';
 		$field['style']         = isset( $field['style'] ) ? $field['style'] : '';
 		$field['wrapper_class'] = isset( $field['wrapper_class'] ) ? $field['wrapper_class'] : '';
@@ -287,22 +295,22 @@ abstract class UR_Meta_Boxes {
 
 		if ( isset( $field['type'] ) && 'tinymce' === $field['type'] ) {
 			$editor_settings = array(
-				'textarea_name' => esc_attr( $field['name'] ),
-				'editor_class'  => esc_attr( $field['class'] ),
-				'textarea_rows' => 5,
-				'media_buttons' => true,  // Show media upload button
-				'teeny'         => false, // Use full TinyMCE editor
-				'quicktags'     => false,  // Enable QuickTags
+				'textarea_name'          => esc_attr( $field['name'] ),
+				'editor_class'           => esc_attr( $field['class'] ),
+				'textarea_rows'          => 5,
+				'media_buttons'          => true,  // Show media upload button.
+				'teeny'                  => false, // Use full TinyMCE editor.
+				'quicktags'              => false,  // Enable QuickTags.
 				'show-smart-tags-button' => false,
-				'tinymce'    => array(
-					'skin' => 'lightgray',
-					'toolbar1' => 'undo,redo,formatselect,fontselect,fontsizeselect,bold,italic,forecolor,alignleft,aligncenter,alignright,alignjustify,bullist,numlist,outdent,indent,removeformat',
+				'tinymce'                => array(
+					'skin'      => 'lightgray',
+					'toolbar1'  => 'undo,redo,formatselect,fontselect,fontsizeselect,bold,italic,forecolor,alignleft,aligncenter,alignright,alignjustify,bullist,numlist,outdent,indent,removeformat',
 					'statusbar' => false,
-					'toolbar2' => '',
-					'toolbar3' => '',
-					'toolbar4' => '',
-					'plugins' => 'wordpress,wpautoresize,wplink,wpdialogs,wptextpattern,wpview,colorpicker,textcolor,hr,charmap,link,fullscreen,lists',
-				)
+					'toolbar2'  => '',
+					'toolbar3'  => '',
+					'toolbar4'  => '',
+					'plugins'   => 'wordpress,wpautoresize,wplink,wpdialogs,wptextpattern,wpview,colorpicker,textcolor,hr,charmap,link,fullscreen,lists',
+				),
 			);
 			wp_editor( $field['value'], $field['id'], $editor_settings );
 		} else {

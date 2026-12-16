@@ -24,6 +24,7 @@ interface OrdersInterface extends BaseInterface {
 	 *
 	 * @return array The orders.
 	 */
+	
 	public function get_all( array $args );
 
 	/**
@@ -35,6 +36,7 @@ interface OrdersInterface extends BaseInterface {
 	 *
 	 * @return array|object The details of the order.
 	 */
+	
 	public function get_order_detail( $order_id  );
 
 	/**
@@ -44,5 +46,6 @@ interface OrdersInterface extends BaseInterface {
 	 *
 	 * @return mixed
 	 */
+	
 	public function get_order_by_subscription( $subscription_id );
 }

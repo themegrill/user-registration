@@ -20,6 +20,7 @@ class UR_Setting_Country extends UR_Field_Settings {
 	/**
 	 * Class constructor.
 	 */
+	
 	public function __construct() {
 		$this->field_id = 'country_advance_setting';
 	}
@@ -29,6 +30,7 @@ class UR_Setting_Country extends UR_Field_Settings {
 	 *
 	 * @param array $field_data field data.
 	 */
+	
 	public function output( $field_data = array() ) {
 
 		$this->field_data = $field_data;
@@ -41,6 +43,7 @@ class UR_Setting_Country extends UR_Field_Settings {
 	/**
 	 * Register fields.
 	 */
+	
 	public function register_fields() {
 
 		$fields = array(
@@ -67,7 +70,7 @@ class UR_Setting_Country extends UR_Field_Settings {
 				'options'  => UR_Form_Field_Country::get_instance()->get_country(),
 				'tip'      => __( 'Select the countries that will be available as options in the dropdown.', 'user-registration' ),
 			),
-				'enable_state' => array(
+			'enable_state'   => array(
 				'label'       => __( 'Enable State', 'user-registration' ),
 				'data-id'     => $this->field_id . '_enable_state',
 				'name'        => $this->field_id . '[enable_state]',
@@ -106,6 +109,7 @@ class UR_Setting_Country extends UR_Field_Settings {
 	/**
 	 * Get country options for Country field's default value option.
 	 */
+	
 	public function get_default_value_options() {
 
 		$selected_countries = isset( $this->field_data->advance_setting->selected_countries ) ? $this->field_data->advance_setting->selected_countries : null;

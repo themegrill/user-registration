@@ -14,6 +14,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	/**
 	 * Constructor of this class
 	 */
+	
 	public function __construct() {
 		$this->table               = TableList::orders_table();
 		$this->posts_table         = TableList::posts_table();
@@ -33,6 +34,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 *
 	 * @return array|object|\stdClass[]
 	 */
+	
 	public function get_all( $args ) {
 		global $wpdb;
 
@@ -46,7 +48,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 				'total'        => 0,
 				'total_pages'  => 0,
 				'current_page' => 1,
-				'per_page'     => absint( $args['per_page'] ?? 20),
+				'per_page'     => absint( $args['per_page'] ?? 20 ),
 			);
 		}
 
@@ -118,6 +120,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 *
 	 * @return array Rows with item_id, status, orders and amount. Empty when the table is missing.
 	 */
+	
 	public function get_summary( $args ) {
 		global $wpdb;
 
@@ -149,6 +152,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
+	
 	public function create( $data ) {
 		$result   = $this->wpdb()->insert(
 			$this->table,
@@ -175,6 +179,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 *
 	 * @return array|object|\stdClass|void
 	 */
+	
 	public function get_order_detail( $order_id ) {
 		$result = $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
@@ -234,8 +239,8 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		}
 
 		if ( ! empty( $result ) ) {
-			// Deferred Stripe upgrades leave urms.coupon empty until payment; the pending order already
-			// holds the claim (and sometimes coupon_data). Prefer those so create_subscription() still
+			// Deferred Stripe upgrades leave urms.coupon empty until payment; the pending order already.
+			// holds the claim (and sometimes coupon_data). Prefer those so create_subscription() still.
 			// applies 100%/partial coupons. Refs themegrill/user-registration-pro#2157.
 			$result['coupon'] = $this->resolve_order_coupon( $order_id, $result['coupon'] ?? '' );
 		}
@@ -251,6 +256,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @return string
 	 * @since 5.3.4
 	 */
+	
 	public function resolve_order_coupon( $order_id, $subscription_coupon = '' ) {
 		$claim = $this->get_order_meta_by_order_id_and_meta_key( $order_id, 'urm_coupon_usage_claim' );
 
@@ -271,6 +277,11 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		return is_string( $subscription_coupon ) ? sanitize_text_field( $subscription_coupon ) : '';
 	}
 
+	/**
+	 * Get order metas.
+	 *
+	 * @param mixed $order_id Order id.
+	 */
 	public function get_order_metas( $order_id ) {
 		$ordermeta_table = $this->wpdb()->prefix . 'ur_membership_ordermeta';
 
@@ -301,6 +312,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @param int $user_id User ID.
 	 * @return bool
 	 */
+	
 	public function has_completed_order_for_user( $user_id ) {
 		$count = $this->wpdb()->get_var( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Bound by prepare(); the sniff trips on the interpolated internal table name.
 			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Bound by prepare(); the sniff trips on the interpolated internal table name.
@@ -320,6 +332,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 *
 	 * @return array|mixed|object|\stdClass|void
 	 */
+	
 	public function get_order_by_subscription( $subscription_id, $status = '' ) {
 		$result = $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
@@ -350,6 +363,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 *
 	 * @return array Empty when none matches.
 	 */
+	
 	public function get_latest_completed_order_by_subscription_and_item( $subscription_id, $item_id ) {
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- Internal table name; all variable values use placeholders.
 		$result = $this->wpdb()->get_row(
@@ -382,6 +396,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 *
 	 * @return array Empty when none matches.
 	 */
+	
 	public function get_pending_order_for_item( $subscription_id, $item_id ) {
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- $this->table is a fixed internal value, never attacker-influenced; all user-supplied values go through $wpdb->prepare()'s own placeholders.
 		$result = $this->wpdb()->get_row(
@@ -411,6 +426,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @param string $transaction_id Transaction ID.
 	 * @return array Order row or empty array if not found.
 	 */
+	
 	public function get_order_by_transaction_id( $transaction_id ) {
 		if ( empty( $transaction_id ) ) {
 			return array();
@@ -433,6 +449,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @param int $subscription_id Local subscription ID.
 	 * @return array Order row, or an empty array when there is no such order or more than one, so a payment is never linked to a guessed order.
 	 */
+	
 	public function get_unlinked_order_by_subscription( $subscription_id ) {
 		$results = $this->wpdb()->get_results(
 			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Bound by prepare(); the sniff trips on the interpolated internal table name.
@@ -456,6 +473,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @param string|null $transaction_id PaymentIntent to store. Null leaves the current value.
 	 * @return int|false Rows matched, or false when the write fails.
 	 */
+	
 	public function complete_open_order( $order_id, $transaction_id = null ) {
 		$order_id = absint( $order_id );
 		if ( ! $order_id ) {
@@ -502,6 +520,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @param string $kind     `upgrade` or `payment`.
 	 * @return bool
 	 */
+	
 	public function mark_stripe_payment_email_due( $order_id, $kind ) {
 		$order_id = absint( $order_id );
 		if ( ! $order_id ) {
@@ -529,6 +548,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @param int $order_id Order ID.
 	 * @return string `upgrade`, `payment`, or ''.
 	 */
+	
 	public function get_stripe_payment_email_due( $order_id ) {
 		$meta = $this->get_order_meta_by_order_id_and_meta_key( absint( $order_id ), 'urm_stripe_payment_email_due' );
 
@@ -541,6 +561,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @param int $order_id Order ID.
 	 * @return bool|int|array
 	 */
+	
 	public function clear_stripe_payment_email_due( $order_id ) {
 		return $this->delete_order_meta(
 			array(
@@ -550,6 +571,11 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		);
 	}
 
+	/**
+	 * Get all delayed orders.
+	 *
+	 * @param mixed $date Date.
+	 */
 	public function get_all_delayed_orders( $date ) {
 		$users_meta_table = TableList::users_meta_table();
 
@@ -576,11 +602,22 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		return ! $result ? array() : $result;
 	}
 
+	/**
+	 * Delete order meta.
+	 *
+	 * @param mixed $conditions Conditions.
+	 */
 	public function delete_order_meta( $conditions ) {
 		$result = $this->wpdb()->delete( $this->orders_meta_table, $conditions );
 		return ! $result ? array() : $result;
 	}
 
+	/**
+	 * Get order meta by order id and meta key.
+	 *
+	 * @param mixed $order_id Order id.
+	 * @param mixed $meta_key Meta key.
+	 */
 	public function get_order_meta_by_order_id_and_meta_key( $order_id, $meta_key ) {
 		$ordermeta_table = $this->wpdb()->prefix . 'ur_membership_ordermeta';
 
@@ -610,6 +647,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 *
 	 * @return int Order ID, 0 when none matches.
 	 */
+	
 	public function get_order_id_by_meta( $meta_key, $meta_value ) {
 		$ordermeta_table = $this->wpdb()->prefix . 'ur_membership_ordermeta';
 
@@ -632,6 +670,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @param array $order_meta Row with order_id, meta_key and meta_value.
 	 * @return int|false Rows inserted, or false when the insert failed.
 	 */
+	
 	public function update_order_meta( $order_meta ) {
 		return $this->wpdb()->insert(
 			TableList::order_meta_table(),
@@ -650,6 +689,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @return void
 	 * @since x.x.x
 	 */
+	
 	public function settle_coupon_claim( $order_id, $status ) {
 		if ( ! in_array( $status, array( 'completed', 'failed', 'canceled', 'cancelled', 'refunded' ), true ) ) {
 			return;
@@ -682,6 +722,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @return bool|int|\mysqli_result|null
 	 * @since 5.3.4
 	 */
+	
 	public function delete( $id ) {
 		$this->settle_coupon_claim( $id, 'failed' );
 
@@ -700,6 +741,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @return bool True when the claim is accounted for by the order.
 	 * @since 5.3.4
 	 */
+	
 	public function keep_coupon_claim( $coupon_code, $order ) {
 		$kept = ! empty( $order ) && ( 'completed' === $order['status'] || false !== $this->update_order_meta(
 			array(
@@ -724,6 +766,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @return void
 	 * @since x.x.x
 	 */
+	
 	public function release_member_coupon_claims( $member_id, $latest_only = false ) {
 		$wpdb      = $this->wpdb();
 		$order_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$this->table} WHERE user_id = %d ORDER BY ID DESC", absint( $member_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name comes from TableList.
@@ -743,6 +786,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @param int $since Unix timestamp.
 	 * @return array
 	 */
+	
 	public function get_pending_paypal_one_time_orders() {
 		$result = $this->wpdb()->get_results(
 			"SELECT * FROM {$this->table}
@@ -762,6 +806,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 *
 	 * @return array
 	 */
+	
 	public function get_completed_paypal_onetime_with_pending_subscription() {
 		$subs_table = $this->wpdb()->prefix . 'ur_membership_subscriptions';
 

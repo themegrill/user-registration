@@ -35,6 +35,7 @@ class Builder {
 	 *
 	 * @return static
 	 */
+	
 	final public static function init() {
 		if ( is_null( static::$instance ) ) {
 			static::$instance = new static();
@@ -47,6 +48,7 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
+	
 	public function __construct() {
 		$this->setup();
 	}
@@ -55,6 +57,7 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
+	
 	public function setup() {
 
 		if ( ! function_exists( 'urm_is_divi_active' ) || ! urm_is_divi_active() ) {
@@ -83,13 +86,14 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
+	
 	public function init_divi_integration() {
 		if ( urm_is_divi5_active() ) {
 			D5\Builder::init();
 		}
-		// Register URM Divi shortcodes on init so they are available on the
-		// frontend. In Divi 5 et_builder_ready does not fire on non-VB page
-		// loads, so shortcodes registered only inside register_divi_builder()
+		// Register URM Divi shortcodes on init so they are available on the.
+		// frontend. In Divi 5 et_builder_ready does not fire on non-VB page.
+		// loads, so shortcodes registered only inside register_divi_builder().
 		// would never be processed and would appear as raw text.
 		add_action( 'init', array( $this, 'register_shortcodes' ) );
 		add_action( 'et_builder_ready', array( $this, 'register_divi_builder' ) );
@@ -104,6 +108,7 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
+	
 	public function register_shortcodes(): void {
 		add_shortcode( 'urm-content-restriction', array( ContentRestriction::class, 'render_module' ) );
 	}
@@ -113,6 +118,7 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
+	
 	public function register_divi_builder() {
 		if ( ! class_exists( 'ET_Builder_Module' ) ) {
 			return;

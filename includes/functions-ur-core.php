@@ -7,6 +7,7 @@
  * @package UserRegistration/Functions
  * @version 1.0.0
  */
+
 use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
 use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository;
 use WPEverest\URMembership\Admin\Services\MembershipService;
@@ -63,6 +64,8 @@ if ( ! function_exists( 'ur_utm_url' ) ) {
 	 *
 	 * @param string $base_url Base URL without UTM params (fragments preserved).
 	 * @param array  $args {
+	 *     Marketing URL arguments.
+	 *
 	 *     @type string $source   Required. Granular UI location (lowercase-hyphenated).
 	 *     @type string $medium   Required. One of ur_utm_allowed_mediums(); falls back to button.
 	 *     @type string $campaign Optional. Defaults to UR()->utm_campaign.
@@ -102,7 +105,7 @@ if ( ! function_exists( 'ur_utm_url' ) ) {
 			_doing_it_wrong(
 				__FUNCTION__,
 				esc_html__( 'Outbound marketing links must pass a non-empty content argument for utm_content attribution.', 'user-registration' ),
-				defined( 'UR_VERSION' ) ? UR_VERSION : ''
+				defined( 'UR_VERSION' ) ? esc_html( UR_VERSION ) : ''
 			);
 		}
 
@@ -506,7 +509,7 @@ function ur_bool_to_string( $bool ) {
  * @param string $default_path Default path of template provided(default: '').
  */
 function ur_get_template( $template_name, $args = array(), $template_path = '', $default_path = '' ) {
-	// NOTE: extract() is intentionally deferred to the isolated closure below to prevent
+	// NOTE: extract() is intentionally deferred to the isolated closure below to prevent.
 	// $args from overriding $template_name or other path-related variables.
 
 	$located = ur_locate_template( $template_name, $template_path, $default_path );
@@ -581,7 +584,7 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 	 */
 	do_action( 'user_registration_before_template_part', $template_name, $template_path, $located, $args );
 
-	// Isolated closure: extract() runs inside a separate scope so it cannot override
+	// Isolated closure: extract() runs inside a separate scope so it cannot override.
 	// $located or any other path-related variable in the outer function.
 	// EXTR_SKIP prevents the closure's own parameters from being overridden.
 	( function ( $ur_template_file, $ur_template_args ) {
@@ -718,6 +721,11 @@ function ur_help_tip( $tip, $allow_html = false, $classname = 'user-registration
 	return sprintf( '<span class="%s" data-tip="%s"></span>', esc_attr( $classname ), $tip );
 }
 
+/**
+ * Print the premium-feature gate markup once per template id.
+ *
+ * @param array $args Gate title, button text, template id, and upgrade URL.
+ */
 function ur_render_premium_feature_gate_template( $args = array() ) {
 	$args = wp_parse_args(
 		$args,
@@ -766,6 +774,11 @@ function ur_render_premium_feature_gate_template( $args = array() ) {
 	<?php
 }
 
+/**
+ * Print the premium-feature gate icon, and the template unless told not to.
+ *
+ * @param array $args Gate title, button text, template id, and whether to render the template.
+ */
 function ur_render_premium_feature_gate( $args = array() ) {
 	$args = wp_parse_args(
 		$args,
@@ -797,9 +810,8 @@ function ur_render_premium_feature_gate( $args = array() ) {
 		ur_render_premium_feature_gate_template( $args );
 	}
 
-	$gate_attrs = 'data-feature-gate="tooltip" data-gate-placement="right" data-gate-interactive="true" data-gate-content="' . esc_attr( $args['template_id'] ) . '"';
 	?>
-	<span class="ur-premium-pro" <?php echo $gate_attrs; ?>><img src="<?php echo esc_url( UR()->plugin_url() . '/assets/images/icons/ur-pro-icon.png' ); ?>" alt="" /></span>
+	<span class="ur-premium-pro" data-feature-gate="tooltip" data-gate-placement="right" data-gate-interactive="true" data-gate-content="<?php echo esc_attr( $args['template_id'] ); ?>"><img src="<?php echo esc_url( UR()->plugin_url() . '/assets/images/icons/ur-pro-icon.png' ); ?>" alt="" /></span>
 	<?php
 }
 
@@ -899,6 +911,7 @@ function ur_doing_it_wrong( $function, $message, $version ) {
  * @param string  $value Value of the cookie.
  * @param integer $expire Expiry of the cookie.
  * @param string  $secure Whether the cookie should be served only over https.
+ * @param bool    $httponly Whether the cookie is available only over HTTP.
  */
 function ur_setcookie( $name, $value, $expire = 0, $secure = null, $httponly = true ) {
 	if ( null === $secure ) {
@@ -3608,7 +3621,7 @@ if ( ! function_exists( 'user_registration_pro_render_conditional_logic' ) ) {
 		$output .= '</div>';
 		$output .= '</div>';
 
-		// Keep the rules hidden initially when conditional logic is disabled,
+		// Keep the rules hidden initially when conditional logic is disabled,.
 		// so the "Conditional Rules" section only shows once the toggle is on.
 		$wrapper_style = $checked ? '' : ' style="display:none;"';
 		$output       .= '<div class="form-row ur_conditional_logic_wrapper" data-source="' . esc_attr( $integration ) . '"' . $wrapper_style . '>';
@@ -4946,9 +4959,9 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 			}
 			wp_update_attachment_metadata( $attachment_id, wp_generate_attachment_metadata( $attachment_id, $file_path ) );
 		} else {
-			// A numeric value is sent when the user keeps their existing profile picture
+			// A numeric value is sent when the user keeps their existing profile picture.
 			// (the template pre-populates the hidden field with the stored attachment ID).
-			// Only allow it if the attachment actually belongs to this user; a bare numeric
+			// Only allow it if the attachment actually belongs to this user; a bare numeric.
 			// ID referencing another user's media must be rejected.
 			if ( (int) get_post_field( 'post_author', $upload_file ) !== (int) $user_id ) {
 				return false;
@@ -5049,6 +5062,9 @@ if ( ! function_exists( 'ur_check_captch_keys' ) ) {
 	/**
 	 * Check the site key and secret key for the selected captcha type, are valid or not.
 	 *
+	 * @param string $context           Where the captcha is used. register or login.
+	 * @param int    $form_id           Form id. Used when context is register.
+	 * @param bool   $form_save_action  True when the check runs while the form is being saved.
 	 * @return bool
 	 */
 	function ur_check_captch_keys( $context = 'register', $form_id = 0, $form_save_action = false ) {
@@ -5129,7 +5145,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Choose from 6 ready-made email templates',
 							'Customize layout, colors, and content',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/email-templates/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'email-templates' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/email-templates/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'email-templates',
+							)
+						),
 					),
 				),
 				'custom-email' => array(
@@ -5143,7 +5166,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Configure scheduled emails for members',
 							'Choose recipients and personalize email content',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/email-notifications/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'email-notifications' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/email-notifications/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'email-notifications',
+							)
+						),
 					),
 				),
 			),
@@ -5159,7 +5189,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Supports 5 major platforms, including Facebook and Google ',
 							'Configure each social platform individually',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/social-connect/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'social-connect' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/social-connect/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'social-connect',
+							)
+						),
 					),
 				),
 				'profile-connect' => array(
@@ -5173,7 +5210,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Select which forms or sources to import users from',
 							'Map fields to keep user data consistent',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/profile-connect/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'profile-connect' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/profile-connect/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'profile-connect',
+							)
+						),
 					),
 				),
 				'popup'           => array(
@@ -5201,7 +5245,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Create codes one by one or generate them in bulk with a prefix',
 							'Set an expiry date and user limit for each code',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/invite-codes/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'invite-codes' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/invite-codes/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'invite-codes',
+							)
+						),
 					),
 				),
 				'file-upload'     => array(
@@ -5216,7 +5267,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Support 10+ file types, including PDF and PNG',
 							'Set upload size limits for better control',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/file-upload/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'file-upload' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/file-upload/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'file-upload',
+							)
+						),
 					),
 				),
 			),
@@ -5233,7 +5291,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Add custom links and account sections',
 							'Style individual dashboard elements',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/customize-my-account/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'customize-my-account' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/customize-my-account/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'customize-my-account',
+							)
+						),
 					),
 				),
 			),
@@ -5252,7 +5317,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Automatically subscribe users to ActiveCampaign lists upon registration',
 									'Auto-update subscriber details when members edit their profiles',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/activecampaign/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'activecampaign' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/activecampaign/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'activecampaign',
+									)
+								),
 							),
 						),
 						'brevo'          => array(
@@ -5266,7 +5338,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Sync member data to Brevo contact lists automatically',
 									'Use conditional logic for targeted list segmentation',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/brevo/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'brevo' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/brevo/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'brevo',
+									)
+								),
 							),
 						),
 						'convertkit'     => array(
@@ -5280,7 +5359,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Map signup form fields to Kit custom fields',
 									'Subscribe users to specific Kit forms, tags, or sequences',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/integrations/#email-marketing', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'kit' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/integrations/#email-marketing',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'kit',
+									)
+								),
 							),
 						),
 						'klaviyo'        => array(
@@ -5294,7 +5380,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Auto-sync member details when profiles are updated',
 									'Automatically unsubscribe deleted users from Klaviyo',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/klaviyo/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'klaviyo' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/klaviyo/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'klaviyo',
+									)
+								),
 							),
 						),
 						'mailchimp'      => array(
@@ -5308,7 +5401,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Add custom tags to segment your membership lists',
 									'Map User Registration fields to Mailchimp merge tags',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/mailchimp/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'mailchimp' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/mailchimp/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'mailchimp',
+									)
+								),
 							),
 
 						),
@@ -5323,7 +5423,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Auto-sync member profile updates to MailerLite',
 									'Create multiple connections for different campaigns',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/mailerlite/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'mailerlite' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/mailerlite/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'mailerlite',
+									)
+								),
 							),
 						),
 						'mailpoet'       => array(
@@ -5337,7 +5444,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Use conditional logic for targeted list building',
 									'Perfect for WordPress-native email marketing',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/mailpoet/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'mailpoet' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/mailpoet/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'mailpoet',
+									)
+								),
 							),
 						),
 						'zapier'         => array(
@@ -5352,7 +5466,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Trigger actions on user signup, profile update, or deletion',
 									'Create automated workflows without coding ',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/zapier/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'zapier' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/zapier/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'zapier',
+									)
+								),
 							),
 						),
 					),
@@ -5370,7 +5491,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Automatically attach PDF files to admin and user emails on form submission',
 							'Customize PDF templates with header logos and branding',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/pdf-form-submission/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'pdf-form-submission' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/pdf-form-submission/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'pdf-form-submission',
+							)
+						),
 					),
 				),
 				'sms-integration' => array(
@@ -5384,7 +5512,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Connect with Twilio for SMS delivery',
 							'Enable OTP-based login and registration verification',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/security-and-compliance/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'sms-integration' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/security-and-compliance/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'sms-integration',
+							)
+						),
 					),
 				),
 				'google-sheets'   => array(
@@ -5398,7 +5533,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Map User Registration fields to Google Sheets columns',
 							'Use conditional logic to filter which submissions sync',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/google-sheets/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'google-sheets' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/google-sheets/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'google-sheets',
+							)
+						),
 					),
 				),
 				'salesforce'      => array(
@@ -5412,7 +5554,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Map registration form fields to Salesforce fields',
 							'Support for multiple Salesforce account connections',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/salesforce/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'salesforce' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/salesforce/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'salesforce',
+							)
+						),
 					),
 
 				),
@@ -5428,7 +5577,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Add Google Maps as address field in registration forms',
 							'Send geolocation data via smart tags in emails',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/geolocation/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'geolocation' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/geolocation/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'geolocation',
+							)
+						),
 					),
 				),
 				'woocommerce'     => array(
@@ -5442,7 +5598,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'View and edit WooCommerce-related details in one place',
 							'Let users view their order history right from their account page.',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/woocommerce-integration/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'woocommerce-integration' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/woocommerce-integration/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'woocommerce-integration',
+							)
+						),
 					),
 				),
 				'cloud-storage'   => array(
@@ -5459,7 +5622,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Connect signup forms to Dropbox or Google Drive',
 									'Keep your WordPress server clean by offloading storage',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/cloud-storage-integration/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'cloud-storage-integration' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/cloud-storage-integration/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'cloud-storage-integration',
+									)
+								),
 							),
 						),
 						'dropbox'      => array(
@@ -5473,7 +5643,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Connect signup forms to Dropbox or Google Drive',
 									'Keep your WordPress server clean by offloading storage',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/cloud-storage-integration/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'cloud-storage-integration' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/cloud-storage-integration/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'cloud-storage-integration',
+									)
+								),
 							),
 						),
 					),
@@ -5493,7 +5670,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Send OTPs via email or SMS',
 							'Configure verification limits and rules',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/two-factor-authentication/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'two-factor-authentication' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/two-factor-authentication/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'two-factor-authentication',
+							)
+						),
 					),
 				),
 			),
@@ -5521,6 +5705,9 @@ if ( ! function_exists( 'ur_get_premium_settings_tab' ) ) {
 	 * Premium settings tabs.
 	 *
 	 * @since 5.0
+	 *
+	 * @param array $settings Settings to append the premium tabs to.
+	 * @return array
 	 */
 	function ur_get_premium_settings_tab( $settings ) {
 		global $current_tab;
@@ -5714,17 +5901,15 @@ if ( ! function_exists( 'ur_get_premium_settings_tab' ) ) {
 						} else {
 							$action = 'Install';
 						}
-						/* translators: %s: Addon Name. */
+						/* translators: %1$s: install or activate. %2$s: addon name. */
 						$description = sprintf( __( 'Please %1$s %2$s addon to use this feature.', 'user-registration' ), $action, ucwords( str_replace( '-', ' ', $detail['plugin'] ) ) );
 
-						/*
-						translators: %s: Action Name. */
-						// $button = '<a href="#" class="user-registration-settings-addon-' . strtolower( $action ) . '" data-slug="' . $detail['plugin'] . '" data-name="' . $plugin_name . '">' . sprintf( esc_html__( '%s Addon', 'user-registration' ), $action ) . '</a>';
 						$button_class = 'user-registration-settings-addon-' . strtolower( $action );
 						$button_attrs = array(
 							'data-slug' => $detail['plugin'],
 							'data-name' => $plugin_name,
 						);
+						/* translators: %s: install or activate. */
 						$button_title = sprintf( esc_html__( '%s Addon', 'user-registration' ), $action );
 
 						$settings['sections']['premium_setting_section']['before_desc'] = $description;
@@ -5790,6 +5975,7 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				'pending_approval'   => get_option( 'user_registration_message_pending_approval', null ),
 				'denied_access'      => get_option( 'user_registration_message_denied_account', null ),
 				'user_disabled'      => esc_html__( 'Sorry! You are disabled.Please Contact Your Administrator.', 'user-registration' ),
+				/* translators: %label%: username or email address. %email%: the submitted login. */
 				'incorrect_password' => get_option( 'user_registration_message_incorrect_password', esc_html__( 'The password you entered for the %label% %email% is incorrect.', 'user-registration' ) ),
 			);
 
@@ -5891,7 +6077,7 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 			if ( 'previous-page' === get_option( 'user_registration_login_options_redirect_after_login', 'no' ) ) {
 				if ( ! empty( $post['previous_page'] ) ) {
 					$referer = $post['previous_page'];
-					if ( $referer && false === strpos( $referer, 'wp-login.php' ) && $referer !== get_permalink() ) {
+					if ( $referer && false === strpos( $referer, 'wp-login.php' ) && get_permalink() !== $referer ) {
 						$post['redirect'] = $referer;
 					}
 				}
@@ -6021,6 +6207,8 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 			// Perform the login.
 			$user = wp_signon( $credentials, is_ssl() );
 
+			$is_disabled = ( ! is_wp_error( $user ) && isset( $user->ID ) ) ? get_user_meta( $user->ID, 'ur_disable_users', true ) : '';
+
 			if ( is_wp_error( $user ) ) {
 				if ( UR_Login_Rate_Limiter::is_excluded_error_code( $user->get_error_code() ) ) {
 					UR_Login_Rate_Limiter::refund_attempt( $rate_limit_identifier );
@@ -6064,7 +6252,7 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				$message = $user->get_error_message();
 				$message = str_replace( '<strong>' . esc_html( $login_data['user_login'] ) . '</strong>', '<strong>' . esc_html( $username ) . '</strong>', $message );
 				throw new Exception( $message );
-			} elseif ( isset( $user->ID ) && $is_disabled = get_user_meta( $user->ID, 'ur_disable_users', true ) ) {
+			} elseif ( $is_disabled ) {
 				UR_Login_Rate_Limiter::refund_attempt( $rate_limit_identifier );
 				wp_logout();
 				throw new Exception( '<strong>' . esc_html__( 'ERROR: ', 'user-registration' ) . '</strong>' . $messages['user_disabled'] );
@@ -6248,7 +6436,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 		);
 
 		$logger->debug(
-			sprintf( '[Form #%d] Function == ***%s()*** - Started execution.', $form_id, __FUNCTION__ ),
+			sprintf( '[Form #%d] Function == ***%s( )*** - Started execution.', $form_id, __FUNCTION__ ),
 			array(
 				'source'   => 'form-submission',
 				'form_id'  => $form_id,
@@ -7916,9 +8104,9 @@ if ( ! function_exists( 'user_registration_validate_edit_profile_form_field_data
 			}
 
 			if ( 'user_email' === $single_form_field->field_key ) {
-				// Do not allow admin to update others email, case may change in future
-				// if ( ! email_exists( sanitize_text_field( wp_unslash( $single_field_value ) ) ) && $user_id !== get_current_user_id() ) {
-				// ur_add_notice( esc_html__( 'Email field is not editable.', 'user-registration' ), 'error' );
+				// Do not allow admin to update others email, case may change in future.
+				// if ( ! email_exists( sanitize_text_field( wp_unslash( $single_field_value ) ) ) && $user_id !== get_current_user_id( ) ) {.
+				// ur_add_notice( esc_html__( 'Email field is not editable.', 'user-registration' ), 'error' );.
 				// }
 				// Check if email already exists before updating user details.
 				if ( email_exists( sanitize_text_field( wp_unslash( $single_field_value ) ) ) && email_exists( sanitize_text_field( wp_unslash( $single_field_value ) ) ) !== $user_id ) {
@@ -7955,7 +8143,7 @@ if ( ! function_exists( 'user_registration_edit_profile_row_template' ) ) {
 		$user_id = ! empty( $_REQUEST['user_id'] ) ? absint( $_REQUEST['user_id'] ) : get_current_user_id(); // phpcs:ignore
 		$form_id = ur_get_form_id_by_userid( $user_id );
 		$width   = floor( 100 / count( $data ) ) - count( $data );
-		$is_edit = isset( $_REQUEST['action'] ) && ( $_REQUEST['action'] === 'edit' || $_REQUEST['action'] === 'view' ) && $user_id !== get_current_user_id(); // phpcs:ignore
+		$is_edit = isset( $_REQUEST['action'] ) && ( 'edit' === $_REQUEST['action'] || 'view' === $_REQUEST['action'] ) && $user_id !== get_current_user_id( ); // phpcs:ignore
 
 		foreach ( $data as $grid_key => $grid_data ) {
 			$found_field = false;
@@ -8490,8 +8678,8 @@ if ( ! function_exists( 'ur_get_coupon_details' ) ) {
 		);
 
 		if ( $posts->post_count > 0 ) {
-			$posts_meta                 = get_post_meta( $posts->post->ID, 'ur_coupon_meta', true );
-			$coupon_data                = json_decode( $posts_meta, true );
+			$posts_meta  = get_post_meta( $posts->post->ID, 'ur_coupon_meta', true );
+			$coupon_data = json_decode( $posts_meta, true );
 
 			// The status is saved as 'true', 'false', '1' or '', so read it as a real bool for every caller.
 			if ( isset( $coupon_data['coupon_status'] ) ) {
@@ -8950,7 +9138,6 @@ if ( ! function_exists( 'ur_check_akismet_installation' ) ) {
 			);
 		}
 	}
-
 }
 
 if ( ! function_exists( 'ur_is_akismet_configured' ) ) {
@@ -8979,8 +9166,6 @@ if ( ! function_exists( 'ur_is_akismet_configured' ) ) {
 
 		return false;
 	}
-
-
 }
 
 add_filter( 'user_registration_get_akismet_validate', 'ur_get_akismet_validate', 10, 2 );
@@ -9163,7 +9348,7 @@ if ( ! function_exists( 'ur_settings_text_format' ) ) {
 				}
 			}
 
-			if ( isset( $arg['desc_tip'] ) && ( $arg['desc_tip'] != 1 || $arg['desc_tip'] !== true ) ) { // phpcs:ignore
+			if ( isset( $arg['desc_tip'] ) && ( 1 != $arg['desc_tip'] || true !== $arg['desc_tip'] ) ) { // phpcs:ignore
 				$arg['desc_tip'] = ucwords( strtolower( $arg['desc_tip'] ) );
 			}
 
@@ -9205,7 +9390,7 @@ if ( ! function_exists( 'ur_format_sentence_case' ) ) {
 	function ur_format_sentence_case( $string ) {
 		$sentences = preg_split( '/(\.\s+)/', $string, - 1, PREG_SPLIT_DELIM_CAPTURE );
 		foreach ( $sentences as &$sentence ) {
-			if ( trim( $sentence ) !== '' && $sentence !== '.' && ! preg_match( '/^\.\s*$/', $sentence ) ) { // phpcs:ignore
+			if ( trim( $sentence ) !== '' && '.' !== $sentence && ! preg_match( '/^\.\s*$/', $sentence ) ) { // phpcs:ignore
 				$sentence = ucfirst( ltrim( $sentence ) );
 			}
 		}
@@ -9310,7 +9495,7 @@ if ( ! function_exists( 'ur_email_send_failed_handler' ) ) {
 					admin_url( 'admin.php?page=user-registration-settings&tab=tools&section=logs' )
 				)
 			);
-			$raw_notice    = '';
+			$raw_notice = '';
 		} else {
 			$error_message = $raw_error_message;
 			$raw_notice    = $raw_error_message;
@@ -9530,7 +9715,7 @@ if ( ! function_exists( 'ur_spam_users_detected' ) ) {
 
 if ( ! function_exists( 'ur_non_deletable_fields' ) ) {
 	/**
-	 * user registration non deletable fields.
+	 * User registration non deletable fields.
 	 */
 	function ur_non_deletable_fields() {
 		return apply_filters(
@@ -9595,7 +9780,8 @@ if ( ! function_exists( 'ur_prevent_default_login' ) ) {
 	/**
 	 * Handel error when default login screen is disabled but redirect login poage is not selected.
 	 *
-	 * @return @mixed
+	 * @param mixed $data Login redirect data passed through the filter.
+	 * @return mixed
 	 * @since 3.3.1
 	 */
 	function ur_prevent_default_login( $data ) {
@@ -9924,7 +10110,6 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 
 		return $integration_list;
 	}
-
 }
 if ( ! function_exists( 'ur_list_top_integrations' ) ) {
 	/**
@@ -9993,7 +10178,7 @@ add_action(
 	1
 );
 
-// Hook the end setup wizard to admin_init
+// Hook the end setup wizard to admin_init.
 add_action(
 	'admin_init',
 	'ur_end_setup_wizard'
@@ -10092,8 +10277,6 @@ if ( ! function_exists( 'ur_check_url_is_image' ) ) {
 
 		return ! empty( $content_type ) && strpos( $content_type, 'image/' ) !== false;
 	}
-
-
 }
 
 if ( ! function_exists( 'ur_get_user_registered_source' ) ) {
@@ -10481,18 +10664,11 @@ if ( ! function_exists( 'get_login_form_settings' ) ) {
 								'css'      => '',
 								'default'  => 'no',
 							),
-							// array(
-							// 'title'    => __( 'Hide Field Labels', 'user-registration' ),
-							// 'id'       => 'user_registration_login_options_hide_labels',
-							// 'type'     => 'toggle',
-							// 'desc_tip' => __( 'Hide input labels for a cleaner, minimal login form.', 'user-registration' ),
-							// 'css'      => '',
-							// 'default'  => 'no',
-							// ),
 							array(
 								'title'    => __( 'Enable Captcha', 'user-registration' ),
 								'id'       => 'user_registration_login_options_enable_recaptcha',
 								'type'     => 'toggle',
+								/* translators: %1$s: opening anchor attributes. %2$s: anchor content. %3$s: closing anchor. */
 								'desc_tip' => sprintf( __( 'Enable %1$s %2$s Captcha %3$s support', 'user-registration' ), '<a title="', 'Please make sure the site key and secret are not empty in setting page." href="' . admin_url() . 'admin.php?page=user-registration-settings&tab=captcha" rel="noreferrer noopener" target="_blank" style="color: #9ef01a;text-decoration:none;">', '</a>' ),
 								//phpcs:ignore
 								'css'      => '',
@@ -10672,6 +10848,7 @@ if ( ! function_exists( 'ur_check_and_sync_login_page_redirect_options' ) ) {
 	/**
 	 * Check and sync login page and redirect URL options to ensure consistency and avoid conflicts.
 	 *
+	 * @param bool $run_migration Whether to write the synced values back to the saved options.
 	 * @return array{ hide: bool, show_notice: bool, login_page_id: int|string, login_redirect_url: int|string }
 	 */
 	function ur_check_and_sync_login_page_redirect_options( $run_migration = true ) {
@@ -10791,6 +10968,9 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 
 	/**
 	 * Render login option settings.
+	 *
+	 * @param array $section Login settings section.
+	 * @return string
 	 */
 	function render_login_option_settings( $section ) {
 		$settings                = '';
@@ -10808,7 +10988,7 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 			}
 		);
 		foreach ( $repositionable_settings as $setting ) {
-			[ $position, $setting_id ] = $setting['item_position'];
+			list( $position, $setting_id ) = $setting['item_position'];
 			$offset                    = array_search( $setting_id, array_column( $section_settings, 'id' ) );
 			if ( 'before' === $position ) {
 				array_splice( $section_settings, $offset, 0, array( $setting ) );
@@ -11125,7 +11305,7 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 						'class'                            => esc_attr( $value['class'] ),
 						'quicktags'                        => array( 'buttons' => 'em,strong,link' ),
 						'show-ur-registration-form-button' => false,
-						// Hide Add Registration button for login form settings
+						// Hide Add Registration button for login form settings.
 						'tinymce'                          => array(
 							'theme_advanced_buttons1' => 'bold,italic,strikethrough,separator,bullist,numlist,separator,blockquote,separator,justifyleft,justifycenter,justifyright,separator,link,unlink,separator,undo,redo,separator',
 							'theme_advanced_buttons2' => '',
@@ -11414,7 +11594,8 @@ if ( ! function_exists( 'ur_get_endpoint_translation' ) ) {
 	/**
 	 * Get the translated endpoint.
 	 *
-	 * @param string $endpoint Endpoint slug.
+	 * @param string      $endpoint Endpoint slug.
+	 * @param string|null $language Language code. Null uses the current language.
 	 *
 	 * @return string
 	 */
@@ -11464,7 +11645,9 @@ if ( ! function_exists( 'get_endpoint_translation' ) ) {
 	/**
 	 * Get the translated endpoint.
 	 *
-	 * @param string $endpoint Endpoint Slug.
+	 * @param string      $endpoint Endpoint slug.
+	 * @param string      $value    Endpoint value.
+	 * @param string|null $language Language code. Null uses the current language.
 	 *
 	 * @return string
 	 */
@@ -11490,6 +11673,9 @@ if ( ! function_exists( 'get_user_order_status' ) ) {
 
 	/**
 	 * Get user order status.
+	 *
+	 * @param int $user_id User id.
+	 * @return mixed
 	 */
 	function get_user_order_status( $user_id ) {
 		$member_order_repository = new MembersOrderRepository();
@@ -11687,8 +11873,8 @@ if ( ! function_exists( 'ur_save_settings_options' ) ) {
 	/**
 	 * Save settings options.
 	 *
-	 * @param mixed $option Option.
-	 * @param mixed $raw_value Raw Value.
+	 * @param array $section   Settings section being saved.
+	 * @param array $form_data Submitted form values.
 	 *
 	 * @return void
 	 */
@@ -13401,7 +13587,7 @@ if ( ! function_exists( 'ur_form_has_legacy_payment_fields' ) ) {
 		$post_content = $post ? (string) $post->post_content : '';
 		$has_field    = false;
 
-		// Same charging keys ur_has_payment_enabled_form() filters on, plus total/quantity - fields that never
+		// Same charging keys ur_has_payment_enabled_form() filters on, plus total/quantity - fields that never.
 		// trigger a gateway on their own, but still need to keep working on a form that already has them.
 		$field_keys = array_merge(
 			apply_filters( 'user_registration_payments_menu_field_keys', array( 'single_item', 'multiple_choice', 'subscription_plan' ) ),
@@ -13517,7 +13703,7 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 	/**
 	 * Get membership rules count.
 	 *
-	 * @return void
+	 * @return int
 	 */
 	function ur_get_membership_rules_count() {
 		// Check if membership module is active.
@@ -13781,9 +13967,9 @@ if ( ! function_exists( 'urm_array_key_exists_recursive' ) ) {
 	/**
 	 * Check key exists.
 	 *
-	 * @param string $needle Key to search.
-	 * @param array  $haystack Array.
-	 * @return void
+	 * @param string $needle   Key to search.
+	 * @param array  $haystack Array to search.
+	 * @return mixed The matched value, or false when the key is absent.
 	 */
 	function urm_array_key_exists_recursive( $needle, array $haystack ) {
 		foreach ( $haystack as $key => $value ) {
@@ -14098,7 +14284,6 @@ if ( ! function_exists( 'ur_get_currencies_with_symbols' ) ) {
 		 */
 		return apply_filters( 'ur_currencies_with_symbols', $currencies );
 	}
-
 }
 
 if ( ! function_exists( 'ur_get_currencies' ) ) {
@@ -14424,6 +14609,11 @@ if ( ! function_exists( 'user_registration_create_product_and_price_for_stripe' 
 
 if ( ! function_exists( 'ur_maybe_flush_rewrite_rules' ) ) {
 	// Flush only when one of the given account endpoints is missing from the saved rules.
+	/**
+	 * Maybe flush rewrite rules.
+	 *
+	 * @param mixed $endpoints Endpoints.
+	 */
 	function ur_maybe_flush_rewrite_rules( $endpoints ) {
 		if ( ! get_option( 'permalink_structure' ) ) {
 			return;

@@ -27,6 +27,7 @@ class UR_Updater_Key_API {
 	 *
 	 * @param mixed $api_params Parameters.
 	 */
+	
 	public static function check( $api_params ) {
 		$defaults = array(
 			'url'        => home_url(),
@@ -62,6 +63,7 @@ class UR_Updater_Key_API {
 	 *
 	 * @param mixed $api_params API Params.
 	 */
+	
 	public static function version( $api_params ) {
 		$defaults = array(
 			'url'        => home_url(),
@@ -98,6 +100,7 @@ class UR_Updater_Key_API {
 	 * @param mixed $api_params API Params.
 	 * @return string JSON response.
 	 */
+	
 	public static function activate( $api_params ) {
 		$defaults = array(
 			'url'        => home_url(),
@@ -151,6 +154,7 @@ class UR_Updater_Key_API {
 	 *
 	 * @param mixed $api_params API Params.
 	 */
+	
 	public static function deactivate( $api_params ) {
 		$defaults = array(
 			'url'        => home_url(),

@@ -22,6 +22,9 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 	class User_Registration_Users_List_Table extends WP_Users_List_Table {
 
 
+		/**
+		 * Construct.
+		 */
 		function __construct() {
 			parent::__construct();
 
@@ -37,6 +40,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 * @global string $role
 		 * @global string $usersearch
 		 */
+		
 		public function prepare_items() {
 			global $role, $usersearch;
 
@@ -84,7 +88,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 			$date_range_offset = apply_filters( 'ur_users_list_default_date_range', '-5 years' );
 			$start_timestamp   = strtotime( $date_range_offset );
 			$start_date        = gmdate( 'Y-m-d', false !== $start_timestamp ? $start_timestamp : strtotime( '-5 years' ) );
-			$end_date   = gmdate( 'Y-m-d' );
+			$end_date          = gmdate( 'Y-m-d' );
 
 			if ( isset( $_REQUEST['date_range'] ) && ! empty( $_REQUEST['date_range'] ) ) { //phpcs:ignore WordPress.Security.NonceVerification
 				$date_range = sanitize_text_field( wp_unslash( $_REQUEST['date_range'] ) );
@@ -185,6 +189,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		private function get_user_meta_query_by_user_status( $user_status ) {
 			switch ( $user_status ) {
 				case 'approved':
@@ -311,6 +316,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 * @param string $which Whether this is being invoked above ("top")
 		 *                      or below the table ("bottom").
 		 */
+		
 		protected function extra_tablenav( $which ) {
 			$id        = 'bottom' === $which ? 'new_role2' : 'new_role';
 			$button_id = 'bottom' === $which ? 'changeit2' : 'changeit';
@@ -367,6 +373,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 *                             to zero, as in, a new user has made zero posts.
 		 * @return string Output for a single row.
 		 */
+		
 		public function single_row( $user_object, $style = '', $role = '', $numposts = 0 ) {
 			if ( ! ( $user_object instanceof WP_User ) ) {
 				$user_object = get_userdata( (int) $user_object );
@@ -585,7 +592,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 
 								$user_source = get_user_meta( $user_id, 'ur_registration_source', true );
 
-								if ( $user_source === 'membership' && 'approved' === strtolower( $status_label ) ) {
+								if ( 'membership' === $user_source && 'approved' === strtolower( $status_label ) ) {
 
 									$order_status = apply_filters( 'user_registration_check_user_order_status', $user_id );
 									if ( ! empty( $order_status ) && 'pending' === $order_status ) {
@@ -638,6 +645,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function display_filters() {
 			?>
 			<form action='' method='GET'>
@@ -776,6 +784,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 *
 		 * @since 4.1
 		 */
+		
 		public function display_search_box() {
 			if ( empty( $_REQUEST['s'] ) && ! $this->has_items() ) {
 				return;
@@ -816,6 +825,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		protected function get_all_registration_forms() {
 			$forms = array(
 				'0' => __( 'All Forms', 'user-registration' ),
@@ -833,6 +843,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		protected function get_role_filters() {
 			$roles = wp_roles()->role_names;
 
@@ -854,6 +865,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 * @param WP_User $user_object The WP_User object.
 		 * @return string[] An array of user role names keyed by role.
 		 */
+		
 		protected function get_role_list( $user_object ) {
 			$wp_roles = wp_roles();
 
@@ -887,6 +899,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		protected function get_sortable_columns() {
 			return apply_filters(
 				'user_registration_pro_users_table_sortable_columns',
@@ -903,6 +916,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 *
 		 * @since 4.1
 		 */
+		
 		public function display() {
 			$singular = $this->_args['singular'];
 
@@ -938,6 +952,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 *
 		 * @param string $which
 		 */
+		
 		protected function display_tablenav( $which ) {
 			if ( 'top' === $which ) {
 				wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -973,6 +988,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		protected function footer_text() {
 			$total_items    = $this->_pagination_args['total_items'];
 			$current        = $this->get_pagenum();
@@ -988,6 +1004,13 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 			);
 		}
 
+		/**
+		 * Output custom column data.
+		 *
+		 * @param mixed $output Output.
+		 * @param mixed $column_name Column name.
+		 * @param mixed $user_id User id.
+		 */
 		public function output_custom_column_data( $output, $column_name, $user_id ) {
 			$meta_key = 'user_registration_' . $column_name;
 
@@ -1009,6 +1032,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 *
 		 * @param object $query WP_User_Query instance.
 		 */
+		
 		public function urm_search_user_on_name( $query ) {
 			global $wpdb;
 
@@ -1046,7 +1070,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 					$search_like
 				);
 
-				// Search in phone fields only if search term looks like a phone number (contains digits)
+				// Search in phone fields only if search term looks like a phone number (contains digits).
 				if ( preg_match( '/^[\d\s\-\+\(\)]+$/', $usersearch ) ) {
 					$search_conditions[] = $wpdb->prepare(
 						"EXISTS (

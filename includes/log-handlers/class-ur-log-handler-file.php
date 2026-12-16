@@ -41,6 +41,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @param int $log_size_limit Optional. Size limit for log files. Default 5mb.
 	 */
+	
 	public function __construct( $log_size_limit = null ) {
 
 		if ( null === $log_size_limit ) {
@@ -57,6 +58,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * Cleans up open file handles.
 	 */
+	
 	public function __destruct() {
 		foreach ( $this->handles as $handle ) {
 			if ( is_resource( $handle ) ) {
@@ -81,6 +83,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @return bool False if value was not handled and true if value was handled.
 	 */
+	
 	public function handle( $timestamp, $level, $message, $context ) {
 
 		if ( isset( $context['source'] ) && $context['source'] ) {
@@ -104,6 +107,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @return string Formatted log entry.
 	 */
+	
 	protected static function format_entry( $timestamp, $level, $message, $context ) {
 
 		if ( isset( $context['_legacy'] ) && true === $context['_legacy'] ) {
@@ -130,6 +134,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @return bool Success.
 	 */
+	
 	protected function open( $handle, $mode = 'a' ) {
 		if ( $this->is_open( $handle ) ) {
 			return true;
@@ -140,7 +145,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 		if ( $file ) {
 			if ( ! file_exists( $file ) ) {
 				$temphandle = @fopen( $file, 'w+' );
-				if ($temphandle !== false) {
+				if ( false !== $temphandle ) {
 					@fclose( $temphandle );
 
 					if ( defined( 'FS_CHMOD_FILE' ) ) {
@@ -166,6 +171,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @return bool True if $handle is open.
 	 */
+	
 	protected function is_open( $handle ) {
 		return array_key_exists( $handle, $this->handles ) && is_resource( $this->handles[ $handle ] );
 	}
@@ -177,6 +183,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @return bool success
 	 */
+	
 	protected function close( $handle ) {
 		$result = false;
 
@@ -196,6 +203,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @return bool True if write was successful.
 	 */
+	
 	protected function add( $entry, $handle ) {
 		$result = false;
 
@@ -219,6 +227,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @return bool
 	 */
+	
 	public function clear( $handle ) {
 		$result = false;
 
@@ -245,6 +254,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @return bool
 	 */
+	
 	public function remove( $handle ) {
 		$removed = false;
 		$logs    = $this->get_log_files();
@@ -266,6 +276,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @return bool
 	 */
+	
 	public function remove_all() {
 		$removed = false;
 		$logs    = $this->get_log_files();
@@ -288,6 +299,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 * @since 1.6.2
 	 * @return array
 	 */
+	
 	public static function get_log_files() {
 		$files  = @scandir( UR_LOG_DIR ); // @codingStandardsIgnoreLine.
 		$result = array();
@@ -314,6 +326,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @return bool True if if should be rotated.
 	 */
+	
 	protected function should_rotate( $handle ) {
 		$file = self::get_log_file_path( $handle );
 		if ( $file ) {
@@ -345,6 +358,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @param string $handle Log handle.
 	 */
+	
 	protected function log_rotate( $handle ) {
 		for ( $i = 8; $i >= 0; $i-- ) {
 			$this->increment_log_infix( $handle, $i );
@@ -360,6 +374,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @return bool True if increment was successful, otherwise false.
 	 */
+	
 	protected function increment_log_infix( $handle, $number = null ) {
 		if ( null === $number ) {
 			$suffix      = '';
@@ -390,6 +405,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 *
 	 * @return bool|string The log file path or false if path cannot be determined.
 	 */
+	
 	public static function get_log_file_path( $handle ) {
 		if ( function_exists( 'wp_hash' ) ) {
 			return trailingslashit( UR_LOG_DIR ) . sanitize_file_name( $handle . '-' . wp_hash( $handle ) . '.log' );
@@ -406,6 +422,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 * @param string $entry  Log entry text.
 	 * @param string $handle Log entry handle.
 	 */
+	
 	protected function cache_log( $entry, $handle ) {
 		$this->cached_logs[] = array(
 			'entry'  => $entry,
@@ -416,6 +433,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	/**
 	 * Write cached logs.
 	 */
+	
 	public function write_cached_logs() {
 		foreach ( $this->cached_logs as $log ) {
 			$this->add( $log['entry'], $log['handle'] );
@@ -429,6 +447,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 * @since 1.6.2
 	 * @param integer $timestamp Timestamp to delete logs before.
 	 */
+	
 	public static function delete_logs_before_timestamp( $timestamp = 0 ) {
 		if ( ! $timestamp ) {
 			return;

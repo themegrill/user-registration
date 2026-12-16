@@ -39,6 +39,7 @@ class UR_Abilities_Activity {
 	 *
 	 * @return string
 	 */
+	
 	public static function request_id() {
 		if ( '' === self::$request_id ) {
 			self::$request_id = wp_generate_uuid4();
@@ -55,6 +56,7 @@ class UR_Abilities_Activity {
 	 * @param mixed $result What an ability or a permission check returned.
 	 * @return mixed The same result.
 	 */
+	
 	public static function tag_error( $result ) {
 		if ( is_wp_error( $result ) ) {
 			$data               = $result->get_error_data();
@@ -77,6 +79,7 @@ class UR_Abilities_Activity {
 	 * @param callable $callback Permission check.
 	 * @return callable
 	 */
+	
 	public static function wrap_permission( $name, $level, $callback ) {
 		return function ( $input = null ) use ( $name, $level, $callback ) {
 			$result = call_user_func( $callback, $input );
@@ -112,6 +115,7 @@ class UR_Abilities_Activity {
 	 * @param callable $callback What the ability runs.
 	 * @return callable
 	 */
+	
 	public static function wrap_execute( $name, $level, $callback ) {
 		return function ( $input = null ) use ( $name, $level, $callback ) {
 			$start = microtime( true );
@@ -153,6 +157,7 @@ class UR_Abilities_Activity {
 	 *
 	 * @param array $entry ability, level, outcome, code, targets, items, duration_ms and the HTTP status of an error.
 	 */
+	
 	public static function record( $entry ) {
 		$row = array(
 			'user_id'     => (int) get_current_user_id(),
@@ -193,10 +198,11 @@ class UR_Abilities_Activity {
 	 *
 	 * @param array $row The entry.
 	 */
+	
 	private static function note_call( $row ) {
 		$last = get_option( UR_Abilities_Connect::LAST_CALL_OPTION );
 
-		// One write a minute is enough to say when an AI app was last seen. A different user still updates it, so an
+		// One write a minute is enough to say when an AI app was last seen. A different user still updates it, so an.
 		// administrator password is not hidden behind a recent call from the AI user, or the other way around.
 		$by_password = function_exists( 'rest_get_authenticated_app_password' ) && null !== rest_get_authenticated_app_password();
 
@@ -207,8 +213,8 @@ class UR_Abilities_Activity {
 		update_option(
 			UR_Abilities_Connect::LAST_CALL_OPTION,
 			array(
-				'time'    => time(),
-				'app'     => $row['app'],
+				'time'        => time(),
+				'app'         => $row['app'],
 				'user_id'     => (int) $row['user_id'],
 				// Whether the call signed in with an application password, as an AI app does, and not with a cookie or WP-CLI.
 				'by_password' => $by_password,
@@ -223,6 +229,7 @@ class UR_Abilities_Activity {
 	 * @param array $row The entry.
 	 * @return string
 	 */
+	
 	private static function line( $row ) {
 		$details = array_filter(
 			array(
@@ -254,6 +261,7 @@ class UR_Abilities_Activity {
 	 * @param int $user_id User ID.
 	 * @return string For example `admin (user #1)`, or `user 1` when the user cannot be read.
 	 */
+	
 	private static function who( $user_id ) {
 		$user = $user_id && function_exists( 'get_userdata' ) ? get_userdata( $user_id ) : false;
 
@@ -266,6 +274,7 @@ class UR_Abilities_Activity {
 	 * @param mixed $result What the ability returned.
 	 * @return array outcome, code, status and items.
 	 */
+	
 	private static function describe( $result ) {
 		if ( is_wp_error( $result ) ) {
 			$data = $result->get_error_data();
@@ -290,6 +299,7 @@ class UR_Abilities_Activity {
 	 * @param mixed $input Input of the ability.
 	 * @return string Ids as `key:number`, separated by commas.
 	 */
+	
 	private static function targets( $input ) {
 		$ids = array();
 
@@ -308,6 +318,7 @@ class UR_Abilities_Activity {
 	 * @param float $start Result of microtime( true ).
 	 * @return int
 	 */
+	
 	private static function since( $start ) {
 		return (int) round( ( microtime( true ) - $start ) * 1000 );
 	}
@@ -319,6 +330,7 @@ class UR_Abilities_Activity {
 	 *
 	 * @return string Empty when the call did not come through an application password.
 	 */
+	
 	public static function app_name() {
 		if ( ! function_exists( 'rest_get_authenticated_app_password' ) || ! class_exists( 'WP_Application_Passwords' ) ) {
 			return '';

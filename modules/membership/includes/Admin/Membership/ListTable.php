@@ -26,6 +26,7 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Initialize the Membership table list.
 	 */
+	
 	public function __construct() {
 
 		$this->post_type       = 'ur_membership';
@@ -48,6 +49,7 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * No items found text.
 	 */
+	
 	public function no_items() {
 		UR_Base_Layout::no_items( 'Memberships' );
 	}
@@ -57,6 +59,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return array
 	 */
+	
 	public function get_columns() {
 		return array(
 			'draggable'        => __( '', 'user-registration' ),
@@ -75,10 +78,16 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function get_edit_links( $row ) {
 		return admin_url( 'admin.php?post_id=' . $row->ID . '&action=' . $this->addnew_action . '&page=' . $this->page );
 	}
 
+	/**
+	 * Get delete links.
+	 *
+	 * @param mixed $row Row.
+	 */
 	public function get_delete_links( $row ) {
 
 		return admin_url( 'admin.php?membership=' . $row->ID . '&action=delete&page=' . $this->page );
@@ -91,6 +100,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function get_duplicate_link( $row ) {
 		return admin_url( 'post.php?post=' . $row->ID . '&action=edit' );
 	}
@@ -100,19 +110,20 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return array
 	 */
+	
 	public function get_row_actions( $membership ) {
 		$actions = array();
 
 		$actions['id'] = "ID: $membership->ID";
 
-		// Add Edit action
+		// Add Edit action.
 		$actions['edit'] = sprintf(
 			'<a href="%s" class="ur-row-actions">%s</a>',
 			esc_url( $this->get_edit_links( $membership ) ),
 			__( 'Edit', 'user-registration' )
 		);
 
-		// Add Delete action
+		// Add Delete action.
 		$actions['delete'] = sprintf(
 			'<a href="%s" class="delete-membership ur-row-actions" data-membership-id="' . esc_attr( $membership->ID ) . '" aria-label="' . esc_attr__( 'Delete this item', 'user-registration' ) . '">%s</a>',
 			esc_url( wp_nonce_url( $this->get_delete_links( $membership ), 'urm_delete_nonce' ) ),
@@ -122,6 +133,9 @@ class ListTable extends \UR_List_Table {
 		return $actions;
 	}
 
+	/**
+	 * Column draggable.
+	 */
 	public function column_draggable() {
 		return '<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
 			<path d="M7 12c0-1.227.985-2.222 2.2-2.222 1.215 0 2.2.995 2.2 2.222a2.211 2.211 0 0 1-2.2 2.222C7.985 14.222 7 13.227 7 12Zm0-7.778C7 2.995 7.985 2 9.2 2c1.215 0 2.2.995 2.2 2.222a2.211 2.211 0 0 1-2.2 2.222A2.21 2.21 0 0 1 7 4.222Zm0 15.556c0-1.227.985-2.222 2.2-2.222 1.215 0 2.2.994 2.2 2.222A2.211 2.211 0 0 1 9.2 22C7.985 22 7 21.005 7 19.778ZM13.6 12c0-1.227.985-2.222 2.2-2.222 1.215 0 2.2.995 2.2 2.222a2.211 2.211 0 0 1-2.2 2.222c-1.215 0-2.2-.995-2.2-2.222Zm0-7.778C13.6 2.995 14.585 2 15.8 2c1.215 0 2.2.995 2.2 2.222a2.211 2.211 0 0 1-2.2 2.222 2.21 2.21 0 0 1-2.2-2.222Zm0 15.556c0-1.227.985-2.222 2.2-2.222 1.215 0 2.2.994 2.2 2.222A2.211 2.211 0 0 1 15.8 22c-1.215 0-2.2-.995-2.2-2.222Z"/>
@@ -133,6 +147,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function column_membership_price( $membership ) {
 		$membership_repository      = new MembershipRepository();
 		$membership                 = $membership_repository->get_single_membership_by_ID( $membership->ID );
@@ -152,6 +167,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function column_status( $membership ) {
 		$membership_content = json_decode( $membership->post_content, true );
 		$enabled            = isset( $membership_content['status'] ) && 'true' == $membership_content['status'];
@@ -178,6 +194,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function column_membership_type( $membership ) {
 		$data         = json_decode( wp_unslash( $membership->post_content ), true );
 		$type         = isset( $data['type'] ) ? $data['type'] : '';
@@ -191,6 +208,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function column_members( $membership ) {
 		global $wpdb;
 		$subscription_table = TableList::subscriptions_table();
@@ -210,6 +228,7 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Render the list table page, including header, notices, status filters and table.
 	 */
+	
 	public function display_page() {
 		UR_Base_Layout::render_layout(
 			$this,
@@ -231,6 +250,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return void
 	 */
+	
 	public function display_search_box( $search_id ) {
 		?>
 			<input type="hidden" name="page" value="user-registration-membership">
@@ -250,6 +270,7 @@ class ListTable extends \UR_List_Table {
 	 * @return array
 	 * @global string $comment_status
 	 */
+	
 	protected function get_bulk_actions() {
 		$actions = array(// 'delete' => __( 'Delete permanently' )
 		);
@@ -262,6 +283,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return void
 	 */
+	
 	public function prepare_items() {
 		$this->prepare_column_headers();
 		$per_page     = $this->get_items_per_page( $this->per_page_option );
@@ -285,10 +307,10 @@ class ListTable extends \UR_List_Table {
 			$args['s'] = trim( sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) ); //phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		}
 
-		// Check for saved membership order (only if not searching and no status filter)
+		// Check for saved membership order (only if not searching and no status filter).
 		$saved_order = get_option( 'ur_membership_order', array() );
 		if ( ! empty( $saved_order ) && empty( $_REQUEST['s'] ) && empty( $_REQUEST['status'] ) ) { //phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			// Get all membership IDs to find any new ones not in saved order
+			// Get all membership IDs to find any new ones not in saved order.
 			$all_memberships_query = new \WP_Query(
 				array(
 					'post_type'      => $this->post_type,
@@ -299,16 +321,16 @@ class ListTable extends \UR_List_Table {
 			);
 			$all_membership_ids    = $all_memberships_query->posts;
 
-			// Merge saved order with any new memberships not in the saved order
+			// Merge saved order with any new memberships not in the saved order.
 			$new_memberships = array_diff( $all_membership_ids, $saved_order );
 			$final_order     = array_merge( $saved_order, $new_memberships );
 
-			// Use saved order with new memberships appended
+			// Use saved order with new memberships appended.
 			$args['post__in'] = $final_order;
 			$args['orderby']  = 'post__in';
 			$args['order']    = 'ASC';
 		} else {
-			// Use default ordering
+			// Use default ordering.
 			$args['orderby'] = isset( $_REQUEST['orderby'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['orderby'] ) ) : 'date_created'; //phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$args['order']   = isset( $_REQUEST['order'] ) && 'ASC' === strtoupper( sanitize_text_field( wp_unslash( $_REQUEST['order'] ) ) ) ? 'ASC' : 'DESC'; //phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		}
@@ -332,6 +354,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @param object $item The current item.
 	 */
+	
 	public function single_row( $item ) {
 		echo '<tr id="membership-' . esc_attr( $item->ID ) . '" data-membership-id="' . esc_attr( $item->ID ) . '" class="ur-membership-sortable-row">';
 		$this->single_row_columns( $item );
@@ -344,6 +367,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @since 3.1.0
 	 */
+	
 	public function display() {
 		$singular = $this->_args['singular'];
 
@@ -381,6 +405,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @param string $which
 	 */
+	
 	protected function display_tablenav( $which ) {
 		if ( 'top' === $which ) {
 			wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -417,6 +442,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @param string $which The location of the pagination: Either 'top' or 'bottom'.
 	 */
+	
 	protected function pagination( $which ) {
 		if ( empty( $this->_pagination_args['total_items'] ) ) {
 			return;

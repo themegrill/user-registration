@@ -24,6 +24,7 @@ class UR_Form_Field_Privacy_Policy extends UR_Form_Field {
 	/**
 	 * Get Instance of class.
 	 */
+	
 	public static function get_instance() {
 		// If the single instance hasn't been set, set it now.
 		if ( is_null( self::$_instance ) ) {
@@ -36,6 +37,7 @@ class UR_Form_Field_Privacy_Policy extends UR_Form_Field {
 	/**
 	 * Constructor.
 	 */
+	
 	public function __construct() {
 
 		$this->id                       = 'user_registration_privacy_policy';
@@ -54,6 +56,7 @@ class UR_Form_Field_Privacy_Policy extends UR_Form_Field {
 	/**
 	 * Get Registered admin fields.
 	 */
+	
 	public function get_registered_admin_fields() {
 
 		return '<li id="' . esc_attr( $this->id ) . '_list " class="ur-registered-item draggable" data-field-id="' . esc_attr( $this->id ) . '"><span class="' . esc_attr( $this->registered_fields_config['icon'] ) . '"></span>' . esc_html( $this->registered_fields_config['label'] ) . '</li>';
@@ -68,6 +71,7 @@ class UR_Form_Field_Privacy_Policy extends UR_Form_Field {
 	 * @param [string] $filter_hook Hook.
 	 * @param [int]    $form_id Form id.
 	 */
+	
 	public function validation( $single_form_field, $form_data, $filter_hook, $form_id ) {
 		// Perform custom validation for the field here ...
 	}

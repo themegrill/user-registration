@@ -14,6 +14,7 @@ class UR_Blocks {
 	/**
 	 * Constructor.
 	 */
+	
 	public function __construct() {
 		$this->init_hooks();
 	}
@@ -23,6 +24,7 @@ class UR_Blocks {
 	 *
 	 * @since 3.1.5
 	 */
+	
 	private function init_hooks() {
 		add_filter( 'block_categories_all', array( $this, 'block_categories' ), PHP_INT_MAX, 2 );
 		add_action( 'init', array( $this, 'register_block_types' ) );
@@ -33,6 +35,7 @@ class UR_Blocks {
 	 *
 	 * @return void.
 	 */
+	
 	public function enqueue_block_editor_assets() {
 		global $pagenow;
 		$enqueue_script = array( 'wp-blocks', 'wp-element', 'wp-i18n', 'wp-editor', 'wp-components', 'react', 'react-dom', 'tooltipster' );
@@ -66,7 +69,7 @@ class UR_Blocks {
 
 		if ( ur_check_module_activation( 'membership' ) ) {
 
-			wp_register_style( 'user-registration-membership-frontend-style', UR()->plugin_url(). '/assets/css/modules/membership/user-registration-membership-frontend.css', array(), UR_VERSION );
+			wp_register_style( 'user-registration-membership-frontend-style', UR()->plugin_url() . '/assets/css/modules/membership/user-registration-membership-frontend.css', array(), UR_VERSION );
 			wp_enqueue_style( 'user-registration-membership-frontend-style' );
 		}
 
@@ -174,6 +177,7 @@ class UR_Blocks {
 	 * @return array
 	 * @since 3.1.5
 	 */
+	
 	public function block_categories( array $block_categories ) {
 		return array_merge(
 			array(
@@ -190,6 +194,7 @@ class UR_Blocks {
 	 *
 	 * @return void
 	 */
+	
 	public function register_block_types() {
 		$block_types = $this->get_block_types();
 		foreach ( $block_types as $block_type ) {
@@ -202,6 +207,7 @@ class UR_Blocks {
 	 *
 	 * @return AbstractBlock[]
 	 */
+	
 	private function get_block_types() {
 
 		$ur_blocks_classes = array(

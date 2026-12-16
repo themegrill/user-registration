@@ -14,6 +14,7 @@ class MembersService {
 	/**
 	 * Constructor of this class
 	 */
+	
 	public function __construct() {
 		$this->membership_repository = new MembershipRepository();
 	}
@@ -25,9 +26,10 @@ class MembersService {
 	 *
 	 * @return array|bool[]
 	 */
+	
 	public function validate_user_data( $data, $is_edit = false ) {
 
-		// validate membership_start date
+		// validate membership_start date.
 		if ( $data['start_date'] < date( 'Y-m-d' ) && ! $is_edit ) {
 			return array(
 				'status'  => false,
@@ -35,7 +37,7 @@ class MembersService {
 				'message' => __( 'Please select a start date that is today or later', 'user-registration' ),
 			);
 		}
-		// validate coupon if applied
+		// validate coupon if applied.
 		if ( isset( $data['coupon'] ) && ! empty( $data['coupon'] ) && ur_check_module_activation( 'coupon' ) ) {
 			$coupon_details = ur_get_coupon_details( $data['coupon'] );
 			if ( empty( $coupon_details ) ) {
@@ -104,10 +106,11 @@ class MembersService {
 	 *
 	 * @return array
 	 */
+	
 	public function prepare_members_data( $data, $context = 'admin' ) {
 		if ( 'frontend' === $context ) {
-			$membership_detail  = $this->membership_repository->get_single_membership_by_ID( absint( $data['membership'] ) );
-			$data['role']       = isset( $membership_detail['role'] ) ? sanitize_text_field( $membership_detail['role'] ) : 'subscriber';
+			$membership_detail = $this->membership_repository->get_single_membership_by_ID( absint( $data['membership'] ) );
+			$data['role']      = isset( $membership_detail['role'] ) ? sanitize_text_field( $membership_detail['role'] ) : 'subscriber';
 		}
 
 		$response            = array();
@@ -115,10 +118,10 @@ class MembersService {
 		$response['role']    = isset( $data['role'] ) ? sanitize_text_field( $data['role'] ) : 'subscriber';
 
 		if ( isset( $data['tax_rate'] ) && ! empty( $data['tax_rate'] ) ) {
-			$tax_details = array(
+			$tax_details          = array(
 				'tax_rate'       		 => floatval( $data['tax_rate'] ),
-				'tax_calculation_method' =>  ur_string_to_bool( sanitize_text_field( $data['tax_calculation_method'] ) ),
-				);
+				'tax_calculation_method' => ur_string_to_bool( sanitize_text_field( $data['tax_calculation_method'] ) ),
+			);
 			$response['tax_data'] = $tax_details;
 		}
 
@@ -234,6 +237,12 @@ class MembersService {
 		return $response;
 	}
 
+	/**
+	 * Update user meta.
+	 *
+	 * @param mixed $data Data.
+	 * @param mixed $new_user_id New user id.
+	 */
 	public function update_user_meta( $data, $new_user_id ) {
 		$user = new \WP_User( $new_user_id );
 		update_user_meta( $new_user_id, 'ur_registration_source', 'membership' );
@@ -257,12 +266,12 @@ class MembersService {
 				)
 			);
 		} elseif ( ! empty( $data['is_initial_registration'] ) ) {
-			// Fresh membership registration: the membership role replaces the default role the
+			// Fresh membership registration: the membership role replaces the default role the.
 			// registration assigned, so the member ends up with only the membership role.
 			$user->set_role( $data['role'] );
 		} else {
-			// Existing user gaining or upgrading a membership: preserve their other role(s) and
-			// add the membership role on top, instead of overwriting. On an upgrade, drop the
+			// Existing user gaining or upgrading a membership: preserve their other role(s) and.
+			// add the membership role on top, instead of overwriting. On an upgrade, drop the.
 			// previous membership's role so it does not linger, while still keeping the base role.
 			if ( ! empty( $data['is_upgrade'] ) && ! empty( $data['previous_role'] ) && $data['previous_role'] !== $data['role'] ) {
 				$user->remove_role( $data['previous_role'] );
@@ -278,6 +287,11 @@ class MembersService {
 	}
 
 	// UR-4710: Apply a deferred membership role once the member's subscription for that membership is active.
+	/**
+	 * Maybe grant pending role.
+	 *
+	 * @param mixed $user_id User id.
+	 */
 	public function maybe_grant_pending_role( $user_id ) {
 		$pending = get_user_meta( $user_id, 'urm_pending_role', true );
 		if ( empty( $pending ) || empty( $pending['role'] ) || empty( $pending['membership_id'] ) ) {
@@ -314,6 +328,7 @@ class MembersService {
 	 *
 	 * @return bool
 	 */
+	
 	public function login_member( $user_id, $check_just_created, $password = '' ) {
 		if ( empty( $user_id ) ) {
 			return false;

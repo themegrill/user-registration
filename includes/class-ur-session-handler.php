@@ -55,6 +55,7 @@ class UR_Session_Handler extends UR_Session {
 	/**
 	 * Constructor for the session class.
 	 */
+	
 	public function __construct() {
 		global $wpdb;
 		/**
@@ -67,11 +68,11 @@ class UR_Session_Handler extends UR_Session {
 		 * @param string $default_cookie_name The default session cookie name.
 		 */
 		$this->_cookie = apply_filters( 'user_registrtaion_cookie', 'wp_user_registration_session_' . COOKIEHASH );
-		$prefix = $wpdb->prefix;
-		if (is_multisite()) {
+		$prefix        = $wpdb->prefix;
+		if ( is_multisite() ) {
 			$prefix = $wpdb->base_prefix;
 		}
-		$this->_table  = $prefix . 'user_registration_sessions';
+		$this->_table = $prefix . 'user_registration_sessions';
 
 		$cookie = $this->get_session_cookie();
 
@@ -110,6 +111,7 @@ class UR_Session_Handler extends UR_Session {
 	 *
 	 * @param bool $set Cookie flag.
 	 */
+	
 	public function set_customer_session_cookie( $set ) {
 		if ( $set ) {
 			// Set/renew our cookie.
@@ -138,6 +140,7 @@ class UR_Session_Handler extends UR_Session {
 	 *
 	 * @return bool
 	 */
+	
 	public function has_session() {
 		return isset( $_COOKIE[ $this->_cookie ] ) || $this->_has_cookie || is_user_logged_in();
 	}
@@ -145,6 +148,7 @@ class UR_Session_Handler extends UR_Session {
 	/**
 	 * Set session expiration.
 	 */
+	
 	public function set_session_expiration() {
 		/**
 		 * Applies a filter to customize the duration before User Registration session expiration.
@@ -167,6 +171,7 @@ class UR_Session_Handler extends UR_Session {
 	 *
 	 * @return int|string
 	 */
+	
 	public function generate_customer_id() {
 		if ( is_user_logged_in() ) {
 
@@ -183,6 +188,7 @@ class UR_Session_Handler extends UR_Session {
 	 *
 	 * @return bool|array
 	 */
+	
 	public function get_session_cookie() {
 		if ( empty( $_COOKIE[ $this->_cookie ] ) || ! is_string( $_COOKIE[ $this->_cookie ] ) ) {
 			return false;
@@ -206,6 +212,7 @@ class UR_Session_Handler extends UR_Session {
 	 *
 	 * @return array
 	 */
+	
 	public function get_session_data() {
 		return $this->has_session() ? (array) $this->get_session( $this->_customer_id, array() ) : array();
 	}
@@ -216,6 +223,7 @@ class UR_Session_Handler extends UR_Session {
 	 * @param  string $group Group.
 	 * @return string
 	 */
+	
 	private function get_cache_prefix( $group = UR_SESSION_CACHE_GROUP ) {
 		// Get cache key.
 		$prefix = wp_cache_get( 'ur_' . $group . '_cache_prefix', $group );
@@ -233,6 +241,7 @@ class UR_Session_Handler extends UR_Session {
 	 *
 	 * @param string $group Group.
 	 */
+	
 	public function incr_cache_prefix( $group = UR_SESSION_CACHE_GROUP ) {
 		wp_cache_incr( 'ur_' . $group . '_cache_prefix', 1, $group );
 	}
@@ -240,6 +249,7 @@ class UR_Session_Handler extends UR_Session {
 	/**
 	 * Save data.
 	 */
+	
 	public function save_data() {
 		// Dirty if something changed - prevents saving nothing new.
 		if ( $this->_dirty && $this->has_session() ) {
@@ -270,6 +280,7 @@ class UR_Session_Handler extends UR_Session {
 	/**
 	 * Destroy all session data.
 	 */
+	
 	public function destroy_session() {
 		// Clear cookie.
 		/**
@@ -294,6 +305,7 @@ class UR_Session_Handler extends UR_Session {
 	 *
 	 * @return string
 	 */
+	
 	public function nonce_user_logged_out( $uid ) {
 		return $this->has_session() && $this->_customer_id ? $this->_customer_id : $uid;
 	}
@@ -301,6 +313,7 @@ class UR_Session_Handler extends UR_Session {
 	/**
 	 * Cleanup sessions.
 	 */
+	
 	public function cleanup_sessions() {
 		global $wpdb;
 
@@ -321,6 +334,7 @@ class UR_Session_Handler extends UR_Session {
 	 * @param mixed  $default Default false.
 	 * @return string|array
 	 */
+	
 	public function get_session( $customer_id, $default = false ) {
 		global $wpdb;
 
@@ -349,6 +363,7 @@ class UR_Session_Handler extends UR_Session {
 	 *
 	 * @param int $customer_id Customer Id.
 	 */
+	
 	public function delete_session( $customer_id ) {
 		global $wpdb;
 
@@ -368,6 +383,7 @@ class UR_Session_Handler extends UR_Session {
 	 * @param string $customer_id Customer ID.
 	 * @param int    $timestamp Timestamp.
 	 */
+	
 	public function update_session_timestamp( $customer_id, $timestamp ) {
 		global $wpdb;
 

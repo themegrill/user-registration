@@ -26,6 +26,7 @@ class UR_Abilities {
 	const PLAN_LADDER = array( self::PLAN_FREE, self::PLAN_PERSONAL, self::PLAN_PLUS, self::PLAN_PROFESSIONAL, self::PLAN_AGENCY );
 
 	/** Attach lazy hooks; older WordPress versions never invoke them. */
+	
 	public static function init() {
 		add_action( 'wp_abilities_api_categories_init', array( __CLASS__, 'register_category' ) );
 		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ) );
@@ -37,6 +38,7 @@ class UR_Abilities {
 	}
 
 	/** Register the shared category. */
+	
 	public static function register_category() {
 		if ( ! self::enabled() ) {
 			return;
@@ -57,6 +59,7 @@ class UR_Abilities {
 	 *
 	 * @return bool
 	 */
+	
 	private static function enabled() {
 		return ur_option_checked( 'user_registration_enable_abilities', false );
 	}
@@ -68,6 +71,7 @@ class UR_Abilities {
 	 *
 	 * @return array Areas keyed by slug.
 	 */
+	
 	public static function get_areas() {
 		/**
 		 * Filters the AI ability areas, so a module or an addon can add its own from its own code.
@@ -118,6 +122,7 @@ class UR_Abilities {
 	}
 
 	/** Register every area through the same path, so each ability is treated alike. */
+	
 	public static function register_abilities() {
 		if ( ! self::enabled() ) {
 			return;
@@ -226,6 +231,7 @@ class UR_Abilities {
 	 * @param array $ability Ability definition.
 	 * @return string `read`, `write` or `delete`.
 	 */
+	
 	public static function level( $ability ) {
 		return isset( $ability['level'] ) && in_array( $ability['level'], array( 'write', 'delete' ), true ) ? $ability['level'] : 'read';
 	}
@@ -238,6 +244,7 @@ class UR_Abilities {
 	 * @param mixed $ability Ability definition.
 	 * @return bool
 	 */
+	
 	private static function is_complete( $ability ) {
 		return is_array( $ability )
 			&& ! empty( $ability['label'] )
@@ -262,6 +269,7 @@ class UR_Abilities {
 	 * @param array  $area Area definition.
 	 * @return true|WP_Error True when the site may use the area.
 	 */
+	
 	private static function plan_error( $slug, $area ) {
 		$plans = isset( $area['plan'] ) ? (array) $area['plan'] : array();
 
@@ -276,6 +284,7 @@ class UR_Abilities {
 	 * @param array $plans Plan slugs, for example personal, plus, professional.
 	 * @return bool
 	 */
+	
 	public static function plan_allows( $plans ) {
 		$plans = array_filter( array_map( 'trim', array_map( 'strtolower', (array) $plans ) ) );
 
@@ -301,6 +310,7 @@ class UR_Abilities {
 	 * @param string $content Marks where the upgrade link was shown from.
 	 * @return WP_Error
 	 */
+	
 	public static function plan_required_error( $label, $plans, $content ) {
 		$plans       = array_values( array_filter( array_map( 'trim', array_map( 'strtolower', (array) $plans ) ) ) );
 		$recommended = self::lowest_plan( $plans );
@@ -343,6 +353,7 @@ class UR_Abilities {
 	 * @param array $plans Plan slugs.
 	 * @return string One of free, personal, plus, professional or themegrill agency.
 	 */
+	
 	public static function lowest_plan( $plans ) {
 		$plans = array_map( 'strtolower', (array) $plans );
 
@@ -362,6 +373,7 @@ class UR_Abilities {
 	 *
 	 * @return array
 	 */
+	
 	private static function core_areas() {
 		$id                             = array(
 			'type'    => 'integer',
@@ -1718,6 +1730,7 @@ class UR_Abilities {
 	 * @param array $properties Properties.
 	 * @return array
 	 */
+	
 	public static function object_schema( $properties ) {
 		return array(
 			'type'                 => 'object',
@@ -1733,6 +1746,7 @@ class UR_Abilities {
 	 * @param array $item Item schema.
 	 * @return array
 	 */
+	
 	public static function page_schema( $item ) {
 		return self::object_schema(
 			array(
@@ -1753,6 +1767,7 @@ class UR_Abilities {
 	 * @param array $input Input.
 	 * @return bool
 	 */
+	
 	public static function forms_permission( $input ) {
 		return current_user_can( 'manage_user_registration' ) && ( empty( $input['id'] ) || current_user_can( 'edit_post', $input['id'] ) );
 	}
@@ -1764,6 +1779,7 @@ class UR_Abilities {
 	 *
 	 * @return bool
 	 */
+	
 	public static function settings_permission() {
 		return current_user_can( 'manage_options' );
 	}
@@ -1776,6 +1792,7 @@ class UR_Abilities {
 	 * @param array $input Input.
 	 * @return bool
 	 */
+	
 	public static function forms_write_permission( $input ) {
 		$input = is_array( $input ) ? $input : array();
 
@@ -1787,6 +1804,7 @@ class UR_Abilities {
 	 *
 	 * @return bool
 	 */
+	
 	public static function members_permission() {
 		return current_user_can( 'manage_user_registration' ) && current_user_can( 'list_users' );
 	}
@@ -1798,6 +1816,7 @@ class UR_Abilities {
 	 *
 	 * @return bool
 	 */
+	
 	public static function moderate_permission() {
 		return self::members_permission() && current_user_can( 'promote_users' );
 	}
@@ -1809,6 +1828,7 @@ class UR_Abilities {
 	 *
 	 * @return bool
 	 */
+	
 	public static function subscriptions_permission() {
 		return self::members_permission() && current_user_can( 'manage_options' );
 	}
@@ -1820,6 +1840,7 @@ class UR_Abilities {
 	 *
 	 * @return bool
 	 */
+	
 	public static function delete_members_permission() {
 		return self::members_permission() && current_user_can( 'delete_users' );
 	}
@@ -1831,6 +1852,7 @@ class UR_Abilities {
 	 *
 	 * @return bool
 	 */
+	
 	public static function modules_permission() {
 		return current_user_can( 'manage_user_registration' ) && current_user_can( 'activate_plugins' );
 	}
@@ -1845,6 +1867,7 @@ class UR_Abilities {
 	 * @param array|null $input Validated input.
 	 * @return bool
 	 */
+	
 	public static function enable_module_permission( $input = null ) {
 		if ( ! self::modules_permission() ) {
 			return false;

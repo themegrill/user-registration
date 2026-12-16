@@ -47,6 +47,7 @@ if ( ! class_exists( 'UR_Settings_Admin_Email', false ) ) :
 		/**
 		 * Constructor.
 		 */
+		
 		public function __construct() {
 			$this->id          = 'admin_email';
 			$this->title       = __( 'New Member Registered', 'user-registration' );
@@ -59,6 +60,7 @@ if ( ! class_exists( 'UR_Settings_Admin_Email', false ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function get_settings() {
 			/**
 			 * Filter to add the options on settings.
@@ -138,6 +140,7 @@ if ( ! class_exists( 'UR_Settings_Admin_Email', false ) ) :
 		 *
 		 * @return string $message Message content to be overridden for admin email.
 		 */
+		
 		public function ur_get_admin_email() {
 
 			$body_content = __(

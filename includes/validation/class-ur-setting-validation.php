@@ -48,6 +48,7 @@ class UR_Setting_Validation {
 	/**
 	 * Class Constructor.
 	 */
+	
 	public function __construct() {
 		add_action( 'init', array( $this, 'initialize_settings' ) );
 	}
@@ -57,6 +58,7 @@ class UR_Setting_Validation {
 	 *
 	 * @return void
 	 */
+	
 	public function initialize_settings() {
 		$this->set_validations();
 		$this->set_custom_validations();
@@ -72,6 +74,7 @@ class UR_Setting_Validation {
 	 *
 	 * @return mixed
 	 */
+	
 	public function validate_setting( $value, $option ) {
 		$setting_label = isset( $option['title'] ) ? $option['title'] : '';
 		$setting_type  = isset( $option['type'] ) ? $option['type'] : null;
@@ -117,6 +120,7 @@ class UR_Setting_Validation {
 	 *
 	 * @return void
 	 */
+	
 	private function set_validations() {
 		/**
 		 * Filter the validation settings.
@@ -138,6 +142,7 @@ class UR_Setting_Validation {
 	 *
 	 * @return array
 	 */
+	
 	public function get_setting_validations( $type ) {
 		$setting_validations = $this->validations;
 
@@ -157,6 +162,7 @@ class UR_Setting_Validation {
 	 *
 	 * @return void
 	 */
+	
 	public function set_custom_validations() {
 		/**
 		 * Filter the custom validations settings.
@@ -166,9 +172,9 @@ class UR_Setting_Validation {
 			'user_registration_custom_validations_settings',
 			array(
 				'user_registration_captcha_setting_recaptcha_threshold_score_v3' => array( 'is_numeric' ),
-				'user_registration_general_setting_registration_url_options'     => array( 'is_url' ),
-				'user_registration_email_from_address'                           => array( 'is_email' ),
-				'user_registration_email_send_to'                                => array( 'is_email' ),
+				'user_registration_general_setting_registration_url_options' => array( 'is_url' ),
+				'user_registration_email_from_address' => array( 'is_email' ),
+				'user_registration_email_send_to'      => array( 'is_email' ),
 			)
 		);
 	}
@@ -181,6 +187,7 @@ class UR_Setting_Validation {
 	 *
 	 * @return array or False
 	 */
+	
 	public function get_custom_validations( $setting_key ) {
 		$custom_validations = $this->custom_validations;
 
@@ -197,6 +204,7 @@ class UR_Setting_Validation {
 	 *
 	 * @return void
 	 */
+	
 	private function set_error_messages() {
 		/**
 		 * Filter the custom validations message.
@@ -224,6 +232,7 @@ class UR_Setting_Validation {
 	 *
 	 * @return string
 	 */
+	
 	public function get_error_message( $error_code, $setting_label ) {
 		$messages = $this->error_messages;
 
@@ -250,6 +259,7 @@ class UR_Setting_Validation {
 	 *
 	 * @return mixed
 	 */
+	
 	private function sanitize( $value, $setting_type ) {
 		switch ( $setting_type ) {
 			case 'number':

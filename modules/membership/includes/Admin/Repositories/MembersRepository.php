@@ -15,6 +15,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	/**
 	 *  Constructor for this class
 	 */
+	
 	public function __construct() {
 		$this->table              = TableList::users_table();
 		$this->subscription_table = TableList::subscriptions_table();
@@ -29,6 +30,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	 *
 	 * @return false|\WP_Error|\WP_User
 	 */
+	
 	public function create( $data ) {
 		$new_user_id = wp_insert_user( $data['user_data'] );
 
@@ -61,6 +63,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	 *
 	 * @return false|\WP_User
 	 */
+	
 	public function update( $id, $data ) {
 		$updated_user_id = wp_update_user( $data['user_data'] );
 		if ( $updated_user_id ) {
@@ -80,6 +83,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	 *
 	 * @return array|object|\stdClass|void|null
 	 */
+	
 	public function get_member_membership_by_id( $id ) {
 		$result = $this->wpdb()->get_results(
 			$this->wpdb()->prepare(
@@ -114,6 +118,11 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 		return $result;
 	}
 
+	/**
+	 * Get all members.
+	 *
+	 * @param mixed $args Args.
+	 */
 	public function get_all_members( $args ) {
 		global $wpdb;
 
@@ -133,7 +142,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 		);
 		$order_by        = ! empty( $args['orderby'] ) && in_array( $args['orderby'], $allowed_orderby ) ? $args['orderby'] : 'user_registered';
 
-		// Only allow ASC or DESC for order
+		// Only allow ASC or DESC for order.
 		$order = ( ! empty( $args['order'] ) && strtoupper( $args['order'] ) === 'ASC' ) ? 'ASC' : 'DESC';
 
 		$sql = "
@@ -171,7 +180,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 
 		$sql .= " ORDER BY $order_by $order";
 
-		// Prepare only if there are arguments to bind
+		// Prepare only if there are arguments to bind.
 		if ( ! empty( $prepare_args ) ) {
 			$sql = $wpdb->prepare( $sql, $prepare_args );
 		}
@@ -198,16 +207,16 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 				);
 			}
 
-			// Add subscription title
+			// Add subscription title.
 			$final[ $user_id ]['subscriptions'][] = $row['post_title'];
 
-			// If any active → overall status becomes active
-			if ( $row['status'] === 'active' ) {
+			// If any active → overall status becomes active.
+			if ( 'active' === $row['status'] ) {
 				$final[ $user_id ]['status'] = 'active';
 			}
 		}
 
-		// Convert subscriptions to comma-separated string
+		// Convert subscriptions to comma-separated string.
 		foreach ( $final as &$user ) {
 			$user['subscriptions'] = implode( ', ', $user['subscriptions'] );
 		}
@@ -215,7 +224,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 		return array_values( $final );
 	}
 
-	// TODO - Handle Multiple ( Remove after multiple memberships merge )
+	// TODO - Handle Multiple ( Remove after multiple memberships merge ).
 	/**
 	 * Get Member by their membership id.
 	 *
@@ -223,6 +232,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	 *
 	 * @return array|object|\stdClass|void|null
 	 */
+	
 	public function get_member_memberships_by_id( $id ) {
 		return $this->wpdb()->get_results(
 			$this->wpdb()->prepare(

@@ -91,6 +91,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return bool
 	 */
+	
 	public static function is_enabled() {
 		return (bool) apply_filters( 'user_registration_login_rate_limit_enabled', false );
 	}
@@ -105,6 +106,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return string
 	 */
+	
 	public static function get_client_ip() {
 		$ip = function_exists( 'ur_get_ip_address' ) ? ur_get_ip_address() : '';
 
@@ -119,6 +121,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return bool
 	 */
+	
 	public static function is_excluded_error_code( $error_code ) {
 		$excluded = array(
 			'empty_username',
@@ -144,6 +147,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return bool
 	 */
+	
 	public static function is_locked( $identifier, $ip = null ) {
 		if ( ! self::is_enabled() ) {
 			return false;
@@ -160,6 +164,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return int Remaining seconds (0 if not locked).
 	 */
+	
 	public static function get_remaining_lockout_seconds( $identifier, $ip = null ) {
 		if ( ! self::is_enabled() ) {
 			return 0;
@@ -190,6 +195,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return bool True if the attempt is allowed to proceed, false if locked/over capacity.
 	 */
+	
 	public static function consume_attempt( $identifier, $ip = null ) {
 		if ( ! self::is_enabled() ) {
 			return true;
@@ -232,6 +238,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return bool True if this failure triggered a lockout, false otherwise.
 	 */
+	
 	public static function finalize_failed_attempt( $identifier, $ip = null ) {
 		if ( ! self::is_enabled() ) {
 			return false;
@@ -265,6 +272,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return void
 	 */
+	
 	public static function refund_attempt( $identifier, $ip = null ) {
 		if ( ! self::is_enabled() || ! self::$slot_pending ) {
 			return;
@@ -297,6 +305,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return void
 	 */
+	
 	public static function clear_attempts( $identifier, $ip = null ) {
 		if ( ! self::is_enabled() || ! self::$slot_pending ) {
 			return;
@@ -334,6 +343,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return void
 	 */
+	
 	public static function settle_on_verified_password( $identifier, $ip = null ) {
 		if ( ! self::is_enabled() ) {
 			return;
@@ -360,6 +370,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return string
 	 */
+	
 	public static function get_lockout_message( $identifier, $ip = null ) {
 		$remaining = self::get_remaining_lockout_seconds( $identifier, $ip );
 
@@ -385,6 +396,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return bool True if reserved, false if locked or already at capacity.
 	 */
+	
 	private static function try_consume_bucket( $key, $max_limit ) {
 		$now            = time();
 		$attempt_window = max( 60, (int) apply_filters( 'user_registration_login_attempt_window', self::DEFAULT_ATTEMPT_WINDOW ) );
@@ -416,6 +428,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return bool True if the bucket is now locked.
 	 */
+	
 	private static function maybe_lock_bucket( $key, $max_limit, $identifier, $ip ) {
 		$now             = time();
 		$attempt_window  = max( 60, (int) apply_filters( 'user_registration_login_attempt_window', self::DEFAULT_ATTEMPT_WINDOW ) );
@@ -471,6 +484,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return void
 	 */
+	
 	private static function decrement_bucket( $key ) {
 		$attempt_window = max( 60, (int) apply_filters( 'user_registration_login_attempt_window', self::DEFAULT_ATTEMPT_WINDOW ) );
 		$lock_type      = self::acquire_lock( $key );
@@ -497,6 +511,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return string Lock mechanism acquired ('cache', 'db', or 'none').
 	 */
+	
 	private static function acquire_lock( $key ) {
 		$lock_name = 'ur_rl_' . md5( $key );
 
@@ -530,6 +545,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return void
 	 */
+	
 	private static function release_lock( $key, $lock_type ) {
 		if ( 'none' === $lock_type ) {
 			return;
@@ -557,6 +573,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return array{attempts: int, lockouts: int, locked_until: int}
 	 */
+	
 	private static function get_bucket_state( $key, $fresh = false ) {
 		$ext_cache = function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache();
 
@@ -597,6 +614,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return array
 	 */
+	
 	private static function get_bucket_keys( $identifier, $ip = null ) {
 		$keys        = array();
 		$resolved_ip = null === $ip ? self::get_client_ip() : (string) $ip;
@@ -625,6 +643,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return string Empty string when identifier is empty.
 	 */
+	
 	private static function get_account_key( $identifier, $ip = '' ) {
 		$normalized_id = strtolower( trim( (string) $identifier ) );
 
@@ -644,6 +663,7 @@ class UR_Login_Rate_Limiter {
 	 *
 	 * @return string Empty string when IP is empty.
 	 */
+	
 	private static function get_ip_key( $ip ) {
 		$normalized = strtolower( trim( (string) $ip ) );
 

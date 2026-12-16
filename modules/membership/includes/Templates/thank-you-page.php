@@ -50,7 +50,7 @@ $redirect_btn_url  = ! empty( $attributes['redirect_page_id'] )
 			<?php
 				$values = array();
 
-				// Smart tags resolve only for the logged-in visitor's own account; a requested
+				// Smart tags resolve only for the logged-in visitor's own account; a requested.
 				// username is never trusted, so one member cannot read another's details here.
 			if ( is_user_logged_in() ) {
 				$user = wp_get_current_user();

@@ -27,6 +27,7 @@ class PaypalService {
 	/**
 	 * Constructor of this class.
 	 */
+	
 	public function __construct() {
 		$this->members_orders_repository       = new MembersOrderRepository();
 		$this->members_subscription_repository = new MembersSubscriptionRepository();
@@ -46,6 +47,7 @@ class PaypalService {
 	 *
 	 * @return array|string|string[]
 	 */
+	
 	public function build_url( $data, $membership, $member_email, $subscription_id, $member_id, $response_data = array() ) {
 
 		$is_upgrading                 = ! empty( $data['upgrade'] ) ? $data['upgrade'] : false;
@@ -64,7 +66,7 @@ class PaypalService {
 				$membership_type = 'paid';
 			}
 		} else {
-			$membership_type = $membership_metas['type'] ?? 'unknown'; // free, paid, or subscription
+			$membership_type = $membership_metas['type'] ?? 'unknown'; // free, paid, or subscription.
 		}
 
 		PaymentGatewayLogging::log_transaction_start(
@@ -198,7 +200,7 @@ class PaypalService {
 						$ur_zone_id,
 						$base_membership_amount
 					);
-					$discount_amount = max( 0, $membership_amount - $discounted_local );
+					$discount_amount  = max( 0, $membership_amount - $discounted_local );
 				}
 
 				$final_amount = floatval( user_registration_sanitize_amount( $membership_amount ) - $discount_amount );
@@ -232,7 +234,7 @@ class PaypalService {
 			// $final_amount stays pre-tax; PayPal Standard adds tax via 'tax'/'tax_rate' params.
 		}
 
-		// Build item name with pricing information
+		// Build item name with pricing information.
 		$item_name = $membership_data['post_title'];
 		if ( 'subscription' === $membership_type && ! empty( $data['subscription'] ) ) {
 			$subscription_value    = $data['subscription']['value'];
@@ -241,7 +243,7 @@ class PaypalService {
 			$item_name            .= ' - ' . $currency_symbol . $final_amount . ' for ' . $subscription_value . ' ' . $subscription_duration;
 		}
 
-		// override with team subscription data
+		// override with team subscription data.
 		if ( ! empty( $data['team_id'] ) && ! empty( $data['team_data'] ) && 'subscription' === $membership_type ) {
 			$subscription_value    = $data['team_data']['team_duration_value'];
 			$subscription_duration = $data['team_data']['team_duration_period'];
@@ -364,6 +366,7 @@ class PaypalService {
 	 *
 	 * @return void
 	 */
+	
 	public function handle_paypal_redirect_response( $params, $payer_id ) {
 		parse_str( $params, $url_params );
 
@@ -397,7 +400,7 @@ class PaypalService {
 			ur_membership_redirect_to_thank_you_page( $member_id, $member_order );
 		}
 
-		// Payment activation (order/subscription status, email, upgrade) is handled
+		// Payment activation (order/subscription status, email, upgrade) is handled.
 		// exclusively by the IPN handler which verifies the transaction with PayPal.
 		// The redirect callback only provides UX — it must not activate membership on its own.
 		$login_option = ur_get_user_login_option( $member_id );
@@ -420,6 +423,7 @@ class PaypalService {
 	 *
 	 * @return void
 	 */
+	
 	public function handle_upgrade_for_paypal( $member_id, $subscription_id ) {
 		$get_user_old_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
 		$get_user_old_order        = json_decode( get_user_meta( $member_id, 'urm_previous_order_data', true ), true );
@@ -534,6 +538,7 @@ class PaypalService {
 	 *
 	 * @return string
 	 */
+	
 	private function get_merchant_email( $mode, $membership_email, $ipn_business = '' ) {
 		$is_live  = 'production' === $mode;
 		$previous = get_option( 'user_registration_global_paypal_email_address', '' );
@@ -556,6 +561,7 @@ class PaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function is_cancelled_with_paypal_id( $subscription_id, $paypal_subscr_id ) {
 		$current = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $subscription_id );
 
@@ -572,6 +578,7 @@ class PaypalService {
 	 * @return void
 	 * @throws \Exception
 	 */
+	
 	public function handle_membership_paypal_ipn( $data ) {
 
 		// Check if $post_data_array has been populated.
@@ -630,10 +637,10 @@ class PaypalService {
 			// A pending order this payment is not tied to must never be activated by it.
 			$latest_order = array();
 		}
-		$membership            = $this->membership_repository->get_single_membership_by_ID( $membership_id );
-		$membership_metas      = wp_unslash( json_decode( $membership['meta_value'], true ) );
-		$membership_type       = $membership_metas['type'] ?? 'unknown'; // free, paid, or subscription
-		$paypal_options        = is_array( $membership_metas['payment_gateways']['paypal'] ) ? $membership_metas['payment_gateways']['paypal'] : array();
+		$membership       = $this->membership_repository->get_single_membership_by_ID( $membership_id );
+		$membership_metas = wp_unslash( json_decode( $membership['meta_value'], true ) );
+		$membership_type  = $membership_metas['type'] ?? 'unknown'; // free, paid, or subscription.
+		$paypal_options   = is_array( $membership_metas['payment_gateways']['paypal'] ) ? $membership_metas['payment_gateways']['paypal'] : array();
 
 		$mode                         = get_option( 'user_registration_global_paypal_mode', 'test' ) === 'test' ? 'test' : 'production';
 		$paypal_options['mode']       = $mode;
@@ -872,8 +879,8 @@ class PaypalService {
 			} elseif ( 'web_accept' === $txn_type
 				&& ( empty( $latest_order['total_amount'] )
 					|| number_format( (float) ( $data['mc_gross'] ?? 0 ), 2 ) !== number_format( (float) $latest_order['total_amount'], 2 ) ) ) {
-				// Amount check applies only to web_accept (one-time payment), against the
-				// server-stored order total. subscr_signup carries no payment — the first
+				// Amount check applies only to web_accept (one-time payment), against the.
+				// server-stored order total. subscr_signup carries no payment — the first.
 				// real charge arrives via subscr_payment.
 				$ipn_error = esc_html__( 'Payment failed: payment amounts do not match ', 'user-registration' );
 			}
@@ -1023,7 +1030,7 @@ class PaypalService {
 				return;
 			}
 
-			// Verify receiver email, currency and amount before activating — this path must not
+			// Verify receiver email, currency and amount before activating — this path must not.
 			// skip the checks that run below for later payments.
 			if ( empty( $receiver_email ) || ! is_email( $receiver_email )
 				|| strtolower( $data['business'] ?? '' ) !== strtolower( trim( $receiver_email ) )
@@ -1107,7 +1114,7 @@ class PaypalService {
 
 		if ( 'subscr_payment' == $txn_type && $payment_date > date( 'Y-m-d' ) ) { // only create new order if ipn comes after the payment date since min subscription period is of a day.
 
-			// create new order for ipn
+			// create new order for ipn.
 			$order_info                                   = array(
 				'membership_data' => array(
 					'membership'     => $membership_id,
@@ -1135,7 +1142,7 @@ class PaypalService {
 
 			// Only a completed payment may activate or renew the subscription.
 			if ( $order_id && 'completed' === $payment_status ) {
-				// update subscription
+				// update subscription.
 				if ( isset( $data['next_payment_date'] ) ) {
 					$start_date        = new \DateTime( $data['next_payment_date'] );
 					$next_billing_date = $start_date->format( 'Y-m-d' );
@@ -1153,7 +1160,7 @@ class PaypalService {
 				);
 			}
 		} elseif ( 'subscr_eot' == $txn_type ) {
-			// Verify further if eot is ever received for time specified subscriptions
+			// Verify further if eot is ever received for time specified subscriptions.
 		}
 		if ( 'completed' === $payment_status && ! empty( $order_id ) ) {
 			PaymentGatewayLogging::log_transaction_success(
@@ -1225,6 +1232,7 @@ class PaypalService {
 	 *
 	 * @return array|void
 	 */
+	
 	public static function login_paypal( $url, $client_id, $client_secret ) {
 		$url .= 'v1/oauth2/token';
 		try {
@@ -1260,6 +1268,7 @@ class PaypalService {
 	 *
 	 * @return array|bool[]
 	 */
+	
 	public function cancel_subscription( $order, $subscription ) {
 		$paypal_options['mode']          = get_option( 'user_registration_global_paypal_mode', 'test' ) == 'test' ? 'test' : 'live';
 		$paypal_options['client_id']     = get_option( sprintf( 'user_registration_global_paypal_%s_client_id', $paypal_options['mode'] ), get_option( 'user_registration_global_paypal_client_id', '' ) );
@@ -1290,7 +1299,7 @@ class PaypalService {
 		}
 		$url .= sprintf( 'v1/billing/subscriptions/%s/suspend', $subscription['subscription_id'] );
 
-		$bearerToken = $login_request['access_token']; // Replace with your actual Bearer token
+		$bearerToken = $login_request['access_token']; // Replace with your actual Bearer token.
 
 		$headers = array(
 			'Content-Type: application/json',
@@ -1359,6 +1368,7 @@ class PaypalService {
 	 *
 	 * @param $subscription_id Subscription Id.
 	 */
+	
 	public function reactivate_subscription( $subscription_id ) {
 		$paypal_options['mode']          = get_option( 'user_registration_global_paypal_mode', 'test' ) == 'test' ? 'test' : 'live';
 		$paypal_options['client_id']     = get_option( sprintf( 'user_registration_global_paypal_%s_client_id', $paypal_options['mode'] ), get_option( 'user_registration_global_paypal_client_id', '' ) );
@@ -1441,6 +1451,7 @@ class PaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	public function validate_ipn( $payment_mode ) {
 		PaymentGatewayLogging::log_general( 'paypal', 'Checking IPN response validity', 'info' );
 		// Get received values from post data.
@@ -1487,6 +1498,11 @@ class PaypalService {
 		return false;
 	}
 
+	/**
+	 * Validate setup.
+	 *
+	 * @param mixed $membership_type Membership type.
+	 */
 	public function validate_setup( $membership_type ) {
 		$paypal_enabled        = get_option( 'user_registration_paypal_enabled', '' );
 		$paypal_toggle_default = ur_string_to_bool( get_option( 'urm_is_new_installation', false ) );
@@ -1512,13 +1528,18 @@ class PaypalService {
 		return ! $has_rest_credentials && empty( $email );
 	}
 
+	/**
+	 * Retry subscription.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function retry_subscription( $subscription ) {
 		$response = array(
 			'status'  => false,
 			'message' => '',
 		);
 
-		// Get PayPal configuration
+		// Get PayPal configuration.
 		$paypal_options['mode']          = get_option( 'user_registration_global_paypal_mode', 'test' );
 		$paypal_options['client_id']     = get_option( 'user_registration_global_paypal_client_id', '' );
 		$paypal_options['client_secret'] = get_option( 'user_registration_global_paypal_client_secret', '' );
@@ -1527,7 +1548,7 @@ class PaypalService {
 		$client_secret = $paypal_options['client_secret'];
 		$url           = ( 'production' === $paypal_options['mode'] ) ? 'https://api-m.paypal.com/' : 'https://api-m.sandbox.paypal.com/';
 
-		// Validate subscription ID
+		// Validate subscription ID.
 		if ( empty( $subscription['sub_id'] ) ) {
 			PaymentGatewayLogging::log_error(
 				'paypal',
@@ -1555,7 +1576,7 @@ class PaypalService {
 			)
 		);
 
-		// Login to PayPal
+		// Login to PayPal.
 		$login_request = self::login_paypal( $url, $client_id, $client_secret );
 		if ( 200 !== $login_request['status_code'] ) {
 			$message = esc_html__( 'Invalid response from PayPal, check Client ID or Secret.', 'user-registration' );
@@ -1577,7 +1598,7 @@ class PaypalService {
 		try {
 			$bearer_token = $login_request['access_token'];
 
-			// Get subscription details from PayPal
+			// Get subscription details from PayPal.
 			$subscription_url = $url . sprintf( 'v1/billing/subscriptions/%s', $subscription['sub_id'] );
 
 			$headers = array(
@@ -1620,7 +1641,7 @@ class PaypalService {
 				)
 			);
 
-			// Check if subscription exists and is in a state that needs retry
+			// Check if subscription exists and is in a state that needs retry.
 			if ( 200 !== $status_code ) {
 				PaymentGatewayLogging::log_error(
 					'paypal',
@@ -1637,7 +1658,7 @@ class PaypalService {
 				return $response;
 			}
 
-			// Check subscription status
+			// Check subscription status.
 			$paypal_status = $subscription_data['status'] ?? '';
 
 			if ( in_array( $paypal_status, array( 'SUSPENDED', 'CANCELLED' ) ) ) {

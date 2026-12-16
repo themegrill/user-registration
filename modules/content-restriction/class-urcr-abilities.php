@@ -28,6 +28,7 @@ class URCR_Abilities {
 	 *
 	 * @since 5.3.4
 	 */
+	
 	public static function init() {
 		add_filter( 'user_registration_ability_areas', array( __CLASS__, 'add_area' ) );
 	}
@@ -40,6 +41,7 @@ class URCR_Abilities {
 	 * @param array $areas Areas keyed by slug.
 	 * @return array
 	 */
+	
 	public static function add_area( $areas ) {
 		if ( ! class_exists( 'UR_Abilities' ) ) {
 			return $areas;
@@ -286,6 +288,7 @@ class URCR_Abilities {
 	 *
 	 * @return bool
 	 */
+	
 	public static function can_manage() {
 		return current_user_can( 'manage_options' );
 	}
@@ -297,6 +300,7 @@ class URCR_Abilities {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	public static function list_rules() {
 		$data = self::api( 'get_rules' );
 
@@ -311,6 +315,7 @@ class URCR_Abilities {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function get_rule( $input ) {
 		$data = self::api( 'get_rule', array( 'id' => $input['id'] ) );
 
@@ -325,6 +330,7 @@ class URCR_Abilities {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function explain_access( $input ) {
 		$post = get_post( $input['post_id'] );
 
@@ -390,6 +396,7 @@ class URCR_Abilities {
 	 * @param array $input Ability input.
 	 * @return bool
 	 */
+	
 	public static function needs_confirmation( $input ) {
 		$current = ! empty( $input['id'] ) ? (array) self::rule_content( $input['id'] ) : array();
 		$enabled = array_key_exists( 'enabled', $input ) ? (bool) $input['enabled'] : ( $current ? urcr_is_access_rule_enabled( $current ) : true );
@@ -408,6 +415,7 @@ class URCR_Abilities {
 	 * @param array $input Ability input.
 	 * @return string|WP_Error
 	 */
+	
 	public static function preview_save( $input ) {
 		$content = self::content_for( $input );
 
@@ -430,6 +438,7 @@ class URCR_Abilities {
 	 * @param array $input Ability input.
 	 * @return string|WP_Error
 	 */
+	
 	public static function preview_status( $input ) {
 		$found = self::rule_content( $input['id'] );
 
@@ -453,6 +462,7 @@ class URCR_Abilities {
 	 * @param array $input Ability input.
 	 * @return string|WP_Error
 	 */
+	
 	public static function preview_trash( $input ) {
 		if ( ! self::rule_content( $input['id'] ) ) {
 			return self::not_found();
@@ -473,6 +483,7 @@ class URCR_Abilities {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function create_rule( $input ) {
 		$content = self::content_for( $input );
 
@@ -499,6 +510,7 @@ class URCR_Abilities {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function update_rule( $input ) {
 		$content = self::content_for( $input );
 
@@ -528,6 +540,7 @@ class URCR_Abilities {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function set_status( $input ) {
 		$data = self::api(
 			'toggle_rule_status',
@@ -548,6 +561,7 @@ class URCR_Abilities {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function duplicate_rule( $input ) {
 		$data = self::api( 'duplicate_rule', array( 'id' => $input['id'] ) );
 
@@ -562,6 +576,7 @@ class URCR_Abilities {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function trash_rule( $input ) {
 		$data = self::api(
 			'delete_rule',
@@ -584,6 +599,7 @@ class URCR_Abilities {
 	 * @param array  $params Request parameters.
 	 * @return array|WP_Error Response data, or an error when the API refused.
 	 */
+	
 	private static function api( $method, $params = array() ) {
 		if ( ! class_exists( 'URCR_Content_Access_Rules' ) ) {
 			include_once __DIR__ . '/includes/RestApi/controllers/version1/class-urcr-content-access-rules.php';
@@ -595,7 +611,7 @@ class URCR_Abilities {
 			$request->set_param( $key, $value );
 		}
 
-		// A rule is saved as JSON in the post content, which the HTML filter for the AI user would break. The message is
+		// A rule is saved as JSON in the post content, which the HTML filter for the AI user would break. The message is.
 		// already cleaned with wp_kses_post() when the rule is built.
 		$response = UR_Abilities_Common::save_without_html_filter(
 			function () use ( $method, $request ) {
@@ -620,6 +636,7 @@ class URCR_Abilities {
 	 * @param int $id Rule ID.
 	 * @return array|null An empty array when it is not a live rule, null when the rule exists but its saved content cannot be read.
 	 */
+	
 	private static function rule_content( $id ) {
 		$post = get_post( $id );
 
@@ -645,6 +662,7 @@ class URCR_Abilities {
 	 * @param array $input Ability input.
 	 * @return array|WP_Error
 	 */
+	
 	private static function content_for( $input ) {
 		$content = ! empty( $input['id'] ) ? self::rule_content( $input['id'] ) : array(
 			'enabled'                   => true,
@@ -743,6 +761,7 @@ class URCR_Abilities {
 	 * @param array $condition Condition with `type` and `value`.
 	 * @return mixed|WP_Error
 	 */
+	
 	private static function condition_value( $condition ) {
 		$value = $condition['value'] ?? '';
 		$list  = array_values( array_filter( array_map( 'sanitize_text_field', array_map( 'strval', (array) $value ) ), 'strlen' ) );
@@ -775,6 +794,7 @@ class URCR_Abilities {
 	 * @param string $id     Generated ID.
 	 * @return array|WP_Error
 	 */
+	
 	private static function target( $target, $id ) {
 		$built = array(
 			'id'   => $id,
@@ -822,6 +842,7 @@ class URCR_Abilities {
 	 * @param string $id     Generated ID.
 	 * @return array|WP_Error
 	 */
+	
 	private static function action( $action, $id ) {
 		$labels = array(
 			'message'    => __( 'Show Message', 'user-registration' ),
@@ -857,6 +878,7 @@ class URCR_Abilities {
 	 *
 	 * @return callable
 	 */
+	
 	private static function id_maker() {
 		$base  = (int) ( microtime( true ) * 1000 );
 		$count = 0;
@@ -874,6 +896,7 @@ class URCR_Abilities {
 	 * @param array $data Rule from the rules API.
 	 * @return array
 	 */
+	
 	private static function rule( $data ) {
 		$content    = is_array( $data['content'] ?? null ) ? $data['content'] : array();
 		$targets    = is_array( $content['target_contents'] ?? null ) ? $content['target_contents'] : array();
@@ -928,6 +951,7 @@ class URCR_Abilities {
 	 * @param string $message Problem.
 	 * @return WP_Error
 	 */
+	
 	private static function invalid( $message ) {
 		return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', $message );
 	}
@@ -937,6 +961,7 @@ class URCR_Abilities {
 	 *
 	 * @return WP_Error
 	 */
+	
 	private static function not_found() {
 		return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'Content rule not found.', 'user-registration' ) );
 	}

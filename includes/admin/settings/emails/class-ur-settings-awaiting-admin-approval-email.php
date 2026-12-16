@@ -47,6 +47,7 @@ if ( ! class_exists( 'UR_Settings_Awaiting_Admin_Approval_Email', false ) ) :
 		/**
 		 * Constructor.
 		 */
+		
 		public function __construct() {
 			$this->id          = 'awaiting_admin_approval_email';
 			$this->title       = __( 'Awaiting Admin Approval', 'user-registration' );
@@ -59,6 +60,7 @@ if ( ! class_exists( 'UR_Settings_Awaiting_Admin_Approval_Email', false ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function get_settings() {
 			/**
 			 * Filter to add the options on settings.
@@ -128,6 +130,7 @@ if ( ! class_exists( 'UR_Settings_Awaiting_Admin_Approval_Email', false ) ) :
 		 *
 		 * @return string $message Message content for admin approval email.
 		 */
+		
 		public function ur_get_awaiting_admin_approval_email() {
 
 			/**

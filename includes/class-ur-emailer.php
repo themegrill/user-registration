@@ -26,6 +26,7 @@ class UR_Emailer {
 	/**
 	 * Init function.
 	 */
+	
 	public static function init() {
 
 		add_action( 'user_registration_email_send_before', array( __CLASS__, 'ur_send_email_before' ) );
@@ -64,6 +65,7 @@ class UR_Emailer {
 	/**
 	 * Apply filters to modify sender's details before email is sent.
 	 */
+	
 	public static function ur_send_email_before() {
 		add_filter( 'wp_mail_from', array( __CLASS__, 'ur_sender_email' ), 100 );
 		add_filter( 'wp_mail_from_name', array( __CLASS__, 'ur_sender_name' ) );
@@ -74,6 +76,7 @@ class UR_Emailer {
 	 *
 	 * @since 1.4.6
 	 */
+	
 	public static function ur_send_email_after() {
 		remove_filter( 'wp_mail_from', array( __CLASS__, 'ur_sender_email' ) );
 		remove_filter( 'wp_mail_from_name', array( __CLASS__, 'ur_sender_name' ) );
@@ -84,6 +87,7 @@ class UR_Emailer {
 	 *
 	 * @return string sender's content type.
 	 */
+	
 	public static function ur_get_content_type() {
 		return 'text/html';
 	}
@@ -96,6 +100,7 @@ class UR_Emailer {
 	 * @param  int   $user_id         User ID.
 	 * @return void
 	 */
+	
 	public static function ur_after_register_mail( $valid_form_data, $form_id, $user_id ) {
 		if ( ur_option_checked( 'user_registration_email_setting_disable_email' ) ) {
 			return;
@@ -162,6 +167,7 @@ class UR_Emailer {
 	 * @param  int    $template_id Email Template Identifier.
 	 * @return void
 	 */
+	
 	public static function send_mail_to_user( $email, $username, $user_id, $data_html, $name_value, $attachments, $template_id ) {
 
 		$form_id      = ur_get_form_id_by_userid( $user_id );
@@ -269,6 +275,7 @@ class UR_Emailer {
 	 * @param array  $values Data values.
 	 * @param array  $name_value  Extra values.
 	 */
+	
 	public static function parse_smart_tags( $content = '', $values = array(), $name_value = array() ) {
 		/**
 		 * Hook to process the smart tags.
@@ -295,6 +302,7 @@ class UR_Emailer {
 	 *
 	 * @return bool|mixed
 	 */
+	
 	public static function user_registration_process_and_send_email( $email, $subject, $message, $header, $attachment, $template_id ) {
 
 		$logger = ur_get_logger();
@@ -358,6 +366,7 @@ class UR_Emailer {
 	 *
 	 * @return string email header
 	 */
+	
 	public static function ur_get_header() {
 		$header       = array(
 			'From:' . self::ur_sender_name() . ' <' . self::ur_sender_email() . '>',
@@ -386,6 +395,7 @@ class UR_Emailer {
 	 *
 	 * @return string sender's name
 	 */
+	
 	public static function ur_sender_name() {
 		$sender_name = get_option( 'user_registration_email_from_name', esc_attr( get_bloginfo( 'name', 'display' ) ) );
 		return $sender_name;
@@ -396,6 +406,7 @@ class UR_Emailer {
 	 *
 	 * @return string sender's email
 	 */
+	
 	public static function ur_sender_email() {
 		$sender_email = get_option( 'user_registration_email_from_address', get_option( 'admin_email' ) );
 		return $sender_email;
@@ -413,6 +424,7 @@ class UR_Emailer {
 	 * @param  mixed  $template_id Email Template Id.
 	 * @return void
 	 */
+	
 	public static function send_approve_link_in_email( $user_email, $username, $user_id, $data_html, $name_value, $attachments, $template_id ) {
 
 		$header = array(
@@ -492,6 +504,7 @@ class UR_Emailer {
 	 * @param  mixed  $template_id Email Template Id.
 	 * @return void
 	 */
+	
 	public static function send_mail_to_admin( $user_email, $username, $user_id, $data_html, $name_value, $attachments, $template_id ) {
 
 		$header = array(
@@ -578,6 +591,7 @@ class UR_Emailer {
 	 * @return void
 	 * @since 1.6.3
 	 */
+	
 	public static function ur_profile_details_changed_mail( $user_id, $form_id ) {
 
 		$profile      = user_registration_form_data( $user_id, $form_id );
@@ -632,7 +646,7 @@ class UR_Emailer {
 					$value = esc_html__( 'Accepted', 'user-registration' );
 				}
 
-				if ('password' === $form_data['type']){
+				if ('password' === $form_data['type'] ){
 					$value = esc_html__('Chosen Password', 'user-registration');
 				}
 
@@ -716,6 +730,7 @@ class UR_Emailer {
 	 * @return void
 	 * @since 1.6.3
 	 */
+	
 	public static function send_profile_changed_email_to_admin( $user_email, $username, $user_id, $data_html, $name_value, $attachments ) {
 
 		$header = array(
@@ -781,6 +796,7 @@ class UR_Emailer {
 	 * @return void
 	 * @since 3.0.5
 	 */
+	
 	public static function send_profile_changed_email_to_user( $user_email, $username, $user_id, $data_html, $name_value, $attachments ) {
 
 		$header = array(
@@ -829,6 +845,7 @@ class UR_Emailer {
 	 * @param  int    $form_id Form ID..
 	 * @return void
 	 */
+	
 	public static function status_change_email( $email, $username, $status, $form_id ) {
 
 		// Get name value pair to replace smart tag.
@@ -912,6 +929,7 @@ class UR_Emailer {
 	 * @since  1.5.0
 	 * @return array smart tag key value pair.
 	 */
+	
 	public static function user_data_smart_tags( $email ) {
 		$name_value = array();
 		$user       = get_user_by( 'email', $email );
@@ -949,6 +967,7 @@ class UR_Emailer {
 	 * @param  string $key password reset key.
 	 * @return bool
 	 */
+	
 	public static function lost_password_email( $user_login, $user_data, $key ) {
 
 		$user     = get_user_by( 'login', $user_login );
@@ -1006,6 +1025,7 @@ class UR_Emailer {
 	 * @param string $user_data WP_User object.
 	 * @return string
 	 */
+	
 	public static function ur_retrieve_password_message( $message, $key, $user_login, $user_data ) {
 		$user     = get_user_by( 'login', $user_login );
 		$email    = isset( $user->data->user_email ) ? sanitize_email( $user->data->user_email ) : '';
@@ -1048,6 +1068,7 @@ class UR_Emailer {
 	 * @param  string $user_data WP_User object.
 	 * @return string
 	 */
+	
 	public static function ur_retrieve_password_title( $title, $user_login, $user_data ) {
 
 		$user     = get_user_by( 'login', $user_login );
@@ -1089,6 +1110,7 @@ class UR_Emailer {
 	 * @return void
 	 * @since 3.1.3
 	 */
+	
 	public static function confirm_email_address_change_by_admin( $user_email, $username, $user_id, $data_html, $name_value, $attachments ) {
 
 		$header = array(

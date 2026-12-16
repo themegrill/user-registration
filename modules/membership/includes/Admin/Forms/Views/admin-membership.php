@@ -72,7 +72,7 @@ if ( 'group' === $membership_list_options ) {
 	$memberships        = $membership_service->list_active_memberships();
 }
 
-// Set empty label style based on whether memberships array is empty
+// Set empty label style based on whether memberships array is empty.
 $empty_label_style = empty( $memberships ) ? '' : " style='display:none;'";
 
 // Get currency configuration.
@@ -107,7 +107,7 @@ $plugin_url = UR()->plugin_url();
 // Get field label.
 $field_label = esc_html( $this->get_general_setting_data( 'label' ) );
 
-// A single membership is auto-selected and rendered without a selectable radio,
+// A single membership is auto-selected and rendered without a selectable radio,.
 // both here in the builder preview and on the live frontend.
 $memberships_count = count( $memberships );
 
@@ -217,10 +217,10 @@ $memberships_count = count( $memberships );
 				$show_payment_gateways   = false;
 
 				if ( $memberships_count > 1 ) {
-					// If more than one membership, always show payment gateways
+					// If more than one membership, always show payment gateways.
 					$show_payment_gateways = true;
-				} elseif ( $memberships_count === 1 ) {
-					// If only one membership, check if it's not free
+				} elseif ( 1 === $memberships_count ) {
+					// If only one membership, check if it's not free.
 					$first_plan = reset( $memberships );
 					$plan_type  = isset( $first_plan['type'] ) ? $first_plan['type'] : 'free';
 					if ( 'free' !== $plan_type ) {

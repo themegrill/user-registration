@@ -17,6 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class UR_Setting_Checkbox extends UR_Field_Settings {
 
 	/** Class constructor. */
+	
 	public function __construct() {
 		$this->field_id = 'checkbox_advance_setting';
 	}
@@ -25,6 +26,7 @@ class UR_Setting_Checkbox extends UR_Field_Settings {
 	 *
 	 * @param array $field_data field data.
 	 */
+	
 	public function output( $field_data = array() ) {
 
 		$this->field_data = $field_data;
@@ -35,6 +37,7 @@ class UR_Setting_Checkbox extends UR_Field_Settings {
 	}
 
 	/** Register fields */
+	
 	public function register_fields() {
 		$fields = array(
 

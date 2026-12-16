@@ -19,6 +19,7 @@ class UR_Admin_Form_Templates {
 	 *
 	 * @return array
 	 */
+	
 	private static function get_default_template() {
 		$template        = new stdClass();
 		$template->title = __( 'Start From Scratch', 'user-registration' );
@@ -34,6 +35,7 @@ class UR_Admin_Form_Templates {
 	 *
 	 * @return array
 	 */
+	
 	public static function get_template_data() {
 		$template_data = get_transient( 'user_registration_templates_data' );
 
@@ -96,6 +98,7 @@ class UR_Admin_Form_Templates {
 	/**
 	 * Load the template view.
 	 */
+	
 	public static function load_template_view() {
 		echo '<hr class="wp-header-end">';
 		echo user_registration_plugin_main_header();

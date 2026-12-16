@@ -53,6 +53,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		/**
 		 * Constructor.
 		 */
+		
 		public function __construct() {
 			parent::__construct(
 				array(
@@ -68,6 +69,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @return array<string, string>
 		 */
+		
 		public static function get_categories() {
 			$categories = array(
 				'system'     => __( 'System', 'user-registration' ),
@@ -91,6 +93,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @return array<string, array{category: string, name: string}>
 		 */
+		
 		public static function get_registered_sources() {
 			$sources = array(
 				'fatal-errors'                 => array(
@@ -271,6 +274,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *     @type bool   $known          Whether the handle was recognised.
 		 * }
 		 */
+		
 		public static function describe_handle( $handle ) {
 			$categories = self::get_categories();
 			$registered = self::get_registered_sources();
@@ -324,6 +328,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 * @param bool $refresh Re-read the directory instead of using this request's cache.
 		 * @return array handle => array( 'files' => array( array('filename','part','mtime','size') ), 'mtime' => int, 'size' => int )
 		 */
+		
 		public static function scan_sources( $refresh = false ) {
 			if ( ! $refresh && null !== self::$sources_cache ) {
 				return self::$sources_cache;
@@ -386,6 +391,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @return array
 		 */
+		
 		protected function get_table_classes() {
 			return array_merge( parent::get_table_classes(), array( 'ur-logs-table' ) );
 		}
@@ -395,6 +401,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function get_columns() {
 			$columns = array();
 
@@ -416,6 +423,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function get_sortable_columns() {
 			if ( ! $this->show_sorting ) {
 				return array();
@@ -434,6 +442,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function get_bulk_actions() {
 			return $this->show_bulk ? array( 'delete' => __( 'Delete', 'user-registration' ) ) : array();
 		}
@@ -443,6 +452,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @param string $which 'top' or 'bottom'.
 		 */
+		
 		protected function bulk_actions( $which = '' ) {
 			if ( is_null( $this->_actions ) ) {
 				$this->_actions = $this->get_bulk_actions();
@@ -478,6 +488,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 * @param array $item Row item.
 		 * @return string
 		 */
+		
 		public function column_cb( $item ) {
 			return sprintf( '<input type="checkbox" name="sources[]" value="%s" />', esc_attr( $item['handle'] ) );
 		}
@@ -488,6 +499,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 * @param int $bytes Bytes.
 		 * @return string
 		 */
+		
 		public static function format_size( $bytes ) {
 			if ( $bytes >= 1048576 ) {
 				return round( $bytes / 1048576, 1 ) . ' MB';
@@ -506,6 +518,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 * @param int    $file_count Number of files under this log.
 		 * @return string Escaped HTML fragment, safe for a `data-*` attribute.
 		 */
+		
 		public static function get_delete_confirm_html( $name, $file_count ) {
 			$file_str = sprintf(
 				/* translators: %d: number of files */
@@ -527,6 +540,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 * @param array $item Row item.
 		 * @return string
 		 */
+		
 		public function column_log( $item ) {
 			$base = array(
 				'page'    => 'user-registration-settings',
@@ -572,6 +586,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 * @param string $column_name Column key.
 		 * @return string
 		 */
+		
 		public function column_default( $item, $column_name ) {
 			switch ( $column_name ) {
 				case 'category':
@@ -593,6 +608,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @param string $which 'top' or 'bottom'.
 		 */
+		
 		public function extra_tablenav( $which ) {
 			if ( 'top' !== $which ) {
 				return;
@@ -642,6 +658,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @return string
 		 */
+		
 		protected function get_requested_category() {
 			$category = isset( $_REQUEST['log_category'] ) ? sanitize_key( wp_unslash( $_REQUEST['log_category'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 
@@ -653,6 +670,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @return string
 		 */
+		
 		protected function get_requested_search() {
 			return isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		}
@@ -662,6 +680,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @return bool
 		 */
+		
 		public function should_show_search() {
 			return '' !== $this->get_requested_search() || count( self::scan_sources() ) >= 1;
 		}
@@ -670,6 +689,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 * Build $this->items from disk, applying search, filter, sort and pagination,
 		 * and decide which controls the current result set earns.
 		 */
+		
 		public function prepare_items() {
 			$search   = $this->get_requested_search();
 			$category = $this->get_requested_category();
@@ -753,6 +773,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @param string $which 'top' or 'bottom'.
 		 */
+		
 		protected function display_tablenav( $which ) {
 			if ( 'bottom' === $which && ! $this->has_items() ) {
 				return;
@@ -781,6 +802,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		 *
 		 * @param string $which 'top' or 'bottom'.
 		 */
+		
 		protected function pagination( $which ) {
 			if ( 'top' === $which || empty( $this->_pagination_args ) ) {
 				return;
@@ -828,6 +850,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		/**
 		 * Empty-state message for a search/filter with no matches.
 		 */
+		
 		public function no_items() {
 			UR_Base_Layout::no_items(
 				__( 'logs', 'user-registration' ),

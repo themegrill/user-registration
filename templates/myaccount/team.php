@@ -30,7 +30,7 @@ $current     = intval( $teams['page'] ?? 1 );
 $total_pages = intval( $teams['total_pages'] ?? 1 );
 
 
-// If only one team, display the edit page directly
+// If only one team, display the edit page directly.
 if ( 1 === $teams['total_items'] ) {
 	$team            = $teams['items'][0];
 	$team_repository = new TeamRepository();

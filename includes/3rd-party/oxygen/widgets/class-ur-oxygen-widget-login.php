@@ -8,6 +8,7 @@ class UR_OXYGEN_WIDGET_LOGIN extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function __construct() {
 		$this->name     = __( 'Login Form ', 'user-registration' );
 		$this->slug     = 'ur-login';
@@ -21,6 +22,7 @@ class UR_OXYGEN_WIDGET_LOGIN extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function controls() {
 		$templates_control = $this->addOptionControl(
 			array(
@@ -49,6 +51,7 @@ class UR_OXYGEN_WIDGET_LOGIN extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function render( $options, $defaults, $content ) {
 
 		$login_shortcode = isset( $options['ur_oxygen_login'] ) ? $options['ur_oxygen_login'] : '';
@@ -60,6 +63,7 @@ class UR_OXYGEN_WIDGET_LOGIN extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function add_form( $login_shortcode ) {
 		if ( ! empty( $login_shortcode ) ) {
 			$shortcode = '[' . $login_shortcode . ']';

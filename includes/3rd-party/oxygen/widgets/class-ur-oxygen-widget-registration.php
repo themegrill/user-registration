@@ -8,6 +8,7 @@ class UR_OXYGEN_WIDGET_REGISTRATION extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function __construct() {
 		$this->name     = __( 'Registration Form ', 'user-registration' );
 		$this->slug     = 'ur-registration';
@@ -21,6 +22,7 @@ class UR_OXYGEN_WIDGET_REGISTRATION extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function controls() {
 		$templates_control = $this->addOptionControl(
 			array(
@@ -32,9 +34,9 @@ class UR_OXYGEN_WIDGET_REGISTRATION extends UR_OXYGEN_WIDGET {
 				'css'     => false,
 			)
 		);
-		// echo '<style>
+		// echo '<style>.
 		// .oxygen-add-section-element[data-searchid="registration_form"] *:not(img) {
-		// line-height: 1.5; /* Adjust this value as needed */
+		// line-height: 1.5; /* Adjust this value as needed */.
 		// }
 		// </style>';
 		$templates_control->rebuildElementOnChange();
@@ -48,6 +50,7 @@ class UR_OXYGEN_WIDGET_REGISTRATION extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function render( $options, $defaults, $content ) {
 		$form_id = isset( $options['ur_registration_form_id'] ) ? $options['ur_registration_form_id'] : '';
 		$this->add_form( $form_id );
@@ -58,6 +61,7 @@ class UR_OXYGEN_WIDGET_REGISTRATION extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function add_form( $form_id ) {
 		if ( empty( $form_id ) ) {
 			return;

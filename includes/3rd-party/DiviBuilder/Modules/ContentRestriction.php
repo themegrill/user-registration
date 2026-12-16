@@ -33,6 +33,7 @@ class ContentRestriction extends BuilderAbstract {
 	 * @since xx.xx.xx
 	 * @return void
 	 */
+	
 	public function settings_init() {
 
 		$this->settings_modal_toggles = array(
@@ -50,6 +51,7 @@ class ContentRestriction extends BuilderAbstract {
 	 * @since xx.xx.xx
 	 * @return array $fields Array of settings fields.
 	 */
+	
 	public function get_fields() {
 
 		$all_roles = wp_roles()->roles;
@@ -106,12 +108,13 @@ class ContentRestriction extends BuilderAbstract {
 	 * @param array $props The attributes values.
 	 * @return void
 	 */
+	
 	public static function render_module( $props = array() ) {
 
 		if ( ! ur_check_module_activation( 'content-restriction' ) ) {
 			return sprintf( '<div class="user-registration ur-frontend-form"><div class="user-registration-info">%s</div></div>', esc_html__( 'Please active content restriction.', 'user-registration' ) );
 		}
-		// In the D4 VB AJAX context Divi sends the post ID via POST. On the
+		// In the D4 VB AJAX context Divi sends the post ID via POST. On the.
 		// frontend (Divi 5 or static render) fall back to get_the_ID().
 		$post_id = isset( $_POST['current_page']['id'] ) ? absint( $_POST['current_page']['id'] ) : ( get_the_ID() ?: 0 );
 

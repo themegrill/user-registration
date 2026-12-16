@@ -6,21 +6,24 @@ defined( 'ABSPATH' ) || exit;
 
 class MembershipService {
 
+	/**
+	 * Get memberships list.
+	 */
 	public function get_memberships_list() {
 		$memberships = get_posts(
-			[
+			array(
 				'post_type'      => 'ur_membership',
 				'post_status'    => 'publish',
 				'posts_per_page' => -1,
-			]
+			)
 		);
 
 		return array_map(
 			function ( $membership ) {
-				return [
+				return array(
 					'id'   => $membership->ID,
 					'name' => $membership->post_title,
-				];
+				);
 			},
 			$memberships
 		);

@@ -21,6 +21,7 @@ class PaymentService {
 	 * @param $membership
 	 * @param $member_email
 	 */
+	
 	public function __construct( $payment_method, $membership, $member_email ) {
 		$this->payment_method = $payment_method;
 		$this->membership     = $membership;
@@ -34,6 +35,7 @@ class PaymentService {
 	 *
 	 * @return mixed
 	 */
+	
 	public function get_payment_data( $data ) {
 
 		$member_repo = new MembershipRepository();
@@ -79,6 +81,7 @@ class PaymentService {
 	 *
 	 * @return array|void
 	 */
+	
 	public function build_response( $response_data ) {
 		$payment_data = $this->get_payment_data( $response_data );
 
@@ -127,6 +130,7 @@ class PaymentService {
 	 *
 	 * @return array
 	 */
+	
 	public function build_free_upgrade_response( $response_data = array() ) {
 		$is_plan_change = ! empty( $response_data['upgrade'] ) && ! empty( $response_data['current_membership_id'] )
 			&& absint( $response_data['current_membership_id'] ) !== absint( $response_data['membership'] ?? 0 )
@@ -152,11 +156,12 @@ class PaymentService {
 	 *
 	 * @return bool
 	 */
+	
 	public function is_paid_to_free_change( $current_membership_id, $new_membership_id ) {
 		$membership_repository = new MembershipRepository();
 
 		$current_membership = $membership_repository->get_single_membership_by_ID( $current_membership_id );
-		$new_membership      = $membership_repository->get_single_membership_by_ID( $new_membership_id );
+		$new_membership     = $membership_repository->get_single_membership_by_ID( $new_membership_id );
 
 		if ( empty( $current_membership['meta_value'] ) || empty( $new_membership['meta_value'] ) ) {
 			return false;
@@ -177,6 +182,7 @@ class PaymentService {
 	 *
 	 * @return array
 	 */
+	
 	public function build_paypal_response( $data, $subscription_id, $member_id, $response_data = array() ) {
 		$paypal_service = new NewPaypalService();
 		$url            = $paypal_service->build_url( $data, $this->membership, $this->member_email, $subscription_id, $member_id, $response_data );
@@ -201,18 +207,33 @@ class PaymentService {
 	 *
 	 * @return array
 	 */
+	
 	public function build_direct_bank_response( $payment_data, $response_data ) {
 		$bank_data = get_option( 'user_registration_global_bank_details', isset( $payment_data['payment_gateways']['bank']['content'] ) ? $payment_data['payment_gateways']['bank']['content'] : '' );
 
 		return array( 'data' => $bank_data );
 	}
 
+	/**
+	 * Build stripe response.
+	 *
+	 * @param mixed $payment_data Payment data.
+	 * @param mixed $response_data Response data.
+	 */
 	public function build_stripe_response( $payment_data, $response_data ) {
 		$stripe_service = new StripeService();
 
 		return $stripe_service->process_stripe_payment( $payment_data, $response_data );
 	}
 
+	/**
+	 * Build mollie response.
+	 *
+	 * @param mixed $data Data.
+	 * @param mixed $subscription_id Subscription id.
+	 * @param mixed $member_id Member id.
+	 * @param mixed $response_data Response data.
+	 */
 	public function build_mollie_response( $data, $subscription_id, $member_id, $response_data = array() ) {
 		$success_params    = array();
 		$data['plan_name'] = 'membership';
@@ -267,10 +288,10 @@ class PaymentService {
 							$ur_zone_id,
 							$base_amount
 						);
-						$coupon_discount = max( 0, floatval( $data['amount'] ) - $discounted_local );
+						$coupon_discount  = max( 0, floatval( $data['amount'] ) - $discounted_local );
 					}
 
-					$data['amount']  = max( 0, floatval( $data['amount'] ) - $coupon_discount );
+					$data['amount'] = max( 0, floatval( $data['amount'] ) - $coupon_discount );
 				}
 			}
 		}
@@ -304,6 +325,12 @@ class PaymentService {
 		}
 	}
 
+	/**
+	 * Build authorize response.
+	 *
+	 * @param mixed $payment_data Payment data.
+	 * @param mixed $response_data Response data.
+	 */
 	public function build_authorize_response( $payment_data, $response_data ) {
 		include_once UR_AUTHORIZE_NET_DIR . 'includes/class-user-registration-authorize-net-service.php';
 		$authorize = new \User_Registration_Authorize_Net_Service();

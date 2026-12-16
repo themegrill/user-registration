@@ -17,12 +17,12 @@
 			<div class="ur-page-title__wrapper--left-menu">
 				<div class="ur-page-title__wrapper--left-menu__items ur-page-title__wrapper--steps">
 					<?php
-					// Get tabs configuration
+					// Get tabs configuration.
 
 					$tab_count = count( $membership_tabs );
 
 					foreach ( $membership_tabs as $index => $tab ) :
-						$is_first     = ( $index === 0 );
+						$is_first     = ( 0 === $index );
 						$is_last      = ( $index === $tab_count - 1 );
 						$active_class = $is_first ? 'ur-page-title__wrapper--steps-btn-active' : '';
 						?>
@@ -73,7 +73,7 @@
 						<div class="ur-page-title__wrapper--actions-publish">
 							<button class="button-primary ur-membership-save-btn" type="submit">
 
-								<?php ! empty( $membership_id ) ? esc_html_e( 'Save', 'user-registration' ) : esc_html_e( 'Publish', 'user-registration' ); ?>
+								<?php  ! empty( $membership_id ) ? esc_html_e( 'Save', 'user-registration' ) : esc_html_e( 'Publish', 'user-registration' ); ?>
 							</button>
 						</div>
 					</div>

@@ -17,6 +17,7 @@ class UR_Setting_Date extends UR_Field_Settings {
 	/**
 	 * UR_Setting_Date Class Contructor.
 	 */
+	
 	public function __construct() {
 		$this->field_id = 'date_advance_setting';
 	}
@@ -27,6 +28,7 @@ class UR_Setting_Date extends UR_Field_Settings {
 	 * @param array $field_data Render field data in html.
 	 * @return string $field_data Field Data.
 	 */
+	
 	public function output( $field_data = array() ) {
 		$this->field_data = $field_data;
 		$this->register_fields();
@@ -37,6 +39,7 @@ class UR_Setting_Date extends UR_Field_Settings {
 	/**
 	 * Advance Fields.
 	 */
+	
 	public function register_fields() {
 		$fields = array(
 			'custom_class'      => array(

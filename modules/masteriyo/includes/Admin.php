@@ -16,7 +16,6 @@ if ( ! class_exists( 'Admin' ) ) :
 
 	/**
 	 * Admin masteriyo integration Clas s
-	 *
 	 */
 	class Admin {
 
@@ -32,6 +31,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return object A single instance of this class.
 		 */
+		
 		public static function init() {
 			// If the single instance hasn't been set, set it now.
 			if ( is_null( self::$instance ) ) {
@@ -46,10 +46,16 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @since 1.0.0
 		 */
+		
 		private function __construct() {
 			add_filter( 'urcr_content_type_options', array( $this, 'add_content_type_option' ) );
 		}
 
+		/**
+		 * Add content type option.
+		 *
+		 * @param mixed $options Options.
+		 */
 		public function add_content_type_option( $options ) {
 
 			$options[] = array(

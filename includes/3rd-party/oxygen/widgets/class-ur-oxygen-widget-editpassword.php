@@ -8,6 +8,7 @@ class UR_OXYGEN_WIDGET_EDITPASSWORD extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function __construct() {
 		$this->name     = __( 'Edit Password', 'user-registration' );
 		$this->slug     = 'ur-edit-password';
@@ -21,6 +22,7 @@ class UR_OXYGEN_WIDGET_EDITPASSWORD extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function controls() {
 		$templates_control = $this->addOptionControl(
 			array(
@@ -49,6 +51,7 @@ class UR_OXYGEN_WIDGET_EDITPASSWORD extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function render( $options, $defaults, $content ) {
 
 		$shortcode = isset( $options['ur_oxygen_editpassword'] ) ? $options['ur_oxygen_editpassword'] : '';
@@ -60,6 +63,7 @@ class UR_OXYGEN_WIDGET_EDITPASSWORD extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
+	
 	public function add_form( $shortcode ) {
 		if ( ! empty( $shortcode ) ) {
 			$shortcode = '[' . $shortcode . ']';

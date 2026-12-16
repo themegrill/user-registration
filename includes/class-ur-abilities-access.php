@@ -16,6 +16,7 @@ class UR_Abilities_Access {
 	const WRITE_OPTION = 'user_registration_ability_allow_changes';
 
 	/** Add the settings from the ability areas, so a new area shows up in the list without extra code. */
+	
 	public static function init() {
 		add_filter( 'user_registration_settings_advanced_ai_integration', array( __CLASS__, 'add_settings' ) );
 	}
@@ -27,6 +28,7 @@ class UR_Abilities_Access {
 	 *
 	 * @return string[] Area slugs.
 	 */
+	
 	public static function modules() {
 		$saved = get_option( self::MODULES_OPTION, null );
 
@@ -41,6 +43,7 @@ class UR_Abilities_Access {
 	 *
 	 * @return string[] Area slugs.
 	 */
+	
 	public static function default_modules() {
 		$slugs = array();
 
@@ -60,6 +63,7 @@ class UR_Abilities_Access {
 	 *
 	 * @return bool
 	 */
+	
 	public static function can_change() {
 		return true === ur_string_to_bool( get_option( self::WRITE_OPTION, 'no' ) );
 	}
@@ -78,6 +82,7 @@ class UR_Abilities_Access {
 	 * @param array|null $area  Area definition, when the caller already has it.
 	 * @return bool
 	 */
+	
 	public static function is_enabled( $slug, $name, $level, $area = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
 		unset( $name, $level );
 
@@ -108,6 +113,7 @@ class UR_Abilities_Access {
 	 * @param string $level `read`, `write` or `delete`.
 	 * @return bool
 	 */
+	
 	public static function changes_off( $level ) {
 		return 'read' !== $level && ! self::can_change();
 	}
@@ -119,6 +125,7 @@ class UR_Abilities_Access {
 	 *
 	 * @return WP_Error
 	 */
+	
 	public static function changes_off_error() {
 		return UR_Abilities_Error::forbidden( 'ur_abilities_changes_off', self::changes_off_message() );
 	}
@@ -130,6 +137,7 @@ class UR_Abilities_Access {
 	 *
 	 * @return string
 	 */
+	
 	public static function changes_off_message() {
 		return __( 'Changes are switched off, so AI assistants can only read on this site. The site owner can turn on Allow changes under Settings, Advanced, AI Integration.', 'user-registration' );
 	}
@@ -142,6 +150,7 @@ class UR_Abilities_Access {
 	 * @param array $settings Settings of the AI Integration section.
 	 * @return array
 	 */
+	
 	public static function add_settings( $settings ) {
 		if ( ! is_array( $settings ) ) {
 			return $settings;

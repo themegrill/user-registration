@@ -19,6 +19,7 @@ class UR_Setting_User_pass extends UR_Field_Settings {
 	/**
 	 * UR_Setting_User_pass Class Constructor.
 	 */
+	
 	public function __construct() {
 		$this->field_id = 'user_pass_advance_setting';
 	}
@@ -28,6 +29,7 @@ class UR_Setting_User_pass extends UR_Field_Settings {
 	 *
 	 * @param array $field_data Field Data.
 	 */
+	
 	public function output( $field_data = array() ) {
 
 		$this->field_data = $field_data;
@@ -40,6 +42,7 @@ class UR_Setting_User_pass extends UR_Field_Settings {
 	/**
 	 * Register new settings field.
 	 */
+	
 	public function register_fields() {
 		$fields = array(
 

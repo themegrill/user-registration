@@ -14,6 +14,9 @@ class UpgradeMembershipService {
 
 	protected $members_subscription_repository, $members_orders_repository, $membership_repository, $orders_repository, $subscription_repository, $membership_group_repository, $membership_service;
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->members_subscription_repository = new MembersSubscriptionRepository();
 		$this->subscription_repository         = new SubscriptionRepository();
@@ -33,6 +36,7 @@ class UpgradeMembershipService {
 	 *
 	 * @return false[]
 	 */
+	
 	public function calculate_chargeable_amount( $selected_amount, $current_amount, $upgrade_type ) {
 		if ( 'full' === $upgrade_type ) {
 			return $selected_amount;
@@ -44,6 +48,13 @@ class UpgradeMembershipService {
 		return $selected_amount;
 	}
 
+	/**
+	 * Handle paid to paid membership upgrade.
+	 *
+	 * @param mixed $current_membership_details Current membership details.
+	 * @param mixed $selected_membership_details Selected membership details.
+	 * @param mixed $subscription Subscription.
+	 */
 	public function handle_paid_to_paid_membership_upgrade( $current_membership_details, $selected_membership_details, $subscription ) {
 		$upgrade_data = $this->get_upgrade_details( $current_membership_details );
 		$upgrade_type = ! empty( $upgrade_data['upgrade_type'] ) ? $upgrade_data['upgrade_type'] : '';
@@ -65,6 +76,13 @@ class UpgradeMembershipService {
 		return $response;
 	}
 
+	/**
+	 * Handle paid to subscription membership upgrade.
+	 *
+	 * @param mixed $current_membership_details Current membership details.
+	 * @param mixed $selected_membership_details Selected membership details.
+	 * @param mixed $subscription Subscription.
+	 */
 	public function handle_paid_to_subscription_membership_upgrade( $current_membership_details, $selected_membership_details, $subscription ) {
 		$selected_membership_amount = $selected_membership_details['amount'];
 		$current_membership_amount  = $current_membership_details['amount'];
@@ -93,6 +111,14 @@ class UpgradeMembershipService {
 		);
 	}
 
+	/**
+	 * Handle subscription to paid or subscription membership upgrade.
+	 *
+	 * @param mixed $current_membership_details Current membership details.
+	 * @param mixed $selected_membership_details Selected membership details.
+	 * @param mixed $subscription Subscription.
+	 * @param mixed $is_trial Is trial.
+	 */
 	public function handle_subscription_to_paid_or_subscription_membership_upgrade( $current_membership_details, $selected_membership_details, $subscription, $is_trial ) {
 		$selected_membership_amount = $selected_membership_details['amount'];
 		$current_membership_amount  = $current_membership_details['amount'];
@@ -148,6 +174,7 @@ class UpgradeMembershipService {
 	 * @param string $memberships Membership List.
 	 * @param string $upgrade_process Upgrade Process.
 	 */
+	
 	public function fetch_upgrade_paths( $memberships, $upgrade_process = 'automatic' ) {
 		$upgrade_type = 'full';
 
@@ -318,6 +345,7 @@ class UpgradeMembershipService {
 	 *
 	 * @param array $upgrade_paths Upgrade Paths for the memberships inside the group.
 	 */
+	
 	public function build_upgrade_order( $upgrade_paths ) {
 
 		if ( empty( $upgrade_paths ) ) {
@@ -377,6 +405,7 @@ class UpgradeMembershipService {
 	/**
 	 * Get upgrade details
 	 */
+	
 	public function get_upgrade_details( $membership_details ) {
 		$membership_group_repository = new MembershipGroupRepository();
 		$membership_group_service    = new MembershipGroupService();

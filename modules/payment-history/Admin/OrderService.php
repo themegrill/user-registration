@@ -12,6 +12,9 @@ use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging;
 class OrderService {
 	protected $response, $is_membership_active, $orders_repository, $subscription_repository;
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->is_membership_active    = ur_check_module_activation( 'membership' );
 		$this->response                = array(
@@ -21,6 +24,12 @@ class OrderService {
 		$this->subscription_repository = ( $this->is_membership_active ) ? new SubscriptionRepository() : '';
 	}
 
+	/**
+	 * Validation.
+	 *
+	 * @param mixed $method Method.
+	 * @param mixed $data Data.
+	 */
 	public function validation( $method, $data ) {
 
 		switch ( $method ) {
@@ -41,6 +50,7 @@ class OrderService {
 	 *
 	 * @return array|void
 	 */
+	
 	public function validate_payment_approval_request( $order ) {
 		if ( empty( $order ) ) {
 			return array(
@@ -69,13 +79,18 @@ class OrderService {
 		);
 	}
 
+	/**
+	 * Validate view.
+	 *
+	 * @param mixed $data Data.
+	 */
 	public function validate_view( $data ) {
 		if ( ! isset( $data['order_id'] ) ) {
 			$this->response['status']  = false;
 			$this->response['code']    = 422;
 			$this->response['message'] = __( 'Field Order ID is required.', 'user-registration' );
 
-		} elseif ( $data['order_id'] == 0 && ! isset( $data['user_id'] ) ) {
+		} elseif ( 0 == $data['order_id'] && ! isset( $data['user_id'] ) ) {
 			$this->response['status']  = false;
 			$this->response['code']    = 422;
 			$this->response['message'] = __( 'Field User ID is required.', 'user-registration' );
@@ -84,6 +99,12 @@ class OrderService {
 		return $this->response;
 	}
 
+	/**
+	 * Create view template.
+	 *
+	 * @param mixed $order_id Order id.
+	 * @param mixed $user_id User id.
+	 */
 	public function create_view_template( $order_id, $user_id ) {
 		if ( $order_id ) {
 			$order_detail = $this->orders_repository->get_order_detail( $order_id );
@@ -123,6 +144,7 @@ class OrderService {
 	 * @param int $invoice_index Index in the user's ur_payment_invoices meta.
 	 * @return array Order detail, empty when the user does not exist.
 	 */
+	
 	public function get_user_form_order_detail( $user_id, $invoice_index = 0 ) {
 		$user = get_user_by( 'ID', $user_id );
 		if ( ! empty( $user ) ) {
@@ -164,6 +186,7 @@ class OrderService {
 	 *
 	 * @return bool
 	 */
+	
 	public function delete_user_form_order( $user_id ) {
 		$user_meta = get_user_meta( $user_id );
 		$status    = true;
@@ -184,6 +207,7 @@ class OrderService {
 	 *
 	 * @return bool
 	 */
+	
 	public function delete_multiple_user_form_order( $user_ids ) {
 		$status = true;
 		foreach ( $user_ids as $user_id ) {
@@ -203,12 +227,13 @@ class OrderService {
 	 *
 	 * @return bool[]
 	 */
+	
 	public function approve_payment_status( $order, $subscription_id ) {
 		try {
 			$order_id = $order['order_id'];
 			$user_id  = $order['user_id'];
 
-			// Get membership type for logging
+			// Get membership type for logging.
 			$membership_repository = new MembershipRepository();
 			$membership            = $membership_repository->get_single_membership_by_ID( $order['post_id'] );
 			$membership_metas      = wp_unslash( json_decode( $membership['meta_value'], true ) );

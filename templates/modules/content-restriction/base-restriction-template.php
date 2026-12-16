@@ -1,12 +1,12 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-// Set default values if not provided
+// Set default values if not provided.
 $message    = isset( $message ) ? $message : '';
 $login_url  = isset( $login_url ) ? $login_url : '';
 $signup_url = isset( $signup_url ) ? $signup_url : '';
 
-// Get URLs if not provided
+// Get URLs if not provided.
 if ( empty( $login_url ) ) {
 	$login_page_id = get_option( 'user_registration_login_page_id' );
 	$login_url     = $login_page_id ? get_permalink( $login_page_id ) : wp_login_url();

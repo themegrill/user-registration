@@ -21,6 +21,7 @@ class UR_Admin_Assets {
 	/**
 	 * Hook in tabs.
 	 */
+	
 	public function __construct() {
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_styles' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
@@ -33,6 +34,7 @@ class UR_Admin_Assets {
 	 *
 	 * @return array
 	 */
+	
 	private function get_builder_screen_ids() {
 		return array_diff( ur_get_screen_ids(), array( 'profile', 'user-edit' ) );
 	}
@@ -40,6 +42,7 @@ class UR_Admin_Assets {
 	/**
 	 * Enqueue styles.
 	 */
+	
 	public function admin_styles() {
 		global $wp_scripts;
 
@@ -118,6 +121,7 @@ class UR_Admin_Assets {
 	/**
 	 * Enqueue scripts.
 	 */
+	
 	public function admin_scripts() {
 
 		$screen    = get_current_screen();
@@ -189,8 +193,8 @@ class UR_Admin_Assets {
 			);
 		}
 
-		wp_register_script( 'popper', UR()->plugin_url() . "/assets/js/popper/popper$suffix.js", [], UR_VERSION, true );
-		wp_register_script( 'tippy', UR()->plugin_url() . "/assets/js/tippy/tippy$suffix.js", [ 'popper' ], UR_VERSION, true );
+		wp_register_script( 'popper', UR()->plugin_url() . "/assets/js/popper/popper$suffix.js", array(), UR_VERSION, true );
+		wp_register_script( 'tippy', UR()->plugin_url() . "/assets/js/tippy/tippy$suffix.js", array( 'popper' ), UR_VERSION, true );
 
 		wp_register_script( 'jquery-blockui', UR()->plugin_url() . '/assets/js/jquery-blockui/jquery.blockUI' . $suffix . '.js', array( 'jquery' ), UR_VERSION, true );
 		wp_register_script( 'tooltipster', UR()->plugin_url() . '/assets/js/tooltipster/tooltipster.bundle' . $suffix . '.js', array( 'jquery' ), UR_VERSION, true );
@@ -280,8 +284,8 @@ class UR_Admin_Assets {
 				'download_successful_title'    => esc_html__( 'Installation Successful.', 'user-registration' ),
 				'download_successful_message'  => esc_html__( 'Addons have been Installed and Activated. You have to reload the page.', 'user-registration' ),
 				'i18n_activation_success'      => esc_html__( 'Successfully activated. Reloading...', 'user-registration' ),
-				//              'save_changes_text'            => esc_html__( 'Save Changes and Reload', 'user-registration' ),
-				'reload_text' => esc_html__( 'Ok', 'user-registration' ),
+				// 'save_changes_text'            => esc_html__( 'Save Changes and Reload', 'user-registration' ),
+				'reload_text'                  => esc_html__( 'Ok', 'user-registration' ),
 			)
 		);
 
@@ -422,7 +426,7 @@ class UR_Admin_Assets {
 				'form_one_time_draggable_fields_locked_message' => esc_html__( '%field% field can be used only one time in the form.', 'user-registration' ),
 				'form_membership_payment_fields_disabled_message' => esc_html__( 'Payment fields cannot be used alongside the membership field.', 'user-registration' ),
 				'form_membership_field_disabled_message'   => esc_html__( 'Membership field cannot be used alongside the payment fields.', 'user-registration' ),
-				'form_has_membership_available'             => function_exists( 'ur_has_membership_available' ) ? ur_has_membership_available() : false,
+				'form_has_membership_available'            => function_exists( 'ur_has_membership_available' ) ? ur_has_membership_available() : false,
 				/* translators: %field%: Field Text */
 				'form_membership_payment_settings_disabled_title' => esc_html__( '%field% setting is disabled.', 'user-registration' ),
 				'form_membership_payment_settings_disabled_message' => esc_html__( 'Payment setting is not available when membership field is present in the form.', 'user-registration' ),
@@ -799,6 +803,7 @@ class UR_Admin_Assets {
 	 *
 	 * @return string
 	 */
+	
 	public static function get_form_required_html() {
 
 		if ( isset( $_GET['edit-registration'] ) ) {//phpcs:ignore WordPress.Security.NonceVerification
@@ -837,6 +842,7 @@ class UR_Admin_Assets {
 	 *
 	 * @return array
 	 */
+	
 	public static function get_i18n_admin_data() {
 		$max_upload_size_ini = wp_max_upload_size() / 1024;
 

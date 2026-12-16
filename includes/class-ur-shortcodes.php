@@ -21,6 +21,7 @@ class UR_Shortcodes {
 	/**
 	 * Init Shortcodes.
 	 */
+	
 	public static function init() {
 		$shortcodes = array(
 			'user_registration_form'                => __CLASS__ . '::form', // change it to user_registration_form.
@@ -53,6 +54,7 @@ class UR_Shortcodes {
 	 *
 	 * @return string
 	 */
+	
 	public static function shortcode_wrapper(
 		$function,
 		$atts = array(),
@@ -83,6 +85,7 @@ class UR_Shortcodes {
 	 *
 	 * @return string
 	 */
+	
 	public static function my_account( $atts ) {
 		/**
 		 * Enqueues scripts and applies filters for User Registration 'my_account' shortcode.
@@ -123,6 +126,7 @@ class UR_Shortcodes {
 	 *
 	 * @return string
 	 */
+	
 	public static function login( $atts ) {
 		/**
 		 * Enqueues scripts and applies filters for User Registration 'login' shortcode.
@@ -163,6 +167,7 @@ class UR_Shortcodes {
 	 *
 	 * @return string
 	 */
+	
 	public static function lost_password( $atts ) {
 		do_action( 'user_registration_my_account_enqueue_scripts', array(), 0 );
 
@@ -175,6 +180,7 @@ class UR_Shortcodes {
 	 *
 	 * @return string
 	 */
+	
 	public static function reset_password_form( $atts ) {
 		do_action( 'user_registration_my_account_enqueue_scripts', array(), 0 );
 		return self::shortcode_wrapper( array( 'UR_Shortcode_My_Account', 'reset_password_form' ), $atts );
@@ -187,6 +193,7 @@ class UR_Shortcodes {
 	 *
 	 * @since 2.2.7
 	 */
+	
 	public static function edit_password( $atts ) {
 		return self::shortcode_wrapper( array( __CLASS__, 'render_edit_password' ), $atts );
 	}
@@ -196,6 +203,7 @@ class UR_Shortcodes {
 	 *
 	 * @since 2.2.7
 	 */
+	
 	public static function render_edit_password() {
 		if ( is_user_logged_in() ) {
 			include_once 'shortcodes/class-ur-shortcode-my-account.php';
@@ -214,6 +222,7 @@ class UR_Shortcodes {
 	 *
 	 * @param mixed $atts Extra attributes.
 	 */
+	
 	public static function edit_profile( $atts ) {
 		return self::shortcode_wrapper( array( __CLASS__, 'render_edit_profile' ), $atts );
 	}
@@ -221,6 +230,7 @@ class UR_Shortcodes {
 	/**
 	 * Output for Edit-profile form .
 	 */
+	
 	private static function render_edit_profile() {
 		$user_id = get_current_user_id();
 		$form_id = get_user_meta( $user_id, 'ur_form_id', true );
@@ -270,6 +280,7 @@ class UR_Shortcodes {
 	 * @param array $params Query parameters of the request.
 	 * @return bool
 	 */
+	
 	public static function has_membership_checkout_intent( $params ) {
 		return isset( $params['action'], $params['thank_you'] );
 	}
@@ -279,6 +290,7 @@ class UR_Shortcodes {
 	 *
 	 * @param mixed $atts Extra attributes.
 	 */
+	
 	public static function form( $atts ) {
 		// Several branches below return before the form template runs, so the template action is not enough.
 		UR_Cache_Helper::disable_page_cache( 'registration' );
@@ -315,7 +327,7 @@ class UR_Shortcodes {
 					$user_id = get_current_user_id();
 					$form_id = get_user_meta( $user_id, 'ur_form_id', true );
 
-					if ( check_membership_field_in_form($form_id ) === false ) {
+					if ( check_membership_field_in_form( $form_id ) === false ) {
 						$form_id = $atts['id'] ?? 0;
 					}
 
@@ -465,6 +477,7 @@ class UR_Shortcodes {
 	 * @param int $form_id Form ID.
 	 * @since 1.0.1 Recaptcha only
 	 */
+	
 	private static function render_form( $form_id ) {
 		$form_data_array = ( $form_id ) ? UR()->form->get_form( $form_id, array( 'content_only' => true ) ) : array();
 		$form_json_data  = wp_json_encode( $form_data_array );
@@ -585,6 +598,7 @@ class UR_Shortcodes {
 	 *
 	 * @param string $redirect_url redirection url.
 	 */
+	
 	public static function check_is_valid_redirect_url( $redirect_url ) {
 		if ( filter_var( $redirect_url, FILTER_VALIDATE_URL ) === false ) {
 			$all_page_slug = ur_get_all_page_slugs();

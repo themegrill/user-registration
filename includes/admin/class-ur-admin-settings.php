@@ -79,6 +79,7 @@ class UR_Admin_Settings {
 	 *
 	 * @echo string
 	 */
+	
 	public static function show_messages() {
 		if ( count( self::$errors ) > 0 ) {
 			foreach ( self::$errors as $key => $error ) {
@@ -100,6 +101,7 @@ class UR_Admin_Settings {
 	 *
 	 * Handles the display of the main Social Sharing settings page in admin.
 	 */
+	
 	public static function output() {
 		global $current_section, $current_tab;
 		global $current_section_part;
@@ -174,7 +176,7 @@ class UR_Admin_Settings {
 				'tippy',
 				'jQuery(document).ready(function() {
 					var el = document.querySelectorAll("[data-gate-content]");
-					if (el.length && typeof window.tippy !== "undefined") {
+					if (el.length && typeof window.tippy !== "undefined" ) {
 						tippy.setDefaultProps({ maxWidth: "280px" });
 						el.forEach(function(ref) {
 							var placement = ref.getAttribute("data-gate-placement") || "right";
@@ -273,39 +275,39 @@ class UR_Admin_Settings {
 				'user_registration_settings_nonce'     => wp_create_nonce( 'user_registration_settings_nonce' ),
 				'i18n_nav_warning'                     => esc_html__( 'The changes you made will be lost if you navigate away from this page.', 'user-registration' ),
 				'i18n'                                 => array(
-					'advanced_logic_rules_exist_error'   => esc_html__( 'Remove all rules with advance logics first before disabling.', 'user-registration' ),
-					'advanced_logic_check_error'         => esc_html__( 'An error occurred while checking for advanced logic rules.', 'user-registration' ),
-					'captcha_success'                    => esc_html__( 'Captcha Test Successful !', 'user-registration' ),
-					'captcha_reset_title'                => esc_html__( 'Reset Keys', 'user-registration' ),
-					'payment_reset_title'                => esc_html__( 'Reset Details', 'user-registration' ),
-					'i18n_prompt_reset'                  => esc_html__( 'Reset', 'user-registration' ),
-					'i18n_prompt_cancel'                 => esc_html__( 'Cancel', 'user-registration' ),
-					'captcha_failed'                     => esc_html__( 'Some error occured. Please verify that the keys you entered are valid.', 'user-registration' ),
-					'captcha_reset_prompt'               => esc_html__( 'Are you sure you want to reset these keys? This action will clear both the Site Key and Secret Key permanently.', 'user-registration' ),
-					'payment_reset_prompt'               => esc_html__( 'Are you sure you want to reset these details? This will permanently remove the stored details from our system. This action cannot be undone.', 'user-registration' ),
-					'unsaved_changes'                    => esc_html__( 'You have some unsaved changes. Please save and try again.', 'user-registration' ),
-					'pro_feature_title'                  => esc_html__( 'is a Pro Feature', 'user-registration' ),
-					'upgrade_message'                    => esc_html__(
+					'advanced_logic_rules_exist_error'    => esc_html__( 'Remove all rules with advance logics first before disabling.', 'user-registration' ),
+					'advanced_logic_check_error'          => esc_html__( 'An error occurred while checking for advanced logic rules.', 'user-registration' ),
+					'captcha_success'                     => esc_html__( 'Captcha Test Successful !', 'user-registration' ),
+					'captcha_reset_title'                 => esc_html__( 'Reset Keys', 'user-registration' ),
+					'payment_reset_title'                 => esc_html__( 'Reset Details', 'user-registration' ),
+					'i18n_prompt_reset'                   => esc_html__( 'Reset', 'user-registration' ),
+					'i18n_prompt_cancel'                  => esc_html__( 'Cancel', 'user-registration' ),
+					'captcha_failed'                      => esc_html__( 'Some error occured. Please verify that the keys you entered are valid.', 'user-registration' ),
+					'captcha_reset_prompt'                => esc_html__( 'Are you sure you want to reset these keys? This action will clear both the Site Key and Secret Key permanently.', 'user-registration' ),
+					'payment_reset_prompt'                => esc_html__( 'Are you sure you want to reset these details? This will permanently remove the stored details from our system. This action cannot be undone.', 'user-registration' ),
+					'unsaved_changes'                     => esc_html__( 'You have some unsaved changes. Please save and try again.', 'user-registration' ),
+					'pro_feature_title'                   => esc_html__( 'is a Pro Feature', 'user-registration' ),
+					'upgrade_message'                     => esc_html__(
 						'%title% is available on the %plan% and above. Upgrade now to unlock this feature.',
 						'user-registration'
 					),
 
-					'license_activated_text'             => esc_html__( 'You\'ve activated your license, great! To get all the Pro Features, we just need to install the URM Pro plugin on your website. Don\'t worry, it\'s quick and safe!', 'user-registration' ),
-					'pro_install_popup_button'           => esc_html__( 'Install Pro Now', 'user-registration' ),
-					'pro_install_popup_title'            => esc_html__( 'Install User Registration & Membership Pro to Unlock All Features', 'user-registration' ),
-					'will_install_and_activate_pro_text' => esc_html__( 'This will automatically install and activate the User Registration & Membership Pro Plugin for you.', 'user-registration' ),
-					'installing_plugin_text'             => esc_html__( 'Installing Plugin', 'user-registration' ),
-					'deactivate_license_title'           => esc_html__( 'Deactivate License', 'user-registration' ),
-					'deactivate_license_prompt'          => esc_html__( 'Deactivate this license? This site will stop receiving updates and support until a license is activated again.', 'user-registration' ),
-					'deactivate_license_confirm'         => esc_html__( 'Deactivate', 'user-registration' ),
+					'license_activated_text'              => esc_html__( 'You\'ve activated your license, great! To get all the Pro Features, we just need to install the URM Pro plugin on your website. Don\'t worry, it\'s quick and safe!', 'user-registration' ),
+					'pro_install_popup_button'            => esc_html__( 'Install Pro Now', 'user-registration' ),
+					'pro_install_popup_title'             => esc_html__( 'Install User Registration & Membership Pro to Unlock All Features', 'user-registration' ),
+					'will_install_and_activate_pro_text'  => esc_html__( 'This will automatically install and activate the User Registration & Membership Pro Plugin for you.', 'user-registration' ),
+					'installing_plugin_text'              => esc_html__( 'Installing Plugin', 'user-registration' ),
+					'deactivate_license_title'            => esc_html__( 'Deactivate License', 'user-registration' ),
+					'deactivate_license_prompt'           => esc_html__( 'Deactivate this license? This site will stop receiving updates and support until a license is activated again.', 'user-registration' ),
+					'deactivate_license_confirm'          => esc_html__( 'Deactivate', 'user-registration' ),
 					'invalid_stripe_test_publishable_key' => esc_html__( 'Invalid Stripe test publishable key. It must start with pk_test_.', 'user-registration' ),
 					'invalid_stripe_live_publishable_key' => esc_html__( 'Invalid Stripe live publishable key. It must start with pk_live_.', 'user-registration' ),
-					'pro_activated_success_title'        => esc_html__( 'Success!', 'user-registration' ),
-					'pro_activated_success_text'         => esc_html__( 'URM Pro has been successfully installed and activated. You now have access to all premium features!', 'user-registration' ),
-					'continue_to_dashboard_text'         => esc_html__( 'Continue to dashboard', 'user-registration' ),
+					'pro_activated_success_title'         => esc_html__( 'Success!', 'user-registration' ),
+					'pro_activated_success_text'          => esc_html__( 'URM Pro has been successfully installed and activated. You now have access to all premium features!', 'user-registration' ),
+					'continue_to_dashboard_text'          => esc_html__( 'Continue to dashboard', 'user-registration' ),
 
-					'upgrade_plan'                       => esc_html__( 'Upgrade Plan', 'user-registration' ),
-					'upgrade_link'                       => esc_url(
+					'upgrade_plan'                        => esc_html__( 'Upgrade Plan', 'user-registration' ),
+					'upgrade_link'                        => esc_url(
 						ur_utm_url(
 							'https://wpuserregistration.com/upgrade/',
 							array(
@@ -371,6 +373,7 @@ class UR_Admin_Settings {
 	/**
 	 * Include the settings page classes.
 	 */
+	
 	public static function get_settings_pages() {
 
 		if ( empty( self::$settings ) ) {
@@ -410,6 +413,7 @@ class UR_Admin_Settings {
 	/**
 	 * Save the settings.
 	 */
+	
 	public static function save() {
 		global $current_tab;
 
@@ -461,6 +465,7 @@ class UR_Admin_Settings {
 	 *
 	 * @param string $text Text.
 	 */
+	
 	public static function add_message( $text ) {
 		self::$messages[] = $text;
 	}
@@ -471,6 +476,7 @@ class UR_Admin_Settings {
 	 * @param string $text Text.
 	 * @param string $type Error Type.
 	 */
+	
 	public static function add_error( $text, $type = '' ) {
 		$sanitized = wp_kses( $text, self::notice_allowed_html() );
 
@@ -488,6 +494,7 @@ class UR_Admin_Settings {
 	 *
 	 * @return array wp_kses allowlist.
 	 */
+	
 	private static function notice_allowed_html() {
 		return array(
 			'a'      => array(
@@ -512,6 +519,7 @@ class UR_Admin_Settings {
 	 * @param string|array $value Raw request value.
 	 * @return string Escaped text, empty when the value is not a string.
 	 */
+	
 	private static function escape_notice_param( $value ) {
 		return is_string( $value ) ? esc_html( sanitize_text_field( wp_unslash( $value ) ) ) : '';
 	}
@@ -523,6 +531,7 @@ class UR_Admin_Settings {
 	 *
 	 * @param array $options Opens array to output.
 	 */
+	
 	public static function output_fields( $options ) {
 
 		$settings = '';
@@ -689,13 +698,13 @@ class UR_Admin_Settings {
 							$settings .= '</h3>';
 						}
 						if ( ! UR_PRO_ACTIVE && ( 'free-mollie' === $section['id'] || 'free-authorize-net' === $section['id'] ) ) {
-							$result    = ' data-gate-content="ur-pro-' . $section['id'] . '"';
-							$settings .= '<img class="ur-pro-premium" data-feature-gate="tooltip" data-gate-placement="right" data-gate-interactive="true"' . $result . ' src="' . UR()->plugin_url() . '/assets/images/icons/ur-pro-icon.png" alt="' . $section['title'] . '">';
-							$settings .= '<template id="ur-pro-' . $section['id'] . '">';
-							$settings .= '<div class="ur-feature">';
-							$settings .= '<div class="ur-feature__title">';
-							$settings .= esc_html__( $section['title'] . ' payment feature only available in Pro.', 'user-registration' );
-							$settings .= '</div>';
+							$result              = ' data-gate-content="ur-pro-' . $section['id'] . '"';
+							$settings           .= '<img class="ur-pro-premium" data-feature-gate="tooltip" data-gate-placement="right" data-gate-interactive="true"' . $result . ' src="' . UR()->plugin_url() . '/assets/images/icons/ur-pro-icon.png" alt="' . $section['title'] . '">';
+							$settings           .= '<template id="ur-pro-' . $section['id'] . '">';
+							$settings           .= '<div class="ur-feature">';
+							$settings           .= '<div class="ur-feature__title">';
+							$settings           .= esc_html__( $section['title'] . ' payment feature only available in Pro.', 'user-registration' );
+							$settings           .= '</div>';
 							$payment_upgrade_url = ur_utm_url(
 								'https://wpuserregistration.com/upgrade/',
 								array(
@@ -705,11 +714,11 @@ class UR_Admin_Settings {
 								)
 							);
 							$settings           .= '<a target="_blank" class="ur-feature__btn" href="' . esc_url( $payment_upgrade_url ) . '">';
-							$settings .= '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"></path><path d="M5 21h14"></path></svg>';
-							$settings .= esc_html__( 'Upgrade to Pro', 'user-registration' );
-							$settings .= '</a>';
-							$settings .= '</div>';
-							$settings .= '</template>';
+							$settings           .= '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"></path><path d="M5 21h14"></path></svg>';
+							$settings           .= esc_html__( 'Upgrade to Pro', 'user-registration' );
+							$settings           .= '</a>';
+							$settings           .= '</div>';
+							$settings           .= '</template>';
 						}
 						$settings .= '<span class="ur-connection-status ' . ( $is_connected ? 'ur-connection-status--active' : '' ) . '">';
 						$settings .= '</span>';
@@ -1212,10 +1221,10 @@ class UR_Admin_Settings {
 									// Combine display condition style with existing display style if needed.
 									$existing_display = ( isset( $value['display'] ) && 'none' === $value['display'] ) ? 'display:none' : '';
 									if ( ! empty( $display_condition_style ) ) {
-										// Display condition style takes precedence (it already has style="...")
+										// Display condition style takes precedence (it already has style="...").
 										$combined_style = $display_condition_style;
 									} elseif ( ! empty( $existing_display ) ) {
-										// Only existing style exists
+										// Only existing style exists.
 										$combined_style = ' style="' . esc_attr( $existing_display ) . '"';
 									} else {
 										$combined_style = '';
@@ -1635,6 +1644,7 @@ class UR_Admin_Settings {
 	 *
 	 * @param string $text Setting Label.
 	 */
+	
 	public static function capitalize_title( $text = null ) {
 		$prepositions = array( 'at', 'by', 'for', 'in', 'on', 'to', 'or' );
 
@@ -1677,6 +1687,7 @@ class UR_Admin_Settings {
 	 *
 	 * @return array The description and tip as a 2 element array
 	 */
+	
 	public static function get_field_description( $value ) {
 		$description  = '';
 		$tooltip_html = '';
@@ -1727,6 +1738,7 @@ class UR_Admin_Settings {
 	 *
 	 * @return array Array with 'attrs' (HTML attributes) and 'initial_style' (inline style for initial visibility).
 	 */
+	
 	public static function get_display_condition_attributes( $value ) {
 		$attrs         = '';
 		$initial_style = '';
@@ -1780,6 +1792,7 @@ class UR_Admin_Settings {
 	 *
 	 * @return bool True if field should be visible, false otherwise.
 	 */
+	
 	public static function check_display_condition_initial( $condition ) {
 		if ( empty( $condition['field'] ) ) {
 			return true;
@@ -1863,6 +1876,7 @@ class UR_Admin_Settings {
 	 *
 	 * @return string
 	 */
+	
 	public static function get_option( $option_name, $default = '' ) {
 
 		global $current_section;
@@ -1912,6 +1926,7 @@ class UR_Admin_Settings {
 	 *
 	 * @return bool
 	 */
+	
 	public static function save_fields( $options ) {
 		if ( empty( $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			return false;
@@ -1944,16 +1959,16 @@ class UR_Admin_Settings {
 
 			foreach ( $section['settings'] as $option ) {
 
-				// Skip color-group type - handled separately below
+				// Skip color-group type - handled separately below.
 				if ( isset( $option['type'] ) && 'color-group' === $option['type'] ) {
-					// Handle color-group fields - save as array structure: id => array('normal' => value, 'hover' => value)
+					// Handle color-group fields - save as array structure: id => array('normal' => value, 'hover' => value).
 					if ( ! empty( $option['id'] ) ) {
 						$base_id = $option['id'];
 
-						// Get states from settings, or use default states (normal and hover)
+						// Get states from settings, or use default states (normal and hover).
 						$states_config = isset( $option['states'] ) && is_array( $option['states'] ) ? $option['states'] : array( 'normal', 'hover' );
 
-						// Extract state keys
+						// Extract state keys.
 						$state_keys = array();
 						foreach ( $states_config as $state_key => $state ) {
 							if ( is_numeric( $state_key ) && is_string( $state ) ) {
@@ -1965,18 +1980,18 @@ class UR_Admin_Settings {
 							}
 						}
 
-						// Initialize the color array
+						// Initialize the color array.
 						$color_array = array();
 
-						// Collect all state values into array structure
+						// Collect all state values into array structure.
 						foreach ( $state_keys as $state ) {
 							$state_id = $base_id . '_' . $state;
 
-							// Check if the field exists in POST (even if empty)
+							// Check if the field exists in POST (even if empty).
 							if ( array_key_exists( $state_id, $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 								$state_raw_value = isset( $_POST[ $state_id ] ) ? wp_unslash( $_POST[ $state_id ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
-								// Create a temporary option array for sanitization (same as regular color field)
+								// Create a temporary option array for sanitization (same as regular color field).
 								$state_option = array_merge(
 									$option,
 									array(
@@ -1986,23 +2001,23 @@ class UR_Admin_Settings {
 								);
 								$state_value  = self::sanitize_setting_value( $state_option, $state_raw_value, $state_id );
 
-								// Add to color array
+								// Add to color array.
 								if ( ! is_null( $state_value ) ) {
 									$color_array[ $state ] = $state_value;
 								}
 							}
 						}
 
-						// Save as array structure: id => array('normal' => value, 'hover' => value)
-						// Same pattern as regular color field but as array
+						// Save as array structure: id => array('normal' => value, 'hover' => value).
+						// Same pattern as regular color field but as array.
 						if ( ! empty( $color_array ) ) {
 							$update_options[ $base_id ] = $color_array;
 						}
 					}
-					continue; // Skip the regular processing for color-group
+					continue; // Skip the regular processing for color-group.
 				}
 
-				// A field without an id, such as the Connect MCP panel, holds nothing to save. Without this it would reuse the
+				// A field without an id, such as the Connect MCP panel, holds nothing to save. Without this it would reuse the.
 				// value of the field before it.
 				if ( ! isset( $option['id'] ) || null === $option['id'] ) {
 					continue;
@@ -2061,6 +2076,7 @@ class UR_Admin_Settings {
 	 * @param string $option_name Option name the value is saved under.
 	 * @return mixed Clean value, or null when it must not be saved.
 	 */
+	
 	public static function sanitize_setting_value( $option, $raw_value, $option_name ) {
 		$value = ur_sanitize_value_by_type( $option, $raw_value );
 
@@ -2092,6 +2108,7 @@ class UR_Admin_Settings {
 	 *
 	 * @param array $update_options Clean values keyed by option name.
 	 */
+	
 	public static function update_setting_options( $update_options ) {
 		foreach ( $update_options as $name => $value ) {
 			// sync membership 'user_registration_member_registration_page_id' with 'user_registration_registration_page_id'.
@@ -2115,6 +2132,7 @@ class UR_Admin_Settings {
 	 * @param mixed $flag Result of the `user_registration_settings_prevent_default_login` filter.
 	 * @return string The message, or an empty string when the save may go ahead.
 	 */
+	
 	public static function get_save_error( $flag ) {
 		$messages = array(
 			'redirect_login_error'         => __( 'Your settings has not been saved. You enabled "Disable Default WordPress Login Screen" but did not select a login page. Please select a page for "Redirect Default WordPress Login To".', 'user-registration' ),
@@ -2135,6 +2153,7 @@ class UR_Admin_Settings {
 	 *
 	 * @return array[] Keyed by setting ID, each with `field` (the definition), `tab`, `section` and `location`.
 	 */
+	
 	public static function get_setting_fields() {
 		global $current_section;
 
@@ -2173,6 +2192,7 @@ class UR_Admin_Settings {
 	/**
 	 * Search global settings and send the matches as a JSON response.
 	 */
+	
 	public static function search_settings() {
 		$search_string = isset( $_POST['search_string'] ) ? sanitize_text_field( wp_unslash( $_POST['search_string'] ) ) : ''; //phpcs:ignore;
 		$results       = mb_strlen( $search_string ) < self::SEARCH_MIN_LENGTH ? array() : self::get_search_results( $search_string );
@@ -2197,6 +2217,7 @@ class UR_Admin_Settings {
 	 * @param string $search_string Text to look for.
 	 * @return array[] Results with label, desc, location and value (target URL) keys.
 	 */
+	
 	private static function get_search_results( $search_string ) {
 		global $current_section;
 
@@ -2242,6 +2263,7 @@ class UR_Admin_Settings {
 	 *
 	 * @return UR_Settings_Page[]
 	 */
+	
 	private static function get_searchable_pages() {
 		// The pages register their tabs when they are constructed, so they must exist before the tab list is read.
 		$pages = (array) self::get_settings_pages();
@@ -2263,6 +2285,7 @@ class UR_Admin_Settings {
 	 * @param string $id Setting id.
 	 * @return string
 	 */
+	
 	private static function remove_search_id_prefix( $id ) {
 		foreach ( self::SEARCH_ID_PREFIXES as $prefix ) {
 			if ( 0 === strpos( $id, $prefix ) ) {
@@ -2282,6 +2305,7 @@ class UR_Admin_Settings {
 	 * @param array            $sections The page's sections, keyed by id.
 	 * @return array
 	 */
+	
 	private static function get_searchable_sections( $page, $sections ) {
 		if ( empty( $sections ) ) {
 			return array( '' );
@@ -2307,6 +2331,7 @@ class UR_Admin_Settings {
 	 * @param string           $subsection Section id, empty for the page's default.
 	 * @return array
 	 */
+	
 	private static function get_section_settings( $page, $subsection ) {
 		if ( 'user-registration-invite-codes' === $page->get_id() && '' === $subsection ) {
 			return array();
@@ -2340,6 +2365,7 @@ class UR_Admin_Settings {
 	 * @param string $option_id  Id of the matched field.
 	 * @return string
 	 */
+	
 	private static function get_search_result_url( $tab, $subsection, $option_id ) {
 		$args = array(
 			'page' => 'user-registration-settings',
@@ -2365,6 +2391,7 @@ class UR_Admin_Settings {
 	 * @param string           $subsection Section id of the result.
 	 * @return string
 	 */
+	
 	private static function get_search_result_location( $page, $sections, $subsection ) {
 		$parts = array( $page->get_label() );
 
@@ -2382,6 +2409,7 @@ class UR_Admin_Settings {
 	 *
 	 * @return array
 	 */
+	
 	public static function flatten_array( $nested_array ) {
 
 		$settings_array = array();  // create an empty array to store the list of settings.
@@ -2418,6 +2446,7 @@ class UR_Admin_Settings {
 	 * @param array  $array Search Array.
 	 * @return array[] Matches with id, title and desc keys; settings without a title or id are skipped.
 	 */
+	
 	public static function search_string_in_array( $string_to_search, $array ) {
 		$result = array();
 
@@ -2450,6 +2479,7 @@ class UR_Admin_Settings {
 	/**
 	 * Load payment modules for AJAX and other requests.
 	 */
+	
 	public static function load_payment_modules() {
 		$modules = array();
 		include_once __DIR__ . '/settings/class-ur-settings-page.php';

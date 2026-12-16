@@ -106,7 +106,7 @@
 				$memberships = apply_filters( 'user_registration_membership_lists', $memberships );
 			}
 
-			// A single active plan is auto-selected and rendered without a selectable radio;
+			// A single active plan is auto-selected and rendered without a selectable radio;.
 			// everything else about the field (total, coupon, payment gateway sections) is unchanged.
 			$single_plan = 1 === count( $memberships ) ? reset( $memberships ) : null;
 
@@ -122,7 +122,7 @@
 					if ( ! empty( $local_currency_details['zones'] ) && is_array( $local_currency_details['zones'] ) ) {
 						foreach ( $local_currency_details['zones'] as $zone_id => $zone ) {
 
-							if ( isset( $zone['enable'] ) && (int) $zone['enable'] === 1 ) {
+							if ( isset( $zone['enable'] ) && (int) 1 === $zone['enable'] ) {
 								$ur_local_currency                   = get_post_meta( $zone_id, 'ur_local_currency', true );
 								$ur_local_currencies_conversion_type = ! empty( $pricing_zone[ $zone_id ]['meta']['ur_local_currencies_conversion_type'] ) ? $pricing_zone[ $zone_id ]['meta']['ur_local_currencies_conversion_type'] : 'manual';
 
@@ -326,7 +326,7 @@
 											$team_duration_period = $team['team_duration_period'] ?? 'week';
 											if ( $team_duration_value > 1 ) {
 												$team_duration_period = $team_duration_period . 's';
-											} elseif ( $team_duration_value == 1 ) {
+											} elseif ( 1 == $team_duration_value ) {
 												$team_duration_value = 'a';
 											}
 											$per_seat_price = $team['per_seat_price'] ?? 0;

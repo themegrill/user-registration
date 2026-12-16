@@ -34,6 +34,7 @@ class UR_Modules {
 	 *
 	 * @return void
 	 */
+	
 	public function register_routes() {
 		register_rest_route(
 			$this->namespace,
@@ -100,6 +101,7 @@ class UR_Modules {
 	 *
 	 * @return array Module lists.
 	 */
+	
 	public static function ur_get_modules() {
 		$raw_section = ur_file_get_contents( '/assets/extensions-json/all-features.json' );
 
@@ -129,8 +131,8 @@ class UR_Modules {
 		$features_lists   = $section_data->features;
 		$enabled_features = get_option( 'user_registration_enabled_features', array() );
 
-		// Stripe ships built in now and PayPal's form-level path is frozen with the rest of legacy
-		// payment fields, so a new site has no use for either tile. A site that already had one
+		// Stripe ships built in now and PayPal's form-level path is frozen with the rest of legacy.
+		// payment fields, so a new site has no use for either tile. A site that already had one.
 		// enabled keeps seeing both, unaffected.
 		if ( function_exists( 'ur_legacy_ecommerce_addons_enabled' ) && ! ur_legacy_ecommerce_addons_enabled() ) {
 			$legacy_ecommerce_slugs = array( 'user-registration-stripe', 'user-registration-payments' );
@@ -233,6 +235,7 @@ class UR_Modules {
 	 *
 	 * @return WP_Error|WP_REST_Response
 	 */
+	
 	public static function ur_activate_module( $request ) {
 
 		if ( ! isset( $request['slug'] ) || empty( trim( $request['slug'] ) ) ) { //phpcs:ignore
@@ -307,6 +310,7 @@ class UR_Modules {
 	 *
 	 * @global WP_Filesystem_Base $wp_filesystem Subclass
 	 */
+	
 	public static function ur_install_addons( $slug, $name, $plugin ) {
 
 		$status = array(
@@ -328,6 +332,7 @@ class UR_Modules {
 	 *
 	 * @return WP_Error|WP_REST_Response
 	 */
+	
 	public static function ur_enable_feature( $slug ) {
 
 		// Logic to enable Feature.
@@ -337,7 +342,7 @@ class UR_Modules {
 			$enabled_features[] = 'user-registration-payment-history';
 		}
 
-		if ( $slug === 'user-registration-membership-groups' ) {
+		if ( 'user-registration-membership-groups' === $slug ) {
 			$group_installation_flag = get_option( 'urm_group_module_installation_flag', false );
 
 			if ( ! $group_installation_flag ) {
@@ -345,7 +350,7 @@ class UR_Modules {
 			}
 		}
 
-		if ( $slug === 'user-registration-content-restriction' ) {
+		if ( 'user-registration-content-restriction' === $slug ) {
 			update_option( 'user_registration_content_restriction_enable', true );
 		}
 
@@ -371,6 +376,7 @@ class UR_Modules {
 	 *
 	 * @return WP_Error|WP_REST_Response
 	 */
+	
 	public static function ur_deactivate_module( $request ) {
 		if ( ! isset( $request['slug'] ) || empty( trim( $request['slug'] ) ) ) { //phpcs:ignore
 
@@ -430,6 +436,7 @@ class UR_Modules {
 	 *
 	 * @return WP_Error|WP_REST_Response
 	 */
+	
 	public static function ur_deactivate_addon( $slug ) {
 		deactivate_plugins( $slug );
 		$active_plugins = get_option( 'active_plugins', array() );
@@ -446,6 +453,7 @@ class UR_Modules {
 	 *
 	 * @return WP_Error|WP_REST_Response
 	 */
+	
 	public static function ur_disable_feature( $slug ) {
 
 		// Logic to disable Feature.
@@ -459,7 +467,7 @@ class UR_Modules {
 			}
 		}
 
-		if ( $slug === 'user-registration-content-restriction' ) {
+		if ( 'user-registration-content-restriction' === $slug ) {
 			update_option( 'user_registration_content_restriction_enable', false );
 		}
 
@@ -477,6 +485,7 @@ class UR_Modules {
 	 *
 	 * @return WP_Error|WP_REST_Response
 	 */
+	
 	public static function ur_bulk_activate_modules( $request ) {
 
 		if ( ! isset( $request['moduleData'] ) || empty( $request['moduleData'] ) ) {
@@ -542,6 +551,7 @@ class UR_Modules {
 	 *
 	 * @global WP_Filesystem_Base $wp_filesystem Subclass
 	 */
+	
 	public static function ur_bulk_install_addons( $addon_data ) {
 
 		$failed_addon = array();
@@ -573,6 +583,7 @@ class UR_Modules {
 	 *
 	 * @param array $feature_data Data of the features to enable.
 	 */
+	
 	public static function ur_bulk_enable_feature( $feature_data ) {
 		$failed_to_enable = array(); // Add Names of failed feature enable process.
 
@@ -582,7 +593,7 @@ class UR_Modules {
 		foreach ( $feature_data as $slug => $name ) {
 			array_push( $enabled_features, $slug );
 
-			if ( $slug === 'user-registration-content-restriction' ) {
+			if ( 'user-registration-content-restriction' === $slug ) {
 				update_option( 'user_registration_content_restriction_enable', true );
 			}
 		}
@@ -601,6 +612,7 @@ class UR_Modules {
 	 *
 	 * @return WP_Error|WP_REST_Response
 	 */
+	
 	public static function ur_bulk_deactivate_modules( $request ) {
 
 		if ( ! isset( $request['moduleData'] ) || empty( $request['moduleData'] ) ) {
@@ -661,6 +673,7 @@ class UR_Modules {
 	 *
 	 * @param array $addon_slugs Slugs of the addons to deactivate.
 	 */
+	
 	public static function ur_bulk_deactivate_addon( $addon_slugs ) {
 
 		deactivate_plugins( $addon_slugs );
@@ -677,6 +690,7 @@ class UR_Modules {
 	 *
 	 * @param array $feature_slugs Slugs of the features to disable.
 	 */
+	
 	public static function ur_bulk_disable_feature( $feature_slugs ) {
 
 		// Logic to enable Feature.
@@ -706,6 +720,7 @@ class UR_Modules {
 	 *
 	 * @global WP_Filesystem_Base $wp_filesystem Subclass
 	 */
+	
 	public static function ur_install_individual_addon( $slug, $plugin, $name, $status ) {
 		require_once ABSPATH . '/wp-admin/includes/file.php';
 		include_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
@@ -821,6 +836,7 @@ class UR_Modules {
 	 * @param WP_REST_Request $request Full data about the request.
 	 * @return WP_Error|bool
 	 */
+	
 	public static function check_admin_plugin_activation_permissions( $request ) {
 		return current_user_can( 'activate_plugin' );
 	}
@@ -831,6 +847,7 @@ class UR_Modules {
 	 * @param WP_REST_Request $request Full data about the request.
 	 * @return WP_Error|bool
 	 */
+	
 	public static function check_admin_plugin_installation_permissions( $request ) {
 		return current_user_can( 'install_plugins' ) && current_user_can( 'activate_plugin' );
 	}
@@ -845,6 +862,7 @@ class UR_Modules {
 	 *
 	 * @return WP_Error|WP_REST_Response
 	 */
+	
 	public static function activate_license( $request ) {
 		if ( isset( $request['licenseActivationKey'] ) ) {
 			$user_registration_updater   = new UR_Plugin_Updater();

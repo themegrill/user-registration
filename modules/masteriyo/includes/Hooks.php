@@ -36,6 +36,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 *
 		 * @return Hooks
 		 */
+		
 		public static function init() {
 			if ( is_null( self::$instance ) ) {
 				self::$instance = new self();
@@ -46,6 +47,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		/**
 		 * Registers all filters and actions for Masteriyo integrations.
 		 */
+		
 		public function __construct() {
 
 			add_filter( 'masteriyo_course_query_tax_query', array( $this, 'add_tax_query' ) );
@@ -90,6 +92,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param int  $account_page_id Masteriyo account page ID.
 		 * @return bool
 		 */
+		
 		public function override_account_page( $is_account_page, $page_id, $account_page_id ) {
 			global $post;
 
@@ -118,6 +121,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed $obj Additional object.
 		 * @return array
 		 */
+		
 		public function filter_user_courses( $data, $user_course, $context, $obj ) {
 			$access_courses = array();
 
@@ -148,10 +152,11 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed $course Course object.
 		 * @return string
 		 */
+		
 		public function add_single_course_sidebar_content1( $course ) {
 
 			$setting = masteriyo_get_setting( 'single_course.display.template.layout' );
-			$layout = null !== $setting ? $setting : 'default';
+			$layout  = null !== $setting ? $setting : 'default';
 			if ( masteriyo_is_single_course_page() && 'layout1' === $layout ) {
 				$this->add_single_course_sidebar_content( $course );
 			}
@@ -164,6 +169,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed $course Course object.
 		 * @return void
 		 */
+		
 		public function add_single_course_sidebar_content( $course ) {
 			$course_id = $course->get_id();
 
@@ -250,6 +256,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param array $args Query args.
 		 * @return array
 		 */
+		
 		public function filter_ajax_prepare_query_args( $args ) {
 
 			$price_type = isset( $_POST['price-type'] ) ? sanitize_text_field( $_POST['price-type'] ) : '';
@@ -308,6 +315,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed $course Current course object.
 		 * @return array
 		 */
+		
 		public function get_related_courses( $related_courses, $query, $course ) {
 
 			if ( is_null( $course ) ) {
@@ -335,6 +343,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed  $course Course object.
 		 * @return string
 		 */
+		
 		public function price_html( $html, $price, $args, $unformatted_price, $course ) {
 
 			if ( is_null( $course ) ) {
@@ -355,9 +364,10 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed  $course Course object.
 		 * @return string
 		 */
+		
 		public function modify_url( $url, $course ) {
 
-			// Admins bypass restrictions
+			// Admins bypass restrictions.
 			if ( is_user_logged_in() && current_user_can( 'manage_options' ) ) {
 				$url = $course->get_permalink();
 
@@ -368,7 +378,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 				return $url;
 			}
 
-			// Logged-in users
+			// Logged-in users.
 			if ( is_user_logged_in() && CourseAccessMode::NEED_REGISTRATION === $course->get_access_mode() ) {
 
 				$user = masteriyo_get_current_user();
@@ -376,7 +386,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 
 				$user_registration_source = get_user_meta( $id, 'ur_registration_source', true );
 
-				// Non-membership users
+				// Non-membership users.
 				if ( 'membership' !== $user_registration_source ) {
 
 					if ( masteriyo_is_single_course_page() ) {
@@ -386,7 +396,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 					}
 				} else {
 
-					// Membership users
+					// Membership users.
 					$members_repository = new \WPEverest\URMembership\Admin\Repositories\MembersRepository();
 					$memberships        = $members_repository->get_member_membership_by_id( $id );
 
@@ -442,6 +452,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed $user User object.
 		 * @return bool
 		 */
+		
 		public function can_start_course( $can_start_course, $course, $user ) {
 
 			if ( $can_start_course ) {
@@ -497,6 +508,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed  $course_obj Course object.
 		 * @return string
 		 */
+		
 		public function add_join_now_text( $text, $course_obj ) {
 
 			if ( ! is_user_logged_in() && CourseAccessMode::NEED_REGISTRATION === $course_obj->get_access_mode() ) {
@@ -528,6 +540,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param array $args Query args.
 		 * @return array
 		 */
+		
 		public function add_tax_query( $args ) {
 
 			$args['tax_query'] = array(
@@ -545,6 +558,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param array $args Additional args.
 		 * @return void
 		 */
+		
 		public function add_args( $args = array() ) {
 			$default_args = array(
 				'meta_query' => array(
@@ -561,6 +575,9 @@ if ( ! class_exists( 'Hooks' ) ) :
 			}
 		}
 
+		/**
+		 * Get current user access course.
+		 */
 		public function get_current_user_access_course() {
 			$user    = masteriyo_get_current_user();
 			$user_id = is_a( $user, 'WP_User' ) ? $user->ID : $user->get_id();

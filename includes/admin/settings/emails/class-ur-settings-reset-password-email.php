@@ -46,6 +46,7 @@ if ( ! class_exists( 'UR_Settings_Reset_Password_Email', false ) ) :
 		/**
 		 * Constructor.
 		 */
+		
 		public function __construct() {
 			$this->id          = 'reset_password_email';
 			$this->title       = __( 'Reset Password', 'user-registration' );
@@ -55,6 +56,12 @@ if ( ! class_exists( 'UR_Settings_Reset_Password_Email', false ) ) :
 			add_filter( 'user_registration_admin_settings_sanitize_option_user_registration_reset_password_email', array( $this, 'validate_reset_link_smart_tag' ), 10, 2 );
 		}
 
+		/**
+		 * Validate reset link smart tag.
+		 *
+		 * @param mixed $value Value.
+		 * @param mixed $option Option.
+		 */
 		public function validate_reset_link_smart_tag( $value, $option ) {
 			$required_url = '{{home_url}}/{{ur_reset_pass_slug}}?action=rp&key={{key}}&login={{username}}';
 			$content      = html_entity_decode( (string) $value, ENT_QUOTES );
@@ -77,6 +84,7 @@ if ( ! class_exists( 'UR_Settings_Reset_Password_Email', false ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function get_settings() {
 
 			/**
@@ -147,6 +155,7 @@ if ( ! class_exists( 'UR_Settings_Reset_Password_Email', false ) ) :
 		 *
 		 * @return string $message Message content for reset password email.
 		 */
+		
 		public function ur_get_reset_password_email() {
 
 			/**

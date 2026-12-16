@@ -50,11 +50,12 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		/**
 		 * Constructor.
 		 */
+		
 		public function __construct() {
 			$this->page = 'user-registration-users';
 			add_action( 'in_admin_header', array( $this, 'hide_unrelated_notices' ) );
 			add_action( 'admin_init', array( $this, 'include_files' ) );
-			// add_action( 'admin_menu', array( $this, 'add_members_menu_tab' ), 60 );
+			// add_action( 'admin_menu', array( $this, 'add_members_menu_tab' ), 60 );.
 			add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
 			add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_styles' ) );
 			add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
@@ -76,6 +77,9 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			add_action( 'admin_notices', array( $this, 'user_registration_handle_redirect_notices' ) );
 		}
 
+		/**
+		 * Include files.
+		 */
 		public function include_files() {
 			$is_user_registration_page = isset( $_REQUEST['page'] ) && 'user-registration-users' === $_REQUEST['page'] && ! empty( $_REQUEST['user_id'] );
 			if ( ! $is_user_registration_page ) {
@@ -88,13 +92,14 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				include_once URAF_ABSPATH . 'includes/class-uraf-frontend.php';
 			}
 			if ( is_plugin_active( 'user-registration-repeater-fields/user-registration-repeater-fields.php' ) ) {
-				new Frontend(); // included for support regarding repeater fields
+				new Frontend(); // included for support regarding repeater fields.
 			}
 		}
 
 		/**
 		 * Remove Notices.
 		 */
+		
 		public static function hide_unrelated_notices() {
 			global $wp_filter;
 
@@ -122,6 +127,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @since 1.0.0
 		 */
+		
 		public function enqueue_styles() {
 			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) {
 				return;
@@ -142,6 +148,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @since 1.0.0
 		 */
+		
 		public function enqueue_scripts() {
 			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) {
 				return;
@@ -174,6 +181,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function localize_scripts() {
 			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null;
 			if ( $member_id ) {
@@ -203,6 +211,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
+		
 		public function admin_scripts() {
 			$screen    = get_current_screen();
 			$screen_id = $screen ? $screen->id : '';
@@ -326,6 +335,9 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			$this->localize_admin_script_data();
 		}
 
+		/**
+		 * Localize admin script data.
+		 */
 		public function localize_admin_script_data() {
 			wp_localize_script(
 				'user-registration-pro-users',
@@ -352,6 +364,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_i18_labels() {
 			return array(
 				'network_error'                        => esc_html__( 'Network error', 'user-registration' ),
@@ -375,6 +388,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
+		
 		public function handle_actions() {
 			global $wpdb;
 
@@ -390,7 +404,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 
 				$action = sanitize_text_field( wp_unslash( $_REQUEST['action'] ) );
 
-				// edit/view only render the member for display (no state change), so they are not
+				// edit/view only render the member for display (no state change), so they are not.
 				// nonce-gated — lets the payment-success admin email "Click Here" deep link work.
 				// State-changing actions below stay nonce-protected.
 				if ( ! in_array( $action, array( 'edit', 'view' ), true ) ) {
@@ -774,6 +788,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function user_registration_handle_redirect_notices() {
 			$message = '';
 			$nonce   = isset( $_REQUEST['_wpnonce'] ) ? wp_unslash( sanitize_key( $_REQUEST['_wpnonce'] ) ) : '';
@@ -871,6 +886,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
+		
 		public function add_members_menu_tab() {
 			add_submenu_page(
 				'user-registration',
@@ -888,6 +904,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return array
 		 * @since 4.1
 		 */
+		
 		public function get_column_headers() {
 			$membership_repository = new MembershipRepository();
 			$membership_plans      = $membership_repository->get_all_membership();
@@ -931,6 +948,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function render_members_page() {
 			$action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
 			switch ( $action ) {
@@ -954,6 +972,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function render_members_list_page() {
 			if ( ! current_user_can( 'list_users' ) ) {
 				wp_die(
@@ -986,6 +1005,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function render_members_create_page() {
 			$members_list_table = new MembersListTable();
 			$roles              = $members_list_table->get_roles();
@@ -1000,6 +1020,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function render_members_edit_page() {
 			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : '';
 			$member             = get_user( $member_id );
@@ -1031,9 +1052,10 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
+		
 		public function render_members_view_page() {
-			// Read-only member view: protect by capability, not a nonce, so the payment-success
-			// admin email "Click Here" deep link works (a background email can't carry a valid
+			// Read-only member view: protect by capability, not a nonce, so the payment-success.
+			// admin email "Click Here" deep link works (a background email can't carry a valid.
 			// nonce). A valid nonce still passes.
 			$has_valid_nonce = isset( $_REQUEST['_wpnonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'bulk-users' );
 			if ( ! $has_valid_nonce && ! current_user_can( 'list_users' ) && ! current_user_can( 'manage_user_registration' ) ) {
@@ -1133,6 +1155,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function render_user_profile( $user_id ) {
 			$user         = get_userdata( $user_id );
 			$avatar       = get_avatar( $user_id, 900 );
@@ -1185,6 +1208,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return string
 		 * @since 4.1
 		 */
+		
 		public function render_user_actions( $user_id ) {
 			$actions = array();
 
@@ -1211,7 +1235,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				}
 				// $actions['edit'] = sprintf(
 				// '<a href="%s" rel="noreferrer noopener" class="%s" target="_self">%s <p>%s</p></a>',
-				// esc_url( $edit_link ),
+				// esc_url( $edit_link ),.
 				// $active_class,
 				// '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
 				// <path fill="#000" fill-rule="evenodd" d="M19.207 3.207a1.121 1.121 0 0 1 1.586 1.586l-9.304 9.304-2.115.529.529-2.114 9.304-9.305ZM20 .88c-.828 0-1.622.329-2.207.914l-9.5 9.5a1 1 0 0 0-.263.465l-1 4a1 1 0 0 0 1.213 1.212l4-1a1 1 0 0 0 .464-.263l9.5-9.5A3.121 3.121 0 0 0 20 .88ZM4 3a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-7a1 1 0 1 0-2 0v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h7a1 1 0 1 0 0-2H4Z" clip-rule="evenodd"/>
@@ -1314,7 +1338,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 						__( 'Enable User', 'user-registration' )
 					);
 				}
-				// User is enabled
+				// User is enabled.
 				if ( ! $is_disabled ) {
 					$enable_link = add_query_arg(
 						array(
@@ -1453,6 +1477,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
+		
 		private function render_user_extra_details( $user_id ) {
 
 			$user = get_userdata( $user_id );
@@ -1552,6 +1577,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		private function render_user_form_fields( $user_id, $display ) {
 			$user            = get_userdata( $user_id );
 			$form_id         = ur_get_form_id_by_userid( $user_id );
@@ -1804,6 +1830,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		private function render_user_edit_form_fields( $user_id, $display ) {
 			$user            = get_userdata( $user_id );
 			$form_id         = ur_get_form_id_by_userid( $user_id );
@@ -1897,6 +1924,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return array
 		 * @since 4.1
 		 */
+		
 		public function manage_bulk_action_items( $bulk_array ) {
 			$new_actions = array(
 				'approve'      => __( 'Approve', 'user-registration' ),
@@ -1918,6 +1946,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return string
 		 */
+		
 		private static function get_asset_url( $path ) {
 			/**
 			 * Applies a filter to retrieve the URL of an asset (e.g., stylesheet or script).
@@ -1940,6 +1969,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 * @since 5.0
 		 */
+		
 		public function render_user_payment_details( $user_id, $form_id ) {
 
 			$payment_method = get_user_meta( $user_id, 'ur_payment_method', true );
@@ -2047,6 +2077,9 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			}
 		}
 
+		/**
+		 * User registration show admin notice.
+		 */
 		public function user_registration_show_admin_notice() {
 			if ( empty( $this->notice_data ) ) {
 				return;

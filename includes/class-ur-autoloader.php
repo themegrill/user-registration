@@ -26,6 +26,7 @@ class UR_Autoloader {
 	/**
 	 * Class Constructor Method.
 	 */
+	
 	public function __construct() {
 		if ( function_exists( '__autoload' ) ) {
 			spl_autoload_register( '__autoload' );
@@ -43,6 +44,7 @@ class UR_Autoloader {
 	 *
 	 * @return string
 	 */
+	
 	private function get_file_name_from_class( $class ) {
 		return 'class-' . str_replace( '_', '-', $class ) . '.php';
 	}
@@ -54,6 +56,7 @@ class UR_Autoloader {
 	 *
 	 * @return bool successful or not
 	 */
+	
 	private function load_file( $path ) {
 		if ( $path && is_readable( $path ) ) {
 			include_once $path;
@@ -69,6 +72,7 @@ class UR_Autoloader {
 	 *
 	 * @param string $class Class.
 	 */
+	
 	public function autoload( $class ) {
 		$class = strtolower( $class );
 		$file  = $this->get_file_name_from_class( $class );

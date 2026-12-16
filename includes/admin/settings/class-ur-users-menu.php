@@ -31,9 +31,10 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		/**
 		 * Constructor.
 		 */
+		
 		public function __construct() {
 			add_action( 'admin_init', array( $this, 'include_files' ) );
-			// Frontend Scripts
+			// Frontend Scripts.
 
 			add_action( 'admin_menu', array( $this, 'add_users_menu_tab' ), 60 );
 			add_filter(
@@ -79,6 +80,9 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		}
 
 
+		/**
+		 * Include files.
+		 */
 		public function include_files() {
 			$is_user_registration_page = isset( $_REQUEST['page'] ) && 'user-registration-users' === $_REQUEST['page'] && ! empty( $_REQUEST['user_id'] );
 			if ( ! $is_user_registration_page ) {
@@ -91,7 +95,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 				include_once URAF_ABSPATH . 'includes/class-uraf-frontend.php';
 			}
 			if ( is_plugin_active( 'user-registration-repeater-fields/user-registration-repeater-fields.php' ) ) {
-				new Frontend(); // included for support regarding repeater fields
+				new Frontend(); // included for support regarding repeater fields.
 			}
 		}
 
@@ -101,6 +105,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
+		
 		public function admin_scripts() {
 			$screen    = get_current_screen();
 			$screen_id = $screen ? $screen->id : '';
@@ -222,6 +227,9 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 			);
 			$this->localize_admin_script_data();
 		}
+		/**
+		 * Localize admin script data.
+		 */
 		public function localize_admin_script_data() {
 			wp_localize_script(
 				'user-registration-pro-users',
@@ -250,6 +258,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * @param array  $args Fields settings values.
 		 * @param string $value Value saved in a field for a user.
 		 */
+		
 		public function user_registration_form_field_file( $field, $key, $args, $value ) {
 
 			$value             = isset( $args['value'] ) ? $args['value'] : '';
@@ -322,6 +331,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
+		
 		public function add_users_menu_tab() {
 			add_submenu_page(
 				'user-registration',
@@ -342,6 +352,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
+		
 		public function render_users_page() {
 
 			if ( ! current_user_can( 'list_users' ) && ! current_user_can( 'manage_user_registration' ) ) {
@@ -422,6 +433,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
+		
 		public function render_single_user_details() {
 
 			// phpcs:disable WordPress.Security.NonceVerification.Recommended
@@ -503,6 +515,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function render_user_profile( $user_id ) {
 			$user                = get_userdata( $user_id );
 			$avatar              = get_avatar( $user_id, 900 );
@@ -539,6 +552,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * @return string
 		 * @since 4.1
 		 */
+		
 		public function render_user_actions( $user_id ) {
 			$actions = array();
 
@@ -664,7 +678,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 						__( 'Enable User', 'user-registration' )
 					);
 				}
-				// User is enabled
+				// User is enabled.
 				if ( ! $is_disabled ) {
 					$enable_link = add_query_arg(
 						array(
@@ -745,6 +759,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
+		
 		private function render_user_extra_details( $user_id ) {
 
 			$user = get_userdata( $user_id );
@@ -869,6 +884,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		private function render_user_form_fields( $user_id ) {
 			$user            = get_userdata( $user_id );
 			$form_id         = ur_get_form_id_by_userid( $user_id );
@@ -1093,6 +1109,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		private function render_user_edit_form_fields( $user_id ) {
 			$user            = get_userdata( $user_id );
 			$form_id         = ur_get_form_id_by_userid( $user_id );
@@ -1179,6 +1196,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * @return array
 		 * @since 4.1
 		 */
+		
 		public function get_column_headers() {
 			$column_headers = apply_filters(
 				'user_registration_users_table_column_headers',
@@ -1208,6 +1226,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function add_form_fields_columns( $columns ) {
 
 			// Return early if no specific form is selected.
@@ -1256,6 +1275,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
+		
 		public function add_screen_options() {
 			add_screen_option(
 				'per_page',
@@ -1276,6 +1296,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * @return string
 		 * @since 4.1
 		 */
+		
 		public function save_users_per_page_screen_option( $screen_option, $option, $value ) {
 
 			if ( ! empty( $value ) && is_numeric( $value ) ) {
@@ -1293,6 +1314,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * @return array
 		 * @since 4.1
 		 */
+		
 		public function manage_bulk_action_items( $bulk_array ) {
 			$new_actions = array(
 				'approve'      => __( 'Approve', 'user-registration' ),
@@ -1313,6 +1335,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
+		
 		public function handle_actions() {
 			global $wpdb;
 
@@ -1328,7 +1351,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 
 				$action = sanitize_text_field( wp_unslash( $_REQUEST['action'] ) );
 
-				// edit/view only render the member for display (no state change), so they are not
+				// edit/view only render the member for display (no state change), so they are not.
 				// nonce-gated — lets the payment-success admin email "Click Here" deep link work.
 				// State-changing actions below stay nonce-protected.
 				if ( ! in_array( $action, array( 'edit', 'view' ), true ) ) {
@@ -1553,8 +1576,8 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 								$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, you are not allowed to perform this action.', 'user-registration' ) );
 								break;
 							}
-							// Update user meta and redirect
-							if ( $action === 'enable_user' ) {
+							// Update user meta and redirect.
+							if ( 'enable_user' === $action ) {
 								$value     = false;
 								$message   = 'User enabled successfully.';
 								$no_change = 'Selected Users are Already Enabled.';
@@ -1563,7 +1586,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 									delete_user_meta( $user_id, 'ur_auto_enable_time' );
 								}
 							}
-							if ( $action === 'disable_user' ) {
+							if ( 'disable_user' === $action ) {
 								$value     = true;
 								$message   = 'User disabled successfully.';
 								$no_change = 'Selected Users are Already Disabled.';
@@ -1699,6 +1722,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function handle_redirect_notices() {
 			$message = '';
 			$nonce   = isset( $_REQUEST['_wpnonce'] ) ? wp_unslash( sanitize_key( $_REQUEST['_wpnonce'] ) ) : '';
@@ -1777,6 +1801,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 *
 		 * @return string
 		 */
+		
 		private static function get_asset_url( $path ) {
 			/**
 			 * Applies a filter to retrieve the URL of an asset (e.g., stylesheet or script).

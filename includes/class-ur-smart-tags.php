@@ -24,6 +24,7 @@ class UR_Smart_Tags {
 	 * @param mixed $value Untrusted replacement value.
 	 * @return string
 	 */
+	
 	private static function strip_value_shortcodes( $value ) {
 		$value = (string) $value;
 		for ( $pass = 0; $pass < 8; ++$pass ) {
@@ -39,6 +40,7 @@ class UR_Smart_Tags {
 	/**
 	 * Constructor.
 	 */
+	
 	public function __construct() {
 		add_filter( 'user_registration_process_smart_tags', array( $this, 'process' ), 10, 3 );
 		add_filter( 'ur_smart_tags_list_in_general', array( $this, 'select_smart_tags_in_general' ), 10, 1 );
@@ -62,10 +64,11 @@ class UR_Smart_Tags {
 	 *
 	 * @return array array of smart tags.
 	 */
+	
 	public static function smart_tags_list() {
-		if ( isset( $_GET['page'] ) && $_GET['page'] === 'yith_wpv_panel' &&
-			isset( $_GET['tab'] ) && $_GET['tab'] === 'vendors' &&
-			isset( $_GET['sub_tab'] ) && $_GET['sub_tab'] === 'vendors-list' ) {
+		if ( isset( $_GET['page'] ) && 'yith_wpv_panel' === $_GET['page'] &&
+			isset( $_GET['tab'] ) && 'vendors' === $_GET['tab'] &&
+			isset( $_GET['sub_tab'] ) && 'vendors-list' === $_GET['sub_tab'] ) {
 			$smart_tags = array();
 		} else {
 			$smart_tags = array_merge( self::ur_unauthenticated_parsable_smart_tags_list(), self::ur_authenticated_parsable_smart_tags_list() );
@@ -85,33 +88,34 @@ class UR_Smart_Tags {
 	 *
 	 * @return array array of smart tags.
 	 */
+	
 	public static function ur_unauthenticated_parsable_smart_tags_list() {
 		$smart_tags = array(
-			'{{blog_info}}'        => esc_html__( 'Blog Info', 'user-registration' ),
-			'{{home_url}}'         => esc_html__( 'Home URL', 'user-registration' ),
+			'{{blog_info}}'          => esc_html__( 'Blog Info', 'user-registration' ),
+			'{{home_url}}'           => esc_html__( 'Home URL', 'user-registration' ),
 			'{{ur_reset_pass_slug}}' => esc_html__( 'Reset Password Slug', 'user-registration' ),
-			'{{admin_email}}'      => esc_html__( 'Site Admin Email', 'user-registration' ),
-			'{{site_name}}'        => esc_html__( 'Site Name', 'user-registration' ),
-			'{{site_url}}'         => esc_html__( 'Site URL', 'user-registration' ),
-			'{{page_title}}'       => esc_html__( 'Page Title', 'user-registration' ),
-			'{{page_url}}'         => esc_html__( 'Page URL', 'user-registration' ),
-			'{{page_id}}'          => esc_html__( 'Page ID', 'user-registration' ),
-			'{{post_title}}'       => esc_html__( 'Post Title', 'user-registration' ),
-			'{{current_date}}'     => esc_html__( 'Current Date', 'user-registration' ),
-			'{{current_time}}'     => esc_html__( 'Current Time', 'user-registration' ),
-			'{{current_language}}' => esc_html__( 'Current Language', 'user-registration' ),
-			'{{email_token}}'      => esc_html__( 'Email Token', 'user-registration' ),
-			'{{key}}'              => esc_html__( 'Key', 'user-registration' ),
-			'{{user_ip_address}}'  => esc_html__( 'User IP Address', 'user-registration' ),
-			'{{referrer_url}}'     => esc_html__( 'Referrer URL', 'user-registration' ),
-			'{{form_id}}'          => esc_html__( 'Form ID', 'user-registration' ),
-			'{{form_name}}'        => esc_html__( 'Form Name', 'user-registration' ),
-			'{{author_email}}'     => esc_html__( 'Author Email', 'user-registration' ),
-			'{{author_name}}'      => esc_html__( 'Author Name', 'user-registration' ),
-			'{{unique_id}}'        => esc_html__( 'Unique ID', 'user-registration' ),
-			'{{sign_up}}'          => esc_html__( 'Sign Up', 'user-registration' ),
-			'{{log_in}}'           => esc_html__( 'Log In', 'user-registration' ),
-			'{{urm_bank_details}}' => esc_html__( 'Bank Details', 'user-registration' ),
+			'{{admin_email}}'        => esc_html__( 'Site Admin Email', 'user-registration' ),
+			'{{site_name}}'          => esc_html__( 'Site Name', 'user-registration' ),
+			'{{site_url}}'           => esc_html__( 'Site URL', 'user-registration' ),
+			'{{page_title}}'         => esc_html__( 'Page Title', 'user-registration' ),
+			'{{page_url}}'           => esc_html__( 'Page URL', 'user-registration' ),
+			'{{page_id}}'            => esc_html__( 'Page ID', 'user-registration' ),
+			'{{post_title}}'         => esc_html__( 'Post Title', 'user-registration' ),
+			'{{current_date}}'       => esc_html__( 'Current Date', 'user-registration' ),
+			'{{current_time}}'       => esc_html__( 'Current Time', 'user-registration' ),
+			'{{current_language}}'   => esc_html__( 'Current Language', 'user-registration' ),
+			'{{email_token}}'        => esc_html__( 'Email Token', 'user-registration' ),
+			'{{key}}'                => esc_html__( 'Key', 'user-registration' ),
+			'{{user_ip_address}}'    => esc_html__( 'User IP Address', 'user-registration' ),
+			'{{referrer_url}}'       => esc_html__( 'Referrer URL', 'user-registration' ),
+			'{{form_id}}'            => esc_html__( 'Form ID', 'user-registration' ),
+			'{{form_name}}'          => esc_html__( 'Form Name', 'user-registration' ),
+			'{{author_email}}'       => esc_html__( 'Author Email', 'user-registration' ),
+			'{{author_name}}'        => esc_html__( 'Author Name', 'user-registration' ),
+			'{{unique_id}}'          => esc_html__( 'Unique ID', 'user-registration' ),
+			'{{sign_up}}'            => esc_html__( 'Sign Up', 'user-registration' ),
+			'{{log_in}}'             => esc_html__( 'Log In', 'user-registration' ),
+			'{{urm_bank_details}}'   => esc_html__( 'Bank Details', 'user-registration' ),
 		);
 
 		/**
@@ -130,6 +134,7 @@ class UR_Smart_Tags {
 	 *
 	 * @return array array of smart tags.
 	 */
+	
 	public static function ur_authenticated_parsable_smart_tags_list() {
 		$smart_tags = array(
 			'{{user_id}}'                => esc_html__( 'User ID', 'user-registration' ),
@@ -174,6 +179,7 @@ class UR_Smart_Tags {
 	 * @param array  $values Data values.
 	 * @param array  $name_value Extra values.
 	 */
+	
 	public function process( $content = '', $values = array(), $name_value = array() ) {
 		if ( ! empty( $values['email'] ) ) {
 			$process_type   = isset( $values['process_type'] ) && 'ur_parse_after_meta_update' === $values['process_type'] ? true : false;
@@ -317,7 +323,7 @@ class UR_Smart_Tags {
 						break;
 
 					case 'force_logout_url':
-						// Only the prevent concurrent login email supplies this through $values; anywhere
+						// Only the prevent concurrent login email supplies this through $values; anywhere.
 						// else there is no link to give, so drop the tag rather than print it.
 						$content = str_replace( '{{' . $other_tag . '}}', '', $content );
 						break;
@@ -1254,6 +1260,7 @@ class UR_Smart_Tags {
 	 *
 	 * @param string $smart_tags list of smart tags.
 	 */
+	
 	public function select_smart_tags_in_general( $smart_tags ) {
 		$smart_tags_list = self::ur_unauthenticated_parsable_smart_tags_list();
 
@@ -1281,6 +1288,7 @@ class UR_Smart_Tags {
 	 *
 	 * @param string $pattern_lists Pattern Lists.
 	 */
+	
 	public function select_pattern_validation( $pattern_lists ) {
 		$pattern_validation_list = self::ur_pattern_validation_lists();
 		$pattern_lists          .= '<a href="#" class="button ur-smart-tags-list-button"><span class="dashicons dashicons-editor-code"></span></a>';
@@ -1299,6 +1307,7 @@ class UR_Smart_Tags {
 	 *
 	 * @return array array of pattern lists.
 	 */
+	
 	public static function ur_pattern_validation_lists() {
 		/**
 		 * Applies a filter to customize the pattern validation lists.
@@ -1355,6 +1364,7 @@ class UR_Smart_Tags {
 	 * @param int   $user_id User ID.
 	 * @param array $profile Profile data.
 	 */
+	
 	public function track_profile_update_date_early( $user_id, $profile ) {
 		if ( $user_id ) {
 			update_user_meta( $user_id, 'user_registration_profile_updated_date', current_time( 'mysql' ) );
@@ -1366,6 +1376,7 @@ class UR_Smart_Tags {
 	 *
 	 * @param WP_User $user User object.
 	 */
+	
 	public function track_account_deletion_date( $user ) {
 		if ( $user && isset( $user->ID ) ) {
 			update_user_meta( $user->ID, 'user_registration_account_deletion_date', current_time( 'mysql' ) );
@@ -1380,6 +1391,7 @@ class UR_Smart_Tags {
 	 * @param array $subscription Subscription data.
 	 * @return array Cancellation result.
 	 */
+	
 	public function track_membership_cancellation_on_cancel( $result, $order, $subscription ) {
 		if ( isset( $subscription['user_id'] ) && $subscription['user_id'] ) {
 			$this->track_membership_cancellation_date( $subscription['user_id'], isset( $subscription['subscription_id'] ) ? $subscription['subscription_id'] : null );
@@ -1393,6 +1405,7 @@ class UR_Smart_Tags {
 	 * @param int $user_id User ID.
 	 * @param int $subscription_id Subscription ID (optional).
 	 */
+	
 	public function track_membership_cancellation_date( $user_id, $subscription_id = null ) {
 		if ( $user_id ) {
 			$cancellation_date = current_time( 'mysql' );
@@ -1407,6 +1420,7 @@ class UR_Smart_Tags {
 	 * @param int   $form_id Form ID.
 	 * @param int   $user_id User ID.
 	 */
+	
 	public function track_single_item_payment_date( $valid_form_data, $form_id, $user_id ) {
 		if ( ! $user_id ) {
 			return;
@@ -1431,12 +1445,20 @@ class UR_Smart_Tags {
 	}
 
 
+	/**
+	 * Handle invoices tags.
+	 *
+	 * @param mixed $tag Tag.
+	 * @param mixed $content Content.
+	 * @param mixed $values Values.
+	 * @param mixed $key Key.
+	 */
 	private function handle_invoices_tags( $tag, $content, $values, $key ) {
 		global $wpdb;
 		$detail        = '';
 		$tag_processed = false;
 
-		// List of invoice-related tags that this method handles
+		// List of invoice-related tags that this method handles.
 		$invoice_tags = array(
 			'business_name',
 			'business_address_line_1',
@@ -1455,7 +1477,7 @@ class UR_Smart_Tags {
 			'invoice_status',
 		);
 
-		// Only process if this is an invoice tag
+		// Only process if this is an invoice tag.
 		if ( ! in_array( $tag, $invoice_tags, true ) ) {
 			return $content;
 		}
@@ -1467,7 +1489,7 @@ class UR_Smart_Tags {
 			$membership     = get_post( $order_detail['item_id'], ARRAY_A );
 		}
 		switch ( $tag ) {
-			// merchant details:
+			// merchant details:.
 			case 'business_name':
 			case 'business_address_line_1':
 			case 'business_address_line_2':
@@ -1503,7 +1525,7 @@ class UR_Smart_Tags {
 				$tag_processed = true;
 				break;
 		}
-		// Only remove invoice tags that weren't processed (shouldn't happen, but safety check)
+		// Only remove invoice tags that weren't processed (shouldn't happen, but safety check).
 		if ( ! $tag_processed ) {
 			$content = str_replace( '{{' . $tag . '}}', '', $content );
 		}

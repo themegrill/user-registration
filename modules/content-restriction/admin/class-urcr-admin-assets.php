@@ -25,6 +25,7 @@ class URCR_Admin_Assets {
 	/**
 	 * Constructor.
 	 */
+	
 	public function __construct() {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_styles' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_scripts' ) );
@@ -33,6 +34,9 @@ class URCR_Admin_Assets {
 		$this->action       = isset( $_GET['action'] ) ? $_GET['action'] : '';
 	}
 
+	/**
+	 * Enqueue admin scripts.
+	 */
 	public function enqueue_admin_scripts() {
 		$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
 		/**
@@ -49,7 +53,7 @@ class URCR_Admin_Assets {
 		);
 
 		if ( 'user-registration-content-restriction' === $this->current_page ) {
-			// Enqueue media scripts for media button functionality
+			// Enqueue media scripts for media button functionality.
 			wp_enqueue_media();
 
 			wp_enqueue_script( 'flatpickr' );
@@ -61,6 +65,7 @@ class URCR_Admin_Assets {
 	/**
 	 * Enqueue styles.
 	 */
+	
 	public function enqueue_admin_styles() {
 		/**
 		 * Third party style scripts.
@@ -84,7 +89,7 @@ class URCR_Admin_Assets {
 			wp_enqueue_style( 'urcr-content-access-rule-creator' );
 			wp_enqueue_style( 'ur-core-builder-style' );
 
-			// Enqueue shared content restriction styles
+			// Enqueue shared content restriction styles.
 			wp_register_style(
 				'urcr-shared',
 				UR()->plugin_url() . '/assets/css/urcr-shared.css',
@@ -93,7 +98,7 @@ class URCR_Admin_Assets {
 			);
 			wp_enqueue_style( 'urcr-shared' );
 
-			// React viewer mode - only load viewer styles
+			// React viewer mode - only load viewer styles.
 			wp_register_style(
 				'urcr-content-access-restriction',
 				UR()->plugin_url() . '/assets/css/urcr-content-access-restriction.css',
@@ -112,6 +117,7 @@ class URCR_Admin_Assets {
 	 *
 	 * @return array Localized data array.
 	 */
+	
 	public static function get_localized_data() {
 
 		// Prepare user registration sources.
@@ -130,11 +136,11 @@ class URCR_Admin_Assets {
 		$registration_sources    = array_combine( $registration_source_ids, array_merge( $ur_forms, $networks ) );
 
 		foreach ( $ur_forms as $form_id => $label ) {
-			$form_data   = ur_pro_get_form_fields( $form_id );
+			$form_data = ur_pro_get_form_fields( $form_id );
 
 			$form_fields = array();
 			foreach ( $form_data as $field_name => $data ) {
-				if( !empty($data['field_key']) && "membership" === $data['field_key'] ) {
+				if ( ! empty( $data['field_key'] ) && "membership" === $data['field_key'] ) {
 					continue;
 				}
 				$form_fields[ $field_name ] = array(
@@ -179,7 +185,7 @@ class URCR_Admin_Assets {
 				)
 			);
 
-			// Handle WP_Error or empty results
+			// Handle WP_Error or empty results.
 			if ( is_wp_error( $terms ) || empty( $terms ) ) {
 				$terms_list[ $tax_name ] = array();
 			} else {
@@ -207,7 +213,7 @@ class URCR_Admin_Assets {
 		);
 		$pages              = wp_list_pluck( $pages, 'post_title', 'ID' );
 		$pages_for_redirect = $pages;
-		// Filter out excluded pages
+		// Filter out excluded pages.
 		if ( function_exists( 'urcr_get_excluded_page_ids' ) ) {
 			$excluded_page_ids = urcr_get_excluded_page_ids();
 			foreach ( $excluded_page_ids as $excluded_page_id ) {
@@ -405,7 +411,7 @@ class URCR_Admin_Assets {
 		 */
 		$action_type_options = apply_filters( 'urcr_action_type_options', $action_type_options );
 
-		// Check membership module status and count
+		// Check membership module status and count.
 		$membership_count             = 0;
 		$is_membership_module_enabled = false;
 		$has_multiple_memberships     = false;
@@ -420,14 +426,14 @@ class URCR_Admin_Assets {
 			}
 		}
 
-		// Get smart tags list
+		// Get smart tags list.
 		$smart_tags_list = array();
 		if ( class_exists( 'UR_Smart_Tags' ) ) {
 			$smart_tags_list = UR_Smart_Tags::smart_tags_list();
 		}
 
-		// Filter to only include sign_up and log_in tags for content restriction editor
-		// The smart tags list uses keys with curly braces like {{sign_up}} and {{log_in}}
+		// Filter to only include sign_up and log_in tags for content restriction editor.
+		// The smart tags list uses keys with curly braces like {{sign_up}} and {{log_in}}.
 		$allowed_tags    = array( '{{sign_up}}', '{{log_in}}' );
 		$smart_tags_list = array_intersect_key( $smart_tags_list, array_flip( $allowed_tags ) );
 
@@ -439,7 +445,7 @@ class URCR_Admin_Assets {
 		 */
 		$smart_tags_list = apply_filters( 'urcr_smart_tags_list', $smart_tags_list );
 
-		// Check if smart tags button should be shown (configurable via filter)
+		// Check if smart tags button should be shown (configurable via filter).
 		$show_smart_tags_button = apply_filters( 'urcr_show_smart_tags_button', true, 'urcr-action-message-editor' );
 
 		$localized_data = array(
@@ -460,7 +466,7 @@ class URCR_Admin_Assets {
 			'ur_form_data'                           => $ur_forms,
 			'shortcodes'                             => $shortcodes_list,
 			'content_rule_url'                       => admin_url( 'admin.php?page=user-registration-content-restriction&action=add_new_urcr_content_access_rule' ),
-			'content_restriction_settings_url'           => admin_url( 'admin.php?page=user-registration-settings&tab=membership&section=content-rules' ),
+			'content_restriction_settings_url'       => admin_url( 'admin.php?page=user-registration-settings&tab=membership&section=content-rules' ),
 			'memberships'                            => $formatted_memberships,
 			'is_pro'                                 => defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE,
 			'content_type_options'                   => $content_type_options,
@@ -512,6 +518,7 @@ class URCR_Admin_Assets {
 	 *
 	 * @param string $script_handle The script handle to localize.
 	 */
+	
 	public static function localize_react_scripts( $script_handle ) {
 		$localized_data = self::get_localized_data();
 		wp_localize_script(
@@ -526,6 +533,7 @@ class URCR_Admin_Assets {
 	 *
 	 * @return string Default message.
 	 */
+	
 	public static function get_default_message() {
 		$localized_data = self::get_localized_data();
 		return isset( $localized_data['membership_default_message'] ) ? $localized_data['membership_default_message'] : '<h3>' . __( 'Membership Required', 'user-registration' ) . '</h3>

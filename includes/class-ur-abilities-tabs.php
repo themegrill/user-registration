@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 /** Splits the AI Integration cards into tabs, drawn in the browser, so the cards themselves are untouched. */
 class UR_Abilities_Tabs {
 	/** Hook the tabs in. */
+	
 	public static function init() {
 		add_filter( 'user_registration_settings_advanced_ai_integration', array( __CLASS__, 'add_tabs' ), 99 );
 	}
@@ -25,6 +26,7 @@ class UR_Abilities_Tabs {
 	 * @param array $settings Settings of the AI Integration section.
 	 * @return array
 	 */
+	
 	public static function labels( $settings ) {
 		$labels = array();
 
@@ -45,6 +47,7 @@ class UR_Abilities_Tabs {
 	 * @param array $settings Settings of the AI Integration section.
 	 * @return array Unchanged.
 	 */
+	
 	public static function add_tabs( $settings ) {
 		$labels = self::labels( $settings );
 
@@ -52,7 +55,7 @@ class UR_Abilities_Tabs {
 			return $settings;
 		}
 
-		// The same tabs as Content Rules (Membership Rules and Custom Rules): their class names and their rules. Those rules
+		// The same tabs as Content Rules (Membership Rules and Custom Rules): their class names and their rules. Those rules.
 		// are scoped to the Content Rules page, so the same ones are given here, scoped to this settings page.
 		$css = '.user-registration-options-container > .urcr-tabs{display:flex;gap:8px;margin:16px 0 8px;border-bottom:1px solid #e0e0e0;padding-bottom:0}'
 			. '.user-registration-options-container > .urcr-tabs .urcr-tab{padding:12px 16px;font-size:14px;font-weight:500;color:#666;background:0 0;border:none;cursor:pointer;transition:all .2s ease;border-radius:4px 4px 0 0;margin:0;box-shadow:none;position:relative}'

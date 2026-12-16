@@ -31,6 +31,7 @@ class UR_Block_Content_Restriction extends UR_Block_Abstract {
 	 * @param string $content
 	 * @return string
 	 */
+	
 	protected function build_html( $content ) {
 		return $content;
 	}

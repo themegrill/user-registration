@@ -33,6 +33,7 @@ class EditPassword extends BuilderAbstract {
 	 * @since xx.xx.xx
 	 * @return void
 	 */
+	
 	public function settings_init() {
 
 		$this->settings_modal_toggles = array(
@@ -50,6 +51,7 @@ class EditPassword extends BuilderAbstract {
 	 * @since xx.xx.xx
 	 * @return array $fields Array of settings fields.
 	 */
+	
 	public function get_fields() {
 
 		$fields = array(
@@ -89,6 +91,7 @@ class EditPassword extends BuilderAbstract {
 	 * @param array $props The attributes values.
 	 * @return void
 	 */
+	
 	public static function render_module( $props = array() ) {
 
 		$parameters = array();

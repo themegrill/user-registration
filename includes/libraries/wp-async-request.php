@@ -52,6 +52,7 @@ abstract class WP_Async_Request {
 	/**
 	 * Initiate new async request
 	 */
+	
 	public function __construct() {
 		$this->identifier = $this->prefix . '_' . $this->action;
 
@@ -66,6 +67,7 @@ abstract class WP_Async_Request {
 	 *
 	 * @return $this
 	 */
+	
 	public function data( $data ) {
 		$this->data = $data;
 
@@ -77,6 +79,7 @@ abstract class WP_Async_Request {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	public function dispatch() {
 		$url  = add_query_arg( $this->get_query_args(), $this->get_query_url() );
 		$args = $this->get_post_args();
@@ -89,6 +92,7 @@ abstract class WP_Async_Request {
 	 *
 	 * @return array
 	 */
+	
 	protected function get_query_args() {
 		if ( property_exists( $this, 'query_args' ) ) {
 			return $this->query_args;
@@ -105,6 +109,7 @@ abstract class WP_Async_Request {
 	 *
 	 * @return string
 	 */
+	
 	protected function get_query_url() {
 		if ( property_exists( $this, 'query_url' ) ) {
 			return $this->query_url;
@@ -118,6 +123,7 @@ abstract class WP_Async_Request {
 	 *
 	 * @return array
 	 */
+	
 	protected function get_post_args() {
 		if ( property_exists( $this, 'post_args' ) ) {
 			return $this->post_args;
@@ -137,8 +143,9 @@ abstract class WP_Async_Request {
 	 *
 	 * Check for correct nonce and pass to handler.
 	 */
+	
 	public function maybe_handle() {
-		// Don't lock up other requests while processing
+		// Don't lock up other requests while processing.
 		session_write_close();
 
 		check_ajax_referer( $this->identifier, 'nonce' );
@@ -154,5 +161,6 @@ abstract class WP_Async_Request {
 	 * Override this method to perform any actions required
 	 * during the async request.
 	 */
+	
 	abstract protected function handle();
 }

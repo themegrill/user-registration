@@ -42,6 +42,7 @@ class UR_Settings_Membership_Cancellation_Admin_Email {
 	 *
 	 * @since 1.0.0
 	 */
+	
 	public function __construct() {
 		$this->id          = 'membership_cancellation_admin_email';
 		$this->title       = __( 'Membership Cancellation Notification', 'user-registration' );
@@ -55,6 +56,7 @@ class UR_Settings_Membership_Cancellation_Admin_Email {
 	 * @return array
 	 * @since 1.0.0
 	 */
+	
 	public function get_settings() {
 
 		$settings = apply_filters(
@@ -113,6 +115,7 @@ class UR_Settings_Membership_Cancellation_Admin_Email {
 	/**
 	 * Notification sent to admin when member cancel their membership.
 	 */
+	
 	public function user_registration_get_membership_cancellation_admin_email() {
 		$body_content = __(
 			'<p style="margin: 0 0 16px 0; color: #000000; font-size: 16px; line-height: 1.6;">

@@ -17,6 +17,7 @@ class UR_Setting_Description extends UR_Field_Settings {
 	/**
 	 * UR_Setting_Description Class Constructor.
 	 */
+	
 	public function __construct() {
 		$this->field_id = 'description_advance_setting';
 	}
@@ -27,6 +28,7 @@ class UR_Setting_Description extends UR_Field_Settings {
 	 * @param  array $field_data Field Data.
 	 * @return string $field_html.
 	 */
+	
 	public function output( $field_data = array() ) {
 
 		$this->field_data = $field_data;
@@ -39,10 +41,11 @@ class UR_Setting_Description extends UR_Field_Settings {
 	/**
 	 * Register Fields.
 	 */
+	
 	public function register_fields() {
 		$fields = array(
 
-			'custom_class' => array(
+			'custom_class'               => array(
 				'label'       => __( 'Custom Class', 'user-registration' ),
 				'data-id'     => $this->field_id . '_custom_class',
 				'name'        => $this->field_id . '[custom_class]',

@@ -26,11 +26,11 @@ if ( empty( $team ) ) {
 
 $team_id   = $team['ID'] ?? '';
 $team_name = $team['team_name'] ?? '';
-$members   = $team['meta']['urm_member_emails'] ?? [];
+$members   = $team['meta']['urm_member_emails'] ?? array();
 $leader_id = (int) ( $team['meta']['urm_team_leader_id'] ?? 0 );
 
 $leader_email = null;
-$other_emails = [];
+$other_emails = array();
 
 foreach ( $members as $email ) {
 	$user = get_user_by( 'email', $email );
@@ -49,7 +49,7 @@ foreach ( $members as $email ) {
 /**
  * Final ordered email list
  */
-$ordered_emails = [];
+$ordered_emails = array();
 
 if ( $leader_email ) {
 	$ordered_emails[] = $leader_email;
@@ -74,7 +74,7 @@ $ordered_emails = array_merge( $ordered_emails, $other_emails );
 					<input type="hidden" name="team_id" value="<?php esc_attr_e( $team_id ); ?>" required>
 					<input type="hidden" name="invited_member_emails">
 					<input type="hidden" name="existing_member_emails" value="<?php esc_attr_e( implode( ',', $members ) ); ?>">
-					<input type="hidden" name="members_id" value="<?php esc_attr_e( implode( ',', $team['meta']['urm_member_ids'] ?? [] ) ); ?>">
+					<input type="hidden" name="members_id" value="<?php esc_attr_e( implode( ',', $team['meta']['urm_member_ids'] ?? array() ) ); ?>">
 					<input type="hidden" name="max_seats" value="<?php esc_attr_e( $team['meta']['urm_team_seats'] ?? 0 ); ?>">
 
 					<div class="user-registration-form-row user-registration-form-row--wide form-row form-row-wide">

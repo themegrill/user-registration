@@ -27,21 +27,21 @@
 							<?php endif; ?>
 
 							<?php
-							// Render conditions if rule data exists
+							// Render conditions if rule data exists.
 							if ( isset( $membership_rule_data ) && $membership_rule_data &&
 								isset( $membership_rule_data['logic_map'] ) &&
 								isset( $membership_rule_data['logic_map']['conditions'] ) &&
 								! empty( $membership_rule_data['logic_map']['conditions'] ) ) {
 								$conditions = $membership_rule_data['logic_map']['conditions'];
 
-								// Sort conditions to ensure membership is first
+								// Sort conditions to ensure membership is first.
 								usort(
 									$conditions,
 									function ( $a, $b ) {
-										if ( isset( $a['type'] ) && $a['type'] === 'membership' ) {
+										if ( isset( $a['type'] ) && 'membership' === $a['type'] ) {
 											return - 1;
 										}
-										if ( isset( $b['type'] ) && $b['type'] === 'membership' ) {
+										if ( isset( $b['type'] ) && 'membership' === $b['type'] ) {
 											return 1;
 										}
 
@@ -49,17 +49,17 @@
 									}
 								);
 
-								// Render all conditions including the first membership condition
-								// First condition (membership) should be non-editable
+								// Render all conditions including the first membership condition.
+								// First condition (membership) should be non-editable.
 								foreach ( $conditions as $index => $condition ) {
 									$first_condition     = ! empty( $conditions ) ? $conditions[0] : null;
-									$is_first_membership = isset( $first_condition['type'] ) && $first_condition['type'] === 'membership' && $index === 0;
+									$is_first_membership = isset( $first_condition['type'] ) && 'membership' === $first_condition['type'] && 0 === $index;
 									$is_locked           = $is_first_membership;
 									echo $this->render_condition_row( $condition, $membership_condition_options, $membership_localized_data, $is_locked );
 								}
 							} elseif ( ! empty( $membership_id ) && $membership_id > 0 ) {
-								// If no conditions exist, show membership condition for the current membership
-								// This applies to both free and pro users
+								// If no conditions exist, show membership condition for the current membership.
+								// This applies to both free and pro users.
 								$membership_condition = array(
 									'id'    => 'x' . time() . '_' . wp_rand(),
 									'type'  => 'membership',
@@ -184,7 +184,7 @@
 								<div class="urcr-body">
 									<?php
 									$action_message = '';
-									if ( !empty( $membership_rule_data['actions'][0]['message'] ) ) {
+									if ( ! empty( $membership_rule_data['actions'][0]['message'] ) ) {
 										$action_message = urldecode( $membership_rule_data['actions'][0]['message'] );
 									} else {
 										$action_message = '<h3>Membership Required</h3>

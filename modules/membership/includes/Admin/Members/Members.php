@@ -39,6 +39,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function __construct() {
 			$this->page = 'user-registration-members';
 			add_action( 'in_admin_header', array( __CLASS__, 'hide_unrelated_notices' ) );
@@ -54,11 +55,18 @@ if ( ! class_exists( 'Members' ) ) {
 			add_action( 'manage_users_custom_column', array( $this, 'modify_user_status_column' ), 10, 3 );
 		}
 
+		/**
+		 * Modify user status column.
+		 *
+		 * @param mixed $value Value.
+		 * @param mixed $column_name Column name.
+		 * @param mixed $user_id User id.
+		 */
 		function modify_user_status_column( $value, $column_name, $user_id ) {
 			if ( 'ur_user_user_status' === $column_name && 'approved' === strtolower( $value ) ) {
 				$user_source = get_user_meta( $user_id, 'ur_registration_source', true );
 
-				if ( $user_source !== 'membership' ) {
+				if ( 'membership' !== $user_source ) {
 					return $value;
 				}
 				$order_status = apply_filters( 'user_registration_check_user_order_status', $user_id );
@@ -67,7 +75,7 @@ if ( ! class_exists( 'Members' ) ) {
 				}
 			}
 
-			return $value; // return the default value if no modification is needed
+			return $value; // return the default value if no modification is needed.
 		}
 
 		/**
@@ -75,6 +83,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @since 1.0.0
 		 */
+		
 		public function enqueue_scripts() {
 			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) {
 				return;
@@ -83,7 +92,7 @@ if ( ! class_exists( 'Members' ) ) {
 			wp_register_script( 'ur-snackbar', UR()->plugin_url() . '/assets/js/ur-snackbar/ur-snackbar' . $suffix . '.js', array(), UR_VERSION, true );
 			wp_register_script(
 				'user-registration-members',
-				UR()->plugin_url(). '/assets/js/modules/membership/admin/user-registration-members-admin' . $suffix . '.js',
+				UR()->plugin_url() . '/assets/js/modules/membership/admin/user-registration-members-admin' . $suffix . '.js',
 				array(
 					'jquery',
 					'ur-enhanced-select',
@@ -106,13 +115,14 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @since 1.0.0
 		 */
+		
 		public function enqueue_styles() {
 			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) {
 				return;
 			}
 			wp_register_style( 'ur-snackbar', UR()->plugin_url() . '/assets/css/ur-snackbar/ur-snackbar.css', array(), UR_VERSION );
 			wp_register_style( 'ur-core-builder-style', UR()->plugin_url() . '/assets/css/admin.css', array(), UR_VERSION );
-			wp_register_style( 'ur-membership-admin-style', UR()->plugin_url(). '/assets/css/modules/membership/user-registration-membership-admin.css', array(), UR_VERSION );
+			wp_register_style( 'ur-membership-admin-style', UR()->plugin_url() . '/assets/css/modules/membership/user-registration-membership-admin.css', array(), UR_VERSION );
 			wp_enqueue_style( 'ur-membership-admin-style' );
 			wp_enqueue_style( 'user-registration-pro-admin-style' );
 			wp_enqueue_style( 'sweetalert2' );
@@ -128,6 +138,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function localize_scripts() {
 			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null;
 			if ( $member_id ) {
@@ -156,6 +167,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function get_i18_labels() {
 			return array(
 				'network_error'                        => esc_html__( 'Network error', 'user-registration' ),
@@ -176,6 +188,7 @@ if ( ! class_exists( 'Members' ) ) {
 		/**
 		 * Remove Notices.
 		 */
+		
 		public static function hide_unrelated_notices() {
 			global $wp_filter;
 
@@ -204,6 +217,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function render_members_page() {
 			$action     = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
 			$menu_items = get_membership_menus();
@@ -226,6 +240,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function render_members_list_page( $menu_items ) {
 			if ( ! current_user_can( 'list_users' ) ) {
 				wp_die(
@@ -278,6 +293,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function render_members_create_page( $menu_items ) {
 			$members_list_table = new MembersListTable();
 			$roles              = $members_list_table->get_roles();
@@ -293,6 +309,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function render_members_edit_page( $menu_items ) {
 			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : '';
 			$member             = get_user( $member_id );
@@ -340,7 +357,7 @@ if ( ! class_exists( 'Members' ) ) {
 							$order_amount_display = $order_symbol . number_format( $recurring_amount, 2 );
 
 							$duration_suffix = '';
-							$every_pos        = strpos( $membership_price_details['period'], ' ' . __( 'every', 'user-registration' ) . ' ' );
+							$every_pos       = strpos( $membership_price_details['period'], ' ' . __( 'every', 'user-registration' ) . ' ' );
 							if ( false !== $every_pos ) {
 								$duration_suffix = substr( $membership_price_details['period'], $every_pos );
 							}
@@ -358,6 +375,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function render_members_view_page( $menu_items ) {
 			$members_list_table = new MembersListTable();
 			$roles              = $members_list_table->get_roles();
@@ -372,6 +390,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @return array
 		 * @since 4.1
 		 */
+		
 		public function get_column_headers() {
 			$column_headers = apply_filters(
 				'manage_admin_page_user-registration-members_column_headers', //phpcs:ignore

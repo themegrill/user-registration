@@ -26,6 +26,7 @@ class PaymentGatewaysWebhookActions {
 	/**
 	 * Constructor.
 	 */
+	
 	public function __construct() {
 		$this->paypal_service        = new NewPaypalService();
 		$this->legacy_paypal_service = new PaypalService();
@@ -38,6 +39,7 @@ class PaymentGatewaysWebhookActions {
 	 *
 	 * @return void
 	 */
+	
 	public function init() {
 		add_action( 'init', array( $this, 'handle_paypal_redirect_response' ), 1 );
 		add_action( 'init', array( $this, 'handle_membership_paypal_ipn' ), 1 );
@@ -50,6 +52,7 @@ class PaymentGatewaysWebhookActions {
 	 *
 	 * @return void
 	 */
+	
 	public function register_rest_routes() {
 		register_rest_route(
 			'user-registration',
@@ -82,6 +85,7 @@ class PaymentGatewaysWebhookActions {
 	 *
 	 * @return void
 	 */
+	
 	public function handle_paypal_redirect_response() {
 		// Some hosts block the old key, so new checkouts use urm_paypal_return; the old key still works for checkouts started before the update.
 		$return_key = isset( $_GET['urm_paypal_return'] ) ? 'urm_paypal_return' : 'ur-membership-return'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -117,6 +121,7 @@ class PaymentGatewaysWebhookActions {
 	 * @return void
 	 * @throws \Exception
 	 */
+	
 	public function handle_membership_paypal_ipn() {
 		if ( ! isset( $_GET['ur-membership-listener'] ) || 'IPN' !== $_GET['ur-membership-listener'] ) {
 			return;
@@ -150,6 +155,7 @@ class PaymentGatewaysWebhookActions {
 	 * @param WP_REST_Request $request Request object.
 	 * @return bool
 	 */
+	
 	public function verify_stripe_webhook_signature( WP_REST_Request $request ) {
 		PaymentGatewayLogging::log_webhook_received(
 			'stripe',
@@ -228,6 +234,7 @@ class PaymentGatewaysWebhookActions {
 	 * @param WP_REST_Request $request Request object.
 	 * @return WP_REST_Response
 	 */
+	
 	public function handle_stripe_webhook( WP_REST_Request $request ) {
 		$body = $request->get_body();
 
@@ -284,6 +291,7 @@ class PaymentGatewaysWebhookActions {
 	 * @param WP_REST_Request $request Request object.
 	 * @return bool
 	 */
+	
 	public function verify_paypal_webhook_signature( WP_REST_Request $request ) {
 		$global_mode   = get_option( 'user_registration_global_paypal_mode', 'test' );
 		$option_suffix = ( 'production' === $global_mode ) ? 'live' : 'test';
@@ -352,6 +360,7 @@ class PaymentGatewaysWebhookActions {
 	 * @param WP_REST_Request $request Request object.
 	 * @return WP_REST_Response
 	 */
+	
 	public function handle_paypal_webhook( WP_REST_Request $request ) {
 		$body = $request->get_body();
 

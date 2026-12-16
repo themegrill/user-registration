@@ -27,6 +27,7 @@ class MembershipThankYouModule implements DependencyInterface {
 	 *
 	 * @since xx.xx.xx
 	 */
+	
 	public function load(): void {
 		ModuleRegistration::register_module(
 			__DIR__,
@@ -46,6 +47,7 @@ class MembershipThankYouModule implements DependencyInterface {
 	 * @param WP_Block $block   Block instance (unused).
 	 * @return string Rendered HTML.
 	 */
+	
 	public static function render_callback( array $attrs, string $content, WP_Block $block ): string {
 		if ( ! defined( 'UR_VERSION' ) ) {
 			return sprintf(

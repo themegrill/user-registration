@@ -17,6 +17,7 @@ class UR_Setting_User_Login extends UR_Field_Settings {
 	/**
 	 * Construct.
 	 */
+	
 	public function __construct() {
 		$this->field_id = 'user_login_advance_setting';
 	}
@@ -26,6 +27,7 @@ class UR_Setting_User_Login extends UR_Field_Settings {
 	 *
 	 * @param array $field_data Field Data.
 	 */
+	
 	public function output( $field_data = array() ) {
 
 		$this->field_data = $field_data;
@@ -38,6 +40,7 @@ class UR_Setting_User_Login extends UR_Field_Settings {
 	/**
 	 * Register fields.
 	 */
+	
 	public function register_fields() {
 		$fields = array(
 

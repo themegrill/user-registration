@@ -18,6 +18,7 @@ class UR_Elementor {
 	/**
 	 * Initialize.
 	 */
+	
 	public function __construct() {
 
 		$this->init();
@@ -26,6 +27,7 @@ class UR_Elementor {
 	/**
 	 * Initialize elementor hooks.
 	 */
+	
 	public function init() {
 
 		if ( ! class_exists( '\Elementor\Plugin' ) ) {
@@ -42,6 +44,7 @@ class UR_Elementor {
 	/**
 	 * Register User Registration forms Widget.
 	 */
+	
 	public function register_widget() {
 			// Include Widget files.
 			require_once UR_ABSPATH . 'includes/3rd-party/elementor/widgets/class-ur-widgets-registration.php';
@@ -56,13 +59,13 @@ class UR_Elementor {
 			ElementorPlugin::instance()->widgets_manager->register( new UR_Elementor_Widget_Edit_Profile() );
 			ElementorPlugin::instance()->widgets_manager->register( new UR_Elementor_Widget_Edit_Password() );
 
-			// include if membership module is active
+			// include if membership module is active.
 		if ( function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) ) {
 			require_once UR_ABSPATH . 'includes/3rd-party/elementor/widgets/class-ur-widgets-membership-listing.php';
 			ElementorPlugin::instance()->widgets_manager->register( new UR_Elementor_Widget_Membership_Listing() );
 		}
 
-			// include if pro version
+			// include if pro version.
 		if ( is_plugin_active( 'user-registration-pro/user-registration.php' ) ) {
 			require_once UR_ABSPATH . 'includes/3rd-party/elementor/widgets/class-ur-widgets-profile-details.php';
 			require_once UR_ABSPATH . 'includes/3rd-party/elementor/widgets/class-ur-widgets-popup.php';
@@ -76,6 +79,7 @@ class UR_Elementor {
 	 *
 	 * @param object $elements_manager Elementor elements manager.
 	 */
+	
 	public function ur_elementor_widget_categories( $elements_manager ) {
 		$elements_manager->add_category(
 			'user-registration',
@@ -89,6 +93,7 @@ class UR_Elementor {
 	/**
 	 * Load assets in the elementor document.
 	 */
+	
 	public function editor_assets() {
 		wp_register_style( 'user-registration-admin', UR()->plugin_url() . '/assets/css/admin.css', array(), UR()->version );
 		wp_register_style( 'user-registration-my-account', UR()->plugin_url() . '/assets/css/my-account-layout.css', array(), UR()->version );
@@ -105,6 +110,7 @@ class UR_Elementor {
 	/**
 	 * Register widget styles.
 	 */
+	
 	public function register_widget_styles() {
 		wp_register_style( 'user-registration-general', UR()->plugin_url() . '/assets/css/user-registration.css', array(), UR()->version );
 	}
@@ -112,6 +118,7 @@ class UR_Elementor {
 	/**
 	 * Enqueue membership styles in Elementor preview iframe.
 	 */
+	
 	public function preview_assets() {
 		if ( ! function_exists( 'ur_check_module_activation' ) || ! ur_check_module_activation( 'membership' ) ) {
 			return;

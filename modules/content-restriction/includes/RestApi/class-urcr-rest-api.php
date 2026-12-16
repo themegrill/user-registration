@@ -19,6 +19,7 @@ class URCR_REST_API {
 	 *
 	 * @since 4.0
 	 */
+	
 	public static function init() {
 		include __DIR__ . '/controllers/version1/class-urcr-content-access-rules.php';
 
@@ -33,6 +34,7 @@ class URCR_REST_API {
 	 * @param array $namespaces Existing namespaces.
 	 * @return array
 	 */
+	
 	public static function register_rest_namespace( $namespaces ) {
 		if ( ! isset( $namespaces['user-registration/v1'] ) ) {
 			$namespaces['user-registration/v1'] = array();

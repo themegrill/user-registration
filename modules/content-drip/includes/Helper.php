@@ -16,9 +16,11 @@ if ( ! class_exists( 'Helper' ) ) :
 
 	/**
 	 * Helper masteriyo integration Clas s
-	 *
 	 */
 	class Helper {
+		/**
+		 * Global default message.
+		 */
 		public static function global_default_message() {
 			$default_message = '<h3>' . __( 'Unlocking Soon...', 'user-registration' ) . '</h3>
 <p>' . __(

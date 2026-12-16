@@ -13,6 +13,7 @@ class UR_Abilities_Settings {
 	const SECTION = 'ai-integration';
 
 	/** Hook the section into the Advanced settings. */
+	
 	public static function init() {
 		add_filter( 'user_registration_get_sections_advanced', array( __CLASS__, 'add_section' ), 20 );
 		add_filter( 'user_registration_get_settings_advanced', array( __CLASS__, 'get_settings' ), 20 );
@@ -26,6 +27,7 @@ class UR_Abilities_Settings {
 	 * @param array $sections Sections of the Advanced settings.
 	 * @return array
 	 */
+	
 	public static function add_section( $sections ) {
 		return is_array( $sections ) ? array( self::SECTION => __( 'AI Integration', 'user-registration' ) ) + $sections : $sections;
 	}
@@ -38,6 +40,7 @@ class UR_Abilities_Settings {
 	 * @param array $settings Settings of the open Advanced section.
 	 * @return array
 	 */
+	
 	public static function get_settings( $settings ) {
 		global $current_section;
 

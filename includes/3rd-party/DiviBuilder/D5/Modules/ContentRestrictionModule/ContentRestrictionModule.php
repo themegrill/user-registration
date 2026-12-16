@@ -31,6 +31,7 @@ class ContentRestrictionModule implements DependencyInterface {
 	 *
 	 * @since xx.xx.xx
 	 */
+	
 	public function load(): void {
 		ModuleRegistration::register_module(
 			__DIR__,
@@ -50,6 +51,7 @@ class ContentRestrictionModule implements DependencyInterface {
 	 * @param WP_Block $block   Block instance (unused).
 	 * @return string Rendered HTML.
 	 */
+	
 	public static function render_callback( array $attrs, string $content, WP_Block $block ): string {
 		if ( ! function_exists( 'ur_check_module_activation' ) || ! ur_check_module_activation( 'content-restriction' ) ) {
 			return '';
@@ -68,7 +70,7 @@ class ContentRestrictionModule implements DependencyInterface {
 			: array_filter( array_map( 'trim', explode( ',', sanitize_text_field( (string) $selected_roles_raw ) ) ) );
 		$selected_roles_str = implode( ',', $selected_roles_arr );
 
-		// In the VB canvas AJAX preview context, return a lightweight preview that does not
+		// In the VB canvas AJAX preview context, return a lightweight preview that does not.
 		// inject a <style> block into the canvas DOM (which would leak styles to other modules).
 		if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'urm_d5_preview' === sanitize_text_field( wp_unslash( $_POST['action'] ) ) ) {
 			$label_map = array(
@@ -76,7 +78,7 @@ class ContentRestrictionModule implements DependencyInterface {
 				'guest_users'           => 'Guest Users',
 				'choose_specific_roles' => 'Selected Roles: ' . esc_html( implode( ', ', $selected_roles_arr ) ),
 			);
-			$label = $label_map[ $user_role ] ?? $user_role;
+			$label     = $label_map[ $user_role ] ?? $user_role;
 			return '<div style="padding:10px 14px;border:1px dashed #bbb;border-radius:4px;font-family:sans-serif;">'
 				. '<p style="margin:0 0 6px;font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.5px;">Visible to: ' . esc_html( $label ) . '</p>'
 				. '<div>' . wp_kses_post( $restrict_content ) . '</div>'

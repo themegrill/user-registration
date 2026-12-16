@@ -22,6 +22,7 @@ if ( ! class_exists( 'UR_Settings_Membership' ) ) {
 		/**
 		 * Constructor.
 		 */
+		
 		private function __construct() {
 			$this->id    = 'membership';
 			$this->label = __( 'Membership', 'user-registration' );
@@ -34,6 +35,7 @@ if ( ! class_exists( 'UR_Settings_Membership' ) ) {
 		 *
 		 * @return UR_Settings_Membership
 		 */
+		
 		public static function get_instance() {
 			if ( null === self::$_instance ) {
 				self::$_instance = new self();
@@ -45,6 +47,7 @@ if ( ! class_exists( 'UR_Settings_Membership' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
@@ -55,6 +58,7 @@ if ( ! class_exists( 'UR_Settings_Membership' ) ) {
 		 *
 		 * @param array $sections Settings section.
 		 */
+		
 		public function get_sections_callback( $sections ) {
 			$sections['general']       = __( 'General', 'user-registration' );
 			$sections['content-rules'] = __( 'Content Restriction', 'user-registration' );
@@ -68,6 +72,7 @@ if ( ! class_exists( 'UR_Settings_Membership' ) ) {
 		 * @param array $settings Settings array.
 		 * @return array
 		 */
+		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 			if ( 'general' === $current_section ) {
@@ -89,6 +94,7 @@ if ( ! class_exists( 'UR_Settings_Membership' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		private function get_general_membership_settings() {
 			$card = array(
 				'title' => __( 'General', 'user-registration' ),
@@ -158,6 +164,7 @@ if ( ! class_exists( 'UR_Settings_Membership' ) ) {
 		 *                'inactive' (plans exist but all are deactivated) or
 		 *                'none' (no plan has been created yet).
 		 */
+		
 		public function get_membership_plan_state() {
 			if ( ! class_exists( 'WPEverest\URMembership\Admin\Repositories\MembershipRepository' ) ) {
 				return 'active';
@@ -188,6 +195,7 @@ if ( ! class_exists( 'UR_Settings_Membership' ) ) {
 		 *
 		 * @return array
 		 */
+		
 		public function urcr_settings() {
 			// Build sections array.
 			$sections = array();

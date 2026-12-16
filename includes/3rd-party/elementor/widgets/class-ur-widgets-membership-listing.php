@@ -22,6 +22,7 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 	 *
 	 * @return string Widget name.
 	 */
+	
 	public function get_name() {
 		return 'user-registration-membership-listing';
 	}
@@ -31,6 +32,7 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 	 *
 	 * @return string Widget title.
 	 */
+	
 	public function get_title() {
 		return __( 'Membership Pricing', 'user-registration' );
 	}
@@ -40,6 +42,7 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 	 *
 	 * @return string Widget icon.
 	 */
+	
 	public function get_icon() {
 		return 'ur-icon-subscription-plan';
 	}
@@ -49,6 +52,7 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 	 *
 	 * @return array Widget categories.
 	 */
+	
 	public function get_categories() {
 		return array( 'user-registration' );
 	}
@@ -58,6 +62,7 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 	 *
 	 * @return array Widget keywords.
 	 */
+	
 	public function get_keywords() {
 		return array( 'membership', 'pricing', 'plans', 'user-registration', 'membership listing', 'membership pricing' );
 	}
@@ -65,6 +70,7 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 	/**
 	 * Register controls.
 	 */
+	
 	protected function register_controls() {
 
 		// ── Content Tab ──────────────────────────────────────────────────
@@ -141,7 +147,7 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 
 		// ── Style Tab ─────────────────────────────────────────────────────
 
-		// Button Colors
+		// Button Colors.
 		$this->start_controls_section(
 			'ur_membership_button_style',
 			array(
@@ -234,7 +240,7 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 
 		$this->end_controls_section();
 
-		// Radio / Selection Color (list type only)
+		// Radio / Selection Color (list type only).
 		$this->start_controls_section(
 			'ur_membership_radio_style',
 			array(
@@ -260,6 +266,9 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 		do_action( 'user_registration_elementor_membership_listing_style', $this );
 	}
 
+	/**
+	 * Get style depends.
+	 */
 	public function get_style_depends() {
 		return array( 'user-registration-general' );
 	}
@@ -267,6 +276,7 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 	/**
 	 * Render widget output.
 	 */
+	
 	protected function render() {
 		$settings = $this->get_settings_for_display();
 
@@ -321,6 +331,7 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 	 *
 	 * @return array
 	 */
+	
 	private function get_membership_groups() {
 		$options = array(
 			'0' => esc_html__( 'All Memberships', 'user-registration' ),

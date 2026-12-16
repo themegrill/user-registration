@@ -17,6 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Orders {
 	protected $page;
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->page = 'member-payment-history';
 		$this->init_hooks();
@@ -28,8 +31,9 @@ class Orders {
 	 * @return void
 	 * @since 1.0.0
 	 */
+	
 	private function init_hooks() {
-		// add_action( 'admin_menu', array( $this, 'add_orders_menu' ), 40 );
+		// add_action( 'admin_menu', array( $this, 'add_orders_menu' ), 40 );.
 		add_action( 'in_admin_header', array( __CLASS__, 'hide_unrelated_notices' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_styles' ) );
@@ -42,6 +46,7 @@ class Orders {
 	/**
 	 * Remove Notices.
 	 */
+	
 	public static function hide_unrelated_notices() {
 		if ( empty( $_REQUEST['page'] ) || 'member-payment-history' !== $_REQUEST['page'] ) {
 			return;
@@ -61,6 +66,9 @@ class Orders {
 		}
 	}
 
+	/**
+	 * Add orders menu.
+	 */
 	public function add_orders_menu() {
 
 		$orders_repository = new OrdersRepository();
@@ -76,10 +84,10 @@ class Orders {
 
 			$orders_page = add_submenu_page(
 				'user-registration',
-				__( 'Payments', 'user-registration' ), // page title
+				__( 'Payments', 'user-registration' ), // page title.
 				__( 'Payments', 'user-registration' ),
-				'manage_user_registration', // Capability required to access
-				$this->page, // Menu slug
+				'manage_user_registration', // Capability required to access.
+				$this->page, // Menu slug.
 				array(
 					$this,
 					'render_payment_history_page',
@@ -90,6 +98,9 @@ class Orders {
 	}
 
 
+	/**
+	 * Orders initialization.
+	 */
 	public function orders_initialization() {
 		if ( isset( $_GET['page'] ) && $this->page === $_GET['page'] ) {
 
@@ -111,6 +122,7 @@ class Orders {
 	 *
 	 * @since 1.0.0
 	 */
+	
 	public function enqueue_scripts() {
 		if ( empty( $_GET['page'] ) || 'member-payment-history' !== $_GET['page'] ) {
 			return;
@@ -132,6 +144,7 @@ class Orders {
 	 *
 	 * @return void
 	 */
+	
 	public function enqueue_styles() {
 		if ( empty( $_GET['page'] ) || 'member-payment-history' !== $_GET['page'] ) {
 			return;
@@ -153,6 +166,7 @@ class Orders {
 	/**
 	 * @return void
 	 */
+	
 	public function render_payment_history_page() {
 		$action = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : '';
 
@@ -202,6 +216,7 @@ class Orders {
 	 *
 	 * @return void
 	 */
+	
 	public function render_add_new_payment_history_scratch() {
 		global $orders_list_table;
 
@@ -253,6 +268,9 @@ class Orders {
 		<?php
 	}
 
+	/**
+	 * Render add new payment history.
+	 */
 	public function render_add_new_payment_history() {
 		global $wpdb;
 		$subscription_table = \WPEverest\URMembership\TableList::subscriptions_table();
@@ -277,7 +295,7 @@ class Orders {
 				);
 				if ( $post && ! empty( $post->post_content ) ) {
 					$membership = json_decode( wp_unslash( $post->post_content ), true );
-					return isset( $membership['type'] ) && $membership['type'] !== 'free';
+					return isset( $membership['type'] ) && 'free' !== $membership['type'];
 				}
 				return false;
 			}
@@ -303,6 +321,7 @@ class Orders {
 	 *
 	 * @return void
 	 */
+	
 	public function render_payment_history_list() {
 		global $orders_list_table;
 
@@ -338,6 +357,7 @@ class Orders {
 	 * @param array $args WP_User_Query arguments, such as a meta_query to filter by.
 	 * @return array Payment rows.
 	 */
+	
 	public static function get_form_payments( $args ) {
 		$args['meta_key']               = 'ur_payment_status';
 		$args['meta_compare']           = 'EXISTS';
@@ -388,6 +408,7 @@ class Orders {
 	 *
 	 * @return void
 	 */
+	
 	public function includes() {
 		include_once __DIR__ . '/Abilities.php';
 		new AJAX();
@@ -398,6 +419,7 @@ class Orders {
 	 *
 	 * @return void
 	 */
+	
 	public function localize_scripts() {
 
 		$memberships = get_posts(
@@ -438,6 +460,7 @@ class Orders {
 	 *
 	 * @return array
 	 */
+	
 	public function get_i18_labels() {
 		return array(
 			'network_error'                 => esc_html__( 'Network error', 'user-registration' ),
@@ -460,6 +483,7 @@ class Orders {
 	 *
 	 * @return void
 	 */
+	
 	public function add_payment_gateway_options() {
 
 		$payment_gateways = array(
@@ -495,6 +519,7 @@ class Orders {
 	 *
 	 * @return void
 	 */
+	
 	public function handle_admin_invoice_download() {
 		if ( empty( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'ur_admin_download_invoice' ) ) {
 			wp_die( esc_html__( 'Security check failed.', 'user-registration' ) );
@@ -555,8 +580,8 @@ class Orders {
 		$symbol_pos          = isset( $currencies[ $currency ]['symbol_pos'] ) ? $currencies[ $currency ]['symbol_pos'] : 'left';
 
 		// Amounts and tax.
-		$raw_total   = floatval( $order['total_amount'] );
-		$is_trial    = isset( $order['trial_status'] ) && 'on' === $order['trial_status'];
+		$raw_total        = floatval( $order['total_amount'] );
+		$is_trial         = isset( $order['trial_status'] ) && 'on' === $order['trial_status'];
 		$plan_amount      = ! empty( $membership['amount'] ) ? floatval( $membership['amount'] ) : $raw_total;
 		$plan_amount_base = $plan_amount;
 		$fx_ratio         = 1.0;
@@ -587,7 +612,7 @@ class Orders {
 		$invoice_amount   = number_format( $invoice_pre_tax, 2, '.', '' );
 		$total_amount_str = number_format( $raw_total, 2, '.', '' );
 
-		// Coupon discount — applied to the post-proration amount, back-calculated from
+		// Coupon discount — applied to the post-proration amount, back-calculated from.
 		// what was actually charged (invoice_pre_tax = post_proration − coupon).
 		$coupon_code    = $order['coupon'] ?? '';
 		$coupon_label   = '';

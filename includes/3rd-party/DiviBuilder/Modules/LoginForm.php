@@ -33,6 +33,7 @@ class LoginForm extends BuilderAbstract {
 	 * @since xx.xx.xx
 	 * @return void
 	 */
+	
 	public function settings_init() {
 
 		$this->settings_modal_toggles = array(
@@ -49,6 +50,7 @@ class LoginForm extends BuilderAbstract {
 	 * @since xx.xx.xx
 	 * @return array $fields Array of settings fields.
 	 */
+	
 	public function get_fields() {
 
 		$fields = array(
@@ -111,6 +113,7 @@ class LoginForm extends BuilderAbstract {
 	 * @param array $props The attributes values.
 	 * @return void
 	 */
+	
 	public static function render_module( $props = array() ) {
 		$redirect_url    = isset( $props['redirect_url'] ) ? esc_url_raw( $props['redirect_url'] ) : '';
 		$logout_redirect = isset( $props['logout_redirect'] ) ? esc_url_raw( $props['logout_redirect'] ) : '';

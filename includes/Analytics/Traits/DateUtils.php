@@ -7,10 +7,11 @@ defined( 'ABSPATH' ) || exit;
 trait DateUtils {
 
 	/**
-	 * @param int $timestamp
+	 * @param int    $timestamp
 	 * @param string $unit
 	 * @return string
 	 */
+	
 	protected function get_date_key_for_timestamp( $timestamp, $unit = 'day' ) {
 		if ( 'hour' === $unit ) {
 			return wp_date( 'Y-m-d H', $timestamp );
@@ -29,12 +30,13 @@ trait DateUtils {
 	 * @param int $timestamp
 	 * @return string
 	 */
+	
 	protected function get_week_monday_key( $timestamp ) {
 		$date = new \DateTime();
 		$date->setTimestamp( $timestamp );
 
 		$day_of_week    = (int) $date->format( 'w' );
-		$days_to_monday = ( $day_of_week === 0 ? 6 : $day_of_week - 1 );
+		$days_to_monday = ( 0 === $day_of_week ? 6 : $day_of_week - 1 );
 
 		if ( $days_to_monday > 0 ) {
 			$date->modify( "-{$days_to_monday} days" );
@@ -44,16 +46,17 @@ trait DateUtils {
 	}
 
 	/**
-	 * @param int $timestamp
+	 * @param int    $timestamp
 	 * @param string $unit
-	 * @param bool $is_end_date
+	 * @param bool   $is_end_date
 	 * @return \DateTime
 	 */
+	
 	protected function create_aligned_datetime( $timestamp, $unit, $is_end_date = false ) {
 		$date = new \DateTime();
 		$date->setTimestamp( $timestamp );
 
-		if ( $is_end_date && in_array( $unit, [ 'week', 'month', 'year' ], true ) ) {
+		if ( $is_end_date && in_array( $unit, array( 'week', 'month', 'year' ), true ) ) {
 			$date->setTime( 23, 59, 59 );
 		} else {
 			$date->setTime( 0, 0, 0 );
@@ -62,7 +65,7 @@ trait DateUtils {
 		switch ( $unit ) {
 			case 'week':
 				$day_of_week    = (int) $date->format( 'w' );
-				$days_to_monday = ( $day_of_week === 0 ? 6 : $day_of_week - 1 );
+				$days_to_monday = ( 0 === $day_of_week ? 6 : $day_of_week - 1 );
 				if ( $days_to_monday > 0 && ! $is_end_date ) {
 					$date->modify( "-{$days_to_monday} days" );
 					$date->setTime( 0, 0, 0 );
@@ -89,6 +92,7 @@ trait DateUtils {
 	 * @param int|null $timestamp
 	 * @return string
 	 */
+	
 	protected function timestamp_to_sql_datetime( $timestamp ) {
 		return wp_date( 'Y-m-d H:i:s', $timestamp );
 	}

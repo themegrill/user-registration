@@ -28,6 +28,7 @@ if ( ! class_exists( 'UR_Payment_Setting' ) ) :
 		/**
 		 * Constructor.
 		 */
+		
 		public function __construct() {
 
 			$this->id    = 'payment';
@@ -40,6 +41,7 @@ if ( ! class_exists( 'UR_Payment_Setting' ) ) :
 		/**
 		 * Function to get Global Settings
 		 */
+		
 		public function get_settings() {
 			$currencies      = ur_payment_integration_get_currencies();
 			$currencies_list = array();
@@ -75,7 +77,7 @@ if ( ! class_exists( 'UR_Payment_Setting' ) ) :
 								'title' => __( 'Save', 'user-registration' ),
 								'id'    => 'user_registration_payment_save_settings',
 								'type'  => 'button',
-								'class' => 'payment-settings-btn'
+								'class' => 'payment-settings-btn',
 							),
 						),
 					),
@@ -88,6 +90,7 @@ if ( ! class_exists( 'UR_Payment_Setting' ) ) :
 		/**
 		 * Get output of global payment settings.
 		 */
+		
 		public function output() {
 
 			global $current_section;
@@ -96,9 +99,9 @@ if ( ! class_exists( 'UR_Payment_Setting' ) ) :
 
 			// $saved_currency = get_option( 'user_registration_payment_currency', 'USD' );
 
-			// if ( ! in_array( $saved_currency, paypal_supported_currencies_list() ) ) {
-			// 	$currency_url = 'https://developer.paypal.com/docs/reports/reference/paypal-supported-currencies/';
-			// 	echo '<div id="ur-currency-error" class="notice notice-warning is-dismissible"><p><strong>' . esc_html__( 'CURRENCY_NOT_SUPPORTED Currency Code :', 'user-registration' ) . '</strong> ' . esc_html( $saved_currency ) . esc_html__( ' is not currently supported by Paypal. Please Refer', 'user-registration' ) . ' <a href="' . esc_url( $currency_url ) . '" rel="noreferrer noopener" target="_blank">' . esc_html__( 'Paypal supported currencies', 'user-registration' ) . '</a></p></div>';
+			// if ( ! in_array( $saved_currency, paypal_supported_currencies_list() ) ) {.
+			// $currency_url = 'https://developer.paypal.com/docs/reports/reference/paypal-supported-currencies/';
+			// echo '<div id="ur-currency-error" class="notice notice-warning is-dismissible"><p><strong>' . esc_html__( 'CURRENCY_NOT_SUPPORTED Currency Code :', 'user-registration' ) . '</strong> ' . esc_html( $saved_currency ) . esc_html__( ' is not currently supported by Paypal. Please Refer', 'user-registration' ) . ' <a href="' . esc_url( $currency_url ) . '" rel="noreferrer noopener" target="_blank">' . esc_html__( 'Paypal supported currencies', 'user-registration' ) . '</a></p></div>';.
 			// }
 
 			UR_Admin_Settings::output_fields( $settings );
@@ -112,6 +115,7 @@ if ( ! class_exists( 'UR_Payment_Setting' ) ) :
 		 *
 		 * @return void
 		 */
+		
 		public function save_section_settings( $form_data ) {
 			$settings = $this->get_settings();
 			ur_save_settings_options( $settings['sections']['payment_settings'], $form_data );

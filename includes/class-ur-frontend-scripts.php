@@ -40,6 +40,7 @@ class UR_Frontend_Scripts {
 	/**
 	 * Hook in methods.
 	 */
+	
 	public static function init() {
 		add_action( 'user_registration_enqueue_scripts', array( __CLASS__, 'load_scripts' ), 5 );
 		add_action( 'user_registration_my_account_enqueue_scripts', array( __CLASS__, 'load_scripts' ), 5 );
@@ -58,6 +59,7 @@ class UR_Frontend_Scripts {
 	 *
 	 * @return void
 	 */
+	
 	public static function localize_scripts_with_form_id( $form_data, $form_id ) {
 		wp_localize_script(
 			'user-registration',
@@ -73,6 +75,7 @@ class UR_Frontend_Scripts {
 	 *
 	 * @return array|string
 	 */
+	
 	public static function get_custom_password_params( $form_id ) {
 
 		$enable_strong_password = ur_string_to_bool( ur_get_single_post_meta( $form_id, 'user_registration_form_setting_enable_strong_password' ) );
@@ -146,6 +149,7 @@ class UR_Frontend_Scripts {
 	/**
 	 * Register/queue frontend scripts.
 	 */
+	
 	public static function load_scripts() {
 		global $post;
 
@@ -178,6 +182,7 @@ class UR_Frontend_Scripts {
 	/**
 	 * Register all UR scripts.
 	 */
+	
 	private static function register_scripts() {
 		$suffix                = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 		$recaptcha_site_key_v3 = get_option( 'user_registration_captcha_setting_recaptcha_site_key_v3' );
@@ -238,8 +243,8 @@ class UR_Frontend_Scripts {
 				'version' => '3.0.0',
 			),
 			'ur-recaptcha-hcaptcha'      => array(
-				// recaptchacompat=off prevents hCaptcha from aliasing window.grecaptcha,
-				// which would otherwise collide with Google reCAPTCHA when another plugin
+				// recaptchacompat=off prevents hCaptcha from aliasing window.grecaptcha,.
+				// which would otherwise collide with Google reCAPTCHA when another plugin.
 				// (e.g. Gravity Forms reCAPTCHA add-on) loads Google's api.js on the same page.
 				'src'     => 'https://hcaptcha.com/1/api.js?onload=onloadURHcaptchaCallback&render=explicit&recaptchacompat=off',
 				'deps'    => array(),
@@ -293,6 +298,7 @@ class UR_Frontend_Scripts {
 	 *
 	 * @return string
 	 */
+	
 	private static function get_asset_url( $path ) {
 		/**
 		 * Applies a filter to retrieve the URL of an asset (e.g., stylesheet or script).
@@ -317,6 +323,7 @@ class UR_Frontend_Scripts {
 	 *
 	 * @uses   wp_register_script()
 	 */
+	
 	private static function register_script( $handle, $path, $deps = array( 'jquery' ), $version = UR_VERSION, $in_footer = true ) {
 		self::$scripts[] = $handle;
 		wp_register_script( $handle, $path, $deps, $version, $in_footer );
@@ -325,6 +332,7 @@ class UR_Frontend_Scripts {
 	/**
 	 * Register all UR styles.
 	 */
+	
 	private static function register_styles() {
 		$register_styles = array(
 			'jquery-ui-css' => array(
@@ -366,6 +374,7 @@ class UR_Frontend_Scripts {
 	 *
 	 * @uses   wp_register_style()
 	 */
+	
 	private static function register_style( $handle, $path, $deps = array(), $version = UR_VERSION, $media = 'all', $has_rtl = false ) {
 		self::$styles[] = $handle;
 		wp_register_style( $handle, $path, $deps, $version, $media );
@@ -386,6 +395,7 @@ class UR_Frontend_Scripts {
 	 *
 	 * @uses   wp_enqueue_script()
 	 */
+	
 	private static function enqueue_script( $handle, $path = '', $deps = array( 'jquery' ), $version = UR_VERSION, $in_footer = true ) {
 		if ( ! in_array( $handle, self::$scripts ) && $path ) {
 			self::register_script( $handle, $path, $deps, $version, $in_footer );
@@ -398,6 +408,7 @@ class UR_Frontend_Scripts {
 	 *
 	 * @return array
 	 */
+	
 	public static function get_styles() {
 		/**
 		 * Applies filters to enqueue styles for the User Registration plugin.
@@ -452,6 +463,7 @@ class UR_Frontend_Scripts {
 	 *
 	 * @uses   wp_enqueue_style()
 	 */
+	
 	private static function enqueue_style( $handle, $path = '', $deps = array(), $version = UR_VERSION, $media = 'all', $has_rtl = false ) {
 		if ( ! in_array( $handle, self::$styles ) && $path ) {
 			self::register_style( $handle, $path, $deps, $version, $media, $has_rtl );
@@ -462,6 +474,7 @@ class UR_Frontend_Scripts {
 	/**
 	 * Register/queue my-account scripts.
 	 */
+	
 	public static function load_my_account_scripts() {
 		global $post;
 
@@ -477,6 +490,9 @@ class UR_Frontend_Scripts {
 		}
 	}
 
+	/**
+	 * Get my account scripts.
+	 */
 	public static function get_my_account_scripts() {
 		return apply_filters(
 			'user_registration_enqueue_my_account_styles',
@@ -510,6 +526,7 @@ class UR_Frontend_Scripts {
 	/**
 	 * Localize scripts only when enqueued.
 	 */
+	
 	public static function localize_printed_scripts() {
 		foreach ( self::$scripts as $handle ) {
 			self::localize_script( $handle );
@@ -521,6 +538,7 @@ class UR_Frontend_Scripts {
 	 *
 	 * @param string $handle Script Handler.
 	 */
+	
 	private static function localize_script( $handle ) {
 		if ( ! in_array( $handle, self::$wp_localize_scripts ) && wp_script_is( $handle ) && ( $data = self::get_script_data( $handle ) ) ) { //phpcs:ignore
 			$name                        = str_replace( '-', '_', $handle ) . '_params';
@@ -547,15 +565,16 @@ class UR_Frontend_Scripts {
 	 *
 	 * @return array|bool
 	 */
+	
 	private static function get_script_data( $handle ) {
 		switch ( $handle ) {
 			case 'user-registration':
-				$regions                = get_option( 'user_registration_tax_regions_and_rates', array() );
-				$tax_calculation_method = get_option( 'user_registration_tax_calculation_during_checkout', 'no' );
+				$regions                    = get_option( 'user_registration_tax_regions_and_rates', array() );
+				$tax_calculation_method     = get_option( 'user_registration_tax_calculation_during_checkout', 'no' );
 				$is_tax_calculation_enabled = ur_check_module_activation( 'taxes' );
-				$currency               = get_option( 'user_registration_payment_currency', 'USD' );
-				$currencies             = ur_payment_integration_get_currencies();
-				$symbol                 = $currencies[ $currency ]['symbol'];
+				$currency                   = get_option( 'user_registration_payment_currency', 'USD' );
+				$currencies                 = ur_payment_integration_get_currencies();
+				$symbol                     = $currencies[ $currency ]['symbol'];
 
 				return array(
 					'ajax_url'                             => admin_url( 'admin-ajax.php' ),
@@ -653,6 +672,9 @@ class UR_Frontend_Scripts {
 		return false;
 	}
 
+	/**
+	 * Output dynamic primary color.
+	 */
 	public static function output_dynamic_primary_color() {
 		$primary_color           = get_option( 'user_registration_style_setting_primary_color', '#475bb2' );
 		$button_text_color       = get_option(
@@ -739,6 +761,7 @@ class UR_Frontend_Scripts {
 	 * @param int    $percent Percentage to adjust (-100 to 100).
 	 * @return string Adjusted hex color.
 	 */
+	
 	private static function adjust_brightness( $hex, $percent ) {
 		$rgb    = self::hex_to_rgb( $hex );
 		$rgb[0] = max( 0, min( 255, $rgb[0] + ( $rgb[0] * $percent / 100 ) ) );
@@ -755,6 +778,7 @@ class UR_Frontend_Scripts {
 	 * @param string $hex Hex color code.
 	 * @return array RGB values.
 	 */
+	
 	private static function hex_to_rgb( $hex ) {
 		$hex = ltrim( $hex, '#' );
 		if ( strlen( $hex ) === 3 ) {

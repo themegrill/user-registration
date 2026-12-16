@@ -35,13 +35,18 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 
 		/**
 		 * Register hooks for submenus and section UI.
+         *
 		 * @return void
 		 */
+		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( 'user_registration_settings_hide_save_button', array( $this, 'hide_save_button' ) );
 			add_filter( "user_registration_settings_section_badge_{$this->id}", array( $this, 'render_email_health_badge' ), 10, 2 );
 		}
+		/**
+		 * Get instance.
+		 */
 		public static function get_instance() {
 			if ( null === self::$_instance ) {
 				self::$_instance = new self();
@@ -52,6 +57,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		/**
 		 * Filter to provide sections submenu for scaffold settings.
 		 */
+		
 		public function get_sections_callback( $sections ) {
 			$sections['general']      = __( 'General', 'user-registration' );
 			$sections['to-admin']     = __( 'To Admin', 'user-registration' );
@@ -70,6 +76,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		 * @param bool $hide Whether to hide the save button.
 		 * @return bool
 		 */
+		
 		public function hide_save_button( $hide ) {
 			global $current_tab, $current_section;
 
@@ -89,6 +96,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		 * @param string $section_id Section slug.
 		 * @return string
 		 */
+		
 		public function render_email_health_badge( $badge, $section_id ) {
 			if ( 'email-health' !== $section_id ) {
 				return $badge;
@@ -111,6 +119,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		/**
 		 * Constructor.
 		 */
+		
 		public function __construct() {
 
 			$this->id    = 'email';
@@ -142,7 +151,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 			$email_content_default_values = array();
 			foreach ( $this->emails as $key => $email ) {
 				$method_name = 'ur_get_' . $email->id;
-				//for membership, the naming convention is different.
+				// for membership, the naming convention is different.
 				if ( ! method_exists( $email, $method_name ) ) {
 					$method_name = 'user_registration_get_' . $email->id;
 				}
@@ -168,6 +177,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		 *
 		 * @return void
 		 */
+		
 		public function initialize_email_classes() {
 			$email_classes = array(
 				'UR_Settings_Admin_Email',
@@ -211,6 +221,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function get_settings() {
 
 			/**
@@ -300,6 +311,9 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 			return apply_filters( 'user_registration_get_email_settings_' . $this->id, $settings );
 		}
 
+		/**
+		 * Get to admin email list section.
+		 */
 		public function get_to_admin_email_list_section() {
 			/**
 			 * Filter to add the options on settings.
@@ -337,6 +351,9 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 			return apply_filters( 'user_registration_get_to_admin_email_list_section_settings_' . $this->id, $settings );
 		}
 
+		/**
+		 * Get to user email list section.
+		 */
 		public function get_to_user_email_list_section() {
 			/**
 			 * Filter to add the options on settings.
@@ -379,6 +396,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		 *
 		 * @return array Emails.
 		 */
+		
 		public function get_emails() {
 			return $this->emails;
 		}
@@ -387,8 +405,9 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		 * Email Notification Settings.
 		 *
 		 * @param string $settings Settings.
-		 * @param mixed $value Value.
+		 * @param mixed  $value Value.
 		 */
+		
 		public function email_notification_setting( $settings, $value ) {
 			$type_array = explode( '_email_notification', $value['type'] );
 			$type       = ! empty( $type_array ) ? ( str_replace( 'to_', '', $type_array[0] ) ) : '';
@@ -459,6 +478,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		/**
 		 * Save Email Settings.
 		 */
+		
 		public function save() {
 			global $current_section;
 			if ( 'email-health' === $current_section ) {
@@ -485,6 +505,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		 *
 		 * @return void
 		 */
+		
 		public function output_email_health_section() {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			$issue = isset( $_GET['issue'] ) ? UR_Email_Health::sanitize_incoming_issue( wp_unslash( $_GET['issue'] ) ) : '';
@@ -495,6 +516,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		/**
 		 * Output the settings.
 		 */
+		
 		public function output() {
 			global $current_section;
 			$emails   = $this->get_emails();
@@ -544,5 +566,5 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 	}
 endif;
 
-//Backward Compatibility.
+// Backward Compatibility.
 return method_exists( 'UR_Settings_Email', 'get_instance' ) ? UR_Settings_Email::get_instance() : new UR_Settings_Email();

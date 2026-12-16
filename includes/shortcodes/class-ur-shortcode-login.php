@@ -24,6 +24,7 @@ class UR_Shortcode_Login {
 	 * @param array $atts Shortcode attributes.
 	 * @return string
 	 */
+	
 	public static function get( $atts ) {
 		return UR_Shortcodes::shortcode_wrapper( array( __CLASS__, 'output' ), $atts );
 	}
@@ -33,6 +34,7 @@ class UR_Shortcode_Login {
 	 *
 	 * @param array $atts Shortcode attributes.
 	 */
+	
 	public static function output( $atts ) {
 		global $wp, $post;
 
@@ -55,7 +57,7 @@ class UR_Shortcode_Login {
 
 			if ( isset( $wp->query_vars['ur-lost-password'] ) ) {
 				UR_Shortcode_My_Account::lost_password();
-			} else if( $render_default ) {
+			} else if ( $render_default ) {
 				$recaptcha_enabled = ur_option_checked( 'user_registration_login_options_enable_recaptcha', false );
 				wp_enqueue_script( 'ur-common' );
 				wp_enqueue_script( 'user-registration' );

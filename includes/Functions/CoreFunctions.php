@@ -563,7 +563,7 @@ if ( ! function_exists( 'build_membership_list_frontend' ) ) {
 			}
 		}
 
-		// Sort memberships by saved order if available
+		// Sort memberships by saved order if available.
 		$saved_order = get_option( 'ur_membership_order', array() );
 		if ( ! empty( $saved_order ) && ! empty( $new_mem ) ) {
 			$order_map = array_flip( $saved_order );
@@ -576,14 +576,14 @@ if ( ! function_exists( 'build_membership_list_frontend' ) ) {
 				if ( isset( $order_map[ $membership_id ] ) ) {
 					$ordered_memberships[ $order_map[ $membership_id ] ] = $membership;
 				} else {
-					// Membership is not in saved order, append at end
+					// Membership is not in saved order, append at end.
 					$unordered_memberships[] = $membership;
 				}
 			}
 
 			ksort( $ordered_memberships );
 
-			// Merge ordered and unordered memberships
+			// Merge ordered and unordered memberships.
 			$new_mem = array_values( $ordered_memberships );
 			$new_mem = array_merge( $new_mem, $unordered_memberships );
 		}
@@ -604,7 +604,7 @@ if ( ! function_exists( 'get_membership_menus' ) ) {
 				'label'  => __( 'Memberships', 'user-registration' ),
 				'url'    => admin_url( 'admin.php?page=user-registration-membership' ),
 				'active' => isset( $_GET['page'] ) &&
-							$_GET['page'] === 'user-registration-membership' &&
+							'user-registration-membership' === $_GET['page'] &&
 							( isset( $_GET['action'] ) ? ! in_array(
 								$_GET['action'],
 								array(
@@ -617,13 +617,13 @@ if ( ! function_exists( 'get_membership_menus' ) ) {
 				'label'  => __( 'Membership Groups', 'user-registration' ),
 				'url'    => admin_url( 'admin.php?page=user-registration-membership&action=list_groups' ),
 				'active' => isset( $_GET['page'], $_GET['action'] ) &&
-							$_GET['page'] === 'user-registration-membership' &&
+							'user-registration-membership' === $_GET['page'] &&
 							in_array( $_GET['action'], array( 'list_groups', 'add_groups' ) ),
 			),
 			'members'           => array(
 				'label'  => __( 'Members', 'user-registration' ),
 				'url'    => admin_url( 'admin.php?page=user-registration-members' ),
-				'active' => isset( $_GET['page'] ) && $_GET['page'] === 'user-registration-members',
+				'active' => isset( $_GET['page'] ) && 'user-registration-members' === $_GET['page'],
 			),
 			'settings'          => array(
 				'label'  => __( 'Settings', 'user-registration' ),
@@ -788,6 +788,13 @@ if ( ! function_exists( 'urm_get_thank_you_page' ) ) {
 	}
 }
 if ( ! function_exists( 'urm_get_date_at_percent_interval' ) ) {
+	/**
+	 * Urm get date at percent interval.
+	 *
+	 * @param mixed $startDateStr StartDateStr.
+	 * @param mixed $endDateStr EndDateStr.
+	 * @param mixed $percent Percent.
+	 */
 	function urm_get_date_at_percent_interval( $startDateStr, $endDateStr, $percent ) {
 
 		$startDate = new \DateTime( $startDateStr );
@@ -1005,7 +1012,7 @@ if ( ! function_exists( 'urm_is_payment_gateway_configured' ) ) {
 	function urm_is_payment_gateway_configured( $gateway_key, $membership_type = 'paid' ) {
 		$is_configured = false;
 
-		// First check if the gateway is enabled
+		// First check if the gateway is enabled.
 		if ( ! urm_is_payment_gateway_enabled( $gateway_key ) ) {
 			return false;
 		}
@@ -1067,7 +1074,7 @@ if ( ! function_exists( 'urcr_build_migration_actions' ) ) {
 			$timestamp = time() * 1000;
 		}
 
-		if ( $migration_source === 'membership' ) {
+		if ( 'membership' === $migration_source ) {
 			$message = '';
 		} else {
 			$default_message = '<h3>' . __( 'Membership Required', 'user-registration' ) . '</h3>
@@ -1248,7 +1255,7 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 
 			$has_membership_condition = false;
 			foreach ( $existing_conditions as $key => $condition ) {
-				if ( isset( $condition['type'] ) && $condition['type'] === 'membership' ) {
+				if ( isset( $condition['type'] ) && 'membership' === $condition['type'] ) {
 					$has_membership_condition             = true;
 					$existing_conditions[ $key ]['value'] = array( strval( $membership_id ) );
 					break;
@@ -1345,7 +1352,7 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 		 */
 		function ur_check_if_member_is_team_leader( $membership_id ) {
 
-			// Check if current user is a team leader for this membership
+			// Check if current user is a team leader for this membership.
 			$current_user_id = get_current_user_id();
 			$teams_id        = get_user_meta( $current_user_id, 'urm_team_ids', true );
 

@@ -37,6 +37,7 @@ class UR_Abilities_Site_Settings {
 	 * @param array $input Validated input.
 	 * @return array
 	 */
+	
 	public static function list_settings( $input ) {
 		$search = isset( $input['search'] ) ? strtolower( $input['search'] ) : '';
 		$items  = array();
@@ -66,6 +67,7 @@ class UR_Abilities_Site_Settings {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function get_setting( $input ) {
 		$fields = self::setting_fields();
 		$item   = isset( $fields[ $input['id'] ] ) ? self::setting( $input['id'], $fields[ $input['id'] ] ) : null;
@@ -81,6 +83,7 @@ class UR_Abilities_Site_Settings {
 	 * @param array $input Ability input.
 	 * @return bool
 	 */
+	
 	public static function setting_needs_confirmation( $input ) {
 		$id = (string) ( $input['id'] ?? '' );
 
@@ -113,6 +116,7 @@ class UR_Abilities_Site_Settings {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	public static function get_site_assistant() {
 		if ( ! function_exists( 'ur_get_site_assistant_data' ) ) {
 			return UR_Abilities_Error::not_found( 'ur_abilities_unavailable', __( 'The Site Assistant is not available on this site.', 'user-registration' ) );
@@ -178,6 +182,7 @@ class UR_Abilities_Site_Settings {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
+	
 	public static function preview_update_setting( $input ) {
 		$change = self::setting_change( $input );
 
@@ -203,6 +208,7 @@ class UR_Abilities_Site_Settings {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
+	
 	public static function update_setting( $input ) {
 		$change = self::setting_change( $input );
 
@@ -226,6 +232,7 @@ class UR_Abilities_Site_Settings {
 	 *
 	 * @return array
 	 */
+	
 	private static function setting_fields() {
 		if ( ! class_exists( 'UR_Admin_Settings' ) ) {
 			include_once UR_ABSPATH . 'includes/admin/functions-ur-admin.php';
@@ -251,6 +258,7 @@ class UR_Abilities_Site_Settings {
 	 * @param array  $entry Entry from UR_Admin_Settings::get_setting_fields().
 	 * @return array|null
 	 */
+	
 	private static function setting( $id, $entry ) {
 		$field = $entry['field'];
 		$type  = (string) ( $field['type'] ?? '' );
@@ -290,6 +298,7 @@ class UR_Abilities_Site_Settings {
 	 * @param string $id Setting ID.
 	 * @return bool
 	 */
+	
 	private static function is_ai_control_setting( $id ) {
 		// Also a person's choice: deleting all data on uninstall, and consent to share usage data.
 		$people_only = array( 'user_registration_enable_abilities', 'user_registration_general_setting_uninstall_option', 'user_registration_allow_usage_tracking' );
@@ -304,6 +313,7 @@ class UR_Abilities_Site_Settings {
 	 * @param string $type Field type.
 	 * @return bool
 	 */
+	
 	private static function is_secret_setting( $id, $type ) {
 		return 'password' === $type || 1 === preg_match( '/secret|license|token|_key(_|$)/', $id );
 	}
@@ -314,6 +324,7 @@ class UR_Abilities_Site_Settings {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error The setting, its definition and its current details.
 	 */
+	
 	private static function setting_change( $input ) {
 		$fields = self::setting_fields();
 
@@ -364,6 +375,7 @@ class UR_Abilities_Site_Settings {
 	 * @param mixed $value New value.
 	 * @return string The problem, or an empty string when the value fits.
 	 */
+	
 	private static function setting_value_error( $field, $value ) {
 		$type    = $field['type'];
 		$options = array_map( 'strval', array_keys( (array) ( $field['options'] ?? array() ) ) );
@@ -430,6 +442,7 @@ class UR_Abilities_Site_Settings {
 	 *
 	 * @return WP_Error
 	 */
+	
 	private static function setting_not_found() {
 		return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'Setting not found. List the settings to see their IDs.', 'user-registration' ) );
 	}

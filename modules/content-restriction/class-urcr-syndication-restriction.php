@@ -18,6 +18,7 @@ class URCR_Syndication_Restriction {
 	private static $latest_posts_depth = 0;
 
 	/** Register filters before WordPress builds feed queries. */
+	
 	public static function init() {
 		add_action( 'pre_get_posts', array( __CLASS__, 'exclude_restricted_posts' ), PHP_INT_MAX );
 		add_filter( 'posts_results', array( __CLASS__, 'filter_posts' ), PHP_INT_MAX, 2 );
@@ -41,6 +42,7 @@ class URCR_Syndication_Restriction {
 	 * @param WP_Query  $query Query being filtered.
 	 * @return WP_Post[]
 	 */
+	
 	public static function filter_posts( $posts, $query ) {
 		$is_latest_posts_query = self::$latest_posts_depth > 0 && ! $query->is_main_query();
 
@@ -58,6 +60,7 @@ class URCR_Syndication_Restriction {
 	 *
 	 * @param WP_Query $query Query about to run.
 	 */
+	
 	public static function exclude_restricted_posts( $query ) {
 		static $scanning = false;
 
@@ -82,6 +85,7 @@ class URCR_Syndication_Restriction {
 	}
 
 	/** Remove comments on inaccessible posts from global and per-post feeds. */
+	
 	public static function filter_feed_comments() {
 		global $wp_query;
 		if ( ! is_feed() || ! $wp_query instanceof WP_Query || ! $wp_query->is_comment_feed() ) {
@@ -104,6 +108,7 @@ class URCR_Syndication_Restriction {
 	 * @param string $content Feed content or excerpt.
 	 * @return string
 	 */
+	
 	public static function filter_feed_content( $content ) {
 		global $post;
 		return urcr_is_content_access_granted( $post ) ? $content : '';
@@ -120,6 +125,7 @@ class URCR_Syndication_Restriction {
 	 * @param string $content Feed content.
 	 * @return string
 	 */
+	
 	public static function filter_elementor_feed_content( $content ) {
 		global $post;
 		return urcr_is_elementor_section_denied( $post ) ? '' : $content;
@@ -135,6 +141,7 @@ class URCR_Syndication_Restriction {
 	 * @param WP_Post|null $post    Post the excerpt belongs to.
 	 * @return string
 	 */
+	
 	public static function filter_elementor_excerpt( $excerpt, $post = null ) {
 		$post = get_post( $post );
 
@@ -153,6 +160,7 @@ class URCR_Syndication_Restriction {
 	 * @param int   $post_id Embedded post ID.
 	 * @return array|false
 	 */
+	
 	public static function filter_oembed( $data, $post_id ) {
 		return urcr_is_content_access_granted( $post_id ) ? $data : false;
 	}
@@ -163,6 +171,7 @@ class URCR_Syndication_Restriction {
 	 * @param array $args Sitemap query arguments.
 	 * @return array
 	 */
+	
 	public static function filter_sitemap_query( $args ) {
 		$args['urcr_sitemap'] = true;
 		return $args;
@@ -176,6 +185,7 @@ class URCR_Syndication_Restriction {
 	 * @param WP_Post $post Post to check.
 	 * @return bool
 	 */
+	
 	private static function is_access_granted( WP_Post $post ) {
 		static $granted = array();
 
@@ -198,6 +208,7 @@ class URCR_Syndication_Restriction {
 	 * @param int|WP_Post|null $post    Post the excerpt belongs to.
 	 * @return string
 	 */
+	
 	public static function filter_excerpt( $excerpt, $post = null ) {
 		if ( '' === $excerpt ) {
 			return $excerpt;
@@ -220,6 +231,7 @@ class URCR_Syndication_Restriction {
 	 * @param string $content Post content.
 	 * @return string
 	 */
+	
 	public static function filter_content( $content ) {
 		static $filtering = false;
 
@@ -265,6 +277,7 @@ class URCR_Syndication_Restriction {
 	 * @param array       $parsed_block Parsed block data.
 	 * @return string|null
 	 */
+	
 	public static function enter_latest_posts_block( $pre_render, $parsed_block ) {
 		if ( null !== $pre_render ) {
 			return $pre_render;
@@ -293,6 +306,7 @@ class URCR_Syndication_Restriction {
 	 * @param string $block_content Rendered block HTML.
 	 * @return string
 	 */
+	
 	public static function leave_latest_posts_block( $block_content ) {
 		if ( self::$latest_posts_depth > 0 ) {
 			--self::$latest_posts_depth;
@@ -308,6 +322,7 @@ class URCR_Syndication_Restriction {
 	 *
 	 * @return string
 	 */
+	
 	private static function get_restriction_message() {
 		$message = get_option( 'user_registration_content_restriction_message', '' );
 

@@ -47,6 +47,7 @@ if ( ! class_exists( 'UR_Settings_Approval_Link_Email', false ) ) :
 		/**
 		 * Constructor.
 		 */
+		
 		public function __construct() {
 			$this->id          = 'approval_link_email';
 			$this->title       = __( 'Admin Approval Request', 'user-registration' );
@@ -59,6 +60,7 @@ if ( ! class_exists( 'UR_Settings_Approval_Link_Email', false ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function get_settings() {
 			/**
 			 * Filter to add the options on settings.
@@ -138,6 +140,7 @@ if ( ! class_exists( 'UR_Settings_Approval_Link_Email', false ) ) :
 		 *
 		 * @return string $approval_msg Message content for approval link in email.
 		 */
+		
 		public function ur_get_approval_link_email() {
 			$body_content = __(
 				'<p style="margin: 0 0 16px 0; color: #000000; font-size: 16px; line-height: 1.6;">

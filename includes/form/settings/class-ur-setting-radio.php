@@ -19,6 +19,7 @@ class UR_Setting_Radio extends UR_Field_Settings {
 	/**
 	 * UR_Setting_Radio Class Constructor.
 	 */
+	
 	public function __construct() {
 		$this->field_id = 'radio_advance_setting';
 	}
@@ -29,6 +30,7 @@ class UR_Setting_Radio extends UR_Field_Settings {
 	 * @param array $field_data field data.
 	 * @return string $field_html Field HTML.
 	 */
+	
 	public function output( $field_data = array() ) {
 		$this->field_data = $field_data;
 		$this->register_fields();
@@ -39,6 +41,7 @@ class UR_Setting_Radio extends UR_Field_Settings {
 	/**
 	 * Register Fields.
 	 */
+	
 	public function register_fields() {
 		$fields = array(
 			'custom_class' => array(

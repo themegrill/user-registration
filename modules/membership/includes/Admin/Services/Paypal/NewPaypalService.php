@@ -119,6 +119,7 @@ class NewPaypalService {
 	/**
 	 * Constructor.
 	 */
+	
 	public function __construct() {
 		$this->members_orders_repository       = new MembersOrderRepository();
 		$this->members_subscription_repository = new MembersSubscriptionRepository();
@@ -145,6 +146,7 @@ class NewPaypalService {
 	 *
 	 * @return string|WP_Error
 	 */
+	
 	public function build_url( $data, $membership, $member_email, $subscription_id, $member_id, $response_data = array() ) {
 		$context = $this->prepare_paypal_context( $data, $membership, $member_email, $subscription_id, $member_id, $response_data );
 
@@ -243,6 +245,7 @@ class NewPaypalService {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	private function prepare_paypal_context( $data, $membership, $member_email, $subscription_id, $member_id, $response_data = array() ) {
 		$is_upgrading           = ! empty( $data['upgrade'] );
 		$paypal_options         = is_array( isset( $data['payment_gateways']['paypal'] ) ? $data['payment_gateways']['paypal'] : null ) ? $data['payment_gateways']['paypal'] : array();
@@ -500,6 +503,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function should_fallback_to_legacy_paypal( &$context ) {
 		$paypal_options = $context['paypal_options'];
 
@@ -527,7 +531,7 @@ class NewPaypalService {
 		}
 
 		// Legacy trial/proration/delayed upgrade flows are not a clean 1:1 REST map.
-		// if (
+		// if (.
 		// $context['is_subscription'] &&
 		// $context['is_upgrading'] &&
 		// (
@@ -536,19 +540,19 @@ class NewPaypalService {
 		// )
 		// ) {
 		// $context['fallback_reasons'][] = 'subscription_upgrade_with_trial_or_proration';
-		// return true;
+		// return true;.
 		// }
 
 		// Team subscription must have quantity when plan is quantity based.
-		// if (
+		// if (.
 		// $context['is_subscription'] &&
 		// $context['has_team'] &&
 		// ! empty( $context['data']['team_data']['seat_model'] ) &&
 		// 'fixed' !== $context['data']['team_data']['seat_model'] &&
-		// empty( $context['team_quantity'] )
+		// empty( $context['team_quantity'] ).
 		// ) {
 		// $context['fallback_reasons'][] = 'team_subscription_missing_quantity';
-		// return true;
+		// return true;.
 		// }
 
 		return false;
@@ -563,6 +567,7 @@ class NewPaypalService {
 	 *
 	 * @return float|WP_Error
 	 */
+	
 	private function resolve_membership_amount_or_fail( $data, $membership_metas, $member_id ) {
 		$membership_amount = 0.0;
 
@@ -651,6 +656,7 @@ class NewPaypalService {
 	 *
 	 * @return string
 	 */
+	
 	private function resolve_team_quantity( $data ) {
 		if ( empty( $data['team_id'] ) || empty( $data['team_data'] ) ) {
 			return '';
@@ -683,6 +689,7 @@ class NewPaypalService {
 	 *
 	 * @return string|WP_Error
 	 */
+	
 	private function create_paypal_one_time_order( $context ) {
 		$custom_id = $this->build_custom_id( $context );
 
@@ -784,6 +791,7 @@ class NewPaypalService {
 	 *
 	 * @return string|WP_Error
 	 */
+	
 	private function create_paypal_subscription_order( $context ) {
 		$plan_id = isset( $context['data']['paypal_plan_id'] ) ? $context['data']['paypal_plan_id'] : '';
 
@@ -814,12 +822,12 @@ class NewPaypalService {
 		}
 
 		// $plan_override = $this->build_subscription_plan_override( $context );
-		// if ( ! empty( $plan_override ) ) {
+		// if ( ! empty( $plan_override ) ) {.
 		// $payload['plan'] = $plan_override;
 		// }
 		$has_trial = ! empty( $context['data']['trial_status'] ) && 'on' === $context['data']['trial_status'];
 
-		// UR-4386: full-discount subs use a plain REGULAR plan + future start_time (below), not a
+		// UR-4386: full-discount subs use a plain REGULAR plan + future start_time (below), not a.
 		// discounted/$0 TRIAL override cycle.
 		$plan_override = array();
 		if ( ! $has_trial && empty( $context['is_full_discount_sub'] ) ) {
@@ -830,7 +838,7 @@ class NewPaypalService {
 			$payload['plan'] = $plan_override;
 		}
 
-		// Start time. UR-4386: for a 100% coupon the first period is free, so start billing one full
+		// Start time. UR-4386: for a 100% coupon the first period is free, so start billing one full.
 		// billing period out (nothing charged now); otherwise start almost immediately.
 		if ( ! empty( $context['is_full_discount_sub'] ) ) {
 			$sub_data              = ! empty( $context['has_team'] )
@@ -915,6 +923,7 @@ class NewPaypalService {
 	 *
 	 * @return string|WP_Error
 	 */
+	
 	private function revise_paypal_subscription_for_upgrade( $context ) {
 		$paypal_subscription_id = $context['existing_paypal_subscription_id'];
 		$new_plan_id            = isset( $context['data']['paypal_plan_id'] ) ? $context['data']['paypal_plan_id'] : '';
@@ -989,6 +998,7 @@ class NewPaypalService {
 	 *
 	 * @return array
 	 */
+	
 	private function build_subscription_plan_override( $context ) {
 		$override = array();
 
@@ -1087,6 +1097,7 @@ class NewPaypalService {
 	 *
 	 * @return void
 	 */
+	
 	private function set_order_checkout_meta( $order_id, $meta_key, $meta_value ) {
 		$order_id = absint( $order_id );
 		if ( ! $order_id ) {
@@ -1116,6 +1127,7 @@ class NewPaypalService {
 	 *
 	 * @return string
 	 */
+	
 	private function get_order_checkout_meta( $order_id, $meta_key ) {
 		$row = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( absint( $order_id ), $meta_key );
 
@@ -1129,6 +1141,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function is_local_order_completed( $order_id ) {
 		$order = $this->members_orders_repository->retrieve( absint( $order_id ) );
 
@@ -1143,6 +1156,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function is_capture_valid_for_order( $order, $resource ) {
 		$expected_amount   = (float) $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_order_amount' );
 		$expected_currency = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_order_currency' );
@@ -1165,6 +1179,7 @@ class NewPaypalService {
 	 *
 	 * @return string
 	 */
+	
 	private function build_custom_id( $context ) {
 		return $context['membership'] . '-' . $context['member_id'] . '-' . $context['data']['current_membership_id'] . '-' . $context['subscription_id'] . '-' . absint( isset( $context['response_data']['order_id'] ) ? $context['response_data']['order_id'] : 0 );
 	}
@@ -1176,6 +1191,7 @@ class NewPaypalService {
 	 *
 	 * @return string|WP_Error
 	 */
+	
 	private function extract_paypal_approval_url( $response ) {
 		if ( is_wp_error( $response ) ) {
 			return $response;
@@ -1217,6 +1233,7 @@ class NewPaypalService {
 	 *
 	 * @return void
 	 */
+	
 	public function handle_paypal_redirect_response( $params, $payer_id ) {
 		parse_str( $params, $url_params );
 
@@ -1342,8 +1359,8 @@ class NewPaypalService {
 		$is_deferred      = false;
 
 		// if buyer already returned and internal order is completed, just redirect .
-		// if ( 'completed' === ( isset( $member_order['status'] ) ? $member_order['status'] : '' ) ) {
-		// ur_membership_redirect_to_thank_you_page( $member_id, $member_order );
+		// if ( 'completed' === ( isset( $member_order['status'] ) ? $member_order['status'] : '' ) ) {.
+		// ur_membership_redirect_to_thank_you_page( $member_id, $member_order );.
 		// }
 
 		// REST one-time order capture.
@@ -1706,6 +1723,7 @@ class NewPaypalService {
 	 *
 	 * @return void
 	 */
+	
 	private function send_payment_success_email( $order_id, $member_subscription, $membership_metas, $member_id, $membership_id ) {
 		$email_service = new EmailService();
 		$order_detail  = $this->orders_repository->get_order_detail( $order_id );
@@ -1771,6 +1789,7 @@ class NewPaypalService {
 	 *
 	 * @return void
 	 */
+	
 	private function handle_auto_login_after_payment( $member_id ) {
 		$login_option = ur_get_user_login_option( $member_id );
 		$data         = apply_filters(
@@ -1793,6 +1812,7 @@ class NewPaypalService {
 	 *
 	 * @return void
 	 */
+	
 	public function handle_upgrade_for_paypal( $member_id, $subscription_id ) {
 		$get_user_old_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
 		$get_user_old_order        = json_decode( get_user_meta( $member_id, 'urm_previous_order_data', true ), true );
@@ -1886,6 +1906,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function is_pending_upgrade( $member_id, $parsed, $member_subscription ) {
 		$membership_process = urm_get_membership_process( $member_id );
 		$upgrade            = $membership_process['upgrade'][ $parsed['current_membership_id'] ?? '' ] ?? array();
@@ -1906,6 +1927,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	public function handle_webhook_event( $event ) {
 		if ( empty( $event ) || ! is_array( $event ) ) {
 			return false;
@@ -2008,6 +2030,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function handle_order_webhook_event( $event_type, $resource ) {
 		$custom_id = isset( $resource['purchase_units'][0]['custom_id'] ) ? $resource['purchase_units'][0]['custom_id'] : ( isset( $resource['custom_id'] ) ? $resource['custom_id'] : '' );
 
@@ -2020,7 +2043,7 @@ class NewPaypalService {
 		}
 
 		if ( empty( $custom_id ) ) {
-			// PAYMENT.CAPTURE.COMPLETED sends a capture resource with no purchase_units,
+			// PAYMENT.CAPTURE.COMPLETED sends a capture resource with no purchase_units,.
 			// so custom_id is absent. Look up the order by transaction ID instead.
 			if ( 'PAYMENT.CAPTURE.COMPLETED' === $event_type && ! empty( $resource['id'] ) ) {
 				$transaction_id = sanitize_text_field( $resource['id'] );
@@ -2240,6 +2263,7 @@ class NewPaypalService {
 	 * @param array $resource
 	 * @return bool
 	 */
+	
 	private function handle_subscription_payment_completed( $resource ) {
 		$paypal_subscription_id = sanitize_text_field( isset( $resource['billing_agreement_id'] ) ? $resource['billing_agreement_id'] : '' );
 
@@ -2298,6 +2322,7 @@ class NewPaypalService {
 	 * @param array  $resource
 	 * @return bool
 	 */
+	
 	private function handle_refund_webhook_event( $event_type, $resource ) {
 		if ( 'PAYMENT.CAPTURE.REFUNDED' === $event_type ) {
 			$transaction_id = null;
@@ -2358,6 +2383,7 @@ class NewPaypalService {
 	 * @param array $resource PayPal dispute resource.
 	 * @return bool
 	 */
+	
 	private function handle_paypal_dispute_created( $resource ) {
 		$order = $this->resolve_order_from_paypal_dispute( $resource );
 		if ( empty( $order['ID'] ) ) {
@@ -2414,6 +2440,7 @@ class NewPaypalService {
 	 * @param array $resource PayPal dispute resource.
 	 * @return bool
 	 */
+	
 	private function handle_paypal_dispute_resolved( $resource ) {
 		$order = $this->resolve_order_from_paypal_dispute( $resource );
 		if ( empty( $order['ID'] ) ) {
@@ -2466,6 +2493,7 @@ class NewPaypalService {
 	 * @param array $resource PayPal dispute resource.
 	 * @return bool
 	 */
+	
 	private function handle_paypal_dispute_updated( $resource ) {
 		$order = $this->resolve_order_from_paypal_dispute( $resource );
 		if ( empty( $order['ID'] ) ) {
@@ -2501,6 +2529,7 @@ class NewPaypalService {
 	 * @param array $resource Dispute resource.
 	 * @return bool
 	 */
+	
 	private function is_paypal_inquiry( $resource ) {
 		return isset( $resource['dispute_life_cycle_stage'] ) && 'INQUIRY' === strtoupper( (string) $resource['dispute_life_cycle_stage'] );
 	}
@@ -2511,6 +2540,7 @@ class NewPaypalService {
 	 * @param string $status Local flag status.
 	 * @return bool
 	 */
+	
 	private function is_final_paypal_dispute_status( $status ) {
 		return in_array( strtolower( (string) $status ), array( 'resolved', 'won', 'lost' ), true );
 	}
@@ -2521,6 +2551,7 @@ class NewPaypalService {
 	 * @param array $resource Dispute resource.
 	 * @return string
 	 */
+	
 	private function get_paypal_dispute_local_status( $resource ) {
 		$status = isset( $resource['status'] ) ? strtolower( sanitize_text_field( $resource['status'] ) ) : 'open';
 
@@ -2543,6 +2574,7 @@ class NewPaypalService {
 	 * @param array $resource Dispute resource.
 	 * @return array
 	 */
+	
 	private function resolve_order_from_paypal_dispute( $resource ) {
 		$transactions = isset( $resource['disputed_transactions'] ) ? $resource['disputed_transactions'] : array();
 		if ( empty( $transactions ) || ! is_array( $transactions ) ) {
@@ -2572,6 +2604,7 @@ class NewPaypalService {
 	 * @param string $status   Local status label.
 	 * @return void
 	 */
+	
 	private function flag_paypal_dispute( $order, $resource, $status ) {
 		$user_id = absint( $order['user_id'] ?? 0 );
 		if ( ! $user_id ) {
@@ -2601,6 +2634,7 @@ class NewPaypalService {
 	 * @param array $resource Dispute resource.
 	 * @return void
 	 */
+	
 	private function revoke_membership_for_paypal_dispute( $order, $resource ) {
 		$this->orders_repository->update( $order['ID'], array( 'status' => 'refunded' ) );
 
@@ -2656,6 +2690,7 @@ class NewPaypalService {
 	 * @param string $event_kind created|closed.
 	 * @return void
 	 */
+	
 	private function notify_admin_paypal_dispute( $order, $resource, $event_kind ) {
 		$recipients = get_option( 'user_registration_payments_admin_email_receipents', get_option( 'admin_email' ) );
 		$recipients = array_filter( array_map( 'trim', explode( ',', (string) $recipients ) ) );
@@ -2732,6 +2767,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function is_recurring_row( $member_subscription ) {
 		return '' !== (string) ( $member_subscription['billing_cycle'] ?? '' );
 	}
@@ -2746,6 +2782,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function has_pending_paypal_checkout( $member_subscription ) {
 		$latest_order = $this->orders_repository->get_order_by_subscription( $member_subscription['ID'] ?? 0 );
 
@@ -2773,6 +2810,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function is_current_paypal_subscription( $member_subscription, $member_id, $paypal_subscription_id, $event_type ) {
 		$row_paypal_id   = (string) ( $member_subscription['subscription_id'] ?? '' );
 		$is_new_and_live = 'BILLING.SUBSCRIPTION.ACTIVATED' === $event_type
@@ -2796,6 +2834,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function handle_subscription_webhook_event( $event_type, $resource ) {
 		$custom_id = isset( $resource['custom_id'] ) ? $resource['custom_id'] : '';
 		$parsed    = $this->parse_custom_id( $custom_id );
@@ -2842,6 +2881,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function process_subscription_webhook_event( $event_type, $member_id, $subscription_row_id, $paypal_subscription_id, $member_subscription, $parsed = array() ) {
 		if ( ! $this->is_current_paypal_subscription( $member_subscription, $member_id, $paypal_subscription_id, $event_type ) ) {
 			PaymentGatewayLogging::log_general(
@@ -2882,7 +2922,7 @@ class NewPaypalService {
 		}
 
 		if ( 'BILLING.SUBSCRIPTION.PAYMENT.FAILED' === $event_type && in_array( $current_status, self::TERMINAL_STATUSES, true ) ) {
-			return true; // ignore late failure events for already-terminated subscriptions
+			return true; // ignore late failure events for already-terminated subscriptions.
 		}
 
 		// A scheduled downgrade bills later; the row stays on the old subscription until the daily cron switches it.
@@ -3070,6 +3110,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function handle_subscription_sale_webhook_event( $resource ) {
 		$transaction_id         = sanitize_text_field( isset( $resource['id'] ) ? $resource['id'] : '' );
 		$paypal_subscription_id = sanitize_text_field( isset( $resource['billing_agreement_id'] ) ? $resource['billing_agreement_id'] : '' );
@@ -3267,6 +3308,7 @@ class NewPaypalService {
 	 *
 	 * @return array|null|false The new order, null when the sale was already recorded, false on failure.
 	 */
+	
 	private function record_subscription_sale_once( $membership_subscription, $transaction_id, $gross_amount, $created_at, $note ) {
 		$wpdb      = $this->orders_repository->wpdb();
 		$lock_name = 'urm_paypal_sale_' . md5( $transaction_id );
@@ -3350,6 +3392,7 @@ class NewPaypalService {
 	 *
 	 * @return bool False only when PayPal or the database could not be reached, so the caller can retry.
 	 */
+	
 	private function sync_subscription_from_paypal( $paypal_subscription_id ) {
 		$wpdb                    = $this->members_subscription_repository->wpdb();
 		$membership_subscription = $this->members_subscription_repository->get_subscription_by_subscription_id_meta( $paypal_subscription_id );
@@ -3470,6 +3513,7 @@ class NewPaypalService {
 	 *
 	 * @return string
 	 */
+	
 	private function later_date( $local_date, $remote_date ) {
 		return strtotime( $local_date ) > strtotime( $remote_date ) ? $local_date : $remote_date;
 	}
@@ -3481,6 +3525,7 @@ class NewPaypalService {
 	 *
 	 * @return int
 	 */
+	
 	private function renewal_min_completed_cycles( $remote ) {
 		$created             = strtotime( (string) ( $remote['create_time'] ?? '' ) );
 		$started             = strtotime( (string) ( $remote['start_time'] ?? '' ) );
@@ -3496,6 +3541,7 @@ class NewPaypalService {
 	 *
 	 * @return int
 	 */
+	
 	private function count_completed_cycles( $remote ) {
 		$executions = $remote['billing_info']['cycle_executions'] ?? array();
 
@@ -3510,6 +3556,7 @@ class NewPaypalService {
 	 *
 	 * @return int
 	 */
+	
 	private function backfill_window_start( $last_synced, $now ) {
 		$from = ! empty( $last_synced ) ? (int) $last_synced - self::BACKFILL_WINDOW_OVERLAP : $now - DAY_IN_SECONDS;
 
@@ -3523,6 +3570,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	public function has_backfill_failure() {
 		return $this->backfill_failed;
 	}
@@ -3534,6 +3582,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function backfill_write_succeeded( $result ) {
 		if ( false === $result ) {
 			$this->backfill_failed = true;
@@ -3549,6 +3598,7 @@ class NewPaypalService {
 	 *
 	 * @return array
 	 */
+	
 	private function parse_custom_id( $custom_id ) {
 		$parts = explode( '-', (string) $custom_id );
 
@@ -3570,6 +3620,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	public function validate_setup( $membership_type ) {
 		$paypal_enabled        = get_option( 'user_registration_paypal_enabled', '' );
 		$is_old_paypal_install = ur_is_paypal_old_installation();
@@ -3612,6 +3663,7 @@ class NewPaypalService {
 	 *
 	 * @return array
 	 */
+	
 	public function cancel_subscription( $order, $subscription, $force_cancel = false ) {
 		if ( empty( $subscription['subscription_id'] ) ) {
 			$message = esc_html__( 'PayPal subscription ID not present.', 'user-registration' );
@@ -3690,6 +3742,7 @@ class NewPaypalService {
 	 *
 	 * @return array
 	 */
+	
 	public function reactivate_subscription( $subscription_id ) {
 		$paypal_options = $this->get_paypal_rest_credentials();
 
@@ -3749,6 +3802,7 @@ class NewPaypalService {
 	 *
 	 * @return array
 	 */
+	
 	public function retry_subscription( $subscription ) {
 		$response = array(
 			'status'  => false,
@@ -3812,6 +3866,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	public function validate_ipn( $payment_mode ) {
 		// REST should use webhook verification instead of IPN.
 		// Returning false prevents accidental IPN usage in new flow.
@@ -3841,6 +3896,7 @@ class NewPaypalService {
 	 * @return void
 	 * @throws Exception
 	 */
+	
 	public function handle_membership_paypal_ipn( $data ) {
 		// REST should use webhooks, but delegate for compatibility where old listener still exists.
 		$this->legacy_service->handle_membership_paypal_ipn( $data );
@@ -3851,6 +3907,7 @@ class NewPaypalService {
 	 *
 	 * @return string
 	 */
+	
 	private function get_paypal_mode() {
 		return get_option( 'user_registration_global_paypal_mode', 'test' ) === 'test' ? 'test' : 'production';
 	}
@@ -3861,6 +3918,7 @@ class NewPaypalService {
 	 *
 	 * @return string 'live' or 'test'
 	 */
+	
 	private function get_paypal_mode_key() {
 		return 'production' === $this->get_paypal_mode() ? 'live' : 'test';
 	}
@@ -3870,6 +3928,7 @@ class NewPaypalService {
 	 *
 	 * @return array
 	 */
+	
 	private function get_paypal_rest_credentials() {
 		$mode     = $this->get_paypal_mode();
 		$mode_key = $this->get_paypal_mode_key();
@@ -3889,6 +3948,7 @@ class NewPaypalService {
 	 *
 	 * @return string
 	 */
+	
 	private function get_paypal_api_base_url( $mode ) {
 		return 'production' === $mode
 			? 'https://api-m.paypal.com'
@@ -3902,6 +3962,7 @@ class NewPaypalService {
 	 *
 	 * @return string|WP_Error
 	 */
+	
 	private function get_paypal_access_token( $paypal_options ) {
 		$client_id  = trim( (string) ( isset( $paypal_options['client_id'] ) ? $paypal_options['client_id'] : '' ) );
 		$secret_key = trim( (string) ( isset( $paypal_options['secret_key'] ) ? $paypal_options['secret_key'] : '' ) );
@@ -3958,6 +4019,7 @@ class NewPaypalService {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	private function paypal_rest_request( $method, $path, $payload, $paypal_options ) {
 		$access_token = $this->get_paypal_access_token( $paypal_options );
 		if ( is_wp_error( $access_token ) ) {
@@ -4014,6 +4076,7 @@ class NewPaypalService {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	private function create_paypal_rest_order( $payload, $paypal_options ) {
 		return $this->paypal_rest_request( 'POST', '/v2/checkout/orders', $payload, $paypal_options );
 	}
@@ -4026,6 +4089,7 @@ class NewPaypalService {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	private function capture_paypal_order( $order_id, $paypal_options ) {
 		return $this->paypal_rest_request(
 			'POST',
@@ -4043,6 +4107,7 @@ class NewPaypalService {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	private function create_paypal_subscription( $payload, $paypal_options ) {
 		return $this->paypal_rest_request( 'POST', '/v1/billing/subscriptions', $payload, $paypal_options );
 	}
@@ -4055,6 +4120,7 @@ class NewPaypalService {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	private function get_paypal_subscription( $subscription_id, $paypal_options ) {
 		return $this->paypal_rest_request(
 			'GET',
@@ -4072,6 +4138,7 @@ class NewPaypalService {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	private function get_paypal_subscription_transactions( $subscription_id, $paypal_options ) {
 		$start_time = gmdate( 'Y-m-d\TH:i:s\Z', strtotime( '-1 hour' ) );
 		$end_time   = gmdate( 'Y-m-d\TH:i:s\Z' );
@@ -4093,6 +4160,7 @@ class NewPaypalService {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	private function revise_paypal_subscription( $paypal_subscription_id, $payload, $paypal_options ) {
 		return $this->paypal_rest_request(
 			'POST',
@@ -4111,6 +4179,7 @@ class NewPaypalService {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	private function suspend_paypal_subscription( $subscription_id, $payload, $paypal_options ) {
 		return $this->paypal_rest_request(
 			'POST',
@@ -4120,6 +4189,13 @@ class NewPaypalService {
 		);
 	}
 
+	/**
+	 * Cancel paypal subscription.
+	 *
+	 * @param mixed $subscription_id Subscription id.
+	 * @param mixed $payload Payload.
+	 * @param mixed $paypal_options Paypal options.
+	 */
 	private function cancel_paypal_subscription( $subscription_id, $payload, $paypal_options ) {
 		return $this->paypal_rest_request(
 			'POST',
@@ -4129,6 +4205,11 @@ class NewPaypalService {
 		);
 	}
 
+	/**
+	 * Cancel suspended subscription.
+	 *
+	 * @param mixed $subscription_id Subscription id.
+	 */
 	public function cancel_suspended_subscription( $subscription_id ) {
 		$paypal_options = $this->get_paypal_rest_credentials();
 		return $this->cancel_paypal_subscription(
@@ -4145,6 +4226,7 @@ class NewPaypalService {
 	 * @param string $subscription_id PayPal subscription ID.
 	 * @return bool
 	 */
+	
 	public function is_paypal_subscription_active( $subscription_id ) {
 		$details = $this->get_paypal_subscription( $subscription_id, $this->get_paypal_rest_credentials() );
 		return ! is_wp_error( $details ) && 'ACTIVE' === strtoupper( isset( $details['status'] ) ? $details['status'] : '' );
@@ -4156,6 +4238,7 @@ class NewPaypalService {
 	 * @param string $subscription_id PayPal subscription ID.
 	 * @return array|WP_Error PayPal details or a retryable lookup error.
 	 */
+	
 	public function get_scheduled_subscription_details( $subscription_id ) {
 		return $this->get_paypal_subscription( $subscription_id, $this->get_paypal_rest_credentials() );
 	}
@@ -4169,6 +4252,7 @@ class NewPaypalService {
 	 * @param string $paypal_id Outgoing PayPal ID.
 	 * @return bool|WP_Error Whether cancellation is expected, or verification failed.
 	 */
+	
 	private function is_expected_scheduled_cancellation( $member_id, $row_id, $paypal_id ) {
 		$marker   = get_user_meta( $member_id, self::SCHEDULED_SUBSCRIPTION_META_PREFIX . $row_id, true );
 		$expected = get_user_meta( $member_id, self::EXPECTED_CANCEL_META_PREFIX . $paypal_id, true );
@@ -4193,6 +4277,7 @@ class NewPaypalService {
 	}
 
 	/** Show actionable cancellation failures to site administrators. */
+	
 	public static function user_registration_scheduled_cancellation_notice() {
 		$screen = get_current_screen();
 		if ( ! current_user_can( 'manage_options' ) || ! $screen || false === strpos( $screen->id, 'user-registration' ) ) {
@@ -4232,6 +4317,7 @@ class NewPaypalService {
 	 * @param int $subscription_id Local subscription row ID.
 	 * @return bool Whether outgoing billing is confirmed stopped.
 	 */
+	
 	public function cancel_scheduled_subscription_on_approval( $member_id, $subscription_id ) {
 		$lock_name = 'urm_paypal_scheduled_cancel_' . absint( $subscription_id );
 		$lock      = $this->subscription_repository->acquire_lock( $lock_name, self::SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT );
@@ -4316,6 +4402,7 @@ class NewPaypalService {
 	 *
 	 * @return array|WP_Error
 	 */
+	
 	private function activate_paypal_subscription( $subscription_id, $payload, $paypal_options ) {
 		return $this->paypal_rest_request(
 			'POST',
@@ -4332,6 +4419,7 @@ class NewPaypalService {
 	 *
 	 * @return string
 	 */
+	
 	private function extract_capture_id_from_order_response( $capture_response ) {
 		if ( ! empty( $capture_response['purchase_units'][0]['payments']['captures'][0]['id'] ) ) {
 			return sanitize_text_field( $capture_response['purchase_units'][0]['payments']['captures'][0]['id'] );
@@ -4351,6 +4439,7 @@ class NewPaypalService {
 	 * @param array  $paypal_options
 	 * @return bool
 	 */
+	
 	private function paypal_resource_exists( $path, $paypal_options ) {
 		$response = $this->paypal_rest_request( 'GET', $path, null, $paypal_options );
 		return ! is_wp_error( $response ) && ! empty( $response['id'] );
@@ -4364,6 +4453,7 @@ class NewPaypalService {
 	 * @param array $context
 	 * @return string|WP_Error
 	 */
+	
 	private function get_or_create_paypal_plan_id( $context ) {
 		// 1. Runtime-provided plan id.
 		$plan_id = isset( $context['data']['paypal_plan_id'] ) ? $context['data']['paypal_plan_id'] : '';
@@ -4421,6 +4511,7 @@ class NewPaypalService {
 	 * @param array $context
 	 * @return string|WP_Error
 	 */
+	
 	private function get_or_create_paypal_product_id( $context ) {
 		$product_id = get_post_meta( $context['membership'], '_urm_paypal_product_id', true );
 		if ( ! empty( $product_id ) ) {
@@ -4465,6 +4556,7 @@ class NewPaypalService {
 	 * @param string $product_id
 	 * @return array
 	 */
+	
 	private function build_paypal_plan_payload( $context, $product_id ) {
 		$subscription_data = ! empty( $context['has_team'] )
 		? array(
@@ -4608,6 +4700,7 @@ class NewPaypalService {
 	 * @param array $context
 	 * @return string
 	 */
+	
 	private function build_paypal_plan_cache_key( $context ) {
 		$subscription_data = ! empty( $context['has_team'] )
 		? array(
@@ -4642,6 +4735,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	private function has_priced_first_cycle( $context ) {
 		if ( ! empty( $context['data']['trial_status'] ) && 'on' === $context['data']['trial_status'] ) {
 			return false;
@@ -4663,6 +4757,7 @@ class NewPaypalService {
 	 * @param array $paypal_options
 	 * @return array|WP_Error
 	 */
+	
 	private function create_paypal_product( $payload, $paypal_options ) {
 		return $this->paypal_rest_request(
 			'POST',
@@ -4679,6 +4774,7 @@ class NewPaypalService {
 	 * @param array $paypal_options
 	 * @return array|WP_Error
 	 */
+	
 	private function create_paypal_plan( $payload, $paypal_options ) {
 		return $this->paypal_rest_request(
 			'POST',
@@ -4694,7 +4790,7 @@ class NewPaypalService {
 	 * @return string
 	 */
 	// -------------------------------------------------------------------------
-	// Missed-payment backfill (hourly cron)
+	// Missed-payment backfill (hourly cron).
 	// -------------------------------------------------------------------------
 
 	/**
@@ -4702,6 +4798,7 @@ class NewPaypalService {
 	 *
 	 * @return bool
 	 */
+	
 	public function has_rest_credentials() {
 		$options = $this->get_paypal_rest_credentials();
 		return ! empty( trim( (string) ( $options['client_id'] ?? '' ) ) )
@@ -4714,6 +4811,7 @@ class NewPaypalService {
 	 * @param string $paypal_status Raw PayPal status (e.g. "ACTIVE").
 	 * @return string Local status string, or empty string if unmapped.
 	 */
+	
 	private function map_paypal_subscription_status( $paypal_status ) {
 		$map = array(
 			'ACTIVE'           => 'active',
@@ -4736,6 +4834,7 @@ class NewPaypalService {
 	 *
 	 * @return string|WP_Error Local status ('' when unrecognised), or the request error.
 	 */
+	
 	private function get_live_local_status( $paypal_subscription_id, $paypal_options, &$cache ) {
 		if ( ! isset( $cache[ $paypal_subscription_id ] ) ) {
 			$cache[ $paypal_subscription_id ] = $this->get_paypal_subscription( $paypal_subscription_id, $paypal_options );
@@ -4756,6 +4855,7 @@ class NewPaypalService {
 	 * @param array  $paypal_options REST credentials.
 	 * @return array|\WP_Error Flat array of event objects, or WP_Error on failure.
 	 */
+	
 	private function get_paypal_webhook_events( $event_type, $start_time, $end_time, $paypal_options ) {
 		$all_events = array();
 		$path       = sprintf(
@@ -4801,6 +4901,7 @@ class NewPaypalService {
 	 * @param array  $paypal_options
 	 * @return array|WP_Error
 	 */
+	
 	private function get_paypal_order_details( $order_id, $paypal_options ) {
 		return $this->paypal_rest_request(
 			'GET',
@@ -4810,6 +4911,12 @@ class NewPaypalService {
 		);
 	}
 
+	/**
+	 * Get paypal sale details.
+	 *
+	 * @param mixed $sale_id Sale id.
+	 * @param mixed $paypal_options Paypal options.
+	 */
 	private function get_paypal_sale_details( $sale_id, $paypal_options ) {
 		return $this->paypal_rest_request(
 			'GET',
@@ -4819,6 +4926,11 @@ class NewPaypalService {
 		);
 	}
 
+	/**
+	 * Map paypal sale state.
+	 *
+	 * @param mixed $state State.
+	 */
 	private function map_paypal_sale_state( $state ) {
 		$map = array(
 			'completed'          => 'completed',
@@ -4831,6 +4943,12 @@ class NewPaypalService {
 		return isset( $map[ $key ] ) ? $map[ $key ] : 'completed';
 	}
 
+	/**
+	 * Get paypal capture details.
+	 *
+	 * @param mixed $capture_id Capture id.
+	 * @param mixed $paypal_options Paypal options.
+	 */
 	private function get_paypal_capture_details( $capture_id, $paypal_options ) {
 		return $this->paypal_rest_request(
 			'GET',
@@ -4840,6 +4958,11 @@ class NewPaypalService {
 		);
 	}
 
+	/**
+	 * Map paypal capture status.
+	 *
+	 * @param mixed $status Status.
+	 */
 	private function map_paypal_capture_status( $status ) {
 		$map = array(
 			'COMPLETED'          => 'completed',
@@ -4867,6 +4990,7 @@ class NewPaypalService {
 	 * @param int $now         Current Unix timestamp.
 	 * @return void
 	 */
+	
 	public function run_missed_subscription_backfill( $last_synced, $now ) {
 		$logger = ur_get_logger();
 
@@ -4924,8 +5048,8 @@ class NewPaypalService {
 			$all_events = array_merge( $all_events, $events );
 		}
 
-		// Sort ascending by create_time so the most recent event for each subscription
-		// is processed last and its status wins — avoids an old ACTIVATED event
+		// Sort ascending by create_time so the most recent event for each subscription.
+		// is processed last and its status wins — avoids an old ACTIVATED event.
 		// overriding a newer SUSPENDED/CANCELLED event when both fall in the same window.
 		usort(
 			$all_events,
@@ -5278,6 +5402,7 @@ class NewPaypalService {
 	 * @param int $now         Current Unix timestamp.
 	 * @return void
 	 */
+	
 	public function run_missed_payment_backfill( $last_synced, $now ) {
 		$logger = ur_get_logger();
 
@@ -5590,6 +5715,7 @@ class NewPaypalService {
 	 * @param int $now         Current Unix timestamp.
 	 * @return void
 	 */
+	
 	public function run_missed_onetime_payment_backfill( $last_synced, $now ) {
 		$logger = ur_get_logger();
 
@@ -5777,7 +5903,7 @@ class NewPaypalService {
 			);
 		}
 
-		// Second pass: activate subscriptions for orders already completed locally
+		// Second pass: activate subscriptions for orders already completed locally.
 		// but whose subscription status was never flipped to active.
 		$orphaned        = $this->orders_repository->get_completed_paypal_onetime_with_pending_subscription();
 		$count_activated = 0;
@@ -5860,6 +5986,7 @@ class NewPaypalService {
 	 * @param int $now         Current Unix timestamp.
 	 * @return void
 	 */
+	
 	public function run_missed_refund_backfill( $last_synced, $now ) {
 		$logger = ur_get_logger();
 
@@ -5991,6 +6118,7 @@ class NewPaypalService {
 	 * @param int $now         Current Unix timestamp.
 	 * @return void
 	 */
+	
 	public function run_missed_dispute_backfill( $last_synced, $now ) {
 		$logger = ur_get_logger();
 
@@ -6068,6 +6196,9 @@ class NewPaypalService {
 
 	// -------------------------------------------------------------------------
 
+	/**
+	 * Get webhook url.
+	 */
 	public function get_webhook_url() {
 		return rest_url( 'user-registration/paypal-webhook' );
 	}
@@ -6082,6 +6213,7 @@ class NewPaypalService {
 	 * @param array $paypal_options Credentials array (mode, client_id, secret_key).
 	 * @return string|WP_Error Webhook ID on success, WP_Error on failure.
 	 */
+	
 	public function register_or_update_webhook( $paypal_options ) {
 		$webhook_url = $this->get_webhook_url();
 		$event_types = array(
@@ -6112,7 +6244,7 @@ class NewPaypalService {
 			'info'
 		);
 
-		// PayPal requires HTTPS for webhook URLs. Skip registration on non-HTTPS
+		// PayPal requires HTTPS for webhook URLs. Skip registration on non-HTTPS.
 		// sites (e.g. local dev) and log a notice so the user knows why.
 		if ( 0 !== strpos( $webhook_url, 'https://' ) ) {
 			PaymentGatewayLogging::log_general(
@@ -6308,6 +6440,7 @@ class NewPaypalService {
 	 * @param array  $paypal_options Credentials (mode, client_id, secret_key).
 	 * @return bool True if PayPal confirms the signature is valid.
 	 */
+	
 	public function verify_webhook_signature( $headers, $body, $webhook_id, $paypal_options ) {
 		$event = json_decode( $body, true );
 

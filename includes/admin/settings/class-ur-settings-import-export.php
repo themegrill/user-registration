@@ -28,6 +28,7 @@ if ( ! class_exists( 'UR_Settings_Import_Export' ) ) :
 		/**
 		 * Constructor.
 		 */
+		
 		public function __construct() {
 
 			$this->id    = 'advanced';
@@ -43,10 +44,11 @@ if ( ! class_exists( 'UR_Settings_Import_Export' ) ) :
 		 *
 		 * @return array
 		 */
+		
 		public function get_parts( $sections ) {
 			global $current_section;
 
-			if( 'import-export' !== $current_section ) return $sections;
+			if ( 'import-export' !== $current_section ) return $sections;
 
 			$sections = array(
 				''                    => __( 'Export Members', 'user-registration' ),
@@ -59,11 +61,12 @@ if ( ! class_exists( 'UR_Settings_Import_Export' ) ) :
 		/**
 		 * Output the settings.
 		 */
+		
 		public function output() {
 
 			global $current_section;
 			global $current_section_part;
-			if( 'import-export' !== $current_section ) return;
+			if ( 'import-export' !== $current_section ) return;
 
 			add_filter( 'user_registration_settings_hide_save_button', '__return_true' );
 			if ( '' === $current_section_part ) {
@@ -82,6 +85,7 @@ if ( ! class_exists( 'UR_Settings_Import_Export' ) ) :
 		/**
 		 * Save settings
 		 */
+		
 		public function save() {
 
 			global $current_section;

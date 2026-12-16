@@ -21,6 +21,7 @@ class URCR_Post_Types {
 	/**
 	 * Initialize hooks.
 	 */
+	
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_post_types' ) );
 	}
@@ -30,6 +31,7 @@ class URCR_Post_Types {
 	 *
 	 * @since 4.0
 	 */
+	
 	public static function register_post_types() {
 		$post_type = 'urcr_access_rule';
 

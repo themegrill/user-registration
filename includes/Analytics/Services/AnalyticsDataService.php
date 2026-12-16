@@ -19,6 +19,7 @@ class AnalyticsDataService {
 	 * @param string $unit
 	 * @return array
 	 */
+	
 	public function get_date_range_members_data( $start_date, $end_date, $unit = 'day' ) {
 		global $wpdb;
 
@@ -136,6 +137,7 @@ class AnalyticsDataService {
 	 * @param array $member_ids
 	 * @return array
 	 */
+	
 	protected function fetch_member_meta_bulk( $member_ids ) {
 		if ( empty( $member_ids ) ) {
 			return array();
@@ -177,6 +179,7 @@ class AnalyticsDataService {
 	 * @param float $previous
 	 * @return float Percentage
 	 */
+	
 	public function calculate_percentage_change( $current, $previous ) {
 		$current  = (float) $current;
 		$previous = (float) $previous;
@@ -197,6 +200,7 @@ class AnalyticsDataService {
 	 * @param int $end_date
 	 * @return int
 	 */
+	
 	public function get_refunds_count( $start_date, $end_date ) {
 		global $wpdb;
 		$orders_table = TableList::orders_table();
@@ -226,6 +230,7 @@ class AnalyticsDataService {
 	 * @param string $table_name
 	 * @return bool
 	 */
+	
 	protected function table_exists( $table_name ) {
 		global $wpdb;
 		$result = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) );
@@ -238,6 +243,7 @@ class AnalyticsDataService {
 	 * @param string $unit
 	 * @return array
 	 */
+	
 	protected function generate_date_keys( $start_date, $end_date, $unit = 'day' ) {
 		$date_keys = array();
 
@@ -280,7 +286,7 @@ class AnalyticsDataService {
 			$end_date_obj->setTimestamp( $end_date );
 			$end_date_obj->setTime( 23, 59, 59 );
 			$day_of_week    = (int) $current_date->format( 'w' );
-			$days_to_monday = ( $day_of_week === 0 ? 6 : $day_of_week - 1 );
+			$days_to_monday = ( 0 === $day_of_week ? 6 : $day_of_week - 1 );
 			$current_date->modify( "-{$days_to_monday} days" );
 			$current_date->setTime( 0, 0, 0 );
 
@@ -304,6 +310,7 @@ class AnalyticsDataService {
 	 * @param mixed $default_value
 	 * @return array
 	 */
+	
 	protected function initialize_data_structure( $date_keys, $default_value ) {
 		$data = array();
 		foreach ( $date_keys as $key ) {
@@ -318,6 +325,7 @@ class AnalyticsDataService {
 	 * @param string $unit
 	 * @return array
 	 */
+	
 	public function initialize_daily_data_structure( $start_date, $end_date, $unit = 'day' ) {
 		$date_keys = $this->generate_date_keys( $start_date, $end_date, $unit );
 
@@ -343,6 +351,7 @@ class AnalyticsDataService {
 	 * @param int|null $membership
 	 * @return array
 	 */
+	
 	public function get_revenue_date_range_data( $start_date, $end_date, $unit = 'day', $scope = 'all', $membership = null ) {
 		global $wpdb;
 		$orders_table = ( new TableList() )->orders_table();
@@ -518,6 +527,13 @@ class AnalyticsDataService {
 		);
 	}
 
+	/**
+	 * Get single item revenue data.
+	 *
+	 * @param mixed $start_date Start date.
+	 * @param mixed $end_date End date.
+	 * @param mixed $unit Unit.
+	 */
 	public function get_single_item_revenue_data( $start_date, $end_date, $unit = 'day' ) {
 		/** @var \wpdb $wpdb */
 		global $wpdb;

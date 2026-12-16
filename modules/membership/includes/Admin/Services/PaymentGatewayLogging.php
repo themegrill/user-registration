@@ -30,23 +30,25 @@ class PaymentGatewayLogging {
 	/**
 	 * Constructor - Add filter to format log entries with context
 	 */
+	
 	public function __construct() {
-		// add_filter( 'user_registration_format_log_entry', array( $this, 'format_log_entry_with_context' ), 10, 2 );
+		// add_filter( 'user_registration_format_log_entry', array( $this, 'format_log_entry_with_context' ), 10, 2 );.
 	}
 
 	/**
 	 * Format log entry to include context data
 	 *
 	 * @param string $entry Formatted log entry
-	 * @param array $data Log data containing timestamp, level, message, context
+	 * @param array  $data Log data containing timestamp, level, message, context
 	 * @return string Modified log entry
 	 */
+	
 	public function format_log_entry_with_context( $entry, $data ) {
-		// Only add context for payment gateway logs
+		// Only add context for payment gateway logs.
 		if ( ! empty( $data['context'] ) && isset( $data['context']['source'] ) && strpos( $data['context']['source'], 'urm-pg-' ) === 0 ) {
 			$context = $data['context'];
 
-			// Remove internal keys
+			// Remove internal keys.
 			unset( $context['source'], $context['tag'], $context['_legacy'] );
 
 			if ( ! empty( $context ) ) {
@@ -70,19 +72,20 @@ class PaymentGatewayLogging {
 	 * @param string $gateway Payment gateway name (e.g., 'paypal', 'stripe')
 	 * @param string $message Log message
 	 * @param string $level Log level (info, notice, warning, error)
-	 * @param array $context Additional context data
+	 * @param array  $context Additional context data
 	 */
+	
 	public static function log( $gateway, $message, $level = 'info', $context = array() ) {
-		// Initialize the class to ensure filter is added
+		// Initialize the class to ensure filter is added.
 		static $instance = null;
 		if ( null === $instance ) {
 			$instance = new self();
 		}
 
-		// Use gateway-specific source name for separate log files
+		// Use gateway-specific source name for separate log files.
 		$source             = 'urm-pg-' . sanitize_title( $gateway );
 		$context['source']  = $source;
-		$context['gateway'] = $gateway; // Add gateway info to context
+		$context['gateway'] = $gateway; // Add gateway info to context.
 
 		ur_get_logger()->log( $level, $message, $context );
 	}
@@ -93,8 +96,9 @@ class PaymentGatewayLogging {
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
 	 * @param string $level Log level (default: info)
-	 * @param array $context Additional context data
+	 * @param array  $context Additional context data
 	 */
+	
 	public static function log_general( $gateway, $message, $level = 'info', $context = array() ) {
 		self::log( $gateway, $message, $level, $context );
 	}
@@ -104,8 +108,9 @@ class PaymentGatewayLogging {
 	 *
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
-	 * @param array $context Additional context data (should include: member_id, membership_id, amount, currency)
+	 * @param array  $context Additional context data (should include: member_id, membership_id, amount, currency)
 	 */
+	
 	public static function log_transaction_start( $gateway, $message, $context = array() ) {
 		$context['event_type'] = 'transaction_start';
 		self::log( $gateway, $message, 'info', $context );
@@ -116,8 +121,9 @@ class PaymentGatewayLogging {
 	 *
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
-	 * @param array $context Additional context data (should include: transaction_id, member_id, amount, payment_method)
+	 * @param array  $context Additional context data (should include: transaction_id, member_id, amount, payment_method)
 	 */
+	
 	public static function log_transaction_success( $gateway, $message, $context = array() ) {
 		$context['event_type'] = 'transaction_success';
 		self::log( $gateway, $message, 'success', $context );
@@ -128,8 +134,9 @@ class PaymentGatewayLogging {
 	 *
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
-	 * @param array $context Additional context data (should include: error_code, error_message, member_id)
+	 * @param array  $context Additional context data (should include: error_code, error_message, member_id)
 	 */
+	
 	public static function log_transaction_failure( $gateway, $message, $context = array() ) {
 		$context['event_type'] = 'transaction_failure';
 		self::log( $gateway, $message, 'error', $context );
@@ -140,8 +147,9 @@ class PaymentGatewayLogging {
 	 *
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
-	 * @param array $context Additional context data (should include: webhook_type, webhook_id, raw_data)
+	 * @param array  $context Additional context data (should include: webhook_type, webhook_id, raw_data)
 	 */
+	
 	public static function log_webhook_received( $gateway, $message, $context = array() ) {
 		$context['event_type'] = 'webhook_received';
 		self::log( $gateway, $message, 'info', $context );
@@ -152,8 +160,9 @@ class PaymentGatewayLogging {
 	 *
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
-	 * @param array $context Additional context data (should include: webhook_type, processing_result, member_id)
+	 * @param array  $context Additional context data (should include: webhook_type, processing_result, member_id)
 	 */
+	
 	public static function log_webhook_processed( $gateway, $message, $context = array() ) {
 		$context['event_type'] = 'webhook_processed';
 		self::log( $gateway, $message, 'notice', $context );
@@ -164,8 +173,9 @@ class PaymentGatewayLogging {
 	 *
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
-	 * @param array $context Additional context data (should include: endpoint, method, request_data)
+	 * @param array  $context Additional context data (should include: endpoint, method, request_data)
 	 */
+	
 	public static function log_api_request( $gateway, $message, $context = array() ) {
 		$context['event_type'] = 'api_request';
 		self::log( $gateway, $message, 'debug', $context );
@@ -176,8 +186,9 @@ class PaymentGatewayLogging {
 	 *
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
-	 * @param array $context Additional context data (should include: status_code, response_data, response_time)
+	 * @param array  $context Additional context data (should include: status_code, response_data, response_time)
 	 */
+	
 	public static function log_api_response( $gateway, $message, $context = array() ) {
 		$context['event_type'] = 'api_response';
 		self::log( $gateway, $message, 'debug', $context );
@@ -188,8 +199,9 @@ class PaymentGatewayLogging {
 	 *
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
-	 * @param array $context Additional context data (should include: subscription_id, member_id, cancellation_reason)
+	 * @param array  $context Additional context data (should include: subscription_id, member_id, cancellation_reason)
 	 */
+	
 	public static function log_subscription_cancellation( $gateway, $message, $context = array() ) {
 		$context['event_type'] = 'subscription_cancellation';
 		self::log( $gateway, $message, 'notice', $context );
@@ -200,8 +212,9 @@ class PaymentGatewayLogging {
 	 *
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
-	 * @param array $context Additional context data (should include: subscription_id, member_id, reactivation_reason)
+	 * @param array  $context Additional context data (should include: subscription_id, member_id, reactivation_reason)
 	 */
+	
 	public static function log_subscription_reactivation( $gateway, $message, $context = array() ) {
 		$context['event_type'] = 'subscription_reactivation';
 		self::log( $gateway, $message, 'notice', $context );
@@ -212,8 +225,9 @@ class PaymentGatewayLogging {
 	 *
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
-	 * @param array $context Additional context data (should include: validation_result, transaction_id, validation_method)
+	 * @param array  $context Additional context data (should include: validation_result, transaction_id, validation_method)
 	 */
+	
 	public static function log_payment_validation( $gateway, $message, $context = array() ) {
 		$context['event_type'] = 'payment_validation';
 		self::log( $gateway, $message, 'info', $context );
@@ -224,8 +238,9 @@ class PaymentGatewayLogging {
 	 *
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
-	 * @param array $context Additional context data (should include: error_code, error_details, stack_trace)
+	 * @param array  $context Additional context data (should include: error_code, error_details, stack_trace)
 	 */
+	
 	public static function log_error( $gateway, $message, $context = array() ) {
 		$context['event_type'] = 'error';
 		self::log( $gateway, $message, 'error', $context );
@@ -236,8 +251,9 @@ class PaymentGatewayLogging {
 	 *
 	 * @param string $gateway Payment gateway name
 	 * @param string $message Log message
-	 * @param array $context Additional context data (should include: debug_data, function_name, line_number)
+	 * @param array  $context Additional context data (should include: debug_data, function_name, line_number)
 	 */
+	
 	public static function log_debug( $gateway, $message, $context = array() ) {
 		$context['event_type'] = 'debug';
 		self::log( $gateway, $message, 'debug', $context );

@@ -11,6 +11,9 @@ use WPEverest\URMembership\TableList;
 class MembershipGroupRepository extends BaseRepository implements MembershipGroupInterface {
 	protected $table, $posts_meta_table;
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->table            = TableList::posts_table();
 		$this->posts_meta_table = TableList::posts_meta_table();
@@ -19,9 +22,10 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	/**
 	 * @return array
 	 */
+	
 	public function get_all_membership_groups() {
 
-		// TODO : maybe change this raw queries to wp_Query
+		// TODO : maybe change this raw queries to wp_Query.
 
 		$sql               = " SELECT wpp.ID, wpp.post_title, wpp.post_content, wpp.post_status, wpp.post_type, wpm.meta_value FROM $this->table wpp JOIN $this->posts_meta_table wpm on wpm.post_id = wpp.ID WHERE wpm.meta_key = 'urmg_memberships' AND wpp.post_type = 'ur_membership_groups' AND wpp.post_status = 'publish' ORDER BY 1 DESC ";
 		$membership_groups = $this->wpdb()->get_results( $sql, ARRAY_A );
@@ -36,6 +40,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	 *
 	 * @return array|object|\stdClass|void|null
 	 */
+	
 	public function get_single_membership_group_by_ID( $id ) {
 
 		return $this->wpdb()->get_row(
@@ -91,6 +96,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	 *
 	 * @return array|mixed
 	 */
+	
 	public function get_group_memberships_by_id( $id ) {
 
 		$memberships = get_post_meta( $id, 'urmg_memberships', true );
@@ -111,8 +117,9 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	 *
 	 * @return array|object|\stdClass|null
 	 */
+	
 	public function get_single_membership_group_by_name( $name ) {
-		// TODO : maybe change this raw queries to wp_Query
+		// TODO : maybe change this raw queries to wp_Query.
 
 		return $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
@@ -142,6 +149,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	 *
 	 * @return bool
 	 */
+	
 	public function get_group_form_id( $group_id ) {
 		$meta_key_exists = $this->wpdb()->get_var(
 			$this->wpdb()->prepare(
@@ -158,6 +166,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	 *
 	 * @return string|null
 	 */
+	
 	public function get_default_group_id() {
 		return $this->wpdb()->get_var(
 			$this->wpdb()->prepare(
@@ -167,6 +176,11 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 		);
 	}
 
+	/**
+	 * Get membership group by membership id.
+	 *
+	 * @param mixed $membership_id Membership id.
+	 */
 	public function get_membership_group_by_membership_id( $membership_id ) {
 		$membership_id = intval( $membership_id );
 
@@ -216,6 +230,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	 * @param int $id Membership group post ID
 	 * @return bool|int|\mysqli_result|null
 	 */
+	
 	public function delete( $id ) {
 		$id = absint( $id );
 		if ( ! $id ) {
@@ -237,6 +252,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	 * @param string $ids Comma-separated membership group IDs
 	 * @return bool|int|\mysqli_result|null
 	 */
+	
 	public function delete_multiple( $ids ) {
 		if ( empty( $ids ) ) {
 			return false;

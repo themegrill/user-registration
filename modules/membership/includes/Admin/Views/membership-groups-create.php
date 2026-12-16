@@ -71,7 +71,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 						</div>
 						<div class="ur-page-title__wrapper--actions-publish">
 							<button class="button-primary ur-membership-group-save-btn" type="submit">
-								<?php ! empty( $membership_group['ID'] ) ? esc_html_e( 'Save', 'user-registration' ) : esc_html_e( 'Publish', 'user-registration' ); ?>
+								<?php  ! empty( $membership_group['ID'] ) ? esc_html_e( 'Save', 'user-registration' ) : esc_html_e( 'Publish', 'user-registration' ); ?>
 							</button>
 						</div>
 					</div>
@@ -279,7 +279,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 														type="radio" value="full"
 														name="ur_membership_upgrade_type"
 														style="margin: 0"
-														<?php echo ( ( isset( $membership_group['upgrade_type'] ) && $membership_group['upgrade_type'] == 'full' ) ) ? 'checked' : ''; ?>
+														<?php echo ( ( isset( $membership_group['upgrade_type'] ) && 'full' == $membership_group['upgrade_type'] ) ) ? 'checked' : ''; ?>
 														required>
 													<label class="ur-membership-upgrade-type-full--label" for="ur-membership-upgrade-type-full">
 														<b
@@ -290,7 +290,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 											</label>
 											<!--								Pro rata type-->
 											<label
-												class="ur-membership-types  <?php echo isset( $membership_group['upgrade_type'] ) && $membership_group['upgrade_type'] == 'free' ? 'ur-d-none' : ''; ?>"
+												class="ur-membership-types  <?php echo isset( $membership_group['upgrade_type'] ) && 'free' == $membership_group['upgrade_type'] ? 'ur-d-none' : ''; ?>"
 												for="ur-membership-upgrade-type-pro-rata">
 												<div
 													class="ur-membership-type-title ur-d-flex ur-align-items-center">
@@ -301,7 +301,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 														value="pro-rata"
 														name="ur_membership_upgrade_type"
 														style="margin: 0"
-														<?php echo ( ( isset( $membership_group['upgrade_type'] ) && $membership_group['upgrade_type'] == 'pro-rata' ) ) ? 'checked' : ''; ?>
+														<?php echo ( ( isset( $membership_group['upgrade_type'] ) && 'pro-rata' == $membership_group['upgrade_type'] ) ) ? 'checked' : ''; ?>
 														<?php echo ! UR_PRO_ACTIVE ? 'disabled' : ''; ?>
 														required>
 													<label class="ur-membership-upgrade-type-full--label" for="ur-membership-upgrade-type-pro-rata">

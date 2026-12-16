@@ -90,6 +90,7 @@ abstract class UR_Log_Levels {
 	 *
 	 * @return bool True if $level is a valid level.
 	 */
+	
 	public static function is_valid_level( $level ) {
 		return array_key_exists( strtolower( $level ), self::$level_to_severity );
 	}
@@ -101,6 +102,7 @@ abstract class UR_Log_Levels {
 	 *
 	 * @return int 100 (debug) - 800 (emergency) or 0 if not recognized
 	 */
+	
 	public static function get_level_severity( $level ) {
 		if ( self::is_valid_level( $level ) ) {
 			$severity = self::$level_to_severity[ strtolower( $level ) ];
@@ -118,6 +120,7 @@ abstract class UR_Log_Levels {
 	 *
 	 * @return bool|string False if not recognized. Otherwise string representation of level.
 	 */
+	
 	public static function get_severity_level( $severity ) {
 		if ( array_key_exists( $severity, self::$severity_to_level ) ) {
 			return self::$severity_to_level[ $severity ];

@@ -31,6 +31,7 @@ class OrdersListTable extends \UR_List_Table {
 	/**
 	 * Initialize the Orders table list.
 	 */
+	
 	public function __construct() {
 
 		$this->page                 = 'member-payment-history';
@@ -61,6 +62,7 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @return void
 	 */
+	
 	public function prepare_items() {
 		$this->prepare_column_headers();
 		$per_page     = $this->get_items_per_page( $this->per_page_option );
@@ -99,7 +101,7 @@ class OrdersListTable extends \UR_List_Table {
 
 		$args = $this->prepare_query_args( $payment_for, $per_page, $current_page );
 
-		if ( $payment_for === 'memberships' ) {
+		if ( 'memberships' === $payment_for ) {
 			$total_items = $this->orders_repository->get_all( $args );
 		} else {
 			$total_items = $this->get_user_payments( $args );
@@ -123,6 +125,7 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @return array
 	 */
+	
 	private function prepare_query_args( $payment_for, $per_page, $current_page ) {
 		$args = array(
 			'posts_per_page' => $per_page,
@@ -140,9 +143,9 @@ class OrdersListTable extends \UR_List_Table {
 		foreach ( $params_mapping as $request_param => $query_param ) {
 			if ( ! empty( $_REQUEST[ $request_param ] ) ) {
 				$value = sanitize_text_field( wp_unslash( $_REQUEST[ $request_param ] ) );
-				if ( $payment_for === 'memberships' ) {
+				if ( 'memberships' === $payment_for ) {
 					$args[ $request_param ] = $value;
-				} elseif ( $query_param === 'search' ) {
+				} elseif ( 'search' === $query_param ) {
 						$args['search']         = '*' . esc_attr( $value ) . '*';
 						$args['search_columns'] = array( 'display_name', 'user_email' );
 				} else {
@@ -169,10 +172,17 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @return array
 	 */
+	
 	private function get_user_payments( $args ) {
 		return \WPEverest\URMembership\Payment\Orders::get_form_payments( $args );
 	}
 
+	/**
+	 * Column default.
+	 *
+	 * @param mixed $item Item.
+	 * @param mixed $column_name Column name.
+	 */
 	public function column_default( $item, $column_name ) {
 		switch ( $column_name ) {
 			case 'transaction_id':
@@ -192,10 +202,15 @@ class OrdersListTable extends \UR_List_Table {
 			case 'payer_email':
 				return esc_html( $item['user_email'] );
 			default:
-				return print_r( $item, true ); // Fallback output for unknown columns
+				return print_r( $item, true ); // Fallback output for unknown columns.
 		}
 	}
 
+	/**
+	 * Column transaction id.
+	 *
+	 * @param mixed $row Row.
+	 */
 	public function column_transaction_id( $row ) {
 		return sprintf(
 			'<strong><div class="ur-edit-title"><a href="%s" class="row-title">%s</a></div></strong>%s',
@@ -208,6 +223,7 @@ class OrdersListTable extends \UR_List_Table {
 	/**
 	 * No items found text.
 	 */
+	
 	public function no_items() {
 		UR_Base_Layout::no_items( 'Payments' );
 	}
@@ -217,6 +233,7 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @return array
 	 */
+	
 	public function get_columns() {
 		return array(
 			'cb'              => '<input type="checkbox" />',
@@ -240,6 +257,7 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function get_edit_links( $row ) {
 		return admin_url( 'admin.php?post_id=' . $row['order_id'] ?? 0 . '&action=' . $this->addnew_action . '&page=' . $this->page );
 	}
@@ -251,6 +269,7 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function get_duplicate_link( $row ) {
 		return admin_url( 'post.php?post=' . $row->ID . '&action=edit' );
 	}
@@ -260,6 +279,7 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @return array
 	 */
+	
 	public function get_row_actions( $order ) {
 		$order_id  = $order['order_id'] ?? 0;
 		$user_id   = $order['user_id'] ?? 0;
@@ -296,6 +316,11 @@ class OrdersListTable extends \UR_List_Table {
 		return $actions;
 	}
 
+	/**
+	 * Get delete links.
+	 *
+	 * @param mixed $row Row.
+	 */
 	public function get_delete_links( $row ) {
 		return wp_nonce_url(
 			add_query_arg(
@@ -316,6 +341,7 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function show_column_status( $order ) {
 
 		$order_id     = $order['order_id'] ?? $order['user_id'];
@@ -336,10 +362,11 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @return string
 	 */
+	
 	public function show_column_membership_type( $orders ) {
 
 		if ( isset( $orders['order_id'] ) ) {
-			// Use the order_type stored at payment time so it never changes if the
+			// Use the order_type stored at payment time so it never changes if the.
 			// membership type is later edited. Fall back to post_content only when missing.
 			if ( ! empty( $orders['order_type'] ) ) {
 				$type = $orders['order_type'];
@@ -350,11 +377,14 @@ class OrdersListTable extends \UR_List_Table {
 		} else {
 			$type = $orders['type'];
 		}
-		$status_class = ( $type == 'free' ? 'user-registration-badge user-registration-badge--success-subtle' : ( $type == 'paid' ? 'user-registration-badge user-registration-badge--secondary-subtle' : 'user-registration-badge user-registration-badge--danger-subtle' ) );
+		$status_class = ( 'free' == $type ? 'user-registration-badge user-registration-badge--success-subtle' : ( 'paid' == $type ? 'user-registration-badge user-registration-badge--secondary-subtle' : 'user-registration-badge user-registration-badge--danger-subtle' ) );
 
 		return sprintf( '<span class="%s">%s</span>', $status_class, esc_html( ucfirst( $type ) ) );
 	}
 
+	/**
+	 * Get sortable columns.
+	 */
 	public function get_sortable_columns() {
 		return array(
 			'created_at' => array( 'created_at' ),
@@ -362,6 +392,11 @@ class OrdersListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Column created at.
+	 *
+	 * @param mixed $item Item.
+	 */
 	public function column_created_at( $item ) {
 		global $wpdb;
 		$orders_meta_table = TableList::order_meta_table();
@@ -376,6 +411,11 @@ class OrdersListTable extends \UR_List_Table {
 		return ( new \DateTime( $payment_date ) )->format( 'F j, Y' );
 	}
 
+	/**
+	 * Column total.
+	 *
+	 * @param mixed $item Item.
+	 */
 	public function column_total( $item ) {
 		$total_amount        = $item['total_amount'] ?? 0;
 		$currency            = get_option( 'user_registration_payment_currency', 'USD' );
@@ -411,11 +451,11 @@ class OrdersListTable extends \UR_List_Table {
 			$subscription = ( new MembersSubscriptionRepository() )->get_subscription_by_subscription_id( absint( $item['subscription_id'] ) );
 			if ( ! empty( $subscription ) && ! empty( $subscription['coupon'] ) ) {
 				$coupon = ur_get_coupon_details( $subscription['coupon'] );
-				// if ( ! empty( $coupon ) ) {
+				// if ( ! empty( $coupon ) ) {.
 				// $discount_value = null;
 				// $discount_type  = 'fixed';
 
-				// if ( isset( $coupon['coupon_discount'] ) && isset( $coupon['coupon_discount_type'] ) ) {
+				// if ( isset( $coupon['coupon_discount'] ) && isset( $coupon['coupon_discount_type'] ) ) {.
 				// $discount_value = (float) $coupon['coupon_discount'];
 				// $discount_type  = $coupon['coupon_discount_type'];
 				// } elseif ( isset( $coupon['discount'] ) ) {
@@ -423,8 +463,8 @@ class OrdersListTable extends \UR_List_Table {
 				// $discount_type  = isset( $coupon['discount_type'] ) ? $coupon['discount_type'] : ( isset( $coupon['coupon_discount_type'] ) ? $coupon['coupon_discount_type'] : 'fixed' );
 				// }
 
-				// if ( null !== $discount_value && $total_amount ) {
-				// if ( 'percent' === $discount_type ) {
+				// if ( null !== $discount_value && $total_amount ) {.
+				// if ( 'percent' === $discount_type ) {.
 				// $coupon_discount = $total_amount * ( $discount_value / 100 );
 				// } else {
 				// $coupon_discount = $discount_value;
@@ -442,6 +482,7 @@ class OrdersListTable extends \UR_List_Table {
 	/**
 	 * Render the list table page, including header, notices, status filters and table.
 	 */
+	
 	public function display_page() {
 		UR_Base_Layout::render_layout(
 			$this,
@@ -456,6 +497,9 @@ class OrdersListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Display.
+	 */
 	public function display() {
 		$this->display_tablenav( 'top' );
 		$this->screen->render_screen_reader_content( 'heading_list' );
@@ -481,6 +525,7 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @param string $which
 	 */
+	
 	protected function display_tablenav( $which ) {
 		if ( 'top' === $which ) {
 			wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -522,6 +567,7 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @since 4.1
 	 */
+	
 	public function display_search_box( $input_id ) {
 		?>
 			<div id="user-registration-list-search-form">
@@ -541,6 +587,7 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @since 4.1
 	 */
+	
 	public function display_advance_filter() {
 		$payment_for_request = isset( $_REQUEST['payment_for'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['payment_for'] ) ) : '';
 		$show_membership     = ( 'memberships' === $payment_for_request );
@@ -642,6 +689,7 @@ class OrdersListTable extends \UR_List_Table {
 	/**
 	 * @return array
 	 */
+	
 	public function get_all_memberships() {
 		$posts        = get_posts(
 			array(
@@ -661,6 +709,9 @@ class OrdersListTable extends \UR_List_Table {
 		return wp_list_pluck( $active_posts, 'post_title', 'ID' );
 	}
 
+	/**
+	 * Get all forms.
+	 */
 	public function get_all_forms() {
 		$posts        = get_posts(
 			array(
@@ -687,6 +738,7 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @since 3.1.0
 	 */
+	
 	protected function bulk_actions( $which = '' ) {
 
 		if ( is_null( $this->_actions ) ) {
@@ -743,6 +795,7 @@ class OrdersListTable extends \UR_List_Table {
 	/**
 	 * @return array
 	 */
+	
 	protected function get_bulk_actions() {
 		$actions = array();
 		if ( is_multisite() ) {
@@ -756,6 +809,11 @@ class OrdersListTable extends \UR_List_Table {
 		return $actions;
 	}
 
+	/**
+	 * Column cb.
+	 *
+	 * @param mixed $item Item.
+	 */
 	public function column_cb( $item ) {
 		return sprintf( '<input type="checkbox" name="order_id[]" value="%1$s" data-user-id="%2$s" /><span class="spinner"></span>', esc_attr( $item['order_id'] ?? '' ), esc_attr( $item['user_id'] ?? '' ) );
 	}
@@ -767,6 +825,7 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @param string $which The location of the pagination: Either 'top' or 'bottom'.
 	 */
+	
 	protected function pagination( $which ) {
 		if ( empty( $this->_pagination_args['total_items'] ) ) {
 			return;

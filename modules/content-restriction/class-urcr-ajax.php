@@ -20,6 +20,7 @@ class URCR_AJAX {
 	/**
 	 * Register ajax handlers.
 	 */
+	
 	public static function init() {
 		/**
 		 * Register ajax handlers.
@@ -36,6 +37,7 @@ class URCR_AJAX {
 	 *
 	 * @since 1.2.5
 	 */
+	
 	public static function ajax_create_create_content_rules() {
 
 		if ( current_user_can( 'edit_posts' ) ) {
@@ -73,6 +75,7 @@ class URCR_AJAX {
 	 *
 	 * @since 2.0.0
 	 */
+	
 	public static function ajax_create_content_access_rule_handler() {
 		if ( current_user_can( 'publish_posts' ) ) {
 			$_nonce = isset( $_REQUEST['_wpnonce'] ) ? $_REQUEST['_wpnonce'] : '';
@@ -122,6 +125,7 @@ class URCR_AJAX {
 	 *
 	 * @since 2.0.0
 	 */
+	
 	public static function ajax_save_access_rule_handler() {
 		if ( current_user_can( 'edit_posts' ) ) {
 			$_nonce = isset( $_REQUEST['_wpnonce'] ) ? $_REQUEST['_wpnonce'] : '';
@@ -179,6 +183,7 @@ class URCR_AJAX {
 	 *
 	 * @since 2.0.0
 	 */
+	
 	public static function ajax_save_access_rule_as_draft_handler() {
 		if ( current_user_can( 'edit_posts' ) ) {
 			$_nonce = isset( $_REQUEST['_wpnonce'] ) ? $_REQUEST['_wpnonce'] : '';
@@ -233,15 +238,16 @@ class URCR_AJAX {
 	 *
 	 * @return array WP_Post data in array.
 	 */
+	
 	public static function prepare_access_rule_as_wp_post( $context = '', $access_rule_data = null, $post_status = 'publish' ) {
 		if ( ! $access_rule_data ) {
 			$access_rule_data = json_decode( wp_unslash( $_POST['access_rule_data'] ), true );
 		}
 
-		// Unslash data before encoding to prevent double-escaping issues with quotes in HTML content
+		// Unslash data before encoding to prevent double-escaping issues with quotes in HTML content.
 		$access_rule_data = wp_unslash( $access_rule_data );
 		$access_rule_data = wp_json_encode( $access_rule_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
-		// Slash the JSON string so wp_insert_post() unslashing doesn't corrupt the JSON
+		// Slash the JSON string so wp_insert_post() unslashing doesn't corrupt the JSON.
 		$access_rule_data = wp_slash( $access_rule_data );
 		$rule_id          = ! empty( $_POST['rule_id'] ) ? $_POST['rule_id'] : '';
 
@@ -260,15 +266,18 @@ class URCR_AJAX {
 		);
 	}
 
+	/**
+	 * Ajax enable disable access rule handler.
+	 */
 	public static function ajax_enable_disable_access_rule_handler() {
 
 		if ( current_user_can( 'edit_posts' ) ) {
 
-			if ( ! isset( $_POST['rule_id'] )  || ! isset( $_POST['enabled'] ) ) {
+			if ( ! isset( $_POST['rule_id'] ) || ! isset( $_POST['enabled'] ) ) {
 				wp_send_json_error();
 			}
 
-			$_nonce = isset( $_POST['security'] ) ? $_POST['security']  : '' ;
+			$_nonce = isset( $_POST['security'] ) ? $_POST['security'] : '';
 			if ( ! wp_verify_nonce( $_nonce, 'urcr_manage_content_access_rule' ) ) {
 				wp_send_json_error(
 					array(
@@ -284,10 +293,10 @@ class URCR_AJAX {
 
 				$content_rule = get_post( $rule_id );
 
-				$content_rule_content  = json_decode( $content_rule->post_content, true );
+				$content_rule_content = json_decode( $content_rule->post_content, true );
 
-				$content_rule_content['enabled'] = ( $_POST['enabled'] === "true" ) ? true : false;
-				$enabled_text = ( $_POST['enabled'] === "true" ) ? "enabled" : "disabled";
+				$content_rule_content['enabled'] = ( "true" === $_POST['enabled'] ) ? true : false;
+				$enabled_text                    = ( "true" === $_POST['enabled'] ) ? "enabled" : "disabled";
 
 				$content_rule->post_content = json_encode( $content_rule_content );
 
@@ -307,7 +316,6 @@ class URCR_AJAX {
 						)
 					);
 				}
-
 			} else {
 				wp_send_json_error(
 					array(
@@ -329,6 +337,7 @@ class URCR_AJAX {
 	 *
 	 * @since 4.0
 	 */
+	
 	public static function ajax_update_rule_status() {
 		if ( current_user_can( 'edit_posts' ) ) {
 			check_ajax_referer( 'urcr_manage_content_access_rule', 'security' );
@@ -356,9 +365,9 @@ class URCR_AJAX {
 				return;
 			}
 
-			$content_rule_content = json_decode( $content_rule->post_content, true );
+			$content_rule_content            = json_decode( $content_rule->post_content, true );
 			$content_rule_content['enabled'] = ( 1 === $enabled ) ? true : false;
-			$enabled_text = ( 1 === $enabled ) ? 'enabled' : 'disabled';
+			$enabled_text                    = ( 1 === $enabled ) ? 'enabled' : 'disabled';
 
 			$content_rule->post_content = wp_json_encode( $content_rule_content );
 
@@ -392,6 +401,7 @@ class URCR_AJAX {
 	 *
 	 * @since 4.0
 	 */
+	
 	public static function ajax_update_rule_from_viewer() {
 		if ( current_user_can( 'edit_posts' ) ) {
 			check_ajax_referer( 'urcr_manage_content_access_rule', 'security' );
@@ -472,6 +482,7 @@ class URCR_AJAX {
 	 *
 	 * @since 4.0
 	 */
+	
 	public static function ajax_check_advanced_logic_rules() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(

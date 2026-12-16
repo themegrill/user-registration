@@ -28,6 +28,7 @@ class URCR_REST_Restriction {
 	 *
 	 * @since 5.2.8
 	 */
+	
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'register_response_filters' ) );
 		add_filter( 'rest_request_after_callbacks', array( __CLASS__, 'restrict_woocommerce_response' ), PHP_INT_MAX, 3 );
@@ -49,6 +50,7 @@ class URCR_REST_Restriction {
 	 * @param WP_REST_Request  $request  REST request.
 	 * @return WP_REST_Response
 	 */
+	
 	public static function restrict_woocommerce_product( $response, $product, $request ) {
 		if ( ! is_a( $product, 'WC_Product' ) ) {
 			return $response;
@@ -63,6 +65,7 @@ class URCR_REST_Restriction {
 	 * @param WP_Post $post Product post.
 	 * @return bool
 	 */
+	
 	private static function is_product_access_granted( $post ) {
 		if ( ! function_exists( 'urcr_is_content_access_granted' ) ) {
 			return true;
@@ -86,6 +89,7 @@ class URCR_REST_Restriction {
 	 * @param bool  $cart_item             Whether this object is a cart item.
 	 * @return array|null Null for a restricted product.
 	 */
+	
 	private static function restrict_product_data( $data, &$restricted_cart_items, $cart_item = false ) {
 		// Product response objects are identified by both id and sku, including an empty SKU.
 		if ( isset( $data['id'] ) && array_key_exists( 'sku', $data ) ) {
@@ -141,6 +145,7 @@ class URCR_REST_Restriction {
 	 * @param WP_REST_Request $request  REST request.
 	 * @return mixed
 	 */
+	
 	public static function restrict_woocommerce_response( $response, $handler, $request ) {
 		$route = $request->get_route();
 		if ( ! preg_match( '#^/wc/store(?:/v[0-9]+)?/#', $route )
@@ -186,6 +191,7 @@ class URCR_REST_Restriction {
 	 * @param array $args WP_Comment_Query arguments.
 	 * @return array
 	 */
+	
 	public static function exclude_restricted_post_comments( $args ) {
 		global $wpdb;
 
@@ -232,6 +238,7 @@ class URCR_REST_Restriction {
 	 * @param array $args WP_Query arguments built by the REST controller.
 	 * @return int[]
 	 */
+	
 	private static function find_restricted_post_ids( $args ) {
 		$candidates = new WP_Query(
 			array_merge(
@@ -273,6 +280,7 @@ class URCR_REST_Restriction {
 	 *
 	 * @param int[] $post_ids Post IDs that were just access checked.
 	 */
+	
 	private static function release_post_caches( $post_ids ) {
 		if ( wp_using_ext_object_cache() ) {
 			return;
@@ -293,6 +301,7 @@ class URCR_REST_Restriction {
 	 * @param int $post_id Post ID.
 	 * @return bool
 	 */
+	
 	private static function is_post_access_granted( $post_id ) {
 		static $decisions = array();
 
@@ -314,6 +323,7 @@ class URCR_REST_Restriction {
 	 * @param WP_REST_Request $request  REST request.
 	 * @return mixed
 	 */
+	
 	public static function restrict_single_comment( $response, $handler, $request ) {
 		if ( ! function_exists( 'urcr_is_content_access_granted' )
 			|| is_wp_error( $response )
@@ -341,6 +351,7 @@ class URCR_REST_Restriction {
 	 * @param WP_REST_Request $request Request object.
 	 * @return array
 	 */
+	
 	public static function exclude_restricted_posts( $args, $request ) {
 		// Super admins are always granted access, and a site with nothing that can restrict a post has nothing to hide.
 		if ( ! function_exists( 'urcr_is_content_access_granted' )
@@ -373,6 +384,7 @@ class URCR_REST_Restriction {
 	 *
 	 * @since 5.2.8
 	 */
+	
 	public static function register_response_filters() {
 		$post_types = get_post_types(
 			array(
@@ -410,6 +422,7 @@ class URCR_REST_Restriction {
 	 *
 	 * @return WP_REST_Response
 	 */
+	
 	private static function redact_denied_elementor_sections( $response, $post, $request ) {
 		if ( ! function_exists( 'urcr_is_elementor_section_denied' ) || ! urcr_is_elementor_section_denied( $post ) || 'edit' === $request->get_param( 'context' ) ) {
 			return $response;
@@ -457,6 +470,7 @@ class URCR_REST_Restriction {
 	 *
 	 * @return WP_REST_Response
 	 */
+	
 	public static function restrict_response( $response, $post, $request ) {
 		if ( ! $response instanceof WP_REST_Response || ! $post instanceof WP_Post ) {
 			return $response;

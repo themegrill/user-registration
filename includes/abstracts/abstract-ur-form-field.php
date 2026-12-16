@@ -54,6 +54,7 @@ abstract class UR_Form_Field {
 	/**
 	 * Abstract function to get regestered admin fields.
 	 */
+	
 	abstract public function get_registered_admin_fields();
 
 	/**
@@ -61,6 +62,7 @@ abstract class UR_Form_Field {
 	 *
 	 * @param string $key Atrribute of fields.
 	 */
+	
 	public function get_general_setting_data( $key ) {
 
 		if ( isset( $this->admin_data->general_setting->$key ) ) {
@@ -79,6 +81,7 @@ abstract class UR_Form_Field {
 	 *
 	 * @param string $key Atrribute of fields.
 	 */
+	
 	public function get_advance_setting_data( $key ) {
 
 		if ( isset( $this->admin_data->advance_setting->$key ) ) {
@@ -93,6 +96,7 @@ abstract class UR_Form_Field {
 	 *
 	 * @param  array $admin_data Admin Data.
 	 */
+	
 	public function get_admin_template( $admin_data = array() ) {
 
 		$this->admin_data = $admin_data;
@@ -132,6 +136,7 @@ abstract class UR_Form_Field {
 	 * @param string  $field_key Field Key.
 	 * @param array   $data Form data.
 	 */
+	
 	public function frontend_includes( $form_id, $field_type, $field_key, $data = array() ) {
 		$this->form_id          = $form_id;
 		$form_data              = (array) $data['general_setting'];
@@ -525,6 +530,7 @@ abstract class UR_Form_Field {
 	/**
 	 * Inlcude advance settings file if exists
 	 */
+	
 	public function get_field_advance_settings() {
 
 		$file_name  = str_replace( 'user_registration_', '', $this->id );
@@ -569,6 +575,7 @@ abstract class UR_Form_Field {
 	 *
 	 * @return string
 	 */
+	
 	public function get_field_general_settings() {
 
 		$general_settings     = ur_get_general_settings( $this->id );
@@ -912,7 +919,7 @@ abstract class UR_Form_Field {
 
 				case 'multiselect':
 					if ( isset( $setting_value['options'] )
-					     && gettype( $setting_value['options'] ) == 'array' ) {
+						 && gettype( $setting_value['options'] ) == 'array' ) {
 
 						$general_setting_wrapper .= '<select data-field="' . esc_attr( $setting_key ) . '" class="ur-general-setting-field ur-multiselect ur-type-' . esc_attr( $setting_value['type'] ) . '"  name="' . esc_attr( $setting_value['name'] ) . '" multiple>';
 
@@ -920,7 +927,7 @@ abstract class UR_Form_Field {
 						$selected_arr = maybe_unserialize( $selected_arr );
 						$selected_arr = is_array( $selected_arr ) ? $selected_arr : array();
 						foreach ( $setting_value['options'] as $key => $val ) {
-							$selected  = selected( in_array( $key, $selected_arr ), true, false );
+							$selected                 = selected( in_array( $key, $selected_arr ), true, false );
 							$general_setting_wrapper .= '<option value="' . esc_attr( $key ) . '" ' . esc_attr( $selected ) . '>';
 							$general_setting_wrapper .= esc_html( $val );
 							$general_setting_wrapper .= '</option>';
@@ -1049,6 +1056,7 @@ abstract class UR_Form_Field {
 	 *
 	 * @return string $settings
 	 */
+	
 	public function get_setting() {
 
 		$strip_prefix = substr( $this->id, 18 );
@@ -1103,5 +1111,6 @@ abstract class UR_Form_Field {
 	 * @param string $filter_hook Filter for validation messages.
 	 * @param int    $form_id Form ID.
 	 */
+	
 	abstract public function validation( $single_form_field, $form_data, $filter_hook, $form_id );
 }

@@ -475,7 +475,7 @@ $order_status = ! empty( $order['status'] ) ? $order['status'] : 'pending';
 									</div>
 									<div class="ur-payments__section-id">
 										<?php
-										// TODO: point to subscription edit page
+										// TODO: point to subscription edit page.
 										$subscription_url = '#';
 										?>
 										<a href="<?php echo esc_url( $subscription_url ); ?>"

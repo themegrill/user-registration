@@ -18,6 +18,7 @@ class UR_Admin_Status {
 	/**
 	 * Show the log page contents for file log handler.
 	 */
+	
 	public static function status_logs_file() {
 		include_once __DIR__ . '/class-ur-log-list-table.php';
 
@@ -75,6 +76,7 @@ class UR_Admin_Status {
 	 *
 	 * @return string Action slug, or '' when none is chosen.
 	 */
+	
 	public static function get_bulk_action() {
 		foreach ( array( 'action', 'action2' ) as $key ) {
 			if ( isset( $_REQUEST[ $key ] ) && '-1' !== $_REQUEST[ $key ] && '' !== $_REQUEST[ $key ] ) { // phpcs:ignore WordPress.Security.NonceVerification
@@ -93,6 +95,7 @@ class UR_Admin_Status {
 	 *
 	 * @param string[] $handles Source handles.
 	 */
+	
 	public static function delete_sources( $handles ) {
 		$sources     = UR_Log_List_Table::scan_sources();
 		$log_handler = new UR_Log_Handler_File();
@@ -111,6 +114,7 @@ class UR_Admin_Status {
 	/**
 	 * Bulk-delete the log sources ticked in the list table.
 	 */
+	
 	public static function remove_selected_logs() {
 		if ( ! current_user_can( 'manage_user_registration' ) || empty( $_REQUEST['ur_logs_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_REQUEST['ur_logs_nonce'] ) ), 'bulk-logs' ) ) {
 			wp_die( esc_html__( 'Action failed. Please refresh the page and retry.', 'user-registration' ) );
@@ -136,6 +140,7 @@ class UR_Admin_Status {
 	 *
 	 * @return string
 	 */
+	
 	public static function get_file_version( $file ) {
 
 		// Avoid notices if file does not exist.
@@ -170,6 +175,7 @@ class UR_Admin_Status {
 	 *
 	 * @return string
 	 */
+	
 	public static function get_log_file_handle( $filename ) {
 		return substr( $filename, 0, strlen( $filename ) > 37 ? strlen( $filename ) - 37 : strlen( $filename ) - 4 );
 	}
@@ -181,6 +187,7 @@ class UR_Admin_Status {
 	 *
 	 * @return array
 	 */
+	
 	public static function scan_template_files( $template_path ) {
 
 		$files  = @scandir( $template_path );
@@ -213,6 +220,7 @@ class UR_Admin_Status {
 	 *
 	 * @return array
 	 */
+	
 	public static function scan_log_files() {
 		$files  = @scandir( UR_LOG_DIR );
 		$result = array();
@@ -235,6 +243,7 @@ class UR_Admin_Status {
 	/**
 	 * Remove/delete the chosen file.
 	 */
+	
 	public static function remove_log() {
 
 		if ( ! current_user_can( 'manage_user_registration' ) || empty( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'remove_log' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
@@ -265,6 +274,7 @@ class UR_Admin_Status {
 	/**
 	 * Remove/delete all logs.
 	 */
+	
 	public static function remove_all_logs() {
 		if ( ! current_user_can( 'manage_user_registration' ) || empty( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'remove_all_logs' ) ) {
 			wp_die( esc_html__( 'Action failed. Please refresh the page and retry.', 'user-registration' ) );
@@ -294,6 +304,7 @@ class UR_Admin_Status {
 	 *
 	 * @return void
 	 */
+	
 	public static function system_info() {
 		include_once __DIR__ . '/views/html-admin-page-system-info.php';
 	}

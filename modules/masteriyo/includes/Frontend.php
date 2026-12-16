@@ -22,6 +22,7 @@ class Frontend {
 	/**
 	 * Constructor – initialize hooks.
 	 */
+	
 	public function __construct() {
 		$this->init_hooks();
 	}
@@ -31,6 +32,7 @@ class Frontend {
 	 *
 	 * @return void
 	 */
+	
 	private function init_hooks() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'load_scripts' ), 10, 2 );
 		add_action( 'init', array( $this, 'urm_create_course_portal_page' ) );
@@ -53,6 +55,9 @@ class Frontend {
 		);
 	}
 
+	/**
+	 * Single membership redirect intent.
+	 */
 	public function single_membership_redirect_intent() {
 		$membership_id = isset( $_POST['membership_id'] ) ? absint( $_POST['membership_id'] ) : 0;
 
@@ -118,6 +123,7 @@ class Frontend {
 	 *
 	 * @return void
 	 */
+	
 	public function load_scripts() {
 		global $post;
 
@@ -168,6 +174,7 @@ class Frontend {
 	 *
 	 * @return void
 	 */
+	
 	public function urm_create_course_portal_page() {
 
 		$page_title = 'Course Portal';
@@ -209,6 +216,7 @@ class Frontend {
 	 *
 	 * @return void
 	 */
+	
 	public function redirect_urm_course_portal() {}
 
 	/**
@@ -217,6 +225,7 @@ class Frontend {
 	 * @param array $items Existing menu items.
 	 * @return array
 	 */
+	
 	public function masteriyo_course_tab( $items ) {
 		$current_user_id = get_current_user_id();
 		$user_source     = get_user_meta( $current_user_id, 'ur_registration_source', true );
@@ -244,6 +253,7 @@ class Frontend {
 	 * @param string $before    Key to insert before.
 	 * @return array
 	 */
+	
 	public function insert_after_edit_profile( $items, $new_items, $after ) {
 
 		$keys     = array_keys( $items );
@@ -267,6 +277,7 @@ class Frontend {
 	 *
 	 * @return void
 	 */
+	
 	public function tab_endpoint_content() {
 		$user_courses = $this->get_current_user_course();
 
@@ -296,6 +307,7 @@ class Frontend {
 	 *
 	 * @return void
 	 */
+	
 	public function add_masteriyo_course_tab_endpoint() {
 
 		$current_user_id = get_current_user_id();
@@ -314,6 +326,9 @@ class Frontend {
 		ur_maybe_flush_rewrite_rules( array( 'urm-courses', 'urm-course-portal' ) );
 	}
 
+	/**
+	 * Get current user course.
+	 */
 	public function get_current_user_course() {
 		$user_id = get_current_user_id();
 

@@ -20,12 +20,16 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 		/**
 		 * Constructor.
 		 */
+		
 		private function __construct() {
 			$this->id    = 'integration';
 			$this->label = __( 'Integration', 'user-registration' );
 			parent::__construct();
 			$this->handle_hooks();
 		}
+		/**
+		 * Get instance.
+		 */
 		public static function get_instance() {
 			if ( null === self::$_instance ) {
 				self::$_instance = new self();
@@ -34,8 +38,10 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 		}
 		/**
 		 * Register hooks for submenus and section UI.
+         *
 		 * @return void
 		 */
+		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
@@ -49,6 +55,7 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 		/**
 		 * Filter to provide sections submenu for integration settings.
 		 */
+		
 		public function get_sections_callback( $sections ) {
 			$sections['email-marketing'] = __( 'Email Marketing', 'user-registration' );
 			$sections['pdf-submission']  = __( 'PDF Submission', 'user-registration' );
@@ -64,6 +71,7 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 		/**
 		 * Filter to provide sections UI for integration settings.
 		 */
+		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 			if ( ! in_array( $current_section, array( '', 'email-marketing', 'sms-integration', 'pdf-submission', 'google-sheets', 'salesforce', 'geolocation', 'cloud-storage', 'woocommerce' ) ) ) {
@@ -72,13 +80,22 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 			return $this->upgrade_to_pro_setting();
 		}
 
+		/**
+		 * Get integrations.
+		 */
 		public function get_integrations() {
 			return $this->integrations;
 		}
+		/**
+		 * Save.
+		 */
 		public function save() {
 			$settings = $this->get_settings();
 			UR_Admin_Settings::save_fields( $settings );
 		}
+		/**
+		 * Output.
+		 */
 		public function output() {
 			$settings = $this->get_settings();
 			add_filter( 'user_registration_settings_hide_save_button', '__return_true' );
@@ -87,5 +104,5 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 	}
 }
 
-//Backward Compatibility.
+// Backward Compatibility.
 return method_exists( 'UR_Settings_Integration', 'get_instance' ) ? UR_Settings_Integration::get_instance() : new UR_Settings_Integration();

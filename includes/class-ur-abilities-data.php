@@ -22,6 +22,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function list_forms( ...$args ) {
 		return UR_Abilities_Forms::list_forms( ...$args );
 	}
@@ -36,6 +37,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function get_form( ...$args ) {
 		return UR_Abilities_Forms::get_form( ...$args );
 	}
@@ -50,6 +52,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function set_form_layout( ...$args ) {
 		return UR_Abilities_Forms::set_form_layout( ...$args );
 	}
@@ -64,6 +67,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function list_members( ...$args ) {
 		return UR_Abilities_Members::list_members( ...$args );
 	}
@@ -78,6 +82,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function list_memberships( ...$args ) {
 		return UR_Abilities_Plans::list_memberships( ...$args );
 	}
@@ -92,6 +97,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function list_subscriptions( ...$args ) {
 		return UR_Abilities_Subscriptions::list_subscriptions( ...$args );
 	}
@@ -106,6 +112,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function list_orders( ...$args ) {
 		return UR_Abilities_Subscriptions::list_orders( ...$args );
 	}
@@ -120,6 +127,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function get_order( ...$args ) {
 		return UR_Abilities_Subscriptions::get_order( ...$args );
 	}
@@ -134,6 +142,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function get_revenue_summary( ...$args ) {
 		return UR_Abilities_Subscriptions::get_revenue_summary( ...$args );
 	}
@@ -148,6 +157,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function get_member( ...$args ) {
 		return UR_Abilities_Members::get_member( ...$args );
 	}
@@ -162,6 +172,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_approve_member( ...$args ) {
 		return UR_Abilities_Members::preview_approve_member( ...$args );
 	}
@@ -176,6 +187,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function approve_member( ...$args ) {
 		return UR_Abilities_Members::approve_member( ...$args );
 	}
@@ -190,6 +202,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_deny_member( ...$args ) {
 		return UR_Abilities_Members::preview_deny_member( ...$args );
 	}
@@ -204,6 +217,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function deny_member( ...$args ) {
 		return UR_Abilities_Members::deny_member( ...$args );
 	}
@@ -218,6 +232,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function resend_verification_email( ...$args ) {
 		return UR_Abilities_Members::resend_verification_email( ...$args );
 	}
@@ -232,6 +247,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function get_registration_stats( ...$args ) {
 		return UR_Abilities_Members::get_registration_stats( ...$args );
 	}
@@ -246,6 +262,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_assign_membership( ...$args ) {
 		return UR_Abilities_Subscriptions::preview_assign_membership( ...$args );
 	}
@@ -260,6 +277,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function assign_membership( ...$args ) {
 		return UR_Abilities_Subscriptions::assign_membership( ...$args );
 	}
@@ -274,6 +292,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_extend_subscription( ...$args ) {
 		return UR_Abilities_Subscriptions::preview_extend_subscription( ...$args );
 	}
@@ -288,6 +307,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function extend_subscription( ...$args ) {
 		return UR_Abilities_Subscriptions::extend_subscription( ...$args );
 	}
@@ -302,6 +322,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_cancel_subscription( ...$args ) {
 		return UR_Abilities_Subscriptions::preview_cancel_subscription( ...$args );
 	}
@@ -316,6 +337,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function cancel_subscription( ...$args ) {
 		return UR_Abilities_Subscriptions::cancel_subscription( ...$args );
 	}
@@ -330,6 +352,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_delete_member( ...$args ) {
 		return UR_Abilities_Members::preview_delete_member( ...$args );
 	}
@@ -344,6 +367,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function delete_member( ...$args ) {
 		return UR_Abilities_Members::delete_member( ...$args );
 	}
@@ -358,6 +382,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_delete_membership( ...$args ) {
 		return UR_Abilities_Plans::preview_delete_membership( ...$args );
 	}
@@ -372,6 +397,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function delete_membership( ...$args ) {
 		return UR_Abilities_Plans::delete_membership( ...$args );
 	}
@@ -386,6 +412,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_delete_membership_group( ...$args ) {
 		return UR_Abilities_Plans::preview_delete_membership_group( ...$args );
 	}
@@ -400,6 +427,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function delete_membership_group( ...$args ) {
 		return UR_Abilities_Plans::delete_membership_group( ...$args );
 	}
@@ -414,6 +442,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_delete_subscription( ...$args ) {
 		return UR_Abilities_Subscriptions::preview_delete_subscription( ...$args );
 	}
@@ -428,6 +457,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function delete_subscription( ...$args ) {
 		return UR_Abilities_Subscriptions::delete_subscription( ...$args );
 	}
@@ -442,6 +472,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function get_membership( ...$args ) {
 		return UR_Abilities_Plans::get_membership( ...$args );
 	}
@@ -456,6 +487,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_create_membership( ...$args ) {
 		return UR_Abilities_Plans::preview_create_membership( ...$args );
 	}
@@ -470,6 +502,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function create_membership( ...$args ) {
 		return UR_Abilities_Plans::create_membership( ...$args );
 	}
@@ -484,6 +517,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_update_membership( ...$args ) {
 		return UR_Abilities_Plans::preview_update_membership( ...$args );
 	}
@@ -498,6 +532,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function update_membership( ...$args ) {
 		return UR_Abilities_Plans::update_membership( ...$args );
 	}
@@ -512,6 +547,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function list_membership_groups( ...$args ) {
 		return UR_Abilities_Plans::list_membership_groups( ...$args );
 	}
@@ -526,6 +562,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function get_membership_group( ...$args ) {
 		return UR_Abilities_Plans::get_membership_group( ...$args );
 	}
@@ -540,6 +577,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_create_membership_group( ...$args ) {
 		return UR_Abilities_Plans::preview_create_membership_group( ...$args );
 	}
@@ -554,6 +592,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function create_membership_group( ...$args ) {
 		return UR_Abilities_Plans::create_membership_group( ...$args );
 	}
@@ -568,6 +607,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_update_membership_group( ...$args ) {
 		return UR_Abilities_Plans::preview_update_membership_group( ...$args );
 	}
@@ -582,6 +622,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function update_membership_group( ...$args ) {
 		return UR_Abilities_Plans::update_membership_group( ...$args );
 	}
@@ -596,6 +637,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function list_form_templates( ...$args ) {
 		return UR_Abilities_Forms::list_form_templates( ...$args );
 	}
@@ -610,6 +652,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function create_form( ...$args ) {
 		return UR_Abilities_Forms::create_form( ...$args );
 	}
@@ -624,6 +667,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function add_form_field( ...$args ) {
 		return UR_Abilities_Forms::add_form_field( ...$args );
 	}
@@ -638,6 +682,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function list_invite_codes( ...$args ) {
 		return UR_Abilities_Forms::list_invite_codes( ...$args );
 	}
@@ -652,6 +697,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function create_invite_code( ...$args ) {
 		return UR_Abilities_Forms::create_invite_code( ...$args );
 	}
@@ -666,6 +712,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function generate_invite_codes( ...$args ) {
 		return UR_Abilities_Forms::generate_invite_codes( ...$args );
 	}
@@ -680,6 +727,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function link_invite_code( ...$args ) {
 		return UR_Abilities_Forms::link_invite_code( ...$args );
 	}
@@ -694,6 +742,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function update_invite_code( ...$args ) {
 		return UR_Abilities_Forms::update_invite_code( ...$args );
 	}
@@ -708,6 +757,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_delete_invite_codes( ...$args ) {
 		return UR_Abilities_Forms::preview_delete_invite_codes( ...$args );
 	}
@@ -722,6 +772,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function delete_invite_codes( ...$args ) {
 		return UR_Abilities_Forms::delete_invite_codes( ...$args );
 	}
@@ -736,6 +787,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function import_invite_codes( ...$args ) {
 		return UR_Abilities_Forms::import_invite_codes( ...$args );
 	}
@@ -750,6 +802,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function update_form_field( ...$args ) {
 		return UR_Abilities_Forms::update_form_field( ...$args );
 	}
@@ -764,6 +817,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_remove_form_field( ...$args ) {
 		return UR_Abilities_Forms::preview_remove_form_field( ...$args );
 	}
@@ -778,6 +832,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function remove_form_field( ...$args ) {
 		return UR_Abilities_Forms::remove_form_field( ...$args );
 	}
@@ -792,6 +847,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function move_form_field( ...$args ) {
 		return UR_Abilities_Forms::move_form_field( ...$args );
 	}
@@ -806,6 +862,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function get_form_settings( ...$args ) {
 		return UR_Abilities_Forms::get_form_settings( ...$args );
 	}
@@ -820,6 +877,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_update_form_settings( ...$args ) {
 		return UR_Abilities_Forms::preview_update_form_settings( ...$args );
 	}
@@ -834,6 +892,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function update_form_settings( ...$args ) {
 		return UR_Abilities_Forms::update_form_settings( ...$args );
 	}
@@ -848,6 +907,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function list_modules( ...$args ) {
 		return UR_Abilities_Modules::list_modules( ...$args );
 	}
@@ -862,6 +922,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function enable_module( ...$args ) {
 		return UR_Abilities_Modules::enable_module( ...$args );
 	}
@@ -876,6 +937,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function enable_module_needs_confirmation( ...$args ) {
 		return UR_Abilities_Modules::enable_module_needs_confirmation( ...$args );
 	}
@@ -890,6 +952,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_enable_module( ...$args ) {
 		return UR_Abilities_Modules::preview_enable_module( ...$args );
 	}
@@ -904,6 +967,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_disable_module( ...$args ) {
 		return UR_Abilities_Modules::preview_disable_module( ...$args );
 	}
@@ -918,6 +982,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function disable_module( ...$args ) {
 		return UR_Abilities_Modules::disable_module( ...$args );
 	}
@@ -932,6 +997,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function list_settings( ...$args ) {
 		return UR_Abilities_Site_Settings::list_settings( ...$args );
 	}
@@ -946,6 +1012,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function get_setting( ...$args ) {
 		return UR_Abilities_Site_Settings::get_setting( ...$args );
 	}
@@ -960,6 +1027,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function setting_needs_confirmation( ...$args ) {
 		return UR_Abilities_Site_Settings::setting_needs_confirmation( ...$args );
 	}
@@ -974,6 +1042,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function get_site_assistant( ...$args ) {
 		return UR_Abilities_Site_Settings::get_site_assistant( ...$args );
 	}
@@ -988,6 +1057,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function preview_update_setting( ...$args ) {
 		return UR_Abilities_Site_Settings::preview_update_setting( ...$args );
 	}
@@ -1002,6 +1072,7 @@ class UR_Abilities_Data {
 	 * @param mixed ...$args Arguments of the ability callback.
 	 * @return mixed
 	 */
+	
 	public static function update_setting( ...$args ) {
 		return UR_Abilities_Site_Settings::update_setting( ...$args );
 	}

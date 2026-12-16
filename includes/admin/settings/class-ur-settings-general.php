@@ -19,12 +19,16 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 		/**
 		 * Constructor.
 		 */
+		
 		private function __construct() {
 			$this->id    = 'general';
 			$this->label = __( 'General', 'user-registration' );
 			parent::__construct();
 			$this->handle_hooks();
 		}
+		/**
+		 * Get instance.
+		 */
 		public static function get_instance() {
 			if ( null === self::$_instance ) {
 				self::$_instance = new self();
@@ -36,6 +40,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 		 *
 		 * @return void
 		 */
+		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
@@ -43,6 +48,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 		/**
 		 * Filter to provide sections submenu for membership settings.
 		 */
+		
 		public function get_sections_callback( $sections ) {
 			$sections['pages'] = __( 'Pages', 'user-registration' );
 			$sections['style'] = __( 'Style', 'user-registration' );
@@ -51,6 +57,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 		/**
 		 * Filter to provide sections UI for membership settings.
 		 */
+		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 			if ( 'pages' === $current_section ) {
@@ -124,17 +131,17 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 									'css'      => '',
 									'desc_tip' => true,
 								),
-//								array(
-//									'title'    => __( 'Thank You Page', 'user-registration' ),
-//									'desc'     => sprintf( __( 'Confirmation page shown after successful registration or membership purchase. Use it to welcome new members and provide next steps. Add the Thank You block or [%s] shortcode to this page.', 'user-registration' ), apply_filters( 'user_registration_membership_thank_you_shortcode_tag', 'user_registration_membership_thank_you' ) ),
+							// array(.
+							// 'title'    => __( 'Thank You Page', 'user-registration' ),
+							// 'desc'     => sprintf( __( 'Confirmation page shown after successful registration or membership purchase. Use it to welcome new members and provide next steps. Add the Thank You block or [%s] shortcode to this page.', 'user-registration' ), apply_filters( 'user_registration_membership_thank_you_shortcode_tag', 'user_registration_membership_thank_you' ) ),
 //									//phpcs:ignore
 //									'id'       => 'user_registration_thank_you_page_id',
-//									'type'     => 'single_select_page',
-//									'default'  => '',
-//									'class'    => 'ur-enhanced-select-nostd',
-//									'css'      => '',
-//									'desc_tip' => true,
-//								),
+							// 'type'     => 'single_select_page',
+							// 'default'  => '',
+							// 'class'    => 'ur-enhanced-select-nostd',
+							// 'css'      => '',
+							// 'desc_tip' => true,
+							// ),
 							),
 						),
 					),

@@ -77,6 +77,7 @@ class UR_Getting_Started {
 	 * @param string $default Value returned when nothing is stored.
 	 * @return string
 	 */
+	
 	protected static function get_onboarding_membership_type( $default = '' ) {
 		$membership_type = get_option( 'urm_onboarding_membership_type', $default );
 
@@ -90,6 +91,7 @@ class UR_Getting_Started {
 	 *
 	 * @return void
 	 */
+	
 	public function register_routes() {
 		register_rest_route(
 			$this->namespace,
@@ -237,6 +239,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function get_wizard_state( $request ) {
 		delete_option( 'user_registration_onboarding_skipped_step' );
 		delete_option( 'urm_onboarding_current_step' );
@@ -299,6 +302,7 @@ class UR_Getting_Started {
 	 * @param string $membership_type Selected membership type.
 	 * @return array
 	 */
+	
 	protected static function get_steps_with_status( $current_step, $membership_type ) {
 		$steps_config = array(
 			1 => array(
@@ -350,6 +354,7 @@ class UR_Getting_Started {
 	 * @param string $membership_type Membership type.
 	 * @return bool
 	 */
+	
 	protected static function is_step_accessible( $step_number, $membership_type ) {
 		if ( 2 === $step_number && 'normal' === $membership_type ) {
 			return false;
@@ -374,6 +379,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function get_settings_data( $request ) {
 
 		$login_options_raw = ur_login_option();
@@ -431,6 +437,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function save_settings_data( $request ) {
 		$login_option = isset( $request['login_option'] ) ? sanitize_text_field( $request['login_option'] ) : 'default';
 		$default_role = isset( $request['default_role'] ) ? sanitize_text_field( $request['default_role'] ) : 'subscriber';
@@ -490,6 +497,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function get_welcome_data( $request ) {
 
 		$data = array(
@@ -515,6 +523,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function save_welcome_data( $request ) {
 		$membership_type      = isset( $request['membership_type'] ) ? sanitize_text_field( $request['membership_type'] ) : '';
 		$allow_usage_tracking = isset( $request['allow_usage_tracking'] ) ? $request['allow_usage_tracking'] : true;
@@ -570,6 +579,7 @@ class UR_Getting_Started {
 	 *
 	 * @return array
 	 */
+	
 	protected static function create_membership_specific_pages() {
 		include_once untrailingslashit( plugin_dir_path( UR_PLUGIN_FILE ) ) . '/includes/admin/functions-ur-admin.php';
 
@@ -657,6 +667,7 @@ class UR_Getting_Started {
 	 * @param string $membership_type The membership type selected.
 	 * @return array
 	 */
+	
 	protected static function install_initial_pages( $membership_type = 'normal' ) {
 		update_option( 'users_can_register', true );
 		update_option( 'user_registration_login_options_prevent_core_login', false );
@@ -749,6 +760,7 @@ class UR_Getting_Started {
 	 * @param string $mode Mode: 'normal' or 'membership'.
 	 * @return int Form post ID.
 	 */
+	
 	protected static function ensure_default_form( $mode = 'normal' ) {
 		$is_membership = ( 'membership' === $mode );
 
@@ -819,6 +831,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function get_memberships_data( $request ) {
 		$membership_type      = self::get_onboarding_membership_type( 'free_membership' );
 		$saved_membership_ids = get_option( 'urm_onboarding_membership_ids', array() );
@@ -876,6 +889,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function save_memberships( $request ) {
 		$memberships = $request->get_param( 'memberships' );
 
@@ -976,6 +990,7 @@ class UR_Getting_Started {
 	 *
 	 * @return int|false Updated form ID on success, false on failure.
 	 */
+	
 	protected static function ensure_membership_field_in_default_form() {
 		$form_id = (int) get_option( 'user_registration_default_form_page_id', 0 );
 
@@ -1051,6 +1066,7 @@ class UR_Getting_Started {
 	 * @param array $membership Membership data.
 	 * @return int|\WP_Error
 	 */
+	
 	protected static function save_single_membership( $membership ) {
 		$membership_id = ( ! empty( $membership['id'] ) && is_numeric( $membership['id'] ) ) ? absint( $membership['id'] ) : 0;
 
@@ -1148,6 +1164,7 @@ class UR_Getting_Started {
 	 *
 	 * @return array
 	 */
+	
 	protected static function get_wizard_payment_gateways() {
 		$available = apply_filters(
 			'user_registration_membership_payment_gateways',
@@ -1174,6 +1191,7 @@ class UR_Getting_Started {
 	 * @param array $access_rules  Access rules.
 	 * @return bool
 	 */
+	
 	protected static function save_membership_access_rules( $membership_id, $access_rules ) {
 		if ( empty( $access_rules ) || ! is_array( $access_rules ) ) {
 			delete_post_meta( $membership_id, '_ur_membership_access_rules' );
@@ -1229,6 +1247,7 @@ class UR_Getting_Started {
 	 * @param array $access_rules  Access rules from wizard.
 	 * @return void
 	 */
+	
 	protected static function sync_membership_access_rule( $membership_id, $access_rules ) {
 		if ( empty( $membership_id ) ) {
 			return;
@@ -1376,6 +1395,7 @@ class UR_Getting_Started {
 	 * @param array $membership_ids Array of membership IDs to fetch.
 	 * @return array
 	 */
+	
 	protected static function fetch_memberships_for_wizard( $membership_ids = array() ) {
 		if ( empty( $membership_ids ) ) {
 			return array();
@@ -1458,6 +1478,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function get_available_content( $request ) {
 		$content = array(
 			'posts' => self::get_available_posts(),
@@ -1480,6 +1501,7 @@ class UR_Getting_Started {
 	 *
 	 * @return array
 	 */
+	
 	protected static function get_available_posts() {
 		$posts = get_posts(
 			array(
@@ -1509,6 +1531,7 @@ class UR_Getting_Started {
 	 *
 	 * @return array
 	 */
+	
 	protected static function get_available_pages() {
 		$pages = get_pages(
 			array(
@@ -1550,6 +1573,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function get_payment_settings( $request ) {
 		$gateways = array(
 			array(
@@ -1628,6 +1652,7 @@ class UR_Getting_Started {
 	 * @return \WP_REST_Response
 	 * @throws \Exception When Stripe credential validation fails.
 	 */
+	
 	public static function save_payment_settings( $request ) {
 		$offline_payment = isset( $request['offline_payment'] ) ? (bool) $request['offline_payment'] : false;
 		$paypal          = isset( $request['paypal'] ) ? (bool) $request['paypal'] : false;
@@ -1719,8 +1744,8 @@ class UR_Getting_Started {
 		update_option( 'user_registration_paypal_enabled', $paypal_enabled );
 		update_option( 'user_registration_stripe_enabled', $stripe_enabled );
 
-		// Stripe is a built-in module now, not a separate add-on to activate - validating its keys here
-		// is the only activation step a user sees, so it must also flip the module flag that gates
+		// Stripe is a built-in module now, not a separate add-on to activate - validating its keys here.
+		// is the only activation step a user sees, so it must also flip the module flag that gates.
 		// Field Sync and the rest of Stripe's admin UI (Addons > E-Commerce controls the same flag).
 		if ( $stripe_enabled ) {
 			$enabled_features = get_option( 'user_registration_enabled_features', array() );
@@ -1761,7 +1786,7 @@ class UR_Getting_Started {
 					throw new \Exception( __( 'Invalid Stripe API credentials. Please verify your keys.', 'user-registration' ) );
 				}
 
-				// Match Payment → Stripe settings save: register webhooks so charge.refunded
+				// Match Payment → Stripe settings save: register webhooks so charge.refunded.
 				// and other events reach the site after setup-wizard onboarding.
 				foreach ( array( 'test', 'live' ) as $mode ) {
 					$mode_secret = get_option( 'user_registration_stripe_' . $mode . '_secret_key', '' );
@@ -1888,6 +1913,7 @@ class UR_Getting_Started {
 	 * @param string $gateway Gateway ID.
 	 * @return bool
 	 */
+	
 	protected static function is_gateway_configured( $gateway ) {
 		switch ( $gateway ) {
 			case 'paypal':
@@ -1920,6 +1946,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function get_finish_data( $request ) {
 		$membership_type  = self::get_onboarding_membership_type( '' );
 		$membership_ids   = get_option( 'urm_onboarding_membership_ids', array() );
@@ -2020,6 +2047,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function complete_wizard( $request ) {
 
 		$default_user_role = isset( $request['default_user_role'] ) ? sanitize_text_field( $request['default_user_role'] ) : '';
@@ -2074,6 +2102,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function skip_step( $request ) {
 		$current_step    = isset( $request['step'] ) ? absint( $request['step'] ) : self::get_current_step();
 		$membership_type = self::get_onboarding_membership_type( '' );
@@ -2112,6 +2141,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return \WP_REST_Response
 	 */
+	
 	public static function navigate_to_step( $request ) {
 		$target_step     = isset( $request['step'] ) ? absint( $request['step'] ) : 1;
 		$current_step    = self::get_current_step();
@@ -2156,6 +2186,7 @@ class UR_Getting_Started {
 	 *
 	 * @return int
 	 */
+	
 	protected static function get_current_step() {
 		return (int) get_option( 'urm_onboarding_current_step', 1 );
 	}
@@ -2169,6 +2200,7 @@ class UR_Getting_Started {
 	 * @param int $step Step number.
 	 * @return bool
 	 */
+	
 	protected static function update_current_step( $step ) {
 		$updated = update_option( 'urm_onboarding_current_step', (int) $step );
 
@@ -2186,6 +2218,7 @@ class UR_Getting_Started {
 	 * @param string $membership_type Membership type.
 	 * @return int
 	 */
+	
 	protected static function calculate_next_step( $current_step, $membership_type ) {
 		$next_step = $current_step + 1;
 
@@ -2221,6 +2254,7 @@ class UR_Getting_Started {
 	 * @param string $option_name Option name.
 	 * @return bool
 	 */
+	
 	protected static function get_bool_option( $option_name ) {
 		$value = get_option( $option_name, false );
 
@@ -2239,6 +2273,7 @@ class UR_Getting_Started {
 	 * @param string $option_key Option key storing page ID.
 	 * @return string|null
 	 */
+	
 	protected static function get_page_url( $option_key ) {
 		$page_id = (int) get_option( $option_key, 0 );
 
@@ -2258,6 +2293,7 @@ class UR_Getting_Started {
 	 *
 	 * @return string|null
 	 */
+	
 	protected static function get_registration_page_url() {
 		$member_page_id = (int) get_option( 'user_registration_member_registration_page_id', 0 );
 
@@ -2277,6 +2313,7 @@ class UR_Getting_Started {
 	 *
 	 * @return array
 	 */
+	
 	protected static function build_onboarding_snapshot() {
 		return array(
 			'onboarding' => array(
@@ -2325,6 +2362,7 @@ class UR_Getting_Started {
 	 *
 	 * @return bool
 	 */
+	
 	protected static function save_onboarding_snapshot() {
 		return update_option(
 			self::OPTION_ONBOARDING_SNAPSHOT,
@@ -2341,6 +2379,7 @@ class UR_Getting_Started {
 	 * @param \WP_REST_Request $request Request instance.
 	 * @return bool
 	 */
+	
 	public static function check_admin_permissions( $request ) {
 		if ( ! is_user_logged_in() ) {
 			return new WP_Error( 'rest_not_logged_in', 'You must be logged in.', array( 'status' => 401 ) );

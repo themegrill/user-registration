@@ -33,6 +33,7 @@ class URCR_Content_Access_Rules {
 	 * @return void
 	 * @since 4.0
 	 */
+	
 	public function register_routes() {
 		register_rest_route(
 			$this->namespace,
@@ -112,6 +113,7 @@ class URCR_Content_Access_Rules {
 	 *
 	 * @return WP_Error|bool
 	 */
+	
 	public static function check_permissions( $request ) {
 		return current_user_can( 'manage_options' );
 	}
@@ -124,6 +126,7 @@ class URCR_Content_Access_Rules {
 	 * @return WP_Error|WP_REST_Response
 	 * @since 4.0
 	 */
+	
 	public static function get_rules( $request ) {
 		$query_args = array(
 			'numberposts' => - 1,
@@ -213,6 +216,7 @@ class URCR_Content_Access_Rules {
 	 * @return WP_Error|WP_REST_Response
 	 * @since 4.0
 	 */
+	
 	public static function create_rule( $request ) {
 		$title = isset( $request['title'] ) ? sanitize_text_field( $request['title'] ) : __( 'Untitled Rule', 'user-registration' );
 
@@ -330,6 +334,7 @@ class URCR_Content_Access_Rules {
 	 * @return WP_Error|WP_REST_Response
 	 * @since 4.0
 	 */
+	
 	public static function get_rule( $request ) {
 		$rule_id   = absint( $request['id'] );
 		$rule_post = get_post( $rule_id );
@@ -389,6 +394,7 @@ class URCR_Content_Access_Rules {
 	 * @return WP_Error|WP_REST_Response
 	 * @since 4.0
 	 */
+	
 	public static function toggle_rule_status( $request ) {
 		$rule_id = absint( $request['id'] );
 		$enabled = isset( $request['enabled'] ) ? filter_var( $request['enabled'], FILTER_VALIDATE_BOOLEAN ) : false;
@@ -447,6 +453,7 @@ class URCR_Content_Access_Rules {
 	 * @return WP_Error|WP_REST_Response
 	 * @since 4.0
 	 */
+	
 	public static function update_rule( $request ) {
 		$rule_id = absint( $request['id'] );
 
@@ -582,6 +589,7 @@ class URCR_Content_Access_Rules {
 	 * @return WP_Error|WP_REST_Response
 	 * @since 4.0
 	 */
+	
 	public static function duplicate_rule( $request ) {
 		$rule_id   = absint( $request['id'] );
 		$rule_post = get_post( $rule_id );
@@ -650,6 +658,13 @@ class URCR_Content_Access_Rules {
 		}
 	}
 
+	/**
+	 * Regenerate ids in content.
+	 *
+	 * @param mixed $data Data.
+	 * @param mixed $base_timestamp Base timestamp.
+	 * @param mixed $counter Counter.
+	 */
 	private static function regenerate_ids_in_content( $data, $base_timestamp, &$counter ) {
 		if ( is_array( $data ) ) {
 			foreach ( $data as $key => $value ) {
@@ -672,6 +687,7 @@ class URCR_Content_Access_Rules {
 	 * @return WP_Error|WP_REST_Response
 	 * @since 4.0
 	 */
+	
 	public static function delete_rule( $request ) {
 		$rule_id = absint( $request['id'] );
 		$force   = isset( $request['force'] ) ? filter_var( $request['force'], FILTER_VALIDATE_BOOLEAN ) : false;

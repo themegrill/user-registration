@@ -21,6 +21,7 @@ class UR_Admin {
 	/**
 	 * UR_Admin Constructor
 	 */
+	
 	public function __construct() {
 		add_action( 'init', array( $this, 'includes' ) );
 		add_action( 'init', array( $this, 'translation_migration' ) );
@@ -58,6 +59,7 @@ class UR_Admin {
 	 *
 	 * @return void
 	 */
+	
 	public function init_users_menu() {
 		if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'manage_user_registration' ) ) {
 			return;
@@ -74,6 +76,7 @@ class UR_Admin {
 	 *
 	 * @return void
 	 */
+	
 	public function run_membership_migration_script() {
 
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -128,9 +131,9 @@ class UR_Admin {
 			// $logger->notice( 'Begin Default Membership Group creation.', array( 'source' => 'migration-logger' ) );
 
 			// first create a default membership group and assign all the memberships to the group.
-			// enable the commented codes to create a default group on migration
+			// enable the commented codes to create a default group on migration.
 			// $group_id = UR_Install::create_default_membership_group( $memberships );
-			// if ( $group_id ) {
+			// if ( $group_id ) {.
 			// $logger->notice( 'Created Default Membership Group.', array( 'source' => 'migration-logger' ) );
 
 			// then use the group id to create a new registration form with membership field and the default group selected.
@@ -141,7 +144,7 @@ class UR_Admin {
 				$logger->notice( 'Membership form created successfully.', array( 'source' => 'migration-logger' ) );
 				// find and replace old shortcode with newly created form.
 				$result = $membership_service->find_and_replace_membership_form_with_registration_form( $form_id );
-				// assign old members to new membership form
+				// assign old members to new membership form.
 				$membership_service->assign_users_to_new_form( $form_id );
 				if ( ! $result ) {
 					$logger->notice(
@@ -157,14 +160,14 @@ class UR_Admin {
 						'source' => 'migration-logger',
 					)
 				);
-				add_option( 'membership_migration_finished', true ); // to check if migration runs just once
-				update_option( 'user_registration_membership_installed_flag', true ); // to check if membership has been installed
+				add_option( 'membership_migration_finished', true ); // to check if migration runs just once.
+				update_option( 'user_registration_membership_installed_flag', true ); // to check if membership has been installed.
 				$enabled_features   = get_option( 'user_registration_enabled_features', array() );
 				$enabled_features[] = 'user-registration-membership';
 				update_option( 'user_registration_enabled_features', $enabled_features );
 
 			} else {
-				// wp_delete_post( $group_id );
+				// wp_delete_post( $group_id );.
 				$logger->error(
 					'! Membership form creation failed....aborting migration.',
 					array(
@@ -175,7 +178,7 @@ class UR_Admin {
 			// } else {
 			// $logger->error(
 			// '! Group creation failed....aborting migration.',
-			// array(
+			// array(.
 			// 'source' => 'migration-logger',
 			// )
 			// );
@@ -191,6 +194,7 @@ class UR_Admin {
 	 * @return void
 	 * @since 3.3.3
 	 */
+	
 	public function render_integration_section( $form_id = 0 ) {
 
 		echo '<div id="integration-settings"><h3 class="ur-integration">' . esc_html__( 'Integration', 'user-registration' ) . '</h3>';
@@ -205,6 +209,7 @@ class UR_Admin {
 	 * @return void
 	 * @since 3.3.3
 	 */
+	
 	public function render_integration_List_section( $form_id = 0 ) {
 
 		$integration_addons = ur_integration_addons();
@@ -249,6 +254,7 @@ class UR_Admin {
 	 *
 	 * @since 4.2.0.1
 	 */
+	
 	public function run_migration_script() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return false;
@@ -262,6 +268,7 @@ class UR_Admin {
 	/**
 	 * Translation Migration for Payments, Content Restriction and Frontend Listing.
 	 */
+	
 	public function translation_migration() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return false;
@@ -308,6 +315,7 @@ class UR_Admin {
 	 * @param mixed  $post_states Tags.
 	 * @param object $post Post.
 	 */
+	
 	public function ur_add_post_state( $post_states, $post ) {
 
 		$urm_installable_pages = array(
@@ -339,6 +347,7 @@ class UR_Admin {
 	/**
 	 * Includes any classes we need within admin.
 	 */
+	
 	public function includes() {
 		include_once __DIR__ . '/functions-ur-admin.php';
 
@@ -374,6 +383,7 @@ class UR_Admin {
 	/**
 	 * Include admin files conditionally.
 	 */
+	
 	public function conditional_includes() {
 		if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'manage_user_registration' ) && ! current_user_can( 'edit_posts' ) ) {
 			return false;
@@ -396,6 +406,7 @@ class UR_Admin {
 	/**
 	 * Prevent any user who cannot 'edit_posts' from accessing admin.
 	 */
+	
 	public function prevent_admin_access() {
 		if ( defined( 'DOING_AJAX' ) ) {
 			return;
@@ -432,6 +443,7 @@ class UR_Admin {
 	 * @return string
 	 * @since  1.1.2
 	 */
+	
 	public function admin_footer_text( $footer_text ) {
 		if ( ! current_user_can( 'manage_user_registration' ) || ! function_exists( 'ur_get_screen_ids' ) ) {
 			return $footer_text;
@@ -452,18 +464,18 @@ class UR_Admin {
 			// Change the footer text.
 			if ( ! get_option( 'user_registration_admin_footer_text_rated' ) ) {
 				// $footer_text = wp_kses_post(
-				// sprintf(
+				// sprintf(.
 				// * translators: 1: User Registration 2:: five stars */
 				// __( 'If you like %1$s please leave us a %2$s rating. A huge thanks in advance!', 'user-registration' ),
-				// sprintf( '<strong>%s</strong>', esc_html( 'User Registration' ) ),
+				// sprintf( '<strong>%s</strong>', esc_html( 'User Registration' ) ),.
 				// '<a href="https://wordpress.org/support/plugin/user-registration/reviews?rate=5#new-post" rel="noreferrer noopener" target="_blank" class="ur-rating-link" data-rated="' . esc_attr__( 'Thank You!', 'user-registration' ) . '">&#9733;&#9733;&#9733;&#9733;&#9733;</a>'
 				// )
 				// );
-				// ur_enqueue_js(
+				// ur_enqueue_js(.
 				// "
-				// jQuery( 'a.ur-rating-link' ).on('click', function() {
-				// jQuery.post( '" . UR()->ajax_url() . "', { action: 'user_registration_rated' } );
-				// jQuery( this ).parent().text( jQuery( this ).data( 'rated' ) );
+				// jQuery( 'a.ur-rating-link' ).on('click', function() {.
+				// jQuery.post( '" . UR()->ajax_url() . "', { action: 'user_registration_rated' } );.
+				// jQuery( this ).parent().text( jQuery( this ).data( 'rated' ) );.
 				// });
 				// "
 				// );
@@ -479,6 +491,7 @@ class UR_Admin {
 	/**
 	 * Mark the read time of the user list table.
 	 */
+	
 	public function live_user_read() {
 		$now = current_time( 'mysql' );
 		update_option( 'user_registration_users_listing_viewed', sanitize_text_field( $now ) );
@@ -490,6 +503,7 @@ class UR_Admin {
 	 * @param array $response Heartbeat response data to pass back to front end.
 	 * @param array $data Data received from the front end (unslashed).
 	 */
+	
 	public function new_user_live_notice( $response, $data ) {
 
 		if ( empty( $data['user_registration_new_user_notice'] ) ) {
@@ -546,6 +560,7 @@ class UR_Admin {
 	 *
 	 * @param string $classes Class to add to body.
 	 */
+	
 	public function user_registration_add_body_classes( $classes ) {
 		global $current_screen;
 
@@ -563,6 +578,7 @@ class UR_Admin {
 	 *
 	 * @since 2.1.4
 	 */
+	
 	public function admin_redirects() {
 		if ( ! get_transient( '_ur_activation_redirect' ) ) {
 			return;
@@ -584,6 +600,7 @@ class UR_Admin {
 	/**
 	 * Handle redirects after template refresh.
 	 */
+	
 	public function template_actions() {
 		if ( isset( $_GET['page'], $_REQUEST['action'] ) && 'add-new-registration' === $_GET['page'] ) {
 			$action = sanitize_text_field( wp_unslash( $_REQUEST['action'] ) );
