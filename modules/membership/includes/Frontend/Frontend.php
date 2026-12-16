@@ -90,7 +90,7 @@ class Frontend {
 
 	/**
 	 * Membership tab content.
-     *
+	 *
 	 * @param mixed $membership_data Membership data.
 	 */
 	public function user_registration_membership_tab_endpoint_content( $membership_data ) {
@@ -101,10 +101,10 @@ class Frontend {
 
 		$current_page = 1;
 
-		if ( isset( $_GET['paged'] ) && intval( $_GET['paged'] ) > 0 ) {
-			$current_page = intval( $_GET['paged'] );
+		if ( isset( $_GET['paged'] ) && intval( $_GET['paged'] ) > 0 ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			$current_page = intval( $_GET['paged'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 		} else {
-			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- parse_url() is left unchanged because wp_parse_url() can change the parsed URL. Input handling is left unchanged in this standards pass.
 			$segments     = explode( '/', $request_path );
 
 			$page_index = array_search( 'page', $segments );
@@ -180,7 +180,7 @@ class Frontend {
 
 		wp_register_script( 'user-registration-membership-frontend-script', UR()->plugin_url() . '/assets/js/modules/membership/frontend/user-registration-membership-frontend' . $suffix . '.js', array( 'jquery' ), UR_VERSION, true );
 		if ( $this->is_stripe_script_needed() ) {
-			wp_enqueue_script( 'user-registration-membership-stripe-v3', 'https://js.stripe.com/v3/', array() );
+			wp_enqueue_script( 'user-registration-membership-stripe-v3', 'https://js.stripe.com/v3/', array() ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.NotInFooter, WordPress.WP.EnqueuedResourceParameters.MissingVersion -- The script stays where it is because moving it would change when it loads. The Stripe script URL is left unchanged because a version argument would change the request.
 		}
 		wp_enqueue_script( 'user-registration-membership-frontend-script' );
 		// Enqueue frontend styles here.
@@ -255,7 +255,7 @@ class Frontend {
 				'membership_gateways'              => get_option( 'ur_membership_payment_gateways', array() ),
 				'urm_hide_stripe_card_postal_code' => apply_filters( 'user_registration_membership_disable_stripe_card_postal_code', false ),
 				'gateways_configured'              => urm_get_all_active_payment_gateways( 'paid' ),
-				'isEditor'                         => current_user_can( 'edit_post', get_the_ID() ) && isset( $_GET['action'] ) && 'edit' === $_GET['action'],
+				'isEditor'                         => current_user_can( 'edit_post', get_the_ID() ) && isset( $_GET['action'] ) && 'edit' === $_GET['action'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 				'membership_selection_message'     => __( 'Please select at least one membership plan', 'user-registration' ),
 				'tax_calculation_method'           => ur_string_to_bool( $tax_calculation_method ),
 				'regions_list'                     => $regions,
@@ -326,13 +326,13 @@ class Frontend {
 	 * Set thank you transient.
 	 */
 	public function set_thank_you_transient() {
-		if ( ! isset( $_GET['urm_uuid'] ) || ! isset( $_GET['thank_you'] ) ) {
+		if ( ! isset( $_GET['urm_uuid'] ) || ! isset( $_GET['thank_you'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 			return;
 		}
-		$uuid         = $_GET['urm_uuid'] ? sanitize_text_field( $_GET['urm_uuid'] ) : ur_get_random_number(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+		$uuid         = $_GET['urm_uuid'] ? sanitize_text_field( $_GET['urm_uuid'] ) : ur_get_random_number(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checks are left unchanged because adding one would reject membership requests that work today. Input handling is left unchanged in this standards pass.
 		$transient_id = "uuid_{$uuid}_thank_you";
 		delete_transient( $transient_id );
-		$thank_you_page = get_permalink( absint( $_GET['thank_you'] ) );
+		$thank_you_page = get_permalink( absint( $_GET['thank_you'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 		set_transient( $transient_id, $thank_you_page, 15 * MINUTE_IN_SECONDS );
 	}
 

@@ -25,7 +25,49 @@ class UpgradeMembershipService {
 	 *
 	 * @var mixed
 	 */
-	protected $members_subscription_repository, $members_orders_repository, $membership_repository, $orders_repository, $subscription_repository, $membership_group_repository, $membership_service;
+	protected $members_subscription_repository;
+
+	/**
+	 * Members orders repository.
+	 *
+	 * @var mixed
+	 */
+	protected $members_orders_repository;
+
+	/**
+	 * Membership repository.
+	 *
+	 * @var mixed
+	 */
+	protected $membership_repository;
+
+	/**
+	 * Orders repository.
+	 *
+	 * @var mixed
+	 */
+	protected $orders_repository;
+
+	/**
+	 * Subscription repository.
+	 *
+	 * @var mixed
+	 */
+	protected $subscription_repository;
+
+	/**
+	 * Membership group repository.
+	 *
+	 * @var mixed
+	 */
+	protected $membership_group_repository;
+
+	/**
+	 * Membership service.
+	 *
+	 * @var mixed
+	 */
+	protected $membership_service;
 
 	/**
 	 * Construct.
@@ -43,14 +85,11 @@ class UpgradeMembershipService {
 	/**
 	 * Handle Paid to Paid membership Upgrade
 	 *
-	 * @param mixed $current_membership_details
-	 * @param mixed $selected_membership_details
-	 * @param mixed $subscription
-	 *
-	 * @return false[]
 	 * @param mixed $selected_amount Selected amount.
 	 * @param mixed $current_amount Current amount.
 	 * @param mixed $upgrade_type Upgrade type.
+	 *
+	 * @return false[]
 	 */
 	public function calculate_chargeable_amount( $selected_amount, $current_amount, $upgrade_type ) {
 		if ( 'full' === $upgrade_type ) {
@@ -147,8 +186,8 @@ class UpgradeMembershipService {
 		if ( ! $timezone ) {
 			$timezone = 'UTC';
 		}
-		$tz       = new \DateTimeZone( $timezone );
-		$dateTime = \DateTime::createFromFormat( 'Y-m-d', date( 'Y-m-d' ), $tz );
+		$tz        = new \DateTimeZone( $timezone );
+		$date_time = \DateTime::createFromFormat( 'Y-m-d', date( 'Y-m-d' ), $tz ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 
 		$prorate_discount = 0;
 
@@ -156,7 +195,7 @@ class UpgradeMembershipService {
 			$chargeable_amount = $selected_membership_amount;
 		} elseif ( $selected_membership_amount > $current_membership_amount ) {
 			$start_date                          = new \DateTime( $subscription['start_date'], $tz );
-			$days_passed                         = $dateTime->diff( $start_date )->format( '%a' );
+			$days_passed                         = $date_time->diff( $start_date )->format( '%a' );
 			$current_membership_duration_in_days = convert_to_days( $current_membership_details['subscription']['value'], $current_membership_details['subscription']['duration'] );
 			$price_per_day                       = $current_membership_amount / $current_membership_duration_in_days;
 			$prorate_discount                    = round( $current_membership_amount - ( $price_per_day * $days_passed ), 2 );
@@ -167,9 +206,9 @@ class UpgradeMembershipService {
 			if ( $is_trial ) {
 				$expiry_date          = new \DateTime( $subscription['expiry_date'], $tz );
 				$trial_in_days        = convert_to_days( $selected_membership_details['trial_data']['value'], $selected_membership_details['trial_data']['duration'] );
-				$trial_end_date       = ! empty( $subscription['trial_end_date'] ) ? $subscription['trial_end_date'] : date( 'Y-m-d 00:00:00', strtotime( "+$trial_in_days days" ) );
+				$trial_end_date       = ! empty( $subscription['trial_end_date'] ) ? $subscription['trial_end_date'] : date( 'Y-m-d 00:00:00', strtotime( "+$trial_in_days days" ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 				$trial_end_date_obj   = new \DateTime( $trial_end_date, $tz );
-				$remaining_trial_days = $dateTime->diff( $trial_end_date_obj )->format( '%a' );
+				$remaining_trial_days = $date_time->diff( $trial_end_date_obj )->format( '%a' );
 				$delayed_until        = $expiry_date->modify( "+$remaining_trial_days days" )->format( 'Y-m-d' );
 			}
 		}
@@ -417,7 +456,7 @@ class UpgradeMembershipService {
 
 	/**
 	 * Get upgrade details
-     *
+	 *
 	 * @param mixed $membership_details Membership details.
 	 */
 	public function get_upgrade_details( $membership_details ) {

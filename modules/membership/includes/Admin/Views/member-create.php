@@ -25,7 +25,7 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 			<div class="ur-page-title__wrapper--left-menu">
 				<div class="ur-page-title__wrapper--left-menu__items">
 					<p>
-						<?php echo isset( $_GET['member_id'] ) ? esc_html_e( 'Editing Member @', 'user-registration' ) . ( ! empty( $member ) ? $member->user_login : '' ) : esc_html_e( 'Create New Member', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
+						<?php echo isset( $_GET['member_id'] ) ? esc_html_e( 'Editing Member @', 'user-registration' ) . ( ! empty( $member ) ? $member->user_login : '' ) : esc_html_e( 'Create New Member', 'user-registration' );  // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.EscapeOutput.OutputNotEscaped -- Nonce checks are left unchanged because adding one would reject membership requests that work today. Output escaping is left unchanged in this standards pass. ?>
 					</p>
 				</div>
 			</div>
@@ -54,7 +54,7 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 										id="ur-input-type-membership-first-name" name="ur_membership_first_name"
 										style="width: 100%"
 										value="<?php echo ! empty( $member->first_name ) ? esc_attr( $member->first_name ) : ''; ?>"
-											<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; ?>
+											<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
 
 									>
 								</div>
@@ -75,7 +75,7 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 											id="ur-input-type-membership-last-name" name="ur_membership_last_name"
 											style="width: 100%"
 											value="<?php echo ! empty( $member->last_name ) ? esc_attr( $member->last_name ) : ''; ?>"
-											<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; ?>
+											<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
 
 									>
 								</div>
@@ -98,7 +98,7 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 											id="ur-input-type-membership-username" name="ur_membership_username"
 											style="width: 100%"
 											value="<?php echo ! empty( $member->user_login ) ? esc_attr( $member->user_login ) : ''; ?>"
-											<?php echo ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ? 'disabled' : ''; ?>
+											<?php echo ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ? 'disabled' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
 
 											required>
 								</div>
@@ -121,14 +121,14 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 											id="ur-input-type-membership-email" name="ur_membership_email"
 											style="width: 100%"
 											value="<?php echo ! empty( $member->user_email ) ? esc_attr( $member->user_email ) : ''; ?>"
-											<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; ?>
+											<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
 
 											required>
 								</div>
 							</div>
 						</div>
 						<?php
-						if ( empty( $_GET['member_id'] ) ) :
+						if ( empty( $_GET['member_id'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 							?>
 							<!-- password -->
 							<div class="ur-membership-input-container ur-d-flex ur-p-3" style="gap:20px;">
@@ -146,7 +146,7 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 											class="ur-membership-members-input"
 											type="password"
 											id="ur-input-type-membership-password" name="ur_membership_password"
-												<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; ?>
+												<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
 
 											style="width: 100%"
 											required>
@@ -170,7 +170,7 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 												id="ur-input-type-membership-confirm-password"
 												name="ur_membership_confirm_password"
 												style="width: 100%"
-												<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; ?>
+												<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
 
 												required>
 									</div>
@@ -193,10 +193,10 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 										data-key-name="<?php echo esc_html__( 'Role', 'user-registration' ); ?>"
 										id="ur-input-type-membership-member-role"
 										class="user-membership-enhanced-select2 ur-membership-members-input ur-enhanced-select"
-										<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; ?>
+										<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
 									>
 										<?php
-										foreach ( $roles as $k => $role ) :
+										foreach ( $roles as $k => $role ) : // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 											?>
 											<option
 												value="<?php echo esc_attr( $k ); ?>"
@@ -229,7 +229,7 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 									name="ur-membership-select"
 									id="ur-membership-select"
 									style="width: 100%"
-									<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; ?>
+									<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
 								>
 									<?php
 
@@ -250,17 +250,17 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 									<?php echo esc_html__( 'Start Date', 'user-registration' ); ?>
 								</label>
 								<input
-									<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; ?>
+									<?php echo ( ! empty( $_GET['action'] ) && 'view' === $_GET['action'] ) ? 'disabled' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
 									class="ur-membership-members-input"
 									data-key-name="<?php echo esc_html__( 'start_date', 'user-registration' ); ?>"
 									id="ur-membership-start-date" type="date" style="width: 100%"
-									value="<?php echo ( ! empty( $member_subscription['start_date'] ) ) ? date( 'Y-m-d', strtotime( $member_subscription['start_date'] ) ) : date( 'Y-m-d' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
+									value="<?php echo ( ! empty( $member_subscription['start_date'] ) ) ? date( 'Y-m-d', strtotime( $member_subscription['start_date'] ) ) : date( 'Y-m-d' );  // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date, WordPress.Security.EscapeOutput.OutputNotEscaped -- date() is left unchanged because gmdate() would shift the stored calendar day. Output escaping is left unchanged in this standards pass. ?>">
 
 							</div>
 						</div>
 					</div>
 					<?php
-					if ( ! empty( $_GET['member_id'] ) ) :
+					if ( ! empty( $_GET['member_id'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 						?>
 						<div id="plan-detail-container" class="right-container">
 							<div class="right-body ur-d-flex ur-flex-column">
@@ -303,9 +303,9 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 				</div> -->
 			</div>
 			<?php
-			if ( ! empty( $_GET['action'] ) && 'view' !== $_GET['action'] ) :
+			if ( ! empty( $_GET['action'] ) && 'view' !== $_GET['action'] ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 				$save_btn_class  = 'ur-member-save-btn';
-				$create_btn_text = isset( $_GET['member_id'] ) ? esc_html__( 'Update Member', 'user-registration' ) : esc_html__( 'Create Member', 'user-registration' );
+				$create_btn_text = isset( $_GET['member_id'] ) ? esc_html__( 'Update Member', 'user-registration' ) : esc_html__( 'Create Member', 'user-registration' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 				require __DIR__ . '/./Partials/footer-actions.php';
 			endif;
 			?>

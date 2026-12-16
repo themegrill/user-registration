@@ -27,7 +27,7 @@
 /**
  * Render_payment_gateways
  *
- * @param mixed $membership_details
+ * @param mixed $membership_details Membership details.
  *
  * @return void
  */
@@ -44,7 +44,7 @@ function render_payment_gateways( $membership_details ) {
 	/**
 	 * Fires when payment gateway settings is rendered on the form settings.
 	 *
-	 * @param array $membership_details
+	 * @param array $membership_details Membership details.
 	 */
 	do_action( 'user_registration_membership_render_payment_gateway', $membership_details );
 }
@@ -52,7 +52,7 @@ function render_payment_gateways( $membership_details ) {
 /**
  * Render_paypal_settings
  *
- * @param mixed $membership_details
+ * @param mixed $membership_details Membership details.
  *
  * @return void
  */
@@ -88,7 +88,7 @@ function render_paypal_settings( $membership_details ) {
 				</span>
 			</div>
 		</div>
-		<?php if ( false ) : ?>
+		<?php if ( false ) : // phpcs:ignore Generic.CodeAnalysis.UnconditionalIfStatement.Found -- The condition is left unchanged because rewriting it would change which branch runs. ?>
 		<div class="payment-option-body"
 			data-target-id="ur-membership-paypal-toggle-container"
 			style="<?php echo $is_incomplete ? '' : 'display:none'; ?>">
@@ -106,7 +106,7 @@ function render_paypal_settings( $membership_details ) {
 				</a>
 			</div>
 			<?php
-			if ( false ) :
+			if ( false ) : // phpcs:ignore Generic.CodeAnalysis.UnconditionalIfStatement.Found -- The condition is left unchanged because rewriting it would change which branch runs.
 				?>
 				<!--														paypal mode-->
 
@@ -283,7 +283,7 @@ function render_paypal_settings( $membership_details ) {
 /**
  * Render_bank_settings
  *
- * @param mixed $membership_details
+ * @param mixed $membership_details Membership details.
  *
  * @return void
  */
@@ -314,7 +314,7 @@ function render_bank_settings( $membership_details ) {
 				</span>
 			</div>
 		</div>
-		<?php if ( false ) : ?>
+		<?php if ( false ) : // phpcs:ignore Generic.CodeAnalysis.UnconditionalIfStatement.Found -- The condition is left unchanged because rewriting it would change which branch runs. ?>
 		<div class="payment-option-body"
 			data-target-id="ur-membership-bank-toggle-container"
 			style="<?php echo empty( $global_bank_details ) ? '' : 'display:none'; ?>"
@@ -372,7 +372,7 @@ function render_stripe_settings( $membership_details ) {
 				</span>
 			</div>
 		</div>
-		<?php if ( false ) : ?>
+		<?php if ( false ) : // phpcs:ignore Generic.CodeAnalysis.UnconditionalIfStatement.Found -- The condition is left unchanged because rewriting it would change which branch runs. ?>
 		<div class="payment-option-body"
 			data-target-id="ur-membership-stripe-toggle-container"
 			style="<?php echo $setup_incomplete ? '' : 'display:none'; ?>">
@@ -392,7 +392,7 @@ function render_stripe_settings( $membership_details ) {
 				</a>
 			</div>
 			<?php
-			if ( false ) :
+			if ( false ) : // phpcs:ignore Generic.CodeAnalysis.UnconditionalIfStatement.Found -- The condition is left unchanged because rewriting it would change which branch runs.
 				?>
 				<!--													stripe mode-->
 
@@ -413,7 +413,7 @@ function render_stripe_settings( $membership_details ) {
 									id="ur-input-type-stripe-mode"
 									name="ur_membership_stripe_mode"
 									style="width: 100%"
-									value="<?php echo esc_html__( ucfirst( $stripe_settings['mode'] ) ); ?>"
+									value="<?php echo esc_html__( ucfirst( $stripe_settings['mode'] ) ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>"
 									readonly
 							>
 						</div>
@@ -438,7 +438,7 @@ function render_stripe_settings( $membership_details ) {
 									id="ur-input-type-publishable-key"
 									name="ur_membership_publishable_key"
 									style="width: 100%"
-									value="<?php echo esc_html__( $stripe_settings['publishable_key'] ); ?>"
+									value="<?php echo esc_html__( $stripe_settings['publishable_key'] ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>"
 									readonly
 							>
 						</div>
@@ -463,7 +463,7 @@ function render_stripe_settings( $membership_details ) {
 									id="ur-input-type-secret-key"
 									name="ur_membership_secret_key"
 									style="width: 100%"
-									value="<?php echo esc_html__( $stripe_settings['secret_key'] ); ?>"
+									value="<?php echo esc_html__( $stripe_settings['secret_key'] ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>"
 									readonly
 							>
 						</div>

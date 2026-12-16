@@ -30,7 +30,7 @@ interface MembershipGroupInterface extends BaseInterface {
 	/**
 	 * Get_group_memberships_by_id
 	 *
-	 * @param mixed $id
+	 * @param mixed $id Id.
 	 *
 	 * @return mixed
 	 */
@@ -39,7 +39,7 @@ interface MembershipGroupInterface extends BaseInterface {
 	/**
 	 * Is_form_related
 	 *
-	 * @param mixed $id
+	 * @param mixed $id Id.
 	 *
 	 * @return mixed
 	 */

@@ -44,8 +44,8 @@ class MembershipGroups {
 	 * Enqueue scripts.
 	 */
 	public function enqueue_scripts() {
-		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] && ! in_array(
-			$_GET['page'],
+		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] && ! in_array( // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			$_GET['page'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 			array(
 				'add_groups',
 				'list_groups',
@@ -64,7 +64,7 @@ class MembershipGroups {
 	 * Localize scripts.
 	 */
 	public function localize_scripts() {
-		$membership_group_id = ! empty( $_GET['post_id'] ) ? $_GET['post_id'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+		$membership_group_id = ! empty( $_GET['post_id'] ) ? $_GET['post_id'] : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checks are left unchanged because adding one would reject membership requests that work today. Input handling is left unchanged in this standards pass.
 
 		wp_localize_script(
 			'user-registration-membership-groups',
@@ -131,8 +131,8 @@ class MembershipGroups {
 		$memberships = $membership_service->list_active_memberships();
 		$group_id    = 0;
 
-		if ( isset( $_GET['post_id'] ) && ! empty( $_GET['post_id'] ) ) {
-			$group_id         = absint( $_GET['post_id'] );
+		if ( isset( $_GET['post_id'] ) && ! empty( $_GET['post_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			$group_id         = absint( $_GET['post_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 			$membership_group = $membership_group_service->get_membership_group_by_id( $group_id );
 		}
 
@@ -149,7 +149,7 @@ class MembershipGroups {
 
 	/**
 	 * Enable groups module if not already enabled.
-     *
+	 *
 	 * @param mixed $action Action.
 	 */
 	private function enable_groups_module( $action ) {

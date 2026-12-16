@@ -34,7 +34,7 @@ class EmailSettings {
 	/**
 	 * Add email settings
 	 *
-	 * @param mixed $emails
+	 * @param mixed $emails Emails.
 	 *
 	 * @return array
 	 */

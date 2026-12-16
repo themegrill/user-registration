@@ -63,7 +63,7 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	 * @param bool $force_cancel    Force immediate gateway cancel (PayPal cancel vs suspend; Stripe cancel now vs period end).
 	 *
 	 * @return array|bool[]|mixed|null
-     * @throws Exception Thrown when the request fails.
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function cancel_subscription_by_id( $subscription_id, $send_email = true, $is_upgrade = false, $force_cancel = false ) {
 		$subscription = $this->retrieve( $subscription_id );
@@ -393,8 +393,8 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 
 		if ( ! empty( $args['search'] ) ) {
 			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
-			$join_clause      = "LEFT JOIN {$users_table} u ON {$this->table}.user_id = u.ID";
-			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$join_clause = "LEFT JOIN {$users_table} u ON {$this->table}.user_id = u.ID";
+			// phpcs:enable
 			$where_clauses[]  = '(subscription_id LIKE %s OR u.user_email LIKE %s or u.user_login LIKE %s)';
 			$search_term      = '%' . $this->wpdb()->esc_like( $args['search'] ) . '%';
 			$prepare_values[] = $search_term;
@@ -406,7 +406,7 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 
 		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$count_query = "SELECT COUNT(*) FROM {$this->table} {$join_clause} WHERE {$where_sql}";
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable
 
 		if ( ! empty( $prepare_values ) ) {
 			$count_query = $this->wpdb()->prepare( $count_query, $prepare_values ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
@@ -423,7 +423,7 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			WHERE {$where_sql}
 			ORDER BY {$this->table}.{$args['orderby']} {$args['order']}
 			LIMIT %d OFFSET %d";
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable
 
 		$prepare_values[] = $per_page;
 		$prepare_values[] = $offset;

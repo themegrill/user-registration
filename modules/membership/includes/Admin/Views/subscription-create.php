@@ -3,8 +3,6 @@
  * Subscription create.
  *
  * @package UserRegistration
- *
- * @package UserRegistration
  */
 
 defined( 'ABSPATH' ) || exit;

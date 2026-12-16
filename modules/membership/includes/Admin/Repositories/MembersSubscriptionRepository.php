@@ -24,7 +24,35 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @var mixed
 	 */
-	protected $table, $users_table, $posts_table, $posts_meta_table, $orders_table;
+	protected $table;
+
+	/**
+	 * Users table.
+	 *
+	 * @var mixed
+	 */
+	protected $users_table;
+
+	/**
+	 * Posts table.
+	 *
+	 * @var mixed
+	 */
+	protected $posts_table;
+
+	/**
+	 * Posts meta table.
+	 *
+	 * @var mixed
+	 */
+	protected $posts_meta_table;
+
+	/**
+	 * Orders table.
+	 *
+	 * @var mixed
+	 */
+	protected $orders_table;
 
 	/**
 	 * Constructor of this class
@@ -59,7 +87,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 			 WHERE s.status = 'pending'
 			   AND s.start_date IS NOT NULL
 			   AND s.start_date <= NOW()"
-			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable
 		);
 
 		return is_numeric( $updated ) ? (int) $updated : 0;
@@ -68,7 +96,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	/**
 	 * Get members subscription by their ID
 	 *
-	 * @param mixed $member_id
+	 * @param mixed $member_id Member id.
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
@@ -79,7 +107,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 				"SELECT wums.* FROM $this->users_table wpu
 		         JOIN $this->table wums ON wpu.ID = wums.user_id
 		         WHERE wpu.ID = %d",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$member_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
@@ -92,7 +120,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	/**
 	 * Get members subscription by their ID
 	 *
-	 * @param mixed $member_id
+	 * @param mixed $member_id Member id.
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
@@ -103,7 +131,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 				"SELECT wums.* FROM $this->users_table wpu
 		         JOIN $this->table wums ON wpu.ID = wums.user_id
 		         WHERE wpu.ID = %d",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$member_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
@@ -115,7 +143,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	/**
 	 * Get members subscription by their subscription ID
 	 *
-	 * @param mixed $subscription_id
+	 * @param mixed $subscription_id Subscription id.
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
@@ -124,7 +152,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT * FROM $this->table WHERE ID = %d",
-				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$subscription_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
@@ -159,8 +187,8 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	/**
 	 * Get members subscription by their ID and Membership ID
 	 *
-	 * @param mixed $member_id
-	 * @param mixed $membership_id
+	 * @param mixed $member_id Member id.
+	 * @param mixed $membership_id Membership id.
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
@@ -171,7 +199,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 				"SELECT wums.* FROM $this->users_table wpu
 		         JOIN $this->table wums ON wpu.ID = wums.user_id
 		         WHERE wpu.ID = %d AND wums.item_id = %d",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$member_id, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 				$membership_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
@@ -184,7 +212,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	/**
 	 * Get membership by members subscription ID.
 	 *
-	 * @param mixed $subscription_id
+	 * @param mixed $subscription_id Subscription id.
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 * @param mixed $secondary Secondary.
@@ -211,8 +239,8 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 				WHERE wpm.meta_key = 'ur_membership'
 				  AND wpp.post_type = 'ur_membership'
 				  AND wpp.post_status = 'publish'
-				  AND $compare_id", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				  AND $compare_id", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The query is left unchanged because rewriting the placeholders would change the SQL. Interpolated query is left unchanged in this standards pass.
+				// phpcs:enable
 				$subscription_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
@@ -257,7 +285,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 				WHERE wums.status != %s
 				AND DATE(wums.next_billing_date) >= DATE(%s)
 				AND DATE(wums.next_billing_date) <= DATE(%s)",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				'canceled',
 				$start_date, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 				$end_date // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
@@ -283,7 +311,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	/**
 	 * Return all subscription which are about to be billed on the specified date
 	 *
-	 * @param mixed $check_date
+	 * @param mixed $check_date Check date.
 	 *
 	 * @return array|object|stdClass[]
 	 */
@@ -305,7 +333,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 						WHERE wums.status = 'expired'
 						AND wums.expiry_date >= '%s'
 						",
-			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable
 			$check_date
 		);
 
@@ -317,7 +345,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	/**
 	 * Return all active subscriptions that have passed their expiry date
 	 *
-	 * @param mixed $check_date
+	 * @param mixed $check_date Check date.
 	 *
 	 * @return array|object|stdClass[]
 	 */
@@ -340,7 +368,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 						WHERE wums.status = 'active'
 						AND wums.expiry_date <= '%s'
 						",
-			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable
 			$check_date
 		);
 
@@ -362,7 +390,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT wums.* FROM $this->table wums
 		         WHERE wums.ID = %d",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$subscription_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
@@ -390,7 +418,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 		// Calculate the date from which we need to fetch subscriptions.
 		// We want subscriptions updated within the last X days based on the retry window.
 		$current_date = current_time( 'mysql' );
-		$check_date   = date( 'Y-m-d H:i:s', strtotime( "-{$retry_window_days} days", strtotime( $current_date ) ) );
+		$check_date   = date( 'Y-m-d H:i:s', strtotime( "-{$retry_window_days} days", strtotime( $current_date ) ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 
 		$sql = sprintf(
 			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
@@ -415,7 +443,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 			AND wums.updated_at >= '%s'
 			ORDER BY wums.updated_at ASC
 			",
-			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable
 			$check_date
 		);
 
@@ -435,7 +463,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT wums.* FROM {$this->table} wums
 				WHERE wums.subscription_id = %s",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$subscription_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
@@ -461,7 +489,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 			 )
 			 AND wums.subscription_id != ''
 			 AND wums.subscription_id IS NOT NULL",
-			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable
 			ARRAY_A
 		);
 

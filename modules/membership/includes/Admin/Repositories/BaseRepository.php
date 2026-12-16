@@ -34,7 +34,7 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	/**
 	 * Insert new Data
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
@@ -51,7 +51,7 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	/**
 	 * Retrieve specific record by id.
 	 *
-	 * @param mixed $id
+	 * @param mixed $id Id.
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
@@ -60,7 +60,7 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT * FROM $this->table WHERE id = %d",
-				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
@@ -72,8 +72,8 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	/**
 	 * Update specific record by ID
 	 *
-	 * @param mixed $id
-	 * @param mixed $data
+	 * @param mixed $id Id.
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|int|mixed|\mysqli_result|null
 	 */
@@ -95,7 +95,7 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	/**
 	 * Delete Multiple record by ID's
 	 *
-	 * @param mixed $ids
+	 * @param mixed $ids Ids.
 	 *
 	 * @return bool|int|\mysqli_result|void|null
 	 */
@@ -108,14 +108,14 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 		$placeholders = implode( ',', array_fill( 0, count( $id_array ), '%d' ) );
 
 		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
-		return $this->wpdb()->query( $this->wpdb()->prepare( "DELETE FROM $this->table WHERE ID IN ($placeholders)", $id_array ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
+		return $this->wpdb()->query( $this->wpdb()->prepare( "DELETE FROM $this->table WHERE ID IN ($placeholders)", $id_array ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable
 	}
 
 	/**
 	 * Delete single record by ID
 	 *
-	 * @param mixed $id
+	 * @param mixed $id Id.
 	 *
 	 * @return bool|int|\mysqli_result|null
 	 */

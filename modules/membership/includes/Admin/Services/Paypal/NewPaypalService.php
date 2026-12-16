@@ -543,6 +543,7 @@ class NewPaypalService {
 			return false;
 		}
 
+		// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 		// Legacy trial/proration/delayed upgrade flows are not a clean 1:1 REST map.
 		// if (.
 		// $context['is_subscription'] &&
@@ -556,6 +557,7 @@ class NewPaypalService {
 		// return true;.
 		// }.
 
+		// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 		// Team subscription must have quantity when plan is quantity based.
 		// if (.
 		// $context['is_subscription'] &&
@@ -830,6 +832,7 @@ class NewPaypalService {
 			$payload['quantity'] = (string) $context['team_quantity'];
 		}
 
+		// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 		// $plan_override = $this->build_subscription_plan_override( $context );
 		// if ( ! empty( $plan_override ) ) {.
 		// $payload['plan'] = $plan_override;
@@ -3096,8 +3099,8 @@ class NewPaypalService {
 				'paypal',
 				'[PAYMENT.SALE.COMPLETED] Skipped — missing transaction_id or billing_agreement_id.' . "\n" . wp_json_encode(
 					array(
-						'transaction_id'         => $transaction_id ?: null,
-						'paypal_subscription_id' => $paypal_subscription_id ?: null,
+						'transaction_id'         => $transaction_id ? $transaction_id : null,
+						'paypal_subscription_id' => $paypal_subscription_id ? $paypal_subscription_id : null,
 					),
 					JSON_PRETTY_PRINT
 				),
@@ -3432,7 +3435,7 @@ class NewPaypalService {
 			$wpdb->prepare(
 				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"UPDATE {$table} SET {$status_assign_sql}expiry_date = %s, next_billing_date = %s WHERE ID = %d AND status <> 'canceled' AND subscription_id = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$expiry_date,
 				$next_billing,
 				$membership_subscription['ID'],
@@ -3860,7 +3863,7 @@ class NewPaypalService {
 	 * @param array $data Data.
 	 *
 	 * @return void
-	 * @throws Exception Thrown when the request fails.
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function handle_membership_paypal_ipn( $data ) {
 		// REST should use webhooks, but delegate for compatibility where old listener still exists.
@@ -4813,7 +4816,7 @@ class NewPaypalService {
 			if ( ! empty( $response['links'] ) ) {
 				foreach ( $response['links'] as $link ) {
 					if ( 'next' === ( $link['rel'] ?? '' ) && ! empty( $link['href'] ) ) {
-						$parsed = parse_url( $link['href'] );
+						$parsed = parse_url( $link['href'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- parse_url() is left unchanged because wp_parse_url() can change the parsed URL.
 						$path   = isset( $parsed['path'] ) ? $parsed['path'] : '';
 						if ( ! empty( $parsed['query'] ) ) {
 							$path .= '?' . $parsed['query'];
@@ -5412,8 +5415,8 @@ class NewPaypalService {
 							'event_type'     => 'skip',
 							'reason'         => 'missing_ids',
 							'event_id'       => $event['id'] ?? null,
-							'transaction_id' => $transaction_id ?: null,
-							'paypal_sub_id'  => $paypal_subscription_id ?: null,
+							'transaction_id' => $transaction_id ? $transaction_id : null,
+							'paypal_sub_id'  => $paypal_subscription_id ? $paypal_subscription_id : null,
 						),
 						JSON_PRETTY_PRINT
 					),

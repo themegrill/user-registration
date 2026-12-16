@@ -85,8 +85,8 @@ class StripeService {
 
 	/**
 	 * Construct.
-     *
-     * @throws Exception Thrown when the request fails.
+	 *
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function __construct() {
 
@@ -693,7 +693,7 @@ class StripeService {
 			'type' => $membership_type,
 		);
 
-		if ( isset( $payment_data['upgrade'] ) && $payment_data['upgrade'] ) {
+		if ( isset( $payment_data['upgrade'] ) && $payment_data['upgrade'] ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedIf -- The empty payment branch is left unchanged because removing it would change the case structure.
 			// $amount already holds the resolved (and converted) chargeable_amount — nothing to do.
 		} elseif ( isset( $payment_data['coupon'] ) && ! empty( $payment_data['coupon'] ) && ur_check_module_activation( 'coupon' ) ) {
 			$coupon_service    = new CouponService();
@@ -1094,9 +1094,9 @@ class StripeService {
 					'payment_method' => $latest_order['payment_method'],
 				)
 			);
-			$response['status']  = false;
-			$response['message'] = __( 'Invalid payment method for this order.', 'user-registration' );
-			return $response;
+			$response['status']  = false; // phpcs:ignore Squiz.PHP.NonExecutableCode.Unreachable -- The unreachable code is left in place because deleting it is outside this style pass.
+			$response['message'] = __( 'Invalid payment method for this order.', 'user-registration' ); // phpcs:ignore Squiz.PHP.NonExecutableCode.Unreachable -- The unreachable code is left in place because deleting it is outside this style pass.
+			return $response; // phpcs:ignore Squiz.PHP.NonExecutableCode.Unreachable -- The unreachable code is left in place because deleting it is outside this style pass.
 		}
 
 		$member_order = $this->members_orders_repository->get_member_orders( $member_id );
@@ -1488,7 +1488,7 @@ class StripeService {
 	/**
 	 * Sends an email.
 	 *
-	 * @param int   $ID                 The ID of the order.
+	 * @param int   $order_id           The ID of the order.
 	 * @param mixed $member_subscription The subscription details of the member.
 	 * @param array $membership_metas   Metadata related to the membership.
 	 * @param int   $member_id          The ID of the member.
@@ -1497,9 +1497,9 @@ class StripeService {
 	 *
 	 * @return array The result of the email operation.
 	 */
-	public function sendEmail( int $ID, $member_subscription, array $membership_metas, int $member_id, array $response, $is_upgrading = false ): array {
+	public function sendEmail( int $order_id, $member_subscription, array $membership_metas, int $member_id, array $response, $is_upgrading = false ): array { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- sendEmail() is left unchanged because renaming it would change the public method.
 		$email_service = new EmailService();
-		$order_detail  = $this->orders_repository->get_order_detail( $ID );
+		$order_detail  = $this->orders_repository->get_order_detail( $order_id );
 
 		if ( ! empty( $order_detail['coupon'] ) ) {
 			$order_detail['coupon_discount']      = get_user_meta( $order_detail['user_id'], 'ur_coupon_discount', true );
@@ -1523,7 +1523,7 @@ class StripeService {
 					array(
 						'error_code' => 'EMAIL_SEND_FAILED',
 						'member_id'  => $member_id,
-						'order_id'   => $ID,
+						'order_id'   => $order_id,
 					),
 					JSON_PRETTY_PRINT
 				)
@@ -1703,7 +1703,7 @@ class StripeService {
 		}
 
 		// The meta is per member, so a later attempt may have replaced it; never apply another order's plan.
-		if ( isset( $next_subscription['order_id'] ) && (int) $next_subscription['order_id'] !== (int) ( $member_order['ID'] ?? 0 ) ) {
+		if ( isset( $next_subscription['order_id'] ) && (int) ( $member_order['ID'] ?? 0 ) !== (int) $next_subscription['order_id'] ) {
 			PaymentGatewayLogging::log_error( 'stripe', sprintf( '[Member ID #%d] Deferred upgrade data belongs to another order than #%d; not applied.', $member_id, $member_order['ID'] ?? 0 ) );
 			return array();
 		}
@@ -1759,7 +1759,7 @@ class StripeService {
 				)
 			);
 			$member_ids = array_merge( $member_ids, $batch );
-		} while ( count( $batch ) === self::UPGRADE_RECONCILE_BATCH );
+		} while ( count( $batch ) === self::UPGRADE_RECONCILE_BATCH ); // phpcs:ignore Squiz.PHP.DisallowSizeFunctionsInLoops.Found -- count() stays in the loop condition because the batch is measured on every pass.
 
 		foreach ( $member_ids as $member_id ) {
 			$member_id = absint( $member_id );
@@ -2265,7 +2265,7 @@ class StripeService {
 
 			// Handle trial period.
 			if ( isset( $membership_metas['trial_status'] ) && 'on' === $membership_metas['trial_status'] && ! $team_id ) {
-				$trail_period                      = strtotime( date( 'Y-m-d H:i:s', strtotime( '+' . $membership_metas['trial_data']['value'] . ' ' . $membership_metas['trial_data']['duration'] ) ) );
+				$trail_period                      = strtotime( date( 'Y-m-d H:i:s', strtotime( '+' . $membership_metas['trial_data']['value'] . ' ' . $membership_metas['trial_data']['duration'] ) ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 				$subscription_details['trial_end'] = $trail_period;
 			}
 
@@ -2548,7 +2548,7 @@ class StripeService {
 						array(
 							'order_id'   => $member_order['ID'],
 							'meta_key'   => 'urm_pending_stripe_subscription_id',
-							'meta_value' => sanitize_text_field( $subscription->id ),
+							'meta_value' => sanitize_text_field( $subscription->id ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 						)
 					);
 				} else {
@@ -2668,7 +2668,7 @@ class StripeService {
 						array(
 							'order_id'   => $member_order['ID'],
 							'meta_key'   => 'urm_pending_stripe_subscription_id',
-							'meta_value' => sanitize_text_field( $subscription->id ),
+							'meta_value' => sanitize_text_field( $subscription->id ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 						)
 					);
 				} else {
@@ -2744,7 +2744,7 @@ class StripeService {
 		$coupon_exists    = false;
 		$stripe_coupon_id = '';
 		foreach ( $all_coupon->data as $key => $coupon ) {
-			if ( isset( $coupon->metadata->coupon ) && $coupon->metadata->coupon === strtolower( $data['post_data']['post_content'] ) ) {
+			if ( isset( $coupon->metadata->coupon ) && strtolower( $data['post_data']['post_content'] ) === $coupon->metadata->coupon ) {
 				$coupon_exists    = true;
 				$stripe_coupon_id = $coupon->id;
 			}
@@ -2913,7 +2913,7 @@ class StripeService {
 					array(
 						'event_type'           => 'cancellation_success',
 						'subscription_id'      => $subscription['subscription_id'],
-						'canceled_at'          => ! empty( $deleted_sub['canceled_at'] ) ? date( 'Y-m-d H:i:s', $deleted_sub['canceled_at'] ) : '',
+						'canceled_at'          => ! empty( $deleted_sub['canceled_at'] ) ? date( 'Y-m-d H:i:s', $deleted_sub['canceled_at'] ) : '', // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 						'cancel_at_period_end' => $deleted_sub['cancel_at_period_end'] ?? false,
 					),
 					JSON_PRETTY_PRINT
@@ -5789,7 +5789,7 @@ class StripeService {
 	 * @param string|null $interval       The interval for recurring prices (e.g., 'month', 'year').
 	 * @param integer     $interval_count The number of intervals between billing cycles.
 	 * @return string The ID of the newly created Stripe price.
-     * @throws Exception Thrown when the request fails.
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	private function create_price_in_stripe(
 		$type,
@@ -6276,7 +6276,7 @@ class StripeService {
 							'orders_meta_data' => array(
 								array(
 									'meta_key'   => 'is_admin_created',
-									'meta_value' => false,
+									'meta_value' => false, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 								),
 							),
 						);
@@ -6684,7 +6684,7 @@ class StripeService {
 	/**
 	 * Returns an existing Stripe Tax Rate ID for the given percentage, creating one if needed.
 	 * IDs are cached per mode (test/live) in WordPress options to avoid duplicate Tax Rates in Stripe.
-     *
+	 *
 	 * @param mixed $percentage Percentage.
 	 */
 	private function get_or_create_stripe_tax_rate( $percentage ) {

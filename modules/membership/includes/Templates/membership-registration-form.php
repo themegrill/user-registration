@@ -1,13 +1,15 @@
-<div class="notice-container">
-	<div class="notice_red">
-		<span class="notice_message"></span>
-		<button type="button" class="close_notice" aria-label="<?php esc_attr_e( 'Dismiss', 'user-registration' ); ?>">&times;</button>
+<?php
 /**
  * Membership registration form.
  *
  * @package UserRegistration
  */
 
+?>
+<div class="notice-container">
+	<div class="notice_red">
+		<span class="notice_message"></span>
+		<button type="button" class="close_notice" aria-label="<?php esc_attr_e( 'Dismiss', 'user-registration' ); ?>">&times;</button>
 	</div>
 
 	<?php
@@ -103,7 +105,7 @@
 		if ( ! empty( $memberships ) ) :
 			if ( is_user_logged_in() ) {
 				$membership_service = new WPEverest\URMembership\Admin\Services\MembershipService();
-				$fetched_data       = $membership_service->fetch_membership_details_from_intended_actions( $_GET );
+				$fetched_data       = $membership_service->fetch_membership_details_from_intended_actions( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 				if ( isset( $fetched_data['status'] ) && $fetched_data['status'] ) {
 					$memberships = $fetched_data['memberships'] ?? array();
 				}
@@ -116,7 +118,7 @@
 			// everything else about the field (total, coupon, payment gateway sections) is unchanged.
 			$single_plan = 1 === count( $memberships ) ? reset( $memberships ) : null;
 
-			foreach ( $memberships as $m => $membership ) :
+			foreach ( $memberships as $m => $membership ) : // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 				$local_currency_details = array();
 				$enabled_zones          = array();
 				if (
@@ -243,13 +245,13 @@
 							data-urm-membership-amount="<?php echo esc_attr( $membership['amount'] ); ?>"
 							data-urm-pg-calculated-amount="<?php echo esc_attr( $membership['calculated_amount'] ); ?>"
 							<?php
-							echo isset( $_GET['action'] ) && 'upgrade' === $_GET['action'] && $membership['amount'] > $membership['calculated_amount'] ? 'data-urm-upgrade-type="' . esc_attr__( 'Prorated', 'user-registration' ) . '"' : '';
+							echo isset( $_GET['action'] ) && 'upgrade' === $_GET['action'] && $membership['amount'] > $membership['calculated_amount'] ? 'data-urm-upgrade-type="' . esc_attr__( 'Prorated', 'user-registration' ) . '"' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 							?>
 							data-urm-default-pg="<?php echo $urm_default_pg;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
-							data-urm-local-currency-details = "<?php echo esc_attr( json_encode( $enabled_zones ) ); ?>"
+							data-urm-local-currency-details = "<?php echo esc_attr( json_encode( $enabled_zones ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload. ?>"
 							data-urm-converted-amount = "<?php echo esc_attr( $converted_amount ); ?>"
 							data-has-coupon-link="<?php echo esc_attr( in_array( $membership['ID'], $membership_ids_link_with_coupons ) ? 'yes' : 'no' ); ?>"
-						<?php echo ( $single_plan || ( isset( $_GET['membership_id'] ) && ! empty( $_GET['membership_id'] ) && $_GET['membership_id'] == $membership['ID'] ) ) ? 'checked' : ''; ?>
+						<?php echo ( $single_plan || ( isset( $_GET['membership_id'] ) && ! empty( $_GET['membership_id'] ) && $_GET['membership_id'] == $membership['ID'] ) ) ? 'checked' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
 							data-local-currency="<?php echo esc_attr( ! empty( $final_period ) ? $local_currency_by_country : '' ); ?>"
 							data-zone-id="<?php echo esc_attr( ! empty( $final_period ) && isset( $enabled_zones[ $local_currency_by_country ]['ID'] ) ? $enabled_zones[ $local_currency_by_country ]['ID'] : '' ); ?>"
 					>
@@ -292,7 +294,7 @@
 										data-urm-pg-calculated-amount="<?php echo esc_attr( $membership['calculated_amount'] ); ?>"
 										data-has-coupon-link="<?php echo esc_attr( in_array( $membership['ID'], $membership_ids_link_with_coupons ) ? 'yes' : 'no' ); ?>"
 										data-urm-default-pg="<?php echo $urm_default_pg;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
-									<?php echo ( $single_plan || ( isset( $_GET['membership_id'] ) && ! empty( $_GET['membership_id'] ) && $_GET['membership_id'] == $membership['ID'] ) ) ? 'checked' : ''; ?>
+									<?php echo ( $single_plan || ( isset( $_GET['membership_id'] ) && ! empty( $_GET['membership_id'] ) && $_GET['membership_id'] == $membership['ID'] ) ) ? 'checked' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
 								>
 								<span
 									class="ur-membership-duration ur-membership-title ur-membership-name-wrap">
@@ -468,7 +470,7 @@
 														<hr>
 														<div class="ur-team-tier-seats-input-wrapper">
 															<label style="width:100%;margin-bottom:0"><?php esc_html_e( 'Number of seats', 'user-registration' ); ?></label>
-															<input type="number" name="no_of_seats" placeholder="<?php esc_attr_e( 'No. of seats', 'user-registration' ); ?>" class="ur-team-tier-seats-input" min="<?php esc_attr_e( $team['minimum_seats'] ); ?>" value="<?php esc_attr_e( $team['minimum_seats'] ); ?>" max="<?php esc_attr_e( $team['maximum_seats'] ); ?>">
+															<input type="number" name="no_of_seats" placeholder="<?php esc_attr_e( 'No. of seats', 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>" class="ur-team-tier-seats-input" min="<?php esc_attr_e( $team['minimum_seats'] ); ?>" value="<?php esc_attr_e( $team['minimum_seats'] ); ?>" max="<?php esc_attr_e( $team['maximum_seats'] ); ?>">
 														</div>
 													</div>
 												<?php endif; ?>

@@ -43,7 +43,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 			<div class="ur-page-title__wrapper--left-menu">
 				<div class="ur-page-title__wrapper--left-menu__items">
 					<p>
-						<?php echo isset( $_GET['post_id'] ) ? esc_html_e( 'Edit Membership Group', 'user-registration' ) : esc_html_e( 'Create New Membership Group', 'user-registration' ); ?>
+						<?php echo isset( $_GET['post_id'] ) ? esc_html_e( 'Edit Membership Group', 'user-registration' ) : esc_html_e( 'Create New Membership Group', 'user-registration' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
 					</p>
 				</div>
 			</div>
@@ -76,7 +76,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 						</div>
 						<div class="ur-page-title__wrapper--actions-publish">
 							<button class="button-primary ur-membership-group-save-btn" type="submit">
-								<?php  ! empty( $membership_group['ID'] ) ? esc_html_e( 'Save', 'user-registration' ) : esc_html_e( 'Publish', 'user-registration' ); ?>
+								<?php  ! empty( $membership_group['ID'] ) ? esc_html_e( 'Save', 'user-registration' ) : esc_html_e( 'Publish', 'user-registration' ); // phpcs:ignore Squiz.PHP.EmbeddedPhp.SpacingAfterOpen -- The second space keeps a real space before ! after the open tag consumes one. ?>
 							</button>
 						</div>
 					</div>

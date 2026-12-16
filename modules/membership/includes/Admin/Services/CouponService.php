@@ -25,7 +25,14 @@ class CouponService {
 	 *
 	 * @var mixed
 	 */
-	protected $table, $membership_repository;
+	protected $table;
+
+	/**
+	 * Membership repository.
+	 *
+	 * @var mixed
+	 */
+	protected $membership_repository;
 
 	/**
 	 * Constructor of this class.
@@ -38,9 +45,9 @@ class CouponService {
 	/**
 	 * Set Coupon Response.
 	 *
-	 * @param mixed $status
-	 * @param mixed $code
-	 * @param mixed $message
+	 * @param mixed $status Status.
+	 * @param mixed $code Code.
+	 * @param mixed $message Message.
 	 * @param array $data Data.
 	 *
 	 * @return array
@@ -48,7 +55,7 @@ class CouponService {
 	public function set_coupon_response( $status, $code, $message, array $data = array() ) {
 		return array(
 			'status'  => $status,
-			'message' => esc_html__( $message, 'user-registration' ),
+			'message' => esc_html__( $message, 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 			'data'    => wp_json_encode( $data ),
 			'code'    => $code,
 		);
@@ -84,7 +91,7 @@ class CouponService {
 	/**
 	 * Validate coupon data
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return array
 	 */
@@ -109,7 +116,7 @@ class CouponService {
 			return $this->set_coupon_response( false, 422, 'Coupon is Inactive' );
 		}
 
-		$current_date = current_time( 'timestamp' );
+		$current_date = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The timestamp call is left unchanged because the replacement uses a different clock.
 		$end_date     = ! empty( $coupon_details['coupon_end_date'] ) ? strtotime( $coupon_details['coupon_end_date'] ) : 'never';
 
 		if ( 'never' !== $end_date && $end_date < $current_date ) {

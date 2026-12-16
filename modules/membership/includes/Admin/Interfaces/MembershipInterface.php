@@ -30,7 +30,7 @@ interface MembershipInterface extends BaseInterface {
 	/**
 	 * Get_multiple_membership_by_ID
 	 *
-	 * @param mixed $ids
+	 * @param mixed $ids Ids.
 	 *
 	 * @return mixed
 	 */
@@ -54,7 +54,7 @@ interface MembershipInterface extends BaseInterface {
 	/**
 	 * Assign_users_to_new_form
 	 *
-	 * @param mixed $form_id
+	 * @param mixed $form_id Form id.
 	 *
 	 * @return mixed
 	 */

@@ -24,7 +24,14 @@ class OrderService {
 	 *
 	 * @var mixed
 	 */
-	protected $orders_repository, $response;
+	protected $orders_repository;
+
+	/**
+	 * Response.
+	 *
+	 * @var mixed
+	 */
+	protected $response;
 
 	/**
 	 * Construct.
@@ -180,28 +187,28 @@ class OrderService {
 		$orders_meta = array(
 			array(
 				'meta_key'   => 'is_admin_created',
-				'meta_value' => $is_admin,
+				'meta_value' => $is_admin, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			),
 		);
 
 		if ( ! empty( $tax_details ) ) {
 			$orders_meta[] = array(
 				'meta_key'   => 'tax_data',
-				'meta_value' => json_encode( $tax_details ),
+				'meta_value' => json_encode( $tax_details ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value, WordPress.WP.AlternativeFunctions.json_encode_json_encode -- The query is left unchanged because rewriting it would change the SQL. json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 			);
 		}
 
 		if ( $is_proration_upgrade_order ) {
 			$orders_meta[] = array(
 				'meta_key'   => 'is_proration_upgrade',
-				'meta_value' => '1',
+				'meta_value' => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			);
 		}
 
 		if ( ! empty( $data['coupon_data'] ) && $coupon_discount_amount > 0 ) {
 			$orders_meta[] = array(
 				'meta_key'   => 'coupon_data',
-				'meta_value' => json_encode(
+				'meta_value' => json_encode( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value, WordPress.WP.AlternativeFunctions.json_encode_json_encode -- The query is left unchanged because rewriting it would change the SQL. json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 					array(
 						'coupon_code'          => isset( $data['coupon_data']['coupon_code'] ) ? $data['coupon_data']['coupon_code'] : '',
 						'coupon_discount_type' => isset( $data['coupon_data']['coupon_discount_type'] ) ? $data['coupon_data']['coupon_discount_type'] : '',
@@ -215,14 +222,14 @@ class OrderService {
 		if ( ! empty( $currency ) ) {
 			$orders_meta[] = array(
 				'meta_key'   => 'local_currency',
-				'meta_value' => $currency,
+				'meta_value' => $currency, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			);
 		}
 
 		if ( ! empty( $local_currency_converted_amount ) ) {
 			$orders_meta[] = array(
 				'meta_key'   => 'local_currency_converted_amount',
-				'meta_value' => $local_currency_converted_amount,
+				'meta_value' => $local_currency_converted_amount, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 
 			);
 		}
@@ -230,7 +237,7 @@ class OrderService {
 		if ( ! empty( $upgrade_details ) && ! empty( $upgrade_details['delayed_until'] ) ) {
 			$orders_meta[] = array(
 				'meta_key'   => 'delayed_until',
-				'meta_value' => $upgrade_details['delayed_until'],
+				'meta_value' => $upgrade_details['delayed_until'], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			);
 		}
 

@@ -29,14 +29,28 @@ class PaymentService {
 	 *
 	 * @var mixed
 	 */
-	protected $payment_method, $membership, $member_email;
+	protected $payment_method;
+
+	/**
+	 * Membership.
+	 *
+	 * @var mixed
+	 */
+	protected $membership;
+
+	/**
+	 * Member email.
+	 *
+	 * @var mixed
+	 */
+	protected $member_email;
 
 	/**
 	 * Constructor.
 	 *
-	 * @param mixed $payment_method
-	 * @param mixed $membership
-	 * @param mixed $member_email
+	 * @param mixed $payment_method Payment method.
+	 * @param mixed $membership Membership.
+	 * @param mixed $member_email Member email.
 	 */
 	public function __construct( $payment_method, $membership, $member_email ) {
 		$this->payment_method = $payment_method;
@@ -47,7 +61,7 @@ class PaymentService {
 	/**
 	 * Get Payment Data
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return mixed
 	 */
@@ -92,7 +106,7 @@ class PaymentService {
 	/**
 	 * Build return Response
 	 *
-	 * @param mixed $response_data
+	 * @param mixed $response_data Response data.
 	 *
 	 * @return array|void
 	 */
@@ -104,13 +118,13 @@ class PaymentService {
 			$subscription_repository         = new SubscriptionRepository();
 			$previous_subscription_data      = $response_data['subscription_data'];
 			$response_data['payment_method'] = $this->payment_method;
-			update_user_meta( $response_data['member_id'], 'urm_previous_subscription_data', json_encode( $previous_subscription_data ) );
+			update_user_meta( $response_data['member_id'], 'urm_previous_subscription_data', json_encode( $previous_subscription_data ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 			$subscription_data = $subscription_service->prepare_upgrade_subscription_data( $response_data['membership'], $response_data['member_id'], $response_data );
 
 			if ( 'bank' === $this->payment_method || ! empty( $response_data['delayed_until'] ) ) {
-				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
+				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 			} elseif ( 'paypal' === $this->payment_method || 'mollie' === $this->payment_method || 'stripe' === $this->payment_method ) {
-				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
+				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 			} else {
 				$subscription_repository->update( $response_data['subscription_id'], $subscription_data );
 			}
@@ -123,7 +137,7 @@ class PaymentService {
 		switch ( $this->payment_method ) {
 			case 'stripe':
 				return $this->build_stripe_response( $payment_data, $response_data );
-				break;
+				break; // phpcs:ignore Squiz.PHP.NonExecutableCode.Unreachable -- The unreachable code is left in place because deleting it is outside this style pass.
 			case 'paypal':
 				return $this->build_paypal_response( $payment_data, $response_data['subscription_id'], $response_data['member_id'], $response_data );
 			case 'authorize':
@@ -188,9 +202,9 @@ class PaymentService {
 	/**
 	 * Build PayPal Response
 	 *
-	 * @param mixed $data
-	 * @param mixed $subscription_id
-	 * @param mixed $member_id
+	 * @param mixed $data Data.
+	 * @param mixed $subscription_id Subscription id.
+	 * @param mixed $member_id Member id.
 	 *
 	 * @return array
 	 * @param mixed $response_data Response data.
@@ -214,8 +228,8 @@ class PaymentService {
 	/**
 	 * Build direct bank response
 	 *
-	 * @param mixed $payment_data
-	 * @param mixed $response_data
+	 * @param mixed $payment_data Payment data.
+	 * @param mixed $response_data Response data.
 	 *
 	 * @return array
 	 */

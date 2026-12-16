@@ -38,7 +38,7 @@ interface OrdersInterface extends BaseInterface {
 	/**
 	 * Get_order_by_subscription
 	 *
-	 * @param mixed $subscription_id
+	 * @param mixed $subscription_id Subscription id.
 	 *
 	 * @return mixed
 	 */

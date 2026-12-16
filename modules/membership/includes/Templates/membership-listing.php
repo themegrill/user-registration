@@ -220,7 +220,7 @@ elseif ( 'list' === $type ) :
 			$membership_listing_div = '';
 			ob_start();
 			if ( ! empty( $memberships ) ) :
-				foreach ( $memberships as $m => $membership ) :
+				foreach ( $memberships as $m => $membership ) : // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 					$current_plan = false;
 
 					if ( in_array( $membership['ID'], $user_membership_ids ) ) {

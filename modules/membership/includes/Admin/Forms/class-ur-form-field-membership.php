@@ -24,18 +24,18 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 	 *
 	 * @var [mixed]
 	 */
-	private static $_instance;
+	private static $instance;
 
 	/**
 	 * Get Instance of class.
 	 */
 	public static function get_instance() {
 		// If the single instance hasn't been set, set it now.
-		if ( is_null( self::$_instance ) ) {
-			self::$_instance = new self();
+		if ( is_null( self::$instance ) ) {
+			self::$instance = new self();
 		}
 
-		return self::$_instance;
+		return self::$instance;
 	}
 
 	/**
@@ -217,11 +217,11 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 	/**
 	 * Set_membership_field
 	 *
-	 * @param mixed $field
-	 * @param mixed $key
-	 * @param mixed $args
-	 * @param mixed $value
-	 * @param mixed $current_row
+	 * @param mixed $field Field.
+	 * @param mixed $key Key.
+	 * @param mixed $args Args.
+	 * @param mixed $value Value.
+	 * @param mixed $current_row Current row.
 	 *
 	 * @return string
 	 */

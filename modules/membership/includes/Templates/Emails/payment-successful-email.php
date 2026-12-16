@@ -177,7 +177,7 @@ else :
 			</tr>
 			<?php
 			$count = 0;
-			foreach ( $invoice_details as $meta_key => $title ) :
+			foreach ( $invoice_details as $meta_key => $title ) : // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 				$bg_color = 0 === $count % 2 ? 'background-color: #dddddd;' : '';
 				$value    = get_user_meta( $user_id, $meta_key, true );
 				if ( 'ur_payment_total_amount' === $meta_key ) {

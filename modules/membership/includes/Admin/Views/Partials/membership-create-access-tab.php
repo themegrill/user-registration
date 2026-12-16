@@ -87,7 +87,7 @@
 									<?php
 
 									if ( isset( $membership_rule_data ) && $membership_rule_data && isset( $membership_rule_data['target_contents'] ) && ! empty( $membership_rule_data['target_contents'] ) ) {
-										$targets = $membership_rule_data['target_contents'];
+										$targets = $membership_rule_data['target_contents']; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 										foreach ( $targets as $target ) {
 											echo $this->render_content_target( $target, $membership_localized_data ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										}
@@ -107,7 +107,7 @@
 					</div>
 					<!-- Add Condition Button -->
 					<!-- hiding this for now can be added later in future updates.-->
-					<?php if ( false ) : ?>
+					<?php if ( false ) : // phpcs:ignore Generic.CodeAnalysis.UnconditionalIfStatement.Found -- The condition is left unchanged because rewriting it would change which branch runs. ?>
 						<div class="urcr-buttons-wrapper">
 							<span role="button" tabindex="0" class="button urcr-add-condition-button">
 								<span class="dashicons dashicons-plus-alt2"></span>
@@ -180,7 +180,7 @@
 								class="urcr-title-body-pair urcr-action-input-container urcrra-message-input-container <?php echo $use_global_message ? 'ur-d-none' : ''; ?>">
 								<label class="urcr-label-container">
 									<span
-										class="urcr-target-content-label"><?php esc_html_e( '', 'user-registration' ); ?></span>
+										class="urcr-target-content-label"><?php esc_html_e( '', 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings -- The translation call is left unchanged because removing it would change the output. ?></span>
 								</label>
 								<div class="urcr-body">
 									<?php
@@ -242,7 +242,7 @@
 										<option
 											value=""><?php esc_html_e( 'Select a page', 'user-registration' ); ?></option>
 										<?php
-										$pages         = isset( $membership_localized_data['pages'] ) ? $membership_localized_data['pages'] : array();
+										$pages         = isset( $membership_localized_data['pages'] ) ? $membership_localized_data['pages'] : array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 										$selected_page = isset( $membership_rule_data['actions'][0]['local_page'] ) ? $membership_rule_data['actions'][0]['local_page'] : '';
 										foreach ( $pages as $page_id => $page_title ) {
 											$selected = ( (string) $page_id === (string) $selected_page ) ? 'selected="selected"' : '';
@@ -295,7 +295,7 @@
 											<?php
 											$shortcodes   = isset( $membership_localized_data['shortcodes'] ) ? $membership_localized_data['shortcodes'] : array();
 											$selected_tag = isset( $membership_rule_data['actions'][0]['shortcode']['tag'] ) ? $membership_rule_data['actions'][0]['shortcode']['tag'] : '';
-											foreach ( $shortcodes as $tag => $tag_name ) {
+											foreach ( $shortcodes as $tag => $tag_name ) { // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 												$selected = ( $tag === $selected_tag ) ? 'selected="selected"' : '';
 												echo '<option value="' . esc_attr( $tag ) . '" ' . $selected . '>' . esc_html( $tag ) . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 											}

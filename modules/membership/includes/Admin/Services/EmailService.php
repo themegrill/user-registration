@@ -29,7 +29,14 @@ class EmailService {
 	 *
 	 * @var mixed
 	 */
-	protected $email_type, $logger;
+	protected $email_type;
+
+	/**
+	 * Logger.
+	 *
+	 * @var mixed
+	 */
+	protected $logger;
 
 	/**
 	 * Construct.
@@ -41,8 +48,8 @@ class EmailService {
 	/**
 	 * Send email
 	 *
-	 * @param mixed $data
-	 * @param mixed $type
+	 * @param mixed $data Data.
+	 * @param mixed $type Type.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -89,7 +96,7 @@ class EmailService {
 	/**
 	 * Send user register email
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -165,7 +172,7 @@ class EmailService {
 	/**
 	 * Send user register email
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -212,7 +219,7 @@ class EmailService {
 	/**
 	 * Send payment successful email
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -305,7 +312,7 @@ class EmailService {
 	/**
 	 * Send payment retry failed email (single retry attempt failed)
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 * @return mixed|void
 	 */
 	public static function send_payment_retry_failed_email( $data ) {
@@ -341,7 +348,7 @@ class EmailService {
 	/**
 	 * Send payment retry cancel email (final cancellation after retries exhausted)
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 * @return mixed|void
 	 */
 	public static function send_payment_retry_cancel_email( $data ) {
@@ -374,6 +381,7 @@ class EmailService {
 		return \UR_Emailer::user_registration_process_and_send_email( $email, $subject, $message, $headers, array(), 0 );
 	}
 
+	// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 	// **
 	// * Send payment successful email
 	// *
@@ -436,7 +444,7 @@ class EmailService {
 	/**
 	 * Validate email fields
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool
 	 */
@@ -463,7 +471,7 @@ class EmailService {
 	/**
 	 * Send membership cancellation email user
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -497,9 +505,9 @@ class EmailService {
 		// Add cancellation date to membership_tags.
 		$cancellation_date = get_user_meta( $data['member_id'], 'user_registration_membership_cancellation_date', true );
 		if ( ! empty( $cancellation_date ) ) {
-			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( $cancellation_date ) );
+			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( $cancellation_date ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		} else {
-			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( current_time( 'mysql' ) ) );
+			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( current_time( 'mysql' ) ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		}
 
 		$values  = array(
@@ -530,7 +538,7 @@ class EmailService {
 	/**
 	 * Send membership cancellation email admin
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -555,9 +563,9 @@ class EmailService {
 		// Add cancellation date to membership_tags.
 		$cancellation_date = get_user_meta( $data['member_id'], 'user_registration_membership_cancellation_date', true );
 		if ( ! empty( $cancellation_date ) ) {
-			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( $cancellation_date ) );
+			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( $cancellation_date ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		} else {
-			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( current_time( 'mysql' ) ) );
+			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( current_time( 'mysql' ) ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		}
 
 		$values = array(
@@ -578,7 +586,7 @@ class EmailService {
 	/**
 	 * Send membership downgraded to free plan email to the member.
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -617,7 +625,7 @@ class EmailService {
 	/**
 	 * Send membership downgraded to free plan email to admin.
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -768,7 +776,7 @@ class EmailService {
 	/**
 	 * Send user register email
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -777,12 +785,12 @@ class EmailService {
 		$membership_title = get_the_title( $data['membership'] );
 		$subject          = __( 'Congratulations! Registration completed', 'user-registration' );
 		/* translators: %s: value, %1$s: value, %2$s: value. */
-		$message          = sprintf( __( 'Hi, %s', 'user-registration' ), $data['username'] ) . "\n\n";
+		$message = sprintf( __( 'Hi, %s', 'user-registration' ), $data['username'] ) . "\n\n";
 		/* translators: %s: value, %1$s: value, %2$s: value. */
-		$message         .= sprintf( __( 'Account created successfully under membership <b><i>%s</i></b>.', 'user-registration' ), $membership_title ) . "\n\n";
+		$message .= sprintf( __( 'Account created successfully under membership <b><i>%s</i></b>.', 'user-registration' ), $membership_title ) . "\n\n";
 		/* translators: %1$s: value, %2$s: value. */
-		$extra_message    = sprintf( __( '<b>Username: </b><i>%1$s</i> <b>Password: </b><i>%2$s</i> ', 'user-registration' ), $data['username'], $data['password'] ) . "\n\n";
-		$final_greeting   = __( 'Thank You.', 'user-registration' );
+		$extra_message  = sprintf( __( '<b>Username: </b><i>%1$s</i> <b>Password: </b><i>%2$s</i> ', 'user-registration' ), $data['username'], $data['password'] ) . "\n\n";
+		$final_greeting = __( 'Thank You.', 'user-registration' );
 
 		$template_file = locate_template( 'membership-registration-email.php' );
 		if ( ! $template_file ) {

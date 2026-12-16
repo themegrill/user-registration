@@ -23,7 +23,7 @@
 
 					$tab_count = count( $membership_tabs );
 
-					foreach ( $membership_tabs as $index => $tab ) :
+					foreach ( $membership_tabs as $index => $tab ) : // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 						$is_first     = ( 0 === $index );
 						$is_last      = ( $index === $tab_count - 1 );
 						$active_class = $is_first ? 'ur-page-title__wrapper--steps-btn-active' : '';
@@ -75,7 +75,7 @@
 						<div class="ur-page-title__wrapper--actions-publish">
 							<button class="button-primary ur-membership-save-btn" type="submit">
 
-								<?php  ! empty( $membership_id ) ? esc_html_e( 'Save', 'user-registration' ) : esc_html_e( 'Publish', 'user-registration' ); ?>
+								<?php  ! empty( $membership_id ) ? esc_html_e( 'Save', 'user-registration' ) : esc_html_e( 'Publish', 'user-registration' ); // phpcs:ignore Squiz.PHP.EmbeddedPhp.SpacingAfterOpen -- The second space keeps a real space before ! after the open tag consumes one. ?>
 							</button>
 						</div>
 					</div>

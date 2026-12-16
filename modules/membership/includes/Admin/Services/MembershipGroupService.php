@@ -21,7 +21,14 @@ class MembershipGroupService {
 	 *
 	 * @var mixed
 	 */
-	protected $logger, $membership_group_repository;
+	protected $logger;
+
+	/**
+	 * Membership group repository.
+	 *
+	 * @var mixed
+	 */
+	protected $membership_group_repository;
 
 	/**
 	 * Construct.
@@ -79,7 +86,7 @@ class MembershipGroupService {
 	/**
 	 * Get_group_form_id
 	 *
-	 * @param mixed $group_id
+	 * @param mixed $group_id Group id.
 	 *
 	 * @return bool
 	 */
@@ -90,7 +97,7 @@ class MembershipGroupService {
 	/**
 	 * Get_membership_group_by_id
 	 *
-	 * @param mixed $group_id
+	 * @param mixed $group_id Group id.
 	 *
 	 * @return array|object|\stdClass|null
 	 */
@@ -166,11 +173,11 @@ class MembershipGroupService {
 		$updated_post_meta_data = array(
 			array(
 				'meta_key'   => 'urmg_memberships',
-				'meta_value' => wp_json_encode( $urmg_memberships ),
+				'meta_value' => wp_json_encode( $urmg_memberships ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			),
 			array(
 				'meta_key'   => 'urmg_mode',
-				'meta_value' => $membership_mode,
+				'meta_value' => $membership_mode, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			),
 		);
 
@@ -191,11 +198,11 @@ class MembershipGroupService {
 				array(
 					array(
 						'meta_key'   => 'urmg_upgrade_type',
-						'meta_value' => sanitize_text_field( $post_meta_data['upgrade_type'] ?? '' ),
+						'meta_value' => sanitize_text_field( $post_meta_data['upgrade_type'] ?? '' ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 					),
 					array(
 						'meta_key'   => 'urmg_upgrade_path',
-						'meta_value' => wp_json_encode( $new_upgrade_path ),
+						'meta_value' => wp_json_encode( $new_upgrade_path ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 					),
 				)
 			);
@@ -265,7 +272,7 @@ class MembershipGroupService {
 	/**
 	 * Create_membership_groups
 	 *
-	 * @param mixed $post_data
+	 * @param mixed $post_data Post data.
 	 *
 	 * @return int|true[]|\WP_Error
 	 */

@@ -11,6 +11,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
+// phpcs:disable Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
+
+// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 // if ( ! class_exists( 'UR_Settings_Membership' ) ) :.
 
 // **
@@ -30,9 +33,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 // */
 // public function __construct() {.
 
+// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 // $this->id    = 'membership';
 // $this->label = __( 'Membership', 'user-registration' );
 
+// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 // add_filter( 'user_registration_settings_tabs_array', array( $this, 'add_settings_page' ), 20 );.
 // add_action( 'user_registration_settings_' . $this->id, array( $this, 'output' ) );.
 // add_action( 'user_registration_settings_save_' . $this->id, array( $this, 'save' ) );.
@@ -45,6 +50,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // }
 
+// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 // public function get_raw_settings() {.
 // return array(.
 // 'id'           => 'bank',
@@ -78,6 +84,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // */
 // public function get_settings() {.
 
+// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 // **
 // * Filter to add the options on settings.
 // *
@@ -156,6 +163,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // 'status' => true,
 // );
 
+// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 // if ( empty( $form_data['user_registration_global_bank_details'] ) ) {.
 // $response['status']  = false;
 // $response['message'] = 'Bank details cannot be empty';
@@ -172,8 +180,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 // public function get_bank_settings( $settings ) {.
 // //			$default_text  = '<p>Please transfer the amount to the following bank detail.</p><p>Bank Name: XYZ</p><p>Bank Acc.No: ##############</p>';.
 
+// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 // $bank_settings = $this->get_raw_settings();
 
+// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 // $settings['sections']['bank_options'] = $bank_settings;
 
 // return $settings;.
@@ -200,6 +210,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // }
 
+// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 // endif;.
 
+// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 // return new UR_Settings_Membership();.

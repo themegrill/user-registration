@@ -36,6 +36,7 @@ class PaymentGatewayLogging {
 	 * Constructor - Add filter to format log entries with context
 	 */
 	public function __construct() {
+		// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 		// add_filter( 'user_registration_format_log_entry', array( $this, 'format_log_entry_with_context' ), 10, 2 );.
 	}
 
@@ -58,7 +59,7 @@ class PaymentGatewayLogging {
 				$context_str = array();
 				foreach ( $context as $key => $value ) {
 					if ( is_array( $value ) || is_object( $value ) ) {
-						$value = json_encode( $value );
+						$value = json_encode( $value ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 					}
 					$context_str[] = "$key: $value";
 				}

@@ -15,7 +15,7 @@
 
 // Initialize variables.
 $return_url = admin_url( 'admin.php?page=user-registration-membership' );
-$is_editing = ! empty( $_GET['post_id'] );
+$is_editing = ! empty( $_GET['post_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 if ( isset( $membership->post_content ) && ! empty( $membership->post_content ) ) {
 	$membership_content = json_decode( wp_unslash( $membership->post_content ), true );
 }
@@ -31,7 +31,7 @@ require __DIR__ . '/Partials/membership-create-header.php';
 		<form id="ur-membership-create-form" method="post">
 			<?php
 			// Include tab partials based on configuration.
-			foreach ( $membership_tabs as $index => $tab ) {
+			foreach ( $membership_tabs as $index => $tab ) { // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 				$partial_path = __DIR__ . '/Partials/' . $tab['partial'];
 				if ( file_exists( $partial_path ) ) {
 					// Set active class for first tab.

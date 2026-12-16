@@ -89,7 +89,7 @@ class Database {
 				    FOREIGN KEY (user_id) REFERENCES $users_table(ID) ON DELETE CASCADE ON UPDATE NO ACTION
     					) $collate
                     "
-			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable
 		);
 
 		// create orders table.
@@ -121,7 +121,7 @@ class Database {
 					  INDEX idx_transaction_id (transaction_id)
 					) $collate
 					"
-			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable
 		);
 
 		// create orders meta tables.
@@ -137,7 +137,7 @@ class Database {
                       FOREIGN KEY (order_id) REFERENCES " . $orders_table . "(ID) ON DELETE CASCADE ON UPDATE NO ACTION
                     ) $collate
                     "
-                      // phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                      // phpcs:enable
 		);
 
 		$subscription_events_table = TableList::subscription_events_table();
@@ -170,7 +170,7 @@ class Database {
 					REFERENCES $subscriptions_table(ID)
 					ON DELETE CASCADE ON UPDATE NO ACTION
 			) $collate"
-			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable
 		);
 
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';

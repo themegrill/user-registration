@@ -31,7 +31,7 @@ class MembersService {
 	/**
 	 * Validate user data
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return array|bool[]
 	 * @param mixed $is_edit Is edit.
@@ -39,7 +39,7 @@ class MembersService {
 	public function validate_user_data( $data, $is_edit = false ) {
 
 		// validate membership_start date.
-		if ( $data['start_date'] < date( 'Y-m-d' ) && ! $is_edit ) {
+		if ( $data['start_date'] < date( 'Y-m-d' ) && ! $is_edit ) { // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 			return array(
 				'status'  => false,
 				'key'     => 'start_date',
@@ -63,7 +63,7 @@ class MembersService {
 					'message' => __( 'Coupon is Inactive.', 'user-registration' ),
 				);
 			}
-			if ( isset( $coupon_details['coupon_end_date'] ) && $coupon_details['coupon_end_date'] < date( 'Y-m-d' ) ) {
+			if ( isset( $coupon_details['coupon_end_date'] ) && $coupon_details['coupon_end_date'] < date( 'Y-m-d' ) ) { // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 				return array(
 					'status'  => false,
 					'key'     => 'coupon',
@@ -85,11 +85,11 @@ class MembersService {
 					'message' => __( 'Coupon cannot be applied for the selected membership.', 'user-registration' ),
 				);
 			}
-			if ( $coupon_details['coupon_start_date'] > date( 'Y-m-d' ) ) {
+			if ( $coupon_details['coupon_start_date'] > date( 'Y-m-d' ) ) { // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 				return array(
 					'status'  => false,
 					'key'     => 'coupon',
-					'message' => __( 'Coupon is not valid until ' . date_i18n( get_option( 'date_format' ), strtotime( $coupon_details['coupon_start_date'] ) ) . '.', 'user-registration' ),
+					'message' => __( 'Coupon is not valid until ' . date_i18n( get_option( 'date_format' ), strtotime( $coupon_details['coupon_start_date'] ) ) . '.', 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 				);
 			}
 			$membership_details = $this->membership_repository->get_single_membership_by_ID( absint( $data['membership'] ) );
@@ -111,11 +111,11 @@ class MembersService {
 	/**
 	 * Prepare members data and sanitize at the same time
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return array
 	 * @param mixed $context Context.
-     * @throws Exception Thrown when the request fails.
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function prepare_members_data( $data, $context = 'admin' ) {
 		if ( 'frontend' === $context ) {
@@ -175,7 +175,7 @@ class MembersService {
 			$response['role']            = isset( $membership_meta['role'] ) ? sanitize_text_field( $membership_meta['role'] ) : $response['role'];
 			$response['membership_data'] = array(
 				'membership'     => absint( $data['membership'] ),
-				'start_date'     => date( 'Y-m-d', strtotime( $data['start_date'] ) ),
+				'start_date'     => date( 'Y-m-d', strtotime( $data['start_date'] ) ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 				'payment_method' => sanitize_text_field( $data['payment_method'] ?? '' ),
 				'type'           => isset( $membership_meta['type'] ) ? sanitize_text_field( $membership_meta['type'] ) : 'unknown',
 			);
@@ -335,7 +335,7 @@ class MembersService {
 	/**
 	 * Login_member
 	 *
-	 * @param mixed $user_id
+	 * @param mixed $user_id User id.
 	 *
 	 * @return bool
 	 * @param mixed $check_just_created Check just created.

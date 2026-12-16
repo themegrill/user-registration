@@ -25,7 +25,28 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	 *
 	 * @var mixed
 	 */
-	protected $table, $subscription_table, $posts_table, $orders_table;
+	protected $table;
+
+	/**
+	 * Subscription table.
+	 *
+	 * @var mixed
+	 */
+	protected $subscription_table;
+
+	/**
+	 * Posts table.
+	 *
+	 * @var mixed
+	 */
+	protected $posts_table;
+
+	/**
+	 * Orders table.
+	 *
+	 * @var mixed
+	 */
+	protected $orders_table;
 
 	/**
 	 *  Constructor for this class
@@ -40,7 +61,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	/**
 	 * Create new Membership
 	 *
-	 * @param mixed $data
+	 * @param mixed $data Data.
 	 *
 	 * @return false|\WP_Error|\WP_User
 	 */
@@ -72,10 +93,10 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	/**
 	 * Update
 	 *
-	 * @param mixed $data
+	 * @param mixed $id Id.
+	 * @param mixed $data Data.
 	 *
 	 * @return false|\WP_User
-	 * @param mixed $id Id.
 	 */
 	public function update( $id, $data ) {
 		$updated_user_id = wp_update_user( $data['user_data'] );
@@ -92,7 +113,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	/**
 	 * Get Member by their membership id.
 	 *
-	 * @param mixed $id
+	 * @param mixed $id Id.
 	 *
 	 * @return array|object|\stdClass|void|null
 	 */
@@ -123,7 +144,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 				WHERE urs.user_id = %d
 				AND wp.post_type = 'ur_membership'
 				ORDER BY urs.ID DESC",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
@@ -174,7 +195,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 		WHERE wpp.post_status = 'publish'
 		AND 1 = 1
 	";
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable
 
 		$prepare_args = array();
 
@@ -244,7 +265,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	/**
 	 * Get Member by their membership id.
 	 *
-	 * @param mixed $id
+	 * @param mixed $id Id.
 	 *
 	 * @return array|object|\stdClass|void|null
 	 */
@@ -270,7 +291,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
             JOIN $this->posts_table wp ON wp.ID = urs.item_id
             WHERE urs.user_id = %d
               AND wp.post_type = 'ur_membership'",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A

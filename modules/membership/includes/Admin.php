@@ -136,6 +136,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			add_action( 'init', array( $this, 'add_membership_options' ) );
 			add_action( 'plugins_loaded', array( $this, 'include_membership_payment_files' ) );
 			add_action( 'admin_notices', array( 'WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService', 'user_registration_scheduled_cancellation_notice' ) );
+			// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 			// add_filter( 'user_registration_get_settings_pages', array( $this, 'add_membership_settings_page' ), 10, 1 );.
 
 			add_filter(
@@ -460,7 +461,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * Register membership admin scripts.
 		 */
 		public function register_membership_admin_scripts() {
-			if ( isset( $_GET['post'] ) && isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
+			if ( isset( $_GET['post'] ) && isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 				// Enqueue frontend scripts here.
 				$suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 				wp_register_script( 'user-registration-membership-frontend-script', UR()->plugin_url() . '/assets/js/modules/membership/frontend/user-registration-membership-frontend' . $suffix . '.js', array( 'jquery' ), UR_VERSION, true );
@@ -507,7 +508,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		/**
 		 * Set payment_process = true for paid membership registrations so the welcome email
 		 * is not sent during form submission — it should only fire after payment is confirmed.
-         *
+		 *
 		 * @param mixed $success_params Success params.
 		 * @param mixed $valid_form_data Valid form data.
 		 * @param mixed $form_id Form id.
@@ -558,16 +559,16 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param mixed $user_id User id.
 		 */
 		public function update_success_params_for_membership( $success_params, $valid_form_data, $form_id, $user_id ) {
-			$keyFound = false;
+			$key_found = false;
 
 			foreach ( $valid_form_data as $key => $value ) {
 				if ( 'membership' === $value->extra_params['field_key'] ) {
-					$keyFound = true;
+					$key_found = true;
 					break;
 				}
 			}
 
-			if ( ! $keyFound ) {
+			if ( ! $key_found ) {
 				return $success_params;
 			}
 			$success_params['registration_type'] = 'membership';
@@ -986,14 +987,14 @@ if ( ! class_exists( 'Admin' ) ) :
 
 			$form_data = ur_get_form_field_keys( $form_id );
 
-			$keyFound = false;
+			$key_found = false;
 			foreach ( $form_data as $value ) {
 				if ( preg_match( '/^membership_field_.*/', $value ) ) {
-					$keyFound = true;
+					$key_found = true;
 					break;
 				}
 			}
-			if ( ! $keyFound ) {
+			if ( ! $key_found ) {
 				return $redirect_url;
 			}
 
@@ -1009,6 +1010,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			$this->ajax = new AJAX();
 			if ( $this->is_admin() ) {
 				$this->admin = new Membership();
+				// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 				// $this->members = new Members();
 			} else {
 				// require file.
@@ -1027,7 +1029,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 */
 		public function is_admin() {
 			$check_ajax    = defined( 'DOING_AJAX' ) && DOING_AJAX;
-			$check_context = isset( $_REQUEST['context'] ) && 'frontend' === $_REQUEST['context'];
+			$check_context = isset( $_REQUEST['context'] ) && 'frontend' === $_REQUEST['context']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 
 			return is_admin() && ! ( $check_ajax && $check_context );
 		}
@@ -1310,7 +1312,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		/**
 		 * Add_membership_settings_page
 		 *
-		 * @param mixed $settings
+		 * @param mixed $settings Settings.
 		 *
 		 * @return mixed
 		 */

@@ -77,7 +77,7 @@ class UR_Settings_Membership_Renewal_Reminder_User_Email {
 						'settings' => array(
 							array(
 								'title'   => __( 'Select Period', 'user-registration' ),
-								'desc'    => __( '', 'user-registration' ),
+								'desc'    => __( '', 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings -- The translation call is left unchanged because removing it would change the output.
 								'id'      => 'user_registration_membership_renewal_reminder_period',
 								'type'    => 'select',
 								'default' => 'weeks',
@@ -90,7 +90,7 @@ class UR_Settings_Membership_Renewal_Reminder_User_Email {
 							),
 							array(
 								'title'    => __( 'Set Value', 'user-registration' ),
-								'desc'     => __( '', 'user-registration' ),
+								'desc'     => __( '', 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings -- The translation call is left unchanged because removing it would change the output.
 								'id'       => 'user_registration_membership_renewal_reminder_days_before',
 								'type'     => 'number',
 								'min'      => '1',

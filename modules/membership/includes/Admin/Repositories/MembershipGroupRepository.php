@@ -22,7 +22,14 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	 *
 	 * @var mixed
 	 */
-	protected $table, $posts_meta_table;
+	protected $table;
+
+	/**
+	 * Posts meta table.
+	 *
+	 * @var mixed
+	 */
+	protected $posts_meta_table;
 
 	/**
 	 * Construct.
@@ -42,8 +49,8 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 		// TODO : maybe change this raw queries to wp_Query.
 
 		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
-		$sql               = " SELECT wpp.ID, wpp.post_title, wpp.post_content, wpp.post_status, wpp.post_type, wpm.meta_value FROM $this->table wpp JOIN $this->posts_meta_table wpm on wpm.post_id = wpp.ID WHERE wpm.meta_key = 'urmg_memberships' AND wpp.post_type = 'ur_membership_groups' AND wpp.post_status = 'publish' ORDER BY 1 DESC ";
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$sql = " SELECT wpp.ID, wpp.post_title, wpp.post_content, wpp.post_status, wpp.post_type, wpm.meta_value FROM $this->table wpp JOIN $this->posts_meta_table wpm on wpm.post_id = wpp.ID WHERE wpm.meta_key = 'urmg_memberships' AND wpp.post_type = 'ur_membership_groups' AND wpp.post_status = 'publish' ORDER BY 1 DESC ";
+		// phpcs:enable
 		$membership_groups = $this->wpdb()->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 		return $membership_groups;
 	}
@@ -52,7 +59,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	/**
 	 * Get_single_membership_by_ID
 	 *
-	 * @param mixed $id
+	 * @param mixed $id Id.
 	 *
 	 * @return array|object|\stdClass|void|null
 	 */
@@ -98,7 +105,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 
 			LIMIT 1
 			",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				absint( $id )
 			),
 			ARRAY_A
@@ -109,7 +116,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	/**
 	 * Get_group_memberships_by_id
 	 *
-	 * @param mixed $id
+	 * @param mixed $id Id.
 	 *
 	 * @return array|mixed
 	 */
@@ -129,7 +136,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	/**
 	 * Get_single_membership_group_by_name
 	 *
-	 * @param mixed $name
+	 * @param mixed $name Name.
 	 *
 	 * @return array|object|\stdClass|null
 	 */
@@ -151,7 +158,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 				  AND wpp.post_type = 'ur_membership_groups'
 				AND wpp.post_title = %s
 				ORDER BY 1 DESC",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				strtolower( $name ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
@@ -162,7 +169,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	 * Is_form_related
 	 * Just having the meta key means the form consist of a membership group
 	 *
-	 * @param mixed $group_id
+	 * @param mixed $group_id Group id.
 	 *
 	 * @return bool
 	 */
@@ -171,7 +178,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT post_id FROM $this->posts_meta_table WHERE meta_key = %s LIMIT 1",
-				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				'urm_form_group_' . $group_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			)
 		);
@@ -189,7 +196,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT post_id FROM $this->posts_meta_table WHERE meta_key = %s LIMIT 1",
-				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				'urmg_default_group'
 			)
 		);
@@ -238,7 +245,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 
 			LIMIT 1
 			",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				'%' . $membership_id . '%' // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A

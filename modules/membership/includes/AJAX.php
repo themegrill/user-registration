@@ -243,11 +243,11 @@ class AJAX {
 				$expiration_on = 'N/A';
 
 				if ( ! empty( $period ) && ! empty( $value ) && isset( $list_of_period[ $period ] ) ) {
-					$start_date = new \DateTime( date( 'Y-m-d' ) ?? '' );
+					$start_date = new \DateTime( date( 'Y-m-d' ) ?? '' ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 
-					$intervalSpec = 'P' . $value . $list_of_period[ $period ];
+					$interval_spec = 'P' . $value . $list_of_period[ $period ];
 
-					$interval = new \DateInterval( $intervalSpec );
+					$interval = new \DateInterval( $interval_spec );
 					$start_date->add( $interval );
 					$expiration_on = $start_date->format( 'F j, Y' );
 				}
@@ -514,11 +514,11 @@ class AJAX {
 		$post_content['status'] = $data['status'];
 		unset( $data['status'] );
 		$data['post_content'] = wp_json_encode( $post_content );
-		$updated_ID           = wp_update_post( $data );
-		if ( $updated_ID ) {
+		$updated_id           = wp_update_post( $data );
+		if ( $updated_id ) {
 			wp_send_json_success(
 				array(
-					'membership_id' => $updated_ID,
+					'membership_id' => $updated_id,
 					'message'       => esc_html__( 'Successfully updated the membership status . ', 'user-registration' ),
 				)
 			);
@@ -1433,7 +1433,7 @@ class AJAX {
 		if ( ! $create_groups['status'] ) {
 			wp_send_json_error(
 				array(
-					'message' => esc_html__( $create_groups['message'], 'user-registration' ),
+					'message' => esc_html__( $create_groups['message'], 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 				)
 			);
 		}
@@ -1540,7 +1540,7 @@ class AJAX {
 				wp_send_json_error(
 					array(
 						/* translators: %s: value. */
-						'message' => apply_filters( 'urm_delayed_plan_exist_notice', __( sprintf( 'You already have a scheduled upgrade to the <b>%s</b> plan at the end of your current subscription cycle (<i><b>%s</b></i>) <br> If you\'d like to cancel this upcoming change, please proceed from my account page.', $membership->post_title, date( 'M d, Y', strtotime( $order_meta['meta_value'] ) ) ), 'user-registration' ), $membership->post_title, $order_meta['meta_value'] ),
+						'message' => apply_filters( 'urm_delayed_plan_exist_notice', __( sprintf( 'You already have a scheduled upgrade to the <b>%s</b> plan at the end of your current subscription cycle (<i><b>%s</b></i>) <br> If you\'d like to cancel this upcoming change, please proceed from my account page.', $membership->post_title, date( 'M d, Y', strtotime( $order_meta['meta_value'] ) ) ), 'user-registration' ), $membership->post_title, $order_meta['meta_value'] ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText, WordPress.DateTime.RestrictedFunctions.date_date -- The translated text is left unchanged because a string literal would change the output. date() is left unchanged because gmdate() would shift the stored calendar day.
 					)
 				);
 			}
@@ -1695,7 +1695,7 @@ class AJAX {
 			);
 
 			list( $profile, $single_field ) = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
-			$user                       = get_userdata( $user_id );
+			$user                           = get_userdata( $user_id );
 			urm_update_user_profile_data( $user, $profile, $single_field, $form_id );
 
 			$logger = ur_get_logger();
@@ -1965,7 +1965,7 @@ class AJAX {
 				2
 			);
 			list( $profile, $single_field ) = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
-			$user                       = get_userdata( $user_id );
+			$user                           = get_userdata( $user_id );
 			urm_update_user_profile_data( $user, $profile, $single_field, $form_id );
 
 			$logger = ur_get_logger();
@@ -2081,7 +2081,7 @@ class AJAX {
 
 		$membership_service = new MembershipService();
 		$data['membership'] = $data['selected_membership_id'];
-		$data['start_date'] = date( 'Y-m-d' );
+		$data['start_date'] = date( 'Y-m-d' ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		$data['username']   = $member->user_login;
 
 		// Refuse a repeat purchase before any coupon use is claimed or order is created, so no live discounted order is left behind.
@@ -2349,7 +2349,7 @@ class AJAX {
 			);
 
 			list( $profile, $single_field ) = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
-			$user                       = get_userdata( $user_id );
+			$user                           = get_userdata( $user_id );
 			urm_update_user_profile_data( $user, $profile, $single_field, $form_id );
 
 			$logger = ur_get_logger();

@@ -60,7 +60,7 @@ class ListTable extends \UR_List_Table {
 	 */
 	public function get_columns() {
 		return array(
-			'draggable'        => __( '', 'user-registration' ),
+			'draggable'        => __( '', 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings -- The translation call is left unchanged because removing it would change the output.
 			'title'            => __( 'Name', 'user-registration' ),
 			'membership_price' => __( 'Price', 'user-registration' ),
 			'membership_type'  => __( 'Plan', 'user-registration' ),
@@ -104,7 +104,7 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Get row actions.
 	 *
-	 * @param mixed $membership
+	 * @param mixed $membership Membership.
 	 *
 	 * @return array
 	 */
@@ -142,7 +142,7 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Column membership price.
 	 *
-	 * @param mixed $membership
+	 * @param mixed $membership Membership.
 	 *
 	 * @return string
 	 */
@@ -150,7 +150,7 @@ class ListTable extends \UR_List_Table {
 		$membership_repository      = new MembershipRepository();
 		$membership                 = $membership_repository->get_single_membership_by_ID( $membership->ID );
 		$membership['post_content'] = json_decode( $membership['post_content'], true );
-		$membership['meta_value']   = json_decode( $membership['meta_value'], true );
+		$membership['meta_value']   = json_decode( $membership['meta_value'], true ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 		$membership                 = apply_filters( 'build_membership_list_frontend', array( (array) $membership ) );
 		$price                      = 0;
 		if ( ! empty( $membership ) ) {
@@ -163,7 +163,7 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Column status.
 	 *
-	 * @param mixed $membership
+	 * @param mixed $membership Membership.
 	 *
 	 * @return string
 	 */
@@ -191,7 +191,7 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Column membership type.
 	 *
-	 * @param mixed $membership
+	 * @param mixed $membership Membership.
 	 *
 	 * @return string
 	 */
@@ -206,7 +206,7 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Column members.
 	 *
-	 * @param mixed $membership
+	 * @param mixed $membership Membership.
 	 *
 	 * @return string
 	 */
@@ -219,7 +219,7 @@ class ListTable extends \UR_List_Table {
 				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT COUNT(DISTINCT user_id) total from $subscription_table
         		WHERE item_id = %d",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$membership->ID
 			),
 			ARRAY_A
@@ -248,7 +248,7 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Display Search Box
 	 *
-	 * @param mixed $search_id
+	 * @param mixed $search_id Search id.
 	 *
 	 * @return void
 	 */
@@ -274,6 +274,7 @@ class ListTable extends \UR_List_Table {
 	 * @global string $comment_status
 	 */
 	protected function get_bulk_actions() {
+		// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 		$actions = array(// 'delete' => __( 'Delete permanently' )
 		);
 

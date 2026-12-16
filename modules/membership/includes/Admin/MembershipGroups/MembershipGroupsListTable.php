@@ -104,7 +104,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	/**
 	 * Get row actions.
 	 *
-	 * @param mixed $membership_group
+	 * @param mixed $membership_group Membership group.
 	 *
 	 * @return array
 	 */
@@ -133,10 +133,9 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	/**
 	 * Column status.
 	 *
-	 * @param mixed $membership
+	 * @param mixed $membership_group Membership group.
 	 *
 	 * @return string
-	 * @param mixed $membership_group Membership group.
 	 */
 	public function column_status( $membership_group ) {
 		$membership_content = json_decode( $membership_group->post_content, true );
@@ -199,7 +198,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	/**
 	 * Display Search Box
 	 *
-	 * @param mixed $search_id
+	 * @param mixed $search_id Search id.
 	 *
 	 * @return void
 	 */
@@ -279,7 +278,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 
 					echo "\t\t" . '<option value="' . esc_attr( $name ) . '"' . $class . '>' . $title . "</option>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 				}
-				echo "\t" . "</optgroup>\n";
+				echo "\t</optgroup>\n";
 			} else {
 				$class = ( 'edit' === $key ) ? ' class="hide-if-no-js"' : '';
 

@@ -20,7 +20,28 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	 *
 	 * @var mixed
 	 */
-	protected $table, $members_meta, $posts_meta_table, $subscription_table;
+	protected $table;
+
+	/**
+	 * Members meta.
+	 *
+	 * @var mixed
+	 */
+	protected $members_meta;
+
+	/**
+	 * Posts meta table.
+	 *
+	 * @var mixed
+	 */
+	protected $posts_meta_table;
+
+	/**
+	 * Subscription table.
+	 *
+	 * @var mixed
+	 */
+	protected $subscription_table;
 
 	/**
 	 * Construct.
@@ -56,7 +77,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 				  AND wpp.post_status = 'publish'
 				ORDER BY 1 DESC
 		";
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable
 
 		$memberships        = $wpdb->get_results(
 			$sql, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
@@ -87,7 +108,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 				  AND wpp.post_type = 'ur_membership'
 				ORDER BY 1 DESC
 		";
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable
 
 		$memberships = $wpdb->get_results(
 			$sql, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
@@ -101,7 +122,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	/**
 	 * Get_single_membership_by_ID
 	 *
-	 * @param mixed $id
+	 * @param mixed $id Id.
 	 *
 	 * @return array|object|\stdClass|void|null
 	 */
@@ -125,7 +146,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 				  AND wpp.post_status = 'publish'
 				AND wpp.ID = %d
 				ORDER BY 1 DESC",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
@@ -170,7 +191,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 			AND wpp.post_status = 'publish'
 			AND wpp.ID IN ($placeholders)
 		";
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable
 
 		if ( $order ) {
 			$sql       .= ' ORDER BY wpp.ID DESC';
@@ -191,7 +212,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	/**
 	 * Replace_old_form_shortcode_with_new
 	 *
-	 * @param mixed $form_id
+	 * @param mixed $form_id Form id.
 	 *
 	 * @return bool
 	 */
@@ -206,7 +227,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 				WHERE post_content LIKE '%[user_registration_membership_member_registration_form]%'
 				  AND post_type = 'page';
 				";
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable
 
 		$results = $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 		if ( ! empty( $results ) ) {
@@ -239,14 +260,14 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	public function get_membership_forms() {
 		$like = '"field_key":"membership"';
 		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
-		$sql  = "
+		$sql = "
 				 SELECT *
 			    FROM $this->table
 			    WHERE post_type = 'user_registration'
 			    AND post_status = 'publish'
 			    AND post_content LIKE '%" . $like . "%'
 				";
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable
 
 		return $this->wpdb()->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 	}
@@ -254,7 +275,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	/**
 	 * Assign_users_to_new_form
 	 *
-	 * @param mixed $form_id
+	 * @param mixed $form_id Form id.
 	 *
 	 * @return void
 	 */
@@ -266,7 +287,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 			    WHERE meta_key = 'ur_registration_source'
 			    AND meta_value = 'membership'
 				";
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable
 
 		$users = $this->wpdb()->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 		if ( empty( $users ) ) {
@@ -284,8 +305,8 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	/**
 	 * Check_deletable_membership
 	 *
-	 * @param mixed $id
-	 * @param mixed $statuses
+	 * @param mixed $id Id.
+	 * @param mixed $statuses Statuses.
 	 *
 	 * @return array|false|object|\stdClass|null
 	 */
@@ -310,7 +331,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT COUNT(DISTINCT user_id) total from $this->subscription_table
         		WHERE item_id = %d AND status IN  ($placeholders_string)",
-				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable
 				$values // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
@@ -328,8 +349,8 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	public function count_members_by_membership( $status ) {
 		global $wpdb;
 		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
-		$sql  = "SELECT item_id, COUNT(DISTINCT user_id) AS total FROM {$this->subscription_table} WHERE status = %s GROUP BY item_id";
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$sql = "SELECT item_id, COUNT(DISTINCT user_id) AS total FROM {$this->subscription_table} WHERE status = %s GROUP BY item_id";
+		// phpcs:enable
 		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $status ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery -- Internal table name, status is prepared.
 		return array_map( 'intval', array_column( $rows, 'total', 'item_id' ) );
 	}

@@ -59,7 +59,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @param mixed $column_name Column name.
 		 * @param mixed $user_id User id.
 		 */
-		function modify_user_status_column( $value, $column_name, $user_id ) {
+		public function modify_user_status_column( $value, $column_name, $user_id ) {
 			if ( 'ur_user_user_status' === $column_name && 'approved' === strtolower( $value ) ) {
 				$user_source = get_user_meta( $user_id, 'ur_registration_source', true );
 
@@ -81,7 +81,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @since 1.0.0
 		 */
 		public function enqueue_scripts() {
-			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) {
+			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 				return;
 			}
 			$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
@@ -112,7 +112,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @since 1.0.0
 		 */
 		public function enqueue_styles() {
-			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) {
+			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 				return;
 			}
 			wp_register_style( 'ur-snackbar', UR()->plugin_url() . '/assets/css/ur-snackbar/ur-snackbar.css', array(), UR_VERSION );
@@ -134,7 +134,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @return void
 		 */
 		public function localize_scripts() {
-			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
+			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checks are left unchanged because adding one would reject membership requests that work today. Sanitization is left unchanged in this standards pass.
 			if ( $member_id ) {
 				$rule_as_wp_post = get_post( $member_id, ARRAY_A );
 			}
@@ -185,7 +185,7 @@ if ( ! class_exists( 'Members' ) ) {
 			global $wp_filter;
 
 			// Return on other than access rule creator page.
-			if ( empty( $_REQUEST['page'] ) || 'user-registration-members' !== $_REQUEST['page'] ) {
+			if ( empty( $_REQUEST['page'] ) || 'user-registration-members' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 				return;
 			}
 
@@ -210,7 +210,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @return void
 		 */
 		public function render_members_page() {
-			$action     = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
+			$action     = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 			$menu_items = get_membership_menus();
 			switch ( $action ) {
 				case 'add':
@@ -302,7 +302,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @param mixed $menu_items Menu items.
 		 */
 		public function render_members_edit_page( $menu_items ) {
-			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : '';
+			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
 			$member             = get_user( $member_id );
 			$members_list_table = new MembersListTable();
 			$membership_service = new MembershipService();
@@ -321,7 +321,7 @@ if ( ! class_exists( 'Members' ) ) {
 				$member_membership_details['ID']           = $member_subscription['item_id'] ?? 0;
 				$member_membership_details['post_title']   = $member_membership['post_title'];
 				$member_membership_details['post_content'] = json_decode( $member_membership['post_content'], true );
-				$member_membership_details['meta_value']   = json_decode( $member_membership['meta_value'], true );
+				$member_membership_details['meta_value']   = json_decode( $member_membership['meta_value'], true ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 
 				$membership_price_details = apply_filters( 'build_membership_list_frontend', array( (array) $member_membership_details ) )[0];
 

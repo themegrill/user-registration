@@ -21,6 +21,7 @@ class ShortCodes {
 	 */
 	public static function init() {
 		$shortcodes = array(
+			// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 			// 'user_registration_membership_member_registration_form' => __CLASS__ . '::member_registration_form',
 							'user_registration_groups' => __CLASS__ . '::membership_listing',
 			'user_registration_membership_thank_you'   => __CLASS__ . '::thank_you',

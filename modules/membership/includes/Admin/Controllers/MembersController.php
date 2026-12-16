@@ -180,7 +180,7 @@ class MembersController {
 				$subscription_service           = new SubscriptionService();
 
 				if ( ! empty( $members_current_subscription ) && $members_current_subscription['item_id'] !== $members_data['membership_data']['membership'] ) {
-					$members_data['membership_data']['start_date'] = date( 'Y-m-d' );
+					$members_data['membership_data']['start_date'] = date( 'Y-m-d' ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 					$subscription_data                             = $subscription_service->prepare_subscription_data( $members_data, $member );
 					$is_subscription_updated                       = $this->subscriptions->update( $members_current_subscription['ID'], $subscription_data );
 
