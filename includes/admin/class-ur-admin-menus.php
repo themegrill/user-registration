@@ -751,7 +751,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 				$form_id_from_url = isset( $_GET['edit-registration'] ) ? absint( $_GET['edit-registration'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 
 				if ( ! isset( $_GET['edit-registration'] ) || $form_id_from_url != $form_id ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
-					wp_redirect( admin_url( 'admin.php?page=add-new-registration&edit-registration=' . $form_id ) );
+					wp_redirect( admin_url( 'admin.php?page=add-new-registration&edit-registration=' . $form_id ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- admin_url() host can differ from home_url(), which wp_safe_redirect() would reject.
 					exit;
 				}
 			}

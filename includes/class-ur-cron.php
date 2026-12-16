@@ -30,7 +30,7 @@ class UR_Cron {
 	 * @see UR_Cron::weekly_events()
 	 */
 	public function __construct() {
-		add_filter( 'cron_schedules', array( $this, 'add_schedules' ) );
+		add_filter( 'cron_schedules', array( $this, 'add_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.ChangeDetected -- The interval is 15 days; the sniff cannot read it from the callback.
 		add_action( 'init', array( $this, 'schedule_events' ) );
 	}
 

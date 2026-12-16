@@ -291,7 +291,7 @@ class URCR_AJAX {
 				$content_rule_content['enabled'] = ( 'true' === $_POST['enabled'] ) ? true : false;
 				$enabled_text                    = ( 'true' === $_POST['enabled'] ) ? 'enabled' : 'disabled';
 
-				$content_rule->post_content = json_encode( $content_rule_content );
+				$content_rule->post_content = wp_json_encode( $content_rule_content );
 
 				$saved_post = wp_insert_post( $content_rule );
 

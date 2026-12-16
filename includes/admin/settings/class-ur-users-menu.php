@@ -130,7 +130,8 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 					'ur-common',
 					self::get_asset_url( 'assets/js/frontend/ur-common' . $suffix . '.js' ),
 					array( 'jquery' ),
-					UR_VERSION
+					UR_VERSION,
+					false
 				);
 
 				wp_enqueue_script(

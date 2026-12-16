@@ -213,7 +213,7 @@ class OrdersListTable extends \UR_List_Table {
 			case 'payer_email':
 				return esc_html( $item['user_email'] );
 			default:
-				return print_r( $item, true ); // Fallback output for unknown columns.
+				return print_r( $item, true ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r -- Fallback cell output for an unknown column; removing it changes the table.
 		}
 	}
 
@@ -689,7 +689,7 @@ class OrdersListTable extends \UR_List_Table {
 			)
 		);
 		$active_posts = array_filter(
-			json_decode( json_encode( $posts ), true ),
+			json_decode( wp_json_encode( $posts ), true ),
 			function ( $item ) {
 				$content = json_decode( wp_unslash( $item['post_content'] ), true );
 
@@ -711,7 +711,7 @@ class OrdersListTable extends \UR_List_Table {
 			)
 		);
 		$active_posts = array_filter(
-			json_decode( json_encode( $posts ), true ),
+			json_decode( wp_json_encode( $posts ), true ),
 			function ( $item ) {
 				$content = json_decode( wp_unslash( $item['post_content'] ), true );
 

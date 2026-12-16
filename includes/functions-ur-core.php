@@ -7768,7 +7768,7 @@ if ( ! function_exists( 'ur_automatic_user_login' ) ) {
 		 */
 		$redirect = apply_filters( 'user_registration_login_redirect', ur_get_my_account_url(), $user );
 		if ( ! defined( 'DOING_AJAX' ) || ! DOING_AJAX ) {
-			wp_redirect( esc_url_raw( $redirect ) );
+			wp_redirect( esc_url_raw( $redirect ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The filtered login redirect may point to another host.
 			exit();
 		} else {
 			wp_send_json_success(
@@ -7834,8 +7834,8 @@ if ( ! function_exists( 'ur_merge_translations' ) ) {
 					touch( $destination_file_path );
 				}
 
-				$source_content = file_get_contents( $source_file_path );
-				file_put_contents( $destination_file_path, $source_content, FILE_APPEND );
+				$source_content = file_get_contents( $source_file_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a local language file, not a URL.
+				file_put_contents( $destination_file_path, $source_content, FILE_APPEND ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_file_put_contents -- Appends to a local file; WP_Filesystem has no append mode.
 			}
 		}
 	}
@@ -8658,7 +8658,7 @@ if ( ! file_exists( 'user_registration_sanitize_profile_update' ) ) {
 				if ( isset( $submitted_data[ $key . '_state' ] ) ) { // phpcs:ignore
 					$country_data['state'] = sanitize_text_field( wp_unslash( $submitted_data[ $key . '_state' ] ) ); // phpcs:ignore
 				}
-				$value = json_encode( $country_data );
+				$value = wp_json_encode( $country_data );
 				break;
 			default:
 				$value = isset( $submitted_data[ $key ] ) ? $submitted_data[ $key ] : ''; // phpcs:ignore
@@ -12741,7 +12741,7 @@ if ( ! function_exists( 'urm_process_profile_fields' ) ) {
 			}
 		}
 		if ( isset( $field['field_key'] ) && 'country' === $field['field_key'] && isset( $single_field[ $key ] ) ) {
-			$single_field[ $key ] = json_encode(
+			$single_field[ $key ] = wp_json_encode(
 				array(
 					'country' => sanitize_text_field( $single_field[ $key ] ),
 					'state'   => sanitize_text_field(

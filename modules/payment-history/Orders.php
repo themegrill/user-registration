@@ -438,7 +438,7 @@ class Orders {
 			)
 		);
 		$memberships = array_filter(
-			json_decode( json_encode( $memberships ), true ),
+			json_decode( wp_json_encode( $memberships ), true ),
 			function ( $item ) {
 				$content = json_decode( wp_unslash( $item['post_content'] ), true );
 

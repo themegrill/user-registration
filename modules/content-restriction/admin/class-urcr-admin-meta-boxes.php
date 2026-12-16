@@ -63,7 +63,7 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 		$screen_id = $screen ? $screen->id : '';
 		if ( in_array( $screen_id, ur_get_screen_ids(), true ) || 'post-new.php' == $hook || 'post.php' == $hook ) {
 			$suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
-			wp_register_script( 'custom-js', UR()->plugin_url() . '/assets/js/modules/content-restriction/admin/urcr-custom' . $suffix . '.js', array( 'jquery', 'ur-enhanced-select', 'selectWoo' ), UR_VERSION );
+			wp_register_script( 'custom-js', UR()->plugin_url() . '/assets/js/modules/content-restriction/admin/urcr-custom' . $suffix . '.js', array( 'jquery', 'ur-enhanced-select', 'selectWoo' ), UR_VERSION, false );
 			wp_enqueue_script( 'custom-js' );
 			wp_enqueue_style( 'select2', UR()->plugin_url() . '/assets/css/select2/select2.css', array(), UR_VERSION );
 

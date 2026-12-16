@@ -1126,17 +1126,17 @@ function ur_restrict_files( $file, $restriction_conditions, $restricted_files ) 
 		$is_user_logged_in = is_user_logged_in();
 		if ( $restrict_logout_user && ! $is_user_logged_in ) {
 			if ( $restriction_redirection ) {
-				wp_redirect( $restriction_redirection );
+				wp_redirect( $restriction_redirection ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The admin-configured redirect URL may point to another host.
 				exit;
 			} else {
 				echo $restriction_message ? $restriction_message : $default_message; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 				exit;
 			}
 		} else {
-			$fp = fopen( $file, 'r' );
+			$fp = fopen( $file, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 			header( 'Content-type: ' . mime_content_type( $file ) );
 			fpassthru( $fp );
-			fclose( $fp );
+			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 			exit;
 		}
 
@@ -1145,7 +1145,7 @@ function ur_restrict_files( $file, $restriction_conditions, $restricted_files ) 
 			foreach ( $restrict_based_on_role as $role ) {
 				if ( in_array( $role, $user->roles ) ) {
 					if ( $restriction_redirection ) {
-						wp_redirect( $restriction_redirection );
+						wp_redirect( $restriction_redirection ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The admin-configured redirect URL may point to another host.
 						exit;
 					} else {
 						echo $restriction_message ? $restriction_message : $default_message; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
@@ -1154,29 +1154,29 @@ function ur_restrict_files( $file, $restriction_conditions, $restricted_files ) 
 				}
 			}
 		} else {
-			$fp = fopen( $file, 'r' );
+			$fp = fopen( $file, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 			header( 'Content-type: ' . mime_content_type( $file ) );
 			fpassthru( $fp );
-			fclose( $fp );
+			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 			exit;
 		}
 
 		$current_user = wp_get_current_user();
 		if ( ! empty( $current_user->roles ) && in_array( 'administrator', $current_user->roles ) ) {
-			$fp = fopen( $file, 'r' );
+			$fp = fopen( $file, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 			header( 'Content-type: ' . mime_content_type( $file ) );
 			fpassthru( $fp );
-			fclose( $fp );
+			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 			exit;
 		}
 		header( 'HTTP/1.0 403 Forbidden' );
 		exit;
 
 	} else {
-		$fp = fopen( $file, 'r' );
+		$fp = fopen( $file, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 		header( 'Content-type: ' . mime_content_type( $file ) );
 		fpassthru( $fp );
-		fclose( $fp );
+		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 		exit;
 	}
 }
