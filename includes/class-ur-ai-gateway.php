@@ -234,6 +234,9 @@ class UR_AI_Gateway {
 			$types[ $type ] = isset( $labels[ $type ] ) ? $labels[ $type ] : $type;
 		}
 
+		$settings                = UR_AI_Settings::catalog( array_keys( $types ) );
+		$settings['email_tools'] = UR_AI_Email_Tools::catalog();
+
 		if ( '' !== $change ) {
 			return self::request(
 				'/ai/v1/update',
@@ -244,7 +247,7 @@ class UR_AI_Gateway {
 					'history'       => $history,
 					'product'       => self::PRODUCT,
 					'field_types'   => $types,
-					'settings'      => UR_AI_Settings::catalog( array_keys( $types ) ),
+					'settings'      => $settings,
 				),
 				$token
 			);
@@ -256,7 +259,7 @@ class UR_AI_Gateway {
 				'prompt'      => $prompt,
 				'product'     => self::PRODUCT,
 				'field_types' => $types,
-				'settings'    => UR_AI_Settings::catalog( array_keys( $types ) ),
+				'settings'    => $settings,
 			),
 			$token
 		);

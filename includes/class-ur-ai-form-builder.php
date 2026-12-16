@@ -87,6 +87,36 @@ class UR_AI_Form_Builder {
 			$left_out[] = __( 'Passwordless registration', 'user-registration' );
 		}
 
+		$email_plan = UR_AI_Email_Tools::plan( isset( $data['email_tool'] ) ? $data['email_tool'] : array() );
+
+		if ( $email_plan['tool'] || $email_plan['question'] ) {
+			$needs = array_values(
+				array_filter(
+					$needs,
+					function ( $need ) {
+						return 'email_marketing' !== $need['type'];
+					}
+				)
+			);
+
+			if ( ! in_array( strtolower( $email_plan['opt_in'] ), array_map( 'strtolower', array_column( array_filter( $items, 'is_array' ), 'label' ) ), true ) ) {
+				$items[] = array(
+					'type'    => 'checkbox',
+					'label'   => $email_plan['opt_in'],
+					'options' => array( __( 'Yes, send me updates', 'user-registration' ) ),
+				);
+			}
+		} elseif ( $email_plan['missing'] ) {
+			$needs[] = array(
+				'type'   => 'email_marketing',
+				'detail' => $email_plan['missing'],
+			);
+		}
+
+		if ( $email_plan['left_out'] ) {
+			$left_out[] = $email_plan['left_out'];
+		}
+
 		$rows = self::build_rows( $items, $left_out, $no_logic, isset( $data['row_conditions'] ) ? (array) $data['row_conditions'] : array(), $row_data, 0, ! empty( $form_settings['auto_password'] ) );
 
 		if ( self::$bad_triggers ) {
@@ -211,7 +241,7 @@ class UR_AI_Form_Builder {
 		$has_membership = in_array( 'membership', wp_list_pluck( $fields, 'type' ), true );
 		$source         = isset( $data['membership_source'] ) && is_string( $data['membership_source'] ) ? $data['membership_source'] : '';
 		$source         = $new_plans ? 'new' : ( in_array( $source, array( 'existing', 'ask' ), true ) ? $source : '' );
-		$question       = $has_membership && 'ask' === $source ? UR_AI_Memberships::question() : array();
+		$question       = $has_membership && 'ask' === $source ? UR_AI_Memberships::question() : $email_plan['question'];
 
 		return array(
 			'form_title'        => $title,
@@ -219,9 +249,10 @@ class UR_AI_Form_Builder {
 			'row_conditions'    => $row_conditions,
 			'new_memberships'   => $new_plans,
 			'membership_source' => $has_membership ? $source : '',
+			'email_tool'        => UR_AI_Email_Tools::clean( isset( $data['email_tool'] ) ? $data['email_tool'] : array() ),
 			'question'          => $question,
 			'form_settings'     => $form_settings,
-			'settings'          => array_merge( UR_AI_Settings::describe( $form_settings ), $field_setting_lines ),
+			'settings'          => array_merge( UR_AI_Settings::describe( $form_settings ), UR_AI_Email_Tools::describe( $email_plan ), $field_setting_lines ),
 			'settings_skipped'  => $skipped,
 			'fields'            => $fields,
 			'summary'           => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
@@ -695,11 +726,12 @@ class UR_AI_Form_Builder {
 			return $preview;
 		}
 
-		$title = $preview['form_title'];
-		$left  = array();
-		$none  = false;
-		$data  = array();
-		$group = 0;
+		$email_plan = UR_AI_Email_Tools::plan( isset( $data['email_tool'] ) ? $data['email_tool'] : array() );
+		$title      = $preview['form_title'];
+		$left       = array();
+		$none       = false;
+		$data       = array();
+		$group      = 0;
 
 		if ( ! empty( $preview['new_memberships'] ) ) {
 			$made = UR_AI_Memberships::create( $preview['new_memberships'], $title );
@@ -759,6 +791,8 @@ class UR_AI_Form_Builder {
 			// The Social Connect addon adds this setting outside the core list, so the core save skips it.
 			update_post_meta( $form_id, UR_AI_Settings::FORM_SETTINGS['social_login'], $values[ UR_AI_Settings::FORM_SETTINGS['social_login'] ] );
 		}
+
+		UR_AI_Email_Tools::save( $form_id, $email_plan, $rows );
 
 		update_post_meta( $form_id, UR_Abilities_Forms::AI_CREATED_META, gmdate( 'c' ) );
 
