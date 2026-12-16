@@ -6441,7 +6441,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 		 */
 		$logger = ur_get_logger();
 
-		$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The nonce check is tracked in themegrill/user-registration-pro#2322.
 
 		$logger->notice(
 			sprintf( '[Form #%d] =============== ***USER REGISTRATION STARTED*** ===============', $form_id ),
@@ -6497,7 +6497,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 
 			$rate_limit_message = __( 'Too many registration attempts. Please try again later.', 'user-registration' );
 
-			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The nonce check is tracked in themegrill/user-registration-pro#2322.
 				wp_send_json_error( array( 'message' => $rate_limit_message ) );
 			}
 
@@ -6513,7 +6513,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 			)
 		);
 
-		$captcha_response = isset( $_POST['captchaResponse'] ) ? ur_clean( wp_unslash( $_POST['captchaResponse'] ) ) : ''; //phpcs:ignore
+		$captcha_response = isset( $_POST['captchaResponse'] ) ? ur_clean( wp_unslash( $_POST['captchaResponse'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The nonce check is tracked in themegrill/user-registration-pro#2322. Sanitization is left unchanged.
 
 		$recaptcha_enabled   = ur_string_to_bool( ur_get_form_setting_by_key( $form_id, 'user_registration_form_setting_enable_recaptcha_support', false ) );
 		$recaptcha_type      = get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
@@ -6714,8 +6714,8 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 			)
 		);
 
-		if ( isset( $_POST['form_data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-			$form_data = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( isset( $_POST['form_data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The nonce check is tracked in themegrill/user-registration-pro#2322.
+			$form_data = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- The nonce check is tracked in themegrill/user-registration-pro#2322. Sanitization is left unchanged.
 		}
 
 		$loggable_form_data = array();
@@ -8923,8 +8923,8 @@ if ( ! function_exists( 'ur_get_registration_field_value_by_field_name' ) ) {
 	function ur_get_registration_field_value_by_field_name( $field_name ) {
 		$field_value = '';
 
-		if ( isset( $_POST['form_data'] ) ) { // phpcs:ignore
-			$form_data = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore
+		if ( isset( $_POST['form_data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The nonce check is tracked in themegrill/user-registration-pro#2322.
+			$form_data = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- The nonce check is tracked in themegrill/user-registration-pro#2322. Sanitization is left unchanged.
 		}
 		if ( gettype( $form_data ) != 'array' && gettype( $form_data ) != 'object' ) {
 			$form_data = array();
@@ -13053,11 +13053,11 @@ if ( ! function_exists( 'ur_pro_get_form_fields' ) ) {
 									if ( isset( $filtered_data_array['fields'] ) ) {
 										$fields = $filtered_data_array['fields'];
 									}
-								}// End if().
+								}
 							}
-						}// End foreach().
-					}// End foreach().
-				}// End foreach().
+						}
+					}
+				}
 			}
 		} else {
 			return new WP_Error( 'form-not-found', __( 'Form not found!', 'user-registration' ) );
