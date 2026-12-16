@@ -198,9 +198,9 @@ class URCR_Frontend {
 		// Get the current post object properly.
 		if ( ( empty( $post ) || ! is_object( $post ) ) && ! ( is_plugin_active( 'learning-management-system/lms.php' )
 				|| is_plugin_active( 'learning-management-system-pro/lms.php' ) ) ) {
-			$post = get_queried_object();
+			$post = get_queried_object(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Fills the global $post only when empty, so the check has the queried post.
 			if ( ! is_object( $post ) && $current_post_id ) {
-				$post = get_post( $current_post_id );
+				$post = get_post( $current_post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Fills the global $post only when empty, so the check has the queried post.
 			}
 		}
 
@@ -233,9 +233,9 @@ class URCR_Frontend {
 			if ( $is_whole_site_restriction ) {
 				// Ensure we have a valid post object.
 				if ( empty( $post ) || ! is_object( $post ) ) {
-					$post = get_queried_object();
+					$post = get_queried_object(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Fills the global $post only when empty, so the check has the queried post.
 					if ( ! is_object( $post ) && $current_post_id ) {
-						$post = get_post( $current_post_id );
+						$post = get_post( $current_post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Fills the global $post only when empty, so the check has the queried post.
 					}
 				}
 

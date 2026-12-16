@@ -23,11 +23,11 @@ $tax_data         = ! empty( $order_meta_data['meta_value'] ) ? json_decode( $or
 $tax_amount       = ! empty( $tax_data['tax_amount'] ) ? $tax_data['tax_amount'] : 0;
 
 if ( $is_form_payment ) {
-	$order['post_id']         = isset( $order['post_id'] ) ? $order['post_id'] : 0;
-	$order['subscription_id'] = isset( $order['subscription_id'] ) ? $order['subscription_id'] : 0;
-	$order['transaction_id']  = isset( $order['transaction_id'] ) ? $order['transaction_id'] : '';
-	$order['payment_method']  = isset( $order['payment_method'] ) ? $order['payment_method'] : '';
-	$order['notes']           = isset( $order['notes'] ) ? $order['notes'] : get_user_meta( $user_id, 'ur_payment_notes', true );
+	$order['post_id']         = isset( $order['post_id'] ) ? $order['post_id'] : 0; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
+	$order['subscription_id'] = isset( $order['subscription_id'] ) ? $order['subscription_id'] : 0; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
+	$order['transaction_id']  = isset( $order['transaction_id'] ) ? $order['transaction_id'] : ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
+	$order['payment_method']  = isset( $order['payment_method'] ) ? $order['payment_method'] : ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
+	$order['notes']           = isset( $order['notes'] ) ? $order['notes'] : get_user_meta( $user_id, 'ur_payment_notes', true ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
 	$trial_status             = 'off';
 }
 
@@ -141,11 +141,11 @@ $first_name      = get_user_meta( $user_id, 'first_name', true );
 $last_name       = get_user_meta( $user_id, 'last_name', true );
 
 $user_display_name = __( 'Unknown User', 'user-registration' );
-$user_email        = '';
+$user_email        = ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
 
 if ( $user ) {
 	$user_display_name = $user->user_login;
-	$user_email        = $user->user_email;
+	$user_email        = $user->user_email; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
 
 	if ( $first_name || $last_name ) {
 		$user_display_name = trim( $first_name . ' ' . $last_name );

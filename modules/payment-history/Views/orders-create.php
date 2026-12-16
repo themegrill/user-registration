@@ -16,7 +16,7 @@ $return_url = admin_url( 'admin.php?page=member-payment-history' );
 			<div class="ur-page-title__wrapper--left-menu">
 				<div class="ur-page-title__wrapper--left-menu__items">
 					<p>
-						<?php echo isset( $_GET['post_id'] ) ? esc_html_e( 'Edit Payment', 'user-registration' ) : esc_html_e( 'Add New Payment', 'user-registration' ); ?>
+						<?php echo isset( $_GET['post_id'] ) ? esc_html_e( 'Edit Payment', 'user-registration' ) : esc_html_e( 'Add New Payment', 'user-registration' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only heading choice, no state change. ?>
 					</p>
 				</div>
 			</div>
@@ -187,7 +187,7 @@ $return_url = admin_url( 'admin.php?page=member-payment-history' );
 										required>
 										<option value="" disabled selected><?php esc_html_e( 'Select status', 'user-registration' ); ?></option>
 										<?php
-										foreach ( array( 'completed', 'pending', 'failed', 'refunded' ) as $id => $status ) {
+										foreach ( array( 'completed', 'pending', 'failed', 'refunded' ) as $id => $status ) { // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
 											?>
 											<option
 												value='<?php echo esc_attr( $status ); ?>' ><?php echo esc_html( ucfirst( $status ) ); ?></option>

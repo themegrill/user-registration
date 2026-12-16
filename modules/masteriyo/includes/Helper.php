@@ -66,7 +66,7 @@ if ( ! class_exists( 'Helper' ) ) :
 					'post_type'      => 'mto-course',
 					's'              => $search,
 					'posts_per_page' => -1,
-					'meta_query'     => $meta_query,
+					'meta_query'     => $meta_query, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Course price and access mode are only stored in post meta.
 				)
 			);
 
@@ -187,7 +187,7 @@ if ( ! class_exists( 'Helper' ) ) :
 				array(
 					'post_type'   => 'urcr_access_rule',
 					'post_status' => 'publish',
-					'meta_query'  => array(
+					'meta_query'  => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The rule type is only stored in post meta.
 						array(
 							'key'   => 'urcr_rule_type',
 							'value' => 'membership',

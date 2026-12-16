@@ -92,7 +92,7 @@ $login_title = ur_option_checked( 'user_registration_login_title', false );
 
 $is_passwordless_enabled = ! ur_is_passwordless_login_enabled() || ! isset( $_GET['pl'] ) || ! ur_string_to_bool( $_GET['pl'] ); // phpcs:ignore;
 
-$is_login_settings = ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ) ? true : false;
+$is_login_settings = ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ) ? true : false; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch, no state change.
 $settings_class    = $is_login_settings ? 'user-registration-login-settings-form' : '';
 $template_class   .= ' ' . $settings_class;
 
@@ -121,7 +121,7 @@ apply_filters( 'user_registration_login_form_before_notice', ur_print_notices() 
 
 $admin_class      = '';
 $is_login_preview = class_exists( 'UR_Preview' ) && UR_Preview::is_login_preview();
-if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ) {
+if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch, no state change.
 	$admin_class = 'clickable-login-fields ';
 } elseif ( $is_login_preview ) {
 	$admin_class = 'form-login-preview';
@@ -130,7 +130,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 
 <div class="ur-frontend-form login <?php echo esc_attr( $template_class ); ?>" id="ur-frontend-form">
 	<?php
-	if ( isset( $_GET['force-logout'] ) && 'true' === $_GET['force-logout'] ) {
+	if ( isset( $_GET['force-logout'] ) && 'true' === $_GET['force-logout'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only notice flag, no state change.
 		ur_print_notice( __( 'Password changed successfully.', 'user-registration' ), 'success' );
 	}
 	?>

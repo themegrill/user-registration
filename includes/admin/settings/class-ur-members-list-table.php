@@ -45,9 +45,9 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		public function prepare_items() {
 			global $role, $usersearch, $wpdb;
 
-			$usersearch = isset( $_REQUEST['s'] ) ? wp_unslash( trim( $_REQUEST['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
+			$usersearch = isset( $_REQUEST['s'] ) ? wp_unslash( trim( $_REQUEST['s'] ) ) : ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Same global WP_Users_List_Table sets on users.php. A nonce check here would reject a request that works today. Input handling is left unchanged.
 
-			$role = isset( $_REQUEST['role'] ) ? sanitize_text_field( $_REQUEST['role'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- A nonce check here would reject a request that works today. Input handling is left unchanged.
+			$role = isset( $_REQUEST['role'] ) ? sanitize_text_field( $_REQUEST['role'] ) : ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Same global WP_Users_List_Table sets on users.php. A nonce check here would reject a request that works today. Input handling is left unchanged.
 
 			$users_per_page = $this->get_items_per_page( 'user_registration-membership_page_user_registration_users_per_page' );
 
@@ -68,7 +68,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 				$form_filter = sanitize_text_field( wp_unslash( $_REQUEST['form_filter'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 
 				if ( array_key_exists( $form_filter, $this->get_all_registration_forms() ) ) {
-					$args['meta_query'] = array(
+					$args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The source form is only stored in user meta.
 						array(
 							'key'     => 'ur_form_id',
 							'value'   => (string) $form_filter,

@@ -530,7 +530,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 */
 		public function add_tax_query( $args ) {
 
-			$args['tax_query'] = array(
+			$args['tax_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Course visibility is a Masteriyo taxonomy, so this needs a tax query.
 				'taxonomy' => Taxonomy::COURSE_VISIBILITY,
 				'field'    => 'name',
 				'terms'    => 'free',
@@ -547,7 +547,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 */
 		public function add_args( $args = array() ) {
 			$default_args = array(
-				'meta_query' => array(
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Course access mode is only stored in post meta.
 					'key'     => '_access_mode',
 					'value'   => 'need_registration',
 					'compare' => '=',

@@ -498,7 +498,7 @@ if ( ! function_exists( 'ur_get_all_roles' ) ) {
 
 		$roles = array();
 		if ( ! isset( $wp_roles ) ) {
-			$wp_roles = new WP_Roles();
+			$wp_roles = new WP_Roles(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Sets $wp_roles only when unset, as wp_roles() does.
 		}
 		$roles = $wp_roles->roles;
 
@@ -660,7 +660,7 @@ if ( ! function_exists( 'urm_get_form_user_payments' ) ) {
 	 */
 	function urm_get_form_user_payments( $args ) {
 		if ( ! isset( $args['meta_query'] ) ) {
-			$args['meta_query'] = array( 'relation' => 'AND' );
+			$args['meta_query'] = array( 'relation' => 'AND' ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Payment status is only stored in user meta.
 		}
 		$args['meta_query'][] = array(
 			'key'     => 'ur_payment_status',

@@ -80,7 +80,7 @@ foreach ( $fields as $key => $label ) :
 					break;
 
 				case 'status':
-					$status = $order_detail['status'];
+					$status = $order_detail['status']; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
 					echo '<span class="payment-status-btn ' . esc_attr( $status ) . '">' . esc_html( ucfirst( $status ) ) . '</span>';
 					if ( 'pending' === $status && lcfirst( $order_detail['payment_method'] ) === 'bank' ) {
 						echo ' <a href="javascript:void(0)" class="approve-payment" data-order-id="' . absint( $order_detail['order_id'] ) . '">' . esc_html__( 'Approve', 'user-registration' ) . '</a>';
@@ -109,7 +109,7 @@ foreach ( $fields as $key => $label ) :
 
 				case 'coupon_discount':
 					$coupon_discount = $order_detail['coupon_discount'] ?? '';
-					$type            = $order_detail['coupon_discount_type'] ?? '';
+					$type            = $order_detail['coupon_discount_type'] ?? ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
 					if ( 'percent' === $type ) {
 						echo esc_html( $coupon_discount . '%' );
 					} elseif ( 'fixed' === $type ) {

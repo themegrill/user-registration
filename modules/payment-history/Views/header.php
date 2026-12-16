@@ -12,7 +12,7 @@
 	<img style="max-width: 30px"
 		 src="<?php echo UR()->plugin_url() . '/assets/images/logo.svg';  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" alt="">
 	<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . $this->page ) ); ?>"
-	   class="<?php echo esc_attr( ( $_GET['page'] == $this->page ) ? 'row-title' : '' );  // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Input validation is left unchanged in this standards pass. ?>"
+	   class="<?php echo esc_attr( ( $_GET['page'] == $this->page ) ? 'row-title' : '' );  // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Read-only display value, no state change. Input validation is left unchanged in this standards pass. ?>"
 	   style="text-decoration: none"
 	>
 		<?php esc_html_e( 'Payment History', 'user-registration' ); ?>

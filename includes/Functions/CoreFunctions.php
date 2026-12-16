@@ -28,7 +28,7 @@ if ( ! function_exists( 'ur_membership_get_all_roles' ) ) {
 
 		$roles = array();
 		if ( ! isset( $wp_roles ) ) {
-			$wp_roles = new WP_Roles();
+			$wp_roles = new WP_Roles(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Sets $wp_roles only when unset, as wp_roles() does.
 		}
 		$roles = $wp_roles->roles;
 

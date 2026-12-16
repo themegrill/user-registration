@@ -387,7 +387,7 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 				 */
 				do_action( 'user_registration_form_registration_end', $form_id );
 				// Display form submission errors at the top of the form.
-				$errors = apply_filters( 'user_registration_post_registration_errors', array() );
+				$errors = apply_filters( 'user_registration_post_registration_errors', array() ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Loaded through ur_get_template(), so this is a local variable.
 
 				if ( ! empty( $errors ) && is_array( $errors ) ) {
 					echo '<div class="ur-message user-registration-error" id="ur-submit-message-node">';
@@ -406,7 +406,7 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 					echo '<ul class="ur-error-list">';
 
 					// Process different types of errors.
-					foreach ( $errors as $error ) {
+					foreach ( $errors as $error ) { // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Loaded through ur_get_template(), so this is a local variable.
 						if ( is_string( $error ) ) {
 							echo '<li>' . esc_html( $error ) . '</li>';
 						} elseif ( is_array( $error ) ) {

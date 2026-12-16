@@ -90,7 +90,7 @@ class URCR_Admin {
 		global $wp_filter;
 
 		// Return on other than access rule creator page.
-		if ( empty( $_REQUEST['page'] ) || 'user-registration-content-restriction' !== $_REQUEST['page'] ) {
+		if ( empty( $_REQUEST['page'] ) || 'user-registration-content-restriction' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check, no state change.
 			return;
 		}
 
@@ -261,7 +261,7 @@ class URCR_Admin {
 				'post_type'      => 'urcr_access_rule',
 				'post_status'    => 'any',
 				'posts_per_page' => -1,
-				'meta_query'     => array(
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Access rules are linked to a membership only through post meta.
 					array(
 						'key'   => 'urcr_membership_id',
 						'value' => $membership_id,
@@ -313,7 +313,7 @@ class URCR_Admin {
 				'post_type'      => 'urcr_access_rule',
 				'post_status'    => 'any',
 				'posts_per_page' => 1,
-				'meta_query'     => array(
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Access rules are linked to a membership only through post meta.
 					array(
 						'key'   => 'urcr_membership_id',
 						'value' => $membership_id,

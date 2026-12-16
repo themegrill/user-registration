@@ -202,7 +202,7 @@ class AJAX {
 		);
 		$order_meta_data = array(
 			'meta_key'   => 'payment_date',
-			'meta_value' => ( new \DateTime( $order_data['ur_payment_date'] ) )->format( 'Y-m-d H:i:s' ),
+			'meta_value' => ( new \DateTime( $order_data['ur_payment_date'] ) )->format( 'Y-m-d H:i:s' ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- False positive: an order meta column value, not a query argument.
 		);
 
 		$order_data = array(

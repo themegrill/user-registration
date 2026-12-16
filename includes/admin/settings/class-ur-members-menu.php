@@ -1023,7 +1023,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				$member_membership_details['ID']           = $member_subscription['item_id'];
 				$member_membership_details['post_title']   = $member_membership['post_title'];
 				$member_membership_details['post_content'] = json_decode( $member_membership['post_content'], true );
-				$member_membership_details['meta_value']   = json_decode( $member_membership['meta_value'], true );
+				$member_membership_details['meta_value']   = json_decode( $member_membership['meta_value'], true ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- False positive: an array key for the view, not a query argument.
 
 				$membership_price_details = apply_filters( 'build_membership_list_frontend', array( (array) $member_membership_details ) )[0];
 			}

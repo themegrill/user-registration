@@ -59,7 +59,7 @@ class Orders {
 	 * Remove Notices.
 	 */
 	public static function hide_unrelated_notices() {
-		if ( empty( $_REQUEST['page'] ) || 'member-payment-history' !== $_REQUEST['page'] ) {
+		if ( empty( $_REQUEST['page'] ) || 'member-payment-history' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check, no state change.
 			return;
 		}
 		global $wp_filter;
@@ -113,9 +113,9 @@ class Orders {
 	 * Orders initialization.
 	 */
 	public function orders_initialization() {
-		if ( isset( $_GET['page'] ) && $this->page === $_GET['page'] ) {
+		if ( isset( $_GET['page'] ) && $this->page === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing; list actions verify their own nonces.
 
-			$action_page = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
+			$action_page = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only routing; list actions verify their own nonces. Unslashing is left unchanged in this standards pass.
 			switch ( $action_page ) {
 				case 'add_new_membership':
 					break;
@@ -134,7 +134,7 @@ class Orders {
 	 * @since 1.0.0
 	 */
 	public function enqueue_scripts() {
-		if ( empty( $_GET['page'] ) || 'member-payment-history' !== $_GET['page'] ) {
+		if ( empty( $_GET['page'] ) || 'member-payment-history' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check, no state change.
 			return;
 		}
 		$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
@@ -155,7 +155,7 @@ class Orders {
 	 * @return void
 	 */
 	public function enqueue_styles() {
-		if ( empty( $_GET['page'] ) || 'member-payment-history' !== $_GET['page'] ) {
+		if ( empty( $_GET['page'] ) || 'member-payment-history' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check, no state change.
 			return;
 		}
 		wp_register_style( 'payment-history-css', UR()->plugin_url() . '/assets/css/modules/payment-history/user-registration-payment-history.css', array(), UR_VERSION );
@@ -178,15 +178,15 @@ class Orders {
 	 * @return void
 	 */
 	public function render_payment_history_page() {
-		$action = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
+		$action = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only view switch, no state change. Unslashing is left unchanged in this standards pass.
 
 		switch ( $action ) {
 			case 'add_new_payment':
 				$this->render_add_new_payment_history();
 				break;
 			case 'edit': // phpcs:ignore PSR2.ControlStructures.SwitchDeclaration.TerminatingComment
-				$id   = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
-				$type = isset( $_GET['type'] ) ? sanitize_text_field( $_GET['type'] ) : 'order'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
+				$id   = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch, no state change.
+				$type = isset( $_GET['type'] ) ? sanitize_text_field( $_GET['type'] ) : 'order'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only view switch, no state change. Unslashing is left unchanged in this standards pass.
 
 				$order            = array();
 				$order_repository = new OrdersRepository();
@@ -246,7 +246,7 @@ class Orders {
 	style="margin-left: -20px; background:white; gap: 20px; position: sticky; top: 32px; z-index: 700">
 	<img style="max-width: 30px" src="<?php echo UR()->plugin_url() . '/assets/images/logo.svg';  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" alt="">
 	<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . $this->page ) ); ?>"
-		class="<?php echo esc_attr( ( $_GET['page'] == $this->page ) ? 'row-title' : '' );  // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Input validation is left unchanged in this standards pass. ?>"
+		class="<?php echo esc_attr( ( $_GET['page'] == $this->page ) ? 'row-title' : '' );  // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Read-only display value, no state change. Input validation is left unchanged in this standards pass. ?>"
 		style="text-decoration: none">
 		<?php esc_html_e( 'Payment History', 'user-registration' ); ?>
 	</a>
@@ -265,7 +265,7 @@ class Orders {
 	<hr>
 	<form method="get" id="ur-membership-payment-history-form">
 		<input type="hidden" name="page" value="<?php echo esc_attr( $this->page ); ?>" />
-		<input type="hidden" name="action" value="<?php echo isset( $_GET['action'] ) ? esc_attr( sanitize_text_field( wp_unslash( $_GET['action'] ) ) ) : ''; ?>" />
+		<input type="hidden" name="action" value="<?php echo isset( $_GET['action'] ) ? esc_attr( sanitize_text_field( wp_unslash( $_GET['action'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only display value, no state change. ?>" />
 		<div>
 			<strong>Important Note:</strong>
 			This form is intended only to record missed payments for tracking purposes. Adding a payment here does not

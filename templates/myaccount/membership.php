@@ -47,9 +47,9 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 					foreach ( $membership_data as $data ) :
 						$subscription_service  = new \WPEverest\URMembership\Admin\Services\SubscriptionService();
 						$membership            = isset( $data['membership'] ) ? $data['membership'] : array();
-						$is_upgraded           = ! empty( $_GET['is_upgraded'] ) ? absint( ur_string_to_bool( $_GET['is_upgraded'] ) ) : false; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
-						$message               = ! empty( $_GET['message'] ) ? esc_html( $_GET['message'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
-						$membership_info       = ( isset( $_GET['info'] ) && ! empty( $_GET['info'] ) ) ? wp_kses_post_deep( $_GET['info'] ) : ( ! empty( $data['bank_data']['bank_data'] ) ? wp_kses_post_deep( $data['bank_data']['bank_data'] ) : '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+						$is_upgraded           = ! empty( $_GET['is_upgraded'] ) ? absint( ur_string_to_bool( $_GET['is_upgraded'] ) ) : false; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only display value, no state change. Input handling is left unchanged in this standards pass.
+						$message               = ! empty( $_GET['message'] ) ? esc_html( $_GET['message'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only display value, no state change. Input handling is left unchanged in this standards pass.
+						$membership_info       = ( isset( $_GET['info'] ) && ! empty( $_GET['info'] ) ) ? wp_kses_post_deep( $_GET['info'] ) : ( ! empty( $data['bank_data']['bank_data'] ) ? wp_kses_post_deep( $data['bank_data']['bank_data'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only display value, no state change. Input handling is left unchanged in this standards pass.
 						$is_delayed            = ! empty( $data['delayed_until'] );
 						$user_id               = get_current_user_id();
 						$is_renewing           = isset( $data['is_renewing'] ) ? $data['is_renewing'] : ur_string_to_bool( get_user_meta( $user_id, 'urm_is_member_renewing', true ) );
@@ -136,14 +136,14 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 								<td class="ur-account-table__cell ur-account-table__cell--terms"><?php echo esc_html( $data['period'] ?? '-' ); ?></td>
 								<td class="ur-account-table__cell ur-account-table__cell--status">
 									<?php
-									$status = '';
+									$status = ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Loaded through ur_get_template(), so this is a local variable.
 
 									if ( isset( $membership['status'] ) && ! empty( $membership ) ) {
-										$status = 'inactive';
-										$status = ( '' != $membership['status'] ) ? $membership['status'] : $status;
+										$status = 'inactive'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Loaded through ur_get_template(), so this is a local variable.
+										$status = ( '' != $membership['status'] ) ? $membership['status'] : $status; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Loaded through ur_get_template(), so this is a local variable.
 										if ( 'inactive' !== $status && 'free' !== $membership['post_content']['type'] && 'paid' !== $membership['post_content']['type'] && ! empty( $membership['billing_cycle'] ) ) {
 											if ( $is_membership_expired ) {
-												$status = 'expired';
+												$status = 'expired'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Loaded through ur_get_template(), so this is a local variable.
 											}
 										}
 									}

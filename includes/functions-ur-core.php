@@ -7246,7 +7246,7 @@ if ( ! function_exists( 'ur_wrap_email_body_content' ) ) {
 	 */
 	function ur_wrap_email_body_content( $body_content ) {
 		// Check if we're in editor context - exclude CSS when displaying editor on settings page.
-		$is_preview       = isset( $_GET['ur_email_preview'] );
+		$is_preview       = isset( $_GET['ur_email_preview'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only preview flag, no state change.
 		$current_screen   = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		$is_settings_page = $current_screen && 'user-registration_page_user-registration-settings' === $current_screen->id;
 		$is_email_action  = isset( $_REQUEST['action'] ) && ( // phpcs:ignore
@@ -8683,7 +8683,7 @@ if ( ! function_exists( 'ur_get_coupon_details' ) ) {
 			array(
 				'post_type'  => 'ur_coupons',
 				'meta_key'   => 'ur_coupon_code',
-				'meta_query' => array(
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Coupon lookup; the code is only stored in post meta.
 					array(
 						'key'     => 'ur_coupon_code',
 						'value'   => $coupon,
@@ -13755,7 +13755,7 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 					'post_type'      => 'urcr_access_rule',
 					'post_status'    => 'any',
 					'posts_per_page' => - 1,
-					'meta_query'     => array(
+					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The rule type is only stored in post meta.
 						array(
 							'key'   => 'urcr_rule_type',
 							'value' => 'membership',

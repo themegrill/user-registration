@@ -489,7 +489,7 @@ class UR_Admin {
 				get_users(
 					array(
 						'fields'     => 'ID',
-						'meta_query' => array(
+						'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Finds users with no URM form; the count is cached in a transient.
 							array(
 								'key'     => 'ur_form_id',
 								'compare' => 'NOT EXISTS',

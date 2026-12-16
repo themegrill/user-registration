@@ -40,7 +40,7 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 				<p class="pro-tip"><?php echo wp_kses_post( __( '<strong>Pro tip:</strong> Create a test user with your registration form to see how the account page really looks!', 'user-registration' ) ); ?></p>
 				<?php
 					$user_args             = array(
-						'meta_query'  => array(
+						'meta_query'  => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Finds users with no URM form, which only user meta records.
 							array(
 								'key'     => 'ur_form_id',
 								'compare' => 'NOT EXISTS',

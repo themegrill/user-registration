@@ -64,7 +64,7 @@ function urcr_get_allow_options() {
 	}
 
 	if ( ! isset( $wp_roles ) ) {
-		$wp_roles = new WP_Roles();
+		$wp_roles = new WP_Roles(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Sets $wp_roles only when unset, as wp_roles() does.
 	}
 
 	$roles     = isset( $wp_roles->roles ) ? $wp_roles->roles : array();
@@ -1808,7 +1808,7 @@ function urcr_get_membership_rule_data( $membership_id ) {
 			'post_type'      => 'urcr_access_rule',
 			'post_status'    => 'any',
 			'posts_per_page' => 1,
-			'meta_query'     => array(
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Access rules are linked to a membership only through post meta.
 				array(
 					'key'   => 'urcr_membership_id',
 					'value' => $membership_id,
@@ -1849,7 +1849,7 @@ function urcr_migrated_global_rule() {
 			'post_type'      => 'urcr_access_rule',
 			'post_status'    => 'any',
 			'posts_per_page' => 1,
-			'meta_query'     => array(
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The global rule flag is only stored in post meta.
 				array(
 					'key'   => 'urcr_is_global',
 					'value' => '1',

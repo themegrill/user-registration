@@ -810,7 +810,7 @@ class UR_Admin_User_List_Manager {
 	 */
 	private function get_pending_users_meta_query() {
 		$meta_query = array(
-			'meta_query' => array(
+			'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- User status is only stored in user meta.
 				'relation' => 'AND',
 				array(
 					'key'     => 'ur_user_status',
@@ -857,7 +857,7 @@ class UR_Admin_User_List_Manager {
 	 */
 	private function get_denied_users_meta_query() {
 		$meta_query = array(
-			'meta_query' => array(
+			'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- User status is only stored in user meta.
 				'relation' => 'OR',
 				array(
 					'key'     => 'ur_user_status',
@@ -882,7 +882,7 @@ class UR_Admin_User_List_Manager {
 	 */
 	private function get_pending_email_meta_query() {
 		$meta_query = array(
-			'meta_query' => array(
+			'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- User status is only stored in user meta.
 
 				array(
 					'relation' => 'AND',

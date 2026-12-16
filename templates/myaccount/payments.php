@@ -29,7 +29,7 @@ if ( empty( $orders ) || empty( $orders['items'] ) ) {
 $items       = $orders['items'];
 $current     = intval( $orders['page'] ?? 1 );
 $total_pages = intval( $orders['total_pages'] ?? 1 );
-$per_page    = intval( $orders['per_page'] ?? 10 );
+$per_page    = intval( $orders['per_page'] ?? 10 ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Loaded through ur_get_template(), so this is a local variable.
 
 $current_url       = get_permalink( get_option( 'user_registration_myaccount_page_id' ) ) . 'urm-payments/';
 $is_invoice_active = ur_check_module_activation( 'pdf-invoice' );

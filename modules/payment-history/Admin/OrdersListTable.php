@@ -76,7 +76,7 @@ class OrdersListTable extends \UR_List_Table {
 		$this->prepare_column_headers();
 		$per_page     = $this->get_items_per_page( $this->per_page_option );
 		$current_page = $this->get_pagenum();
-		$payment_for  = isset( $_REQUEST['payment_for'] ) && ! empty( $_REQUEST['payment_for'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['payment_for'] ) ) : '';
+		$payment_for  = isset( $_REQUEST['payment_for'] ) && ! empty( $_REQUEST['payment_for'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['payment_for'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list filter, no state change.
 
 		$total_items = array();
 		if ( '' === $payment_for ) {
@@ -151,8 +151,8 @@ class OrdersListTable extends \UR_List_Table {
 		);
 
 		foreach ( $params_mapping as $request_param => $query_param ) {
-			if ( ! empty( $_REQUEST[ $request_param ] ) ) {
-				$value = sanitize_text_field( wp_unslash( $_REQUEST[ $request_param ] ) );
+			if ( ! empty( $_REQUEST[ $request_param ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list filter, no state change.
+				$value = sanitize_text_field( wp_unslash( $_REQUEST[ $request_param ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list filter, no state change.
 				if ( 'memberships' === $payment_for ) {
 					$args[ $request_param ] = $value;
 				} elseif ( 'search' === $query_param ) {
@@ -168,10 +168,10 @@ class OrdersListTable extends \UR_List_Table {
 			}
 		}
 
-		$orderby         = isset( $_REQUEST['orderby'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['orderby'] ) ) : 'created_at';
+		$orderby         = isset( $_REQUEST['orderby'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['orderby'] ) ) : 'created_at'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list sorting, no state change.
 		$args['orderby'] = in_array( $orderby, array( 'created_at', 'status' ) ) ? $orderby : 'created_at';
 
-		$order         = isset( $_REQUEST['order'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_REQUEST['order'] ) ) ) : 'DESC';
+		$order         = isset( $_REQUEST['order'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_REQUEST['order'] ) ) ) : 'DESC'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list sorting, no state change.
 		$args['order'] = in_array( $order, array( 'ASC', 'DESC' ) ) ? $order : 'DESC';
 
 		return $args;
@@ -579,7 +579,7 @@ class OrdersListTable extends \UR_List_Table {
 	 * @since 4.1
 	 */
 	public function display_advance_filter() {
-		$payment_for_request = isset( $_REQUEST['payment_for'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['payment_for'] ) ) : '';
+		$payment_for_request = isset( $_REQUEST['payment_for'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['payment_for'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only, keeps the chosen filter selected; no state change.
 		$show_membership     = ( 'memberships' === $payment_for_request );
 		?>
 
@@ -607,7 +607,7 @@ class OrdersListTable extends \UR_List_Table {
 				<option value=""><?php echo esc_html__( 'All Membership', 'user-registration' ); ?></option>
 				<?php
 				foreach ( $this->get_all_memberships() as $id => $form ) {
-					$selected = isset( $_REQUEST['membership_id'] ) && $id == $_REQUEST['membership_id'] ? 'selected=selected' : '';
+					$selected = isset( $_REQUEST['membership_id'] ) && $id == $_REQUEST['membership_id'] ? 'selected=selected' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only, keeps the chosen filter selected; no state change.
 					?>
 				<option value='<?php echo esc_attr( $id ); ?>' <?php echo esc_attr( $selected ); ?>>
 					<?php echo esc_html( $form ); ?></option>
@@ -623,7 +623,7 @@ class OrdersListTable extends \UR_List_Table {
 				<option value=""><?php echo esc_html__( 'All Forms', 'user-registration' ); ?></option>
 				<?php
 				foreach ( ur_get_all_user_registration_form() as $id => $form ) {
-					$selected = isset( $_REQUEST['form_id'] ) && $id == $_REQUEST['form_id'] ? 'selected=selected' : '';
+					$selected = isset( $_REQUEST['form_id'] ) && $id == $_REQUEST['form_id'] ? 'selected=selected' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only, keeps the chosen filter selected; no state change.
 					?>
 				<option value='<?php echo esc_attr( $id ); ?>' <?php echo esc_attr( $selected ); ?>>
 					<?php echo esc_html( $form ); ?></option>
@@ -640,7 +640,7 @@ class OrdersListTable extends \UR_List_Table {
 								$options = ( 'memberships' === $payment_for_request ) ? get_option( 'ur_membership_payment_gateways' ) : get_option( 'ur_payment_gateways' );
 
 				foreach ( $options as $id => $form ) {
-					$selected = isset( $_REQUEST['payment_method'] ) && $id == $_REQUEST['payment_method'] ? 'selected=selected' : '';
+					$selected = isset( $_REQUEST['payment_method'] ) && $id == $_REQUEST['payment_method'] ? 'selected=selected' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only, keeps the chosen filter selected; no state change.
 					?>
 				<option value='<?php echo esc_attr( $id ); ?>' <?php echo esc_attr( $selected ); ?>>
 					<?php echo esc_html( $form ); ?></option>
@@ -654,7 +654,7 @@ class OrdersListTable extends \UR_List_Table {
 				<option value=""><?php echo esc_html__( 'All Status', 'user-registration' ); ?></option>
 				<?php
 				foreach ( array( 'completed', 'pending', 'failed', 'refunded' ) as $id => $status ) {
-					$selected = isset( $_REQUEST['status'] ) && $status == $_REQUEST['status'] ? 'selected=selected' : '';
+					$selected = isset( $_REQUEST['status'] ) && $status == $_REQUEST['status'] ? 'selected=selected' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only, keeps the chosen filter selected; no state change.
 					?>
 				<option value='<?php echo esc_attr( $status ); ?>' <?php echo esc_attr( $selected ); ?>>
 					<?php echo esc_html( ucfirst( $status ) ); ?></option>
