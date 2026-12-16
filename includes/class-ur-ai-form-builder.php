@@ -245,7 +245,7 @@ class UR_AI_Form_Builder {
 
 		return array(
 			'form_title'        => $title,
-			'editor'            => self::editor_document( $rows, $new_plans ),
+			'editor'            => self::editor_document( $rows, $new_plans, $title ),
 			'row_conditions'    => $row_conditions,
 			'new_memberships'   => $new_plans,
 			'membership_source' => $has_membership ? $source : '',
@@ -268,11 +268,12 @@ class UR_AI_Form_Builder {
 	 *
 	 * @since 5.3.5
 	 *
-	 * @param array $rows Rows of grids of field objects.
-	 * @param array $new_plans Memberships the form will create, shown in the membership field until they exist.
+	 * @param array  $rows Rows of grids of field objects.
+	 * @param array  $new_plans Memberships the form will create, shown in the membership field until they exist.
+	 * @param string $title     Form name, shown in the header like the form builder shows it.
 	 * @return string Full HTML document for an iframe.
 	 */
-	private static function editor_document( $rows, $new_plans = array() ) {
+	private static function editor_document( $rows, $new_plans = array(), $title = '' ) {
 		$styles = array(
 			includes_url( 'css/dashicons.min.css' ),
 			admin_url( 'css/common.min.css' ),
@@ -359,7 +360,7 @@ class UR_AI_Form_Builder {
 
 		remove_filter( 'user_registration_membership_field_admin_memberships', $show_plans );
 
-		return '<!doctype html><html><head><meta charset="utf-8">' . $head . '<style>' . $css . '</style></head><body class="wp-admin wp-core-ui user-registration-membership_page_add-new-registration"><div class="wrap user-registration__wrap ur-form-container"><div class="ur-form-subcontainer"><div class="menu-edit"><div class="ur-registered-from"><div class="ur-builder-wrapper"><div class="ur-selected-inputs"><div class="ur-builder-wrapper-content"><div class="ur-input-grids">' . $html . '</div></div></div></div></div></div></div></div><script>' . $script . '</script></body></html>';
+		return '<!doctype html><html><head><meta charset="utf-8">' . $head . '<style>' . $css . '</style></head><body class="wp-admin wp-core-ui user-registration-membership_page_add-new-registration"><div class="wrap user-registration__wrap ur-form-container"><div class="ur-form-subcontainer"><div class="menu-edit"><div class="ur-registered-from"><div class="ur-builder-wrapper"><div class="ur-selected-inputs"><div class="ur-builder-wrapper-content"><div class="ur-builder-header"><div class="user-registration-editable-title ur-form-name-wrapper ur-my-4"><input type="text" class="user-registration-editable-title__input ur-form-name regular-text menu-item-textbox" value="' . esc_attr( $title ) . '" readonly tabindex="-1"></div></div><div class="ur-input-grids">' . $html . '</div></div></div></div></div></div></div></div><script>' . $script . '</script></body></html>';
 	}
 
 	/**

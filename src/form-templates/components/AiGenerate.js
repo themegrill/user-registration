@@ -1016,9 +1016,6 @@ const AiGenerate = ({ asTile = true }) => {
 										</Flex>
 									</Flex>
 									<Box flex="1" minH="0" overflowY="auto" p="24px" opacity={busy ? 0.5 : 1} transition="opacity .2s">
-										<Text mb="12px" mt="0" fontSize="22px" fontWeight="600" color="#26262E">
-											{form.form_title}
-										</Text>
 										<iframe
 											ref={frameRef}
 											title={__("Form preview", "user-registration")}
