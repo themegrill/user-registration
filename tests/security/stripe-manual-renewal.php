@@ -21,7 +21,7 @@ $methods        = '';
 foreach ( array( 'manual_subscription_end', 'should_apply_stripe_period_end', 'manual_access_outlasts_stripe', 'renewal_is_manual' ) as $method ) {
 	$methods .= security_function( $stripe_service, $method );
 }
-eval(
+eval( // phpcs:ignore Squiz.PHP.Eval.Discouraged
 	'class StripeManualRenewalHarness {
 		public $members_subscription_repository;
 		' . $methods . '
@@ -71,3 +71,52 @@ eval(
 );
 
 ( new StripeManualRenewalHarness() )->check();
+
+define( 'ARRAY_A', 'ARRAY_A' );
+function wp_json_encode( $value ) {
+	return json_encode( $value ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Stand-in for the WordPress function.
+}
+function wp_get_current_user() {
+	return (object) array(
+		'ID'    => 0,
+		'roles' => array(),
+	);
+}
+function get_post( $id, $output = null ) {
+	return array(
+		'ID'         => $id,
+		'post_title' => 'Plan',
+	);
+}
+function get_post_meta( $id, $key, $single = false ) {
+	return wp_json_encode(
+		array(
+			'type'         => 'subscription',
+			'amount'       => '420',
+			'trial_status' => 'on',
+		)
+	);
+}
+function ur_check_module_activation( $module ) {
+	return false;
+}
+
+eval( // phpcs:ignore Squiz.PHP.Eval.Discouraged
+	'class OrderServiceHarness {
+		' . security_function( 'modules/membership/includes/Admin/Services/OrderService.php', 'prepare_orders_data' ) . '
+		public function total( $method, $is_renewal ) {
+			$data = array( "membership_data" => array( "membership" => 5, "payment_method" => $method ) );
+			return $this->prepare_orders_data( $data, 76, array( "ID" => 7 ), null, $is_renewal )["orders_data"]["total_amount"];
+		}
+		public function check() {
+			$GLOBALS["renewal_behaviour"] = "manual";
+			security_assert( "420.00" === $this->total( "stripe", true ), "A manual Stripe renewal of a trial plan is recorded at full price, as Stripe charges it" );
+			security_assert( "0.00" === $this->total( "stripe", false ), "A first purchase of a trial plan is still recorded at 0" );
+			security_assert( "0.00" === $this->total( "paypal", true ), "A PayPal renewal keeps its trial and stays at 0" );
+			$GLOBALS["renewal_behaviour"] = "automatic";
+			security_assert( "0.00" === $this->total( "stripe", true ), "An automatic Stripe renewal keeps its trial and stays at 0" );
+		}
+	}'
+);
+
+( new OrderServiceHarness() )->check();
