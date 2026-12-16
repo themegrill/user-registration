@@ -51,7 +51,7 @@ if ( ! class_exists( 'UR_Settings_Security' ) ) {
 		}
 		/**
 		 * Filter to provide sections submenu for security settings.
-         *
+		 *
 		 * @param mixed $sections Sections.
 		 */
 		public function get_sections_callback( $sections ) {
@@ -62,7 +62,7 @@ if ( ! class_exists( 'UR_Settings_Security' ) ) {
 
 		/**
 		 * Filter to provide sections UI for security settings.
-         *
+		 *
 		 * @param mixed $settings Settings.
 		 */
 		public function get_settings_callback( $settings ) {

@@ -51,7 +51,7 @@ if ( ! class_exists( 'UR_Settings_Registration_Login' ) ) {
 		}
 		/**
 		 * Filter to provide sections submenu for registration_login settings.
-         *
+		 *
 		 * @param mixed $sections Sections.
 		 */
 		public function get_sections_callback( $sections ) {
@@ -67,7 +67,7 @@ if ( ! class_exists( 'UR_Settings_Registration_Login' ) ) {
 		}
 		/**
 		 * Filter to provide sections UI for registration_login settings.
-         *
+		 *
 		 * @param mixed $settings Settings.
 		 */
 		public function get_settings_callback( $settings ) {

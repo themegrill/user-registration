@@ -122,18 +122,11 @@ class UR_Admin {
 					)
 				);
 				$membership_id = UR_Install::create_default_membership();
-				// $memberships   = array( array( 'ID' => $membership_id ) );
+				// The new default membership is not collected into a list here.
 			}
 
-			// $logger->notice( 'Begin Default Membership Group creation.', array( 'source' => 'migration-logger' ) );
-
-			// first create a default membership group and assign all the memberships to the group.
-			// enable the commented codes to create a default group on migration.
-			// $group_id = UR_Install::create_default_membership_group( $memberships );
-			// if ( $group_id ) {.
-			// $logger->notice( 'Created Default Membership Group.', array( 'source' => 'migration-logger' ) );.
-
-			// then use the group id to create a new registration form with membership field and the default group selected.
+			// Default membership group creation stays out of this migration.
+			// The registration form below is created without a group id.
 			$logger->notice( 'Begin Membership form creation.', array( 'source' => 'migration-logger' ) );
 
 			$form_id = UR_Install::create_membership_form( 0 );
@@ -164,7 +157,7 @@ class UR_Admin {
 				update_option( 'user_registration_enabled_features', $enabled_features );
 
 			} else {
-				// wp_delete_post( $group_id );.
+				// A failed form no longer deletes a default group, because this migration does not create one.
 				$logger->error(
 					'! Membership form creation failed....aborting migration.',
 					array(
@@ -172,14 +165,6 @@ class UR_Admin {
 					)
 				);
 			}
-			// } else {
-			// $logger->error(
-			// '! Group creation failed....aborting migration.',
-			// array(.
-			// 'source' => 'migration-logger',
-			// )
-			// );
-			// }
 		}
 	}
 
@@ -268,7 +253,7 @@ class UR_Admin {
 		}
 		global $wpdb;
 		$migration_flag = get_option( 'ur_translations_migration_done', false );
-		// $migration_flag = false;
+		// Clear the option only when this migration should run again.
 
 		if ( ! $migration_flag ) {
 

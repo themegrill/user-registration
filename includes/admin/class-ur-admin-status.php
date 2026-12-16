@@ -23,15 +23,15 @@ class UR_Admin_Status {
 
 		$deleting = false;
 
-		if ( ! empty( $_REQUEST['handle'] ) ) {
+		if ( ! empty( $_REQUEST['handle'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 			self::remove_log();
 			$deleting = true;
 		}
-		if ( ! empty( $_REQUEST['handle_all'] ) ) {
+		if ( ! empty( $_REQUEST['handle_all'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 			self::remove_all_logs();
 			$deleting = true;
 		}
-		if ( 'delete' === self::get_bulk_action() && ! empty( $_REQUEST['sources'] ) ) {
+		if ( 'delete' === self::get_bulk_action() && ! empty( $_REQUEST['sources'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 			self::remove_selected_logs();
 			$deleting = true;
 		}

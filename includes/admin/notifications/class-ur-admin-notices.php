@@ -489,49 +489,7 @@ class UR_Admin_Notices {
 							),
 						),
 					),
-					// array(.
-					// 'id'                    => 'ur_allow_usage',
-					// 'type'                  => 'allow-usage',
-					// 'status'                => 'active',
-					// 'priority'              => '3',
-					// 'title'                 => __( 'Contribute to the enhancement', 'user-registration' ),
-					// 'message_content'       => wp_kses_post(
-					// sprintf(.
-					// '<p>%s</p>',
-					// __(
-					// 'Help us improve the plugin\'s features by sharing <a href="https://docs.wpuserregistration.com/global-settings/advanced-settings/#allow-usage-tracking" target="_blank">non-sensitive plugin data</a> with us.',
-					// 'user-registration'
-					// )
-					// )
-					// ),
-					// 'buttons'               => array(
-					// array(.
-					// 'title'  => __( 'Allow', 'user-registration' ),
-					// 'icon'   => 'dashicons-smiley',
-					// 'link'   => 'https://forms.office.com/pages/responsepage.aspx?id=c04iBAejyEWvNQDb6GzDCILyv8m6NoBDvJVtRTCcOvBUNk5OSTA4OEs1SlRPTlhFSFZXRFA0UFEwRCQlQCN0PWcu',
-					// 'class'  => 'button-primary ur-allow-usage',
-					// 'target' => '_blank',
-					// ),
-					// array(.
-					// 'title'  => __( 'No, Thanks', 'user-registration' ),
-					// 'icon'   => 'dashicons-dismiss',
-					// 'link'   => '#',
-					// 'class'  => 'button-secondary notice-dismiss notice-dismiss-permanently ur-deny-usage',
-					// 'target' => '',
-					// ),
-					// ),
-					// 'permanent_dismiss'     => false,
-					// 'reopen_days'           => '1',
-					// 'reopen_times'          => '3',
-					// 'conditions_to_display' => array(
-					// array(.
-					// 'operator'      => 'AND',
-					// 'show_notice'   => ! ur_check_notice_already_permanent_dismissed( 'allow-usage' ),
-					// 'updation_days' => '1',
-					// 'option_exists' => 'user_registration_allow_usage_tracking',
-					// ),
-					// ),
-					// ),.
+					// The usage-tracking notice is not registered in this list.
 				)
 			);
 		}
@@ -843,7 +801,7 @@ class UR_Admin_Notices {
 
 			if ( $onboard_skipped ) {
 				/* translators: % s: continue wizard URL */
-				$onboarding_complete_text  = sprintf( __( '<a href="%s" class="button-primary" style="margin-right: 5px;">Continue Setup Wizard</a>', 'user-registration' ), esc_url( admin_url( '/admin.php?page=user-registration-welcome&tab=setup-wizard' ) ) );
+				$onboarding_complete_text = sprintf( __( '<a href="%s" class="button-primary" style="margin-right: 5px;">Continue Setup Wizard</a>', 'user-registration' ), esc_url( admin_url( '/admin.php?page=user-registration-welcome&tab=setup-wizard' ) ) );
 				/* translators: %s: value. */
 				$onboarding_complete_text .= sprintf( __( '<a class="button-secondary skip" href="%s">Skip setup</a>', 'user-registration' ), esc_url( wp_nonce_url( add_query_arg( 'ur-hide-notice', 'continue_setup_wizard' ), 'user_registration_hide_notices_nonce', '_ur_notice_nonce' ) ) );
 				$onboarding_completed      = false;

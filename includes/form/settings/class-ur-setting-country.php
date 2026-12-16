@@ -67,7 +67,7 @@ class UR_Setting_Country extends UR_Field_Settings {
 				'options'  => UR_Form_Field_Country::get_instance()->get_country(),
 				'tip'      => __( 'Select the countries that will be available as options in the dropdown.', 'user-registration' ),
 			),
-			'enable_state'   => array(
+			'enable_state'       => array(
 				'label'       => __( 'Enable State', 'user-registration' ),
 				'data-id'     => $this->field_id . '_enable_state',
 				'name'        => $this->field_id . '[enable_state]',

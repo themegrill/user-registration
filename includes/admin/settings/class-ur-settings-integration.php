@@ -27,7 +27,7 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 		 *
 		 * @var array
 		 */
-		public $integrations      = array();
+		public $integrations = array();
 		/**
 		 * Constructor.
 		 */
@@ -63,7 +63,7 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 
 		/**
 		 * Filter to provide sections submenu for integration settings.
-         *
+		 *
 		 * @param mixed $sections Sections.
 		 */
 		public function get_sections_callback( $sections ) {
@@ -80,7 +80,7 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 		}
 		/**
 		 * Filter to provide sections UI for integration settings.
-         *
+		 *
 		 * @param mixed $settings Settings.
 		 */
 		public function get_settings_callback( $settings ) {

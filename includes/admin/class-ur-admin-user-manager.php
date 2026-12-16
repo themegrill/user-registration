@@ -254,7 +254,7 @@ class UR_Admin_User_Manager {
 		$users_have_content = (bool) apply_filters( 'user_registration_users_have_additional_content', false, $user_ids );
 
 		if ( $user_ids && ! $users_have_content ) {
-			$in                 = implode( ',', $user_ids );
+			$in = implode( ',', $user_ids );
 			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$users_have_content = (bool) $wpdb->get_var( "SELECT ID FROM {$wpdb->posts} WHERE post_author IN( {$in} ) LIMIT 1" ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- IDs are cast to integers above.
 			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared

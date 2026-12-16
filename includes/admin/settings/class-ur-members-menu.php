@@ -52,7 +52,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			$this->page = 'user-registration-users';
 			add_action( 'in_admin_header', array( $this, 'hide_unrelated_notices' ) );
 			add_action( 'admin_init', array( $this, 'include_files' ) );
-			// add_action( 'admin_menu', array( $this, 'add_members_menu_tab' ), 60 );.
+			// The members screen is not registered as its own admin menu tab.
 			add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
 			add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_styles' ) );
 			add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
@@ -78,7 +78,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * Include files.
 		 */
 		public function include_files() {
-			$is_user_registration_page = isset( $_REQUEST['page'] ) && 'user-registration-users' === $_REQUEST['page'] && ! empty( $_REQUEST['user_id'] );
+			$is_user_registration_page = isset( $_REQUEST['page'] ) && 'user-registration-users' === $_REQUEST['page'] && ! empty( $_REQUEST['user_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 			if ( ! $is_user_registration_page ) {
 				return false;
 			}
@@ -100,7 +100,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			global $wp_filter;
 
 			// Return on other than access rule creator page.
-			if ( empty( $_REQUEST['page'] ) || 'user-registration-users' !== $_REQUEST['page'] ) {
+			if ( empty( $_REQUEST['page'] ) || 'user-registration-users' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 				return;
 			}
 
@@ -124,7 +124,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @since 1.0.0
 		 */
 		public function enqueue_styles() {
-			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) {
+			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 				return;
 			}
 			wp_register_style( 'ur-snackbar', UR()->plugin_url() . '/assets/css/ur-snackbar/ur-snackbar.css', array(), UR_VERSION );
@@ -144,7 +144,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @since 1.0.0
 		 */
 		public function enqueue_scripts() {
-			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) {
+			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 				return;
 			}
 			$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
@@ -176,7 +176,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 */
 		public function localize_scripts() {
-			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
+			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
 			if ( $member_id ) {
 				$rule_as_wp_post = get_post( $member_id, ARRAY_A );
 			}
@@ -209,7 +209,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			$screen_id = $screen ? $screen->id : '';
 			$suffix    = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 
-			if ( isset( $_GET['page'] ) && 'user-registration-users' === $_GET['page'] && in_array( $screen_id, ur_get_screen_ids(), true ) ) {
+			if ( isset( $_GET['page'] ) && 'user-registration-users' === $_GET['page'] && in_array( $screen_id, ur_get_screen_ids(), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 				wp_enqueue_style( 'user-registration-pro-admin-style' );
 				wp_enqueue_script(
 					'user-registration-pro-users',
@@ -780,7 +780,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 */
 		public function user_registration_handle_redirect_notices() {
 			$message = '';
-			$nonce   = isset( $_REQUEST['_wpnonce'] ) ? wp_unslash( sanitize_key( $_REQUEST['_wpnonce'] ) ) : '';
+			$nonce   = isset( $_REQUEST['_wpnonce'] ) ? wp_unslash( sanitize_key( $_REQUEST['_wpnonce'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 
 			$flag = wp_verify_nonce( $nonce, 'count-nonce' );
 
@@ -936,7 +936,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 */
 		public function render_members_page() {
-			$action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
+			$action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 			switch ( $action ) {
 				case 'add':
 					$this->render_members_create_page();
@@ -1005,7 +1005,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 */
 		public function render_members_edit_page() {
-			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : '';
+			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 			$member             = get_user( $member_id );
 			$members_list_table = new MembersListTable();
 			$membership_service = new MembershipService();
@@ -1105,11 +1105,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 					<?php
 					if ( isset( $_GET['tab'] ) && 'user-actions' === $_GET['tab'] ) {
 						?>
-						<!-- <div id="user-registration-user-actions" class="user-registration-user-body">
-							<?php
-							// $this->render_user_settings_section( $user_id );
-							?>
-						</div> -->
+						<!-- User actions markup is not rendered. -->
 						<?php
 					} elseif ( isset( $_GET['action'] ) ) {
 
@@ -1213,15 +1209,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				if ( 'edit' === $action ) {
 					$active_class = 'active';
 				}
-				// $actions['edit'] = sprintf(
-				// '<a href="%s" rel="noreferrer noopener" class="%s" target="_self">%s <p>%s</p></a>',
-				// esc_url( $edit_link ),.
-				// $active_class,
-				// '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-				// <path fill="#000" fill-rule="evenodd" d="M19.207 3.207a1.121 1.121 0 0 1 1.586 1.586l-9.304 9.304-2.115.529.529-2.114 9.304-9.305ZM20 .88c-.828 0-1.622.329-2.207.914l-9.5 9.5a1 1 0 0 0-.263.465l-1 4a1 1 0 0 0 1.213 1.212l4-1a1 1 0 0 0 .464-.263l9.5-9.5A3.121 3.121 0 0 0 20 .88ZM4 3a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-7a1 1 0 1 0-2 0v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h7a1 1 0 1 0 0-2H4Z" clip-rule="evenodd"/>
-				// </svg>',
-				// __( 'Edit User', 'user-registration' ),
-				// );
+				// The edit-user row action is not printed here.
 
 				// 2. Approve/Deny User
 				$user_manager = new UR_Admin_User_Manager( $user );

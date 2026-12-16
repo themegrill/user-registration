@@ -207,7 +207,7 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		public function output() {
 			global $current_section, $hide_save_button;
 			$settings = $this->get_settings();
-			// $hide_save_button = true;
+			// The shared save button is hidden through the global below.
 
 			UR_Admin_Settings::output_fields( $settings );
 			$GLOBALS['hide_save_button'] = true;
@@ -469,8 +469,8 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		/**
 		 * Validate_captcha_settings
 		 *
-		 * @param mixed $setting_id
-		 * @param mixed $form_data
+		 * @param mixed $setting_id Captcha setting identifier.
+		 * @param mixed $form_data  Submitted captcha form data.
 		 *
 		 * @return array
 		 */

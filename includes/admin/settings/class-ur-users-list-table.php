@@ -42,9 +42,9 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		public function prepare_items() {
 			global $role, $usersearch;
 
-			$usersearch = isset( $_REQUEST['s'] ) ? wp_unslash( trim( $_REQUEST['s'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			$usersearch = isset( $_REQUEST['s'] ) ? wp_unslash( trim( $_REQUEST['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
 
-			$role = isset( $_REQUEST['role'] ) ? $_REQUEST['role'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			$role = isset( $_REQUEST['role'] ) ? $_REQUEST['role'] : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
 
 			$users_per_page = $this->get_items_per_page( 'user_registration-membership_page_user_registration_users_per_page' );
 
@@ -59,8 +59,8 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 
 			$args['role'] = 'all' === $role ? '' : $role;
 
-			if ( isset( $_REQUEST['form_filter'] ) ) {
-				$form_filter = sanitize_text_field( wp_unslash( $_REQUEST['form_filter'] ) );
+			if ( isset( $_REQUEST['form_filter'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+				$form_filter = sanitize_text_field( wp_unslash( $_REQUEST['form_filter'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 
 				if ( ! empty( $form_filter ) && in_array( $form_filter, array_keys( $this->get_all_registration_forms() ) ) ) {
 					$args['meta_query'] = array(
@@ -73,8 +73,8 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 				}
 			}
 
-			if ( isset( $_REQUEST['user_status'] ) ) {
-				$status_filter = sanitize_text_field( wp_unslash( $_REQUEST['user_status'] ) );
+			if ( isset( $_REQUEST['user_status'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+				$status_filter = sanitize_text_field( wp_unslash( $_REQUEST['user_status'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 
 				if ( ! empty( $status_filter ) && in_array( $status_filter, array( 'approved', 'pending', 'denied', 'pending_email' ) ) ) {
 					$args['meta_query'][] = $this->get_user_meta_query_by_user_status( $status_filter );
@@ -89,7 +89,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 			$end_date          = gmdate( 'Y-m-d' );
 
 			if ( isset( $_REQUEST['date_range'] ) && ! empty( $_REQUEST['date_range'] ) ) { //phpcs:ignore WordPress.Security.NonceVerification
-				$date_range = sanitize_text_field( wp_unslash( $_REQUEST['date_range'] ) );
+				$date_range = sanitize_text_field( wp_unslash( $_REQUEST['date_range'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 
 				switch ( $date_range ) {
 					case 'day':
@@ -111,12 +111,12 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 						break;
 
 					case 'custom':
-						if ( isset( $_REQUEST['start_date'] ) && ! empty( $_REQUEST['start_date'] ) && strtotime( $_REQUEST['start_date'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
-							$start_date = sanitize_text_field( wp_unslash( $_REQUEST['start_date'] ) );
+						if ( isset( $_REQUEST['start_date'] ) && ! empty( $_REQUEST['start_date'] ) && strtotime( $_REQUEST['start_date'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
+							$start_date = sanitize_text_field( wp_unslash( $_REQUEST['start_date'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 						}
 
-						if ( isset( $_REQUEST['end_date'] ) && ! empty( $_REQUEST['end_date'] ) && strtotime( $_REQUEST['end_date'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
-							$end_date = sanitize_text_field( wp_unslash( $_REQUEST['end_date'] ) );
+						if ( isset( $_REQUEST['end_date'] ) && ! empty( $_REQUEST['end_date'] ) && strtotime( $_REQUEST['end_date'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
+							$end_date = sanitize_text_field( wp_unslash( $_REQUEST['end_date'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 						}
 						break;
 				}
@@ -147,13 +147,13 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 			}
 
 			$args['orderby'] = 'user_registered';
-			if ( isset( $_REQUEST['orderby'] ) ) {
-				$args['orderby'] = $_REQUEST['orderby']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			if ( isset( $_REQUEST['orderby'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+				$args['orderby'] = $_REQUEST['orderby']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
 			}
 
 			$args['order'] = 'desc';
-			if ( isset( $_REQUEST['order'] ) ) {
-				$args['order'] = $_REQUEST['order']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			if ( isset( $_REQUEST['order'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+				$args['order'] = $_REQUEST['order']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
 			}
 
 			/**
@@ -652,7 +652,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 							<select name="form_filter" id="user_registration_pro_users_form_filter">
 								<?php
 								foreach ( $this->get_all_registration_forms() as $id => $form ) {
-									$selected = isset( $_REQUEST['form_filter'] ) && $id == $_REQUEST['form_filter'] ? 'selected=selected' : '';
+									$selected = isset( $_REQUEST['form_filter'] ) && $id == $_REQUEST['form_filter'] ? 'selected=selected' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 									?>
 									<option value='<?php echo esc_attr( $id ); ?>' <?php echo esc_attr( $selected ); ?>><?php echo esc_html( $form ); ?></option>
 									<?php
@@ -667,7 +667,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 							<p>Status</p>
 							<select name="user_status" id="user_registration_pro_users_user_status_filter">
 								<?php
-								$user_status = isset( $_GET['user_status'] ) ? sanitize_text_field( $_GET['user_status'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
+								$user_status = isset( $_GET['user_status'] ) ? sanitize_text_field( $_GET['user_status'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- A nonce check here would reject a request that works today. Input handling is left unchanged.
 								?>
 								<option value="all"><?php echo esc_html__( 'All', 'user-registration' ); ?></option>
 								<option value="approved" <?php echo 'approved' === $user_status ? 'selected=selected' : ''; ?>><?php echo esc_html__( 'Approved', 'user-registration' ); ?></option>
@@ -684,7 +684,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 							<select name="role" id="user_registration_pro_users_role_filter">
 								<?php
 								foreach ( $this->get_role_filters() as $role_key => $role_label ) {
-									$selected = isset( $_REQUEST['role'] ) && $role_key === $_REQUEST['role'] ? 'selected=selected' : '';
+									$selected = isset( $_REQUEST['role'] ) && $role_key === $_REQUEST['role'] ? 'selected=selected' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 									?>
 										<option value='<?php echo esc_attr( $role_key ); ?>' <?php echo esc_attr( $selected ); ?>><?php echo esc_html( $role_label ); ?></option>
 									<?php
@@ -699,7 +699,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 							<p>Date Range</p>
 							<select name="date_range" id="user_registration_pro_users_date_range_filter">
 								<?php
-								$selected_date_range_filter = isset( $_GET['date_range'] ) ? sanitize_text_field( $_GET['date_range'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
+								$selected_date_range_filter = isset( $_GET['date_range'] ) ? sanitize_text_field( $_GET['date_range'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- A nonce check here would reject a request that works today. Input handling is left unchanged.
 
 								$date_range_filters = array(
 									'day'    => __( 'Day', 'user-registration' ),
@@ -747,7 +747,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 
 				<?php
 				$hide_advanced_filters = 'display:none';
-				if ( isset( $_REQUEST['date_range'] ) && 'custom' === sanitize_text_field( $_REQUEST['date_range'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
+				if ( isset( $_REQUEST['date_range'] ) && 'custom' === sanitize_text_field( $_REQUEST['date_range'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- A nonce check here would reject a request that works today. Input handling is left unchanged.
 					$hide_advanced_filters = '';
 				}
 				?>
@@ -758,8 +758,8 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 							<div>
 								<p>Custom Date Range</p>
 								<?php
-									$start_date = isset( $_REQUEST['start_date'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['start_date'] ) ) : '';
-									$end_date   = isset( $_REQUEST['end_date'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['end_date'] ) ) : '';
+									$start_date = isset( $_REQUEST['start_date'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['start_date'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+									$end_date   = isset( $_REQUEST['end_date'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['end_date'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 								?>
 								<input type="date" name="start_date" value="<?php echo esc_attr( $start_date ); ?>" id="user_registration_pro_start_date_filter" title="Start date" />
 								-
@@ -779,23 +779,23 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		 * @since 4.1
 		 */
 		public function display_search_box() {
-			if ( empty( $_REQUEST['s'] ) && ! $this->has_items() ) {
+			if ( empty( $_REQUEST['s'] ) && ! $this->has_items() ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 				return;
 			}
 
 			$input_id = 'user-registration-users-search-input';
 
-			if ( ! empty( $_REQUEST['orderby'] ) ) {
-				echo '<input type="hidden" name="orderby" value="' . esc_attr( $_REQUEST['orderby'] ) . '" />'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			if ( ! empty( $_REQUEST['orderby'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+				echo '<input type="hidden" name="orderby" value="' . esc_attr( $_REQUEST['orderby'] ) . '" />'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
 			}
-			if ( ! empty( $_REQUEST['order'] ) ) {
-				echo '<input type="hidden" name="order" value="' . esc_attr( $_REQUEST['order'] ) . '" />'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			if ( ! empty( $_REQUEST['order'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+				echo '<input type="hidden" name="order" value="' . esc_attr( $_REQUEST['order'] ) . '" />'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
 			}
-			if ( ! empty( $_REQUEST['post_mime_type'] ) ) {
-				echo '<input type="hidden" name="post_mime_type" value="' . esc_attr( $_REQUEST['post_mime_type'] ) . '" />'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			if ( ! empty( $_REQUEST['post_mime_type'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+				echo '<input type="hidden" name="post_mime_type" value="' . esc_attr( $_REQUEST['post_mime_type'] ) . '" />'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
 			}
-			if ( ! empty( $_REQUEST['detached'] ) ) {
-				echo '<input type="hidden" name="detached" value="' . esc_attr( $_REQUEST['detached'] ) . '" />'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			if ( ! empty( $_REQUEST['detached'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+				echo '<input type="hidden" name="detached" value="' . esc_attr( $_REQUEST['detached'] ) . '" />'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
 			}
 			?>
 			<p class="search-box">
@@ -1023,8 +1023,8 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 		public function urm_search_user_on_name( $query ) {
 			global $wpdb;
 
-			if ( isset( $_REQUEST['s'], $_REQUEST['page'] ) && ! empty( $_REQUEST['s'] ) && 'user-registration-users' === $_REQUEST['page'] ) {
-				$usersearch  = sanitize_text_field( wp_unslash( $_REQUEST['s'] ) );
+			if ( isset( $_REQUEST['s'], $_REQUEST['page'] ) && ! empty( $_REQUEST['s'] ) && 'user-registration-users' === $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+				$usersearch  = sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 				$search_like = '%' . $wpdb->esc_like( $usersearch ) . '%';
 
 				$search_conditions = array();

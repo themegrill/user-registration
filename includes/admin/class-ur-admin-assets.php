@@ -280,7 +280,7 @@ class UR_Admin_Assets {
 				'download_successful_title'    => esc_html__( 'Installation Successful.', 'user-registration' ),
 				'download_successful_message'  => esc_html__( 'Addons have been Installed and Activated. You have to reload the page.', 'user-registration' ),
 				'i18n_activation_success'      => esc_html__( 'Successfully activated. Reloading...', 'user-registration' ),
-				// 'save_changes_text'            => esc_html__( 'Save Changes and Reload', 'user-registration' ),
+				// The save-and-reload label is no longer passed to the script.
 				'reload_text'                  => esc_html__( 'Ok', 'user-registration' ),
 			)
 		);

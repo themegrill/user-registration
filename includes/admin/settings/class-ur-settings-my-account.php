@@ -51,7 +51,7 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 		}
 		/**
 		 * Filter to provide sections submenu for my_account settings.
-         *
+		 *
 		 * @param mixed $sections Sections.
 		 */
 		public function get_sections_callback( $sections ) {
@@ -63,7 +63,7 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 		}
 		/**
 		 * Filter to provide sections UI for my_account settings.
-         *
+		 *
 		 * @param mixed $settings Settings.
 		 */
 		public function get_settings_callback( $settings ) {

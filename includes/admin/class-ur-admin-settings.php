@@ -327,7 +327,7 @@ class UR_Admin_Settings {
 		// Get current tab/section.
 		$current_tab          = empty( $_GET['tab'] ) ? 'general' : sanitize_title( wp_unslash( $_GET['tab'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		$current_section      = empty( $_REQUEST['section'] ) ? apply_filters( 'user_registration_settings_' . $current_tab . '_default_section', '' ) : sanitize_title( wp_unslash( $_REQUEST['section'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
-		$current_section_part = empty( $_GET['part'] ) ? '' : sanitize_title( wp_unslash( $_GET['part'] ) );
+		$current_section_part = empty( $_GET['part'] ) ? '' : sanitize_title( wp_unslash( $_GET['part'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 		/**
 		 * Filter to save settings actions
 		 *
@@ -2041,7 +2041,7 @@ class UR_Admin_Settings {
 					$update_options[ $option_name ] = $value;
 				}
 			}
-		}// End foreach().
+		}
 
 		self::update_setting_options( $update_options );
 

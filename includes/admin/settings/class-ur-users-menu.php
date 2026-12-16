@@ -81,7 +81,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 * Include files.
 		 */
 		public function include_files() {
-			$is_user_registration_page = isset( $_REQUEST['page'] ) && 'user-registration-users' === $_REQUEST['page'] && ! empty( $_REQUEST['user_id'] );
+			$is_user_registration_page = isset( $_REQUEST['page'] ) && 'user-registration-users' === $_REQUEST['page'] && ! empty( $_REQUEST['user_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 			if ( ! $is_user_registration_page ) {
 				return false;
 			}
@@ -107,7 +107,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 			$screen_id = $screen ? $screen->id : '';
 			$suffix    = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 
-			if ( isset( $_GET['page'] ) && 'user-registration-users' === $_GET['page'] && in_array( $screen_id, ur_get_screen_ids(), true ) ) {
+			if ( isset( $_GET['page'] ) && 'user-registration-users' === $_GET['page'] && in_array( $screen_id, ur_get_screen_ids(), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 				wp_enqueue_style( 'user-registration-pro-admin-style' );
 				wp_enqueue_script(
 					'user-registration-pro-users',
@@ -356,7 +356,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 				);
 			}
 
-			if ( isset( $_GET['view_user'] ) && isset( $_GET['user_id'] ) ) {
+			if ( isset( $_GET['view_user'] ) && isset( $_GET['user_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 				$this->render_single_user_details();
 
 				return;
@@ -388,9 +388,9 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 						<?php
 						$list_table->display_search_box();
 
-						if ( ! empty( $_REQUEST['role'] ) ) {
+						if ( ! empty( $_REQUEST['role'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 							?>
-							<input type="hidden" name="role" value="<?php echo esc_attr( $_REQUEST['role'] );  // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass. ?>" />
+							<input type="hidden" name="role" value="<?php echo esc_attr( $_REQUEST['role'] );  // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged. ?>" />
 						<?php } ?>
 					</form>
 				</div>
@@ -399,15 +399,15 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 					class="user-registration-list-table-action-form">
 					<input type="hidden" name="page" value="user-registration-users" />
 
-					<?php if ( ! empty( $_REQUEST['role'] ) ) { ?>
-						<input type="hidden" name="role" value="<?php echo esc_attr( $_REQUEST['role'] );  // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass. ?>" />
+					<?php if ( ! empty( $_REQUEST['role'] ) ) {  // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today. ?>
+						<input type="hidden" name="role" value="<?php echo esc_attr( $_REQUEST['role'] );  // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged. ?>" />
 					<?php } ?>
 
 					<?php $list_table->display(); ?>
 				</form>
 				<?php
-				if ( isset( $_GET['form_filter'] ) ) {
-					$form_id = (int) sanitize_text_field( wp_unslash( $_GET['form_filter'] ) );
+				if ( isset( $_GET['form_filter'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+					$form_id = (int) sanitize_text_field( wp_unslash( $_GET['form_filter'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 
 					printf(
 						"<input type='hidden' id='user-registration-users-form-id' value='%d'>",

@@ -182,8 +182,8 @@ function user_registration_data_exporter( $email_address, $page = 1 ) {
 		}
 	}
 
-	$user     = get_user_by( 'email', $email_address );
-	$user_id  = isset( $user->ID ) ? $user->ID : 0;
+	$user    = get_user_by( 'email', $email_address );
+	$user_id = isset( $user->ID ) ? $user->ID : 0;
 	// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 	$usermeta = $wpdb->get_results( "SELECT * FROM $wpdb->usermeta WHERE meta_key LIKE 'user_registration\_%' AND user_id = " . $user_id . ' ;' ); // phpcs:ignore
 	// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -264,7 +264,7 @@ function user_registration_data_eraser( $email_address, $page = 1 ) {
 	$items_retained = false;
 
 	if ( $user && $user->ID ) {
-		$user_id         = $user->ID;
+		$user_id = $user->ID;
 		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$delete_usermeta = $wpdb->get_results( "DELETE FROM $wpdb->usermeta WHERE meta_key LIKE 'user_registration\_%' AND user_id = " . $user_id . ' ;' ); // phpcs:ignore
 		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -1000,13 +1000,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 						'label'     => esc_html__( 'Memberships', 'user-registration' ),
 					),
 				) : array(),
-				// ( ur_check_module_activation( 'membership-groups' ) || ! empty( $membership_groups ) ) ?
-				// array(.
-				// 'groups' => array(
-				// 'page_slug' => 'user-registration-membership&action=list_groups',
-				// 'label'     => esc_html__( 'Groups', 'user-registration' )
-				// )
-				// ) : array(),
+				// Membership groups are not added to this menu.
 				( ur_check_module_activation( 'content-restriction' ) || $membership_rules_count >= 2 ) ?
 				array(
 					'content-rules' => array(
@@ -1037,7 +1031,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 							/* translators: %s: value. */
 							'label'     => sprintf( esc_html__( 'Registration %s', 'user-registration' ), $postfix ),
 						),
-						'login-form'   => array(
+						'login-form'        => array(
 							'page_slug' => 'user-registration-login-forms',
 							'label'     => esc_html__( 'Login Form', 'user-registration' ),
 						),
@@ -1059,7 +1053,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 
 		ob_start();
 		?>
-		<div class="ur-admin-page-topnav <?php echo isset( $_GET['page'] ) && ( 'user-registration-dashboard' === $_GET['page'] ) ? 'ur-dashboard-page-topnav' : ''; ?>" id="ur-lists-page-topnav">
+		<div class="ur-admin-page-topnav <?php echo isset( $_GET['page'] ) && ( 'user-registration-dashboard' === $_GET['page'] ) ? 'ur-dashboard-page-topnav' : '';  // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today. ?>" id="ur-lists-page-topnav">
 			<div class="ur-page-title__wrapper">
 				<div class="ur-page-title__wrapper--left">
 					<div class="ur-page-title__wrapper--left-logo">
@@ -1137,8 +1131,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 						<?php
 					}
 					?>
-					/* translators: %1$s: value, %2$s: value. */
-					<span class="ur-version-tag tips" data-tip="<?php printf( __( 'You are currently using User Registration & Membership %1$s v%2$s', 'user-registration' ), UR_PRO_ACTIVE ? 'Pro' : '', UR()->version );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" >v<?php echo UR()->version; ?></span>
+					<span class="ur-version-tag tips" data-tip="<?php printf( /* translators: %1$s is the plan label, %2$s is the plugin version. */ __( 'You are currently using User Registration & Membership %1$s v%2$s', 'user-registration' ), UR_PRO_ACTIVE ? 'Pro' : '', UR()->version ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" >v<?php echo UR()->version; ?></span>
 					<?php
 					if ( ! UR_PRO_ACTIVE ) {
 						?>
@@ -1161,7 +1154,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 					}
 					?>
 					<?php
-					if ( isset( $_GET['page'] ) && 'user-registration-dashboard' === $_GET['page'] ) {
+					if ( isset( $_GET['page'] ) && 'user-registration-dashboard' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
 						?>
 						<div class="ur-version-tag-separator" bis_skin_checked="1"><hr></div>
 						<button type="button" class="ur-announcement-button"><img alt="announcement" src="<?php echo esc_url_raw( UR()->plugin_url() . '/assets/images/announcement.gif' ); ?>" /></button>

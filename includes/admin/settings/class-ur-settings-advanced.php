@@ -71,7 +71,7 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 
 		/**
 		 * Filter to provide sections submenu for advanced settings.
-         *
+		 *
 		 * @param mixed $sections Sections.
 		 */
 		public function get_sections_callback( $sections ) {
@@ -83,7 +83,7 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 
 		/**
 		 * Filter to provide sections UI for advanced settings.
-         *
+		 *
 		 * @param mixed $settings Settings.
 		 */
 		public function get_settings_callback( $settings ) {

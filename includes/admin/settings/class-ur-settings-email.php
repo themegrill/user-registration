@@ -60,7 +60,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 
 		/**
 		 * Filter to provide sections submenu for scaffold settings.
-         *
+		 *
 		 * @param mixed $sections Sections.
 		 */
 		public function get_sections_callback( $sections ) {
