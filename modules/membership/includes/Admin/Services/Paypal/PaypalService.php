@@ -584,20 +584,25 @@ class PaypalService {
 	/**
 	 * Whether a recurring IPN belongs to the PayPal subscription already stored on this membership.
 	 *
-	 * An empty stored id does not match, so a payment cannot attach a new one to a finished checkout.
+	 * An empty stored id only matches while the checkout order is still pending, because PayPal may send the first payment before the signup notice.
 	 * An upgrade the site started is handled by the caller and may carry a different id.
 	 *
 	 * @since x.x.x
 	 *
 	 * @param array $subscription Subscription row.
 	 * @param array $data         IPN fields.
+	 * @param array $order        Order row the IPN is bound to, or an empty array.
 	 * @return bool
 	 */
-	private function recurring_payment_uses_stored_paypal_id( $subscription, $data ) {
+	private function recurring_payment_uses_stored_paypal_id( $subscription, $data, $order ) {
 		$stored   = (string) ( $subscription['subscription_id'] ?? '' );
 		$incoming = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
 
-		return '' !== $stored && $incoming === $stored;
+		if ( '' === $incoming ) {
+			return false;
+		}
+
+		return $incoming === $stored || ( '' === $stored && self::is_pending_paypal_subscription_order( $order ) );
 	}
 
 	/**
@@ -1048,25 +1053,25 @@ class PaypalService {
 
 			return;
 		}
+		// Signup, one-time and cancel notices returned above, so any other type must belong to this membership's PayPal subscription, whatever its payment date.
+		if ( ! $upgrade_bound && ! $this->recurring_payment_uses_stored_paypal_id( $subscription, $data, $latest_order ) ) {
+			PaymentGatewayLogging::log_error(
+				'paypal',
+				'IPN ignored: PayPal subscription ID does not match this membership',
+				array(
+					'error_code'      => 'IPN_SUBSCR_ID_MISMATCH',
+					'member_id'       => $member_id,
+					'subscription_id' => $subscription_id,
+					'txn_type'        => $txn_type,
+				)
+			);
+			return;
+		}
 		$payment_date = \DateTime::createFromFormat( 'H:i:s M d, Y T', $data['payment_date'] ?? date( 'Y-m-d' ), new \DateTimeZone( 'PDT' ) );
 
 		$payment_date = $payment_date->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d' );
 		// handle first ipn of the day appart from the signup ipn.
 		if ( 'subscr_payment' === $txn_type && $payment_date == date( 'Y-m-d' ) ) {
-			// A payment for another PayPal subscription must not activate this membership. An upgrade the site started may carry the new id.
-			if ( ! $upgrade_bound && ! $this->recurring_payment_uses_stored_paypal_id( $subscription, $data ) ) {
-				PaymentGatewayLogging::log_error(
-					'paypal',
-					'Recurring payment ignored: PayPal subscription ID does not match this membership',
-					array(
-						'error_code'      => 'IPN_PAYMENT_SUBSCR_ID_MISMATCH',
-						'member_id'       => $member_id,
-						'subscription_id' => $subscription_id,
-					)
-				);
-				return;
-			}
-
 			$first_payment_status = strtolower( $data['payment_status'] ?? '' );
 
 			if ( 'completed' !== $first_payment_status ) {
@@ -1118,13 +1123,15 @@ class PaypalService {
 					'transaction_id' => sanitize_text_field( $data['txn_id'] ?? '' ),
 				)
 			);
-			$this->members_subscription_repository->update(
-				$subscription_id,
-				array(
-					'status'     => 'active',
-					'start_date' => date( 'Y-m-d 00:00:00' ),
-				)
+			$first_payment_update = array(
+				'status'     => 'active',
+				'start_date' => date( 'Y-m-d 00:00:00' ),
 			);
+			// The payment can arrive before the signup notice, so bind the id here too.
+			if ( empty( $subscription['subscription_id'] ) ) {
+				$first_payment_update['subscription_id'] = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
+			}
+			$this->members_subscription_repository->update( $subscription_id, $first_payment_update );
 			PaymentGatewayLogging::log_transaction_success(
 				'paypal',
 				'Subscriber first IPN successful',
@@ -1138,20 +1145,6 @@ class PaypalService {
 				$this->handle_upgrade_for_paypal( $member_id, $subscription_id );
 			}
 
-			return;
-		}
-		// A later payment for another PayPal subscription must not create an order or replace the stored id.
-		// Checked before the amount failure below, so a foreign notice cannot fail this order.
-		if ( 'subscr_payment' === $txn_type && $payment_date > date( 'Y-m-d' ) && ! $upgrade_bound && ! $this->recurring_payment_uses_stored_paypal_id( $subscription, $data ) ) {
-			PaymentGatewayLogging::log_error(
-				'paypal',
-				'Recurring payment ignored: PayPal subscription ID does not match this membership',
-				array(
-					'error_code'      => 'IPN_PAYMENT_SUBSCR_ID_MISMATCH',
-					'member_id'       => $member_id,
-					'subscription_id' => $subscription_id,
-				)
-			);
 			return;
 		}
 		$payment_status = strtolower( $data['payment_status'] );

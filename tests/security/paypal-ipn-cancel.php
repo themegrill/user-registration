@@ -219,9 +219,9 @@ namespace {
 		'mc_currency'    => 'USD',
 	);
 	security_assert( array() === deliver_ipn( $renewal, PAYPAL_SUB, 'active', 1, 'completed', '10.00' ), 'A later payment for a different PayPal subscription does not replace the stored id' );
-	security_assert( in_array( 'IPN_PAYMENT_SUBSCR_ID_MISMATCH', $GLOBALS['log_codes'], true ), 'A mismatched recurring payment is ignored' );
+	security_assert( in_array( 'IPN_SUBSCR_ID_MISMATCH', $GLOBALS['log_codes'], true ), 'A mismatched recurring payment is ignored' );
 	security_assert( array() === deliver_ipn( $renewal, '', 'active', 1, 'completed', '10.00' ), 'A later payment cannot attach a PayPal subscription id when the membership has none' );
-	security_assert( in_array( 'IPN_PAYMENT_SUBSCR_ID_MISMATCH', $GLOBALS['log_codes'], true ), 'A payment with no stored PayPal subscription id is ignored' );
+	security_assert( in_array( 'IPN_SUBSCR_ID_MISMATCH', $GLOBALS['log_codes'], true ), 'A payment with no stored PayPal subscription id is ignored' );
 
 	$same_day      = ( new DateTime( gmdate( 'Y-m-d 12:00:00' ), new DateTimeZone( 'UTC' ) ) )->setTimezone( new DateTimeZone( 'America/Los_Angeles' ) )->format( 'H:i:s M d, Y T' );
 	$today_payment = array(
@@ -234,7 +234,7 @@ namespace {
 		'mc_currency'    => 'USD',
 	);
 	security_assert( array() === deliver_ipn( $today_payment, PAYPAL_SUB, 'active', 1, 'completed', '10.00' ), 'A same-day payment for a different PayPal subscription is ignored' );
-	security_assert( in_array( 'IPN_PAYMENT_SUBSCR_ID_MISMATCH', $GLOBALS['log_codes'], true ), 'A same-day payment for a different PayPal subscription is reported' );
+	security_assert( in_array( 'IPN_SUBSCR_ID_MISMATCH', $GLOBALS['log_codes'], true ), 'A same-day payment for a different PayPal subscription is reported' );
 	$today_payment['subscr_id'] = PAYPAL_SUB;
 	$writes                     = deliver_ipn( $today_payment, PAYPAL_SUB, 'active', 1, 'completed', '10.00' );
 	$activated                  = false;
@@ -247,6 +247,40 @@ namespace {
 		}
 	}
 	security_assert( $activated, 'A same-day payment for the stored PayPal subscription still activates the membership' );
+
+	// PayPal does not guarantee order: the first payment may land before the signup, while the checkout is pending and no id is stored yet.
+	$first_payment = array_merge(
+		$today_payment,
+		array(
+			'custom'    => '7-9-0-3-5',
+			'subscr_id' => 'I-NEW',
+		)
+	);
+	$writes        = deliver_ipn( $first_payment, '', 'pending', 1, 'pending', '10.00' );
+	$bound_id      = '';
+	$activated     = false;
+	foreach ( $writes as $write ) {
+		$activated = $activated || ( isset( $write[2]['status'] ) && 'active' === $write[2]['status'] );
+		$bound_id  = $write[2]['subscription_id'] ?? $bound_id;
+	}
+	security_assert( $activated && 'I-NEW' === $bound_id, 'A first payment that arrives before the signup activates the membership and stores the PayPal id' );
+	security_assert( array() === deliver_ipn( $first_payment, '', 'pending', 1, 'completed', '10.00' ), 'A payment with no stored id is ignored once the checkout is no longer pending' );
+
+	// An earlier-dated payment skips the same-day branch, so a foreign one must still be stopped before it can fail the order.
+	$yesterday    = ( new DateTime( gmdate( 'Y-m-d 12:00:00', time() - 86400 ), new DateTimeZone( 'UTC' ) ) )->setTimezone( new DateTimeZone( 'America/Los_Angeles' ) )->format( 'H:i:s M d, Y T' );
+	$foreign_cheap = array_merge(
+		$today_payment,
+		array(
+			'payment_date' => $yesterday,
+			'mc_gross'     => '1.00',
+			'subscr_id'    => 'I-ATTACKER',
+		)
+	);
+	security_assert( array() === deliver_ipn( $foreign_cheap, PAYPAL_SUB, 'active', 1, 'completed', '10.00' ), 'A foreign earlier-dated payment cannot mark a completed order failed' );
+	security_assert( in_array( 'IPN_SUBSCR_ID_MISMATCH', $GLOBALS['log_codes'], true ), 'A foreign earlier-dated payment is reported' );
+	foreach ( array( 'subscr_failed', 'subscr_eot', 'subscr_modify' ) as $type ) {
+		security_assert( array() === deliver_ipn( array_merge( $foreign_cheap, array( 'txn_type' => $type ) ), PAYPAL_SUB, 'active', 1, 'completed', '10.00' ), "A foreign {$type} IPN changes nothing" );
+	}
 
 	/** Checkout only reaches the legacy flow through this router, so a saved merchant email must be enough for it. */
 	function ur_is_paypal_old_installation() {
