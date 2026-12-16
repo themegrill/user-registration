@@ -195,7 +195,7 @@ $order_status = ! empty( $order['status'] ) ? $order['status'] : 'pending';
 		<form method="post" id="ur-payments-edit-form" class="ur-payments__form"
 			action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<?php wp_nonce_field( 'ur_membership_edit_order', 'ur_membership_edit_order_nonce' ); ?>
-			<input type="hidden" name="order_id" value="<?php echo esc_attr( $order_id ?: $user_id ); ?>">
+			<input type="hidden" name="order_id" value="<?php echo esc_attr( $order_id ? $order_id : $user_id ); ?>">
 			<input type="hidden" name="is_form_payment" value="<?php echo esc_attr( $is_form_payment ? 'true' : 'false' ); ?>">
 
 			<div class="ur-payments__form--left">
@@ -205,7 +205,7 @@ $order_status = ! empty( $order['status'] ) ? $order['status'] : 'pending';
 							<div class="ur-payments__section-header">
 								<h3 class="ur-payments__section-title">
 									<?php
-									$display_id = $is_form_payment ? $user_id : ( $order_id ?: $user_id );
+									$display_id = $is_form_payment ? $user_id : ( $order_id ? $order_id : $user_id );
 									printf(
 										/* translators: %d Order id */
 										esc_html__( 'Payment #%d', 'user-registration' ),

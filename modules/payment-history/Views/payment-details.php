@@ -136,7 +136,7 @@ foreach ( $fields as $key => $label ) :
 						) {
 							$coupon_discount_type = isset( $order_detail['coupon_discount_type'] ) ? $order_detail['coupon_discount_type'] : '';
 							$discount_amount      = ( 'fixed' === $coupon_discount_type )
-								? ( $coupon_discount ?: 0 )
+								? ( $coupon_discount ? $coupon_discount : 0 )
 								: ( $coupon_discount ? ( $amount * $coupon_discount / 100 ) : 0 );
 							$total                = $amount - $discount_amount;
 						}

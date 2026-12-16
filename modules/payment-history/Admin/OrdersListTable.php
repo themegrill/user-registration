@@ -298,7 +298,7 @@ class OrdersListTable extends \UR_List_Table {
 			'id'     => sprintf(
 				/* translators: %d: Item id */
 				__( 'ID: %d', 'user-registration' ),
-				$order_id ?: $user_id
+				$order_id ? $order_id : $user_id
 			),
 			'edit'   => sprintf(
 				'<a href="%s">%s</a>',

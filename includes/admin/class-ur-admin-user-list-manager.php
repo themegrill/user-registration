@@ -214,8 +214,8 @@ class UR_Admin_User_List_Manager {
 		$urm_dismissed_notices = get_user_meta( $current_user_id, 'urm_dismissed_notices', true );
 
 		if ( is_array( $urm_dismissed_notices ) && isset( $urm_dismissed_notices['non_urm_users_notice'] ) ) {
-			$closed_count = isset( $urm_dismissed_notices['non_urm_users_notice']['dismiss_count'] ) ?: 0;
-			$last_closed  = isset( $urm_dismissed_notices['non_urm_users_notice']['last_dismissed_at'] ) ?: 0;
+			$closed_count = isset( $urm_dismissed_notices['non_urm_users_notice']['dismiss_count'] ) ? true : 0;
+			$last_closed  = isset( $urm_dismissed_notices['non_urm_users_notice']['last_dismissed_at'] ) ? true : 0;
 			// if it was closed twice in a row, don't show again.
 			if ( $closed_count >= 2 ) {
 				return;
