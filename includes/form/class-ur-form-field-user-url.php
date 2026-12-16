@@ -24,7 +24,6 @@ class UR_Form_Field_User_Url extends UR_Form_Field {
 	/**
 	 * Get Instance of class.
 	 */
-	
 	public static function get_instance() {
 		// If the single instance hasn't been set, set it now.
 		if ( is_null( self::$_instance ) ) {
@@ -37,7 +36,6 @@ class UR_Form_Field_User_Url extends UR_Form_Field {
 	/**
 	 * Constructor.
 	 */
-	
 	public function __construct() {
 
 		$this->id                       = 'user_registration_user_url';
@@ -55,7 +53,6 @@ class UR_Form_Field_User_Url extends UR_Form_Field {
 	/**
 	 * Html to display in builder fields list.
 	 */
-	
 	public function get_registered_admin_fields() {
 
 		return '<li id="' . $this->id . '_list " class="ur-registered-item draggable" data-field-id="' . $this->id . '"><span class="' . $this->registered_fields_config['icon'] . '"></span>' . $this->registered_fields_config['label'] . '</li>';
@@ -69,7 +66,6 @@ class UR_Form_Field_User_Url extends UR_Form_Field {
 	 * @param [string] $filter_hook Hook.
 	 * @param [int]    $form_id Form id.
 	 */
-	
 	public function validation( $single_form_field, $form_data, $filter_hook, $form_id ) {
 		// Custom Field Validation here..
 	}

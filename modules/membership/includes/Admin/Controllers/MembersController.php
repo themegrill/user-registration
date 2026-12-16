@@ -5,8 +5,6 @@
  * @class    Frontend
  * @version  1.0.0
  * @package  URMembership/MembersController
- * @category Controller
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Controllers;
@@ -55,7 +53,6 @@ class MembersController {
 	 * @param OrdersRepository       $orders The repository for managing orders.
 	 * @param SubscriptionRepository $subscriptions The repository for managing subscriptions.
 	 */
-	
 	public function __construct( MembersRepository $members, OrdersRepository $orders, SubscriptionRepository $subscriptions ) {
 		$this->members       = $members;
 		$this->orders        = $orders;
@@ -69,7 +66,6 @@ class MembersController {
 	 *
 	 * @return array An array containing the member ID and status, or an array with an error message and status.
 	 */
-	
 	public function create_members_admin( $data ) {
 		$data = apply_filters( 'urm_create_member_admin_before_validation', $data );
 
@@ -106,7 +102,6 @@ class MembersController {
 	 * @return array An array containing the member ID, subscription ID, transaction ID, and status,
 	 * or an array with an error message and status.
 	 */
-	
 	public function create_members_public( $data ) {
 		$members_service = new MembersService();
 		$validation      = $members_service->validate_user_data( $data ); // backend validation for new users.

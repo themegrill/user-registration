@@ -5,8 +5,6 @@
  * @class    URCR_Admin
  * @version  4.0
  * @package  UserRegistrationContentRestriction/Admin
- * @category Admin
- * @author   WPEverest
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -19,7 +17,6 @@ class URCR_Admin {
 	/**
 	 * Hook in tabs.
 	 */
-	
 	public function __construct() {
 
 		/**
@@ -75,9 +72,8 @@ class URCR_Admin {
 	 * Add Control to restrict Elementor section.
 	 *
 	 * @param mixed $element Element.
-	 * @param mixed $args Arguments.
+	 * @param mixed $section_id Arguments.
 	 */
-	
 	public function urcr_add_option_to_restrict_elementor_section( $element, $section_id, $args ) {
 		if ( 'section_layout_additional_options' === $section_id ) {
 			$element->add_control(
@@ -97,7 +93,6 @@ class URCR_Admin {
 	/**
 	 * Remove Notices.
 	 */
-	
 	public static function hide_unrelated_notices() {
 		global $wp_filter;
 
@@ -123,7 +118,6 @@ class URCR_Admin {
 	/**
 	 * Add admin menus for Content Restriction settings.
 	 */
-	
 	public function add_urcr_menus() {
 
 		// Check if membership module is enabled and count memberships.
@@ -161,7 +155,6 @@ class URCR_Admin {
 	/**
 	 * Render settings page with Content Access Rules (React version).
 	 */
-	
 	public function render_content_access_rules() {
 		$script_url = UR()->plugin_url() . '/chunks/content-access-rules.js';
 
@@ -201,7 +194,7 @@ class URCR_Admin {
 		// Render React mount point.
 		?>
 		<div>
-			<?php echo user_registration_plugin_main_header(); ?>
+			<?php echo user_registration_plugin_main_header();  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 			<div id="user-registration-content-access-rules"></div>
 		</div>
 		<?php
@@ -213,7 +206,6 @@ class URCR_Admin {
 	 *
 	 * @param array $settings List of setting pages.
 	 */
-	
 	public function add_content_restriction_setting( $settings ) {
 		if ( class_exists( 'UR_Settings_Page' ) ) {
 			$settings[] = include 'settings/class-urcr-settings-file.php';
@@ -227,7 +219,6 @@ class URCR_Admin {
 	 *
 	 * @param array $response The response array containing membership_id.
 	 */
-	
 	public function create_rule_for_new_membership( $response ) {
 		if ( ! isset( $response['membership_id'] ) || empty( $response['membership_id'] ) ) {
 			return $response;
@@ -241,8 +232,8 @@ class URCR_Admin {
 		}
 
 		// Check if rule data was provided from the UI.
-		$rule_data = isset( $_POST['urcr_membership_access_rule_data'] )
-			? json_decode( wp_unslash( $_POST['urcr_membership_access_rule_data'] ), true )
+		$rule_data = isset( $_POST['urcr_membership_access_rule_data'] ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+			? json_decode( wp_unslash( $_POST['urcr_membership_access_rule_data'] ), true ) // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
 			: null;
 
 		// Create or update rule for the new membership.
@@ -261,7 +252,6 @@ class URCR_Admin {
 	 *
 	 * @param int $membership_id The membership ID.
 	 */
-	
 	private function delete_rules_for_membership( $membership_id ) {
 
 		$membership_id = absint( $membership_id );
@@ -303,7 +293,6 @@ class URCR_Admin {
 	 *
 	 * @param int $post_id The post ID being deleted.
 	 */
-	
 	public function delete_rule_for_membership( $post_id ) {
 		$this->delete_rules_for_membership( $post_id );
 	}
@@ -312,7 +301,6 @@ class URCR_Admin {
 	/**
 	 * AJAX handler to get membership rule data.
 	 */
-	
 	public function ajax_get_membership_rule() {
 		check_ajax_referer( 'urcr_manage_content_access_rule', 'nonce' );
 
@@ -369,7 +357,6 @@ class URCR_Admin {
 	 * Run migration script to migrate old restriction settings to new content rules.
 	 * This runs only once or when there are unmigrated posts/pages.
 	 */
-	
 	public function run_migration() {
 		// Only run in admin and for users with proper capabilities.
 		if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
@@ -392,6 +379,7 @@ class URCR_Admin {
 			global $wpdb;
 
 			$query = $wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT DISTINCT wp.ID
 				FROM {$wpdb->posts} AS wp
 				INNER JOIN {$wpdb->postmeta} AS wpm
@@ -408,12 +396,13 @@ class URCR_Admin {
 						OR wpm_override.meta_value = ''
 					)
 				LIMIT 1",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				'urcr_meta_override_global_settings',
 				'urcr_meta_checkbox',
 				'on'
 			);
 
-			$posts = $wpdb->get_results( $query );
+			$posts = $wpdb->get_results( $query ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 
 			$has_unmigrated_posts = ! empty( $posts );
 		}

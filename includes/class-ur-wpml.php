@@ -57,7 +57,6 @@ class UR_WPML {
 	 *
 	 * @return UR_WPML
 	 */
-	
 	public static function instance() {
 		if ( is_null( self::$instance ) ) {
 			self::$instance = new self();
@@ -68,7 +67,6 @@ class UR_WPML {
 	/**
 	 * Constructor. Registers only safe, non-duplicating hooks.
 	 */
-	
 	public function __construct() {
 		// Keep UR's own post types out of WPML translation at runtime.
 		add_filter( 'wpml_is_translated_post_type', array( $this, 'exclude_post_types_from_translation' ), 10, 2 );
@@ -79,7 +77,6 @@ class UR_WPML {
 	 *
 	 * @return bool
 	 */
-	
 	public function is_active() {
 		return defined( 'ICL_SITEPRESS_VERSION' ) || class_exists( 'SitePress', false );
 	}
@@ -92,7 +89,6 @@ class UR_WPML {
 	 *
 	 * @return bool|null
 	 */
-	
 	public function exclude_post_types_from_translation( $is_translated, $post_type ) {
 		if ( in_array( $post_type, $this->non_translatable_post_types, true ) ) {
 			return false;
@@ -107,7 +103,6 @@ class UR_WPML {
 	 *
 	 * @return string
 	 */
-	
 	public function get_current_language( $fallback = 'en' ) {
 		$language = apply_filters( 'wpml_current_language', $fallback );
 		return ! empty( $language ) ? $language : $fallback;
@@ -118,7 +113,6 @@ class UR_WPML {
 	 *
 	 * @return string
 	 */
-	
 	public function get_default_language() {
 		return (string) apply_filters( 'wpml_default_language', null );
 	}
@@ -135,7 +129,6 @@ class UR_WPML {
 	 *
 	 * @return string
 	 */
-	
 	public function convert_url( $url, $language = null ) {
 		return (string) apply_filters( 'wpml_permalink', $url, $language );
 	}
@@ -149,7 +142,6 @@ class UR_WPML {
 	 *
 	 * @return int
 	 */
-	
 	public function get_object_id( $element_id, $element_type = 'page', $language = null ) {
 		$translated = apply_filters( 'wpml_object_id', $element_id, $element_type, true, $language );
 		return $translated ? absint( $translated ) : absint( $element_id );
@@ -165,7 +157,6 @@ class UR_WPML {
 	 *
 	 * @return int
 	 */
-	
 	public function get_translated_page_id( $page_id ) {
 		if ( function_exists( 'ur_get_wpml_page_language' ) ) {
 			return absint( ur_get_wpml_page_language( $page_id ) );

@@ -16,7 +16,6 @@ class User_Registration_Stripe_Module {
 	/**
 	 * User_Registration_Stripe_Module Constructor
 	 */
-	
 	public function __construct() {
 
 		// Stripe Settings Hooks.
@@ -39,7 +38,6 @@ class User_Registration_Stripe_Module {
 	 *
 	 * @return array
 	 */
-	
 	public function raw_settings() {
 		$stripe_enabled = get_option( 'user_registration_stripe_enabled', '' );
 
@@ -122,7 +120,6 @@ class User_Registration_Stripe_Module {
 	 *
 	 * @param array $settings settings.
 	 */
-	
 	public function get_stripe_settings( $settings ) {
 		$stripe_settings                        = $this->raw_settings();
 		$settings['sections']['stripe_options'] = $stripe_settings;
@@ -138,7 +135,6 @@ class User_Registration_Stripe_Module {
 	 * @return true[]
 	 * @throws \Stripe\Exception\ApiErrorException Api Error Exception.
 	 */
-	
 	public function validate_stripe_section( $form_data ) {
 		$changed  = false;
 		$response = array(
@@ -238,7 +234,6 @@ class User_Registration_Stripe_Module {
 	 * @param array $form_data Form data.
 	 * @return void
 	 */
-	
 	public function save_section_settings( $form_data ) {
 		$section = $this->raw_settings();
 		ur_save_settings_options( $section, $form_data );

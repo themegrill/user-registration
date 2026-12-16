@@ -10,16 +10,21 @@
  * @version   5.0.0
  * @since     5.0.0
  */
+
 if ( ! class_exists( 'UR_Settings_License' ) ) {
 	/**
 	 * UR_Settings_License Class
 	 */
 	class UR_Settings_License extends UR_Settings_Page {
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
 		private static $_instance = null;
 		/**
 		 * Constructor.
 		 */
-		
 		private function __construct() {
 			$this->id    = 'license';
 			$this->label = __( 'License', 'user-registration' );
@@ -40,7 +45,6 @@ if ( ! class_exists( 'UR_Settings_License' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
 
@@ -56,7 +60,6 @@ if ( ! class_exists( 'UR_Settings_License' ) ) {
 		 * @param array $settings Settings.
 		 * @return array
 		 */
-		
 		public function get_settings_callback( $settings ) {
 			return $this->get_license_settings();
 		}
@@ -66,7 +69,6 @@ if ( ! class_exists( 'UR_Settings_License' ) ) {
 		 *
 		 * @return string
 		 */
-		
 		public static function get_deactivate_confirm_message() {
 			return __( 'Deactivate this license? This site will stop receiving updates and support until a license is activated again.', 'user-registration' );
 		}
@@ -76,7 +78,6 @@ if ( ! class_exists( 'UR_Settings_License' ) ) {
 		 *
 		 * @return array
 		 */
-		
 		public function get_license_settings() {
 			$license_key = get_option( 'user-registration_license_key' );
 			$settings    = array(
@@ -111,6 +112,7 @@ if ( ! class_exists( 'UR_Settings_License' ) ) {
 					$settings['sections']['license_options_settings']['before_desc'] = wp_kses_post( '<div class="urm_license_setting_notice urm_install_pro_notice"><h3><span class="dashicons dashicons-info-outline notice-icon"></span>' . __( 'Complete Your Pro Setup', 'user-registration' ) . '</h3><p>' . __( 'Your license is activated, but User Registration & Membership pro plugin needs to be installed to unlock all features. This is a one-time setup that takes less than a minute.', 'user-registration' ) . '</p><button class="button install_pro_version_button">' . __( 'Install Pro Version', 'user-registration' ) . '</button></div>' );
 				} else {
 					$settings['sections']['license_options_settings']['before_desc'] = sprintf(
+						/* translators: %s: value. */
 						__( 'You\'re currently using the free version of User Registration & Membership.<br>You can continue using all free features without any limitations.<br><br>Want more? <a target="_blank" href="%s">Upgrade to Pro</a> to unlock advanced features and premium support.<br>Already purchased Pro? Enter your license key below and we\'ll automatically upgrade you to Pro.', 'user-registration' ),
 						esc_url(
 							ur_utm_url(
@@ -178,7 +180,6 @@ if ( ! class_exists( 'UR_Settings_License' ) ) {
 		 * @param array  $value    Field config.
 		 * @return string
 		 */
-		
 		public function license_options_settings( $settings, $value ) {
 			$license_data = ur_get_license_plan();
 			$item_name    = ( is_object( $license_data ) && ! empty( $license_data->item_name ) ) ? $license_data->item_name : '';

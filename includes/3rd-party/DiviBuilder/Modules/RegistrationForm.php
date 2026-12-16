@@ -1,4 +1,10 @@
 <?php
+/**
+ * RegistrationForm.
+ *
+ * @package UserRegistration
+ */
+
 namespace WPEverest\URM\DiviBuilder\Modules;
 
 use WPEverest\URM\DiviBuilder\BuilderAbstract;
@@ -33,7 +39,6 @@ class RegistrationForm extends BuilderAbstract {
 	 * @since xx.xx.xx
 	 * @return void
 	 */
-	
 	public function settings_init() {
 
 		$this->settings_modal_toggles = array(
@@ -50,7 +55,6 @@ class RegistrationForm extends BuilderAbstract {
 	 * @since xx.xx.xx
 	 * @return array $fields Array of settings fields.
 	 */
-	
 	public function get_fields() {
 
 		$forms        = ur_get_all_user_registration_form();
@@ -105,9 +109,8 @@ class RegistrationForm extends BuilderAbstract {
 	 * Render content.
 	 *
 	 * @param array $props The attributes values.
-	 * @return void
+	 * @return mixed
 	 */
-	
 	public static function render_module( $props = array() ) {
 		$form_id    = isset( $props['form_id'] ) ? absint( $props['form_id'] ) : 0;
 		$user_state = isset( $props['user_state'] ) ? sanitize_text_field( $props['user_state'] ) : '';

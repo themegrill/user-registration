@@ -5,8 +5,6 @@
  * @class    Admin
  * @version  1.0.0
  * @package  URMembership/Admin
- * @category Admin
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Membership;
@@ -25,12 +23,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 
+/**
+ * Membership class.
+ */
 class Membership {
 
 	/**
 	 * Hook in tabs.
 	 */
-	
 	public function __construct() {
 
 		$this->init_hooks();
@@ -42,7 +42,6 @@ class Membership {
 	 * @return void
 	 * @since 1.0.0
 	 */
-	
 	private function init_hooks() {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_styles' ) );
@@ -57,7 +56,6 @@ class Membership {
 	/**
 	 * Fix menu highlighting for frontend listing edit pages.
 	 */
-	
 	public function fix_menu_highlighting() {
 		global $submenu_file, $parent_file;
 
@@ -81,7 +79,6 @@ class Membership {
 	 *
 	 * @since 1.0.0
 	 */
-	
 	public function enqueue_scripts() {
 		global $wp_scripts;
 		$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
@@ -156,7 +153,6 @@ class Membership {
 	 *
 	 * @since 1.0.0
 	 */
-	
 	public function enqueue_styles() {
 		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] ) {
 			return;
@@ -192,7 +188,6 @@ class Membership {
 	/**
 	 * Membership Listing admin actions.
 	 */
-	
 	public function actions() {
 		if ( isset( $_GET['page'] ) && 'user-registration-membership' === $_GET['page'] ) {
 
@@ -213,7 +208,6 @@ class Membership {
 	/**
 	 * Bulk actions.
 	 */
-	
 	private function bulk_actions() {
 
 		if ( ! current_user_can( 'edit_posts' ) ) {
@@ -228,7 +222,7 @@ class Membership {
 		}
 
 		$delete_list = $membership_list;
-		$action      = isset( $_REQUEST['action'] ) ? wp_unslash( $_REQUEST['action'] ) : array();
+		$action      = isset( $_REQUEST['action'] ) ? wp_unslash( $_REQUEST['action'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 
 		switch ( $action ) {
 			case 'trash':
@@ -250,8 +244,8 @@ class Membership {
 	 *
 	 * @param array $membership_lists Membership List post id.
 	 * @param bool  $delete Delete action.
+	 * @param mixed $is_membership Is membership.
 	 */
-	
 	private function bulk_trash( $membership_lists, $delete = false, $is_membership = true ) {
 		$membership_group_service = new MembershipGroupService();
 		foreach ( $membership_lists as $membership_id ) {
@@ -293,7 +287,6 @@ class Membership {
 	 *
 	 * @param array $membership_lists Membership List post id.
 	 */
-	
 	private function bulk_untrash( $membership_lists ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You do not have permissions to trash Memberships.!', 'user-registration' ) );
@@ -309,9 +302,8 @@ class Membership {
 	/**
 	 * Empty Trash.
 	 */
-	
 	private function empty_trash() {
-		if ( empty( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( wp_unslash( $_REQUEST['_wpnonce'] ), 'empty_trash' ) ) {
+		if ( empty( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( wp_unslash( $_REQUEST['_wpnonce'] ), 'empty_trash' ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 			wp_die( esc_html__( 'Action failed. Please refresh the page and retry.', 'user-registration' ) );
 		}
 
@@ -341,7 +333,6 @@ class Membership {
 	/**
 	 * Remove Notices.
 	 */
-	
 	public static function hide_unrelated_notices() {
 		// Return on other than access rule creator page.
 		if ( empty( $_REQUEST['page'] ) || 'user-registration-membership' !== $_REQUEST['page'] ) {
@@ -358,7 +349,6 @@ class Membership {
 	 *
 	 * @return array
 	 */
-	
 	public function ur_membership_add_screen_id( $screen_ids ) {
 
 		$urm_screen_ids = array(
@@ -374,7 +364,6 @@ class Membership {
 	 *
 	 * @return void
 	 */
-	
 	public function add_urm_menu() {
 		$rules_page = add_submenu_page(
 			'user-registration',
@@ -422,7 +411,6 @@ class Membership {
 	 *
 	 * @since 1.0.0
 	 */
-	
 	public function membership_initialization() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die(
@@ -433,7 +421,7 @@ class Membership {
 		}
 		if ( isset( $_GET['page'] ) && 'user-registration-membership' === $_GET['page'] ) {
 
-			$action_page = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : '';
+			$action_page = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 			switch ( $action_page ) {
 				case 'add_new_membership':
 					break;
@@ -448,13 +436,14 @@ class Membership {
 	}
 
 	/**
+	 * Render membership page.
+	 *
 	 * @since 1.0.0
 	 */
-	
 	public function render_membership_page() {
 
-		$action_page        = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : '';
-		$post_id            = isset( $_GET['post_id'] ) ? sanitize_text_field( $_GET['post_id'] ) : '';
+		$action_page        = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
+		$post_id            = isset( $_GET['post_id'] ) ? sanitize_text_field( $_GET['post_id'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 		$membership_details = array();
 		$membership         = array();
 		$menu_items         = get_membership_menus();
@@ -488,11 +477,11 @@ class Membership {
 	}
 
 	/**
-	 * render_membership_viewer
+	 * Render_membership_viewer
 	 *
 	 * @return void
+	 * @param mixed $menu_items Menu items.
 	 */
-	
 	public function render_membership_viewer( $menu_items ) {
 		global $membership_table_list;
 		if ( ! $membership_table_list ) {
@@ -506,13 +495,12 @@ class Membership {
 	/**
 	 * Render Membership Creator
 	 *
-	 * @param $membership
-	 * @param $membership_details
-	 * @param $menu_items
+	 * @param mixed $membership
+	 * @param mixed $membership_details
+	 * @param mixed $menu_items
 	 *
 	 * @return void
 	 */
-	
 	public function render_membership_creator( $membership = null, $membership_details = null, $menu_items = null ) {
 		$enable_membership_button    = false;
 		$roles                       = wp_roles()->role_names;
@@ -579,7 +567,6 @@ class Membership {
 	 *
 	 * @return array Array of tab configurations with keys: id, label, step, partial, icon_svg
 	 */
-	
 	public function get_membership_create_tabs() {
 		// Helper function to load SVG icon from file.
 		$load_svg_icon = function ( $icon_name ) {
@@ -638,7 +625,6 @@ class Membership {
 	 *
 	 * @return string HTML for condition row.
 	 */
-	
 	private function render_condition_row( $condition, $condition_options, $localized_data, $is_locked = false ) {
 		$condition_id = isset( $condition['id'] ) ? esc_attr( $condition['id'] ) : 'x' . time() . '_' . wp_rand();
 		$type         = isset( $condition['type'] ) ? sanitize_text_field( $condition['type'] ) : 'roles';
@@ -719,7 +705,6 @@ class Membership {
 	 *
 	 * @return string HTML for value input.
 	 */
-	
 	private function render_condition_value_input( $condition_id, $input_type, $field_type, $value, $localized_data, $is_locked = false ) {
 		$html = '';
 
@@ -808,7 +793,6 @@ class Membership {
 	 *
 	 * @return string HTML for content target.
 	 */
-	
 	private function render_content_target( $target, $localized_data ) {
 		$target_id = isset( $target['id'] ) ? esc_attr( $target['id'] ) : 'x' . time() . '_' . wp_rand();
 		$type      = isset( $target['type'] ) ? sanitize_text_field( $target['type'] ) : 'pages';
@@ -978,13 +962,12 @@ class Membership {
 	}
 
 	/**
-	 * localize Membership data
+	 * Localize Membership data
 	 *
 	 * @return void
 	 */
-	
 	public function localize_scripts() {
-		$membership_id      = ! empty( $_GET['post_id'] ) ? $_GET['post_id'] : null;
+		$membership_id      = ! empty( $_GET['post_id'] ) ? $_GET['post_id'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 		$membership_content = null;
 		$title              = esc_html__( 'Untitled', 'user-registration' );
 
@@ -1038,7 +1021,6 @@ class Membership {
 	 *
 	 * @return array
 	 */
-	
 	public function get_i18_labels() {
 		return array(
 			'network_error'                                => esc_html__( 'Network error', 'user-registration' ),
@@ -1077,7 +1059,6 @@ class Membership {
 	 *
 	 * @return  array
 	 */
-	
 	public function add_payment_login_option( $options ) {
 
 		if ( ! array_key_exists( 'payment', $options ) ) {

@@ -43,7 +43,6 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		/**
 		 * Registers filters to customize the ThemeGrill SDK deactivation popup for User Registration.
 		 */
-		
 		public function __construct() {
 			$this->plugin_slug = defined( 'UR_PLUGIN_BASENAME' ) ? dirname( UR_PLUGIN_BASENAME ) : 'user-registration';
 			$this->product_key = str_replace( '-', '_', strtolower( $this->plugin_slug ) );
@@ -63,7 +62,6 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		 * @param string $label Default label.
 		 * @return string
 		 */
-		
 		public function button_submit_label( $label ) {
 			return __( 'Submit & Deactivate', 'user-registration' );
 		}
@@ -74,7 +72,6 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		 * @param string $label Default label.
 		 * @return string
 		 */
-		
 		public function button_cancel_label( $label ) {
 			return __( 'Skip & Deactivate', 'user-registration' );
 		}
@@ -88,7 +85,6 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		 * @param array $options Default plugin options (id3–id6).
 		 * @return array
 		 */
-		
 		public function deactivate_options( $options ) {
 			$this->apply_urm_sdk_labels();
 
@@ -115,7 +111,6 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		/**
 		 * Enqueue CSS and JS for URM deactivation popup design (plugins screen only).
 		 */
-		
 		public function enqueue_popup_assets() {
 			$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 			if ( ! $screen || ! in_array( $screen->id, array( 'plugins', 'plugins-network' ), true ) ) {
@@ -158,7 +153,6 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		 * @since 5.3.4
 		 * @return void
 		 */
-		
 		private function apply_urm_sdk_labels() {
 			if ( ! class_exists( 'ThemeGrillSDK\Loader' ) || ! isset( \ThemeGrillSDK\Loader::$labels['uninstall'] ) || ! is_array( \ThemeGrillSDK\Loader::$labels['uninstall'] ) ) {
 				return;
@@ -213,7 +207,6 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		 * @param array $disclosure_labels Disclosure labels passed through the filter.
 		 * @return array
 		 */
-		
 		public function restore_sdk_labels( $disclosure_labels ) {
 			$this->restore_sdk_labels_fallback();
 
@@ -226,7 +219,6 @@ if ( ! class_exists( 'UR_SDK_Deactivation_Feedback', false ) ) {
 		 * @since 5.3.4
 		 * @return void
 		 */
-		
 		public function restore_sdk_labels_fallback() {
 			if ( null === $this->original_sdk_labels || ! class_exists( 'ThemeGrillSDK\Loader' ) || ! isset( \ThemeGrillSDK\Loader::$labels['uninstall'] ) || ! is_array( \ThemeGrillSDK\Loader::$labels['uninstall'] ) ) {
 				$this->original_sdk_labels = null;

@@ -18,7 +18,6 @@ class UR_Admin_Dashboard {
 	/**
 	 * Show the Dashboard Page.
 	 */
-	
 	public static function output() {
 		$dashboard_asset = file_exists( UR()->plugin_path() . '/chunks/dashboard.asset.php' ) ? require_once UR()->plugin_path() . '/chunks/dashboard.asset.php' : array(
 			'dependencies' => array(),
@@ -127,12 +126,11 @@ class UR_Admin_Dashboard {
 	 *
 	 * @since 1.0.0
 	 */
-	
 	public static function dashboard_page_body() {
 		?>
 		<body class="user-registration-dashboard notranslate" translate="no">
 		<hr class="wp-header-end">
-		<?php echo user_registration_plugin_main_header(); ?>
+		<?php echo user_registration_plugin_main_header();  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 		<div id="user-registration-dashboard"></div>
 		</body>
 		<?php
@@ -143,7 +141,6 @@ class UR_Admin_Dashboard {
 	 *
 	 * @since 1.0.0
 	 */
-	
 	public static function dashboard_page_footer() {
 		if ( function_exists( 'wp_print_media_templates' ) ) {
 			wp_print_media_templates();

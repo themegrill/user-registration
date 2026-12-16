@@ -202,7 +202,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $probe_mode     One of the PROBE_* constants controlling third-party callback probing.
 		 * @return array<string, mixed>
 		 */
-		
 		public static function get_report( $incoming_issue = '', $probe_mode = self::PROBE_CACHED ) {
 			$incoming_issue  = self::sanitize_incoming_issue( $incoming_issue );
 			$site_domain     = self::get_site_domain();
@@ -244,7 +243,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $source        Failure origin ('test' | 'registration' | 'mail').
 		 * @return void
 		 */
-		
 		public static function record_failure( $error_message, $source = 'mail' ) {
 			$clean_error = self::clean_failure_message( $error_message );
 			$provider    = self::get_active_provider_slug();
@@ -280,7 +278,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return void
 		 */
-		
 		public static function clear_failures() {
 			delete_transient( self::FAILURE_TRANSIENT );
 			delete_transient( self::LEGACY_FAILURE_TRANSIENT );
@@ -293,7 +290,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return void
 		 */
-		
 		public static function reset_probe_cache() {
 			self::$probe_cache = null;
 			delete_transient( self::PROBE_TRANSIENT );
@@ -307,7 +303,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $incoming_issue Optional incoming issue context.
 		 * @return string 'critical' | 'warning' | ''
 		 */
-		
 		public static function get_sidebar_dot_status( $incoming_issue = '' ) {
 			$incoming_issue = self::sanitize_incoming_issue( $incoming_issue );
 			$has_warning    = false;
@@ -369,7 +364,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string|bool  $probe_mode      One of the PROBE_* constants; false is treated as PROBE_SKIP.
 		 * @return array<string, mixed>
 		 */
-		
 		public static function detect_smtp( $recent_failures = array(), $probe_mode = self::PROBE_CACHED ) {
 			if ( ! function_exists( 'is_plugin_active' ) ) {
 				require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -479,7 +473,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param bool   $can_activate    Whether current user can activate plugins.
 		 * @return array<string, mixed>
 		 */
-		
 		private static function inspect_smart_smtp( $recent_failures, $setup_url, $logs_url, $can_install, $can_activate ) {
 			$provider_type = (string) get_option( 'smart_smtp_provider_type', 'default' );
 			if ( '' === $provider_type ) {
@@ -550,7 +543,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param array<string, mixed> $config        Stored SmartSMTP provider configuration.
 		 * @return bool
 		 */
-		
 		private static function is_smart_smtp_mailer_complete( $provider_type, $config ) {
 			if ( 'default' === $provider_type || '' === $provider_type ) {
 				return false;
@@ -575,7 +567,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param array  $config        Stored SmartSMTP provider configuration.
 		 * @return bool
 		 */
-		
 		private static function fallback_smart_smtp_complete( $provider_type, $config ) {
 			if ( 'gmail' === $provider_type ) {
 				return ! empty( $config['access_token'] );
@@ -603,7 +594,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param array $recent_failures Recent failure telemetry array.
 		 * @return bool
 		 */
-		
 		private static function is_gmail_token_expired( $config, $recent_failures ) {
 			if ( get_option( 'smart_smtp_gmail_reconnect_required_primary', false ) ) {
 				return true;
@@ -649,7 +639,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return array<int, array<string, mixed>>
 		 */
-		
 		private static function get_active_known_smtp_plugins() {
 			$active = array();
 
@@ -676,7 +665,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param array<int, array<string, mixed>> $active_known Active known SMTP plugin entries.
 		 * @return array<string, mixed>
 		 */
-		
 		private static function select_primary_known_smtp( $active_known ) {
 			foreach ( $active_known as $item ) {
 				if ( ! empty( $item['configured'] ) ) {
@@ -693,7 +681,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $plugin_file Plugin basename.
 		 * @return array<string, bool>
 		 */
-		
 		private static function inspect_known_smtp_plugin( $plugin_file ) {
 			switch ( $plugin_file ) {
 				case 'wp-mail-smtp/wp_mail_smtp.php':
@@ -809,7 +796,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $option_key   Fallback WordPress option key.
 		 * @return array<string, bool>
 		 */
-		
 		private static function inspect_wp_mail_smtp_family( $boot_fn, $options_cls, $option_key ) {
 			if ( function_exists( $boot_fn ) && class_exists( $options_cls ) ) {
 				try {
@@ -867,7 +853,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return array<string, bool>
 		 */
-		
 		private static function inspect_fluent_smtp() {
 			$settings = function_exists( 'fluentMailGetSettings' ) ? fluentMailGetSettings( array(), false ) : get_option( 'fluentmail-settings', array() );
 			if ( ! is_array( $settings ) || empty( $settings['connections'] ) || ! is_array( $settings['connections'] ) ) {
@@ -920,7 +905,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return array<string, bool>
 		 */
-		
 		private static function inspect_post_smtp() {
 			if ( class_exists( 'PostmanOptions' ) && class_exists( 'PostmanTransportRegistry' ) ) {
 				try {
@@ -961,7 +945,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return array<string, bool>
 		 */
-		
 		private static function inspect_gravity_smtp() {
 			$enabled = get_option( 'gravitysmtp_enabled_connectors', array() );
 			if ( is_array( $enabled ) && ! empty( $enabled ) ) {
@@ -995,7 +978,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $probe_mode One of the PROBE_* constants.
 		 * @return array<string, mixed>
 		 */
-		
 		private static function probe_third_party_transport( $probe_mode = self::PROBE_CACHED ) {
 			if ( self::PROBE_REFRESH !== $probe_mode ) {
 				if ( null !== self::$probe_cache ) {
@@ -1026,7 +1008,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return array<string, mixed>
 		 */
-		
 		private static function get_empty_probe_result() {
 			return array(
 				'owner'             => '',
@@ -1041,7 +1022,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return array<string, mixed>
 		 */
-		
 		private static function run_transport_probe() {
 			$result = self::get_empty_probe_result();
 
@@ -1113,7 +1093,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $expected_owner Owner name of the detected transport, or empty to check any non-UR callback.
 		 * @return bool
 		 */
-		
 		private static function has_external_wp_mail_from_filter( $expected_owner = '' ) {
 			global $wp_filter;
 
@@ -1153,7 +1132,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $hook Hook name.
 		 * @return string
 		 */
-		
 		private static function first_hook_owner( $hook ) {
 			global $wp_filter;
 
@@ -1184,7 +1162,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return string
 		 */
-		
 		private static function wp_mail_replacement_owner() {
 			if ( ! function_exists( 'wp_mail' ) ) {
 				return '';
@@ -1207,7 +1184,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param callable $callback Hook callback.
 		 * @return bool
 		 */
-		
 		private static function is_own_callback( $callback ) {
 			if ( is_string( $callback ) ) {
 				return in_array( $callback, self::$own_callbacks, true );
@@ -1227,7 +1203,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param callable $callback Hook callback.
 		 * @return string
 		 */
-		
 		private static function describe_callback_owner( $callback ) {
 			try {
 				if ( is_array( $callback ) && 2 === count( $callback ) ) {
@@ -1253,7 +1228,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $file Absolute file path.
 		 * @return string
 		 */
-		
 		private static function describe_file_owner( $file ) {
 			if ( '' === $file ) {
 				return '';
@@ -1296,7 +1270,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return array<string, mixed>
 		 */
-		
 		private static function get_email_confirmation_info() {
 			$disabled = ! ur_option_checked( 'user_registration_enable_email_confirmation', true );
 			// Skip scanning registration forms when the Email Confirmation notification is already active.
@@ -1358,7 +1331,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $admin_email Site admin email fallback.
 		 * @return array<string, mixed>
 		 */
-		
 		private static function get_from_address_info( $site_domain, $admin_email ) {
 			$raw   = (string) get_option( 'user_registration_email_from_address', $admin_email );
 			$parts = explode( ',', $raw );
@@ -1394,7 +1366,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $domain Normalized domain name.
 		 * @return bool
 		 */
-		
 		private static function is_valid_alignable_domain( $domain ) {
 			if ( '' === $domain || '.' === $domain[0] || '.' === substr( $domain, -1 ) || false === strpos( $domain, '.' ) ) {
 				return false;
@@ -1416,7 +1387,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return array<string, mixed>
 		 */
-		
 		private static function get_recent_failures() {
 			$failed_data = get_transient( self::FAILURE_TRANSIENT );
 			if ( ! is_array( $failed_data ) ) {
@@ -1461,7 +1431,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $raw_error Raw failure message.
 		 * @return string
 		 */
-		
 		private static function clean_failure_message( $raw_error ) {
 			$clean_error = trim( wp_strip_all_tags( (string) $raw_error ) );
 
@@ -1481,7 +1450,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return string
 		 */
-		
 		private static function get_active_provider_slug() {
 			if ( ! function_exists( 'is_plugin_active' ) ) {
 				require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -1526,7 +1494,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param array $report Diagnostic report array.
 		 * @return string 'critical' | 'warning' | ''
 		 */
-		
 		private static function compute_sidebar_dot( $report ) {
 			$smtp_status = isset( $report['smtp']['status'] ) ? $report['smtp']['status'] : 'none';
 			$incoming    = isset( $report['incoming_issue'] ) ? $report['incoming_issue'] : '';
@@ -1561,7 +1528,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return string
 		 */
-		
 		private static function get_site_domain() {
 			$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 			$host = strtolower( trim( $host ) );
@@ -1580,7 +1546,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $issue Raw issue identifier.
 		 * @return string
 		 */
-		
 		public static function sanitize_incoming_issue( $issue ) {
 			$issue = sanitize_key( (string) $issue );
 			return in_array( $issue, array( 'spam', 'not_received', 'failed' ), true ) ? $issue : '';
@@ -1592,7 +1557,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $host Normalized hostname.
 		 * @return bool
 		 */
-		
 		private static function is_local_host( $host ) {
 			if ( '' === $host || in_array( $host, array( 'localhost', '127.0.0.1', '::1' ), true ) ) {
 				return true;
@@ -1614,7 +1578,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $needle   Expected suffix.
 		 * @return bool
 		 */
-		
 		private static function ends_with( $haystack, $needle ) {
 			$length = strlen( $needle );
 			if ( 0 === $length ) {
@@ -1631,7 +1594,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return void
 		 */
-		
 		public static function maybe_scroll_smart_smtp_setup() {
 			if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
 				return;
@@ -1733,7 +1695,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return array<string, mixed>
 		 */
-		
 		private static function get_default_stats() {
 			return array(
 				'used'                        => false,
@@ -1747,7 +1708,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return array<string, mixed>
 		 */
-		
 		private static function get_stored_stats() {
 			$defaults = self::get_default_stats();
 			$raw      = get_option( self::STATS_OPTION, array() );
@@ -1782,7 +1742,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 * @param string $context Optional entry issue context ('failed' | 'not_received' | 'spam').
 		 * @return void
 		 */
-		
 		public static function record_stat_event( $event, $context = '' ) {
 			// Respect WordPress.org opt-in tracking guidelines before storing any usage telemetry locally.
 			if ( ! ur_option_checked( 'user_registration_allow_usage_tracking', false ) ) {
@@ -1821,7 +1780,6 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 		 *
 		 * @return array<string, mixed>
 		 */
-		
 		public static function get_tracking_stats() {
 			if ( ! ur_option_checked( 'user_registration_allow_usage_tracking', false ) ) {
 				return array();

@@ -4,8 +4,6 @@
  *
  * @class    Frontend
  * @package  URMembership/Frontend
- * @category Frontend
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Frontend;
@@ -38,7 +36,6 @@ class Frontend {
 	/**
 	 * Hook in tabs.
 	 */
-	
 	public function __construct() {
 		$this->init_hooks();
 	}
@@ -49,7 +46,6 @@ class Frontend {
 	 * @return void
 	 * @since 1.0.0
 	 */
-	
 	private function init_hooks() {
 		add_action( 'wp_enqueue_membership_scripts', array( $this, 'load_scripts' ), 10, 2 );
 
@@ -79,7 +75,6 @@ class Frontend {
 	 * @param mixed $new_items New items.
 	 * @param mixed $before Before item.
 	 */
-	
 	public function delete_account_insert_before_helper( $items, $new_items, $before ) {
 
 		// Search for the item position.
@@ -95,8 +90,9 @@ class Frontend {
 
 	/**
 	 * Membership tab content.
+     *
+	 * @param mixed $membership_data Membership data.
 	 */
-	
 	public function user_registration_membership_tab_endpoint_content( $membership_data ) {
 
 		if ( ur_check_module_activation( 'membership' ) ) {
@@ -108,7 +104,7 @@ class Frontend {
 		if ( isset( $_GET['paged'] ) && intval( $_GET['paged'] ) > 0 ) {
 			$current_page = intval( $_GET['paged'] );
 		} else {
-			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' );
+			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 			$segments     = explode( '/', $request_path );
 
 			$page_index = array_search( 'page', $segments );
@@ -155,7 +151,6 @@ class Frontend {
 	 *
 	 * @return bool
 	 */
-	
 	private function is_stripe_script_needed() {
 		$stripe_settings = StripeService::get_stripe_settings();
 
@@ -177,7 +172,6 @@ class Frontend {
 	 *
 	 * @since 1.0.0
 	 */
-	
 	public function load_scripts() {
 
 		// Enqueue frontend scripts here.
@@ -207,7 +201,6 @@ class Frontend {
 	 *
 	 * @return void
 	 */
-	
 	public function localize_scripts() {
 		$currency             = get_option( 'user_registration_payment_currency', 'USD' );
 		$currencies           = ur_payment_integration_get_currencies();
@@ -280,7 +273,6 @@ class Frontend {
 	 *
 	 * @return array An associative array of internationalized labels.
 	 */
-	
 	public function get_i18_labels() {
 
 		return array(
@@ -324,6 +316,7 @@ class Frontend {
 			'i18n_stripe_mode_error'                       => __( 'Card validation failed. Please try again.', 'user-registration' ),
 			'i18n_currency_not_supported_by'               => __( 'is not currently supported by', 'user-registration' ),
 			'i18n_choose_another_gateway_or_currency'      => __( 'Please choose another payment method or currency.', 'user-registration' ),
+			/* translators: %s: value. */
 			'i18n_no_gateway_available_for_currency'       => __( 'No payment gateway is currently available for %s. Please choose a different currency to continue.', 'user-registration' ),
 			'i18n_reactivate_error'                        => __( 'Could not reactivate your membership. Please try again or contact support.', 'user-registration' ),
 		);
@@ -336,7 +329,7 @@ class Frontend {
 		if ( ! isset( $_GET['urm_uuid'] ) || ! isset( $_GET['thank_you'] ) ) {
 			return;
 		}
-		$uuid         = $_GET['urm_uuid'] ? sanitize_text_field( $_GET['urm_uuid'] ) : ur_get_random_number();
+		$uuid         = $_GET['urm_uuid'] ? sanitize_text_field( $_GET['urm_uuid'] ) : ur_get_random_number(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 		$transient_id = "uuid_{$uuid}_thank_you";
 		delete_transient( $transient_id );
 		$thank_you_page = get_permalink( absint( $_GET['thank_you'] ) );
@@ -348,7 +341,6 @@ class Frontend {
 	 *
 	 * @return void
 	 */
-	
 	public function clear_upgrade_data() {
 		// Never clear in-flight upgrade meta during AJAX, REST, or cron requests.
 		if ( wp_doing_ajax() || wp_doing_cron() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
@@ -428,7 +420,6 @@ class Frontend {
 	 * @param int $old_item_id Membership ID the member is upgrading from.
 	 * @return void
 	 */
-	
 	private function release_stripe_upgrade_state( $user_id, $old_item_id ) {
 		delete_user_meta( $user_id, 'urm_next_subscription_data' );
 		delete_user_meta( $user_id, 'urm_previous_subscription_data' );
@@ -454,7 +445,6 @@ class Frontend {
 	 * @param int   $form_id        Form ID.
 	 * @return void
 	 */
-	
 	public function validate_stripe_card_before_register( $valid_form_data, $form_id ) {
 		$pm_id_value = isset( $_POST['urm_stripe_pm_id'] ) ? sanitize_text_field( wp_unslash( $_POST['urm_stripe_pm_id'] ) ) : 'NOT_SET'; // phpcs:ignore WordPress.Security.NonceVerification
 

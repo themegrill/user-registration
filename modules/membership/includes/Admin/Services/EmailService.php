@@ -1,5 +1,4 @@
 <?php
-
 /**
  * EmailService.php
  *
@@ -7,7 +6,6 @@
  *
  * @class    EmailService.php
  * @package  Coupons
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Services;
@@ -21,8 +19,16 @@ use WPEverest\URMembership\Emails\User\UR_Settings_Membership_Ended_User_Email;
 use WPEverest\URMembership\Emails\User\UR_Settings_Membership_Expiring_Soon_User_Email;
 use WPEverest\URMembership\Emails\User\UR_Settings_Membership_Renewal_Reminder_User_Email;
 
+/**
+ * EmailService class.
+ */
 class EmailService {
 
+	/**
+	 * Email type.
+	 *
+	 * @var mixed
+	 */
 	protected $email_type, $logger;
 
 	/**
@@ -35,12 +41,11 @@ class EmailService {
 	/**
 	 * Send email
 	 *
-	 * @param $data
-	 * @param $type
+	 * @param mixed $data
+	 * @param mixed $type
 	 *
 	 * @return bool|mixed|void
 	 */
-	
 	public function send_email( $data, $type ) {
 		if ( ! isset( $data['member_id'] ) ) {
 			$this->logger->notice( 'Send Email:Registration: Member Id not Present.', array( 'source' => 'ur-membership-email-logs' ) );
@@ -84,11 +89,10 @@ class EmailService {
 	/**
 	 * Send user register email
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return bool|mixed|void
 	 */
-	
 	public function send_user_register_email( $data ) {
 		$user_id = absint( $data['member_id'] );
 
@@ -148,7 +152,6 @@ class EmailService {
 	 * @param int $user_id Member user ID.
 	 * @return bool
 	 */
-	
 	private function is_member_payment_completed( $user_id ) {
 		$order = ( new \WPEverest\URMembership\Admin\Repositories\MembersOrderRepository() )->get_member_orders( $user_id );
 
@@ -162,11 +165,10 @@ class EmailService {
 	/**
 	 * Send user register email
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return bool|mixed|void
 	 */
-	
 	public function send_user_register_admin_email( $data ) {
 		if ( ! ur_option_checked( 'user_registration_enable_admin_email', true ) ) {
 			return;
@@ -210,11 +212,10 @@ class EmailService {
 	/**
 	 * Send payment successful email
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return bool|mixed|void
 	 */
-	
 	public function send_payment_successful_email( $data ) {
 		$user_id              = absint( $data['member_id'] );
 		$user                 = get_user_by( 'ID', $user_id );
@@ -259,7 +260,6 @@ class EmailService {
 	 *
 	 * @return bool
 	 */
-	
 	public static function send_payment_successful_admin_email( $data ) {
 		$user_id              = absint( $data['member_id'] );
 		$user                 = get_user_by( 'ID', $user_id );
@@ -305,10 +305,9 @@ class EmailService {
 	/**
 	 * Send payment retry failed email (single retry attempt failed)
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 * @return mixed|void
 	 */
-	
 	public static function send_payment_retry_failed_email( $data ) {
 		$user_id              = absint( $data['member_id'] );
 		$user                 = get_user_by( 'ID', $user_id );
@@ -342,10 +341,9 @@ class EmailService {
 	/**
 	 * Send payment retry cancel email (final cancellation after retries exhausted)
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 * @return mixed|void
 	 */
-	
 	public static function send_payment_retry_cancel_email( $data ) {
 		$user_id              = absint( $data['member_id'] );
 		$user                 = get_user_by( 'ID', $user_id );
@@ -438,11 +436,10 @@ class EmailService {
 	/**
 	 * Validate email fields
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return bool
 	 */
-	
 	public function validate_email_fields( $data ) {
 		if ( ! isset( $data['order'] ) ) {
 			$this->logger->notice( 'Send Email:Registration:Payment Order not present.', array( 'source' => 'ur-membership-email-logs' ) );
@@ -466,11 +463,10 @@ class EmailService {
 	/**
 	 * Send membership cancellation email user
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return bool|mixed|void
 	 */
-	
 	public function send_membership_cancellation_email_user( $data ) {
 		if ( ! $this->validate_email_fields( $data ) || ! self::is_membership_email_enabled( 'user_registration_enable_membership_cancellation_user_email' ) ) {
 			return false;
@@ -525,8 +521,8 @@ class EmailService {
 	 *
 	 * @return bool Returns true if the option is set to true, false otherwise.
 	 * @since 1.0.0
+	 * @param mixed $option Option.
 	 */
-	
 	public static function is_membership_email_enabled( $option ) {
 		return ur_string_to_bool( get_option( $option, true ) );
 	}
@@ -534,11 +530,10 @@ class EmailService {
 	/**
 	 * Send membership cancellation email admin
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return bool|mixed|void
 	 */
-	
 	public function send_membership_cancellation_email_admin( $data ) {
 		$user_id = absint( $data['member_id'] );
 		$form_id = ur_get_form_id_by_userid( $user_id );
@@ -583,11 +578,10 @@ class EmailService {
 	/**
 	 * Send membership downgraded to free plan email to the member.
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return bool|mixed|void
 	 */
-	
 	public function send_membership_downgraded_free_email_user( $data ) {
 		if ( empty( $data['member_id'] ) || empty( $data['membership'] ) || ! ur_string_to_bool( get_option( 'user_registration_enable_membership_downgraded_free_user_email', true ) ) ) {
 			return false;
@@ -623,11 +617,10 @@ class EmailService {
 	/**
 	 * Send membership downgraded to free plan email to admin.
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return bool|mixed|void
 	 */
-	
 	public function send_membership_downgraded_free_email_admin( $data ) {
 		if ( empty( $data['member_id'] ) || empty( $data['membership'] ) || ! ur_string_to_bool( get_option( 'user_registration_enable_membership_downgraded_free_admin_email', true ) ) ) {
 			return false;
@@ -775,17 +768,19 @@ class EmailService {
 	/**
 	 * Send user register email
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return bool|mixed|void
 	 */
-	
 	public function send_user_backend_register_email( $data ) {
 
 		$membership_title = get_the_title( $data['membership'] );
 		$subject          = __( 'Congratulations! Registration completed', 'user-registration' );
+		/* translators: %s: value, %1$s: value, %2$s: value. */
 		$message          = sprintf( __( 'Hi, %s', 'user-registration' ), $data['username'] ) . "\n\n";
+		/* translators: %s: value, %1$s: value, %2$s: value. */
 		$message         .= sprintf( __( 'Account created successfully under membership <b><i>%s</i></b>.', 'user-registration' ), $membership_title ) . "\n\n";
+		/* translators: %1$s: value, %2$s: value. */
 		$extra_message    = sprintf( __( '<b>Username: </b><i>%1$s</i> <b>Password: </b><i>%2$s</i> ', 'user-registration' ), $data['username'], $data['password'] ) . "\n\n";
 		$final_greeting   = __( 'Thank You.', 'user-registration' );
 

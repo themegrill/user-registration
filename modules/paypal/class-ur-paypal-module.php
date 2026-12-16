@@ -16,7 +16,6 @@ class User_Registration_Paypal_Module {
 	/**
 	 * User_Registration_Paypal_Module Constructor
 	 */
-	
 	public function __construct() {
 		// Paypal Settings Hooks.
 		if ( is_admin() ) {
@@ -35,11 +34,10 @@ class User_Registration_Paypal_Module {
 
 
 	/**
-	 * raw_settings
+	 * Raw_settings
 	 *
 	 * @return array
 	 */
-	
 	public function raw_settings() {
 		$test_admin_email   = get_option( 'user_registration_global_paypal_test_admin_email', '' );
 		$test_client_id     = get_option( 'user_registration_global_paypal_test_client_id', '' );
@@ -185,7 +183,6 @@ class User_Registration_Paypal_Module {
 	 *
 	 * @param array $settings settings.
 	 */
-	
 	public function get_paypal_settings( $settings ) {
 		$paypal_settings                        = $this->raw_settings();
 		$settings['sections']['paypal_options'] = $paypal_settings;
@@ -194,14 +191,13 @@ class User_Registration_Paypal_Module {
 	}
 
 	/**
-	 * validate_stripe_section
+	 * Validate_stripe_section
 	 *
-	 * @param $form_data
+	 * @param mixed $form_data
 	 *
 	 * @return true[]
-	 * @throws \Stripe\Exception\ApiErrorException
+	 * @throws \Stripe\Exception\ApiErrorException Thrown when the request fails.
 	 */
-	
 	public function validate_paypal_section( $form_data ) {
 
 		$changed  = false;
@@ -351,13 +347,12 @@ class User_Registration_Paypal_Module {
 	}
 
 	/**
-	 * save_section_settings
+	 * Save_section_settings
 	 *
-	 * @param $form_data
+	 * @param mixed $form_data
 	 *
 	 * @return void
 	 */
-	
 	public function save_section_settings( $form_data ) {
 		$section = $this->raw_settings();
 		ur_save_settings_options( $section, $form_data );

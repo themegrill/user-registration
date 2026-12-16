@@ -6,7 +6,9 @@
  * @var array  $membership_content Membership content data
  * @var object $this Membership class instance
  * @var array  $membership_tabs Array of tab configurations
+ * @package UserRegistration
  */
+
 ?>
 <div class="ur-admin-page-topnav" id="ur-lists-page-topnav">
 	<div class="ur-page-title__wrapper">

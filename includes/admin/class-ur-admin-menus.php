@@ -32,7 +32,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * UR_Admin_Menus Constructor.
 		 */
-		
 		public function __construct() {
 
 			// Add menus.
@@ -84,7 +83,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Add Upgradable other fields.
 		 */
-		
 		public function add_upgradable_other_fields() {
 			$fields = array(
 				array(
@@ -149,7 +147,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Add Upgradable extra fields.
 		 */
-		
 		public function add_upgradable_extra_fields() {
 			$field_sections = array(
 				array(
@@ -464,7 +461,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		 *
 		 * @param array $fields Field.
 		 */
-		
 		public function render_upgradable_fields( $fields ) {
 			foreach ( $fields as $field ) {
 				$this->render_upgradable_field( $field );
@@ -476,7 +472,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		 *
 		 * @param array $args Args Data.
 		 */
-		
 		public function render_upgradable_field( $args ) {
 
 			$id       = $args['id'];
@@ -510,7 +505,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		 *
 		 * @return string
 		 */
-		
 		private function get_icon_svg( $base64 = true ) {
 			$svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#82878c" d="M27.58 4a27.9 27.9 0 0 0-5.17 4 27 27 0 0 0-4.09 5.08 33.06 33.06 0 0 1 2 4.65A23.78 23.78 0 0 1 24 12.15V18a8 8 0 0 1-5.89 7.72l-.21.05a27 27 0 0 0-1.9-8.16A27.9 27.9 0 0 0 9.59 8a27.9 27.9 0 0 0-5.17-4L4 3.77V18a12 12 0 0 0 9.93 11.82h.14a11.72 11.72 0 0 0 3.86 0h.14A12 12 0 0 0 28 18V3.77zM8 18v-5.85a23.86 23.86 0 0 1 5.89 13.57A8 8 0 0 1 8 18zm8-16a3 3 0 1 0 3 3 3 3 0 0 0-3-3z"/></svg>';
 
@@ -524,7 +518,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Add menu items.
 		 */
-		
 		public function admin_menu() {
 
 			$registration_page = add_menu_page(
@@ -657,6 +650,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					add_submenu_page(
 						'user-registration',
 						__( 'Registration Forms', 'user-registration' ),
+						/* translators: %s: value. */
 						'↳ ' . sprintf( __( 'Registration %s', 'user-registration' ), $postfix ),
 						'manage_user_registration',
 						'user-registration',
@@ -683,6 +677,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 				add_submenu_page(
 					'user-registration',
 					__( 'Registration Form', 'user-registration' ),
+					/* translators: %s: value. */
 					sprintf( __( 'Registration %s', 'user-registration' ), $postfix ),
 					'manage_user_registration',
 					'user-registration',
@@ -732,7 +727,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Loads screen options into memory.
 		 */
-		
 		public function registration_page_init() {
 			global $registration_table_list;
 
@@ -792,7 +786,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		 * happens before `admin_init` ever fires — so `admin_init` alone
 		 * can never catch this URL now that the page is gone.
 		 */
-		
 		public function redirect_legacy_tools_page() {
 			if ( empty( $_GET['page'] ) || 'user-registration-status' !== sanitize_text_field( wp_unslash( $_GET['page'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 				return;
@@ -834,7 +827,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Add dashboard sub menu.
 		 */
-		
 		public function dashboard_menu() {
 			$config_remaining_count = ur_site_assistant_config_count();
 
@@ -883,7 +875,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Add new registration menu items.
 		 */
-		
 		public function add_registration_menu() {
 			$add_new_registration_page = add_submenu_page(
 				'user-registration',
@@ -985,7 +976,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Upgrade to pro menu items.
 		 */
-		
 		public function user_registration_upgrade_to_pro_menu() {
 			add_submenu_page(
 				'user-registration',
@@ -1011,7 +1001,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Addons menu item.
 		 */
-		
 		public function addons_menu() {
 			add_submenu_page(
 				'user-registration',
@@ -1026,7 +1015,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Addons page redirection.
 		 */
-		
 		public function redirect_to_addons_page() {
 			wp_safe_redirect( esc_url_raw( admin_url( 'admin.php?page=user-registration-dashboard#features' ) ) );
 			exit;
@@ -1035,7 +1023,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Add license menu item.
 		 */
-		
 		public function activate_license_menu() {
 			add_submenu_page(
 				'user-registration',
@@ -1062,7 +1049,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * License page redirection.
 		 */
-		
 		public function redirect_to_license_tab() {
 			wp_safe_redirect( esc_url_raw( admin_url( 'admin.php?page=user-registration-settings&tab=license' ) ) );
 			exit;
@@ -1075,7 +1061,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		 * @param mixed $option Option.
 		 * @param mixed $value Value.
 		 */
-		
 		public function set_screen_option( $status, $option, $value ) {
 			if ( in_array( $option, array( 'user_registration_per_page' ), true ) ) {
 				return $value;
@@ -1087,7 +1072,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Init the settings page.
 		 */
-		
 		public function registration_page() {
 			global $registration_table_list;
 			$suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
@@ -1166,7 +1150,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public static function get_i18n_admin_data() {
 			$max_upload_size_ini = wp_max_upload_size() / 1024;
 
@@ -1199,7 +1182,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		 * Redirects a single-form, module-inactive site straight to that form's
 		 * editor before any admin output is sent, so the modal can still open.
 		 */
-		
 		public function add_registration_page_init() {
 			$all_forms = ur_get_all_user_registration_form();
 
@@ -1222,7 +1204,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Init the add registration page.
 		 */
-		
 		public function add_registration_page() {
 			$form_id   = isset( $_GET['edit-registration'] ) ? absint( $_GET['edit-registration'] ) : 0; //phpcs:ignore WordPress.Security.NonceVerification
 			$form_data = ( $form_id ) ? UR()->form->get_form( $form_id ) : array();
@@ -1315,7 +1296,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Init the settings page.
 		 */
-		
 		public function settings_page() {
 			UR_Admin_Settings::output();
 		}
@@ -1323,7 +1303,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Init the dashboard page.
 		 */
-		
 		public function dashboard_page() {
 			UR_Admin_Dashboard::output();
 		}
@@ -1333,7 +1312,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		 *
 		 * Adapted from http://www.johnmorrisonline.com/how-to-add-a-fully-functional-custom-meta-box-to-wordpress-navigation-menus/.
 		 */
-		
 		public function add_nav_menu_meta_boxes() {
 			add_meta_box(
 				'user_registration_endpoints_nav_link',
@@ -1351,7 +1329,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Output menu links.
 		 */
-		
 		public function nav_menu_links() {
 			// Get items from account menu.
 			$endpoints = ur_get_account_menu_items();
@@ -1428,7 +1405,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		 *
 		 * @throws Exception Throws exception if error in json.
 		 */
-		
 		private function get_edit_form_field( $form_data ) {
 			$form_row_data = array();
 
@@ -1644,7 +1620,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		 *
 		 * @throws Exception Throw exception if empty form data.
 		 */
-		
 		public static function get_admin_field( $single_field ) {
 
 			if ( empty( $single_field->field_key ) ) {
@@ -1668,7 +1643,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Get registered user form fields.
 		 */
-		
 		private function get_registered_user_form_fields() {
 
 			$registered_form_fields = ur_get_user_field_only();
@@ -1685,7 +1659,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		/**
 		 * Get Registered other form field.
 		 */
-		
 		private function get_registered_other_form_fields() {
 
 			$registered_form_fields = ur_get_other_form_fields();
@@ -1709,7 +1682,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		 *
 		 * @param mixed $field Fields.
 		 */
-		
 		public function ur_get_list( $field ) {
 
 			$class_name = ur_load_form_field_class( $field );

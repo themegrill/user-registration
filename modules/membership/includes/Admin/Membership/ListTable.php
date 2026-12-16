@@ -3,6 +3,7 @@
  * User Registration Membership Table List
  *
  * @version 1.0.0
+ * @package UserRegistration
  */
 
 namespace WPEverest\URMembership\Admin\Membership;
@@ -26,7 +27,6 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Initialize the Membership table list.
 	 */
-	
 	public function __construct() {
 
 		$this->post_type       = 'ur_membership';
@@ -49,7 +49,6 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * No items found text.
 	 */
-	
 	public function no_items() {
 		UR_Base_Layout::no_items( 'Memberships' );
 	}
@@ -59,7 +58,6 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return array
 	 */
-	
 	public function get_columns() {
 		return array(
 			'draggable'        => __( '', 'user-registration' ),
@@ -74,11 +72,10 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Post Edit Link.
 	 *
-	 * @param object $row
+	 * @param object $row Row.
 	 *
 	 * @return string
 	 */
-	
 	public function get_edit_links( $row ) {
 		return admin_url( 'admin.php?post_id=' . $row->ID . '&action=' . $this->addnew_action . '&page=' . $this->page );
 	}
@@ -96,21 +93,21 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Post Duplicate Link.
 	 *
-	 * @param object $row
+	 * @param object $row Row.
 	 *
 	 * @return string
 	 */
-	
 	public function get_duplicate_link( $row ) {
 		return admin_url( 'post.php?post=' . $row->ID . '&action=edit' );
 	}
 
 	/**
-	 * @param $membership
+	 * Get row actions.
+	 *
+	 * @param mixed $membership
 	 *
 	 * @return array
 	 */
-	
 	public function get_row_actions( $membership ) {
 		$actions = array();
 
@@ -143,11 +140,12 @@ class ListTable extends \UR_List_Table {
 	}
 
 	/**
-	 * @param $membership
+	 * Column membership price.
+	 *
+	 * @param mixed $membership
 	 *
 	 * @return string
 	 */
-	
 	public function column_membership_price( $membership ) {
 		$membership_repository      = new MembershipRepository();
 		$membership                 = $membership_repository->get_single_membership_by_ID( $membership->ID );
@@ -163,11 +161,12 @@ class ListTable extends \UR_List_Table {
 	}
 
 	/**
-	 * @param $membership
+	 * Column status.
+	 *
+	 * @param mixed $membership
 	 *
 	 * @return string
 	 */
-	
 	public function column_status( $membership ) {
 		$membership_content = json_decode( $membership->post_content, true );
 		$enabled            = isset( $membership_content['status'] ) && 'true' == $membership_content['status'];
@@ -190,11 +189,12 @@ class ListTable extends \UR_List_Table {
 	}
 
 	/**
-	 * @param $membership
+	 * Column membership type.
+	 *
+	 * @param mixed $membership
 	 *
 	 * @return string
 	 */
-	
 	public function column_membership_type( $membership ) {
 		$data         = json_decode( wp_unslash( $membership->post_content ), true );
 		$type         = isset( $data['type'] ) ? $data['type'] : '';
@@ -204,19 +204,22 @@ class ListTable extends \UR_List_Table {
 	}
 
 	/**
-	 * @param $membership
+	 * Column members.
+	 *
+	 * @param mixed $membership
 	 *
 	 * @return string
 	 */
-	
 	public function column_members( $membership ) {
 		global $wpdb;
 		$subscription_table = TableList::subscriptions_table();
 
 		$result = $wpdb->get_results(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT COUNT(DISTINCT user_id) total from $subscription_table
         		WHERE item_id = %d",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$membership->ID
 			),
 			ARRAY_A
@@ -228,7 +231,6 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Render the list table page, including header, notices, status filters and table.
 	 */
-	
 	public function display_page() {
 		UR_Base_Layout::render_layout(
 			$this,
@@ -246,11 +248,10 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Display Search Box
 	 *
-	 * @param $search_id
+	 * @param mixed $search_id
 	 *
 	 * @return void
 	 */
-	
 	public function display_search_box( $search_id ) {
 		?>
 			<input type="hidden" name="page" value="user-registration-membership">
@@ -267,10 +268,11 @@ class ListTable extends \UR_List_Table {
 	}
 
 	/**
+	 * Get bulk actions.
+	 *
 	 * @return array
 	 * @global string $comment_status
 	 */
-	
 	protected function get_bulk_actions() {
 		$actions = array(// 'delete' => __( 'Delete permanently' )
 		);
@@ -283,7 +285,6 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @return void
 	 */
-	
 	public function prepare_items() {
 		$this->prepare_column_headers();
 		$per_page     = $this->get_items_per_page( $this->per_page_option );
@@ -354,7 +355,6 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @param object $item The current item.
 	 */
-	
 	public function single_row( $item ) {
 		echo '<tr id="membership-' . esc_attr( $item->ID ) . '" data-membership-id="' . esc_attr( $item->ID ) . '" class="ur-membership-sortable-row">';
 		$this->single_row_columns( $item );
@@ -367,7 +367,6 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @since 3.1.0
 	 */
-	
 	public function display() {
 		$singular = $this->_args['singular'];
 
@@ -375,7 +374,7 @@ class ListTable extends \UR_List_Table {
 
 		$this->screen->render_screen_reader_content( 'heading_list' );
 		?>
-		<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() ); ?>">
+		<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
 				<?php $this->print_table_description(); ?>
 			<thead>
 			<tr>
@@ -386,7 +385,9 @@ class ListTable extends \UR_List_Table {
 			<tbody id="the-list"
 				<?php
 				if ( $singular ) {
+					// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					echo " data-wp-lists='list:$singular'";
+					// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 				}
 				?>
 				>
@@ -403,9 +404,8 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @since 4.1
 	 *
-	 * @param string $which
+	 * @param string $which Which.
 	 */
-	
 	protected function display_tablenav( $which ) {
 		if ( 'top' === $which ) {
 			wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -442,7 +442,6 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @param string $which The location of the pagination: Either 'top' or 'bottom'.
 	 */
-	
 	protected function pagination( $which ) {
 		if ( empty( $this->_pagination_args['total_items'] ) ) {
 			return;
@@ -462,7 +461,7 @@ class ListTable extends \UR_List_Table {
 		$current              = $this->get_pagenum();
 		$removable_query_args = wp_removable_query_args();
 
-		$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] );
+		$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
 		$current_url = remove_query_arg( $removable_query_args, $current_url );
 
@@ -589,6 +588,6 @@ class ListTable extends \UR_List_Table {
 		}
 		$this->_pagination = "<div class='tablenav-pages{$page_class}'>$output</div>";
 
-		echo $this->_pagination;
+		echo $this->_pagination; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 	}
 }

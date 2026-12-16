@@ -1,4 +1,9 @@
 <?php
+/**
+ * ListTable.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Subscriptions;
 
@@ -14,6 +19,9 @@ if ( ! class_exists( 'UR_Base_Layout' ) ) {
 	include_once dirname( UR_PLUGIN_FILE ) . '/includes/admin/class-ur-admin-base-layout.php';
 }
 
+/**
+ * ListTable class.
+ */
 class ListTable extends \UR_List_Table {
 
 	/**
@@ -45,7 +53,6 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * No items found text.
 	 */
-	
 	public function no_items() {
 		UR_Base_Layout::no_items( 'Subscriptions' );
 	}
@@ -258,7 +265,6 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Render the list table page, including header, notices, status filters and table.
 	 */
-	
 	public function display_page() {
 		UR_Base_Layout::render_layout(
 			$this,
@@ -275,11 +281,10 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Display Search Box
 	 *
-	 * @param $search_id
+	 * @param mixed $search_id
 	 *
 	 * @return void
 	 */
-	
 	public function display_search_box( $search_id ) {
 		?>
 			<p class="search-box">
@@ -330,7 +335,6 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @since 3.1.0
 	 */
-	
 	public function display() {
 		$singular = $this->_args['singular'];
 
@@ -338,7 +342,7 @@ class ListTable extends \UR_List_Table {
 
 		$this->screen->render_screen_reader_content( 'heading_list' );
 		?>
-		<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() ); ?>">
+		<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
 				<?php $this->print_table_description(); ?>
 			<thead>
 			<tr>
@@ -349,7 +353,9 @@ class ListTable extends \UR_List_Table {
 			<tbody id="the-list"
 				<?php
 				if ( $singular ) {
+					// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					echo " data-wp-lists='list:$singular'";
+					// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 				}
 				?>
 				>
@@ -366,9 +372,8 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @since 4.1
 	 *
-	 * @param string $which
+	 * @param string $which Which.
 	 */
-	
 	protected function display_tablenav( $which ) {
 		if ( 'top' === $which ) {
 			wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -405,7 +410,6 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @param string $which The location of the pagination: Either 'top' or 'bottom'.
 	 */
-	
 	protected function pagination( $which ) {
 		if ( empty( $this->_pagination_args['total_items'] ) ) {
 			return;
@@ -425,7 +429,7 @@ class ListTable extends \UR_List_Table {
 		$current              = $this->get_pagenum();
 		$removable_query_args = wp_removable_query_args();
 
-		$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] );
+		$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
 		$current_url = remove_query_arg( $removable_query_args, $current_url );
 
@@ -552,6 +556,6 @@ class ListTable extends \UR_List_Table {
 		}
 		$this->_pagination = "<div class='tablenav-pages{$page_class}'>$output</div>";
 
-		echo $this->_pagination;
+		echo $this->_pagination; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 	}
 }

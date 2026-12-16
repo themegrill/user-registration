@@ -1,4 +1,9 @@
 <?php
+/**
+ * MembershipListingShortcode.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Views\Shortcode;
 
@@ -34,7 +39,6 @@ class MembershipListingShortcode {
 	 * @param array  $attributes Shortcode attributes.
 	 * @param string $shortcode Shortcode itself.
 	 */
-	
 	public static function render_template( $attributes, $shortcode ) {
 		global $wp, $post;
 

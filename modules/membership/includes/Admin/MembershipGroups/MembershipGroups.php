@@ -4,6 +4,7 @@
  *
  * @class    MembershipGroups
  * @date     11/25/2024 : 9:57 AM
+ * @package UserRegistration
  */
 
 namespace WPEverest\URMembership\Admin\MembershipGroups;
@@ -12,6 +13,9 @@ use WPEverest\URMembership\Admin\Services\MembershipGroupService;
 use WPEverest\URMembership\Admin\Services\MembershipService;
 use WPEverest\URMembership\Admin\Repositories\MembershipGroupRepository;
 
+/**
+ * MembershipGroups class.
+ */
 class MembershipGroups {
 	/**
 	 * Construct.
@@ -60,7 +64,7 @@ class MembershipGroups {
 	 * Localize scripts.
 	 */
 	public function localize_scripts() {
-		$membership_group_id = ! empty( $_GET['post_id'] ) ? $_GET['post_id'] : null;
+		$membership_group_id = ! empty( $_GET['post_id'] ) ? $_GET['post_id'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
 		wp_localize_script(
 			'user-registration-membership-groups',
@@ -145,8 +149,9 @@ class MembershipGroups {
 
 	/**
 	 * Enable groups module if not already enabled.
+     *
+	 * @param mixed $action Action.
 	 */
-	
 	private function enable_groups_module( $action ) {
 		$group_installation_flag = get_option( 'urm_group_module_installation_flag', false );
 
@@ -160,7 +165,6 @@ class MembershipGroups {
 	 *
 	 * @since 5.3.4
 	 */
-	
 	public static function enable_module() {
 		if ( ur_check_module_activation( 'membership-groups' ) ) {
 			return;

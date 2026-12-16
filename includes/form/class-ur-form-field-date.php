@@ -26,7 +26,6 @@ class UR_Form_Field_Date extends UR_Form_Field {
 	/**
 	 * Get Instance of class.
 	 */
-	
 	public static function get_instance() {
 		// If the single instance hasn't been set, set it now.
 		if ( is_null( self::$_instance ) ) {
@@ -39,7 +38,6 @@ class UR_Form_Field_Date extends UR_Form_Field {
 	/**
 	 * Constructor.
 	 */
-	
 	public function __construct() {
 
 		$this->id                       = 'user_registration_date';
@@ -58,7 +56,6 @@ class UR_Form_Field_Date extends UR_Form_Field {
 	/**
 	 * Get Registered admin fields.
 	 */
-	
 	public function get_registered_admin_fields() {
 
 		return '<li id="' . esc_attr( $this->id ) . '_list " class="ur-registered-item draggable" data-field-id="' . esc_attr( $this->id ) . '"><span class="' . esc_attr( $this->registered_fields_config['icon'] ) . '"></span>' . esc_html( $this->registered_fields_config['label'] ) . '</li>';
@@ -72,7 +69,6 @@ class UR_Form_Field_Date extends UR_Form_Field {
 	 * @param [string] $filter_hook Hook.
 	 * @param [int]    $form_id Form id.
 	 */
-	
 	public function validation( $single_form_field, $form_data, $filter_hook, $form_id ) {
 		$value       = $form_data->value;
 		$field_label = $single_form_field->general_setting->field_name;
@@ -170,7 +166,6 @@ class UR_Form_Field_Date extends UR_Form_Field {
 	 * @param [object] $form_data Form Data.
 	 * @return void
 	 */
-	
 	private function validate_min_date( $date, $min_date, $filter_hook, $field_label, $form_data ) {
 		$date_timestamp     = strtotime( str_replace( '/', '-', $date ) );
 		$min_date_timestamp = strtotime( $min_date );
@@ -194,14 +189,13 @@ class UR_Form_Field_Date extends UR_Form_Field {
 	/**
 	 * Validate whether date is past the max date.
 	 *
-	 * @param [string]           $date Date.
-	 * @param [string]           $max_date Max Date.
-	 * @param [string]           $filter_hook Filter Hook.
-	 * @param [string]           $field_label Field Label.
-	 * @param [object] Form Data.
+	 * @param [string] $date Date.
+	 * @param [string] $max_date Max Date.
+	 * @param [string] $filter_hook Filter Hook.
+	 * @param [string] $field_label Field Label.
+	 * @param object   $form_data Form Data.
 	 * @return void
 	 */
-	
 	private function validate_max_date( $date, $max_date, $filter_hook, $field_label, $form_data ) {
 		$date_timestamp     = strtotime( str_replace( '/', '-', $date ) );
 		$max_date_timestamp = strtotime( $max_date );
@@ -228,7 +222,6 @@ class UR_Form_Field_Date extends UR_Form_Field {
 	 *
 	 * @param string $date_string Date.
 	 */
-	
 	private function is_valid_date( $date_string ) {
 
 		$date = date_parse( $date_string );

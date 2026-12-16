@@ -28,7 +28,6 @@ if ( ! class_exists( 'UR_Settings_Import_Export' ) ) :
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 
 			$this->id    = 'advanced';
@@ -43,8 +42,8 @@ if ( ! class_exists( 'UR_Settings_Import_Export' ) ) :
 		 * Get sections.
 		 *
 		 * @return array
+		 * @param mixed $sections Sections.
 		 */
-		
 		public function get_parts( $sections ) {
 			global $current_section;
 
@@ -61,7 +60,6 @@ if ( ! class_exists( 'UR_Settings_Import_Export' ) ) :
 		/**
 		 * Output the settings.
 		 */
-		
 		public function output() {
 
 			global $current_section;
@@ -85,7 +83,6 @@ if ( ! class_exists( 'UR_Settings_Import_Export' ) ) :
 		/**
 		 * Save settings
 		 */
-		
 		public function save() {
 
 			global $current_section;

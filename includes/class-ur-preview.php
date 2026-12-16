@@ -30,7 +30,6 @@ class UR_Preview {
 	/**
 	 * Constructor
 	 */
-	
 	public function __construct() {
 		add_action( 'init', array( $this, 'init' ) );
 	}
@@ -38,7 +37,6 @@ class UR_Preview {
 	/**
 	 * Init hook function.
 	 */
-	
 	public function init() {
 		if ( is_admin() ) {
 			return;
@@ -85,7 +83,6 @@ class UR_Preview {
 	 *
 	 * @return bool
 	 */
-	
 	public static function is_login_preview() {
 		if ( ! isset( $_GET['ur_login_preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return false;
@@ -110,7 +107,6 @@ class UR_Preview {
 	 * @param string $nonce_action Nonce action.
 	 * @return bool
 	 */
-	
 	private static function current_user_can_preview( $nonce_action ) {
 		if ( ! is_user_logged_in() || ! current_user_can( 'manage_user_registration' ) ) {
 			return false;
@@ -136,7 +132,6 @@ class UR_Preview {
 	 *
 	 * @return int
 	 */
-	
 	private static function get_requested_form_id() {
 		if ( ! isset( $_GET['form_id'] ) || ! is_scalar( $_GET['form_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return 0;
@@ -150,7 +145,6 @@ class UR_Preview {
 	 *
 	 * @return void
 	 */
-	
 	public function deny_preview_access() {
 		wp_die(
 			esc_html__( 'Sorry, you are not allowed to preview this.', 'user-registration' ),
@@ -164,7 +158,6 @@ class UR_Preview {
 	 *
 	 * @return void
 	 */
-	
 	public function enforce_form_preview_post_type() {
 		$form_id = self::get_requested_form_id();
 
@@ -179,7 +172,6 @@ class UR_Preview {
 	 * @param int $form_id Form id.
 	 * @return string
 	 */
-	
 	public static function get_form_preview_url( $form_id ) {
 		return add_query_arg(
 			array(
@@ -197,7 +189,6 @@ class UR_Preview {
 	 * @param string $email_id Email setting id.
 	 * @return string
 	 */
-	
 	public static function get_email_preview_url( $email_id ) {
 		return add_query_arg(
 			array(
@@ -213,7 +204,6 @@ class UR_Preview {
 	 *
 	 * @param string $link Link.
 	 */
-	
 	public function edit_form_link( $link ) {
 		$form_id       = self::get_requested_form_id();
 		$edit_form_url = add_query_arg(
@@ -233,7 +223,6 @@ class UR_Preview {
 	 *
 	 * @param WP_Query $q Query instance.
 	 */
-	
 	public function pre_get_posts( $q ) {
 		// Limit one post to query.
 		if ( $q->is_main_query() ) {
@@ -246,7 +235,6 @@ class UR_Preview {
 	 *
 	 * @param array $templates A list of template candidates, in descending order of priority.
 	 */
-	
 	public function template_include( $templates ) {
 		return array( 'page.php', 'single.php', 'index.php' );
 	}
@@ -254,7 +242,6 @@ class UR_Preview {
 	/**
 	 * Handles the preview of form.
 	 */
-	
 	public function handle_preview() {
 		if ( ! self::current_user_can_preview( self::FORM_PREVIEW_NONCE ) ) {
 			return;
@@ -275,7 +262,6 @@ class UR_Preview {
 	 * @param  string $title Existing title.
 	 * @return string
 	 */
-	
 	public static function form_preview_title( $title ) {
 		$form_id = self::get_requested_form_id();
 
@@ -297,7 +283,6 @@ class UR_Preview {
 	 * @param string $content Page/Post content.
 	 * @return string
 	 */
-	
 	public function form_preview_content( $content ) {
 		$form_id = self::get_requested_form_id();
 
@@ -323,7 +308,6 @@ class UR_Preview {
 	 *
 	 * @since 4.0
 	 */
-	
 	public function ur_form_preview_template( $template ) {
 
 		if ( is_embed() ) {
@@ -388,7 +372,6 @@ class UR_Preview {
 	 *
 	 * @since 4.0
 	 */
-	
 	public static function generate_form_preview() {
 		$form_id = self::get_requested_form_id();
 
@@ -416,7 +399,6 @@ class UR_Preview {
 	/**
 	 * Handles the preview of login form.
 	 */
-	
 	public function handle_login_preview() {
 		if ( ! is_user_logged_in() ) {
 			return;
@@ -432,11 +414,11 @@ class UR_Preview {
 	 * @param  string $title Existing title.
 	 * @return string
 	 */
-	
 	public static function login_form_preview_title( $title ) {
 		if ( in_the_loop() ) {
 			/*
-			translators: %s - Form name. */
+			 * Translators: %s - Form name.
+			 */
 			// return sprintf( esc_html__( '%s &ndash; Preview', 'user-registration' ), sanitize_text_field( 'Login Form' ) );.
 			return '';
 		}
@@ -450,7 +432,6 @@ class UR_Preview {
 	 * @param string $content Page/Post content.
 	 * @return string
 	 */
-	
 	public function login_form_preview_content( $content ) {
 
 		/**
@@ -486,7 +467,6 @@ class UR_Preview {
 	 *
 	 * @return string
 	 */
-	
 	public function handle_email_preview() {
 		if ( ! self::current_user_can_preview( self::EMAIL_PREVIEW_NONCE ) ) {
 			$this->deny_preview_access();
@@ -573,7 +553,6 @@ class UR_Preview {
 	 *
 	 * @since 4.0
 	 */
-	
 	public static function side_panel_content() {
 
 		$is_pro_active = is_plugin_active( 'user-registration-pro/user-registration.php' );

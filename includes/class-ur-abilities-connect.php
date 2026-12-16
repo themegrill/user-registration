@@ -31,7 +31,6 @@ class UR_Abilities_Connect {
 	const ADAPTER_SHA256 = 'baab734f26bd347a87947d141bb0728a8594ab7f17af03d2ae2e95e31d828b5b';
 
 	/** Hook the Connect card and its requests. */
-	
 	public static function init() {
 		add_filter( 'user_registration_settings_advanced_ai_integration', array( __CLASS__, 'add_settings' ), 15 );
 		add_filter( 'user_registration_admin_field_ur_ai_connect', array( __CLASS__, 'render' ), 10, 2 );
@@ -50,7 +49,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return WP_User|null
 	 */
-	
 	public static function ai_user() {
 		$users = get_users(
 			array(
@@ -69,7 +67,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return string Escaped markup, empty while there is no AI user.
 	 */
-	
 	private static function connections_html() {
 		$user = self::ai_user();
 
@@ -107,7 +104,6 @@ class UR_Abilities_Connect {
 	 * @param string $app_name Name of the AI app. It is the name of the application password, so it shows in the activity log.
 	 * @return array|WP_Error login, password (shown once), code (the login for the connection), endpoint and snippets.
 	 */
-	
 	public static function create_connection( $app_name ) {
 		if ( ! wp_is_application_passwords_available() ) {
 			return UR_Abilities_Error::make( 'ur_ai_app_passwords_off', __( 'Application passwords are turned off on this site. Your host or a security plugin may have turned them off.', 'user-registration' ), 400 );
@@ -149,7 +145,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return WP_User|WP_Error
 	 */
-	
 	private static function create_user() {
 		$host  = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 		$login = 'ur-ai-assistant';
@@ -181,7 +176,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return int How many passwords were removed.
 	 */
-	
 	public static function revoke_connections() {
 		$user  = self::ai_user();
 		$count = 0;
@@ -204,7 +198,6 @@ class UR_Abilities_Connect {
 	 * @param string $code     The login, as one code.
 	 * @return array claude, cursor, codex and prompt.
 	 */
-	
 	public static function snippets( $endpoint, $code ) {
 		$name = sanitize_title( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
 		$name = '' === $name ? 'my-site' : $name;
@@ -255,7 +248,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return array Key => label, snippet (key in snippets()) and intro.
 	 */
-	
 	public static function apps() {
 		return array(
 			'claude' => array(
@@ -306,7 +298,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return array Checks, each with id, label, ok and fix.
 	 */
-	
 	public static function checks() {
 		// Start the REST server before reading abilities. MCP Adapter 0.6.1 hooks its own abilities on rest_api_init; reading them first logs a notice for each.
 		$routes    = rest_get_server()->get_routes();
@@ -399,7 +390,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return string install, activate, or an empty string when nothing can be done here.
 	 */
-	
 	private static function adapter_step() {
 		if ( ! function_exists( 'wp_register_ability' ) ) {
 			return '';
@@ -423,7 +413,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return true|WP_Error
 	 */
-	
 	public static function install_adapter() {
 		if ( 'install' === self::adapter_step() ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -482,7 +471,6 @@ class UR_Abilities_Connect {
 	 * @param string               $package Address of the package.
 	 * @return string|WP_Error|bool The downloaded and checked file, an error, or the reply of another package untouched.
 	 */
-	
 	public static function verify_adapter_download( $reply, $package ) {
 		if ( self::ADAPTER_ZIP !== $package ) {
 			return $reply;
@@ -510,7 +498,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return true|WP_Error
 	 */
-	
 	private static function activate_adapter() {
 		$activated = activate_plugin( self::ADAPTER_FILE );
 
@@ -524,7 +511,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return array|null time (Unix), app and user_id, or null when there has been none.
 	 */
-	
 	public static function last_call() {
 		$call = get_option( self::LAST_CALL_OPTION );
 
@@ -542,7 +528,6 @@ class UR_Abilities_Connect {
 	 * @param array|null $call Last call, or null to read the saved one.
 	 * @return bool
 	 */
-	
 	public static function caller_is_admin( $call = null ) {
 		$call = null === $call ? self::last_call() : $call;
 
@@ -564,7 +549,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return array Level (read, write, delete) => label and questions.
 	 */
-	
 	public static function prompts() {
 		return array(
 			'read'   => array(
@@ -605,7 +589,6 @@ class UR_Abilities_Connect {
 	 * @param array $settings Settings of the AI Integration section.
 	 * @return array
 	 */
-	
 	public static function add_settings( $settings ) {
 		if ( ! is_array( $settings ) || empty( $settings['sections'] ) ) {
 			return $settings;
@@ -637,7 +620,6 @@ class UR_Abilities_Connect {
 	 * @param array  $field The field.
 	 * @return string
 	 */
-	
 	public static function render( $html, $field = array() ) {
 		self::enqueue();
 
@@ -720,7 +702,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return string Two inline SVG elements, fixed markup with nothing from the outside in it.
 	 */
-	
 	private static function download_icon() {
 		return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
 	}
@@ -732,7 +713,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return string Two inline SVG elements, fixed markup with nothing from the outside in it.
 	 */
-	
 	private static function copy_icon() {
 		return '<svg class="ur-ai-iconbtn__copy" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
 			. '<svg class="ur-ai-iconbtn__done" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
@@ -744,7 +724,6 @@ class UR_Abilities_Connect {
 	 * @param string $button Label of the button the sentence names.
 	 * @return string
 	 */
-	
 	private static function consent_text( $button ) {
 		if ( self::ai_user() ) {
 			/* translators: %s: label of the button. */
@@ -763,7 +742,6 @@ class UR_Abilities_Connect {
 	 * @param array $checks Checks from self::checks().
 	 * @return array ok (whether everything passed) and text.
 	 */
-	
 	public static function checks_summary( $checks ) {
 		$missing = array_filter(
 			$checks,
@@ -795,7 +773,6 @@ class UR_Abilities_Connect {
 	 * @param array $checks Checks from self::checks().
 	 * @return string
 	 */
-	
 	private static function checks_html( $checks ) {
 		$html = '';
 
@@ -816,7 +793,6 @@ class UR_Abilities_Connect {
 	 * @param array $check A check.
 	 * @return bool
 	 */
-	
 	private static function is_warning( $check ) {
 		return ! empty( $check['warn'] );
 	}
@@ -829,7 +805,6 @@ class UR_Abilities_Connect {
 	 * @param array $check A check.
 	 * @return string Escaped markup, empty when there is nothing to press.
 	 */
-	
 	private static function fix_button( $check ) {
 		if ( empty( $check['do'] ) ) {
 			return '';
@@ -851,7 +826,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @return string
 	 */
-	
 	private static function last_call_text() {
 		$call = self::last_call();
 
@@ -870,7 +844,6 @@ class UR_Abilities_Connect {
 	}
 
 	/** Add the script and styles of the card. */
-	
 	private static function enqueue() {
 		$css = ''
 			. ''
@@ -953,7 +926,6 @@ class UR_Abilities_Connect {
 	 *
 	 * @param bool $create Whether the request makes a user.
 	 */
-	
 	private static function guard( $create = false ) {
 		check_ajax_referer( self::NONCE, 'security' );
 
@@ -963,7 +935,6 @@ class UR_Abilities_Connect {
 	}
 
 	/** Make the AI user and password, and answer with what the AI app needs. */
-	
 	public static function ajax_create() {
 		self::guard( true );
 
@@ -987,7 +958,6 @@ class UR_Abilities_Connect {
 	}
 
 	/** Run the checks again. */
-	
 	public static function ajax_check() {
 		self::guard();
 
@@ -1001,7 +971,6 @@ class UR_Abilities_Connect {
 	}
 
 	/** Install and activate the MCP Adapter plugin, and say it is done. */
-	
 	public static function ajax_adapter() {
 		self::guard();
 
@@ -1015,7 +984,6 @@ class UR_Abilities_Connect {
 	}
 
 	/** Switch on the general Enable Log setting, so the AI log is written, and run the checks again. */
-	
 	public static function ajax_log() {
 		self::guard();
 
@@ -1031,7 +999,6 @@ class UR_Abilities_Connect {
 	}
 
 	/** Remove every AI password. */
-	
 	public static function ajax_revoke() {
 		self::guard();
 
@@ -1045,7 +1012,6 @@ class UR_Abilities_Connect {
 	}
 
 	/** Remove the password of one AI app, and only of the AI user. */
-	
 	public static function ajax_remove() {
 		self::guard();
 

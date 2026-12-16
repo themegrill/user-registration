@@ -52,7 +52,6 @@ class UR_Form_Validation extends UR_Validation {
 	/**
 	 * Class Constructor.
 	 */
-	
 	public function __construct() {
 		add_action( 'user_registration_validate_form_data', array( $this, 'validate_form' ), 10, 6 );
 		add_action( 'user_registration_validate_profile_update', array( $this, 'validate_update_profile' ), 10, 4 );
@@ -62,13 +61,12 @@ class UR_Form_Validation extends UR_Validation {
 	/**
 	 * Reorganize form data according to the actual form structure instead of the submitted data structure
 	 *
-	 * @param $valid_form_data
-	 * @param $form_field_data
-	 * @param $form_id
+	 * @param mixed $valid_form_data
+	 * @param mixed $form_field_data
+	 * @param mixed $form_id
 	 *
 	 * @return array
 	 */
-	
 	public function reorganize_form_data( $valid_form_data, $form_field_data, $form_id ) {
 		if ( ! is_array( $valid_form_data ) ) {
 			$valid_form_data = array();
@@ -121,7 +119,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param [string] $user_pass User Password reference.
 	 * @return array Valid form data, returned so a later callback on the same filter doesn't wipe it.
 	 */
-	
 	public function validate_form( &$valid_form_data, $form_field_data, $form_data, $form_id, &$response_array, &$user_pass ) {
 		$this->valid_form_data = $valid_form_data;
 		$this->response_array  = $response_array;
@@ -173,7 +170,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param  array $form_field_data Form Field Data.
 	 * @param  array $form_data  Form data to validate.
 	 */
-	
 	public function validate_form_data( $form_id, $form_field_data = array(), $form_data = array() ) {
 		// Submitted field data is client-supplied JSON, so an entry can arrive without field_name (e.g. a display-only field).
 		$request_form_keys = wp_list_pluck(
@@ -262,7 +258,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param array $form_field_data Form Field Data.
 	 * @param array $form_data Form Data.
 	 */
-	
 	public function add_hook( $form_field_data = array(), $form_data = array() ) {
 		$form_key_list = wp_list_pluck( wp_list_pluck( $form_field_data, 'general_setting' ), 'field_name' );
 		foreach ( $form_data as $data ) {
@@ -289,7 +284,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param  obj $form_data Form data.
 	 * @return object
 	 */
-	
 	public static function get_sanitize_value( &$form_data ) {
 
 		$field_key = isset( $form_data->extra_params['field_key'] ) ? $form_data->extra_params['field_key'] : '';
@@ -353,7 +347,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param  obj   $form_data Form data submitted.
 	 * @return obj $form_data
 	 */
-	
 	private function match_email( $form_field_data, &$form_data ) {
 
 		$confirm_email_value = '';
@@ -414,7 +407,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param  obj   $form_data Form data submitted.
 	 * @return obj $form_data
 	 */
-	
 	public function match_password( $form_field_data, &$form_data ) {
 		$confirm_password     = '';
 		$has_confirm_password = false;
@@ -472,7 +464,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param  array $form_field_data Form field data.
 	 * @param  array $form_data  Form data to validate.
 	 */
-	
 	private function validate_password_data( $form_field_data = array(), $form_data = array() ) {
 		$email_value    = '';
 		$username_value = '';
@@ -511,7 +502,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param string $value field name of missing field.
 	 * @return obj $form_data
 	 */
-	
 	private function ur_missing_field_validation( $form_field_data, $key, $value ) {
 
 		if ( isset( $form_field_data[ $key ]->general_setting->field_name ) && $value == $form_field_data[ $key ]->general_setting->field_name ) {
@@ -536,7 +526,6 @@ class UR_Form_Validation extends UR_Validation {
 	/**
 	 * Set default validations for fields.
 	 */
-	
 	public function set_fields_validations() {
 		$validations = array(
 			'user_email'     => array( 'is_email' ),
@@ -560,7 +549,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param string $field_key Field Key.
 	 * @return array
 	 */
-	
 	public function get_field_validations( $field_key = '' ) {
 
 		if ( is_null( $this->field_validations ) ) {
@@ -578,9 +566,9 @@ class UR_Form_Validation extends UR_Validation {
 	 *
 	 * @param [WP_Error] $error Error object.
 	 * @param string     $label Field label.
-	 * @return void
+	 * @return mixed
+	 * @param mixed      $response_array Response array.
 	 */
-	
 	public function add_error( $error, $label = '', $response_array = array() ) {
 		if ( ! empty( $error ) && is_wp_error( $error ) ) {
 			$error_code = $error->get_error_code();
@@ -599,7 +587,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param string $field_label Field label.
 	 * @return string Error Message.
 	 */
-	
 	public function get_error_message( $error_code = '', $field_label = '' ) {
 		$errors = array(
 			'invalid_email'     => ur_string_translation( 0, 'user_registration_invalid_email_error_message', 'Please enter a valid email for %s.' ),
@@ -635,7 +622,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param int      $form_id Form ID, defaults to the form being validated.
 	 * @return boolean
 	 */
-	
 	public function is_field_required( $field, $form_data = array(), $form_id = 0 ) {
 
 		$is_required = false;
@@ -667,7 +653,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param [int]   $user_id User Id.
 	 * @return void
 	 */
-	
 	public function validate_update_profile( $form_fields, $form_data, $form_id, $user_id ) {
 		$logger = ur_get_logger();
 		$logger->info(
@@ -762,7 +747,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param [array] $form_data Form fields data.
 	 * @return array
 	 */
-	
 	public function get_update_profile_validation_skippable_fields( $form_data ) {
 		$skippable_fields = array();
 
@@ -860,7 +844,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param [array]  $form_key_list List of form field keys.
 	 * @return void
 	 */
-	
 	public function run_field_validations_on_registration( $form_field_data, $field_name, $form_key_list ) {
 
 		if ( in_array( $field_name, $form_key_list, true ) ) {
@@ -896,7 +879,6 @@ class UR_Form_Validation extends UR_Validation {
 	 * @param [int]    $form_id Form Id.
 	 * @return void
 	 */
-	
 	public function run_field_validations_on_profile_update( $single_field_key, $single_form_field, $data, $form_id ) {
 
 		// Bypass validations for these fields on update profile.

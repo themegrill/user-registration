@@ -2,8 +2,6 @@
 /**
  * Configure Email
  *
- * @category Class
- * @author   WPEverest
  * @since   1.3.3
  * @package UserRegistrationPayments
  */
@@ -49,7 +47,6 @@ if ( ! class_exists( 'UR_Settings_Payment_Success_Admin_Email', false ) ) :
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 			$this->id          = 'payment_success_admin_email';
 			$this->title       = esc_html__( 'Payment Success', 'user-registration' );
@@ -62,7 +59,6 @@ if ( ! class_exists( 'UR_Settings_Payment_Success_Admin_Email', false ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function get_settings() {
 
 			$settings = apply_filters(
@@ -131,7 +127,6 @@ if ( ! class_exists( 'UR_Settings_Payment_Success_Admin_Email', false ) ) :
 		/**
 		 * Get payment success email.
 		 */
-		
 		public static function ur_get_payment_success_admin_email() {
 
 			/**

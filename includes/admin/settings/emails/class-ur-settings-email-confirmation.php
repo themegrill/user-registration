@@ -47,7 +47,6 @@ if ( ! class_exists( 'UR_Settings_Email_Confirmation', false ) ) :
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 			$this->id          = 'email_confirmation';
 			$this->title       = __( 'Email Address Confirmation', 'user-registration' );
@@ -60,7 +59,6 @@ if ( ! class_exists( 'UR_Settings_Email_Confirmation', false ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function get_settings() {
 
 			/**
@@ -124,7 +122,6 @@ if ( ! class_exists( 'UR_Settings_Email_Confirmation', false ) ) :
 		 *
 		 * @return string $message Message content for email confirmation.
 		 */
-		
 		public function ur_get_email_confirmation() {
 
 			/**

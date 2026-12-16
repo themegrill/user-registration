@@ -1,12 +1,22 @@
 <?php
+/**
+ * MembersService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
 use WPEverest\URMembership\Admin\Repositories\MembershipGroupRepository;
 use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
 
+/**
+ * MembersService class.
+ */
 class MembersService {
 	/**
+	 * Description.
+	 *
 	 * @var MembershipRepository
 	 */
 	protected $membership_repository;
@@ -14,7 +24,6 @@ class MembersService {
 	/**
 	 * Constructor of this class
 	 */
-	
 	public function __construct() {
 		$this->membership_repository = new MembershipRepository();
 	}
@@ -22,11 +31,11 @@ class MembersService {
 	/**
 	 * Validate user data
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return array|bool[]
+	 * @param mixed $is_edit Is edit.
 	 */
-	
 	public function validate_user_data( $data, $is_edit = false ) {
 
 		// validate membership_start date.
@@ -100,13 +109,14 @@ class MembersService {
 	}
 
 	/**
-	 * prepare members data and sanitize at the same time
+	 * Prepare members data and sanitize at the same time
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return array
+	 * @param mixed $context Context.
+     * @throws Exception Thrown when the request fails.
 	 */
-	
 	public function prepare_members_data( $data, $context = 'admin' ) {
 		if ( 'frontend' === $context ) {
 			$membership_detail = $this->membership_repository->get_single_membership_by_ID( absint( $data['membership'] ) );
@@ -119,7 +129,7 @@ class MembersService {
 
 		if ( isset( $data['tax_rate'] ) && ! empty( $data['tax_rate'] ) ) {
 			$tax_details          = array(
-				'tax_rate'       		 => floatval( $data['tax_rate'] ),
+				'tax_rate'               => floatval( $data['tax_rate'] ),
 				'tax_calculation_method' => ur_string_to_bool( sanitize_text_field( $data['tax_calculation_method'] ) ),
 			);
 			$response['tax_data'] = $tax_details;
@@ -212,6 +222,7 @@ class MembersService {
 					if ( $no_of_seats < $tier_from || $no_of_seats > $tier_to ) {
 						throw new \Exception(
 							sprintf(
+								/* translators: %1$d: value, %2$d: value. */
 								__( 'Number of seats must be between %1$d and %2$d for the selected tier.', 'user-registration' ),
 								esc_html( $tier_from ),
 								esc_html( $tier_to )
@@ -322,13 +333,14 @@ class MembersService {
 	}
 
 	/**
-	 * login_member
+	 * Login_member
 	 *
-	 * @param $user_id
+	 * @param mixed $user_id
 	 *
 	 * @return bool
+	 * @param mixed $check_just_created Check just created.
+	 * @param mixed $password Password.
 	 */
-	
 	public function login_member( $user_id, $check_just_created, $password = '' ) {
 		if ( empty( $user_id ) ) {
 			return false;

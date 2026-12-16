@@ -160,7 +160,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // $response['status']  = false;
 // $response['message'] = 'Bank details cannot be empty';
 // return $response;.
-// }
+// }.
 
 // return $response;.
 // }
@@ -170,7 +170,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // * @param array $settings settings.
 // */
 // public function get_bank_settings( $settings ) {.
-// //			$default_text  = '<p>Please transfer the amount to the following bank detail.</p><p>Bank Name: XYZ</p><p>Bank Acc.No: ##############</p>';
+// //			$default_text  = '<p>Please transfer the amount to the following bank detail.</p><p>Bank Name: XYZ</p><p>Bank Acc.No: ##############</p>';.
 
 // $bank_settings = $this->get_raw_settings();
 
@@ -186,7 +186,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // * @return void
 // */
 // public function save_section_settings( $form_data ) {.
-// $section = $this->get_raw_settings();
+// $section = $this->get_raw_settings();.
 
 // ur_save_settings_options( $section, $form_data );.
 // }
@@ -196,7 +196,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // public function save() {.
 // $settings = $this->get_settings();
 // UR_Admin_Settings::save_fields( $settings );.
-// }
+// }.
 
 // }
 

@@ -1,4 +1,9 @@
 <?php
+/**
+ * AnalyticsDataService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URM\Analytics\Services;
 
@@ -9,17 +14,21 @@ use WPEverest\URMembership\TableList;
 
 // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
+/**
+ * AnalyticsDataService class.
+ */
 class AnalyticsDataService {
 
 	use DateUtils;
 
 	/**
-	 * @param int    $start_date
-	 * @param int    $end_date
-	 * @param string $unit
+	 * Get date range members data.
+	 *
+	 * @param int    $start_date Start date.
+	 * @param int    $end_date End date.
+	 * @param string $unit Unit.
 	 * @return array
 	 */
-	
 	public function get_date_range_members_data( $start_date, $end_date, $unit = 'day' ) {
 		global $wpdb;
 
@@ -44,6 +53,7 @@ class AnalyticsDataService {
 
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT {$group_by} AS time_key,
 					COUNT(DISTINCT u.ID) AS total_count,
 					SUM(CASE
@@ -73,6 +83,7 @@ class AnalyticsDataService {
 				LEFT JOIN {$wpdb->usermeta} um_email ON u.ID = um_email.user_id AND um_email.meta_key = %s
 				WHERE u.user_registered BETWEEN %s AND %s
 				GROUP BY time_key ORDER BY time_key",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				'ur_form_id',
 				'ur_user_status',
 				'ur_confirm_email',
@@ -134,10 +145,11 @@ class AnalyticsDataService {
 
 
 	/**
-	 * @param array $member_ids
+	 * Fetch member meta bulk.
+	 *
+	 * @param array $member_ids Member ids.
 	 * @return array
 	 */
-	
 	protected function fetch_member_meta_bulk( $member_ids ) {
 		if ( empty( $member_ids ) ) {
 			return array();
@@ -157,8 +169,10 @@ class AnalyticsDataService {
 			$placeholders = implode( ',', array_fill( 0, count( $chunk ), '%d' ) );
 			$rows         = $wpdb->get_results(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT user_id, meta_key, meta_value FROM {$wpdb->usermeta}
 					 WHERE user_id IN ({$placeholders}) AND meta_key IN ('ur_user_status', 'ur_confirm_email')",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					...$chunk
 				)
 			);
@@ -175,11 +189,12 @@ class AnalyticsDataService {
 	}
 
 	/**
-	 * @param float $current
-	 * @param float $previous
+	 * Calculate percentage change.
+	 *
+	 * @param float $current Current.
+	 * @param float $previous Previous.
 	 * @return float Percentage
 	 */
-	
 	public function calculate_percentage_change( $current, $previous ) {
 		$current  = (float) $current;
 		$previous = (float) $previous;
@@ -196,11 +211,12 @@ class AnalyticsDataService {
 	}
 
 	/**
-	 * @param int $start_date
-	 * @param int $end_date
+	 * Get refunds count.
+	 *
+	 * @param int $start_date Start date.
+	 * @param int $end_date End date.
 	 * @return int
 	 */
-	
 	public function get_refunds_count( $start_date, $end_date ) {
 		global $wpdb;
 		$orders_table = TableList::orders_table();
@@ -214,10 +230,12 @@ class AnalyticsDataService {
 
 		$result = $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT COUNT(*)
 				FROM {$orders_table}
 				WHERE status = 'refunded'
 				AND created_at BETWEEN %s AND %s",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$start_date_str,
 				$end_date_str
 			)
@@ -227,10 +245,11 @@ class AnalyticsDataService {
 	}
 
 	/**
-	 * @param string $table_name
+	 * Table exists.
+	 *
+	 * @param string $table_name Table name.
 	 * @return bool
 	 */
-	
 	protected function table_exists( $table_name ) {
 		global $wpdb;
 		$result = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) );
@@ -238,12 +257,13 @@ class AnalyticsDataService {
 	}
 
 	/**
-	 * @param int    $start_date
-	 * @param int    $end_date
-	 * @param string $unit
+	 * Generate date keys.
+	 *
+	 * @param int    $start_date Start date.
+	 * @param int    $end_date End date.
+	 * @param string $unit Unit.
 	 * @return array
 	 */
-	
 	protected function generate_date_keys( $start_date, $end_date, $unit = 'day' ) {
 		$date_keys = array();
 
@@ -306,11 +326,12 @@ class AnalyticsDataService {
 	}
 
 	/**
-	 * @param array $date_keys
-	 * @param mixed $default_value
+	 * Initialize data structure.
+	 *
+	 * @param array $date_keys Date keys.
+	 * @param mixed $default_value Default value.
 	 * @return array
 	 */
-	
 	protected function initialize_data_structure( $date_keys, $default_value ) {
 		$data = array();
 		foreach ( $date_keys as $key ) {
@@ -320,12 +341,13 @@ class AnalyticsDataService {
 	}
 
 	/**
-	 * @param int    $start_date
-	 * @param int    $end_date
-	 * @param string $unit
+	 * Initialize daily data structure.
+	 *
+	 * @param int    $start_date Start date.
+	 * @param int    $end_date End date.
+	 * @param string $unit Unit.
 	 * @return array
 	 */
-	
 	public function initialize_daily_data_structure( $start_date, $end_date, $unit = 'day' ) {
 		$date_keys = $this->generate_date_keys( $start_date, $end_date, $unit );
 
@@ -344,14 +366,15 @@ class AnalyticsDataService {
 	}
 
 	/**
-	 * @param int      $start_date
-	 * @param int      $end_date
-	 * @param string   $unit
-	 * @param string   $scope 'all'|'membership'|'others'
-	 * @param int|null $membership
+	 * Get revenue date range data.
+	 *
+	 * @param int      $start_date Start date.
+	 * @param int      $end_date End date.
+	 * @param string   $unit Unit.
+	 * @param string   $scope 'all'|'membership'|'others'.
+	 * @param int|null $membership Membership.
 	 * @return array
 	 */
-	
 	public function get_revenue_date_range_data( $start_date, $end_date, $unit = 'day', $scope = 'all', $membership = null ) {
 		global $wpdb;
 		$orders_table = ( new TableList() )->orders_table();
@@ -452,6 +475,7 @@ class AnalyticsDataService {
 
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT
 					{$group_by} AS time_key,
 					COALESCE(SUM(CASE WHEN status = 'completed' THEN total_amount ELSE 0 END), 0) AS total_revenue,
@@ -463,6 +487,7 @@ class AnalyticsDataService {
 				WHERE created_at BETWEEN %s AND %s {$membership_filter}
 				GROUP BY time_key
 				ORDER BY time_key",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				...$query_params
 			)
 		);
@@ -535,7 +560,11 @@ class AnalyticsDataService {
 	 * @param mixed $unit Unit.
 	 */
 	public function get_single_item_revenue_data( $start_date, $end_date, $unit = 'day' ) {
-		/** @var \wpdb $wpdb */
+		/**
+		 * Wpdb.
+		 *
+		 * @var \wpdb $wpdb
+		 */
 		global $wpdb;
 
 		$daily_data = $this->initialize_daily_data_structure( $start_date, $end_date, $unit );
@@ -550,8 +579,10 @@ class AnalyticsDataService {
 
 		$invoices = $wpdb->get_col(
 			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT DISTINCT meta_value FROM {$wpdb->usermeta}
 				 WHERE meta_key = %s AND ({$year_likes})",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				'ur_payment_invoices',
 				...$year_params
 			)

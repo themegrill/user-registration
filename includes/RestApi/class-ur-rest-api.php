@@ -32,7 +32,6 @@ class UR_REST_API {
 	 *
 	 * @since 1.0.0
 	 */
-	
 	public static function init() {
 		include __DIR__ . '/controllers/version1/class-ur-getting-started.php';
 		include __DIR__ . '/controllers/version1/class-ur-modules.php';
@@ -49,7 +48,6 @@ class UR_REST_API {
 	 *
 	 * @since 1.0.0
 	 */
-	
 	public static function register_rest_routes() {
 		foreach ( self::get_rest_classes() as $rest_namespace => $classes ) {
 			foreach ( $classes as $class_name ) {
@@ -66,7 +64,6 @@ class UR_REST_API {
 	 *
 	 * @return array List of Classes.
 	 */
-	
 	protected static function get_rest_classes() {
 		/**
 		 * Filters rest API controller classes.
@@ -91,7 +88,6 @@ class UR_REST_API {
 	 *
 	 * @return array
 	 */
-	
 	protected static function get_v1_rest_classes() {
 		return array(
 			'getting-started'  => 'UR_Getting_Started',

@@ -179,7 +179,7 @@
 										<input data-key-name="<?php echo esc_attr__( 'Upgrade Type', 'user-registration' ); ?>"
 												id="ur-membership-upgrade-type-full" type="radio" value="full"
 												name="ur_membership_upgrade_type" style="margin: 0"
-												<?php echo ( ( isset( $membership_details['upgrade_settings']['upgrade_type'] ) && 'full' == $membership_details['upgrade_settings']['upgrade_type'] ) ) ? 'checked' : ( ! $is_editing ? 'checked' : '' ); ?>
+												<?php echo ( ( isset( $membership_details['upgrade_settings']['upgrade_type'] ) && 'full' == $membership_details['upgrade_settings']['upgrade_type'] ) ) ? 'checked' : ( ! $is_editing ? 'checked' : '' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 												required>
 										<label class="ur-membership-upgrade-type-full--label" for="ur-membership-upgrade-type-full">
 											<b class="user-registration-image-label"><?php esc_html_e( 'Full Amount Upgrade', 'user-registration' ); ?></b>

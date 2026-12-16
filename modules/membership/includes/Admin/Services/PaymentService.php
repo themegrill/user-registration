@@ -1,4 +1,9 @@
 <?php
+/**
+ * PaymentService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
@@ -10,18 +15,29 @@ use WPEverest\URM\Mollie\Services\PaymentService as MollieService;
 use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 
+/**
+ * PaymentService class.
+ */
 class PaymentService {
 	/**
-	 * @var
+	 * Description.
+	 *
+	 * @var mixed
+	 */
+	/**
+	 * Payment method.
+	 *
+	 * @var mixed
 	 */
 	protected $payment_method, $membership, $member_email;
 
 	/**
-	 * @param $payment_method
-	 * @param $membership
-	 * @param $member_email
+	 * Constructor.
+	 *
+	 * @param mixed $payment_method
+	 * @param mixed $membership
+	 * @param mixed $member_email
 	 */
-	
 	public function __construct( $payment_method, $membership, $member_email ) {
 		$this->payment_method = $payment_method;
 		$this->membership     = $membership;
@@ -31,11 +47,10 @@ class PaymentService {
 	/**
 	 * Get Payment Data
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return mixed
 	 */
-	
 	public function get_payment_data( $data ) {
 
 		$member_repo = new MembershipRepository();
@@ -77,11 +92,10 @@ class PaymentService {
 	/**
 	 * Build return Response
 	 *
-	 * @param $response_data
+	 * @param mixed $response_data
 	 *
 	 * @return array|void
 	 */
-	
 	public function build_response( $response_data ) {
 		$payment_data = $this->get_payment_data( $response_data );
 
@@ -126,11 +140,10 @@ class PaymentService {
 	/**
 	 * Build Free upgrade Response
 	 *
-	 * @param array $response_data
+	 * @param array $response_data Response data.
 	 *
 	 * @return array
 	 */
-	
 	public function build_free_upgrade_response( $response_data = array() ) {
 		$is_plan_change = ! empty( $response_data['upgrade'] ) && ! empty( $response_data['current_membership_id'] )
 			&& absint( $response_data['current_membership_id'] ) !== absint( $response_data['membership'] ?? 0 )
@@ -151,12 +164,11 @@ class PaymentService {
 	/**
 	 * Checks whether a membership change is genuinely from a paid plan to a free one.
 	 *
-	 * @param int $current_membership_id
-	 * @param int $new_membership_id
+	 * @param int $current_membership_id Current membership id.
+	 * @param int $new_membership_id New membership id.
 	 *
 	 * @return bool
 	 */
-	
 	public function is_paid_to_free_change( $current_membership_id, $new_membership_id ) {
 		$membership_repository = new MembershipRepository();
 
@@ -176,13 +188,13 @@ class PaymentService {
 	/**
 	 * Build PayPal Response
 	 *
-	 * @param $data
-	 * @param $subscription_id
-	 * @param $member_id
+	 * @param mixed $data
+	 * @param mixed $subscription_id
+	 * @param mixed $member_id
 	 *
 	 * @return array
+	 * @param mixed $response_data Response data.
 	 */
-	
 	public function build_paypal_response( $data, $subscription_id, $member_id, $response_data = array() ) {
 		$paypal_service = new NewPaypalService();
 		$url            = $paypal_service->build_url( $data, $this->membership, $this->member_email, $subscription_id, $member_id, $response_data );
@@ -202,12 +214,11 @@ class PaymentService {
 	/**
 	 * Build direct bank response
 	 *
-	 * @param $payment_data
-	 * @param $response_data
+	 * @param mixed $payment_data
+	 * @param mixed $response_data
 	 *
 	 * @return array
 	 */
-	
 	public function build_direct_bank_response( $payment_data, $response_data ) {
 		$bank_data = get_option( 'user_registration_global_bank_details', isset( $payment_data['payment_gateways']['bank']['content'] ) ? $payment_data['payment_gateways']['bank']['content'] : '' );
 

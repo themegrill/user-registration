@@ -47,7 +47,6 @@ if ( ! class_exists( 'UR_Settings_Profile_Details_Changed_Email', false ) ) :
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 			$this->id          = 'profile_details_changed_email';
 			$this->title       = __( 'Profile Updated', 'user-registration' );
@@ -60,7 +59,6 @@ if ( ! class_exists( 'UR_Settings_Profile_Details_Changed_Email', false ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function get_settings() {
 
 			/**
@@ -141,7 +139,6 @@ if ( ! class_exists( 'UR_Settings_Profile_Details_Changed_Email', false ) ) :
 		 *
 		 * @return string message
 		 */
-		
 		public function ur_get_profile_details_changed_email() {
 
 			/**

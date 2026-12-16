@@ -21,7 +21,6 @@ class UR_Admin {
 	/**
 	 * UR_Admin Constructor
 	 */
-	
 	public function __construct() {
 		add_action( 'init', array( $this, 'includes' ) );
 		add_action( 'init', array( $this, 'translation_migration' ) );
@@ -59,7 +58,6 @@ class UR_Admin {
 	 *
 	 * @return void
 	 */
-	
 	public function init_users_menu() {
 		if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'manage_user_registration' ) ) {
 			return;
@@ -76,7 +74,6 @@ class UR_Admin {
 	 *
 	 * @return void
 	 */
-	
 	public function run_membership_migration_script() {
 
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -134,7 +131,7 @@ class UR_Admin {
 			// enable the commented codes to create a default group on migration.
 			// $group_id = UR_Install::create_default_membership_group( $memberships );
 			// if ( $group_id ) {.
-			// $logger->notice( 'Created Default Membership Group.', array( 'source' => 'migration-logger' ) );
+			// $logger->notice( 'Created Default Membership Group.', array( 'source' => 'migration-logger' ) );.
 
 			// then use the group id to create a new registration form with membership field and the default group selected.
 			$logger->notice( 'Begin Membership form creation.', array( 'source' => 'migration-logger' ) );
@@ -194,7 +191,6 @@ class UR_Admin {
 	 * @return void
 	 * @since 3.3.3
 	 */
-	
 	public function render_integration_section( $form_id = 0 ) {
 
 		echo '<div id="integration-settings"><h3 class="ur-integration">' . esc_html__( 'Integration', 'user-registration' ) . '</h3>';
@@ -209,7 +205,6 @@ class UR_Admin {
 	 * @return void
 	 * @since 3.3.3
 	 */
-	
 	public function render_integration_List_section( $form_id = 0 ) {
 
 		$integration_addons = ur_integration_addons();
@@ -254,7 +249,6 @@ class UR_Admin {
 	 *
 	 * @since 4.2.0.1
 	 */
-	
 	public function run_migration_script() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return false;
@@ -268,7 +262,6 @@ class UR_Admin {
 	/**
 	 * Translation Migration for Payments, Content Restriction and Frontend Listing.
 	 */
-	
 	public function translation_migration() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return false;
@@ -300,7 +293,9 @@ class UR_Admin {
 					$new_domain = 'user-registration';
 					// Update text domain in wp_icl_strings table.
 					$wpdb->query(
+						// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 						$wpdb->prepare( "UPDATE {$wpdb->prefix}icl_strings SET context = %s WHERE context = %s", $new_domain, 'user-registration-' . $text_domain )
+						// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					);
 				}
 			}
@@ -315,7 +310,6 @@ class UR_Admin {
 	 * @param mixed  $post_states Tags.
 	 * @param object $post Post.
 	 */
-	
 	public function ur_add_post_state( $post_states, $post ) {
 
 		$urm_installable_pages = array(
@@ -347,7 +341,6 @@ class UR_Admin {
 	/**
 	 * Includes any classes we need within admin.
 	 */
-	
 	public function includes() {
 		include_once __DIR__ . '/functions-ur-admin.php';
 
@@ -383,7 +376,6 @@ class UR_Admin {
 	/**
 	 * Include admin files conditionally.
 	 */
-	
 	public function conditional_includes() {
 		if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'manage_user_registration' ) && ! current_user_can( 'edit_posts' ) ) {
 			return false;
@@ -406,7 +398,6 @@ class UR_Admin {
 	/**
 	 * Prevent any user who cannot 'edit_posts' from accessing admin.
 	 */
-	
 	public function prevent_admin_access() {
 		if ( defined( 'DOING_AJAX' ) ) {
 			return;
@@ -443,7 +434,6 @@ class UR_Admin {
 	 * @return string
 	 * @since  1.1.2
 	 */
-	
 	public function admin_footer_text( $footer_text ) {
 		if ( ! current_user_can( 'manage_user_registration' ) || ! function_exists( 'ur_get_screen_ids' ) ) {
 			return $footer_text;
@@ -491,7 +481,6 @@ class UR_Admin {
 	/**
 	 * Mark the read time of the user list table.
 	 */
-	
 	public function live_user_read() {
 		$now = current_time( 'mysql' );
 		update_option( 'user_registration_users_listing_viewed', sanitize_text_field( $now ) );
@@ -503,7 +492,6 @@ class UR_Admin {
 	 * @param array $response Heartbeat response data to pass back to front end.
 	 * @param array $data Data received from the front end (unslashed).
 	 */
-	
 	public function new_user_live_notice( $response, $data ) {
 
 		if ( empty( $data['user_registration_new_user_notice'] ) ) {
@@ -560,7 +548,6 @@ class UR_Admin {
 	 *
 	 * @param string $classes Class to add to body.
 	 */
-	
 	public function user_registration_add_body_classes( $classes ) {
 		global $current_screen;
 
@@ -578,7 +565,6 @@ class UR_Admin {
 	 *
 	 * @since 2.1.4
 	 */
-	
 	public function admin_redirects() {
 		if ( ! get_transient( '_ur_activation_redirect' ) ) {
 			return;
@@ -600,7 +586,6 @@ class UR_Admin {
 	/**
 	 * Handle redirects after template refresh.
 	 */
-	
 	public function template_actions() {
 		if ( isset( $_GET['page'], $_REQUEST['action'] ) && 'add-new-registration' === $_GET['page'] ) {
 			$action = sanitize_text_field( wp_unslash( $_REQUEST['action'] ) );

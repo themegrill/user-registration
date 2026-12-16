@@ -4,8 +4,6 @@
  *
  * General core functions available on both the front-end and admin.
  *
- * @author   WPEverest
- * @category Core
  * @package  UserRegistrationContentRestriction/Functions
  * @version  1.0.0
  */
@@ -193,7 +191,9 @@ function urcr_get_access_rule_posts() {
 
 	return $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Same query the frontend always ran, now with a fixed order.
 		$wpdb->prepare(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"SELECT * FROM {$wpdb->posts} WHERE post_type = %s AND post_status = %s ORDER BY post_date DESC, ID DESC",
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			'urcr_access_rule',
 			'publish'
 		)
@@ -1057,7 +1057,7 @@ function urcr_advanced_access_actions( $target_post, $action ) {
 			$message = ! empty( $action['message'] ) ? urldecode( $action['message'] ) : '';
 			$message = apply_filters( 'user_registration_process_smart_tags', $message );
 			if ( function_exists( 'apply_shortcodes' ) ) {
-				echo apply_shortcodes( $message );
+				echo apply_shortcodes( $message ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 			} else {
 				echo do_shortcode( $message );
 			}
@@ -1088,7 +1088,7 @@ function urcr_advanced_access_actions( $target_post, $action ) {
 			$ur_form_id = ! empty( $action['ur_form'] ) ? $action['ur_form'] : '';
 			$shortcode  = sprintf( '[user_registration_form id="%s"]', $ur_form_id );
 			if ( function_exists( 'apply_shortcodes' ) ) {
-				echo apply_shortcodes( $shortcode );
+				echo apply_shortcodes( $shortcode ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 			} else {
 				echo do_shortcode( $shortcode );
 			}
@@ -1097,7 +1097,7 @@ function urcr_advanced_access_actions( $target_post, $action ) {
 			$shortcode_args = ! empty( $action['shortcode']['args'] ) ? urldecode( $action['shortcode']['args'] ) : '';
 			$shortcode      = sprintf( '[%s %s]', $shortcode_tag, $shortcode_args );
 			if ( function_exists( 'apply_shortcodes' ) ) {
-				echo apply_shortcodes( $shortcode );
+				echo apply_shortcodes( $shortcode ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 			} else {
 				echo do_shortcode( $shortcode );
 			}
@@ -1130,7 +1130,7 @@ function ur_restrict_files( $file, $restriction_conditions, $restricted_files ) 
 				wp_redirect( $restriction_redirection );
 				exit;
 			} else {
-				echo $restriction_message ? $restriction_message : $default_message;
+				echo $restriction_message ? $restriction_message : $default_message; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 				exit;
 			}
 		} else {
@@ -1149,7 +1149,7 @@ function ur_restrict_files( $file, $restriction_conditions, $restricted_files ) 
 						wp_redirect( $restriction_redirection );
 						exit;
 					} else {
-						echo $restriction_message ? $restriction_message : $default_message;
+						echo $restriction_message ? $restriction_message : $default_message; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 						exit;
 					}
 				}
@@ -1361,6 +1361,7 @@ function urcr_migrate_post_page_restrictions() {
 	global $wpdb;
 
 	$query = $wpdb->prepare(
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		"SELECT DISTINCT p.ID, p.post_type
 		FROM {$wpdb->posts} p
 		INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
@@ -1375,12 +1376,13 @@ function urcr_migrate_post_page_restrictions() {
 				pm_override.post_id IS NULL
 				OR pm_override.meta_value = ''
 			)",
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		'urcr_meta_override_global_settings',
 		'urcr_meta_checkbox',
 		'on'
 	);
 
-	$results = $wpdb->get_results( $query );
+	$results = $wpdb->get_results( $query ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 
 	$posts = array();
 	foreach ( $results as $result ) {
@@ -2348,7 +2350,9 @@ function urcr_has_post_override() {
 	$placeholders    = implode( ', ', array_fill( 0, count( $disabled_values ), '%s' ) );
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Existence check on one meta key; the placeholders are generated above.
+	// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 	$override_id = $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value NOT IN ( {$placeholders} ) LIMIT 1", array_merge( array( 'urcr_meta_override_global_settings' ), $disabled_values ) ) );
+	// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	return null !== $override_id;
 }

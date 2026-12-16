@@ -28,7 +28,6 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 
 			$this->id    = 'captcha';
@@ -47,7 +46,6 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		 * @param string $setting_id Selected section ID.
 		 * @return void
 		 */
-		
 		public function save_captcha_settings( $form_data, $setting_id ) {
 			if ( ! is_array( $form_data ) ) {
 				return;
@@ -79,7 +77,6 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function get_settings() {
 			$recaptcha_type = get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
 			$invisible      = get_option( 'user_registration_captcha_setting_invisible_recaptcha_v2', 'no' );
@@ -108,7 +105,6 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		/**
 		 * Save settings.
 		 */
-		
 		public function save() {
 			$settings = $this->get_settings();
 			UR_Admin_Settings::save_fields( $settings );
@@ -119,8 +115,8 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		 * Returns false if captcha is not set or settings empty.
 		 *
 		 * @return array or boolean
+		 * @param mixed $value Value.
 		 */
-		
 		public static function get_active_captcha( $value ) {
 			$captcha_type = $value['captcha_type'];
 
@@ -208,7 +204,6 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		/**
 		 * Output the settings.
 		 */
-		
 		public function output() {
 			global $current_section, $hide_save_button;
 			$settings = $this->get_settings();
@@ -472,14 +467,13 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		}
 
 		/**
-		 * validate_captcha_settings
+		 * Validate_captcha_settings
 		 *
-		 * @param $setting_id
-		 * @param $form_data
+		 * @param mixed $setting_id
+		 * @param mixed $form_data
 		 *
 		 * @return array
 		 */
-		
 		public function validate_captcha_settings( $setting_id, $form_data ) {
 			$validation = array( 'status' => true );
 
@@ -524,12 +518,11 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		/**
 		 * Generic validation method for captcha keys
 		 *
-		 * @param array $form_data Form data
-		 * @param array $config Validation configuration
+		 * @param array $form_data Form data.
+		 * @param array $config Validation configuration.
 		 *
 		 * @return array Validation result
 		 */
-		
 		private static function validate_captcha_keys( $form_data, $config ) {
 			$is_invisible = false;
 			$theme_mode   = '';

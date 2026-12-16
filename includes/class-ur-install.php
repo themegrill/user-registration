@@ -1,5 +1,4 @@
 <?php
-
 /**
  * Installation related functions and actions.
  *
@@ -71,7 +70,6 @@ class UR_Install {
 	/**
 	 * Hook in tabs.
 	 */
-	
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'check_version' ), 5 );
 		add_action( 'init', array( __CLASS__, 'init_background_updater' ), 5 );
@@ -82,7 +80,6 @@ class UR_Install {
 	/**
 	 * Init background updates.
 	 */
-	
 	public static function init_background_updater() {
 		include_once __DIR__ . '/class-ur-background-updater.php';
 		self::$background_updater = new UR_Background_Updater();
@@ -93,7 +90,6 @@ class UR_Install {
 	 *
 	 * This check is done on all requests and runs if the versions do not match.
 	 */
-	
 	public static function check_version() {
 		if ( ! defined( 'IFRAME_REQUEST' ) && version_compare( get_option( 'user_registration_version' ), UR()->version, '<' ) ) {
 			self::install();
@@ -107,7 +103,6 @@ class UR_Install {
 	/**
 	 * Install UR.
 	 */
-	
 	public static function install() {
 		if ( ! is_blog_installed() ) {
 			return;
@@ -202,7 +197,6 @@ class UR_Install {
 	 *
 	 * @since 1.2.0
 	 */
-	
 	private static function remove_admin_notices() {
 		include_once __DIR__ . '/admin/notifications/class-ur-admin-notices.php';
 		UR_Admin_Notices::remove_all_notices();
@@ -213,7 +207,6 @@ class UR_Install {
 	 *
 	 * @since 1.2.0
 	 */
-	
 	private static function setup_environment() {
 		UR_Post_Types::register_post_types();
 		UR()->query->init_query_vars();
@@ -226,7 +219,6 @@ class UR_Install {
 	 * @since  1.2.0
 	 * @return boolean
 	 */
-	
 	private static function is_new_install() {
 		return is_null( get_option( 'user_registration_version', null ) ) && is_null( get_option( 'user_registration_db_version', null ) );
 	}
@@ -237,7 +229,6 @@ class UR_Install {
 	 * @since  1.2.0
 	 * @return boolean
 	 */
-	
 	private static function needs_db_update() {
 		$current_db_version = get_option( 'user_registration_db_version', null );
 		$updates            = self::get_db_update_callbacks();
@@ -255,7 +246,6 @@ class UR_Install {
 	 *
 	 * @return void
 	 */
-	
 	private static function maybe_keep_abilities_for_existing_site() {
 		if ( null !== get_option( 'urm_is_legacy_abilities_user', null ) ) {
 			return;
@@ -272,7 +262,6 @@ class UR_Install {
 	/**
 	 * See if we need the wizard or not.
 	 */
-	
 	private static function maybe_enable_setup_wizard() {
 		/**
 		 * Applies a filter to determine whether to enable the setup wizard for User Registration.
@@ -297,7 +286,6 @@ class UR_Install {
 	 *
 	 * @since 1.2.0
 	 */
-	
 	private static function maybe_update_db_version() {
 		self::sync_legacy_db_updates();
 	}
@@ -309,7 +297,6 @@ class UR_Install {
 	 *
 	 * @since 5.3
 	 */
-	
 	public static function sync_legacy_db_updates() {
 		self::init_background_updater();
 
@@ -342,7 +329,6 @@ class UR_Install {
 	 * @param  array $schedules List of WP scheduled cron jobs.
 	 * @return array
 	 */
-	
 	public static function cron_schedules( $schedules ) {
 		$schedules['monthly'] = array(
 			'interval' => 2635200,
@@ -354,7 +340,6 @@ class UR_Install {
 	/**
 	 * Create cron jobs (clear them first).
 	 */
-	
 	private static function create_cron_jobs() {
 		wp_clear_scheduled_hook( 'user_registration_cleanup_logs' );
 		wp_clear_scheduled_hook( 'user_registration_cleanup_sessions' );
@@ -369,7 +354,6 @@ class UR_Install {
 	 *
 	 * @since 1.5.8
 	 */
-	
 	private static function maybe_add_installation_date() {
 
 		$activated_date = get_option( 'user_registration_activated' );
@@ -395,7 +379,6 @@ class UR_Install {
 	 *
 	 * @return void
 	 */
-	
 	public static function maybe_run_migrations() {
 
 		include_once 'functions-ur-update.php';
@@ -464,7 +447,6 @@ class UR_Install {
 	/**
 	 * Update UR version to current.
 	 */
-	
 	private static function update_ur_version() {
 		delete_option( 'user_registration_version' );
 		add_option( 'user_registration_version', UR()->version );
@@ -476,7 +458,6 @@ class UR_Install {
 	 * @since  1.2.0
 	 * @return array
 	 */
-	
 	public static function get_db_update_callbacks() {
 		$updates            = self::$db_updates;
 		$current_db_version = get_option( 'user_registration_db_version' );
@@ -503,7 +484,6 @@ class UR_Install {
 	/**
 	 * Push all needed DB updates to the queue for processing.
 	 */
-	
 	private static function update() {
 		$current_db_version = get_option( 'user_registration_db_version' );
 		$update_queued      = false;
@@ -527,7 +507,6 @@ class UR_Install {
 	 *
 	 * @param string|null $version New UserRegistration DB version or null.
 	 */
-	
 	public static function update_db_version( $version = null ) {
 		delete_option( 'user_registration_db_version' );
 		add_option( 'user_registration_db_version', is_null( $version ) ? UR()->version : $version );
@@ -536,7 +515,6 @@ class UR_Install {
 	/**
 	 * Create pages that the plugin relies on, storing page IDs in variables.
 	 */
-	
 	public static function create_pages() {
 		include_once __DIR__ . '/admin/functions-ur-admin.php';
 		/**
@@ -589,7 +567,6 @@ class UR_Install {
 	 *
 	 * Sets up the default options used on the settings page.
 	 */
-	
 	private static function create_options() {
 		// Include settings so that we can run through defaults.
 		include_once __DIR__ . '/admin/class-ur-admin-settings.php';
@@ -621,7 +598,6 @@ class UR_Install {
 	/**
 	 * Create form on first install.
 	 */
-	
 	public static function create_form() {
 		$hasposts = get_posts( 'post_type=user_registration' );
 
@@ -653,7 +629,6 @@ class UR_Install {
 	 * Tables:
 	 *        user_registration_sessions - Table for storing sessions data.
 	 */
-	
 	private static function create_tables() {
 		global $wpdb;
 
@@ -687,7 +662,6 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 	 *
 	 * @return array UR tables.
 	 */
-	
 	public static function get_tables() {
 		global $wpdb;
 		$prefix = $wpdb->prefix;
@@ -705,7 +679,6 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 	/**
 	 * Drop UsageMonitor tables.
 	 */
-	
 	public static function drop_tables() {
 		global $wpdb;
 
@@ -722,7 +695,6 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 	 * @param  array $tables List of tables that will be deleted by WP.
 	 * @return string[]
 	 */
-	
 	public static function wpmu_drop_tables( $tables ) {
 		return array_merge( $tables, self::get_tables() );
 	}
@@ -730,7 +702,6 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 	/**
 	 * Create roles and capabilities.
 	 */
-	
 	public static function create_roles() {
 		global $wp_roles;
 
@@ -756,7 +727,6 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 	 *
 	 * @return array
 	 */
-	
 	private static function get_core_capabilities() {
 		$capabilities = array();
 
@@ -798,7 +768,6 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 	/**
 	 * Remove UserRegistration roles.
 	 */
-	
 	public static function remove_roles() {
 		global $wp_roles;
 
@@ -822,7 +791,6 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 	/**
 	 * Create files/directories.
 	 */
-	
 	private static function create_files() {
 		// Bypass if filesystem is read-only and/or non-standard upload system is used.
 		if ( apply_filters( 'user_registration_install_skip_create_files', false ) ) {
@@ -876,13 +844,12 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 	}
 
 	/**
-	 * create_membership_form
+	 * Create_membership_form
 	 *
-	 * @param $group_id
+	 * @param mixed $group_id
 	 *
 	 * @return int|void|WP_Error
 	 */
-	
 	public static function create_membership_form( $group_id ) {
 		$membership_repository = new \WPEverest\URMembership\Admin\Repositories\MembershipRepository();
 		$has_posts             = $membership_repository->get_membership_forms();

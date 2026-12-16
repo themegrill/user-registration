@@ -1,5 +1,4 @@
 <?php
-
 /**
  * UserRegistation Oxygen
  *
@@ -12,7 +11,6 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Oxygen class.
  */
-
 class UR_OXYGEN {
 
 	/**
@@ -20,7 +18,6 @@ class UR_OXYGEN {
 	 *
 	 * @since 3.3.5
 	 */
-	
 	public function __construct() {
 
 		// $this->setup();
@@ -32,7 +29,6 @@ class UR_OXYGEN {
 	 *
 	 * @since 3.3.5
 	 */
-	
 	public function setup() {
 		if ( ! class_exists( 'OxyEl' ) ) {
 			return;
@@ -51,7 +47,6 @@ class UR_OXYGEN {
 	 *
 	 * @since 3.3.5
 	 */
-	
 	public function add_accordion_section() {
 		$brand_name = __( 'User Registration & Membership', 'user-registration' );
 		\CT_Toolbar::oxygen_add_plus_accordion_section( 'user-registration', $brand_name );
@@ -62,7 +57,6 @@ class UR_OXYGEN {
 	 *
 	 * @since 3.3.5
 	 */
-	
 	public function custom_init() {
 		wp_register_style( 'user-registration-general', UR()->plugin_url() . '/assets/css/user-registration.css', array(), UR()->version );
 		wp_register_style( 'user-registration-my-account', UR()->plugin_url() . '/assets/css/my-account-layout.css', array(), UR()->version );
@@ -87,7 +81,6 @@ class UR_OXYGEN {
 	 *
 	 * @since 3.3.5
 	 */
-	
 	public function register_add_plus_subsections() {
 		do_action( 'oxygen_add_plus_user-registration_forms' );
 	}
@@ -97,7 +90,6 @@ class UR_OXYGEN {
 	 *
 	 * @since 3.3.5
 	 */
-	
 	public function register_widgets() {
 		require_once UR_ABSPATH . 'includes/3rd-party/oxygen/widgets/class-ur-oxygen-widget-registration.php';
 		require_once UR_ABSPATH . 'includes/3rd-party/oxygen/widgets/class-ur-oxygen-widget-login.php';

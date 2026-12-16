@@ -1,4 +1,9 @@
 <?php
+/**
+ * Payment successful email.
+ *
+ * @package UserRegistration
+ */
 
 use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 
@@ -48,7 +53,7 @@ $order_id = ! empty( $values['order']['order_id'] ) ? $values['order']['order_id
 
 $order_repository = new OrdersRepository();
 $order_meta_data  = $order_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'tax_data' );
-$tax_data 		  = ! empty( $order_meta_data['meta_value'] ) ? json_decode( $order_meta_data['meta_value'], true ) : array();
+$tax_data         = ! empty( $order_meta_data['meta_value'] ) ? json_decode( $order_meta_data['meta_value'], true ) : array();
 $tax_amount       = ! empty( $tax_data['tax_amount'] ) ? $symbol . $tax_data['tax_amount'] : 0;
 
 if ( $invoice_details['is_membership'] ) :
@@ -123,6 +128,7 @@ if ( $invoice_details['is_membership'] ) :
 		if ( ! empty( $per_seat_price ) && 'variable' === $seat_model ) {
 			$per_seat_label = __( 'Per seat', 'user-registration' );
 			if ( 'tier' === $pricing_model && ! empty( $tier_range ) ) {
+				/* translators: %s: value. */
 				$per_seat_label = sprintf( __( 'Per seat (tier %s)', 'user-registration' ), $tier_range );
 			} elseif ( 'tier' === $pricing_model ) {
 				$per_seat_label = __( 'Per seat (tier pricing)', 'user-registration' );
@@ -143,7 +149,7 @@ if ( $invoice_details['is_membership'] ) :
 		<?php
 		$index = 0;
 		foreach ( $membership_fields as $label => $value ) :
-			$bg_color = $index % 2 === 0 ? 'background-color: #dddddd;' : '';
+			$bg_color = 0 === $index % 2 ? 'background-color: #dddddd;' : '';
 			?>
 			<tr style="<?php echo esc_attr( $bg_color ); ?>">
 				<td style="border: 1px solid #dddddd; text-align: left; padding: 8px;"><?php echo esc_html( $label ); ?></td>
@@ -172,7 +178,7 @@ else :
 			<?php
 			$count = 0;
 			foreach ( $invoice_details as $meta_key => $title ) :
-				$bg_color = $count % 2 === 0 ? 'background-color: #dddddd;' : '';
+				$bg_color = 0 === $count % 2 ? 'background-color: #dddddd;' : '';
 				$value    = get_user_meta( $user_id, $meta_key, true );
 				if ( 'ur_payment_total_amount' === $meta_key ) {
 					$value = $symbol . $value;

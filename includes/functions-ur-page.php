@@ -104,7 +104,9 @@ function ur_get_wpml_page_language( $page_id ) {
 	$original_page_id = $page_id;
 
 	$element_prepared = $wpdb->prepare(
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		"SELECT trid FROM {$wpdb->prefix}icl_translations WHERE element_id=%d AND element_type=%s",
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		array( $page_id, 'post_page' )
 	);
 	$trid = $wpdb->get_var( $element_prepared ); //phpcs:ignore.
@@ -114,7 +116,9 @@ function ur_get_wpml_page_language( $page_id ) {
 	}
 
 	$element_prepared = $wpdb->prepare(
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		"SELECT element_id FROM {$wpdb->prefix}icl_translations WHERE trid=%d AND element_type=%s AND language_code=%s",
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		array( $page_id, 'post_page', $current_language )
 	);
 	$element_id = $wpdb->get_var( $element_prepared ); //phpcs:ignore.

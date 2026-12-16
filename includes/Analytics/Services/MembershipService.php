@@ -1,9 +1,17 @@
 <?php
+/**
+ * MembershipService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URM\Analytics\Services;
 
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * MembershipService class.
+ */
 class MembershipService {
 
 	/**

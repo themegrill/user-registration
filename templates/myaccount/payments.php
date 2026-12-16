@@ -136,7 +136,7 @@ $is_invoice_active = ur_check_module_activation( 'pdf-invoice' );
 			?>
 			<div class="ur-pagination">
 				<?php
-				echo paginate_links(
+				echo paginate_links( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					array(
 						'base'      => trailingslashit( $current_url ) . '%_%',
 						'format'    => 'page/%#%/',

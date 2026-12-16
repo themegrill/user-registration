@@ -21,7 +21,6 @@ class UR_Setting_User_confirm_email extends UR_Field_Settings {
 	/**
 	 * UR_Setting_User_confirm_email Class Constructor.
 	 */
-	
 	public function __construct() {
 		$this->field_id = 'user_confirm_email_advance_setting';
 	}
@@ -32,7 +31,6 @@ class UR_Setting_User_confirm_email extends UR_Field_Settings {
 	 * @param array $field_data Field data array.
 	 * @return string $fields_html.
 	 */
-	
 	public function output( $field_data = array() ) {
 
 		$this->field_data = $field_data;
@@ -45,7 +43,6 @@ class UR_Setting_User_confirm_email extends UR_Field_Settings {
 	/**
 	 * Register new settings field.
 	 */
-	
 	public function register_fields() {
 		$fields = array(
 

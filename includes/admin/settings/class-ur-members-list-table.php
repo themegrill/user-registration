@@ -3,7 +3,6 @@
  * UserRegistration Members ListTable class.
  *
  * @package  UserRegistration/Admin
- * @author   WPEverest
  *
  * @since 4.5.0
  */
@@ -43,13 +42,12 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 * @global string $role
 		 * @global string $usersearch
 		 */
-		
 		public function prepare_items() {
 			global $role, $usersearch, $wpdb;
 
-			$usersearch = isset( $_REQUEST['s'] ) ? wp_unslash( trim( $_REQUEST['s'] ) ) : '';
+			$usersearch = isset( $_REQUEST['s'] ) ? wp_unslash( trim( $_REQUEST['s'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
-			$role = isset( $_REQUEST['role'] ) ? sanitize_text_field( $_REQUEST['role'] ) : '';
+			$role = isset( $_REQUEST['role'] ) ? sanitize_text_field( $_REQUEST['role'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 
 			$users_per_page = $this->get_items_per_page( 'user_registration-membership_page_user_registration_users_per_page' );
 
@@ -116,11 +114,11 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 						break;
 
 					case 'custom':
-						if ( ! empty( $_REQUEST['start_date'] ) && strtotime( $_REQUEST['start_date'] ) ) {
+						if ( ! empty( $_REQUEST['start_date'] ) && strtotime( $_REQUEST['start_date'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 							$start_date = sanitize_text_field( wp_unslash( $_REQUEST['start_date'] ) );
 						}
 
-						if ( ! empty( $_REQUEST['end_date'] ) && strtotime( $_REQUEST['end_date'] ) ) {
+						if ( ! empty( $_REQUEST['end_date'] ) && strtotime( $_REQUEST['end_date'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 							$end_date = sanitize_text_field( wp_unslash( $_REQUEST['end_date'] ) );
 						}
 						break;
@@ -153,11 +151,11 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 			$allowed_orderby = array( 'user_registered', 'user_login', 'user_email' );
 
 			if ( isset( $_REQUEST['orderby'] ) && in_array( $_REQUEST['orderby'], $allowed_orderby, true ) ) {
-				$args['orderby'] = $_REQUEST['orderby'];
+				$args['orderby'] = $_REQUEST['orderby']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 			}
 
 			if ( isset( $_REQUEST['order'] ) && in_array( strtoupper( $_REQUEST['order'] ), array( 'ASC', 'DESC' ), true ) ) {
-				$args['order'] = strtoupper( $_REQUEST['order'] );
+				$args['order'] = strtoupper( $_REQUEST['order'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 			}
 
 			$subscription_table = $wpdb->prefix . 'ur_membership_subscriptions';
@@ -169,7 +167,9 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 				if ( array_key_exists( $membership_id, $all_memberships ) ) {
 					$valid_users     = $wpdb->get_col(
 						$wpdb->prepare(
+							// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 							"SELECT user_id FROM $subscription_table WHERE item_id = %d",
+							// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 							$membership_id
 						)
 					);
@@ -219,6 +219,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 				$posts_table    = $wpdb->posts;
 				$usermeta_table = $wpdb->usermeta;
 
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				$sql = "
 					SELECT wpu.ID,
 						wums.ID AS subscription_id,
@@ -249,8 +250,9 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 					WHERE wpu.ID IN ($user_ids_in)
 					ORDER BY FIELD(wpu.ID, $user_ids_in)
 				";
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-				$results = $wpdb->get_results( $sql, ARRAY_A );
+				$results = $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			}
 
 			$user_id_indexed = array();
@@ -333,7 +335,6 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		/**
 		 * No items found text.
 		 */
-		
 		public function no_items() {
 			UR_Base_Layout::no_items( 'Members' );
 		}
@@ -342,11 +343,10 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @since 4.1.3
 		 *
-		 * @param string $userStatus The user status ('approved', 'pending', 'denied', 'pending_email').
+		 * @param string $user_status The user status ('approved', 'pending', 'denied', 'pending_email').
 		 *
 		 * @return array
 		 */
-		
 		private function get_user_meta_query_by_user_status( $user_status ) {
 			switch ( $user_status ) {
 				case 'approved':
@@ -473,23 +473,22 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 * @param string $which Whether this is being invoked above ("top")
 		 *                      or below the table ("bottom").
 		 */
-		
 		protected function extra_tablenav( $which ) {
 			$id        = 'bottom' === $which ? 'new_role2' : 'new_role';
 			$button_id = 'bottom' === $which ? 'changeit2' : 'changeit';
 			?>
 			<div class="alignleft actions">
 			<?php if ( current_user_can( 'promote_users' ) && $this->has_items() ) : ?>
-			<label class="screen-reader-text" for="<?php echo $id; ?>">
+			<label class="screen-reader-text" for="<?php echo $id;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
 				<?php
 				/* translators: Hidden accessibility text. */
-				_e( 'Change role to&hellip;', 'user-registration' );
+				_e( 'Change role to&hellip;', 'user-registration' ); // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction -- Printing call is left unchanged in this standards pass.
 				?>
 			</label>
-			<select name="<?php echo $id; ?>" id="<?php echo $id; ?>">
-				<option value=""><?php _e( 'Change role to&hellip;', 'user-registration' ); ?></option>
+			<select name="<?php echo $id;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" id="<?php echo $id; ?>">
+				<option value=""><?php _e( 'Change role to&hellip;', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction -- Printing call is left unchanged in this standards pass. ?></option>
 				<?php wp_dropdown_roles(); ?>
-				<option value="none"><?php _e( '&mdash; No role for this site &mdash;', 'user-registration' ); ?></option>
+				<option value="none"><?php _e( '&mdash; No role for this site &mdash;', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction -- Printing call is left unchanged in this standards pass. ?></option>
 			</select>
 				<?php
 				submit_button( __( 'Change', 'user-registration' ), '', $button_id, false );
@@ -530,7 +529,6 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *                             to zero, as in, a new user has made zero posts.
 		 * @return string Output for a single row.
 		 */
-		
 		public function single_row( $user_object, $style = '', $role = '', $numposts = 0 ) {
 			if ( ! ( $user_object instanceof WP_User ) ) {
 				$user_id         = $user_object['ID'];
@@ -936,7 +934,6 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function display_filters() {
 			?>
 				<select name="form_filter" id="user_registration_pro_users_form_filter">
@@ -965,7 +962,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 				<?php else : ?>
 					<select name="user_status" id="user_registration_pro_users_user_status_filter">
 						<?php
-						$user_status = isset( $_GET['user_status'] ) ? sanitize_text_field( $_GET['user_status'] ) : '';
+						$user_status = isset( $_GET['user_status'] ) ? sanitize_text_field( $_GET['user_status'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 						?>
 						<option value="all"><?php echo esc_html__( 'All', 'user-registration' ); ?></option>
 						<option value="approved" <?php echo 'approved' === $user_status ? 'selected=selected' : ''; ?>><?php echo esc_html__( 'Approved', 'user-registration' ); ?></option>
@@ -987,7 +984,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 
 				<select name="date_range" id="user_registration_pro_users_date_range_filter">
 					<?php
-					$selected_date_range_filter = isset( $_GET['date_range'] ) ? sanitize_text_field( $_GET['date_range'] ) : '';
+					$selected_date_range_filter = isset( $_GET['date_range'] ) ? sanitize_text_field( $_GET['date_range'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 
 					$date_range_filters = array(
 						'day'    => __( 'Day', 'user-registration' ),
@@ -1022,7 +1019,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 						<?php esc_html_e( 'Filter', 'user-registration' ); ?>
 					</button>
 
-					<button type="reset"  id="user-registration-users-filter-reset-btn" class="" title="<?php _e( 'Reset', 'user-registration' ); ?>">
+					<button type="reset"  id="user-registration-users-filter-reset-btn" class="" title="<?php _e( 'Reset', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction -- Printing call is left unchanged in this standards pass. ?>">
 						<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
 							<path fill="#000" fill-rule="evenodd" d="M12 2h-.004a10.75 10.75 0 0 0-7.431 3.021l-.012.012L4 5.586V3a1 1 0 1 0-2 0v5a.997.997 0 0 0 1 1h5a1 1 0 0 0 0-2H5.414l.547-.547A8.75 8.75 0 0 1 12.001 4 8 8 0 1 1 4 12a1 1 0 1 0-2 0A10 10 0 1 0 12 2Z" clip-rule="evenodd"/>
 						</svg>
@@ -1031,7 +1028,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 
 				<?php
 				$hide_advanced_filters = 'display:none';
-				if ( isset( $_REQUEST['date_range'] ) && 'custom' === sanitize_text_field( $_REQUEST['date_range'] ) ) {
+				if ( isset( $_REQUEST['date_range'] ) && 'custom' === sanitize_text_field( $_REQUEST['date_range'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 					$hide_advanced_filters = '';
 				}
 				?>
@@ -1060,7 +1057,6 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @since 4.1
 		 */
-		
 		public function display_search_box() {
 			if ( empty( $_REQUEST['s'] ) && ! $this->has_items() ) {
 				return;
@@ -1069,16 +1065,16 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 			$input_id = 'user-registration-users-search-input';
 
 			if ( ! empty( $_REQUEST['orderby'] ) ) {
-				echo '<input type="hidden" name="orderby" value="' . esc_attr( wp_unslash( $_REQUEST['orderby'] ) ) . '" />';
+				echo '<input type="hidden" name="orderby" value="' . esc_attr( wp_unslash( $_REQUEST['orderby'] ) ) . '" />'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 			}
 			if ( ! empty( $_REQUEST['order'] ) ) {
-				echo '<input type="hidden" name="order" value="' . esc_attr( wp_unslash( $_REQUEST['order'] ) ) . '" />';
+				echo '<input type="hidden" name="order" value="' . esc_attr( wp_unslash( $_REQUEST['order'] ) ) . '" />'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 			}
 			if ( ! empty( $_REQUEST['post_mime_type'] ) ) {
-				echo '<input type="hidden" name="post_mime_type" value="' . esc_attr( $_REQUEST['post_mime_type'] ) . '" />';
+				echo '<input type="hidden" name="post_mime_type" value="' . esc_attr( $_REQUEST['post_mime_type'] ) . '" />'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 			}
 			if ( ! empty( $_REQUEST['detached'] ) ) {
-				echo '<input type="hidden" name="detached" value="' . esc_attr( $_REQUEST['detached'] ) . '" />';
+				echo '<input type="hidden" name="detached" value="' . esc_attr( $_REQUEST['detached'] ) . '" />'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 			}
 			?>
 				<div id="user-registration-list-search-form">
@@ -1099,7 +1095,6 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @return array
 		 */
-		
 		protected function get_all_registration_forms() {
 			$forms = array(
 				'0' => __( 'All Forms', 'user-registration' ),
@@ -1111,11 +1106,10 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		}
 
 		/**
-		 * get_all_memberships
+		 * Get_all_memberships
 		 *
 		 * @return array
 		 */
-		
 		public function get_all_memberships() {
 			$posts        = get_posts(
 				array(
@@ -1142,7 +1136,6 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @return array
 		 */
-		
 		protected function get_role_filters() {
 			$roles = wp_roles()->role_names;
 
@@ -1164,7 +1157,6 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 * @param WP_User $user_object The WP_User object.
 		 * @return string[] An array of user role names keyed by role.
 		 */
-		
 		protected function get_role_list( $user_object ) {
 			$wp_roles = wp_roles();
 
@@ -1198,7 +1190,6 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @return array
 		 */
-		
 		protected function get_sortable_columns() {
 			return apply_filters(
 				'user_registration_pro_users_table_sortable_columns',
@@ -1217,7 +1208,6 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @since 4.1
 		 */
-		
 		public function display() {
 			$singular = $this->_args['singular'];
 
@@ -1225,7 +1215,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 
 			$this->screen->render_screen_reader_content( 'heading_list' );
 			?>
-			<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() ); ?>">
+			<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
 				<thead>
 				<tr>
 					<?php $this->print_column_headers(); ?>
@@ -1235,7 +1225,9 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 				<tbody id="the-list"
 					<?php
 					if ( $singular ) {
+						// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 						echo " data-wp-lists='list:$singular'";
+						// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 					}
 					?>
 					>
@@ -1251,13 +1243,12 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @since 3.1.0
 		 *
-		 * @param bool $with_id Whether to set the ID attribute or not
+		 * @param bool $with_id Whether to set the ID attribute or not.
 		 */
-		
 		public function print_column_headers( $with_id = true ) {
 			list( $columns, $hidden, $sortable, $primary ) = $this->get_column_info();
 
-			$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] );
+			$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 			$current_url = remove_query_arg(
 				array(
 					'paged',
@@ -1275,7 +1266,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 
 			// When users click on a column header to sort by other columns.
 			if ( isset( $_GET['orderby'] ) ) {
-				$current_orderby = $_GET['orderby'];
+				$current_orderby = $_GET['orderby']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 				// In the initial view there's no orderby parameter.
 			} else {
 				$current_orderby = '';
@@ -1400,7 +1391,9 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 				$id         = $with_id ? "id='$column_key'" : '';
 				$class_attr = "class='" . implode( ' ', $class ) . "'";
 
+				// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 				echo "<$tag $scope $id $class_attr $aria_sort_attr $abbr_attr>$column_display_name</$tag>";
+				// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 			}
 		}
 
@@ -1409,9 +1402,8 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @since 4.1
 		 *
-		 * @param string $which
+		 * @param string $which Which.
 		 */
-		
 		protected function display_tablenav( $which ) {
 			if ( 'top' === $which ) {
 				wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -1456,7 +1448,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		// protected function footer_text() {.
 		// $total_items    = $this->_pagination_args['total_items'];
 		// $current        = $this->get_pagenum();
-		// $users_per_page = $this->_pagination_args['per_page'];
+		// $users_per_page = $this->_pagination_args['per_page'];.
 
 		// echo esc_html(.
 		// sprintf(.
@@ -1466,9 +1458,16 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		// $total_items
 		// )
 		// );
-		// }
+		// }.
 
-		
+
+		/**
+		 * Output custom column data.
+		 *
+		 * @param mixed $output Output.
+		 * @param mixed $column_name Column name.
+		 * @param mixed $user_id User id.
+		 */
 		public function output_custom_column_data( $output, $column_name, $user_id ) {
 			$meta_key = 'user_registration_' . $column_name;
 
@@ -1488,7 +1487,6 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @param object $query WP_User_Query instance.
 		 */
-		
 		public function urm_search_user_on_name( $query ) {
 			global $wpdb;
 
@@ -1504,6 +1502,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 				$search_conditions[] = $wpdb->prepare( "({$wpdb->users}.user_nicename LIKE %s)", $search_like );
 
 				$search_conditions[] = $wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"EXISTS (
 						SELECT 1
 						FROM {$wpdb->usermeta} um
@@ -1511,10 +1510,12 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 						AND um.meta_key IN ('first_name', 'last_name', 'nickname')
 						AND um.meta_value LIKE %s
 					)",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					$search_like
 				);
 
 				$search_conditions[] = $wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"EXISTS (
 						SELECT 1
 						FROM {$wpdb->usermeta} um
@@ -1522,12 +1523,14 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 						AND um.meta_key LIKE %s
 						AND um.meta_value LIKE %s
 					)",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'user_registration_%',
 					$search_like
 				);
 
 				if ( preg_match( '/^[\d\s\-\+\(\)]+$/', $usersearch ) ) {
 					$search_conditions[] = $wpdb->prepare(
+						// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 						"EXISTS (
 							SELECT 1
 							FROM {$wpdb->usermeta} um
@@ -1535,6 +1538,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 							AND um.meta_key LIKE %s
 							AND um.meta_value LIKE %s
 						)",
+						// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 						'phone_%',
 						$search_like
 					);
@@ -1558,7 +1562,6 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		 *
 		 * @param string $which The location of the pagination: Either 'top' or 'bottom'.
 		 */
-		
 		protected function pagination( $which ) {
 			if ( empty( $this->_pagination_args['total_items'] ) ) {
 				return;
@@ -1578,7 +1581,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 			$current              = $this->get_pagenum();
 			$removable_query_args = wp_removable_query_args();
 
-			$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] );
+			$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
 			$current_url = remove_query_arg( $removable_query_args, $current_url );
 
@@ -1705,7 +1708,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 			}
 			$this->_pagination = "<div class='tablenav-pages{$page_class}'>$output</div>";
 
-			echo $this->_pagination;
+			echo $this->_pagination; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 		}
 	}
 

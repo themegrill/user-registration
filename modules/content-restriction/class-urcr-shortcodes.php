@@ -5,7 +5,6 @@
  * @class    URCR_Shortcodes
  * @version  4.0
  * @package  UserRegistrationContentRestriction/Classes
- * @package Class
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -19,11 +18,9 @@ class URCR_Shortcodes {
 
 	/**
 	 * Constructor.
-     *
+	 *
 	 * @return void
-	 * @access public
 	 */
-	
 	public function __construct() {
 		add_shortcode( 'urcr_restrict', array( $this, 'urcr_restrict_shortcode' ) );
 	}

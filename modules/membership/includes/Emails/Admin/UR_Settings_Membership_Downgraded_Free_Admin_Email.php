@@ -1,9 +1,19 @@
 <?php
+/**
+ * UR Settings Membership Downgraded Free Admin Email.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Emails\Admin;
 
+/**
+ * UR_Settings_Membership_Downgraded_Free_Admin_Email class.
+ */
 class UR_Settings_Membership_Downgraded_Free_Admin_Email {
 	/**
+	 * Description.
+	 *
 	 * @var string
 	 */
 	public $id = '';
@@ -44,7 +54,6 @@ class UR_Settings_Membership_Downgraded_Free_Admin_Email {
 	 *
 	 * @return array
 	 */
-	
 	public function get_settings() {
 
 		$settings = apply_filters(
@@ -103,7 +112,6 @@ class UR_Settings_Membership_Downgraded_Free_Admin_Email {
 	/**
 	 * Default email body sent to admin when a member's membership changes to a free plan.
 	 */
-	
 	public function user_registration_get_membership_downgraded_free_admin_email() {
 		$body_content = __(
 			'<p style="margin: 0 0 16px 0; color: #000000; font-size: 16px; line-height: 1.6;">

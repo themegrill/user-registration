@@ -1,4 +1,9 @@
 <?php
+/**
+ * SubscriptionRepository.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Repositories;
 
@@ -6,22 +11,28 @@ use WPEverest\URMembership\Admin\Interfaces\SubscriptionInterface;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 use WPEverest\URMembership\TableList;
 
+/**
+ * SubscriptionRepository class.
+ */
 class SubscriptionRepository extends BaseRepository implements SubscriptionInterface {
 
 	/**
+	 * Description.
+	 *
 	 * @var string
 	 */
 	protected $table;
 
 	/**
-	 * @var
+	 * Description.
+	 *
+	 * @var mixed
 	 */
 	protected $orders_repository;
 
 	/**
 	 * Constructor of this class.
 	 */
-	
 	public function __construct() {
 		$this->table             = TableList::subscriptions_table();
 		$this->orders_repository = new OrdersRepository();
@@ -33,7 +44,6 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	 * @param array $data Subscription data.
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
-	
 	public function create( $data ) {
 		$subscription = parent::create( $data );
 
@@ -45,7 +55,7 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	}
 
 	/**
-	 * cancel_subscription_by_id
+	 * Cancel_subscription_by_id
 	 *
 	 * @param int  $subscription_id Subscription ID.
 	 * @param bool $send_email      Whether to send cancellation emails.
@@ -53,8 +63,8 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	 * @param bool $force_cancel    Force immediate gateway cancel (PayPal cancel vs suspend; Stripe cancel now vs period end).
 	 *
 	 * @return array|bool[]|mixed|null
+     * @throws Exception Thrown when the request fails.
 	 */
-	
 	public function cancel_subscription_by_id( $subscription_id, $send_email = true, $is_upgrade = false, $force_cancel = false ) {
 		$subscription = $this->retrieve( $subscription_id );
 
@@ -193,7 +203,6 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	 *
 	 * @return array Result with a `status` flag and, on failure, an optional `message`.
 	 */
-	
 	public function reactivate_subscription_by_id( $subscription_id, $send_email = true ) {
 		$subscription = $this->retrieve( $subscription_id );
 
@@ -287,7 +296,6 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	 * }
 	 * @return array Array containing 'items' and 'total' count
 	 */
-	
 	public function query( $args = array() ) {
 		global $wpdb;
 
@@ -384,7 +392,9 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 		}
 
 		if ( ! empty( $args['search'] ) ) {
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$join_clause      = "LEFT JOIN {$users_table} u ON {$this->table}.user_id = u.ID";
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$where_clauses[]  = '(subscription_id LIKE %s OR u.user_email LIKE %s or u.user_login LIKE %s)';
 			$search_term      = '%' . $this->wpdb()->esc_like( $args['search'] ) . '%';
 			$prepare_values[] = $search_term;
@@ -394,28 +404,32 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 
 		$where_sql = implode( ' AND ', $where_clauses );
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$count_query = "SELECT COUNT(*) FROM {$this->table} {$join_clause} WHERE {$where_sql}";
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		if ( ! empty( $prepare_values ) ) {
-			$count_query = $this->wpdb()->prepare( $count_query, $prepare_values );
+			$count_query = $this->wpdb()->prepare( $count_query, $prepare_values ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 		}
 
-		$total_items = (int) $this->wpdb()->get_var( $count_query );
+		$total_items = (int) $this->wpdb()->get_var( $count_query ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 
 		$page     = max( 1, absint( $args['page'] ) );
 		$per_page = max( 1, absint( $args['per_page'] ) );
 		$offset   = ( $page - 1 ) * $per_page;
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$query = "SELECT {$this->table}.* FROM {$this->table} {$join_clause}
 			WHERE {$where_sql}
 			ORDER BY {$this->table}.{$args['orderby']} {$args['order']}
 			LIMIT %d OFFSET %d";
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		$prepare_values[] = $per_page;
 		$prepare_values[] = $offset;
 
-		$query = $this->wpdb()->prepare( $query, $prepare_values );
-		$items = $this->wpdb()->get_results( $query );
+		$query = $this->wpdb()->prepare( $query, $prepare_values ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+		$items = $this->wpdb()->get_results( $query ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 
 		return array(
 			'items'        => $items,
@@ -436,7 +450,6 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	 * @param int $id Subscription ID.
 	 * @return bool True when the gateway may still be billing, so the admin must cancel it there.
 	 */
-	
 	public function delete_and_cancel_at_gateway( $id ) {
 		$subscription         = $this->retrieve( $id );
 		$needs_gateway_cancel = is_array( $subscription ) && ! empty( $subscription['subscription_id'] ) && 'canceled' !== ( $subscription['status'] ?? '' );

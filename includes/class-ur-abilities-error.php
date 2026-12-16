@@ -22,7 +22,6 @@ class UR_Abilities_Error {
 	 * @param int    $status  HTTP status.
 	 * @return WP_Error
 	 */
-	
 	public static function make( $code, $message, $status ) {
 		return new WP_Error( $code, $message, array( 'status' => (int) $status ) );
 	}
@@ -36,7 +35,6 @@ class UR_Abilities_Error {
 	 * @param string $message Message.
 	 * @return WP_Error
 	 */
-	
 	public static function invalid( $code, $message ) {
 		return self::make( $code, $message, 400 );
 	}
@@ -50,7 +48,6 @@ class UR_Abilities_Error {
 	 * @param string $message Message.
 	 * @return WP_Error
 	 */
-	
 	public static function forbidden( $code, $message ) {
 		return self::make( $code, $message, 403 );
 	}
@@ -64,7 +61,6 @@ class UR_Abilities_Error {
 	 * @param string $message Message.
 	 * @return WP_Error
 	 */
-	
 	public static function not_found( $code, $message ) {
 		return self::make( $code, $message, 404 );
 	}
@@ -78,7 +74,6 @@ class UR_Abilities_Error {
 	 * @param string $message Message.
 	 * @return WP_Error
 	 */
-	
 	public static function conflict( $code, $message ) {
 		return self::make( $code, $message, 409 );
 	}
@@ -92,7 +87,6 @@ class UR_Abilities_Error {
 	 * @param string $message Message.
 	 * @return WP_Error
 	 */
-	
 	public static function failed( $code, $message ) {
 		return self::make( $code, $message, 500 );
 	}

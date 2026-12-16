@@ -24,7 +24,6 @@ class UR_Shortcode_Login {
 	 * @param array $atts Shortcode attributes.
 	 * @return string
 	 */
-	
 	public static function get( $atts ) {
 		return UR_Shortcodes::shortcode_wrapper( array( __CLASS__, 'output' ), $atts );
 	}
@@ -34,7 +33,6 @@ class UR_Shortcode_Login {
 	 *
 	 * @param array $atts Shortcode attributes.
 	 */
-	
 	public static function output( $atts ) {
 		global $wp, $post;
 

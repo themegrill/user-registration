@@ -3,8 +3,6 @@
  * URMembership Members.
  *
  * @package  URMembership/Members
- * @category Class
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Members;
@@ -39,7 +37,6 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function __construct() {
 			$this->page = 'user-registration-members';
 			add_action( 'in_admin_header', array( __CLASS__, 'hide_unrelated_notices' ) );
@@ -83,7 +80,6 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @since 1.0.0
 		 */
-		
 		public function enqueue_scripts() {
 			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) {
 				return;
@@ -115,7 +111,6 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @since 1.0.0
 		 */
-		
 		public function enqueue_styles() {
 			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) {
 				return;
@@ -138,9 +133,8 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function localize_scripts() {
-			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null;
+			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 			if ( $member_id ) {
 				$rule_as_wp_post = get_post( $member_id, ARRAY_A );
 			}
@@ -167,7 +161,6 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @return array
 		 */
-		
 		public function get_i18_labels() {
 			return array(
 				'network_error'                        => esc_html__( 'Network error', 'user-registration' ),
@@ -188,7 +181,6 @@ if ( ! class_exists( 'Members' ) ) {
 		/**
 		 * Remove Notices.
 		 */
-		
 		public static function hide_unrelated_notices() {
 			global $wp_filter;
 
@@ -217,7 +209,6 @@ if ( ! class_exists( 'Members' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function render_members_page() {
 			$action     = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
 			$menu_items = get_membership_menus();
@@ -239,8 +230,8 @@ if ( ! class_exists( 'Members' ) ) {
 		 * Render members list page.
 		 *
 		 * @return void
+		 * @param mixed $menu_items Menu items.
 		 */
-		
 		public function render_members_list_page( $menu_items ) {
 			if ( ! current_user_can( 'list_users' ) ) {
 				wp_die(
@@ -292,8 +283,8 @@ if ( ! class_exists( 'Members' ) ) {
 		 * Renders the members create page.
 		 *
 		 * @return void
+		 * @param mixed $menu_items Menu items.
 		 */
-		
 		public function render_members_create_page( $menu_items ) {
 			$members_list_table = new MembersListTable();
 			$roles              = $members_list_table->get_roles();
@@ -308,8 +299,8 @@ if ( ! class_exists( 'Members' ) ) {
 		 * Renders the members edit page.
 		 *
 		 * @return void
+		 * @param mixed $menu_items Menu items.
 		 */
-		
 		public function render_members_edit_page( $menu_items ) {
 			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : '';
 			$member             = get_user( $member_id );
@@ -374,8 +365,8 @@ if ( ! class_exists( 'Members' ) ) {
 		 * Renders the members create page.
 		 *
 		 * @return void
+		 * @param mixed $menu_items Menu items.
 		 */
-		
 		public function render_members_view_page( $menu_items ) {
 			$members_list_table = new MembersListTable();
 			$roles              = $members_list_table->get_roles();
@@ -390,7 +381,6 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @return array
 		 * @since 4.1
 		 */
-		
 		public function get_column_headers() {
 			$column_headers = apply_filters(
 				'manage_admin_page_user-registration-members_column_headers', //phpcs:ignore

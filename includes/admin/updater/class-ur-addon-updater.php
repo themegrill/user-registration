@@ -85,7 +85,6 @@ class UR_AddOn_Updater {
 	 * @param string $_plugin_file Path to the plugin file.
 	 * @param array  $_api_data    Optional data to send with API calls.
 	 */
-	
 	public function __construct( $_api_url, $_plugin_file, $_api_data = null ) {
 		if ( function_exists( 'wp_get_current_user' ) ) {
 			if ( ! current_user_can( 'manage_options' ) ) {
@@ -130,7 +129,6 @@ class UR_AddOn_Updater {
 	 *
 	 * @return void
 	 */
-	
 	public function init() {
 
 		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'check_update' ) );
@@ -153,7 +151,6 @@ class UR_AddOn_Updater {
 	 * @param array $_transient_data Update array build by WordPress.
 	 * @return array Modified update array with custom plugin data.
 	 */
-	
 	public function check_update( $_transient_data ) {
 
 		global $pagenow;
@@ -214,7 +211,6 @@ class UR_AddOn_Updater {
 	 * @param string $file File.
 	 * @param array  $plugin Plugin.
 	 */
-	
 	public function show_update_notification( $file, $plugin ) {
 
 		if ( is_network_admin() ) {
@@ -357,7 +353,6 @@ class UR_AddOn_Updater {
 	 * @param object $_args Arguments.
 	 * @return object $_data
 	 */
-	
 	public function plugins_api_filter( $_data, $_action = '', $_args = null ) {
 
 		if ( 'plugin_information' != $_action ) {
@@ -445,7 +440,6 @@ class UR_AddOn_Updater {
 	 *
 	 * @return array
 	 */
-	
 	private function convert_object_to_array( $data ) {
 		$new_data = array();
 		foreach ( $data as $key => $value ) {
@@ -462,7 +456,6 @@ class UR_AddOn_Updater {
 	 * @param string $url URL.
 	 * @return object $array
 	 */
-	
 	public function http_request_args( $args, $url ) {
 
 		$verify_ssl = $this->verify_ssl();
@@ -483,7 +476,6 @@ class UR_AddOn_Updater {
 	 * @param array  $_data   Parameters for the API action.
 	 * @return false|object
 	 */
-	
 	private function api_request( $_action, $_data ) {
 
 		global $wp_version, $edd_plugin_url_available;
@@ -579,7 +571,6 @@ class UR_AddOn_Updater {
 	/**
 	 * Show Change Log.
 	 */
-	
 	public function show_changelog() {
 
 		global $edd_plugin_data;
@@ -659,7 +650,6 @@ class UR_AddOn_Updater {
 	 *
 	 * @param string $cache_key Cache key.
 	 */
-	
 	public function get_cached_version_info( $cache_key = '' ) {
 
 		if ( empty( $cache_key ) ) {
@@ -687,7 +677,6 @@ class UR_AddOn_Updater {
 	 * @param string $value Value.
 	 * @param string $cache_key Key.
 	 */
-	
 	public function set_version_info_cache( $value = '', $cache_key = '' ) {
 
 		if ( empty( $cache_key ) ) {
@@ -708,7 +697,6 @@ class UR_AddOn_Updater {
 	 * @since  1.6.13
 	 * @return bool
 	 */
-	
 	private function verify_ssl() {
 		/**
 		 * Filter to verify SSL of EED_SL_API_REQUEST.

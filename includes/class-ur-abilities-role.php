@@ -67,7 +67,6 @@ class UR_Abilities_Role {
 	private static $lent = array();
 
 	/** Hook the lending and the sign-in block. */
-	
 	public static function init() {
 		add_filter( 'user_has_cap', array( __CLASS__, 'lend' ), 10, 3 );
 		add_filter( 'wp_authenticate_user', array( __CLASS__, 'refuse_password_login' ), 10, 1 );
@@ -78,7 +77,6 @@ class UR_Abilities_Role {
 	 *
 	 * @since 5.3.4
 	 */
-	
 	public static function ensure_role() {
 		if ( ! get_role( self::ROLE ) ) {
 			add_role(
@@ -100,7 +98,6 @@ class UR_Abilities_Role {
 	 * @param WP_User|int|null $user User, id, or null for the current user.
 	 * @return bool
 	 */
-	
 	public static function is_ai_user( $user = null ) {
 		$user = is_numeric( $user ) ? get_userdata( (int) $user ) : ( $user ? $user : wp_get_current_user() );
 
@@ -119,7 +116,6 @@ class UR_Abilities_Role {
 	 * @param array    $extra    Rights the ability's own code asks for besides the ones its permission check asks for.
 	 * @return callable
 	 */
-	
 	public static function wrap_permission( $name, $callback, $extra = array() ) {
 		return function ( $input = null ) use ( $name, $callback, $extra ) {
 			if ( ! self::is_ai_user() ) {
@@ -161,7 +157,6 @@ class UR_Abilities_Role {
 	 * @param callable $callback What the ability runs.
 	 * @return callable
 	 */
-	
 	public static function wrap_execute( $name, $callback ) {
 		return function ( $input = null ) use ( $name, $callback ) {
 			if ( ! self::is_ai_user() || ! isset( self::$lent[ $name ] ) ) {
@@ -187,7 +182,6 @@ class UR_Abilities_Role {
 	 *
 	 * @param string $name Ability name.
 	 */
-	
 	private static function report_missed( $name ) {
 		if ( ! empty( self::$missed ) && function_exists( 'ur_get_logger' ) ) {
 			/* translators: 1: ability name, 2: rights. */
@@ -205,7 +199,6 @@ class UR_Abilities_Role {
 	 * @param string $cap Right.
 	 * @return bool
 	 */
-	
 	public static function is_lendable( $cap ) {
 		return in_array( $cap, self::LENDABLE, true ) || 1 === preg_match( self::POST_RIGHTS, (string) $cap );
 	}
@@ -220,7 +213,6 @@ class UR_Abilities_Role {
 	 * @param array $args    Arguments of the check.
 	 * @return array
 	 */
-	
 	public static function lend( $allcaps, $caps, $args = array() ) {
 		if ( '' === self::$phase || empty( $allcaps[ self::CAP ] ) ) {
 			return $allcaps;
@@ -252,7 +244,6 @@ class UR_Abilities_Role {
 	 * @param WP_User|WP_Error $user User trying to sign in.
 	 * @return WP_User|WP_Error
 	 */
-	
 	public static function refuse_password_login( $user ) {
 		if ( $user instanceof WP_User && self::is_ai_user( $user ) ) {
 			return new WP_Error( 'ur_ai_user_no_login', __( 'This account is for AI assistants. It signs in with its application password only.', 'user-registration' ) );

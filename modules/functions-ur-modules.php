@@ -16,7 +16,7 @@ if ( ! function_exists( 'ur_check_module_activation' ) ) {
 	/**
 	 * Check if provided module is activated or not.
 	 *
-	 * @param string Module key to check.
+	 * @param string $module Module key to check.
 	 *
 	 * @return bool
 	 */
@@ -517,9 +517,10 @@ if ( ! function_exists( 'ur_get_all_roles' ) ) {
 
 if ( ! function_exists( 'check_membership_field_in_form' ) ) {
 	/**
-	 * check_membership_field_in_form
+	 * Check_membership_field_in_form
 	 *
 	 * @return bool
+	 * @param mixed $form_id Form id.
 	 */
 	function check_membership_field_in_form( $form_id ) {
 
@@ -575,7 +576,7 @@ if ( ! function_exists( 'urm_get_membership_process' ) ) {
 	/**
 	 * Get or initialize the membership process structure for a user.
 	 *
-	 * @param int $user_id
+	 * @param int $user_id User id.
 	 * @return array
 	 */
 	function urm_get_membership_process( $user_id ) {
@@ -861,7 +862,7 @@ if ( ! function_exists( 'ur_membership_parse_display_date' ) ) {
 	 * Parse a membership date string that SubscriptionService formats as 'Y, F d'
 	 * (e.g. "2027, July 02") back into a timestamp.
 	 *
-	 * strtotime() can't reliably parse that format — it silently drops the year —
+	 * Strtotime() can't reliably parse that format — it silently drops the year —
 	 * so this tries the exact format first and falls back to strtotime() for any
 	 * other date string shape.
 	 *

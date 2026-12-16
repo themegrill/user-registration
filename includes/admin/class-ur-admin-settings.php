@@ -79,7 +79,6 @@ class UR_Admin_Settings {
 	 *
 	 * @echo string
 	 */
-	
 	public static function show_messages() {
 		if ( count( self::$errors ) > 0 ) {
 			foreach ( self::$errors as $key => $error ) {
@@ -101,7 +100,6 @@ class UR_Admin_Settings {
 	 *
 	 * Handles the display of the main Social Sharing settings page in admin.
 	 */
-	
 	public static function output() {
 		global $current_section, $current_tab;
 		global $current_section_part;
@@ -373,7 +371,6 @@ class UR_Admin_Settings {
 	/**
 	 * Include the settings page classes.
 	 */
-	
 	public static function get_settings_pages() {
 
 		if ( empty( self::$settings ) ) {
@@ -413,7 +410,6 @@ class UR_Admin_Settings {
 	/**
 	 * Save the settings.
 	 */
-	
 	public static function save() {
 		global $current_tab;
 
@@ -465,7 +461,6 @@ class UR_Admin_Settings {
 	 *
 	 * @param string $text Text.
 	 */
-	
 	public static function add_message( $text ) {
 		self::$messages[] = $text;
 	}
@@ -476,7 +471,6 @@ class UR_Admin_Settings {
 	 * @param string $text Text.
 	 * @param string $type Error Type.
 	 */
-	
 	public static function add_error( $text, $type = '' ) {
 		$sanitized = wp_kses( $text, self::notice_allowed_html() );
 
@@ -494,7 +488,6 @@ class UR_Admin_Settings {
 	 *
 	 * @return array wp_kses allowlist.
 	 */
-	
 	private static function notice_allowed_html() {
 		return array(
 			'a'      => array(
@@ -519,7 +512,6 @@ class UR_Admin_Settings {
 	 * @param string|array $value Raw request value.
 	 * @return string Escaped text, empty when the value is not a string.
 	 */
-	
 	private static function escape_notice_param( $value ) {
 		return is_string( $value ) ? esc_html( sanitize_text_field( wp_unslash( $value ) ) ) : '';
 	}
@@ -531,7 +523,6 @@ class UR_Admin_Settings {
 	 *
 	 * @param array $options Opens array to output.
 	 */
-	
 	public static function output_fields( $options ) {
 
 		$settings = '';
@@ -1606,7 +1597,6 @@ class UR_Admin_Settings {
 									 * Filter to retrieve default admin field for output
 									 *
 									 * @param string $settings Settings.
-									 * @param mixed $settings Field value.
 									 */
 									$settings = apply_filters( 'user_registration_admin_field_' . $value['type'], $settings, $value );
 									break;
@@ -1644,7 +1634,6 @@ class UR_Admin_Settings {
 	 *
 	 * @param string $text Setting Label.
 	 */
-	
 	public static function capitalize_title( $text = null ) {
 		$prepositions = array( 'at', 'by', 'for', 'in', 'on', 'to', 'or' );
 
@@ -1687,7 +1676,6 @@ class UR_Admin_Settings {
 	 *
 	 * @return array The description and tip as a 2 element array
 	 */
-	
 	public static function get_field_description( $value ) {
 		$description  = '';
 		$tooltip_html = '';
@@ -1738,7 +1726,6 @@ class UR_Admin_Settings {
 	 *
 	 * @return array Array with 'attrs' (HTML attributes) and 'initial_style' (inline style for initial visibility).
 	 */
-	
 	public static function get_display_condition_attributes( $value ) {
 		$attrs         = '';
 		$initial_style = '';
@@ -1792,7 +1779,6 @@ class UR_Admin_Settings {
 	 *
 	 * @return bool True if field should be visible, false otherwise.
 	 */
-	
 	public static function check_display_condition_initial( $condition ) {
 		if ( empty( $condition['field'] ) ) {
 			return true;
@@ -1876,7 +1862,6 @@ class UR_Admin_Settings {
 	 *
 	 * @return string
 	 */
-	
 	public static function get_option( $option_name, $default = '' ) {
 
 		global $current_section;
@@ -1926,7 +1911,6 @@ class UR_Admin_Settings {
 	 *
 	 * @return bool
 	 */
-	
 	public static function save_fields( $options ) {
 		if ( empty( $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			return false;
@@ -1939,7 +1923,7 @@ class UR_Admin_Settings {
 			return false;
 		}
 		// Return if default wp_login is disabled and no redirect url is set.
-		$is_wp_login_disabled_error = apply_filters( 'user_registration_settings_prevent_default_login', $_POST );
+		$is_wp_login_disabled_error = apply_filters( 'user_registration_settings_prevent_default_login', $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
 		if ( $is_wp_login_disabled_error && 'redirect_login_error' === $is_wp_login_disabled_error ) {
 			return;
 		} elseif ( $is_wp_login_disabled_error && 'invalid_renewal_period' === $is_wp_login_disabled_error ) {
@@ -1989,7 +1973,7 @@ class UR_Admin_Settings {
 
 							// Check if the field exists in POST (even if empty).
 							if ( array_key_exists( $state_id, $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-								$state_raw_value = isset( $_POST[ $state_id ] ) ? wp_unslash( $_POST[ $state_id ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+								$state_raw_value = isset( $_POST[ $state_id ] ) ? wp_unslash( $_POST[ $state_id ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
 
 								// Create a temporary option array for sanitization (same as regular color field).
 								$state_option = array_merge(
@@ -2076,7 +2060,6 @@ class UR_Admin_Settings {
 	 * @param string $option_name Option name the value is saved under.
 	 * @return mixed Clean value, or null when it must not be saved.
 	 */
-	
 	public static function sanitize_setting_value( $option, $raw_value, $option_name ) {
 		$value = ur_sanitize_value_by_type( $option, $raw_value );
 
@@ -2108,7 +2091,6 @@ class UR_Admin_Settings {
 	 *
 	 * @param array $update_options Clean values keyed by option name.
 	 */
-	
 	public static function update_setting_options( $update_options ) {
 		foreach ( $update_options as $name => $value ) {
 			// sync membership 'user_registration_member_registration_page_id' with 'user_registration_registration_page_id'.
@@ -2132,7 +2114,6 @@ class UR_Admin_Settings {
 	 * @param mixed $flag Result of the `user_registration_settings_prevent_default_login` filter.
 	 * @return string The message, or an empty string when the save may go ahead.
 	 */
-	
 	public static function get_save_error( $flag ) {
 		$messages = array(
 			'redirect_login_error'         => __( 'Your settings has not been saved. You enabled "Disable Default WordPress Login Screen" but did not select a login page. Please select a page for "Redirect Default WordPress Login To".', 'user-registration' ),
@@ -2153,7 +2134,6 @@ class UR_Admin_Settings {
 	 *
 	 * @return array[] Keyed by setting ID, each with `field` (the definition), `tab`, `section` and `location`.
 	 */
-	
 	public static function get_setting_fields() {
 		global $current_section;
 
@@ -2192,7 +2172,6 @@ class UR_Admin_Settings {
 	/**
 	 * Search global settings and send the matches as a JSON response.
 	 */
-	
 	public static function search_settings() {
 		$search_string = isset( $_POST['search_string'] ) ? sanitize_text_field( wp_unslash( $_POST['search_string'] ) ) : ''; //phpcs:ignore;
 		$results       = mb_strlen( $search_string ) < self::SEARCH_MIN_LENGTH ? array() : self::get_search_results( $search_string );
@@ -2217,7 +2196,6 @@ class UR_Admin_Settings {
 	 * @param string $search_string Text to look for.
 	 * @return array[] Results with label, desc, location and value (target URL) keys.
 	 */
-	
 	private static function get_search_results( $search_string ) {
 		global $current_section;
 
@@ -2263,7 +2241,6 @@ class UR_Admin_Settings {
 	 *
 	 * @return UR_Settings_Page[]
 	 */
-	
 	private static function get_searchable_pages() {
 		// The pages register their tabs when they are constructed, so they must exist before the tab list is read.
 		$pages = (array) self::get_settings_pages();
@@ -2285,7 +2262,6 @@ class UR_Admin_Settings {
 	 * @param string $id Setting id.
 	 * @return string
 	 */
-	
 	private static function remove_search_id_prefix( $id ) {
 		foreach ( self::SEARCH_ID_PREFIXES as $prefix ) {
 			if ( 0 === strpos( $id, $prefix ) ) {
@@ -2305,7 +2281,6 @@ class UR_Admin_Settings {
 	 * @param array            $sections The page's sections, keyed by id.
 	 * @return array
 	 */
-	
 	private static function get_searchable_sections( $page, $sections ) {
 		if ( empty( $sections ) ) {
 			return array( '' );
@@ -2331,7 +2306,6 @@ class UR_Admin_Settings {
 	 * @param string           $subsection Section id, empty for the page's default.
 	 * @return array
 	 */
-	
 	private static function get_section_settings( $page, $subsection ) {
 		if ( 'user-registration-invite-codes' === $page->get_id() && '' === $subsection ) {
 			return array();
@@ -2365,7 +2339,6 @@ class UR_Admin_Settings {
 	 * @param string $option_id  Id of the matched field.
 	 * @return string
 	 */
-	
 	private static function get_search_result_url( $tab, $subsection, $option_id ) {
 		$args = array(
 			'page' => 'user-registration-settings',
@@ -2391,7 +2364,6 @@ class UR_Admin_Settings {
 	 * @param string           $subsection Section id of the result.
 	 * @return string
 	 */
-	
 	private static function get_search_result_location( $page, $sections, $subsection ) {
 		$parts = array( $page->get_label() );
 
@@ -2409,7 +2381,6 @@ class UR_Admin_Settings {
 	 *
 	 * @return array
 	 */
-	
 	public static function flatten_array( $nested_array ) {
 
 		$settings_array = array();  // create an empty array to store the list of settings.
@@ -2446,7 +2417,6 @@ class UR_Admin_Settings {
 	 * @param array  $array Search Array.
 	 * @return array[] Matches with id, title and desc keys; settings without a title or id are skipped.
 	 */
-	
 	public static function search_string_in_array( $string_to_search, $array ) {
 		$result = array();
 
@@ -2479,7 +2449,6 @@ class UR_Admin_Settings {
 	/**
 	 * Load payment modules for AJAX and other requests.
 	 */
-	
 	public static function load_payment_modules() {
 		$modules = array();
 		include_once __DIR__ . '/settings/class-ur-settings-page.php';

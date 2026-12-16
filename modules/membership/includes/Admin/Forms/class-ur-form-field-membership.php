@@ -29,7 +29,6 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 	/**
 	 * Get Instance of class.
 	 */
-	
 	public static function get_instance() {
 		// If the single instance hasn't been set, set it now.
 		if ( is_null( self::$_instance ) ) {
@@ -42,7 +41,6 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 	/**
 	 * Constructor.
 	 */
-	
 	public function __construct() {
 
 		$this->id                       = 'user_registration_membership';
@@ -144,7 +142,6 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 	 * @param array $memberships List from list_active_memberships() (items with ID, title).
 	 * @return array Associative array of membership_id => label.
 	 */
-	
 	private function format_memberships_as_options( $memberships ) {
 		$options = array();
 		if ( ! is_array( $memberships ) ) {
@@ -163,7 +160,6 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 	/**
 	 * Get Registered admin fields.
 	 */
-	
 	public function get_registered_admin_fields() {
 
 		return '<li id="' . $this->id . '_list " class="ur-registered-item draggable" data-field-id="' . $this->id . '"><span class="' . $this->registered_fields_config['icon'] . '"></span>' . $this->registered_fields_config['label'] . '</li>';
@@ -177,7 +173,6 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 	 * @param [string] $filter_hook Hook.
 	 * @param [int]    $form_id Form id.
 	 */
-	
 	public function validation( $single_form_field, $form_data, $filter_hook, $form_id ) {
 	}
 
@@ -220,17 +215,16 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 	}
 
 	/**
-	 * set_membership_field
+	 * Set_membership_field
 	 *
-	 * @param $field
-	 * @param $key
-	 * @param $args
-	 * @param $value
-	 * @param $current_row
+	 * @param mixed $field
+	 * @param mixed $key
+	 * @param mixed $args
+	 * @param mixed $value
+	 * @param mixed $current_row
 	 *
 	 * @return string
 	 */
-	
 	public function set_membership_field( $field, $key, $args, $value, $current_row ) {
 		$attributes = array(
 			'preview' => true,

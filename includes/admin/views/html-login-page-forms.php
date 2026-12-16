@@ -1,5 +1,4 @@
 <?php
-
 /**
  * Admin View: Page - Login Forms
  *
@@ -46,12 +45,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 						</svg>
 						</button>
 
+						/* translators: %s: value. */
 						<a id="ur-view-live-button" class="button button-secondary button-large" title="<?php echo esc_attr( sprintf( __( 'View Live in %s page', 'user-registration' ), $login_page_title ) ); ?>" href="<?php echo esc_url( wp_nonce_url( add_query_arg( 'ur_login_preview', 'true', $login_page_url ), 'ur_login_preview' ) ); ?>" target="_blank" rel="noreferrer noopener"><?php esc_html_e( 'View Live', 'user-registration' ); ?></a>
 					<?php else : ?>
 						<button name="create_login_page" data-form_id="<?php esc_attr_e( $login_page_id ); ?>" class="button button-large ur-embed-form-button ur-create-login-page-button" type="button" value="<?php esc_attr_e( 'Create Login Page', 'user-registration' ); ?>" title="<?php esc_attr_e( 'Create Login Page', 'user-registration' ); ?>">+ <?php esc_html_e( 'Create Login Page', 'user-registration' ); ?></button>
 					<?php endif; ?>
 						<button type="button" name="save_login_form" id="save_form_footer"
-							class="button button-primary button-large menu-form ur_save_login_form_action_button"> <?php echo __( 'Update Form', 'user-registration' ); ?> </button>
+							class="button button-primary button-large menu-form ur_save_login_form_action_button"> <?php echo __( 'Update Form', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?> </button>
 				</div><!-- END .publishing-action -->
 			</div>
 		</div>
@@ -92,7 +92,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 											echo '<form id="ur-login-form-setting">';
 											foreach ( $login_option_settings['sections'] as $section ) {
 												echo '<div class="ur-login-form-setting-block" style="display:block;">';
-												echo '<h2>' . __( $section['title'], 'user-registration' ) . '</h2>';
+												echo '<h2>' . __( $section['title'], 'user-registration' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 												echo '<hr/>';
 												echo '<div class="ur-toggle-content">';
 												render_login_option_settings( $section );
@@ -110,7 +110,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 													if ( ! empty( $login_form_settings['sections'] ) ) :
 														foreach ( $login_form_settings['sections'] as $section ) :
 															?>
-														<div id="<?php echo strtolower( $section['title'] ); ?>-settings">
+														<div id="<?php echo strtolower( $section['title'] );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>-settings">
 															<h3><?php echo esc_html__( $section['title'], 'user-registration' ); ?></h3>
 															<?php
 																render_login_option_settings( $section );

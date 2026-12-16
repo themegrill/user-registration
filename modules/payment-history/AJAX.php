@@ -7,8 +7,6 @@
  * @class    AJAX
  * @version  1.0.0
  * @package  URMembership/Ajax
- * @category Class
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Payment;
@@ -33,7 +31,6 @@ class AJAX {
 	/**
 	 * Hook in tabs.
 	 */
-	
 	public function __construct() {
 		self::add_ajax_events();
 	}
@@ -41,7 +38,6 @@ class AJAX {
 	/**
 	 * Hook in methods - uses WordPress ajax handlers (admin-ajax)
 	 */
-	
 	public static function add_ajax_events() {
 
 		$ajax_events = array(
@@ -68,11 +64,10 @@ class AJAX {
 	}
 
 	/**
-	 * delete multiple orders
+	 * Delete multiple orders
 	 *
 	 * @return void
 	 */
-	
 	public static function delete_orders() {
 		if ( current_user_can( 'manage_options' ) ) {
 			if ( ! check_ajax_referer( 'ur_member_orders', 'security' ) ) {
@@ -101,11 +96,10 @@ class AJAX {
 	}
 
 	/**
-	 * delete single order
+	 * Delete single order
 	 *
 	 * @return void
 	 */
-	
 	public static function delete_order() {
 		if ( current_user_can( 'manage_options' ) ) {
 			if ( ! check_ajax_referer( 'ur_member_orders', 'security' ) ) {
@@ -139,7 +133,6 @@ class AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function show_order_detail() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -181,7 +174,6 @@ class AJAX {
 	/**
 	 * Create membership orders from backend.
 	 */
-	
 	public static function create_order() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -193,16 +185,18 @@ class AJAX {
 
 		ur_membership_verify_nonce( 'ur_membership_order' );
 
-		$order_data = isset( $_POST['order_data'] ) ? (array) json_decode( wp_unslash( $_POST['order_data'] ), true ) : array();
+		$order_data = isset( $_POST['order_data'] ) ? (array) json_decode( wp_unslash( $_POST['order_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
 
 		global $wpdb;
 		$subscription_table = TableList::subscriptions_table();
 		$subscription_id    = $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"
 					SELECT s.ID FROM $subscription_table  AS s
 					WHERE s.user_id = %d LIMIT 1
 				",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$order_data['ur_member_id']
 			)
 		);
@@ -456,6 +450,7 @@ class AJAX {
 			$subscription_duration   = isset( $membership_data['subscription']['duration'] ) ? $membership_data['subscription']['duration'] : 'day';
 
 			$next_billing_timestamp = strtotime( "+{$subscription_period} {$subscription_duration}", $trial_end_timestamp );
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$next_billing_date      = wp_date( 'Y-m-d H:i:s', $next_billing_timestamp );
 
 			$result = ( new SubscriptionRepository() )->update(

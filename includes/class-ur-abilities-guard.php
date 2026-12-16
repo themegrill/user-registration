@@ -31,7 +31,6 @@ class UR_Abilities_Guard {
 	 *
 	 * @return string[]
 	 */
-	
 	public static function protected_modules() {
 		/**
 		 * Filters the modules and addons AI assistants may not turn on or off.
@@ -53,7 +52,6 @@ class UR_Abilities_Guard {
 	 *                     role that is kept out of the dashboard, which only locks people out when the role runs the site.
 	 * @return bool
 	 */
-	
 	public static function role_allowed( $role, $for = 'assign' ) {
 		if ( 'block_login' === $for ) {
 			$wp_role = get_role( $role );
@@ -72,7 +70,6 @@ class UR_Abilities_Guard {
 	 * @param string $role Role key.
 	 * @return true|WP_Error
 	 */
-	
 	public static function assert_role_allowed( $role ) {
 		if ( self::role_allowed( $role ) ) {
 			return true;
@@ -89,7 +86,6 @@ class UR_Abilities_Guard {
 	 * @param string $slug Module or addon slug.
 	 * @return true|WP_Error
 	 */
-	
 	public static function assert_module_changeable( $slug ) {
 		if ( ! in_array( (string) $slug, self::protected_modules(), true ) ) {
 			return true;
@@ -107,7 +103,6 @@ class UR_Abilities_Guard {
 	 * @param string  $action `status` or `delete`.
 	 * @return true|WP_Error
 	 */
-	
 	public static function assert_not_protected_user( $user, $action ) {
 		$manager = new UR_Admin_User_Manager( $user );
 

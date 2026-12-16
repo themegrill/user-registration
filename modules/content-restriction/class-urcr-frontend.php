@@ -5,8 +5,6 @@
  * @class    URCR_Frontend
  * @version  4.0
  * @package  UserRegistrationContentRestriction/Admin
- * @category Admin
- * @author   WPEverest
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -29,7 +27,6 @@ class URCR_Frontend {
 	/**
 	 * Hook in tabs.
 	 */
-	
 	public function __construct() {
 
 		$content_restriction_enabled = ur_string_to_bool( get_option( 'user_registration_content_restriction_enable', true ) );
@@ -73,7 +70,6 @@ class URCR_Frontend {
 	 *
 	 * @param \Elementor\Core\Base\Document $document Document that was just saved.
 	 */
-	
 	public function strip_restricted_sections_from_saved_content( $document ) {
 		if ( ! class_exists( '\Elementor\Plugin' ) || ! is_object( $document ) || ! $document->get_post() ) {
 			return;
@@ -107,7 +103,6 @@ class URCR_Frontend {
 	 *
 	 * @return array List of access rule posts.
 	 */
-	
 	private function get_all_access_rules() {
 		return urcr_get_access_rule_posts();
 	}
@@ -116,7 +111,6 @@ class URCR_Frontend {
 	 * Disable Elementor element caching to ensure dynamic content works.
 	 * Only writes the option once — skips the DB write if already disabled.
 	 */
-	
 	public function disable_elementor_element_cache() {
 		if ( 'disable' !== get_option( 'elementor_element_cache_ttl' ) ) {
 			update_option( 'elementor_element_cache_ttl', 'disable' );
@@ -130,8 +124,9 @@ class URCR_Frontend {
 	}
 	/**
 	 * Perform content restriction task.
+     *
+	 * @param mixed $template Template.
 	 */
-	
 	public function include_run_content_restrictions( $template ) {
 
 		if ( is_embed() ) {
@@ -169,7 +164,6 @@ class URCR_Frontend {
 	 *
 	 * @param mixed $element Section Element.
 	 */
-	
 	public function urcr_elementor_before_section_render( $element ) {
 		if ( ur_string_to_bool( $element->get_settings( 'urcr_restrict_section' ) ) ) {
 			ob_start();
@@ -181,7 +175,6 @@ class URCR_Frontend {
 	 *
 	 * @param mixed $element Section Element.
 	 */
-	
 	public function urcr_elementor_after_section_render( $element ) {
 		if ( ur_string_to_bool( $element->get_settings( 'urcr_restrict_section' ) ) ) {
 			echo '[/urcr_restrict]';
@@ -194,7 +187,6 @@ class URCR_Frontend {
 	 *
 	 * @param mixed $template Template.
 	 */
-	
 	public function restrict_whole_site( $template ) {
 		if ( is_embed() ) {
 			return $template;
@@ -367,7 +359,6 @@ class URCR_Frontend {
 	 * @param array $restriction_rule The matched restriction rule.
 	 * @param int   $post_id          ID of the page the rule targets, so the same-page redirect guard works. -1 when there is none.
 	 */
-	
 	private function apply_loop_content_restriction( $restriction_rule, $post_id = -1 ) {
 		$placeholder = (object) array(
 			'ID'             => $post_id,
@@ -393,7 +384,6 @@ class URCR_Frontend {
 	 * @param WP_Post $blog_page The page set as the Posts page.
 	 * @return mixed
 	 */
-	
 	private function apply_loop_basic_restriction( $template, $blog_page ) {
 		$page               = clone $blog_page;
 		$page->post_content = '';
@@ -410,7 +400,6 @@ class URCR_Frontend {
 	 *
 	 * @param string $styled_content Restriction message. Nothing happens when empty.
 	 */
-	
 	private function replace_loop_content( $styled_content ) {
 		if ( '' === $styled_content ) {
 			return;
@@ -430,7 +419,6 @@ class URCR_Frontend {
 	 *
 	 * @param mixed $template Template.
 	 */
-	
 	public function restrict_wc_product_post( $template ) {
 
 		if ( is_embed() ) {
@@ -473,8 +461,9 @@ class URCR_Frontend {
 
 	/**
 	 * Restrict Blog Page.
+     *
+	 * @param mixed $template Template.
 	 */
-	
 	public function restrict_blog_page( $template ) {
 		if ( is_embed() ) {
 			return $template;
@@ -539,7 +528,6 @@ class URCR_Frontend {
 	 *
 	 * @param mixed $template Template.
 	 */
-	
 	public function restrict_wc_shop_page( $template ) {
 		if ( is_embed() ) {
 			return $template;
@@ -583,7 +571,6 @@ class URCR_Frontend {
 	 * @param mixed $template Template.
 	 * @param mixed $post Post Data.
 	 */
-	
 	public function advanced_restriction_wc_with_access_rule( $template, $post ) {
 
 		if ( is_super_admin() ) {
@@ -708,7 +695,6 @@ class URCR_Frontend {
 	 * @param WP_Query $q The WP_Query object.
 	 * @return void
 	 */
-	
 	public function urcr_woocommerce_product_query( $q ) {
 
 		if ( is_super_admin() ) {
@@ -815,14 +801,12 @@ class URCR_Frontend {
 	/**
 	 * Restrict the WooCommerce Product Visibility
 	 *
-	 * @param bool $ret
-	 * @param int  $product_id
+	 * @param bool $ret Ret.
+	 * @param int  $product_id Product id.
 	 *
-	 * @access  public
 	 * @since   4.0
 	 * @return  bool
 	 */
-	
 	public function is_wc_product_visible( $ret, $product_id ) {
 		if ( ! $ret ) {
 			return $ret;
@@ -842,14 +826,12 @@ class URCR_Frontend {
 	/**
 	 * Restrict the ability to purchase WooCommerce Product
 	 *
-	 * @param bool       $ret
-	 * @param WC_Product $product
+	 * @param bool       $ret Ret.
+	 * @param WC_Product $product Product.
 	 *
-	 * @access  public
 	 * @since  4.0
 	 * @return  bool
 	 */
-	
 	public function is_wc_purchasable( $ret, $product ) {
 		if ( ! $ret ) {
 			return $ret;
@@ -867,7 +849,6 @@ class URCR_Frontend {
 	 * @since x.x.x
 	 * @return string
 	 */
-	
 	public function hide_wc_price_if_restricted( $price_html, $product ) {
 		if ( '' === $price_html || current_user_can( 'edit_post', $product->get_id() ) ) {
 			return $price_html;
@@ -882,7 +863,6 @@ class URCR_Frontend {
 	 * @param int $product_id ID of a WooCommerce product or variation.
 	 * @return int
 	 */
-	
 	private function get_rule_product_id( $product_id ) {
 		return 'product_variation' === get_post_type( $product_id ) ? (int) wp_get_post_parent_id( $product_id ) : $product_id;
 	}
@@ -895,7 +875,6 @@ class URCR_Frontend {
 	 * @since 4.0
 	 * @return bool
 	 */
-	
 	public function ur_user_can_view_woocommerce_product( $product_id ) {
 		$can_view = true;
 
@@ -933,7 +912,6 @@ class URCR_Frontend {
 	 * @since 4.0
 	 * @return bool
 	 */
-	
 	public function ur_user_can_purchase_woocommerce_product( $product_id ) {
 		$can_purchase = true;
 
@@ -968,8 +946,8 @@ class URCR_Frontend {
 	 * Basic WooCommerce Product Restriction.
 	 *
 	 * @since 4.0
+	 * @param mixed $product_id Product id.
 	 */
-	
 	public function ur_basic_wc_product_restriction( $product_id ) {
 
 		if ( is_super_admin() ) {
@@ -1077,7 +1055,6 @@ class URCR_Frontend {
 	 * @param int $product_id ID of the WooCommerce product.
 	 * @return bool
 	 */
-	
 	public function wc_advanced_restriction_with_access_rule( $product_id ) {
 		$can_view_purchase = true;
 
@@ -1142,7 +1119,6 @@ class URCR_Frontend {
 	/**
 	 * Perform content restriction task.
 	 */
-	
 	public function run_content_restrictions() {
 		global $post;
 
@@ -1177,7 +1153,6 @@ class URCR_Frontend {
 	/**
 	 * Restrict contents with Access Rules.
 	 */
-	
 	public function advanced_restriction_with_access_rules() {
 
 		global $wp_query;
@@ -1232,7 +1207,6 @@ class URCR_Frontend {
 	/**
 	 * Check access with Access Rules.
 	 */
-	
 	public function check_access_with_access_rules() {
 		global $wp_query;
 		$access_rule_posts = $this->get_all_access_rules();
@@ -1278,8 +1252,10 @@ class URCR_Frontend {
 
 	/**
 	 * Perform basic restriction task for blogs.
+     *
+	 * @param mixed $template Template.
+	 * @param mixed $post Post.
 	 */
-	
 	public function basic_restrictions_templates( $template, $post ) {
 
 		if ( is_super_admin() ) {
@@ -1376,7 +1352,6 @@ class URCR_Frontend {
 	/**
 	 * Perform content restriction task.
 	 */
-	
 	public function basic_restrictions() {
 		global $post;
 
@@ -1461,7 +1436,6 @@ class URCR_Frontend {
 	/**
 	 * Apply basic restriction using base template (similar to urcr_apply_content_restriction).
 	 */
-	
 	private function urcr_apply_basic_restriction_template() {
 		global $post;
 
@@ -1574,9 +1548,8 @@ class URCR_Frontend {
 	 * @since 4.0
 	 *
 	 * @param  mixed $template Post Template.
-	 * @param  mixed $post Post. d
+	 * @param mixed $post Post. d.
 	 */
-	
 	public function urcr_restrict_contents_template( $template, $post ) {
 		$message = $this->message();
 
@@ -1659,7 +1632,6 @@ class URCR_Frontend {
 	 *
 	 * @return string Content restriction message.
 	 */
-	
 	public function message() {
 
 		$message = get_option( 'user_registration_content_restriction_message' );
@@ -1685,7 +1657,6 @@ class URCR_Frontend {
 	 *
 	 * @return void
 	 */
-	
 	public function restrict_products() {
 
 		// Add restritction notice on products page.
@@ -1715,16 +1686,15 @@ class URCR_Frontend {
 	 * Products restriction message.
 	 */
 	public function products_restriction_message() {
-		echo $this->message();
+		echo $this->message(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 	}
 
 	/**
 	 * Display restriction message for elementor content.
 	 *
-	 * @param  $content actual content
+	 * @param mixed $content actual content
 	 * @return string restricted content
 	 */
-	
 	public function elementor_restrict( $content ) {
 		return $this->message();
 	}

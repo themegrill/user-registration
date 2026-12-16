@@ -1,4 +1,9 @@
 <?php
+/**
+ * MembershipService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
@@ -64,7 +69,6 @@ class MembershipService {
 	/**
 	 * Constructor.
 	 */
-	
 	public function __construct() {
 		$this->membership_repository   = new MembershipRepository();
 		$this->members_repository      = new MembersRepository();
@@ -81,7 +85,6 @@ class MembershipService {
 	 *
 	 * @return void
 	 */
-	
 	public function assign_users_to_new_form( $form_id ) {
 		$this->membership_repository->assign_users_to_new_form( $form_id );
 	}
@@ -94,7 +97,6 @@ class MembershipService {
 	 *
 	 * @return array Filtered list of active memberships.
 	 */
-	
 	public function list_active_memberships() {
 		$memberships = $this->membership_repository->get_all_membership();
 
@@ -112,7 +114,6 @@ class MembershipService {
 	 * @param int $membership_id Membership post ID.
 	 * @return bool True when the membership is published and active.
 	 */
-	
 	public function is_membership_purchasable( $membership_id ) {
 		$membership_id = absint( $membership_id );
 
@@ -141,7 +142,6 @@ class MembershipService {
 	 *
 	 * @return int Free membership post ID, or 0 when none is available.
 	 */
-	
 	public function get_default_free_membership_id_for_social_connect() {
 		$configured_id = absint( get_option( 'user_registration_membership_social_connect_default_plan', 0 ) );
 		$free_ids      = array();
@@ -180,7 +180,6 @@ class MembershipService {
 	 * @param int $user_id Newly registered user ID.
 	 * @return array|false Assignment result array on success, false when skipped or failed.
 	 */
-	
 	public function assign_default_free_membership_for_social_connect( $user_id ) {
 		$user_id = absint( $user_id );
 		$user    = get_userdata( $user_id );
@@ -247,7 +246,6 @@ class MembershipService {
 	 * @param array  $data            Submitted purchase data, used for the full-discount check.
 	 * @return bool True when the payment method is valid for this plan.
 	 */
-	
 	public function is_valid_payment_method_for_membership( $membership_meta, $payment_method, $data = array() ) {
 		$membership_type = isset( $membership_meta['type'] ) ? $membership_meta['type'] : 'unknown';
 
@@ -289,7 +287,6 @@ class MembershipService {
 	 * @param array  $data            Submitted purchase data.
 	 * @return bool True when the order genuinely totals zero.
 	 */
-	
 	private function is_full_discount_free_order( $membership_type, $membership_meta, $data ) {
 		if ( 'paid' !== $membership_type || empty( $data['coupon'] ) || ! ur_check_module_activation( 'coupon' ) ) {
 			return false;
@@ -330,7 +327,6 @@ class MembershipService {
 	 *
 	 * @return string The updated form shortcode.
 	 */
-	
 	public function find_and_replace_membership_form_with_registration_form( $form_id ) {
 		return $this->membership_repository->replace_old_form_shortcode_with_new( $form_id );
 	}
@@ -348,8 +344,8 @@ class MembershipService {
 	 *
 	 * @return array An array containing member ID, email, subscription ID, transaction ID, and status on success,
 	 *               or an error message and status on failure.
+     * @throws Exception Thrown when the request fails.
 	 */
-	
 	public function create_membership_order_and_subscription( $data ) {
 
 		try {
@@ -497,7 +493,6 @@ class MembershipService {
 	 *
 	 * @return array Prepared membership data.
 	 */
-	
 	public function prepare_membership_data( $memberships ) {
 		foreach ( $memberships as $key => $membership ) {
 			$membership_post_content = json_decode( wp_unslash( $membership['post_content'] ), true );
@@ -525,7 +520,6 @@ class MembershipService {
 	 *
 	 * @return array Prepared membership data.
 	 */
-	
 	public function prepare_membership_data_without_status_filter( $memberships ) {
 		foreach ( $memberships as $key => $membership ) {
 			$membership_post_content             = json_decode( wp_unslash( $membership['post_content'] ), true );
@@ -550,7 +544,6 @@ class MembershipService {
 	 *
 	 * @return array An associative array with 'post_data' and 'post_meta_data' keys or error data.
 	 */
-	
 	public function prepare_membership_post_data( $data ) {
 		$membership_id = ! empty( $data['post_data']['ID'] ) ? absint( $data['post_data']['ID'] ) : '';
 		$validate_data = $this->validate_membership_data( $data );
@@ -598,7 +591,6 @@ class MembershipService {
 	 *
 	 * @return array Sanitized meta data.
 	 */
-	
 	public function sanitize_membership_meta_data( $data, $membership_id ) {
 
 		$product_id = '';
@@ -676,7 +668,6 @@ class MembershipService {
 	 * @param string $type Plan type: free, paid or subscription.
 	 * @return bool
 	 */
-	
 	public static function is_plan_type_available( $type ) {
 		return 'subscription' !== $type || UR_PRO_ACTIVE;
 	}
@@ -688,7 +679,6 @@ class MembershipService {
 	 *
 	 * @return array Validation result.
 	 */
-	
 	public function validate_membership_data( $data ) {
 		$result = array(
 			'status' => true,
@@ -738,7 +728,6 @@ class MembershipService {
 	 *
 	 * @return array
 	 */
-	
 	public function get_membership_details( $membership_id ) {
 		$membership_repository = new MembershipRepository();
 		$membership            = $membership_repository->get_single_membership_by_ID( $membership_id );
@@ -754,7 +743,6 @@ class MembershipService {
 	 *
 	 * @return array
 	 */
-	
 	public function verify_page_content( $type, $post_id ) {
 		$response = array(
 			'status' => true,
@@ -788,7 +776,6 @@ class MembershipService {
 	 *
 	 * @return array
 	 */
-	
 	private static function verify_membership_registration_form_shortcode( $post, $response ) {
 		$membership_field_exists = false;
 		$form_id                 = 0;
@@ -837,7 +824,6 @@ class MembershipService {
 	 *
 	 * @return array
 	 */
-	
 	private static function verify_thank_you_shortcode( $post, $response ) {
 
 		$content = $post->post_content;
@@ -864,7 +850,6 @@ class MembershipService {
 	 *
 	 * @return array
 	 */
-	
 	public function validate_payment_gateway( $data ) {
 		$response = array(
 			'status' => 'true',
@@ -915,7 +900,6 @@ class MembershipService {
 	 *
 	 * @return array
 	 */
-	
 	public function get_upgradable_membership( $membership_id ) {
 		$membership_group_repository = new MembershipGroupRepository();
 		$membership_details          = $this->get_membership_details( $membership_id );
@@ -971,7 +955,6 @@ class MembershipService {
 	 *
 	 * @return int|\WP_Error Membership post ID on success, WP_Error on failure.
 	 */
-	
 	public function create_membership( $membership_data, $rule_data = null ) {
 		$data = $this->prepare_membership_post_data( $membership_data );
 
@@ -1033,7 +1016,6 @@ class MembershipService {
 	 *
 	 * @return array
 	 */
-	
 	public function get_delete_blocking_statuses() {
 		return apply_filters(
 			'urm_valid_membership_statuses',
@@ -1057,7 +1039,6 @@ class MembershipService {
 	 * @param array|null $rule_data Content access rule data, when the editor sends it.
 	 * @return array status (bool), and membership_id on success or message on failure.
 	 */
-	
 	public function create_membership_plan( $data, $rule_data = null ) {
 		$is_stripe_enabled = urm_is_payment_gateway_configured( 'stripe' );
 		$data              = $this->prepare_membership_post_data( $data );
@@ -1127,7 +1108,6 @@ class MembershipService {
 	 * @param array|null $rule_data Content access rule data, when the editor sends it.
 	 * @return array status (bool), and membership_id on success or message on failure.
 	 */
-	
 	public function update_membership_plan( $data, $rule_data = null ) {
 		$is_stripe_enabled = urm_is_payment_gateway_configured( 'stripe' );
 		$data              = $this->prepare_membership_post_data( $data );
@@ -1224,7 +1204,6 @@ class MembershipService {
 	 * @param array $data Plan data: post_data (with the ID) and post_meta_data.
 	 * @return array The post, and each meta value with whether it existed.
 	 */
-	
 	private function snapshot_plan( $data ) {
 		$id     = isset( $data['post_data']['ID'] ) ? absint( $data['post_data']['ID'] ) : 0;
 		$before = array(
@@ -1249,7 +1228,6 @@ class MembershipService {
 	 *
 	 * @param array $before Result of snapshot_plan().
 	 */
-	
 	private function restore_plan( $before ) {
 		if ( empty( $before['post']['ID'] ) ) {
 			return;
@@ -1279,7 +1257,6 @@ class MembershipService {
 	 * @param int $membership_id Membership ID.
 	 * @return int
 	 */
-	
 	public function count_delete_blocking_members( $membership_id ) {
 		$result = $this->membership_repository->check_deletable_membership( $membership_id, $this->get_delete_blocking_statuses() );
 
@@ -1293,7 +1270,6 @@ class MembershipService {
 	 *
 	 * @return array
 	 */
-	
 	public function delete_membership( $membership_id ) {
 		$response = array(
 			'status' => true,
@@ -1328,7 +1304,6 @@ class MembershipService {
 	 *
 	 * @return array
 	 */
-	
 	public function prepare_single_membership_data( $membership ) {
 		$membership_post_content = json_decode( wp_unslash( $membership['post_content'] ), true );
 
@@ -1352,7 +1327,6 @@ class MembershipService {
 	 *
 	 * @return array
 	 */
-	
 	public function fetch_membership_details_from_intended_actions( $data ) {
 		$subscription_repository     = new SubscriptionRepository();
 		$upgrade_service             = new UpgradeMembershipService();
@@ -1432,6 +1406,7 @@ class MembershipService {
 					return array(
 						'status'  => false,
 						'message' => sprintf(
+							/* translators: %1$s: value, %2$s: value. */
 							esc_html__( 'You already have a membership plan upgrade initiated from %1$s to %2$s. Please complete the process and try again.', 'user-registration' ),
 							$current_plan_name,
 							$initiated_plan_name
@@ -1498,6 +1473,7 @@ class MembershipService {
 						return array(
 							'status'  => false,
 							'message' => sprintf(
+								/* translators: %1$s: value, %2$s: value. */
 								esc_html__( 'You already have a membership plan upgrade initiated from %1$s to %2$s. Please complete the process and try again.', 'user-registration' ),
 								$current_plan_name,
 								$initiated_plan_name
@@ -1663,7 +1639,6 @@ class MembershipService {
 	 *
 	 * @return string
 	 */
-	
 	public function fetch_intended_action( $intended_action, $membership, $user_membership_ids ) {
 
 		$membership_group_repository = new MembershipGroupRepository();
@@ -1739,7 +1714,6 @@ class MembershipService {
 	 *     @type string $item_description The membership description meta value.
 	 * }
 	 */
-	
 	public function get_membership_title_and_description( $membership_id ) {
 		$membership             = get_post( $membership_id );
 		$membership_title       = $membership ? $membership->post_title : '';

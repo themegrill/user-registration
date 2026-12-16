@@ -19,7 +19,6 @@ class UR_Form_Block {
 	/**
 	 * Constructor
 	 */
-	
 	public function __construct() {
 
 		if ( ! function_exists( 'register_block_type' ) ) {
@@ -35,7 +34,6 @@ class UR_Form_Block {
 	 *
 	 * @return void.
 	 */
-	
 	public function enqueue_block_editor_assets() {
 		global $pagenow;
 		$enqueue_script = array( 'wp-blocks', 'wp-element', 'wp-i18n', 'wp-editor', 'wp-components' );
@@ -88,7 +86,6 @@ class UR_Form_Block {
 	 *
 	 * @since 1.5.1
 	 */
-	
 	public function register_block() {
 
 		register_block_type(
@@ -124,7 +121,6 @@ class UR_Form_Block {
 	 *
 	 * @param array $attr Attributes.
 	 */
-	
 	public function render_callback( $attr ) {
 
 		$form_type = ! empty( $attr['formType'] ) ? _sanitize_text_fields( $attr['formType'] ) : 'registration_form';

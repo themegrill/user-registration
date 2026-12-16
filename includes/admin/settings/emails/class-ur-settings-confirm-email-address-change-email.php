@@ -47,7 +47,6 @@ if ( ! class_exists( 'UR_Settings_Confirm_Email_Address_Change_Email', false ) )
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 			$this->id          = 'confirm_email_address_change_email';
 			$this->title       = __( 'Email Address Change Confirmation', 'user-registration' );
@@ -60,7 +59,6 @@ if ( ! class_exists( 'UR_Settings_Confirm_Email_Address_Change_Email', false ) )
 		 *
 		 * @return array
 		 */
-		
 		public function get_settings() {
 
 			$settings = apply_filters(
@@ -119,7 +117,6 @@ if ( ! class_exists( 'UR_Settings_Confirm_Email_Address_Change_Email', false ) )
 		/**
 		 * Email Format.
 		 */
-		
 		public function ur_get_confirm_email_address_change_email() {
 
 			/**

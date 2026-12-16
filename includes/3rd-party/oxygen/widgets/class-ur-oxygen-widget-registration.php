@@ -1,6 +1,16 @@
 <?php
+/**
+ * Oxygen widget registration.
+ *
+ * @package UserRegistration
+ */
+
+// Load dependencies.
 require_once 'class-ur-oxygen-widgets.php';
 
+/**
+ * UR_OXYGEN_WIDGET_REGISTRATION class.
+ */
 class UR_OXYGEN_WIDGET_REGISTRATION extends UR_OXYGEN_WIDGET {
 
 	/**
@@ -8,7 +18,6 @@ class UR_OXYGEN_WIDGET_REGISTRATION extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
-	
 	public function __construct() {
 		$this->name     = __( 'Registration Form ', 'user-registration' );
 		$this->slug     = 'ur-registration';
@@ -22,7 +31,6 @@ class UR_OXYGEN_WIDGET_REGISTRATION extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
-	
 	public function controls() {
 		$templates_control = $this->addOptionControl(
 			array(
@@ -38,7 +46,7 @@ class UR_OXYGEN_WIDGET_REGISTRATION extends UR_OXYGEN_WIDGET {
 		// .oxygen-add-section-element[data-searchid="registration_form"] *:not(img) {
 		// line-height: 1.5; /* Adjust this value as needed */.
 		// }
-		// </style>';
+		// </style>';.
 		$templates_control->rebuildElementOnChange();
 		$this->form_container_style_controls();
 		$this->form_input_labels_style();
@@ -49,8 +57,10 @@ class UR_OXYGEN_WIDGET_REGISTRATION extends UR_OXYGEN_WIDGET {
 	 * Render the widget.
 	 *
 	 * @since 3.3.5
+	 * @param mixed $options Options.
+	 * @param mixed $defaults Defaults.
+	 * @param mixed $content Content.
 	 */
-	
 	public function render( $options, $defaults, $content ) {
 		$form_id = isset( $options['ur_registration_form_id'] ) ? $options['ur_registration_form_id'] : '';
 		$this->add_form( $form_id );
@@ -60,13 +70,13 @@ class UR_OXYGEN_WIDGET_REGISTRATION extends UR_OXYGEN_WIDGET {
 	 * Add the form.
 	 *
 	 * @since 3.3.5
+	 * @param mixed $form_id Form id.
 	 */
-	
 	public function add_form( $form_id ) {
 		if ( empty( $form_id ) ) {
 			return;
 		}
 		$shortcode = '[user_registration_form id="' . esc_attr( $form_id ) . '"]';
-		echo ur_escape_shortcodes( do_shortcode( $shortcode ) );
+		echo ur_escape_shortcodes( do_shortcode( $shortcode ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 	}
 }

@@ -1,4 +1,9 @@
 <?php
+/**
+ * DateUtils.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URM\Analytics\Traits;
 
@@ -7,11 +12,12 @@ defined( 'ABSPATH' ) || exit;
 trait DateUtils {
 
 	/**
-	 * @param int    $timestamp
-	 * @param string $unit
+	 * Get date key for timestamp.
+	 *
+	 * @param int    $timestamp Timestamp.
+	 * @param string $unit Unit.
 	 * @return string
 	 */
-	
 	protected function get_date_key_for_timestamp( $timestamp, $unit = 'day' ) {
 		if ( 'hour' === $unit ) {
 			return wp_date( 'Y-m-d H', $timestamp );
@@ -27,10 +33,11 @@ trait DateUtils {
 	}
 
 	/**
-	 * @param int $timestamp
+	 * Get week monday key.
+	 *
+	 * @param int $timestamp Timestamp.
 	 * @return string
 	 */
-	
 	protected function get_week_monday_key( $timestamp ) {
 		$date = new \DateTime();
 		$date->setTimestamp( $timestamp );
@@ -46,12 +53,13 @@ trait DateUtils {
 	}
 
 	/**
-	 * @param int    $timestamp
-	 * @param string $unit
-	 * @param bool   $is_end_date
+	 * Create aligned datetime.
+	 *
+	 * @param int    $timestamp Timestamp.
+	 * @param string $unit Unit.
+	 * @param bool   $is_end_date Is end date.
 	 * @return \DateTime
 	 */
-	
 	protected function create_aligned_datetime( $timestamp, $unit, $is_end_date = false ) {
 		$date = new \DateTime();
 		$date->setTimestamp( $timestamp );
@@ -89,10 +97,11 @@ trait DateUtils {
 	}
 
 	/**
-	 * @param int|null $timestamp
+	 * Timestamp to sql datetime.
+	 *
+	 * @param int|null $timestamp Timestamp.
 	 * @return string
 	 */
-	
 	protected function timestamp_to_sql_datetime( $timestamp ) {
 		return wp_date( 'Y-m-d H:i:s', $timestamp );
 	}

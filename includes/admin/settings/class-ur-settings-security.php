@@ -10,16 +10,21 @@
  * @version   5.0.0
  * @since     5.0.0
  */
+
 if ( ! class_exists( 'UR_Settings_Security' ) ) {
 	/**
 	 * UR_Settings_Security Class
 	 */
 	class UR_Settings_Security extends UR_Settings_Page {
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
 		private static $_instance = null;
 		/**
 		 * Constructor.
 		 */
-		
 		private function __construct() {
 			$this->id    = 'security';
 			$this->label = __( 'Security', 'user-registration' );
@@ -37,18 +42,18 @@ if ( ! class_exists( 'UR_Settings_Security' ) ) {
 		}
 		/**
 		 * Register hooks for submenus and section UI.
-         *
+		 *
 		 * @return void
 		 */
-		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
 		}
 		/**
 		 * Filter to provide sections submenu for security settings.
+         *
+		 * @param mixed $sections Sections.
 		 */
-		
 		public function get_sections_callback( $sections ) {
 			$sections['general'] = __( 'General', 'user-registration' );
 			$sections['2fa']     = __( '2FA', 'user-registration' );
@@ -57,8 +62,9 @@ if ( ! class_exists( 'UR_Settings_Security' ) ) {
 
 		/**
 		 * Filter to provide sections UI for security settings.
+         *
+		 * @param mixed $settings Settings.
 		 */
-		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 
@@ -77,7 +83,6 @@ if ( ! class_exists( 'UR_Settings_Security' ) ) {
 		 *
 		 * @return array
 		 */
-		
 		public function get_general_settings() {
 
 			$all_roles = ur_get_default_admin_roles();

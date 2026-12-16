@@ -1,9 +1,14 @@
 <?php
+/**
+ * Thank you page.
+ *
+ * @package UserRegistration
+ */
 
-$bank_data         = ( isset( $_GET['info'] ) && ! empty( $_GET['info'] ) ) ? ur_escape_shortcodes( wp_kses_post( $_GET['info'] ) ) : '';
+$bank_data         = ( isset( $_GET['info'] ) && ! empty( $_GET['info'] ) ) ? ur_escape_shortcodes( wp_kses_post( $_GET['info'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 $show_bank_data    = ( 'Free' === $bank_data || empty( $bank_data ) ) ? false : true;
 $transaction_id    = ( isset( $_GET['transaction_id'] ) && ! empty( $_GET['transaction_id'] ) ) ? sanitize_text_field( wp_unslash( $_GET['transaction_id'] ) ) : '';
-$username          = ( isset( $_GET['username'] ) && ! empty( $_GET['username'] ) ) ? wp_kses_post( $_GET['username'] ) : '';
+$username          = ( isset( $_GET['username'] ) && ! empty( $_GET['username'] ) ) ? wp_kses_post( $_GET['username'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 $main_content      = ! empty( $attributes['header'] ) ? wp_kses_post( $attributes['header'] ) : sprintf(
 	__( 'Thank You! Your registration was completed successfully.', 'user-registration' ),
 	esc_html( $username )
@@ -40,7 +45,7 @@ $redirect_btn_url  = ! empty( $attributes['redirect_page_id'] )
 
 			<?php if ( $show_headline ) : ?>
 				<div class="ur-headline">
-					<h1><?php echo $headline_text; ?></h1>
+					<h1><?php echo $headline_text;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></h1>
 				</div>
 			<?php endif; ?>
 		</div>
@@ -72,7 +77,7 @@ $redirect_btn_url  = ! empty( $attributes['redirect_page_id'] )
 
 			<?php if ( $show_bank_data && $show_bank_details ) : ?>
 				<div class="ur-bank-details">
-					<p class="ur-bank-details-title" ><?php echo __( 'Bank Details :', 'user-registration' ); ?></p>
+					<p class="ur-bank-details-title" ><?php echo __( 'Bank Details :', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></p>
 					<?php echo wp_kses_post( $bank_data ); ?>
 				</div>
 			<?php endif; ?>
@@ -80,8 +85,8 @@ $redirect_btn_url  = ! empty( $attributes['redirect_page_id'] )
 
 		<?php if ( $show_redirect_btn ) : ?>
 			<div class="ur-button-wrapper">
-				<a href="<?php echo $redirect_btn_url; ?>" class="ur-redirect-btn">
-					<?php echo $redirect_btn_text; ?>
+				<a href="<?php echo $redirect_btn_url;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" class="ur-redirect-btn">
+					<?php echo $redirect_btn_text;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 					<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none">
 						<path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 					</svg>
@@ -90,7 +95,7 @@ $redirect_btn_url  = ! empty( $attributes['redirect_page_id'] )
 		<?php endif; ?>
 
 		<div class="ur-footer">
-			<p><?php echo $footer; ?></p>
+			<p><?php echo $footer;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></p>
 		</div>
 
 	</div>

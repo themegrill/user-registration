@@ -22,7 +22,6 @@ abstract class UR_Log_Handler implements UR_Log_Handler_Interface {
 	 *
 	 * @return string Formatted time for use in log entry.
 	 */
-	
 	protected static function format_time( $timestamp ) {
 		return date_i18n( 'c', $timestamp );
 	}
@@ -37,7 +36,6 @@ abstract class UR_Log_Handler implements UR_Log_Handler_Interface {
 	 *
 	 * @return string Formatted log entry.
 	 */
-	
 	protected static function format_entry( $timestamp, $level, $message, $context ) {
 		$time_string   = self::format_time( $timestamp );
 		$level_string  = strtoupper( $level );

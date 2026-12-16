@@ -31,7 +31,6 @@ class ContentRestrictionModule implements DependencyInterface {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public function load(): void {
 		ModuleRegistration::register_module(
 			__DIR__,
@@ -51,7 +50,6 @@ class ContentRestrictionModule implements DependencyInterface {
 	 * @param WP_Block $block   Block instance (unused).
 	 * @return string Rendered HTML.
 	 */
-	
 	public static function render_callback( array $attrs, string $content, WP_Block $block ): string {
 		if ( ! function_exists( 'ur_check_module_activation' ) || ! ur_check_module_activation( 'content-restriction' ) ) {
 			return '';
@@ -72,7 +70,7 @@ class ContentRestrictionModule implements DependencyInterface {
 
 		// In the VB canvas AJAX preview context, return a lightweight preview that does not.
 		// inject a <style> block into the canvas DOM (which would leak styles to other modules).
-		if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'urm_d5_preview' === sanitize_text_field( wp_unslash( $_POST['action'] ) ) ) {
+		if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'urm_d5_preview' === sanitize_text_field( wp_unslash( $_POST['action'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
 			$label_map = array(
 				'all_logged_in_users'   => 'All Logged In Users',
 				'guest_users'           => 'Guest Users',

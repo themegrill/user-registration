@@ -34,7 +34,6 @@ class UR_Form_Templates {
 	 *
 	 * @return void
 	 */
-	
 	public function register_routes() {
 		register_rest_route(
 			$this->namespace,
@@ -71,8 +70,8 @@ class UR_Form_Templates {
 	 * @since 4.2.1
 	 *
 	 * @return WP_REST_Response|WP_Error
+	 * @param WP_REST_Request $request Request.
 	 */
-	
 	public static function get_templates_data( WP_REST_Request $request ) {
 
 		$headers      = $request->get_headers( 'cookie' );
@@ -152,7 +151,6 @@ class UR_Form_Templates {
 	 * @param WP_REST_Request $request Full data about the request.
 	 * @return WP_REST_Request|WP_Error
 	 */
-	
 	public static function create_templates( WP_REST_Request $request ) {
 		// Retrieve and sanitize parameters.
 		$title = sanitize_text_field( wp_unslash( $request->get_param( 'title' ) ) );
@@ -215,7 +213,6 @@ class UR_Form_Templates {
 	 * @param WP_REST_Request $request Full data about the request.
 	 * @return WP_REST_Request|WP_Error
 	 */
-	
 	public static function handle_favorite_action( WP_REST_Request $request ) {
 
 		$user_id = get_current_user_id();
@@ -259,7 +256,6 @@ class UR_Form_Templates {
 	 * @param WP_REST_Request $request Full data about the request.
 	 * @return WP_Error|bool
 	 */
-	
 	public static function check_admin_permissions( $request ) {
 		return current_user_can( 'manage_options' );
 	}

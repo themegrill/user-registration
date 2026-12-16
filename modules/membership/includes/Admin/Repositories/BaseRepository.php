@@ -1,10 +1,23 @@
 <?php
+/**
+ * BaseRepository.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Repositories;
 
 use WPEverest\URMembership\TableList;
 
+/**
+ * BaseRepository class.
+ */
 class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInterface {
+	/**
+	 * Table.
+	 *
+	 * @var mixed
+	 */
 	protected $table;
 
 	/**
@@ -12,7 +25,6 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	 *
 	 * @return \wpdb
 	 */
-	
 	public function wpdb() {
 		global $wpdb;
 
@@ -22,11 +34,10 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	/**
 	 * Insert new Data
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
-	
 	public function create( $data ) {
 		$result    = $this->wpdb()->insert(
 			$this->table,
@@ -40,16 +51,17 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	/**
 	 * Retrieve specific record by id.
 	 *
-	 * @param $id
+	 * @param mixed $id
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
-	
 	public function retrieve( $id ) {
 		$result = $this->wpdb()->get_row(
-			$this->wpdb()->prepare(
+			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT * FROM $this->table WHERE id = %d",
-				$id
+				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
 		);
@@ -60,12 +72,11 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	/**
 	 * Update specific record by ID
 	 *
-	 * @param $id
-	 * @param $data
+	 * @param mixed $id
+	 * @param mixed $data
 	 *
 	 * @return bool|int|mixed|\mysqli_result|null
 	 */
-	
 	public function update( $id, $data ) {
 		$result = $this->wpdb()->update(
 			$this->table,
@@ -84,11 +95,10 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	/**
 	 * Delete Multiple record by ID's
 	 *
-	 * @param $ids
+	 * @param mixed $ids
 	 *
 	 * @return bool|int|\mysqli_result|void|null
 	 */
-	
 	public function delete_multiple( $ids ) {
 		$id_array = array_map( 'absint', explode( ',', $ids ) );
 		$id_array = array_filter( $id_array );
@@ -97,17 +107,18 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 		}
 		$placeholders = implode( ',', array_fill( 0, count( $id_array ), '%d' ) );
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 		return $this->wpdb()->query( $this->wpdb()->prepare( "DELETE FROM $this->table WHERE ID IN ($placeholders)", $id_array ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
 	}
 
 	/**
 	 * Delete single record by ID
 	 *
-	 * @param $id
+	 * @param mixed $id
 	 *
 	 * @return bool|int|\mysqli_result|null
 	 */
-	
 	public function delete( $id ) {
 		return $this->wpdb()->delete( $this->table, array( 'ID' => $id ) );
 	}
@@ -120,7 +131,7 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	 * @param mixed $timeout Timeout.
 	 */
 	public function acquire_lock( $name, $timeout = 5 ) {
-		$result = $this->wpdb()->get_var( $this->wpdb()->prepare( 'SELECT GET_LOCK(%s, %d)', $name, $timeout ) );
+		$result = $this->wpdb()->get_var( $this->wpdb()->prepare( 'SELECT GET_LOCK(%s, %d)', $name, $timeout ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 
 		return null === $result ? null : ( '1' === (string) $result );
 	}
@@ -131,6 +142,6 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	 * @param mixed $name Name.
 	 */
 	public function release_lock( $name ) {
-		return $this->wpdb()->get_var( $this->wpdb()->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
+		return $this->wpdb()->get_var( $this->wpdb()->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 	}
 }

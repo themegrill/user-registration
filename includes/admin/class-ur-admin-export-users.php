@@ -18,7 +18,6 @@ class UR_Admin_Export_Users {
 	/**
 	 * Constructor
 	 */
-	
 	public function __construct() {
 
 		add_action( 'admin_init', array( $this, 'export_csv' ) );
@@ -29,7 +28,6 @@ class UR_Admin_Export_Users {
 	 *
 	 * @return void
 	 */
-	
 	public static function output() {
 		$all_forms = ur_get_all_user_registration_form();
 		include_once __DIR__ . '/views/html-admin-page-export-users.php';
@@ -42,7 +40,6 @@ class UR_Admin_Export_Users {
 	 * @param mixed $value Cell value.
 	 * @return mixed
 	 */
-	
 	private function sanitize_csv_cell( $value ) {
 		if ( ! is_string( $value ) || '' === $value ) {
 			return $value;
@@ -61,7 +58,6 @@ class UR_Admin_Export_Users {
 	 * @param int $form_id Form ID.
 	 * @return void
 	 */
-	
 	public function export_csv( $form_id ) {
 
 		// Check for non empty $_POST.
@@ -201,7 +197,6 @@ class UR_Admin_Export_Users {
 	 * @param array $checked_additional_fields Checked Fields.
 	 * @return array    $columns  CSV Export Columns.
 	 */
-	
 	public function generate_columns( $form_id, $unchecked_fields = array(), $checked_additional_fields = array() ) {
 
 		// Checked additional fields.
@@ -271,7 +266,6 @@ class UR_Admin_Export_Users {
 	 * @param string $to_date To date.
 	 * @return array    $rows    CSV export rows.
 	 */
-	
 	public function generate_rows( $users, $form_id, $unchecked_fields = array(), $checked_additional_fields = array(), $from_date = '', $to_date = '' ) {
 
 		$rows = array();
@@ -467,7 +461,6 @@ class UR_Admin_Export_Users {
 	 * @param array $post_content_array Post Content Array.
 	 * @return array
 	 */
-	
 	public static function exclude_field_key( $key_label, $form_id, $post_content_array ) {
 
 		/**

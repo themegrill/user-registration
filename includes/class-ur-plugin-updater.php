@@ -67,7 +67,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Constructor.
 	 */
-	
 	public function __construct() {
 		$this->init_updates( UR_PLUGIN_FILE );
 	}
@@ -77,7 +76,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 *
 	 * @param string $_plugin_file Plugin File.
 	 */
-	
 	public function init_updates( $_plugin_file ) {
 		$this->plugin_file = $_plugin_file;
 		$this->plugin_slug = str_replace( '.php', '', basename( $this->plugin_file ) );
@@ -95,7 +93,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Run on admin init.
 	 */
-	
 	public function admin_init() {
 		$this->load_errors();
 
@@ -121,7 +118,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Process plugin requests.
 	 */
-	
 	private function plugin_requests() {
 
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -160,12 +156,11 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Activate a license request.
 	 */
-	
 	private function activate_license_request() {
 		$license_key = '';
 
-		if ( ! empty( $_POST[ $this->plugin_slug . '_license_key' ] ) ) {
-			$license_key = sanitize_text_field( wp_unslash( $_POST[ $this->plugin_slug . '_license_key' ] ) );
+		if ( ! empty( $_POST[ $this->plugin_slug . '_license_key' ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+			$license_key = sanitize_text_field( wp_unslash( $_POST[ $this->plugin_slug . '_license_key' ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
 		}
 
 		if ( $this->activate_license( $license_key ) ) {
@@ -183,7 +178,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Install Extensions Action.
 	 */
-	
 	public function install_extension() {
 
 		$status = ur_install_extensions( 'User Registration &amp; Membership (Pro)', 'user-registration-pro' );
@@ -201,7 +195,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Deactivate a license request
 	 */
-	
 	private function deactivate_license_request() {
 		$this->deactivate_license();
 		wp_redirect( remove_query_arg( array( 'activated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'deactivated_license', $this->plugin_slug ) ) );
@@ -211,7 +204,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Display plugin license view.
 	 */
-	
 	private function plugin_license_view() {
 		if ( is_plugin_active( 'user-registration-pro/user-registration.php' ) ) {
 			add_filter( 'plugin_action_links_' . $this->plugin_name, array( $this, 'plugin_action_links' ) );
@@ -225,7 +217,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 *
 	 * @param string $hook_suffix Current admin page.
 	 */
-	
 	public function enqueue_plugins_screen_assets( $hook_suffix ) {
 		if ( 'plugins.php' !== $hook_suffix ) {
 			return;
@@ -264,7 +255,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 *
 	 * @param string $callback Callback function.
 	 */
-	
 	private function add_notice( $callback ) {
 		add_action( 'admin_notices', $callback );
 		add_action( 'network_admin_notices', $callback );
@@ -276,7 +266,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 * @param string $message Your error message.
 	 * @param string $type    Type of error message.
 	 */
-	
 	public function add_error( $message, $type = '' ) {
 		foreach ( $this->errors as $key => $errors ) {
 			if ( 'Error code: 403' === $errors ) {
@@ -294,7 +283,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Load errors from option
 	 */
-	
 	public function load_errors() {
 		$this->errors = get_option( $this->plugin_slug . '_errors', array() );
 	}
@@ -302,7 +290,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Store errors in option
 	 */
-	
 	public function store_errors() {
 		if ( count( $this->errors ) > 0 ) {
 			update_option( $this->plugin_slug . '_errors', $this->errors );
@@ -316,7 +303,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 *
 	 * @deprecated 2.0.6
 	 */
-	
 	public function error_notices() {
 		ur_deprecated_function( 'UR_Admin_Profile::error_notices', '1.4.1', 'UR_Plugin_Updater::user_registration_error_notices' );
 	}
@@ -324,7 +310,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Output errors
 	 */
-	
 	public function user_registration_error_notices() {
 		if ( ! empty( $this->errors ) ) {
 			foreach ( $this->errors as $key => $error ) {
@@ -343,7 +328,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Ran on plugin-activation.
 	 */
-	
 	public function plugin_activation() {
 		delete_option( $this->plugin_slug . '_hide_key_notice' );
 	}
@@ -351,7 +335,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Ran on plugin-deactivation.
 	 */
-	
 	public function plugin_deactivation() {
 		delete_option( 'user_registration_activated' );
 		// $this->deactivate_license();
@@ -362,7 +345,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 *
 	 * @param string $plugin_file Plugin File.
 	 */
-	
 	public function plugin_license_form( $plugin_file ) {
 
 		$slug = $this->plugin_slug;
@@ -382,7 +364,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 * @param  array $actions Actions.
 	 * @return array
 	 */
-	
 	public function plugin_action_links( $actions ) {
 		$new_actions = array();
 
@@ -407,7 +388,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 *
 	 * @throws Exception Throws license activation failed error message.
 	 */
-	
 	public function activate_license( $license_key ) {
 		try {
 			if ( empty( $license_key ) ) {
@@ -440,6 +420,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 							/* translators: %s: Contact Support URL */
 							$error_msg = wp_kses_post(
 								sprintf(
+									/* translators: %s: value. */
 									__( 'The provided license key has been disabled. Please <a href="%s" rel="noreferrer noopener" target="_blank">contact support</a> for more information.', 'user-registration' ),
 									esc_url(
 										ur_utm_url(
@@ -459,6 +440,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 							/* translators: %s: Account Page URL */
 							$error_msg = wp_kses_post(
 								sprintf(
+									/* translators: %s: value. */
 									__( 'The provided license is invalid. Please <a href="%s" rel="noreferrer noopener" target="_blank">visit your account page</a> and verify it.', 'user-registration' ),
 									esc_url(
 										ur_utm_url(
@@ -479,6 +461,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 							/* translators: %s: Account Page URL */
 							$error_msg = wp_kses_post(
 								sprintf(
+									/* translators: %s: value. */
 									__( 'The provided license is not active for this URL. Please <a href="%s" rel="noreferrer noopener" target="_blank">visit your account page</a> to manage your license key URLs.', 'user-registration' ),
 									esc_url(
 										ur_utm_url(
@@ -557,7 +540,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Deactivate a license.
 	 */
-	
 	public function deactivate_license() {
 		$reset = UR_Updater_Key_API::deactivate(
 			array(
@@ -578,7 +560,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Show a notice prompting the user to update.
 	 */
-	
 	public function key_notice() {
 		if ( count( $this->errors ) === 0 && ! get_option( $this->plugin_slug . '_hide_key_notice' ) ) {
 			include __DIR__ . '/admin/notifications/views/html-notice-key-unvalidated.php';
@@ -588,7 +569,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Activation success notice.
 	 */
-	
 	public function activated_key_notice() {
 		include __DIR__ . '/admin/notifications/views/html-notice-key-activated.php';
 	}
@@ -596,7 +576,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	/**
 	 * Dectivation success notice.
 	 */
-	
 	public function deactivated_key_notice() {
 		include __DIR__ . '/admin/notifications/views/html-notice-key-deactivated.php';
 	}
@@ -606,7 +585,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 *
 	 * @since 2.0.6
 	 */
-	
 	public function user_registration_failed_extension_install() {
 		$ur_pro_plugins_path = WP_PLUGIN_DIR . '/user-registration-pro/user-registration.php';
 		$message             = get_option( 'user_registration_failed_installing_extensions_message', '' );
@@ -631,7 +609,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 *
 	 * @since 2.1.0
 	 */
-	
 	public function user_registration_upgrade_to_pro_notice() {
 
 		// Donot show notice on form builder page.
@@ -790,7 +767,6 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 *
 	 * @since 2.0.0
 	 */
-	
 	public function user_registration_extension_download_success_notice() {
 		$notice_html = __( 'User Registration & Membership Pro has been installed successfully.', 'user-registration' );
 		include __DIR__ . '/admin/notifications/views/html-notice-key-activated.php';

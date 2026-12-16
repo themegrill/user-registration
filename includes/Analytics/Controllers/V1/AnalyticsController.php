@@ -1,13 +1,31 @@
 <?php
+/**
+ * AnalyticsController.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URM\Analytics\Controllers\V1;
 
 use WPEverest\URM\Analytics\Services\AnalyticsDataService;
 
+/**
+ * AnalyticsController class.
+ */
 class AnalyticsController extends \WP_REST_Controller {
 
+	/**
+	 * Namespace.
+	 *
+	 * @var mixed
+	 */
 	protected $namespace = 'user-registration/v1';
 
+	/**
+	 * Rest base.
+	 *
+	 * @var mixed
+	 */
 	protected $rest_base = 'analytics';
 
 	/**
@@ -29,10 +47,11 @@ class AnalyticsController extends \WP_REST_Controller {
 	}
 
 	/**
-	 * @param \WP_REST_Request $request
+	 * Get overview.
+	 *
+	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_Error|\WP_REST_Response
 	 */
-	
 	public function get_overview( $request ) {
 		$date_from  = $request->get_param( 'date_from' );
 		$date_to    = $request->get_param( 'date_to' );

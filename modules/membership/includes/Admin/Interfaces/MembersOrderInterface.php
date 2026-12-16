@@ -3,8 +3,6 @@
  * URMembership Interfaces.
  *
  * @package  URMembership/MembersOrderInterface
- * @category Interface
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Interfaces;
@@ -21,6 +19,5 @@ interface MembersOrderInterface extends BaseInterface {
 	 * @param int $member_id The member's id.
 	 * @return array An array of member orders.
 	 */
-	
 	public function get_member_orders( $member_id );
 }

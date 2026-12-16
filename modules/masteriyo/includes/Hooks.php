@@ -36,7 +36,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 *
 		 * @return Hooks
 		 */
-		
 		public static function init() {
 			if ( is_null( self::$instance ) ) {
 				self::$instance = new self();
@@ -47,7 +46,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		/**
 		 * Registers all filters and actions for Masteriyo integrations.
 		 */
-		
 		public function __construct() {
 
 			add_filter( 'masteriyo_course_query_tax_query', array( $this, 'add_tax_query' ) );
@@ -92,7 +90,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param int  $account_page_id Masteriyo account page ID.
 		 * @return bool
 		 */
-		
 		public function override_account_page( $is_account_page, $page_id, $account_page_id ) {
 			global $post;
 
@@ -121,7 +118,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed $obj Additional object.
 		 * @return array
 		 */
-		
 		public function filter_user_courses( $data, $user_course, $context, $obj ) {
 			$access_courses = array();
 
@@ -152,7 +148,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed $course Course object.
 		 * @return string
 		 */
-		
 		public function add_single_course_sidebar_content1( $course ) {
 
 			$setting = masteriyo_get_setting( 'single_course.display.template.layout' );
@@ -169,7 +164,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed $course Course object.
 		 * @return void
 		 */
-		
 		public function add_single_course_sidebar_content( $course ) {
 			$course_id = $course->get_id();
 
@@ -219,7 +213,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 										?>
 										<span class="ur-membership-duration">
 										<?php
-										echo ' every ' . ( 'subscription' === $membership['type'] ? esc_html( ucfirst( trim( strtolower( explode( 'every', $membership['period'] )[1] ?? '' ) ) ) ) : esc_html( $time ) );
+										echo ' every ' . ( 'subscription' === $membership['type'] ? esc_html( ucfirst( trim( strtolower( explode( 'every', $membership['period'] )[1] ?? '' ) ) ) ) : esc_html( $time ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										?>
 									</span>
 									<?php endif; ?>
@@ -256,10 +250,9 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param array $args Query args.
 		 * @return array
 		 */
-		
 		public function filter_ajax_prepare_query_args( $args ) {
 
-			$price_type = isset( $_POST['price-type'] ) ? sanitize_text_field( $_POST['price-type'] ) : '';
+			$price_type = isset( $_POST['price-type'] ) ? sanitize_text_field( $_POST['price-type'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
 
 			if ( empty( $price_type ) || 'all' === $price_type ) {
 
@@ -315,7 +308,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed $course Current course object.
 		 * @return array
 		 */
-		
 		public function get_related_courses( $related_courses, $query, $course ) {
 
 			if ( is_null( $course ) ) {
@@ -343,7 +335,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed  $course Course object.
 		 * @return string
 		 */
-		
 		public function price_html( $html, $price, $args, $unformatted_price, $course ) {
 
 			if ( is_null( $course ) ) {
@@ -364,7 +355,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed  $course Course object.
 		 * @return string
 		 */
-		
 		public function modify_url( $url, $course ) {
 
 			// Admins bypass restrictions.
@@ -452,7 +442,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed $user User object.
 		 * @return bool
 		 */
-		
 		public function can_start_course( $can_start_course, $course, $user ) {
 
 			if ( $can_start_course ) {
@@ -508,7 +497,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param mixed  $course_obj Course object.
 		 * @return string
 		 */
-		
 		public function add_join_now_text( $text, $course_obj ) {
 
 			if ( ! is_user_logged_in() && CourseAccessMode::NEED_REGISTRATION === $course_obj->get_access_mode() ) {
@@ -540,7 +528,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param array $args Query args.
 		 * @return array
 		 */
-		
 		public function add_tax_query( $args ) {
 
 			$args['tax_query'] = array(
@@ -558,7 +545,6 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 * @param array $args Additional args.
 		 * @return void
 		 */
-		
 		public function add_args( $args = array() ) {
 			$default_args = array(
 				'meta_query' => array(

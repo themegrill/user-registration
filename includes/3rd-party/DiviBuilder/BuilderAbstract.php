@@ -1,4 +1,10 @@
 <?php
+/**
+ * BuilderAbstract.
+ *
+ * @package UserRegistration
+ */
+
 namespace WPEverest\URM\DiviBuilder;
 
 defined( 'ABSPATH' ) || exit;
@@ -47,7 +53,6 @@ class BuilderAbstract extends \ET_Builder_Module {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public function init() {
 
 		$this->name = $this->title;
@@ -63,7 +68,6 @@ class BuilderAbstract extends \ET_Builder_Module {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public function get_advanced_fields_config() {
 		return array(
 			'link_options' => false,
@@ -87,7 +91,6 @@ class BuilderAbstract extends \ET_Builder_Module {
 	 * @param string $render_slug The slug of rendering module for rendering output.
 	 * @return string HTML content for rendering.
 	 */
-	
 	public function render( $unprocessed_props, $content, $render_slug ) {
 		return $this->_render_module_wrapper( static::render_module( $this->props ), $render_slug );
 	}
@@ -97,7 +100,6 @@ class BuilderAbstract extends \ET_Builder_Module {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public function load_scripts() {
 
 		if ( wp_script_is( 'urm-divi-builder', 'enqueued' ) ) {

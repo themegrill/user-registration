@@ -41,7 +41,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 			// nav link (left sidebar).
 			add_filter( 'user_registration_settings_tabs_array', array( $this, 'add_settings_page' ), 20 );
@@ -65,7 +64,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		 *
 		 * @param string $default_section Default Section.
 		 */
-		
 		public function get_default_section( $default_section ) {
 			return $this->get_sections() ? array_key_first( $this->get_sections() ) : $default_section;
 		}
@@ -75,7 +73,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		 *
 		 * @return string
 		 */
-		
 		public function get_id() {
 			return $this->id;
 		}
@@ -85,7 +82,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		 *
 		 * @return string
 		 */
-		
 		public function get_label() {
 			return $this->label;
 		}
@@ -96,7 +92,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		 * @param  array $pages Pages.
 		 * @return mixed
 		 */
-		
 		public function add_settings_page( $pages ) {
 			$pages[ $this->id ] = $this->label;
 
@@ -108,7 +103,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function get_settings() {
 			/**
 			 * Filter to retrieve the settings
@@ -127,7 +121,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function get_sections() {
 			/**
 			 * Filter to retrieve the sections.
@@ -142,7 +135,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		/**
 		 * Output sections.
 		 */
-		
 		public function output_sections() {
 			global $current_section;
 
@@ -256,7 +248,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function get_section_parts() {
 			return apply_filters(
 				'user_registration_get_section_parts_' . $this->id,
@@ -269,7 +260,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		 *
 		 * @return void
 		 */
-		
 		public function output_section_parts() {
 			global $current_section;
 			global $current_section_part;
@@ -296,7 +286,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		/**
 		 * Output the settings.
 		 */
-		
 		public function output() {
 			$settings = $this->get_settings();
 			UR_Admin_Settings::output_fields( $settings );
@@ -307,7 +296,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function upgrade_to_pro_setting() {
 			global $current_section;
 			global $current_tab;
@@ -388,7 +376,6 @@ if ( ! class_exists( 'UR_Settings_Page', false ) ) :
 		/**
 		 * Save settings.
 		 */
-		
 		public function save() {
 			global $current_section;
 

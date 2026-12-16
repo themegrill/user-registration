@@ -22,7 +22,6 @@ if ( ! class_exists( 'UR_Settings_Tools' ) ) :
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 			$this->id    = 'tools';
 			$this->label = __( 'Tools', 'user-registration' );
@@ -41,7 +40,6 @@ if ( ! class_exists( 'UR_Settings_Tools' ) ) :
 		 * "Delete all logs" in the options header, only while the list of
 		 * 2+ log sources is on screen (a single log has its own Delete).
 		 */
-		
 		public function output_header_actions() {
 			global $current_section;
 
@@ -130,7 +128,6 @@ if ( ! class_exists( 'UR_Settings_Tools' ) ) :
 		 * @param int $total_file_count Total number of files across every log source.
 		 * @return string Escaped HTML fragment, safe for a `data-*` attribute.
 		 */
-		
 		private function get_delete_all_confirm_html( $total_file_count ) {
 			if ( $total_file_count > 0 ) {
 				return sprintf(
@@ -155,7 +152,6 @@ if ( ! class_exists( 'UR_Settings_Tools' ) ) :
 		 * @param string $title Tab label.
 		 * @return string
 		 */
-		
 		public function get_header_title( $title ) {
 			global $current_section;
 
@@ -171,7 +167,6 @@ if ( ! class_exists( 'UR_Settings_Tools' ) ) :
 		 * @param string $icon Tab icon name.
 		 * @return string
 		 */
-		
 		public function get_header_icon( $icon ) {
 			global $current_section;
 
@@ -188,7 +183,6 @@ if ( ! class_exists( 'UR_Settings_Tools' ) ) :
 		 *
 		 * @return string
 		 */
-		
 		public function get_form_method() {
 			global $current_section;
 
@@ -207,7 +201,6 @@ if ( ! class_exists( 'UR_Settings_Tools' ) ) :
 		 * @param array $sections Sections.
 		 * @return array
 		 */
-		
 		public function get_sections_callback( $sections ) {
 			$sections['logs']         = __( 'Logs', 'user-registration' );
 			$sections['system_info']  = __( 'System Info', 'user-registration' );
@@ -228,7 +221,6 @@ if ( ! class_exists( 'UR_Settings_Tools' ) ) :
 		 * @param bool $hide Current value.
 		 * @return bool
 		 */
-		
 		public function hide_save_button( $hide ) {
 			global $current_tab, $current_section;
 
@@ -247,7 +239,6 @@ if ( ! class_exists( 'UR_Settings_Tools' ) ) :
 		/**
 		 * Render the active section's content.
 		 */
-		
 		public function output() {
 			global $current_section;
 
@@ -303,7 +294,6 @@ if ( ! class_exists( 'UR_Settings_Tools' ) ) :
 		 *
 		 * @param string $wizard_url Setup Wizard destination URL.
 		 */
-		
 		private function output_setup_wizard_confirm( $wizard_url ) {
 			$logs_url = admin_url( 'admin.php?page=user-registration-settings&tab=tools&section=logs' );
 			?>
@@ -352,7 +342,6 @@ if ( ! class_exists( 'UR_Settings_Tools' ) ) :
 		/**
 		 * Output confirmation modal script for Setup Wizard rail link.
 		 */
-		
 		public function output_setup_wizard_script() {
 			global $current_tab;
 
@@ -400,7 +389,6 @@ if ( ! class_exists( 'UR_Settings_Tools' ) ) :
 		/**
 		 * Save settings for custom Tools sections registered by add-ons.
 		 */
-		
 		public function save() {
 			global $current_section;
 

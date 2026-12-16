@@ -10,16 +10,21 @@
  * @version   5.0.0
  * @since     5.0.0
  */
+
 if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 	/**
 	 * UR_Settings_Payment Class
 	 */
 	class UR_Settings_Payment extends UR_Settings_Page {
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
 		private static $_instance = null;
 		/**
 		 * Constructor.
 		 */
-		
 		private function __construct() {
 			$this->id    = 'payment';
 			$this->label = __( 'Payment', 'user-registration' );
@@ -40,7 +45,6 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
@@ -89,8 +93,9 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 
 		/**
 		 * Filter to provide sections submenu for payment settings.
+         *
+		 * @param mixed $sections Sections.
 		 */
-		
 		public function get_sections_callback( $sections ) {
 			$sections['payment-method'] = __( 'Payment Method', 'user-registration' );
 			$sections['store']          = __( 'Store', 'user-registration' );
@@ -98,8 +103,9 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 		}
 		/**
 		 * Filter to provide sections UI for payment settings.
+         *
+		 * @param mixed $settings Settings.
 		 */
-		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 			if ( ! in_array( $current_section, array( 'payment-method', 'store', 'tax-vat', 'invoices', 'payment-retry' ) ) ) {
@@ -145,7 +151,6 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 		/**
 		 * Function to get general Settings
 		 */
-		
 		public function get_general_settings() {
 			$currencies      = ur_payment_integration_get_currencies();
 			$currencies_list = array();

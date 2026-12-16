@@ -54,7 +54,6 @@ abstract class UR_Form_Field {
 	/**
 	 * Abstract function to get regestered admin fields.
 	 */
-	
 	abstract public function get_registered_admin_fields();
 
 	/**
@@ -62,7 +61,6 @@ abstract class UR_Form_Field {
 	 *
 	 * @param string $key Atrribute of fields.
 	 */
-	
 	public function get_general_setting_data( $key ) {
 
 		if ( isset( $this->admin_data->general_setting->$key ) ) {
@@ -81,7 +79,6 @@ abstract class UR_Form_Field {
 	 *
 	 * @param string $key Atrribute of fields.
 	 */
-	
 	public function get_advance_setting_data( $key ) {
 
 		if ( isset( $this->admin_data->advance_setting->$key ) ) {
@@ -96,7 +93,6 @@ abstract class UR_Form_Field {
 	 *
 	 * @param  array $admin_data Admin Data.
 	 */
-	
 	public function get_admin_template( $admin_data = array() ) {
 
 		$this->admin_data = $admin_data;
@@ -136,7 +132,6 @@ abstract class UR_Form_Field {
 	 * @param string  $field_key Field Key.
 	 * @param array   $data Form data.
 	 */
-	
 	public function frontend_includes( $form_id, $field_type, $field_key, $data = array() ) {
 		$this->form_id          = $form_id;
 		$form_data              = (array) $data['general_setting'];
@@ -530,7 +525,6 @@ abstract class UR_Form_Field {
 	/**
 	 * Inlcude advance settings file if exists
 	 */
-	
 	public function get_field_advance_settings() {
 
 		$file_name  = str_replace( 'user_registration_', '', $this->id );
@@ -575,7 +569,6 @@ abstract class UR_Form_Field {
 	 *
 	 * @return string
 	 */
-	
 	public function get_field_general_settings() {
 
 		$general_settings     = ur_get_general_settings( $this->id );
@@ -1056,7 +1049,6 @@ abstract class UR_Form_Field {
 	 *
 	 * @return string $settings
 	 */
-	
 	public function get_setting() {
 
 		$strip_prefix = substr( $this->id, 18 );
@@ -1087,7 +1079,6 @@ abstract class UR_Form_Field {
 		 *
 		 * @param array $settings The settings array.
 		 * @param array $this->id The field id.
-		 * @param array $this->admin_data The admin data.
 		 */
 		do_action( 'user_registration_after_advance_settings', $this->id, $this->admin_data );
 		$settings .= ob_get_clean();
@@ -1097,7 +1088,6 @@ abstract class UR_Form_Field {
 		 *
 		 * @param array $settings The settings array.
 		 * @param array $this->id The field id.
-		 * @param array $this->admin_data The admin data.
 		 */
 		$settings = apply_filters( 'user_registration_after_advance_settings_filter', $settings, $this->id, $this->admin_data );
 		return $settings;
@@ -1111,6 +1101,5 @@ abstract class UR_Form_Field {
 	 * @param string $filter_hook Filter for validation messages.
 	 * @param int    $form_id Form ID.
 	 */
-	
 	abstract public function validation( $single_form_field, $form_data, $filter_hook, $form_id );
 }

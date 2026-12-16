@@ -10,16 +10,21 @@
  *
  * @package   UserRegistration\Admin
  */
+
 if ( ! class_exists( 'UR_Settings_General' ) ) {
 	/**
 	 * UR_Settings_General Class
 	 */
 	class UR_Settings_General extends UR_Settings_Page {
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
 		private static $_instance = null;
 		/**
 		 * Constructor.
 		 */
-		
 		private function __construct() {
 			$this->id    = 'general';
 			$this->label = __( 'General', 'user-registration' );
@@ -40,15 +45,15 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
 		}
 		/**
 		 * Filter to provide sections submenu for membership settings.
+         *
+		 * @param mixed $sections Sections.
 		 */
-		
 		public function get_sections_callback( $sections ) {
 			$sections['pages'] = __( 'Pages', 'user-registration' );
 			$sections['style'] = __( 'Style', 'user-registration' );
@@ -56,8 +61,9 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 		}
 		/**
 		 * Filter to provide sections UI for membership settings.
+         *
+		 * @param mixed $settings Settings.
 		 */
-		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 			if ( 'pages' === $current_section ) {
@@ -70,6 +76,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 							'settings' => array(
 								array(
 									'title'    => __( 'Registration Page', 'user-registration' ),
+									/* translators: %s: value. */
 									'desc'     => sprintf( __( 'Displays the registration form where new users can sign up. Add the Registration Form block or [%s] shortcode to this page.', 'user-registration' ), apply_filters( 'user_registration_registration_shortcode_tag', 'user_registration_form' ) ),
 									//phpcs:ignore
 									'id'       => 'user_registration_member_registration_page_id',
@@ -81,6 +88,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 								),
 								array(
 									'title'    => __( 'Login Page', 'user-registration' ),
+									/* translators: %s: value. */
 									'desc'     => sprintf( __( 'Displays the login form where existing users can access their account. Add the Login Form block or [%s] shortcode to this page. ', 'user-registration' ), apply_filters( 'user_registration_myaccount_shortcode_tag', 'user_registration_login' ) ),
 									'desc_tip' => true,
 									'css'      => '',
@@ -101,6 +109,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 								),
 								array(
 									'title'     => __( 'Lost Password Page', 'user-registration' ),
+									/* translators: %s: value. */
 									'desc'      => sprintf( __( 'Allows users to reset their password if forgotten. A password reset link will be sent to their registered email address. Add the [%s] shortcode to this page.', 'user-registration' ), apply_filters( '', 'user_registration_lost_password' ) ),
 									'id'        => 'user_registration_lost_password_page_id',
 									'type'      => 'single_select_page',
@@ -122,6 +131,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 									'desc_tip' => false,
 								) : array(
 									'title'    => __( 'Membership Pricing Page', 'user-registration' ),
+									/* translators: %s: value. */
 									'desc'     => sprintf( __( 'Displays all available membership plans and pricing options. Users can view and select which membership to purchase. Add the Membership Pricing block or [%s] shortcode to this page.', 'user-registration' ), apply_filters( 'user_registration_membership_pricing_shortcode_tag', 'user_registration_membership_pricing' ) ),
 									//phpcs:ignore
 									'id'       => 'user_registration_membership_pricing_page_id',
@@ -133,7 +143,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 								),
 							// array(.
 							// 'title'    => __( 'Thank You Page', 'user-registration' ),
-							// 'desc'     => sprintf( __( 'Confirmation page shown after successful registration or membership purchase. Use it to welcome new members and provide next steps. Add the Thank You block or [%s] shortcode to this page.', 'user-registration' ), apply_filters( 'user_registration_membership_thank_you_shortcode_tag', 'user_registration_membership_thank_you' ) ),
+							// 'desc'     => sprintf( __( 'Confirmation page shown after successful registration or membership purchase. Use it to welcome new members and provide next steps. Add the Thank You block or [%s] shortcode to this page.', 'user-registration' ), apply_filters( 'user_registration_membership_thank_you_shortcode_tag', 'user_registration_membership_thank_you' ) ),.
 //									//phpcs:ignore
 //									'id'       => 'user_registration_thank_you_page_id',
 							// 'type'     => 'single_select_page',

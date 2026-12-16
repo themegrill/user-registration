@@ -26,7 +26,6 @@ class Abilities {
 	 * @param array $areas Areas keyed by slug.
 	 * @return array
 	 */
-	
 	public static function add_abilities( $areas ) {
 		if ( ! class_exists( 'UR_Abilities' ) || ! isset( $areas['payments']['abilities'] ) ) {
 			return $areas;
@@ -110,7 +109,6 @@ class Abilities {
 	 * @param array $input Validated input.
 	 * @return array
 	 */
-	
 	public static function list_form_payments( $input ) {
 		$page = UR_Abilities_Common::page( $input );
 		$args = array(
@@ -154,7 +152,6 @@ class Abilities {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function get_form_payment( $input ) {
 		$payments = Orders::get_form_payments( array( 'include' => array( (int) $input['user_id'] ) ) );
 
@@ -167,7 +164,6 @@ class Abilities {
 	 * @param array $row A row from Orders::get_form_payments().
 	 * @return array
 	 */
-	
 	private static function payment( $row ) {
 		return array(
 			'user_id'        => (int) $row['user_id'],

@@ -28,10 +28,9 @@ class UR_Block_Content_Restriction extends UR_Block_Abstract {
 	/**
 	 * Build html.
 	 *
-	 * @param string $content
+	 * @param string $content Content.
 	 * @return string
 	 */
-	
 	protected function build_html( $content ) {
 		return $content;
 	}

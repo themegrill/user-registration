@@ -1,4 +1,10 @@
 <?php
+/**
+ * Base restriction template.
+ *
+ * @package UserRegistration
+ */
+
 defined( 'ABSPATH' ) || exit;
 
 // Set default values if not provided.

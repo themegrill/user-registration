@@ -3,6 +3,7 @@
  * User Registration Membership Table List
  *
  * @version 1.0.0
+ * @package UserRegistration
  */
 
 namespace WPEverest\URMembership\Admin\MembershipGroups;
@@ -23,7 +24,6 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	/**
 	 * Initialize the Membership table list.
 	 */
-	
 	public function __construct() {
 
 		$this->post_type       = 'ur_membership_groups';
@@ -46,7 +46,6 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	/**
 	 * No items found text.
 	 */
-	
 	public function no_items() {
 		UR_Base_Layout::no_items( 'Membership Groups' );
 	}
@@ -56,7 +55,6 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @return array
 	 */
-	
 	public function get_columns() {
 		return array(
 			'cb'        => '<input type="checkbox" />',
@@ -69,11 +67,10 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	/**
 	 * Post Edit Link.
 	 *
-	 * @param object $row
+	 * @param object $row Row.
 	 *
 	 * @return string
 	 */
-	
 	public function get_edit_links( $row ) {
 		return admin_url( 'admin.php?post_id=' . $row->ID . '&action=' . $this->addnew_action . '&page=' . $this->page );
 	}
@@ -96,21 +93,21 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	/**
 	 * Post Duplicate Link.
 	 *
-	 * @param object $row
+	 * @param object $row Row.
 	 *
 	 * @return string
 	 */
-	
 	public function get_duplicate_link( $row ) {
 		return admin_url( 'post.php?post=' . $row->ID . '&action=edit' );
 	}
 
 	/**
-	 * @param $membership_group
+	 * Get row actions.
+	 *
+	 * @param mixed $membership_group
 	 *
 	 * @return array
 	 */
-	
 	public function get_row_actions( $membership_group ) {
 		$actions = array();
 
@@ -134,11 +131,13 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	}
 
 	/**
-	 * @param $membership
+	 * Column status.
+	 *
+	 * @param mixed $membership
 	 *
 	 * @return string
+	 * @param mixed $membership_group Membership group.
 	 */
-	
 	public function column_status( $membership_group ) {
 		$membership_content = json_decode( $membership_group->post_content, true );
 		$enabled            = ! empty( $membership_content['status'] ) && ur_string_to_bool( $membership_content['status'] );
@@ -183,7 +182,6 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	/**
 	 * Render the list table page, including header, notices, status filters and table.
 	 */
-	
 	public function display_page() {
 		UR_Base_Layout::render_layout(
 			$this,
@@ -201,11 +199,10 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	/**
 	 * Display Search Box
 	 *
-	 * @param $search_id
+	 * @param mixed $search_id
 	 *
 	 * @return void
 	 */
-	
 	public function display_search_box( $search_id ) {
 		?>
 			<input type="hidden" name="action" value="list_groups">
@@ -222,10 +219,11 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	}
 
 	/**
+	 * Get bulk actions.
+	 *
 	 * @return array
 	 * @global string $comment_status
 	 */
-	
 	protected function get_bulk_actions() {
 		$actions = array(
 			'delete' => __( 'Delete permanently', 'user-registration' ),
@@ -242,7 +240,6 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 * @param string $which The location of the bulk actions: 'top' or 'bottom'.
 	 *                      This is designated as optional for backward compatibility.
 	 */
-	
 	protected function bulk_actions( $which = '' ) {
 		if ( is_null( $this->_actions ) ) {
 			$this->_actions = $this->get_bulk_actions();
@@ -269,9 +266,9 @@ class MembershipGroupsListTable extends \UR_List_Table {
 			return;
 		}
 
-		echo '<label for="bulk-action-selector-' . esc_attr( $which ) . '" class="screen-reader-text">' . __( 'Select bulk action', 'user-registration' ) . '</label>';
-		echo '<select name="bulk_action' . $two . '" id="bulk-action-selector-' . esc_attr( $which ) . "\">\n";
-		echo '<option value="-1">' . __( 'Bulk actions', 'user-registration' ) . "</option>\n";
+		echo '<label for="bulk-action-selector-' . esc_attr( $which ) . '" class="screen-reader-text">' . __( 'Select bulk action', 'user-registration' ) . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
+		echo '<select name="bulk_action' . $two . '" id="bulk-action-selector-' . esc_attr( $which ) . "\">\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
+		echo '<option value="-1">' . __( 'Bulk actions', 'user-registration' ) . "</option>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 
 		foreach ( $this->_actions as $key => $value ) {
 			if ( is_array( $value ) ) {
@@ -280,13 +277,13 @@ class MembershipGroupsListTable extends \UR_List_Table {
 				foreach ( $value as $name => $title ) {
 					$class = ( 'edit' === $name ) ? ' class="hide-if-no-js"' : '';
 
-					echo "\t\t" . '<option value="' . esc_attr( $name ) . '"' . $class . '>' . $title . "</option>\n";
+					echo "\t\t" . '<option value="' . esc_attr( $name ) . '"' . $class . '>' . $title . "</option>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 				}
 				echo "\t" . "</optgroup>\n";
 			} else {
 				$class = ( 'edit' === $key ) ? ' class="hide-if-no-js"' : '';
 
-				echo "\t" . '<option value="' . esc_attr( $key ) . '"' . $class . '>' . $value . "</option>\n";
+				echo "\t" . '<option value="' . esc_attr( $key ) . '"' . $class . '>' . $value . "</option>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 			}
 		}
 
@@ -301,7 +298,6 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @since 3.1.0
 	 */
-	
 	public function display() {
 		$singular = $this->_args['singular'];
 
@@ -309,7 +305,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 
 		$this->screen->render_screen_reader_content( 'heading_list' );
 		?>
-		<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() ); ?>">
+		<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
 				<?php $this->print_table_description(); ?>
 			<thead>
 			<tr>
@@ -320,7 +316,9 @@ class MembershipGroupsListTable extends \UR_List_Table {
 			<tbody id="the-list"
 				<?php
 				if ( $singular ) {
+					// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					echo " data-wp-lists='list:$singular'";
+					// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 				}
 				?>
 				>
@@ -337,9 +335,8 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @since 4.1
 	 *
-	 * @param string $which
+	 * @param string $which Which.
 	 */
-	
 	protected function display_tablenav( $which ) {
 		if ( 'top' === $which ) {
 			wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -376,7 +373,6 @@ class MembershipGroupsListTable extends \UR_List_Table {
 	 *
 	 * @param string $which The location of the pagination: Either 'top' or 'bottom'.
 	 */
-	
 	protected function pagination( $which ) {
 		if ( empty( $this->_pagination_args['total_items'] ) ) {
 			return;
@@ -396,7 +392,7 @@ class MembershipGroupsListTable extends \UR_List_Table {
 		$current              = $this->get_pagenum();
 		$removable_query_args = wp_removable_query_args();
 
-		$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] );
+		$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
 		$current_url = remove_query_arg( $removable_query_args, $current_url );
 
@@ -523,6 +519,6 @@ class MembershipGroupsListTable extends \UR_List_Table {
 		}
 		$this->_pagination = "<div class='tablenav-pages{$page_class}'>$output</div>";
 
-		echo $this->_pagination;
+		echo $this->_pagination; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 	}
 }

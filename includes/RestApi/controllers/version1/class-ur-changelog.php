@@ -1,5 +1,4 @@
 <?php
-
 /**
  * Changelog Controller.
  *
@@ -37,7 +36,6 @@ class UR_Changelog {
 	 *
 	 * @return void
 	 */
-	
 	public function register_routes() {
 		register_rest_route(
 			$this->namespace,
@@ -58,7 +56,6 @@ class UR_Changelog {
 	 * @param \WP_Rest_Request $request Full detail about the request.
 	 * @return \WP_Error|\WP_REST_Response
 	 */
-	
 	public function get_item( $request ) {
 		$changelog = $this->read_changelog();
 		$changelog = $this->parse_changelog( $changelog );
@@ -77,7 +74,6 @@ class UR_Changelog {
 	 *
 	 * @return \WP_Error|string
 	 */
-	
 	protected function read_changelog() {
 		$raw_changelog = ur_file_get_contents( 'CHANGELOG.txt' );
 		if ( ! $raw_changelog ) {
@@ -92,7 +88,6 @@ class UR_Changelog {
 	 *
 	 * @param string $raw_changelog Raw changelog that needs to be parsed properly.
 	 */
-	
 	protected function parse_changelog( $raw_changelog ) {
 		if ( is_wp_error( $raw_changelog ) ) {
 			return $raw_changelog;
@@ -160,7 +155,6 @@ class UR_Changelog {
 	 * @param WP_REST_Request $request Full data about the request.
 	 * @return WP_Error|bool
 	 */
-	
 	public static function check_admin_permissions( $request ) {
 		return current_user_can( 'manage_options' );
 	}

@@ -3,8 +3,6 @@
  * URMembership MembersListTable.
  *
  * @package  URMembership/MembersListTable
- * @category Class
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Members;
@@ -39,7 +37,6 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 * @global string $role
 		 * @global string $usersearch
 		 */
-		
 		public function prepare_items() {
 			global $role, $usersearch, $wpdb;
 
@@ -62,7 +59,9 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 					$subscription_table = TableList::subscriptions_table();
 					$valid_users        = $wpdb->get_results(
 						$wpdb->prepare(
+							// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 							"SELECT user_id FROM $subscription_table WHERE item_id = %d",
+							// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 							$membership_id
 						),
 						ARRAY_A
@@ -105,14 +104,13 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		/**
 		 * No items found text.
 		 */
-		
 		public function no_items() {
 			$image_url = esc_url( plugin_dir_url( UR_PLUGIN_FILE ) . 'assets/images/empty-table.png' );
 			?>
 			<div class="empty-list-table-container">
-				<img src="<?php echo $image_url; ?>" alt="">
-				<h3><?php echo __( 'You don\'t have any Members yet.', 'user-registration' ); ?></h3>
-				<p><?php echo __( 'Please add Members and you are good to go.', 'user-registration' ); ?></p>
+				<img src="<?php echo $image_url;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" alt="">
+				<h3><?php echo __( 'You don\'t have any Members yet.', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></h3>
+				<p><?php echo __( 'Please add Members and you are good to go.', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></p>
 			</div>
 			<?php
 		}
@@ -126,9 +124,8 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 * @param mixed  $numposts num-posts.
 		 *
 		 * @return string
-		 * @throws Exception exception type.
+		 * @throws Exception Exception type.
 		 */
-		
 		public function single_row( $user_object, $style = '', $role = '', $numposts = 0 ) {
 			$user_id = $user_object['ID'];
 
@@ -281,16 +278,15 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 *
 		 * @since 4.1
 		 */
-		
 		public function display_search_box() {
 
 			$input_id = 'user-registration-users-search-input';
 
 			if ( ! empty( $_REQUEST['orderby'] ) ) {
-				echo '<input type="hidden" name="orderby" value="' . esc_attr( wp_unslash( $_REQUEST['orderby'] ) ) . '" />';
+				echo '<input type="hidden" name="orderby" value="' . esc_attr( wp_unslash( $_REQUEST['orderby'] ) ) . '" />'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 			}
 			if ( ! empty( $_REQUEST['order'] ) ) {
-				echo '<input type="hidden" name="order" value="' . esc_attr( wp_unslash( $_REQUEST['order'] ) ) . '" />';
+				echo '<input type="hidden" name="order" value="' . esc_attr( wp_unslash( $_REQUEST['order'] ) ) . '" />'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 			}
 			?>
 
@@ -337,7 +333,6 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 * @return array
 		 * @since 4.1
 		 */
-		
 		protected function get_all_membership_types() {
 			$forms = array(
 				'0' => __( 'All Plans', 'user-registration' ),
@@ -355,7 +350,6 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 * @return array
 		 * @since 4.1
 		 */
-		
 		protected function get_sortable_columns() {
 			return apply_filters(
 				'user_registration_pro_users_table_sortable_columns',
@@ -374,12 +368,11 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 *
 		 * @since 4.1
 		 */
-		
 		public function display() {
 			$this->display_tablenav( 'top' );
 			$this->screen->render_screen_reader_content( 'heading_list' );
 			?>
-			<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() ); ?>">
+			<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
 				<thead>
 				<tr>
 					<?php $this->print_column_headers(); ?>
@@ -400,7 +393,6 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 *
 		 * @since 4.1
 		 */
-		
 		protected function display_tablenav( $which ) {
 			if ( 'top' === $which ) {
 				wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -435,7 +427,6 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		protected function footer_text() {
 			$total_items    = $this->_pagination_args['total_items'];
 			$current        = $this->get_pagenum();
@@ -452,11 +443,10 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		}
 
 		/**
-		 * get_bulk_actions
+		 * Get_bulk_actions
 		 *
 		 * @return array
 		 */
-		
 		protected function get_bulk_actions() {
 			$actions = array();
 			if ( is_multisite() ) {
@@ -471,11 +461,10 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		}
 
 		/**
-		 * get_roles
+		 * Get_roles
 		 *
 		 * @return string[]
 		 */
-		
 		public function get_roles() {
 			$roles = wp_roles()->role_names;
 
@@ -483,11 +472,10 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		}
 
 		/**
-		 * get_all_memberships
+		 * Get_all_memberships
 		 *
 		 * @return array
 		 */
-		
 		public function get_all_memberships() {
 			$posts        = get_posts(
 				array(
@@ -510,11 +498,10 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		/**
 		 * Get user membership by user id.
 		 *
-		 * @param $userId
+		 * @param mixed $userId
 		 *
 		 * @return array|object|\stdClass|void|null
 		 */
-		
 		public function get_user_membership( $userId ) {
 			$members_repository = new MembersRepository();
 

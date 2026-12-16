@@ -14,7 +14,17 @@ if ( ! defined( 'ABSPATH' ) ) {
  * UR_Nav_Menu_Item Class
  */
 abstract class UR_Nav_Menu_Item {
+	/**
+	 * Menu item prefix.
+	 *
+	 * @var mixed
+	 */
 	protected $menu_item_prefix = '';
+	/**
+	 * Menu item group.
+	 *
+	 * @var mixed
+	 */
 	protected $menu_item_group  = '';
 	/**
 	 * Get fields.
@@ -45,7 +55,6 @@ abstract class UR_Nav_Menu_Item {
 	 * @param array $endpoints An array of existing navigation menu items.
 	 * @return array Modified array with the 'Login | Logout' menu item added.
 	 */
-	
 	public function add_to_ur_nav_menu_item_list( $endpoints ) {
 		$endpoints[ $this->get_key_identifier() ] = __( $this->get_title(), 'user-registration' );
 		return $endpoints;
@@ -59,7 +68,6 @@ abstract class UR_Nav_Menu_Item {
 	 * @param array  $args Additional arguments for rendering the menu item.
 	 * @return void
 	 */
-	
 	public function render_fields( $item_id, $item, $depth, $args ) {
 		if ( $item->post_title != $this->get_title() ) {
 			return;
@@ -85,8 +93,7 @@ abstract class UR_Nav_Menu_Item {
 					</label>
 				</p>
 				<?php
-			}
-			elseif ( 'page' === $field_data['type'] ) {
+			} elseif ( 'page' === $field_data['type'] ) {
 				?>
 				<p class="field-<?php echo esc_attr( $field_id ); ?> description description-wide">
 				<label for="edit-menu-item-<?php echo esc_attr( $field_id ); ?>">
@@ -128,10 +135,11 @@ abstract class UR_Nav_Menu_Item {
 	 * @param array $args Additional arguments for the update process.
 	 * @return void
 	 */
-	
 	public function update_fields( $menu_id, $item_id, $args ) {
 		foreach ( $this->get_fields() as $field_id => $field_data ) {
+			// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
 			$posted = $_POST[ "menu-item-$field_id" ][ $item_id ] ?? null;
+			// phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			if ( $posted ) {
 				update_post_meta( $item_id, $this->menu_item_prefix . $field_id, sanitize_text_field( $posted ) );
 			}

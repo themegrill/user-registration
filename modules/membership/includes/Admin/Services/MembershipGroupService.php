@@ -1,19 +1,26 @@
 <?php
-
 /**
  * MembershipGroupService.php
  *
  * MembershipService.php
  *
  * @class    MembershipGroupService.php
- * @author   WPEverest
+ * @package UserRegistration
  */
 
 namespace WPEverest\URMembership\Admin\Services;
 
 use WPEverest\URMembership\Admin\Repositories\MembershipGroupRepository;
 
+/**
+ * MembershipGroupService class.
+ */
 class MembershipGroupService {
+	/**
+	 * Logger.
+	 *
+	 * @var mixed
+	 */
 	protected $logger, $membership_group_repository;
 
 	/**
@@ -25,11 +32,10 @@ class MembershipGroupService {
 	}
 
 	/**
-	 * get_defaut_group_id
+	 * Get_defaut_group_id
 	 *
 	 * @return string|null
 	 */
-	
 	public function get_default_group_id() {
 		return $this->membership_group_repository->get_default_group_id();
 	}
@@ -60,11 +66,10 @@ class MembershipGroupService {
 	}
 
 	/**
-	 * get_membership_groups
+	 * Get_membership_groups
 	 *
 	 * @return array
 	 */
-	
 	public function get_membership_groups() {
 		$membership_groups = $this->membership_group_repository->get_all_membership_groups();
 
@@ -72,25 +77,23 @@ class MembershipGroupService {
 	}
 
 	/**
-	 * get_group_form_id
+	 * Get_group_form_id
 	 *
-	 * @param $group_id
+	 * @param mixed $group_id
 	 *
 	 * @return bool
 	 */
-	
 	public function get_group_form_id( $group_id ) {
 		return $this->membership_group_repository->get_group_form_id( $group_id );
 	}
 
 	/**
-	 * get_membership_group_by_id
+	 * Get_membership_group_by_id
 	 *
-	 * @param $group_id
+	 * @param mixed $group_id
 	 *
 	 * @return array|object|\stdClass|null
 	 */
-	
 	public function get_membership_group_by_id( $group_id ) {
 		return $this->membership_group_repository->get_single_membership_group_by_ID( $group_id );
 	}
@@ -220,7 +223,6 @@ class MembershipGroupService {
 	 *
 	 * @param [type] $upgrade_path Upgrade Path.
 	 */
-	
 	private function sanitize_upgrade_paths( $upgrade_path ) {
 
 		if ( empty( $upgrade_path ) ) {
@@ -261,13 +263,12 @@ class MembershipGroupService {
 
 
 	/**
-	 * create_membership_groups
+	 * Create_membership_groups
 	 *
-	 * @param $post_data
+	 * @param mixed $post_data
 	 *
 	 * @return int|true[]|\WP_Error
 	 */
-	
 	public function create_membership_groups( $post_data ) {
 		$post_data = json_decode( wp_unslash( $post_data ), true );
 
@@ -341,7 +342,6 @@ class MembershipGroupService {
 	 *
 	 * @return bool
 	 */
-	
 	public static function supports_modes() {
 		return UR_PRO_ACTIVE && urm_check_if_plus_and_above_plan();
 	}
@@ -353,7 +353,6 @@ class MembershipGroupService {
 	 *
 	 * @return bool
 	 */
-	
 	public static function is_available() {
 		return self::supports_modes() && ur_check_module_activation( 'membership-groups' );
 	}

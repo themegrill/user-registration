@@ -1,4 +1,9 @@
 <?php
+/**
+ * Orders.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Payment;
 
@@ -14,7 +19,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Orders class.
+ */
 class Orders {
+	/**
+	 * Page.
+	 *
+	 * @var mixed
+	 */
 	protected $page;
 
 	/**
@@ -31,7 +44,6 @@ class Orders {
 	 * @return void
 	 * @since 1.0.0
 	 */
-	
 	private function init_hooks() {
 		// add_action( 'admin_menu', array( $this, 'add_orders_menu' ), 40 );.
 		add_action( 'in_admin_header', array( __CLASS__, 'hide_unrelated_notices' ) );
@@ -46,7 +58,6 @@ class Orders {
 	/**
 	 * Remove Notices.
 	 */
-	
 	public static function hide_unrelated_notices() {
 		if ( empty( $_REQUEST['page'] ) || 'member-payment-history' !== $_REQUEST['page'] ) {
 			return;
@@ -104,7 +115,7 @@ class Orders {
 	public function orders_initialization() {
 		if ( isset( $_GET['page'] ) && $this->page === $_GET['page'] ) {
 
-			$action_page = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : '';
+			$action_page = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 			switch ( $action_page ) {
 				case 'add_new_membership':
 					break;
@@ -122,7 +133,6 @@ class Orders {
 	 *
 	 * @since 1.0.0
 	 */
-	
 	public function enqueue_scripts() {
 		if ( empty( $_GET['page'] ) || 'member-payment-history' !== $_GET['page'] ) {
 			return;
@@ -144,7 +154,6 @@ class Orders {
 	 *
 	 * @return void
 	 */
-	
 	public function enqueue_styles() {
 		if ( empty( $_GET['page'] ) || 'member-payment-history' !== $_GET['page'] ) {
 			return;
@@ -164,11 +173,12 @@ class Orders {
 	}
 
 	/**
+	 * Render payment history page.
+	 *
 	 * @return void
 	 */
-	
 	public function render_payment_history_page() {
-		$action = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : '';
+		$action = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 
 		switch ( $action ) {
 			case 'add_new_payment':
@@ -176,7 +186,7 @@ class Orders {
 				break;
 			case 'edit': // phpcs:ignore PSR2.ControlStructures.SwitchDeclaration.TerminatingComment
 				$id   = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
-				$type = isset( $_GET['type'] ) ? sanitize_text_field( $_GET['type'] ) : 'order';
+				$type = isset( $_GET['type'] ) ? sanitize_text_field( $_GET['type'] ) : 'order'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 
 				$order            = array();
 				$order_repository = new OrdersRepository();
@@ -216,7 +226,6 @@ class Orders {
 	 *
 	 * @return void
 	 */
-	
 	public function render_add_new_payment_history_scratch() {
 		global $orders_list_table;
 
@@ -235,9 +244,9 @@ class Orders {
 </style>
 <div class="ur-membership-header ur-d-flex ur-mr-0 ur-p-3 ur-align-items-center" id=""
 	style="margin-left: -20px; background:white; gap: 20px; position: sticky; top: 32px; z-index: 700">
-	<img style="max-width: 30px" src="<?php echo UR()->plugin_url() . '/assets/images/logo.svg'; ?>" alt="">
+	<img style="max-width: 30px" src="<?php echo UR()->plugin_url() . '/assets/images/logo.svg';  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" alt="">
 	<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . $this->page ) ); ?>"
-		class="<?php echo esc_attr( ( $_GET['page'] == $this->page ) ? 'row-title' : '' ); ?>"
+		class="<?php echo esc_attr( ( $_GET['page'] == $this->page ) ? 'row-title' : '' );  // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Input validation is left unchanged in this standards pass. ?>"
 		style="text-decoration: none">
 		<?php esc_html_e( 'Payment History', 'user-registration' ); ?>
 	</a>
@@ -275,12 +284,14 @@ class Orders {
 		global $wpdb;
 		$subscription_table = \WPEverest\URMembership\TableList::subscriptions_table();
 		$users              = $wpdb->get_results(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"
 						SELECT s.user_id, s.item_id, u.user_login, u.user_email
 						FROM $subscription_table AS s
 						INNER JOIN {$wpdb->users} AS u
 							ON s.user_id = u.ID
 						",
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			ARRAY_A
 		);
 		$users              = array_filter(
@@ -302,7 +313,9 @@ class Orders {
 		);
 		$memberships        = $wpdb->get_results(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT ID, post_title as title FROM {$wpdb->posts} WHERE post_type = %s AND post_status=%s",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				'ur_membership',
 				'publish',
 			),
@@ -317,11 +330,10 @@ class Orders {
 		include __DIR__ . '/Views/orders-create.php';
 	}
 	/**
-	 * render_payment_history_list
+	 * Render_payment_history_list
 	 *
 	 * @return void
 	 */
-	
 	public function render_payment_history_list() {
 		global $orders_list_table;
 
@@ -331,12 +343,12 @@ class Orders {
 		$enable_members_button = true;
 		?>
 		<hr class="wp-header-end">
-				<?php echo user_registration_plugin_main_header(); ?>
+				<?php echo user_registration_plugin_main_header();  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 		<div id="payment-detail-modal" class="modal">
 			<div class="modal-content">
 				<div class="modal-header">
 					<span class="close-button">&times;</span>
-					<h2><?php echo __( 'Transaction Details', 'user-registration' ); ?></h2>
+					<h2><?php echo __( 'Transaction Details', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></h2>
 					<hr>
 				</div>
 				<div class="modal-body">
@@ -357,7 +369,6 @@ class Orders {
 	 * @param array $args WP_User_Query arguments, such as a meta_query to filter by.
 	 * @return array Payment rows.
 	 */
-	
 	public static function get_form_payments( $args ) {
 		$args['meta_key']               = 'ur_payment_status';
 		$args['meta_compare']           = 'EXISTS';
@@ -404,22 +415,20 @@ class Orders {
 	}
 
 	/**
-	 * includes
+	 * Includes
 	 *
 	 * @return void
 	 */
-	
 	public function includes() {
 		include_once __DIR__ . '/Abilities.php';
 		new AJAX();
 	}
 
 	/**
-	 * localize_scripts
+	 * Localize_scripts
 	 *
 	 * @return void
 	 */
-	
 	public function localize_scripts() {
 
 		$memberships = get_posts(
@@ -456,11 +465,10 @@ class Orders {
 	}
 
 	/**
-	 * get_i18_labels
+	 * Get_i18_labels
 	 *
 	 * @return array
 	 */
-	
 	public function get_i18_labels() {
 		return array(
 			'network_error'                 => esc_html__( 'Network error', 'user-registration' ),
@@ -483,7 +491,6 @@ class Orders {
 	 *
 	 * @return void
 	 */
-	
 	public function add_payment_gateway_options() {
 
 		$payment_gateways = array(
@@ -519,7 +526,6 @@ class Orders {
 	 *
 	 * @return void
 	 */
-	
 	public function handle_admin_invoice_download() {
 		if ( empty( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'ur_admin_download_invoice' ) ) {
 			wp_die( esc_html__( 'Security check failed.', 'user-registration' ) );

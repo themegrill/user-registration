@@ -28,7 +28,6 @@ if ( ! class_exists( 'UR_Settings_Misc' ) ) :
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 
 			$this->id    = 'misc';
@@ -45,7 +44,6 @@ if ( ! class_exists( 'UR_Settings_Misc' ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function get_sections() {
 			$sections = array(
 				'' => __( 'Advanced', 'user-registration' ),
@@ -64,7 +62,6 @@ if ( ! class_exists( 'UR_Settings_Misc' ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function get_settings() {
 			/**
 			 * Filter to add the advanced settings.
@@ -123,7 +120,6 @@ if ( ! class_exists( 'UR_Settings_Misc' ) ) :
 		/**
 		 * Output the settings.
 		 */
-		
 		public function output() {
 			global $current_section;
 			$settings = $this->get_settings();
@@ -136,7 +132,6 @@ if ( ! class_exists( 'UR_Settings_Misc' ) ) :
 		/**
 		 * Save settings
 		 */
-		
 		public function save() {
 
 			global $current_section;

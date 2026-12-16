@@ -19,7 +19,6 @@ class UR_Email_Confirmation {
 	/**
 	 * UR_Email_Confirmation Constructor.
 	 */
-	
 	public function __construct() {
 
 		if ( is_admin() ) {
@@ -36,7 +35,6 @@ class UR_Email_Confirmation {
 	/**
 	 * Trigger the action query and check if some users have been verified or unverified
 	 */
-	
 	public function trigger_query_actions() {
 
 		$resend_verification_sent = isset( $_REQUEST['resend_verification_sent'] ) ? sanitize_key( $_REQUEST['resend_verification_sent'] ) : false;
@@ -80,7 +78,6 @@ class UR_Email_Confirmation {
 	 *
 	 * @since 1.9.4
 	 */
-	
 	public function ur_admin_notice_resend_verification_sent() {
 		echo '<div class="notice-success notice is-dismissible"><p>' . esc_html__( 'Verification Email Sent Successfully !! ', 'user-registration' ) . '</p></div>';
 	}
@@ -92,7 +89,6 @@ class UR_Email_Confirmation {
 	 *
 	 * @return array
 	 */
-	
 	public function add_column_head( $columns ) {
 		if ( ! current_user_can( 'edit_user' ) ) {
 			return $columns;
@@ -112,7 +108,6 @@ class UR_Email_Confirmation {
 	 *
 	 * @return void
 	 */
-	
 	public function ur_enqueue_script() {
 		wp_register_style( 'user-registration-css', UR()->plugin_url() . '/assets/css/user-registration.css', array(), UR_VERSION );
 		wp_enqueue_style( 'user-registration-css' );
@@ -121,7 +116,6 @@ class UR_Email_Confirmation {
 	/**
 	 * Successful registration message.
 	 */
-	
 	public function custom_registration_message() {
 		$default = __( 'User successfully registered. Login to continue.', 'user-registration' );
 		$message = get_option( 'user_registration_successful_email_verified_message', $default );
@@ -132,7 +126,6 @@ class UR_Email_Confirmation {
 	/**
 	 * Email Successfully verified and waiting for admin approval Message.
 	 */
-	
 	public function custom_email_confirmed_admin_await_message() {
 		$default = __( 'Email has successfully been verified. Now, please wait until the admin approves you to give access for the login.', 'user-registration' );
 		$message = get_option( 'user_registration_pro_email_verified_admin_approval_await_message', $default );
@@ -143,7 +136,6 @@ class UR_Email_Confirmation {
 	/**
 	 * Token mismatch message.
 	 */
-	
 	public function custom_registration_error_message() {
 		return ur_print_notice( esc_html__( 'Token Mismatch!', 'user-registration' ), 'error' );
 	}
@@ -151,7 +143,6 @@ class UR_Email_Confirmation {
 	/**
 	 * Token expired message.
 	 */
-	
 	public function custom_token_expired_message() {
 		return ur_print_notice( esc_html__( 'Token Expired . Please request for new verification email.', 'user-registration' ), 'error' );
 	}
@@ -159,7 +150,6 @@ class UR_Email_Confirmation {
 	/**
 	 * Resend verification email message.
 	 */
-	
 	public function custom_resend_email_token_message() {
 		return ur_print_notice( esc_html__( 'Verification Email Sent!', 'user-registration' ) );
 	}
@@ -167,7 +157,6 @@ class UR_Email_Confirmation {
 	/**
 	 * Resend verification email error message.
 	 */
-	
 	public function custom_resend_email_token_error_message() {
 		return ur_print_notice( esc_html__( 'User does not exist!', 'user-registration' ), 'error' );
 	}
@@ -177,7 +166,6 @@ class UR_Email_Confirmation {
 	 *
 	 * @return void
 	 */
-	
 	public function check_token_before_authenticate() {
 
 		$user_reg_successful = false;
@@ -340,7 +328,6 @@ class UR_Email_Confirmation {
 	 *
 	 * @return void
 	 */
-	
 	public function edit_email_confirmation_handler() {
 		global $wp;
 
@@ -391,7 +378,6 @@ class UR_Email_Confirmation {
 	 * @param  int $user_id User ID.
 	 * @return string   Token.
 	 */
-	
 	public function get_token( $user_id ) {
 
 		$length         = 50;
@@ -425,7 +411,6 @@ class UR_Email_Confirmation {
 	 * @param int   $form_id         Form ID.
 	 * @param int   $user_id         User ID.
 	 */
-	
 	public function set_email_status( $valid_form_data, $form_id, $user_id ) {
 		$form_id      = isset( $form_id ) ? $form_id : 0;
 		$login_option = ur_get_user_login_option( $user_id );
@@ -467,7 +452,6 @@ class UR_Email_Confirmation {
 	 * @param mixed   $password Password.
 	 * @return mixed
 	 */
-	
 	public function check_email_status( WP_User $user, $password ) {
 		$form_id = ur_get_form_id_by_userid( $user->ID );
 
@@ -507,7 +491,6 @@ class UR_Email_Confirmation {
 	 * @param  string $action the action encrypt or decrypt.
 	 * @return void
 	 */
-	
 	public function my_simple_crypt( $string, $action ) {
 		ur_deprecated_function( 'UR_Email_Confirmation::my_simple_crypt', '1.4.0', 'crypt_the_string' );
 	}
@@ -519,7 +502,6 @@ class UR_Email_Confirmation {
 	 * @param int $user_id User's ID.
 	 * @return void
 	 */
-	
 	public function getToken( $user_id ) {
 		ur_deprecated_function( 'UR_Email_Confirmation::getToken', '1.4.0', 'UR_Email_Confirmation::get_token' );
 	}

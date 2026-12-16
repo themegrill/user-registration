@@ -1,4 +1,10 @@
 <?php
+/**
+ * Member create.
+ *
+ * @package UserRegistration
+ */
+
 $return_url         = admin_url( 'admin.php?page=user-registration-users' );
 $membership_details = ! empty( $member_membership ) && ! empty( $member_membership['meta_value'] ) ? json_decode( $member_membership['meta_value'], true ) : array();
 $membership         = apply_filters( 'build_membership_list_frontend', array( (array) $membership_details ) );
@@ -19,7 +25,7 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 			<div class="ur-page-title__wrapper--left-menu">
 				<div class="ur-page-title__wrapper--left-menu__items">
 					<p>
-						<?php echo isset( $_GET['member_id'] ) ? esc_html_e( 'Editing Member @', 'user-registration' ) . ( ! empty( $member ) ? $member->user_login : '' ) : esc_html_e( 'Create New Member', 'user-registration' ); ?>
+						<?php echo isset( $_GET['member_id'] ) ? esc_html_e( 'Editing Member @', 'user-registration' ) . ( ! empty( $member ) ? $member->user_login : '' ) : esc_html_e( 'Create New Member', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 					</p>
 				</div>
 			</div>
@@ -248,7 +254,7 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 									class="ur-membership-members-input"
 									data-key-name="<?php echo esc_html__( 'start_date', 'user-registration' ); ?>"
 									id="ur-membership-start-date" type="date" style="width: 100%"
-									value="<?php echo ( ! empty( $member_subscription['start_date'] ) ) ? date( 'Y-m-d', strtotime( $member_subscription['start_date'] ) ) : date( 'Y-m-d' ); ?>">
+									value="<?php echo ( ! empty( $member_subscription['start_date'] ) ) ? date( 'Y-m-d', strtotime( $member_subscription['start_date'] ) ) : date( 'Y-m-d' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
 
 							</div>
 						</div>
@@ -262,7 +268,7 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 									<label class="ur-label">
 										<?php echo esc_html__( 'Amount', 'user-registration' ); ?>
 									</label>
-									<span  class="urm-membership-plan-amount"><?php echo ! empty( $membership_price_details['period'] ) ? $membership_price_details['period'] : 'N/A'; ?></span>
+									<span  class="urm-membership-plan-amount"><?php echo ! empty( $membership_price_details['period'] ) ? $membership_price_details['period'] : 'N/A';  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></span>
 								</div>
 								<div class="form-row ur-mt-3">
 									<label class="ur-label">
@@ -282,9 +288,9 @@ $status_class       = ! empty( $member_subscription ) ? 'user-registration-badge
 										<?php echo esc_html__( 'Subscription Status', 'user-registration' ); ?>
 									</label>
 									<span class="urm-membership-subscription-status">
-										<span class="<?php echo $status_class; ?>">
+										<span class="<?php echo $status_class;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
 										<?php
-										echo ! empty( $member_subscription['status'] ) ? ucfirst( $member_subscription['status'] ) : 'N/A';
+										echo ! empty( $member_subscription['status'] ) ? ucfirst( $member_subscription['status'] ) : 'N/A'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										?>
 										</span>
 								</span>

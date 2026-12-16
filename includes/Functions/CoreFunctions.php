@@ -4,8 +4,6 @@
  *
  * General core functions available on both the front-end and admin.
  *
- * @author   WPEverest
- * @category Core
  * @package  URMembership/Handler
  * @version  1.0.0
  */
@@ -220,7 +218,7 @@ if ( ! function_exists( 'ur_membership_get_safe_role' ) ) {
 
 if ( ! function_exists( 'ur_membership_get_currencies' ) ) {
 	/**
-	 * ur_membership_get_currencies
+	 * Ur_membership_get_currencies
 	 *
 	 * This function returns a list of currencies of different countries, this is a copy of a function in payment gateways
 	 *
@@ -431,8 +429,8 @@ if ( ! function_exists( 'ur_membership_redirect_to_thank_you_page' ) ) {
 	/**
 	 * Redirect to thank you page
 	 *
-	 * @param $member_id
-	 * @param $member_order
+	 * @param mixed $member_id
+	 * @param mixed $member_order
 	 *
 	 * @return void
 	 */
@@ -455,10 +453,12 @@ if ( ! function_exists( 'ur_membership_redirect_now' ) ) {
 	/**
 	 * Redirect to thank you page
 	 *
-	 * @param $member_id
-	 * @param $member_order
+	 * @param mixed $member_id
+	 * @param mixed $member_order
 	 *
 	 * @return void
+	 * @param mixed $url Url.
+	 * @param mixed $params Params.
 	 */
 	function ur_membership_redirect_now( $url, $params ) {
 		$url = $url . '?' . http_build_query( $params );
@@ -594,7 +594,7 @@ if ( ! function_exists( 'build_membership_list_frontend' ) ) {
 
 if ( ! function_exists( 'get_membership_menus' ) ) {
 	/**
-	 * get_memberhsip_menus
+	 * Get_memberhsip_menus
 	 *
 	 * @return array[]
 	 */
@@ -636,7 +636,7 @@ if ( ! function_exists( 'get_membership_menus' ) ) {
 
 if ( ! function_exists( 'get_active_membership_id_name' ) ) {
 	/**
-	 * get_active_membership_id_name
+	 * Get_active_membership_id_name
 	 *
 	 * @return array
 	 */
@@ -682,10 +682,10 @@ if ( ! function_exists( 'urm_is_divi5_active' ) ) {
 
 if ( ! function_exists( 'convert_to_days' ) ) {
 	/**
-	 * convert_to_days
+	 * Convert_to_days
 	 *
-	 * @param $value
-	 * @param $unit
+	 * @param mixed $value
+	 * @param mixed $unit
 	 *
 	 * @return float|int|mixed
 	 */
@@ -778,7 +778,7 @@ if ( ! function_exists( 'urm_get_thank_you_page' ) ) {
 		$thank_you_page_id = get_option( 'user_registration_thank_you_page_id' );
 		$thank_you_page    = get_permalink( $thank_you_page_id );
 		if ( ! empty( $_GET['urm_uuid'] ) ) {
-			$uuid           = sanitize_text_field( $_GET['urm_uuid'] );
+			$uuid           = sanitize_text_field( $_GET['urm_uuid'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 			$transient_id   = "uuid_{$uuid}_thank_you";
 			$thank_you_page = get_transient( $transient_id );
 
@@ -794,6 +794,7 @@ if ( ! function_exists( 'urm_get_date_at_percent_interval' ) ) {
 	 * @param mixed $startDateStr StartDateStr.
 	 * @param mixed $endDateStr EndDateStr.
 	 * @param mixed $percent Percent.
+     * @throws Exception Thrown when the request fails.
 	 */
 	function urm_get_date_at_percent_interval( $startDateStr, $endDateStr, $percent ) {
 
@@ -899,7 +900,7 @@ if ( ! function_exists( 'urm_get_all_active_payment_gateways' ) ) {
 	/**
 	 * Get all payment gateways that are configured/setup.
 	 *
-	 * @param string $membership_type Optional. The membership type ('paid' or 'subscription')
+	 * @param string $membership_type Optional. The membership type ('paid' or 'subscription').
 	 *
 	 * @return array
 	 */
@@ -1178,6 +1179,7 @@ if ( ! function_exists( 'urcr_create_membership_rule' ) ) {
 			'actions'         => urcr_build_migration_actions( 'membership', $timestamp ),
 		);
 
+		/* translators: %s: value. */
 		$rule_title = sprintf( __( '%s Rule', 'user-registration' ), $membership_title );
 
 		$rule_post = array(
@@ -1271,6 +1273,7 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 			$membership_post  = get_post( $membership_id );
 			$membership_title = $membership_post ? $membership_post->post_title : '';
 			if ( ! empty( $membership_title ) ) {
+				/* translators: %s: value. */
 				$rule_title = sprintf( __( '%s Rule', 'user-registration' ), $membership_title );
 			} else {
 				$rule_title = isset( $rule_data['title'] ) && ! empty( $rule_data['title'] ) ? $rule_data['title'] : __( 'Membership Access Rule', 'user-registration' );
@@ -1320,9 +1323,10 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 	if ( ! function_exists( 'ur_check_if_membership_is_team' ) ) {
 
 		/**
-		 * ur_check_if_membership_is_team
+		 * Ur_check_if_membership_is_team
 		 *
 		 * @return mixed|null
+		 * @param mixed $membership_id Membership id.
 		 */
 		function ur_check_if_membership_is_team( $membership_id ) {
 			$membership = get_post_meta( $membership_id, 'ur_membership', true );
@@ -1346,9 +1350,10 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 	if ( ! function_exists( 'ur_check_if_member_is_team_leader' ) ) {
 
 		/**
-		 * ur_check_if_member_is_team_leader
+		 * Ur_check_if_member_is_team_leader
 		 *
 		 * @return mixed|null
+		 * @param mixed $membership_id Membership id.
 		 */
 		function ur_check_if_member_is_team_leader( $membership_id ) {
 

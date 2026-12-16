@@ -73,7 +73,6 @@ if ( ! class_exists( 'Main' ) ) :
 		 *
 		 * @return object A single instance of this class.
 		 */
-		
 		public static function get_instance() {
 			// If the single instance hasn't been set, set it now.
 			if ( is_null( self::$instance ) ) {
@@ -88,7 +87,6 @@ if ( ! class_exists( 'Main' ) ) :
 		 *
 		 * @since 1.0.0
 		 */
-		
 		private function __construct() {
 
 			if ( is_admin() ) {

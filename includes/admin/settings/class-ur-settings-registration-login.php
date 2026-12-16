@@ -10,16 +10,21 @@
  * @version   5.0.0
  * @since     5.0.0
  */
+
 if ( ! class_exists( 'UR_Settings_Registration_Login' ) ) {
 	/**
 	 * UR_Settings_Registration_Login Class
 	 */
 	class UR_Settings_Registration_Login extends UR_Settings_Page {
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
 		private static $_instance = null;
 		/**
 		 * Constructor.
 		 */
-		
 		private function __construct() {
 			$this->id    = 'registration_login';
 			$this->label = __( 'Registration & Login', 'user-registration' );
@@ -37,18 +42,18 @@ if ( ! class_exists( 'UR_Settings_Registration_Login' ) ) {
 		}
 		/**
 		 * Register hooks for submenus and section UI.
-         *
+		 *
 		 * @return void
 		 */
-		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
 		}
 		/**
 		 * Filter to provide sections submenu for registration_login settings.
+         *
+		 * @param mixed $sections Sections.
 		 */
-		
 		public function get_sections_callback( $sections ) {
 			$sections['messages']        = __( 'Messages', 'user-registration' );
 			$sections['captcha']         = __( 'Captcha', 'user-registration' );
@@ -62,8 +67,9 @@ if ( ! class_exists( 'UR_Settings_Registration_Login' ) ) {
 		}
 		/**
 		 * Filter to provide sections UI for registration_login settings.
+         *
+		 * @param mixed $settings Settings.
 		 */
-		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 			if ( 'messages' === $current_section ) {
@@ -83,7 +89,6 @@ if ( ! class_exists( 'UR_Settings_Registration_Login' ) ) {
 		 *
 		 * @return array
 		 */
-		
 		public function get_messages_settings() {
 			/**
 			 * Filter to add the frontend messages options settings.

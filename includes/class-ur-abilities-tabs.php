@@ -13,7 +13,6 @@ defined( 'ABSPATH' ) || exit;
 /** Splits the AI Integration cards into tabs, drawn in the browser, so the cards themselves are untouched. */
 class UR_Abilities_Tabs {
 	/** Hook the tabs in. */
-	
 	public static function init() {
 		add_filter( 'user_registration_settings_advanced_ai_integration', array( __CLASS__, 'add_tabs' ), 99 );
 	}
@@ -26,7 +25,6 @@ class UR_Abilities_Tabs {
 	 * @param array $settings Settings of the AI Integration section.
 	 * @return array
 	 */
-	
 	public static function labels( $settings ) {
 		$labels = array();
 
@@ -47,7 +45,6 @@ class UR_Abilities_Tabs {
 	 * @param array $settings Settings of the AI Integration section.
 	 * @return array Unchanged.
 	 */
-	
 	public static function add_tabs( $settings ) {
 		$labels = self::labels( $settings );
 

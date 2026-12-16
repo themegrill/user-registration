@@ -10,6 +10,7 @@
  * @var array  $membership_rule_data Membership rule data
  * @var array  $membership_condition_options Condition options
  * @var array  $membership_localized_data Localized data
+ * @package UserRegistration
  */
 
 // Initialize variables.

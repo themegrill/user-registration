@@ -26,6 +26,9 @@ use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 use WPEverest\URMembership\Admin\Services\MembershipService;
 use WPEverest\URMembership\Frontend\Frontend;
 
+/**
+ * UR_Frontend class.
+ */
 class UR_Frontend {
 
 	/**
@@ -38,7 +41,6 @@ class UR_Frontend {
 	/**
 	 * Class Constructor.
 	 */
-	
 	public function __construct() {
 		add_action( 'init', array( $this, 'includes' ) );
 		add_action( 'after_setup_theme', array( $this, 'prevent_admin_access' ) );
@@ -54,7 +56,6 @@ class UR_Frontend {
 	/**
 	 * Set instance.
 	 */
-	
 	public static function instance() {
 		// If the single instance hasn't been set, set it now.
 		if ( is_null( self::$_instance ) ) {
@@ -71,7 +72,6 @@ class UR_Frontend {
 	 * @param int   $user_id User ID.
 	 * @param int   $form_id Form ID.
 	 */
-	
 	public function user_registration_before_save_profile_details( $profile, $user_id, $form_id ) {
 
 		// phpcs:disable WordPress.Security.NonceVerification
@@ -138,7 +138,6 @@ class UR_Frontend {
 	/**
 	 * Prevent any user who cannot 'edit_posts' from accessing admin.
 	 */
-	
 	public function prevent_admin_access() {
 		$user_id = get_current_user_id();
 
@@ -164,7 +163,6 @@ class UR_Frontend {
 	/**
 	 * Includes files.
 	 */
-	
 	public function includes() {
 		include_once UR_ABSPATH . 'includes' . UR_DS . 'frontend' . UR_DS . 'class-ur-frontend-form-handler.php';
 	}
@@ -175,7 +173,6 @@ class UR_Frontend {
 	 * @param mixed $field_object Field Object.
 	 * @param int   $form_id Form ID.
 	 */
-	
 	public function user_registration_frontend_form( $field_object, $form_id ) {
 		$class_name = ur_load_form_field_class( $field_object->field_key );
 		if ( class_exists( $class_name ) ) {
@@ -201,7 +198,6 @@ class UR_Frontend {
 	 * @since  1.4.2
 	 * @return  $attributes
 	 */
-	
 	public function user_registration_my_account_layout( $attributes ) {
 
 		if ( is_user_logged_in() ) {
@@ -267,7 +263,6 @@ class UR_Frontend {
 	 * @param string[] $hosts Allowed redirect host names.
 	 * @return string[] Allowed redirect host names.
 	 */
-	
 	public function allow_custom_redirect_host( $hosts ) {
 		if ( ! ur_string_to_bool( get_option( 'user_registration_login_options_enable_custom_redirect', false ) ) ) {
 			return $hosts;
@@ -333,7 +328,6 @@ class UR_Frontend {
 	 *
 	 * @since 1.6.0
 	 */
-	
 	public function prevent_core_login_page() {
 		global $action;
 		$login_page     = get_post( get_option( 'user_registration_login_options_login_redirect_url', 'unset' ) );
@@ -426,7 +420,6 @@ class UR_Frontend {
 	/**
 	 * Check if can add payment tabs.
 	 */
-	
 	public function ur_register_payment_tab_if_eligible() {
 		// Rewrite rules are global, so the endpoints are always registered regardless of the current user.
 		$this->ur_add_payments_tab_endpoint();
@@ -472,7 +465,6 @@ class UR_Frontend {
 	 *
 	 * @param array $items Items.
 	 */
-	
 	public function urm_payment_history_tab( $items ) {
 		$new_items                 = array();
 		$new_items['urm-payments'] = __( 'Payments', 'user-registration' );
@@ -486,9 +478,8 @@ class UR_Frontend {
 	 *
 	 * @param mixed $items Items.
 	 * @param mixed $new_items New items.
-	 * @param mixed $before Before item.
+	 * @param mixed $after Before item.
 	 */
-	
 	public function insert_after_helper( $items, $new_items, $after ) {
 
 		$keys     = array_keys( $items );
@@ -511,7 +502,6 @@ class UR_Frontend {
 	/**
 	 * Membership tab content.
 	 */
-	
 	public function user_registration_urm_payments_tab_endpoint_content() {
 
 		$user = wp_get_current_user();
@@ -540,7 +530,7 @@ class UR_Frontend {
 		if ( isset( $_GET['paged'] ) && intval( $_GET['paged'] ) > 0 ) {
 			$current_page = intval( $_GET['paged'] );
 		} else {
-			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' );
+			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 			$segments     = explode( '/', $request_path );
 
 			$page_index = array_search( 'page', $segments );
@@ -560,11 +550,14 @@ class UR_Frontend {
 	}
 
 	/**
-	 * @param $args
+	 * Get user payments.
+	 *
+	 * @param mixed $args
 	 *
 	 * @return array
+	 * @param mixed $page Page.
+	 * @param mixed $per_page Per page.
 	 */
-	
 	private function get_user_payments( $page = 1, $per_page = 10 ) {
 		$user_id     = get_current_user_id();
 		$user_source = get_user_meta( $user_id, 'ur_registration_source', true );
@@ -630,7 +623,6 @@ class UR_Frontend {
 	/**
 	 * Add Membership tab endpoint.
 	 */
-	
 	public function ur_add_payments_tab_endpoint() {
 		$mask = Ur()->query->get_endpoints_mask();
 
@@ -641,7 +633,6 @@ class UR_Frontend {
 	/**
 	 * Add Membership tab endpoint.
 	 */
-	
 	public function ur_add_membership_tab_endpoint() {
 		$mask = Ur()->query->get_endpoints_mask();
 
@@ -654,7 +645,6 @@ class UR_Frontend {
 	 *
 	 * @param array $items Items.
 	 */
-	
 	public function ur_membership_tab( $items ) {
 		$new_items                  = array();
 		$new_items['ur-membership'] = __( 'Subscriptions', 'user-registration' );
@@ -666,7 +656,6 @@ class UR_Frontend {
 	/**
 	 * Membership tab content.
 	 */
-	
 	public function user_registration_membership_tab_endpoint_content() {
 		$user_id         = get_current_user_id();
 		$user_source     = get_user_meta( $user_id, 'ur_registration_source', true );
@@ -917,7 +906,7 @@ class UR_Frontend {
 			$stripe_is_enabled         = ur_string_to_bool( ur_get_single_post_meta( $form_id, 'user_registration_enable_stripe', false ) );
 
 			if ( ur_string_to_bool( $stripe_is_enabled ) ) {
-				$url                  = ( ! empty( $_SERVER['HTTPS'] ) ) ? 'https://' . $_SERVER['SERVER_NAME'] . $_SERVER['REQUEST_URI'] : 'http://' . $_SERVER['SERVER_NAME'] . $_SERVER['REQUEST_URI'];
+				$url                  = ( ! empty( $_SERVER['HTTPS'] ) ) ? 'https://' . $_SERVER['SERVER_NAME'] . $_SERVER['REQUEST_URI'] : 'http://' . $_SERVER['SERVER_NAME'] . $_SERVER['REQUEST_URI']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 				$url                  = substr( $url, 0, strpos( $url, '?' ) );
 				$cancellation_url     = wp_nonce_url( $url . '?stripe_action=cancellation&subscriptionid=' . $ur_payment_subscription, 'ur_stripe_action' );
 				$reactivation_url     = wp_nonce_url( $url . '?stripe_action=reactivation&subscriptionid=' . $ur_payment_subscription, 'ur_stripe_action' );

@@ -4,6 +4,12 @@
 	<div class="urcr-settings-widget-header user-registration-card__header ur-border-0">
 		<div class="hndle ui-sortable-handle ur-d-flex ur-align-items-center ur-border-0">
 			<h4 class="urcr-widget-header-label ur-h4 ur-m-0"><?php esc_html_e( 'Sub Logic Group', 'user-registration' ); ?></h4>
+/**
+ * Conditional logic group template.
+ *
+ * @package UserRegistration
+ */
+
 			<div class="user-registration-button-group urcr-logic-gates-container ur-ml-2">
 				<span
 					class="urbg-item button button-tertiary urcr-logic-gate urcr-logic-gate-{{{ID}}} {{{logic_gate:OR}}}"

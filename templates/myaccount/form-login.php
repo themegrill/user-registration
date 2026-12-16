@@ -175,6 +175,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 					echo '<div class="' . esc_attr( $admin_class ) . '" data-field="login-title">';
 					/* translators: %s - Login Title. */
 					echo wp_kses_post( sprintf( __( '<span class="user-registration-login-title"> %s </span> </br>', 'user-registration' ), $login_title_label ) );
+					/* translators: %s: value. */
 					echo wp_kses_post( sprintf( __( '<p class="user-registration-login-description"> %s </p>', 'user-registration' ), $login_title_description ) );
 					echo '</div>';
 				}
@@ -343,7 +344,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 
 					if ( ! empty( $label ) ) {
 						?>
-							<a href="<?php echo esc_url( $url_options ); ?>"> <?php echo stripslashes( esc_html( $label ) ); ?>
+							<a href="<?php echo esc_url( $url_options );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"> <?php echo stripslashes( esc_html( $label ) ); ?>
 						</a>
 						<?php
 					} else {

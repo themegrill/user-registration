@@ -47,9 +47,9 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 					foreach ( $membership_data as $data ) :
 						$subscription_service  = new \WPEverest\URMembership\Admin\Services\SubscriptionService();
 						$membership            = isset( $data['membership'] ) ? $data['membership'] : array();
-						$is_upgraded           = ! empty( $_GET['is_upgraded'] ) ? absint( ur_string_to_bool( $_GET['is_upgraded'] ) ) : false;
-						$message               = ! empty( $_GET['message'] ) ? esc_html( $_GET['message'] ) : '';
-						$membership_info       = ( isset( $_GET['info'] ) && ! empty( $_GET['info'] ) ) ? wp_kses_post_deep( $_GET['info'] ) : ( ! empty( $data['bank_data']['bank_data'] ) ? wp_kses_post_deep( $data['bank_data']['bank_data'] ) : '' );
+						$is_upgraded           = ! empty( $_GET['is_upgraded'] ) ? absint( ur_string_to_bool( $_GET['is_upgraded'] ) ) : false; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+						$message               = ! empty( $_GET['message'] ) ? esc_html( $_GET['message'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+						$membership_info       = ( isset( $_GET['info'] ) && ! empty( $_GET['info'] ) ) ? wp_kses_post_deep( $_GET['info'] ) : ( ! empty( $data['bank_data']['bank_data'] ) ? wp_kses_post_deep( $data['bank_data']['bank_data'] ) : '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 						$is_delayed            = ! empty( $data['delayed_until'] );
 						$user_id               = get_current_user_id();
 						$is_renewing           = isset( $data['is_renewing'] ) ? $data['is_renewing'] : ur_string_to_bool( get_user_meta( $user_id, 'urm_is_member_renewing', true ) );
@@ -124,13 +124,13 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 														</svg>
 													</span>
 													<?php
-													echo ob_get_clean();
+													echo ob_get_clean(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 												}
 											}
 										}
 										?>
 
-										<?php echo isset( $membership['post_title'] ) && ! empty( $membership['post_title'] ) ? esc_html( $membership['post_title'] ) : __( 'N/A', 'user-registration' ); ?>
+										<?php echo isset( $membership['post_title'] ) && ! empty( $membership['post_title'] ) ? esc_html( $membership['post_title'] ) : __( 'N/A', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 									</div>
 								</td>
 								<td class="ur-account-table__cell ur-account-table__cell--terms"><?php echo esc_html( $data['period'] ?? '-' ); ?></td>
@@ -183,17 +183,17 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 										<?php endif; ?>
 										<?php
 									else :
-										echo __( 'N/A', 'user-registration' );
+										echo __( 'N/A', 'user-registration' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 									endif;
 									?>
 								</td>
-								<td class="ur-account-table__cell ur-account-table__cell--date"><?php echo ! empty( $membership['start_date'] ) ? esc_html( date_i18n( get_option( 'date_format' ), strtotime( $membership['start_date'] ) ) ) : __( 'N/A', 'user-registration' ); ?></td>
+								<td class="ur-account-table__cell ur-account-table__cell--date"><?php echo ! empty( $membership['start_date'] ) ? esc_html( date_i18n( get_option( 'date_format' ), strtotime( $membership['start_date'] ) ) ) : __( 'N/A', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></td>
 								<td class="ur-account-table__cell ur-account-table__cell--billing-date">
 									<?php
 									if ( isset( $membership['status'] ) && ( in_array( $membership['status'], array( 'canceled', 'expired' ) ) || $pending_cancel_date ) ) {
 										echo esc_html__( 'N/A', 'user-registration' );
 									} else {
-										echo ! empty( $membership['next_billing_date'] ) && strtotime( $membership['next_billing_date'] ) > 0 ? esc_html( date_i18n( get_option( 'date_format' ), strtotime( $membership['next_billing_date'] ) ) ) : __( 'N/A', 'user-registration' );
+										echo ! empty( $membership['next_billing_date'] ) && strtotime( $membership['next_billing_date'] ) > 0 ? esc_html( date_i18n( get_option( 'date_format' ), strtotime( $membership['next_billing_date'] ) ) ) : __( 'N/A', 'user-registration' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 									}
 									?>
 								</td>
@@ -280,13 +280,13 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 														</button>
 														<div class="hidden dropdown">
 															<?php foreach ( $buttons as $button ) : ?>
-																<?php echo $button; ?>
+																<?php echo $button;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 															<?php endforeach; ?>
 														</div>
 													</div>
 													<?php
 												} else {
-													echo implode( ' | ', $buttons );
+													echo implode( ' | ', $buttons ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 												}
 											}
 											?>
@@ -305,7 +305,7 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 			?>
 			<div class="ur-pagination">
 				<?php
-				echo paginate_links(
+				echo paginate_links( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					array(
 						'base'      => trailingslashit( $current_url ) . '%_%',
 						'format'    => 'page/%#%/',

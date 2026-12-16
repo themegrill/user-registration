@@ -3,8 +3,6 @@
  * URMembership Interfaces.
  *
  * @package  URMembership/MembersSubscriptionInterface
- * @category Interface
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Interfaces;
@@ -13,7 +11,6 @@ namespace WPEverest\URMembership\Admin\Interfaces;
  * Interface MembersSubscriptionInterface.
  *
  * @package  URMembership\MembersSubscriptionInterface
- * @category Interface
  */
 interface MembersSubscriptionInterface extends BaseInterface {
 
@@ -24,7 +21,6 @@ interface MembersSubscriptionInterface extends BaseInterface {
 	 *
 	 * @return mixed
 	 */
-	
 	public function get_member_subscription( $member_id );
 
 	/**
@@ -34,6 +30,5 @@ interface MembersSubscriptionInterface extends BaseInterface {
 	 *
 	 * @return mixed
 	 */
-	
 	public function get_membership_by_subscription_id( $subscription_id );
 }

@@ -1,4 +1,10 @@
 <?php
+/**
+ * MembershipGroups.
+ *
+ * @package UserRegistration
+ */
+
 namespace WPEverest\URM\DiviBuilder\Modules;
 
 use WPEverest\URM\DiviBuilder\BuilderAbstract;
@@ -34,7 +40,6 @@ class MembershipGroups extends BuilderAbstract {
 	 * @since xx.xx.xx
 	 * @return void
 	 */
-	
 	public function settings_init() {
 
 		$this->settings_modal_toggles = array(
@@ -51,7 +56,6 @@ class MembershipGroups extends BuilderAbstract {
 	 * @since xx.xx.xx
 	 * @return array $fields Array of settings fields.
 	 */
-	
 	public function get_fields() {
 
 		$groups = get_posts( array( 'post_type' => 'ur_membership_groups' ) );
@@ -106,9 +110,8 @@ class MembershipGroups extends BuilderAbstract {
 	 * Render content.
 	 *
 	 * @param array $props The attributes values.
-	 * @return void
+	 * @return mixed
 	 */
-	
 	public static function render_module( $props = array() ) {
 		$group_id    = isset( $props['group_id'] ) ? absint( $props['group_id'] ) : 0;
 		$button_text = isset( $props['button_text'] ) ? sanitize_text_field( $props['button_text'] ) : '';

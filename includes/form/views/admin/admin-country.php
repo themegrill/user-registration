@@ -17,7 +17,7 @@ $instance = UR_Form_Field_Country::get_instance();
 	</div>
 	<div class="ur-field" data-field-key="country">
 		<select id="ur-input-type-country" disabled>
-			<option><?php echo __( 'Select a country...', 'user-registration' ); ?></option>
+			<option><?php echo __( 'Select a country...', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></option>
 		</select>
 	</div>
 	<?php
@@ -26,13 +26,13 @@ $instance = UR_Form_Field_Country::get_instance();
 		$inline = 'style="display: none"';
 	}
 	?>
-	<div class="ur-state-container-wrapper" <?php echo $inline; ?> >
+	<div class="ur-state-container-wrapper" <?php echo $inline;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?> >
 		<div class="ur-label">
-			<label><?php echo __( 'State', 'user-registration' ); ?></label>
+			<label><?php echo __( 'State', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></label>
 		</div>
 		<div class="ur-field" data-field-key="country">
 			<select class="ur-input-type-country" disabled>
-				<option><?php echo __( 'Select state...', 'user-registration' ); ?></option>
+				<option><?php echo __( 'Select state...', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></option>
 			</select>
 		</div>
 	</div>

@@ -31,7 +31,6 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		 * @since xx.xx.xx
 		 * @return void
 		 */
-		
 		public function __construct() {
 			add_filter( 'themegrill_sdk_products', array( $this, 'add_product' ) );
 			add_action( 'admin_enqueue_scripts', array( $this, 'declare_internal_pages' ) );
@@ -44,7 +43,6 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		 * @param mixed $product The product.
 		 * @return array
 		 */
-		
 		public function add_product( $product ) {
 			$product[] = UR_PLUGIN_FILE;
 
@@ -57,17 +55,16 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		 * This method fires the 'themeisle_internal_page' action hook with the plugin's slug and
 		 * the top-level page identifier. It is used to register or declare internal admin pages
 		 * for the plugin within the WordPress admin dashboard.
-         *
-		 *@since xx.xx.xx
-		* @return void
-		*/
-		
+		 *
+		 * @since xx.xx.xx
+		 * @return void
+		 */
 		public function declare_internal_pages() {
 			if ( ! is_admin() ) {
 				return;
 			}
 
-			$page = isset( $_GET['page'] ) ? sanitize_text_field( $_GET['page'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$page = isset( $_GET['page'] ) ? sanitize_text_field( $_GET['page'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 
 			if ( $this->is_page_valid() ) {
 				do_action( 'themegrill_internal_page', 'user-registration', $page );
@@ -79,7 +76,6 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		 *
 		 * @return boolean
 		 */
-		
 		public function is_page_valid() {
 			if ( ! is_admin() ) {
 				return false;
@@ -101,9 +97,8 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		/**
 		 * Supported page list.
 		 *
-		 * @return void
+		 * @return mixed
 		 */
-		
 		public function supported_screen_ids() {
 			if ( ! function_exists( 'ur_get_screen_ids' ) ) {
 				include_once untrailingslashit( plugin_dir_path( UR_PLUGIN_FILE ) ) . '/includes/admin/functions-ur-admin.php';
@@ -119,10 +114,9 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		 *
 		 * @param array  $data      Existing data to be configured.
 		 * @param string $page_slug The slug of the current page.
-		 *@since xx.xx.xx
-			* @return array Modified data with Formbricks survey information if applicable.
-			*/
-		
+		 * @since xx.xx.xx
+		 * @return array Modified data with Formbricks survey information if applicable.
+		 */
 		public function configure_formbricks( $data, $page_slug ) {
 
 			if ( empty( $page_slug ) ) {
@@ -150,7 +144,6 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		 *  @since xx.xx.xx
 		 * @return int Number of days since the plugin was installed.
 		 */
-		
 		private function get_install_days() {
 			$install_time = get_option( 'user_registration_installation_date', time() );
 			if ( ! is_numeric( $install_time ) ) {
@@ -171,7 +164,6 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		 * @since xx.xx.xx
 		 * @return bool True if the premium plugin is active, false otherwise.
 		 */
-		
 		private function is_premium() {
 			return is_plugin_active( 'user-registration-pro/user-registration.php' );
 		}

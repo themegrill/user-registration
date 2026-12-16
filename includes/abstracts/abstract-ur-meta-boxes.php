@@ -20,7 +20,6 @@ abstract class UR_Meta_Boxes {
 	 *
 	 * @param array $field Metabox Field.
 	 */
-	
 	public function ur_metabox_checkbox( $field ) {
 
 		global $thepostid, $post;
@@ -77,7 +76,6 @@ abstract class UR_Meta_Boxes {
 	 *
 	 * @param array $field Metabox Field.
 	 */
-	
 	public function ur_metabox_select( $field ) {
 
 		global $thepostid, $post;
@@ -127,7 +125,6 @@ abstract class UR_Meta_Boxes {
 	 *
 	 * @param array $field Metabox Field.
 	 */
-	
 	public function ur_metabox_multiple_select( $field ) {
 
 		global $thepostid, $post;
@@ -178,7 +175,6 @@ abstract class UR_Meta_Boxes {
 	 *
 	 * @param array $field Metabox Field.
 	 */
-	
 	public function ur_metabox_input( $field ) {
 
 		global $thepostid, $post;
@@ -211,7 +207,6 @@ abstract class UR_Meta_Boxes {
 	 *
 	 * @param array $field Metabox Field.
 	 */
-	
 	public function ur_metabox_toggle( $field ) {
 
 		global $thepostid, $post;

@@ -1,21 +1,32 @@
 <?php
+/**
+ * Analytics.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URM\Analytics;
 
 use WPEverest\URM\Analytics\Controllers\V1\AnalyticsController;
 use WPEverest\URM\Analytics\Services\MembershipService;
 
+/**
+ * Analytics class.
+ */
 class Analytics {
 
 	/**
+	 * Instance.
+	 *
 	 * @var Analytics $instance
 	 */
 	private static $instance;
 
 	/**
+	 * Get instance.
+	 *
 	 * @return Analytics
 	 */
-	
 	public static function get_instance() {
 		if ( ! isset( self::$instance ) ) {
 			self::$instance = new self();
@@ -37,6 +48,8 @@ class Analytics {
 
 	/**
 	 * Wakeup.
+     *
+     * @throws \Exception Thrown when the request fails.
 	 */
 	public function __wakeup() {
 		throw new \Exception( 'Cannot unserialize a singleton.' );
@@ -84,6 +97,8 @@ class Analytics {
 	 */
 	public function register_rest_routes() {
 		/**
+		 * Description.
+		 *
 		 * @var array<int, \WP_REST_Controller> $controllers
 		 */
 		$controllers = apply_filters(

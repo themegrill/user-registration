@@ -14,6 +14,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  * UR_Login_Logout_Nav_Menu_Item Class
  */
 class UR_Login_Logout_Nav_Menu_Item extends UR_Nav_Menu_Item {
+	/**
+	 * Menu item prefix.
+	 *
+	 * @var mixed
+	 */
 	protected $menu_item_prefix = 'ur_login_logout_';
 
 	/**
@@ -36,10 +41,9 @@ class UR_Login_Logout_Nav_Menu_Item extends UR_Nav_Menu_Item {
 	}
 	/**
 	 * Get menu item field options to modify via menu editor UI.
-     *
+	 *
 	 * @return array[]
 	 */
-	
 	protected function get_fields() {
 		return array(
 			'login_label'  => array(

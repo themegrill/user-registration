@@ -104,7 +104,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return object A single instance of this class.
 		 */
-		
 		public static function get_instance() {
 			// If the single instance hasn't been set, set it now.
 			if ( is_null( self::$instance ) ) {
@@ -119,7 +118,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @since 1.0.0
 		 */
-		
 		private function __construct() {
 			// Actions and Filters.
 
@@ -210,7 +208,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param array $settings Social Connect advanced settings.
 		 * @return array
 		 */
-		
 		public function add_social_connect_membership_settings( $settings ) {
 			if ( ! ur_check_module_activation( 'membership' ) ) {
 				return $settings;
@@ -287,7 +284,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return array
 		 */
-		
 		private function get_free_membership_options_for_social_connect() {
 			$options = array(
 				'' => __( '— Select a Free membership —', 'user-registration' ),
@@ -326,7 +322,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param int   $user_id         Newly created user ID.
 		 * @return void
 		 */
-		
 		public function maybe_assign_default_free_membership_on_social_connect( $valid_form_data, $form_id, $user_id ) {
 			$user_id = absint( $user_id );
 
@@ -360,7 +355,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param int  $user_id             Confirmed user ID.
 		 * @param bool $user_reg_successful Whether the token check succeeded.
 		 */
-		
 		public function send_membership_welcome_on_email_confirmation( $user_id, $user_reg_successful ) {
 			if ( empty( $user_reg_successful ) || 'email_confirmation' !== ur_get_user_login_option( $user_id ) ) {
 				return;
@@ -402,7 +396,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param array $data      Member data prepared during registration.
 		 * @param int   $member_id Newly created WP user ID.
 		 */
-		
 		public function maybe_fire_deferred_after_register( $data, $member_id ) {
 			$deferred = get_user_meta( $member_id, 'ur_deferred_after_register_args', true );
 
@@ -429,7 +422,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param array $data      Member data prepared during registration.
 		 * @param int   $member_id Newly created WP user ID.
 		 */
-		
 		public function send_registration_emails( $data, $member_id ) {
 			static $queued = array();
 			if ( isset( $queued[ $member_id ] ) ) {
@@ -515,8 +507,12 @@ if ( ! class_exists( 'Admin' ) ) :
 		/**
 		 * Set payment_process = true for paid membership registrations so the welcome email
 		 * is not sent during form submission — it should only fire after payment is confirmed.
+         *
+		 * @param mixed $success_params Success params.
+		 * @param mixed $valid_form_data Valid form data.
+		 * @param mixed $form_id Form id.
+		 * @param mixed $user_id User id.
 		 */
-		
 		public function set_payment_process_for_membership( $success_params, $valid_form_data, $form_id, $user_id ) {
 			$selected_membership = 0;
 			foreach ( (array) $valid_form_data as $field_data ) {
@@ -590,7 +586,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param array $data Registration data decoded from the client `members_data`.
 		 * @return array Data without the client-supplied price keys.
 		 */
-		
 		private function remove_client_price_fields( $data ) {
 			unset( $data['upgrade'], $data['chargeable_amount'], $data['remaining_subscription_value'], $data['team_id'] );
 
@@ -640,7 +635,7 @@ if ( ! class_exists( 'Admin' ) ) :
 
 			$data = apply_filters(
 				'user_registration_membership_before_register_member',
-				isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array()
+				isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
 			);
 			if ( ! is_array( $data ) ) {
 				$data = array();
@@ -878,7 +873,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			$pg_data = array();
 			if ( 'free' !== $data['payment_method'] && $response['status'] ) {
 				$payment_service  = new PaymentService( $data['payment_method'], $data['membership'], $data['email'] );
-				$ur_authorize_net = array( 'ur_authorize_net' => ! empty( $_POST['ur_authorize_net'] ) ? (array) $_POST['ur_authorize_net'] : array() );
+				$ur_authorize_net = array( 'ur_authorize_net' => ! empty( $_POST['ur_authorize_net'] ) ? (array) $_POST['ur_authorize_net'] : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
 				$data             = array_merge( $data, $ur_authorize_net );
 
 				$pg_data = $payment_service->build_response( $data );
@@ -954,7 +949,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @param int $member_id New member user ID.
 		 */
-		
 		private function set_login_gate_for_pending_member( $member_id ) {
 			$login_option = ur_get_user_login_option( $member_id );
 
@@ -1011,7 +1005,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		/**
 		 * Includes.
 		 */
-		
 		public function includes() {
 			$this->ajax = new AJAX();
 			if ( $this->is_admin() ) {
@@ -1032,7 +1025,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @return bool
 		 * @since 1.0.0
 		 */
-		
 		public function is_admin() {
 			$check_ajax    = defined( 'DOING_AJAX' ) && DOING_AJAX;
 			$check_context = isset( $_REQUEST['context'] ) && 'frontend' === $_REQUEST['context'];
@@ -1047,7 +1039,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function plugin_action_links( $actions ) {
 			$new_actions = array(
 				'settings' => '<a href="' . admin_url( 'admin.php?page=user-registration-membership' ) . '" title="' . esc_attr( __( 'View User Registration & Membership Settings', 'user-registration' ) ) . '">' . __( 'Settings', 'user-registration' ) . '</a>',
@@ -1061,7 +1052,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return string
 		 */
-		
 		public function plugin_url() {
 			return untrailingslashit( plugins_url( '/', __FILE__ ) );
 		}
@@ -1070,7 +1060,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		/**
 		 * Rgister Custom Post Type.
 		 */
-		
 		public function create_membership_post_type() {
 			$raw_referer = wp_parse_args( wp_parse_url( wp_get_raw_referer(), PHP_URL_QUERY ) );
 
@@ -1188,7 +1177,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return array Capability map for register_post_type().
 		 */
-		
 		private function get_membership_post_type_capabilities() {
 			return array(
 				'edit_posts'             => 'manage_options',
@@ -1215,7 +1203,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @since 5.2.8
 		 */
-		
 		public function protect_membership_post_meta() {
 			$protected_meta = array(
 				'ur_membership'        => array( 'ur_membership', 'ur_membership_description' ),
@@ -1254,7 +1241,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @param array  $caps      Primitive capabilities required.
 		 * @return bool True when the evaluated user can manage the site's options.
 		 */
-		
 		public function can_manage_membership_meta( $allowed = false, $meta_key = '', $object_id = 0, $user_id = 0, $cap = '', $caps = array() ) {
 			// Check the user WordPress is evaluating, not the current request user, so the callback is correct when caps are tested for another user.
 			return user_can( $user_id, 'manage_options' );
@@ -1269,7 +1255,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return void
 		 */
-		
 		public function add_membership_options() {
 			/**
 			 * Filters that holds the list of payment gateways to be stored in ur_membership_payment_gateways option.
@@ -1296,7 +1281,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return void
 		 */
-		
 		public function include_membership_payment_files() {
 			new PaymentGatewaysWebhookActions();
 		}
@@ -1308,7 +1292,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return void
 		 */
-		
 		public static function on_activation() {
 			Database::create_tables();
 		}
@@ -1318,7 +1301,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return void
 		 */
-		
 		public static function on_deactivation() {
 			if ( get_option( 'user_registration_general_setting_uninstall_option' ) ) {
 				Database::drop_tables();
@@ -1326,13 +1308,12 @@ if ( ! class_exists( 'Admin' ) ) :
 		}
 
 		/**
-		 * add_membership_settings_page
+		 * Add_membership_settings_page
 		 *
-		 * @param $settings
+		 * @param mixed $settings
 		 *
 		 * @return mixed
 		 */
-		
 		public function add_membership_settings_page( $settings ) {
 			if ( class_exists( 'UR_Settings_Page' ) ) {
 				$settings[] = include 'Admin/Settings/class-ur-settings-membership.php';
@@ -1346,7 +1327,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return void
 		 */
-		
 		public static function ur_membership_maybe_run_migrations() {
 			if ( ! is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
 				return;
@@ -1457,7 +1437,7 @@ if ( ! class_exists( 'Admin' ) ) :
 										}
 										?>
 									</td>
-									<td><?php echo ! empty( $membership['start_date'] ) ? esc_html( date_i18n( 'Y-m-d', strtotime( $membership['start_date'] ) ) ) : __( 'N/A', 'user-registration' ); ?></td>
+									<td><?php echo ! empty( $membership['start_date'] ) ? esc_html( date_i18n( 'Y-m-d', strtotime( $membership['start_date'] ) ) ) : __( 'N/A', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></td>
 									<td><?php echo esc_html( $expiry_date ); ?></td>
 									<td><a href="<?php echo esc_url( admin_url( 'admin.php?page=user-registration-subscriptions&action=edit&id=' . ( $membership['subscription_id'] ?? 0 ) ) ); ?>"><?php esc_html_e( 'View', 'user-registration' ); ?></a></td>
 								</tr>

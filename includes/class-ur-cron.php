@@ -29,7 +29,6 @@ class UR_Cron {
 	 * @since 2.3.2
 	 * @see UR_Cron::weekly_events()
 	 */
-	
 	public function __construct() {
 		add_filter( 'cron_schedules', array( $this, 'add_schedules' ) );
 		add_action( 'init', array( $this, 'schedule_events' ) );
@@ -42,7 +41,6 @@ class UR_Cron {
 	 * @return array
 	 * @since 2.3.2
 	 */
-	
 	public function add_schedules( $schedules = array() ) {
 		/*Adds once in biweekly to the existing schedules*/
 		$schedules['biweekly'] = array(
@@ -59,7 +57,6 @@ class UR_Cron {
 	 * @return void
 	 * @since 2.3.2
 	 */
-	
 	public function schedule_events() {
 		$this->usage_cron();
 	}
@@ -70,7 +67,6 @@ class UR_Cron {
 	 * @return void
 	 * @since 2.3.2
 	 */
-	
 	private function usage_cron() {
 		if ( ! wp_next_scheduled( 'user_registration_usage_stats_scheduled_events' ) && ur_option_checked( 'user_registration_allow_usage_tracking', false ) ) {
 			wp_schedule_event( time(), 'biweekly', 'user_registration_usage_stats_scheduled_events' );

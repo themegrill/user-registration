@@ -43,7 +43,6 @@ abstract class UR_Session {
 	 * @param mixed $key Key.
 	 * @return mixed
 	 */
-	
 	public function __get( $key ) {
 		return $this->get( $key );
 	}
@@ -54,7 +53,6 @@ abstract class UR_Session {
 	 * @param mixed $key Key.
 	 * @param mixed $value Value.
 	 */
-	
 	public function __set( $key, $value ) {
 		$this->set( $key, $value );
 	}
@@ -65,7 +63,6 @@ abstract class UR_Session {
 	  * @param mixed $key Key.
 	  * @return bool
 	  */
-	
 	public function __isset( $key ) {
 		return isset( $this->_data[ sanitize_title( $key ) ] );
 	}
@@ -75,7 +72,6 @@ abstract class UR_Session {
 	 *
 	 * @param mixed $key Key.
 	 */
-	
 	public function __unset( $key ) {
 		if ( isset( $this->_data[ $key ] ) ) {
 			unset( $this->_data[ $key ] );
@@ -90,7 +86,6 @@ abstract class UR_Session {
 	 * @param  mixed  $default used if the session variable isn't set.
 	 * @return array|string value of session variable
 	 */
-	
 	public function get( $key, $default = null ) {
 		$key = sanitize_key( $key );
 
@@ -103,7 +98,6 @@ abstract class UR_Session {
 	 * @param string $key Key.
 	 * @param mixed  $value Value.
 	 */
-	
 	public function set( $key, $value ) {
 		if ( $value !== $this->get( $key ) ) {
 			$this->_data[ sanitize_key( $key ) ] = maybe_serialize( $value );
@@ -116,7 +110,6 @@ abstract class UR_Session {
 	 *
 	 * @return int
 	 */
-	
 	public function get_customer_id() {
 		return $this->_customer_id;
 	}

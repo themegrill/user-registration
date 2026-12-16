@@ -23,7 +23,6 @@ class UR_Query {
 	/**
 	 * Constructor for the query class. Hooks in methods.
 	 */
-	
 	public function __construct() {
 		add_action( 'init', array( $this, 'add_endpoints' ) );
 		if ( ! is_admin() ) {
@@ -39,7 +38,6 @@ class UR_Query {
 	/**
 	 * Get any errors from querystring.
 	 */
-	
 	public function get_errors() {
 		$error = ! empty( $_GET['ur_error'] ) ? ur_escape_shortcodes( sanitize_text_field( wp_unslash( $_GET['ur_error'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
@@ -51,7 +49,6 @@ class UR_Query {
 	/**
 	 * Init query vars by loading options.
 	 */
-	
 	public function init_query_vars() {
 		// Query vars to add to WP.
 		$this->query_vars = array(
@@ -69,7 +66,6 @@ class UR_Query {
 	 * @param  string $endpoint Endpoint key.
 	 * @return string
 	 */
-	
 	public function get_endpoint_title( $endpoint ) {
 		switch ( $endpoint ) {
 			case 'edit-password':
@@ -99,7 +95,6 @@ class UR_Query {
 	 *
 	 * @return int
 	 */
-	
 	public function get_endpoints_mask() {
 		if ( 'page' === get_option( 'show_on_front' ) ) {
 			$page_on_front     = get_option( 'page_on_front' );
@@ -116,7 +111,6 @@ class UR_Query {
 	/**
 	 * Add endpoints for query vars.
 	 */
-	
 	public function add_endpoints() {
 		$mask = $this->get_endpoints_mask();
 
@@ -133,7 +127,6 @@ class UR_Query {
 	 * @param array $vars Query vars.
 	 * @return array
 	 */
-	
 	public function add_query_vars( $vars ) {
 		foreach ( $this->get_query_vars() as $key => $var ) {
 			$vars[] = $key;
@@ -147,7 +140,6 @@ class UR_Query {
 	 *
 	 * @return array
 	 */
-	
 	public function get_query_vars() {
 		/**
 		 * Applies filter to modify the query vars.
@@ -162,7 +154,6 @@ class UR_Query {
 	 *
 	 * @return string
 	 */
-	
 	public function get_current_endpoint() {
 		global $wp;
 
@@ -177,7 +168,6 @@ class UR_Query {
 	/**
 	 * Parse the request and look for query vars - endpoints may not be supported.
 	 */
-	
 	public function parse_request() {
 		global $wp;
 
@@ -197,7 +187,6 @@ class UR_Query {
 	 * @param WP_Query $q Query instance.
 	 * @return bool
 	 */
-	
 	private function is_showing_page_on_front( $q ) {
 		return $q->is_home() && 'page' === get_option( 'show_on_front' );
 	}
@@ -208,7 +197,6 @@ class UR_Query {
 	 * @param int $page_id Page ID.
 	 * @return bool
 	 */
-	
 	private function page_on_front_is( $page_id ) {
 		return absint( get_option( 'page_on_front' ) ) === absint( $page_id );
 	}
@@ -218,7 +206,6 @@ class UR_Query {
 	 *
 	 * @param WP_Query $q Query instance.
 	 */
-	
 	public function pre_get_posts( $q ) {
 		// We only want to affect the main query.
 		if ( ! $q->is_main_query() ) {
@@ -244,7 +231,6 @@ class UR_Query {
 	/**
 	 * Remove the query.
 	 */
-	
 	public function remove_post_query() {
 		remove_action( 'pre_get_posts', array( $this, 'pre_get_posts' ) );
 	}

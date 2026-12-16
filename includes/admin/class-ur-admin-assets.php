@@ -21,7 +21,6 @@ class UR_Admin_Assets {
 	/**
 	 * Hook in tabs.
 	 */
-	
 	public function __construct() {
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_styles' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
@@ -34,7 +33,6 @@ class UR_Admin_Assets {
 	 *
 	 * @return array
 	 */
-	
 	private function get_builder_screen_ids() {
 		return array_diff( ur_get_screen_ids(), array( 'profile', 'user-edit' ) );
 	}
@@ -42,7 +40,6 @@ class UR_Admin_Assets {
 	/**
 	 * Enqueue styles.
 	 */
-	
 	public function admin_styles() {
 		global $wp_scripts;
 
@@ -121,7 +118,6 @@ class UR_Admin_Assets {
 	/**
 	 * Enqueue scripts.
 	 */
-	
 	public function admin_scripts() {
 
 		$screen    = get_current_screen();
@@ -803,7 +799,6 @@ class UR_Admin_Assets {
 	 *
 	 * @return string
 	 */
-	
 	public static function get_form_required_html() {
 
 		if ( isset( $_GET['edit-registration'] ) ) {//phpcs:ignore WordPress.Security.NonceVerification
@@ -842,7 +837,6 @@ class UR_Admin_Assets {
 	 *
 	 * @return array
 	 */
-	
 	public static function get_i18n_admin_data() {
 		$max_upload_size_ini = wp_max_upload_size() / 1024;
 
@@ -936,7 +930,9 @@ class UR_Admin_Assets {
 			'min_length_less_than_max_length'             => esc_html__( 'Minimum length count should be less than maximum length count for', 'user-registration' ),
 			'invalid_max_length'                          => esc_html__( 'Invalid maximum length count for', 'user-registration' ),
 			'invalid_min_length'                          => esc_html__( 'Invalid minimum length count for', 'user-registration' ),
+			/* translators: %f: value. */
 			'i18n_min_max_mode'                           => _x( 'The max and min length limit mode for %field% must be same.', 'user registration admin', 'user-registration' ),
+			/* translators: %f: value. */
 			'i18n_min_max_text_input'                     => _x( 'The max length limit for %field% must be greater than min length.', 'user registration admin', 'user-registration' ),
 			'i18n_prompt_no_membership_group_selected'    => __( 'Please select a membership group for the selected membership field.', 'user-registration' ),
 			'i18n_prompt_no_membership_available'         => __( 'Please create at least one active membership to use a membership field.', 'user-registration' ),

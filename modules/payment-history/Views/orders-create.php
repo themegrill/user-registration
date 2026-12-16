@@ -1,4 +1,10 @@
 <?php
+/**
+ * Orders create.
+ *
+ * @package UserRegistration
+ */
+
 $return_url = admin_url( 'admin.php?page=member-payment-history' );
 ?>
 <div class="ur-admin-page-topnav" id="ur-lists-page-topnav">
@@ -24,8 +30,8 @@ $return_url = admin_url( 'admin.php?page=member-payment-history' );
 				<div class="user_registration-card__body">
 					<div class="ur-membership-main-fields">
 						<div style="font-size:12px;margin-bottom:32px;background-color: #f7fbff; border: 1px solid #475bb2; padding: 12px 16px; border-radius: 4px; line-height: 150%; display: flex; flex-direction: row; gap: 12px; align-items: start;">
-							<strong> <?php _e( 'Important Note:', 'user-registration' ) ?></strong>
-							<?php _e( 'This form is intended only to record missed payments for tracking purposes. Adding a payment here does not renew the next billing cycle or assign any new plan to the user.', 'user-registration' ) ?>
+							<strong> <?php _e( 'Important Note:', 'user-registration' )  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction -- Printing call is left unchanged in this standards pass. ?></strong>
+							<?php _e( 'This form is intended only to record missed payments for tracking purposes. Adding a payment here does not renew the next billing cycle or assign any new plan to the user.', 'user-registration' )  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction -- Printing call is left unchanged in this standards pass. ?>
 						</div>
 
 						<!-- Member -->

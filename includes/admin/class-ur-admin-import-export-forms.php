@@ -18,7 +18,6 @@ class UR_Admin_Import_Export_Forms {
 	/**
 	 * Constructor
 	 */
-	
 	public function __construct() {
 		add_action( 'admin_init', array( $this, 'export_json' ) );
 	}
@@ -28,7 +27,6 @@ class UR_Admin_Import_Export_Forms {
 	 *
 	 * @return void
 	 */
-	
 	public static function output() {
 		$all_forms = ur_get_all_user_registration_form();
 		include_once dirname( __FILE__ ) . '/views/html-admin-page-import-export-forms.php';
@@ -39,7 +37,6 @@ class UR_Admin_Import_Export_Forms {
 	 *
 	 * @return void
 	 */
-	
 	public function export_json() {
 
 		global $wpdb;
@@ -109,7 +106,6 @@ class UR_Admin_Import_Export_Forms {
 	 * @param string $key_prefix Prefix.
 	 * @return array
 	 */
-	
 	protected function get_post_meta_by_prefix( $post_id, $key_prefix ) {
 
 		$values        = get_post_meta( $post_id );
@@ -135,7 +131,6 @@ class UR_Admin_Import_Export_Forms {
 	/**
 	 * Import Form from backend.
 	 */
-	
 	public static function import_form() {
 
 		// Check for $_FILES set or not.
@@ -270,7 +265,7 @@ class UR_Admin_Import_Export_Forms {
 	/**
 	 * Sanitize a form post meta value being imported.
 	 *
-	 * sanitize_text_field() returns an empty string for anything that isn't a
+	 * Sanitize_text_field() returns an empty string for anything that isn't a
 	 * scalar, so calling it directly on an unserialized meta value silently
 	 * wipes any array/object meta (field lists, condition rules, etc.) instead
 	 * of sanitizing it. Recurse into arrays/objects and only sanitize their
@@ -284,7 +279,6 @@ class UR_Admin_Import_Export_Forms {
 	 * @param mixed $meta_value Meta value, possibly already unserialized.
 	 * @return mixed Sanitized value; objects are returned as arrays.
 	 */
-	
 	private static function sanitize_meta_value( $meta_value ) {
 		if ( is_object( $meta_value ) ) {
 			$meta_value = (array) $meta_value;

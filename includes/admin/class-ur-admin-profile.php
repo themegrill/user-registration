@@ -20,7 +20,6 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 		/**
 		 * Class Constructor.
 		 */
-		
 		public function __construct() {
 			if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'manage_user_registration' ) ) {
 				return false;
@@ -38,7 +37,6 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 		 * @param array $all_meta_value meta value.
 		 * @param int   $form_id Form Id.
 		 */
-		
 		public function get_customer_meta_fields( $all_meta_value, $form_id ) {
 			ur_deprecated_function( 'UR_Admin_Profile::get_customer_meta_fields', '1.4.1', 'UR_Admin_Profile::get_user_meta_by_form_fields' );
 		}
@@ -46,7 +44,6 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 		/**
 		 * Get Fields to be excluded for Admin Profile
 		 */
-		
 		public function get_exclude_fields_for_admin_profile() {
 			/**
 			 * Filter to retrieve the fields to exclude from admin profile.
@@ -62,7 +59,6 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 		 * @param  int $user_id User Id.
 		 * @return array Fields to display which are filtered through user_registration_profile_meta_fields before being returned
 		 */
-		
 		public function get_user_meta_by_form_fields( $user_id ) {
 
 			$show_fields       = array();
@@ -78,7 +74,7 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 					}
 					// if ( isset( $value['field_key'] ) && 'membership' === $value['field_key'] && isset( $_GET['user_id'] ) ) {.
 					// unset( $form_fields[ $key ] );.
-					// }
+					// }.
 				}
 
 				unset( $form_fields['user_registration_profile_pic_url'] );
@@ -110,7 +106,6 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 		 * @param array $all_meta_value Meta value.
 		 * @param int   $form_id Form id.
 		 */
-		
 		public function add_customer_meta_fields( $all_meta_value, $form_id ) {
 			ur_deprecated_function( 'UR_Admin_Profile::add_customer_meta_fields', '1.4.1', 'UR_Admin_Profile::show_user_extra_fields' );
 		}
@@ -120,7 +115,6 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 		 *
 		 * @param WP_User $user Users Data.
 		 */
-		
 		public function show_user_extra_fields( $user ) {
 			/**
 			 * Filter Hook: user_registration_hide_user_extra_fields_to_non_admin
@@ -492,7 +486,6 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 			 * @param array $all_meta_value Meta value.
 			 * @param int   $form_id Form id.
 			 */
-		
 		public function save_customer_meta_fields( $all_meta_value, $form_id ) {
 			ur_deprecated_function( 'UR_Admin_Profile::save_customer_meta_fields', '1.4.1', 'UR_Admin_Profile::update_user_profile' );
 		}
@@ -502,7 +495,6 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 			 *
 			 * @param int $user_id User ID of the user being saved.
 			 */
-		
 		public function update_user_profile( $user_id ) {
 
 			$save_fields = $this->get_user_meta_by_form_fields( $user_id );
@@ -554,7 +546,6 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 			 *
 			 * @return string
 			 */
-		
 		protected function get_user_meta( $user_id, $key ) {
 			$value           = get_user_meta( $user_id, $key, true );
 			$existing_fields = array( 'billing_first_name', 'billing_last_name' );
@@ -575,7 +566,6 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 			 * @param string $key_prefix Prefix.
 			 * @return array
 			 */
-		
 		public function get_user_meta_by_prefix( $user_id, $key_prefix ) {
 
 			$values        = get_user_meta( $user_id );
@@ -605,7 +595,6 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 			 * @param array $all_meta_value Meta value.
 			 * @param int   $form_id Form Id.
 			 */
-		
 		public function get_user_meta_fields( $all_meta_value, $form_id ) {
 			ur_deprecated_function( 'UR_Admin_Profile::get_user_meta_fields', '1.4.1', 'UR_Admin_Profile::get_form_fields' );
 		}
@@ -616,7 +605,6 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 			 * @param array $all_meta_value Meta value.
 			 * @param int   $form_id Form Id.
 			 */
-		
 		protected function get_form_fields( $all_meta_value, $form_id ) {
 			$form_id            = ( $form_id ) ? $form_id : 0;
 			$post_content_array = UR()->form->get_form(

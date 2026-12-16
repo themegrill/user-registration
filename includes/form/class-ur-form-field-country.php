@@ -24,7 +24,6 @@ class UR_Form_Field_Country extends UR_Form_Field {
 	/**
 	 * Get Instance of class.
 	 */
-	
 	public static function get_instance() {
 		// If the single instance hasn't been set, set it now.
 		if ( is_null( self::$_instance ) ) {
@@ -37,7 +36,6 @@ class UR_Form_Field_Country extends UR_Form_Field {
 	/**
 	 * Get Country List.
 	 */
-	
 	public function get_country() {
 		/**
 		 * Filter to modify countries list.
@@ -307,7 +305,6 @@ class UR_Form_Field_Country extends UR_Form_Field {
 	 * @param [int]    $form_id Form id.
 	 * @param [string] $field_name Field Name.
 	 */
-	
 	public function get_selected_countries( $form_id, $field_name ) {
 		$countries          = $this->get_country();
 		$filtered_countries = array();
@@ -345,7 +342,6 @@ class UR_Form_Field_Country extends UR_Form_Field {
 	 * @param array $post_content_array Post Content Array.
 	 * @return array
 	 */
-	
 	public static function get_form_field_data( $post_content_array ) {
 		$form_field_data_array = array();
 		foreach ( $post_content_array as $row_index => $row ) {
@@ -363,7 +359,6 @@ class UR_Form_Field_Country extends UR_Form_Field {
 	/**
 	 * Constructor.
 	 */
-	
 	public function __construct() {
 
 		$this->id                       = 'user_registration_country';
@@ -383,7 +378,6 @@ class UR_Form_Field_Country extends UR_Form_Field {
 	/**
 	 * Get Registered admin fields.
 	 */
-	
 	public function get_registered_admin_fields() {
 
 		return '<li id="' . esc_attr( $this->id ) . '_list " class="ur-registered-item draggable" data-field-id="' . esc_attr( $this->id ) . '"><span class="' . esc_attr( $this->registered_fields_config['icon'] ) . '"></span>' . esc_html( $this->registered_fields_config['label'] ) . '</li>';
@@ -397,7 +391,6 @@ class UR_Form_Field_Country extends UR_Form_Field {
 	 * @param [string] $filter_hook Hook.
 	 * @param [int]    $form_id Form id.
 	 */
-	
 	public function validation( $single_form_field, $form_data, $filter_hook, $form_id ) {
 		// Perform custom validation for the field here ...
 		$field_label     = $single_form_field->general_setting->field_name;

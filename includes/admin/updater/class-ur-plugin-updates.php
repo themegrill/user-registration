@@ -35,7 +35,6 @@ class UR_Plugin_Updates {
 	 * @param string $header Header.
 	 * @return array of plugin info arrays
 	 */
-	
 	protected function get_plugins_with_header( $header ) {
 		$plugins = get_plugins();
 		$matches = array();

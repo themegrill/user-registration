@@ -40,7 +40,6 @@ class UR_Frontend_Scripts {
 	/**
 	 * Hook in methods.
 	 */
-	
 	public static function init() {
 		add_action( 'user_registration_enqueue_scripts', array( __CLASS__, 'load_scripts' ), 5 );
 		add_action( 'user_registration_my_account_enqueue_scripts', array( __CLASS__, 'load_scripts' ), 5 );
@@ -52,14 +51,13 @@ class UR_Frontend_Scripts {
 	}
 
 	/**
-	 * localize_scripts_with_form_id
+	 * Localize_scripts_with_form_id
 	 *
-	 * @param $form_data
-	 * @param $form_id
+	 * @param mixed $form_data
+	 * @param mixed $form_id
 	 *
 	 * @return void
 	 */
-	
 	public static function localize_scripts_with_form_id( $form_data, $form_id ) {
 		wp_localize_script(
 			'user-registration',
@@ -74,8 +72,8 @@ class UR_Frontend_Scripts {
 	 * Load form custom password params.
 	 *
 	 * @return array|string
+	 * @param mixed $form_id Form id.
 	 */
-	
 	public static function get_custom_password_params( $form_id ) {
 
 		$enable_strong_password = ur_string_to_bool( ur_get_single_post_meta( $form_id, 'user_registration_form_setting_enable_strong_password' ) );
@@ -96,6 +94,7 @@ class UR_Frontend_Scripts {
 
 		/* translators: %d: Minimum password length. */
 		$hint = sprintf(
+			/* translators: %d: value. */
 			__( 'The password must have minimum length of %d characters', 'user-registration' ),
 			$custom_params['minimum_pass_length']
 		);
@@ -103,6 +102,7 @@ class UR_Frontend_Scripts {
 		if ( $custom_params['minimum_uppercase'] > 0 ) {
 			/* translators: %d: Minimum number of uppercase letters required. */
 			$hint      .= ' ' . sprintf(
+				/* translators: %d: value. */
 				__( 'and contain at least %d uppercase letters', 'user-registration' ),
 				$custom_params['minimum_uppercase']
 			);
@@ -113,7 +113,9 @@ class UR_Frontend_Scripts {
 			/* translators: %d: Minimum number of digits required. */
 			$hint      .= ' ' . sprintf(
 				$add_prefix
+				/* translators: %d: value. */
 				? __( 'and contain at least %d number', 'user-registration' )
+				/* translators: %d: value. */
 				: __( 'and contain at least %d number', 'user-registration' ),
 				$custom_params['minimum_digits']
 			);
@@ -124,7 +126,9 @@ class UR_Frontend_Scripts {
 			/* translators: %d: Minimum number of special characters required. */
 			$hint      .= ' ' . sprintf(
 				$add_prefix
+				/* translators: %d: value. */
 				? __( 'and contain at least %d special character', 'user-registration' )
+				/* translators: %d: value. */
 				: __( 'and contain at least %d special characters', 'user-registration' ),
 				$custom_params['minimum_special_chars']
 			);
@@ -134,6 +138,7 @@ class UR_Frontend_Scripts {
 		if ( $custom_params['no_rep_chars'] ) {
 			/* translators: %d: Maximum allowed consecutive repeated characters. */
 			$hint .= ' ' . sprintf(
+				/* translators: %d: value. */
 				__( 'and should only have %d repetitive letters at max', 'user-registration' ),
 				$custom_params['max_rep_chars']
 			);
@@ -149,7 +154,6 @@ class UR_Frontend_Scripts {
 	/**
 	 * Register/queue frontend scripts.
 	 */
-	
 	public static function load_scripts() {
 		global $post;
 
@@ -182,7 +186,6 @@ class UR_Frontend_Scripts {
 	/**
 	 * Register all UR scripts.
 	 */
-	
 	private static function register_scripts() {
 		$suffix                = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 		$recaptcha_site_key_v3 = get_option( 'user_registration_captcha_setting_recaptcha_site_key_v3' );
@@ -298,7 +301,6 @@ class UR_Frontend_Scripts {
 	 *
 	 * @return string
 	 */
-	
 	private static function get_asset_url( $path ) {
 		/**
 		 * Applies a filter to retrieve the URL of an asset (e.g., stylesheet or script).
@@ -323,7 +325,6 @@ class UR_Frontend_Scripts {
 	 *
 	 * @uses   wp_register_script()
 	 */
-	
 	private static function register_script( $handle, $path, $deps = array( 'jquery' ), $version = UR_VERSION, $in_footer = true ) {
 		self::$scripts[] = $handle;
 		wp_register_script( $handle, $path, $deps, $version, $in_footer );
@@ -332,7 +333,6 @@ class UR_Frontend_Scripts {
 	/**
 	 * Register all UR styles.
 	 */
-	
 	private static function register_styles() {
 		$register_styles = array(
 			'jquery-ui-css' => array(
@@ -374,7 +374,6 @@ class UR_Frontend_Scripts {
 	 *
 	 * @uses   wp_register_style()
 	 */
-	
 	private static function register_style( $handle, $path, $deps = array(), $version = UR_VERSION, $media = 'all', $has_rtl = false ) {
 		self::$styles[] = $handle;
 		wp_register_style( $handle, $path, $deps, $version, $media );
@@ -395,7 +394,6 @@ class UR_Frontend_Scripts {
 	 *
 	 * @uses   wp_enqueue_script()
 	 */
-	
 	private static function enqueue_script( $handle, $path = '', $deps = array( 'jquery' ), $version = UR_VERSION, $in_footer = true ) {
 		if ( ! in_array( $handle, self::$scripts ) && $path ) {
 			self::register_script( $handle, $path, $deps, $version, $in_footer );
@@ -408,7 +406,6 @@ class UR_Frontend_Scripts {
 	 *
 	 * @return array
 	 */
-	
 	public static function get_styles() {
 		/**
 		 * Applies filters to enqueue styles for the User Registration plugin.
@@ -463,7 +460,6 @@ class UR_Frontend_Scripts {
 	 *
 	 * @uses   wp_enqueue_style()
 	 */
-	
 	private static function enqueue_style( $handle, $path = '', $deps = array(), $version = UR_VERSION, $media = 'all', $has_rtl = false ) {
 		if ( ! in_array( $handle, self::$styles ) && $path ) {
 			self::register_style( $handle, $path, $deps, $version, $media, $has_rtl );
@@ -474,7 +470,6 @@ class UR_Frontend_Scripts {
 	/**
 	 * Register/queue my-account scripts.
 	 */
-	
 	public static function load_my_account_scripts() {
 		global $post;
 
@@ -526,7 +521,6 @@ class UR_Frontend_Scripts {
 	/**
 	 * Localize scripts only when enqueued.
 	 */
-	
 	public static function localize_printed_scripts() {
 		foreach ( self::$scripts as $handle ) {
 			self::localize_script( $handle );
@@ -538,7 +532,6 @@ class UR_Frontend_Scripts {
 	 *
 	 * @param string $handle Script Handler.
 	 */
-	
 	private static function localize_script( $handle ) {
 		if ( ! in_array( $handle, self::$wp_localize_scripts ) && wp_script_is( $handle ) && ( $data = self::get_script_data( $handle ) ) ) { //phpcs:ignore
 			$name                        = str_replace( '-', '_', $handle ) . '_params';
@@ -565,7 +558,6 @@ class UR_Frontend_Scripts {
 	 *
 	 * @return array|bool
 	 */
-	
 	private static function get_script_data( $handle ) {
 		switch ( $handle ) {
 			case 'user-registration':
@@ -628,7 +620,7 @@ class UR_Frontend_Scripts {
 					'regions_list'                         => $regions,
 					'currency_symbol'                      => $symbol,
 					'currency_pos'                         => isset( $currencies[ $currency ]['symbol_pos'] ) ? $currencies[ $currency ]['symbol_pos'] : 'left',
-					'is_tax_calculation_activated'		   => ur_string_to_bool( $is_tax_calculation_enabled ),
+					'is_tax_calculation_activated'         => ur_string_to_bool( $is_tax_calculation_enabled ),
 				);
 				break;
 
@@ -761,7 +753,6 @@ class UR_Frontend_Scripts {
 	 * @param int    $percent Percentage to adjust (-100 to 100).
 	 * @return string Adjusted hex color.
 	 */
-	
 	private static function adjust_brightness( $hex, $percent ) {
 		$rgb    = self::hex_to_rgb( $hex );
 		$rgb[0] = max( 0, min( 255, $rgb[0] + ( $rgb[0] * $percent / 100 ) ) );
@@ -778,7 +769,6 @@ class UR_Frontend_Scripts {
 	 * @param string $hex Hex color code.
 	 * @return array RGB values.
 	 */
-	
 	private static function hex_to_rgb( $hex ) {
 		$hex = ltrim( $hex, '#' );
 		if ( strlen( $hex ) === 3 ) {

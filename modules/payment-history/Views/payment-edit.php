@@ -2,7 +2,7 @@
 /**
  * Payment Edit View.
  *
- * @package
+ * @package UserRegistration
  */
 
 use WPEverest\URMembership\Admin\Repositories\OrdersRepository;

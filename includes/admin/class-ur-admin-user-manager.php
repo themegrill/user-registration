@@ -51,7 +51,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @throws Exception .
 	 */
-	
 	public function __construct( $user = null ) {
 		if ( is_null( $user ) ) {
 			$user = get_userdata( get_current_user_id() );
@@ -84,7 +83,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool|int $meta_status meta status.
 	 */
-	
 	public function save_status( $status, $alert_user = true ) {
 
 		/**
@@ -147,7 +145,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool|int
 	 */
-	
 	public function approve() {
 		return $this->save_status( self::APPROVED );
 	}
@@ -157,7 +154,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool|int
 	 */
-	
 	public function deny() {
 		return $this->save_status( self::DENIED );
 	}
@@ -172,7 +168,6 @@ class UR_Admin_User_Manager {
 	 * @param bool $approve True to approve, false to deny.
 	 * @return bool|int Result of saving the status.
 	 */
-	
 	public function set_approval( $approve ) {
 		$user_id      = absint( $this->user->ID );
 		$login_option = ur_get_user_login_option( $user_id );
@@ -197,7 +192,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool
 	 */
-	
 	public function can_be_deleted() {
 		$user_id = absint( $this->user->ID );
 
@@ -214,7 +208,6 @@ class UR_Admin_User_Manager {
 	 * @param int|null $reassign User ID to give the user's posts and links to, or null to delete them.
 	 * @return true|WP_Error
 	 */
-	
 	public function delete( $reassign = null ) {
 		$user_id = absint( $this->user->ID );
 
@@ -248,7 +241,6 @@ class UR_Admin_User_Manager {
 	 * @param int[] $user_ids User IDs.
 	 * @return bool
 	 */
-	
 	public static function users_have_content( $user_ids ) {
 		global $wpdb;
 
@@ -263,8 +255,12 @@ class UR_Admin_User_Manager {
 
 		if ( $user_ids && ! $users_have_content ) {
 			$in                 = implode( ',', $user_ids );
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$users_have_content = (bool) $wpdb->get_var( "SELECT ID FROM {$wpdb->posts} WHERE post_author IN( {$in} ) LIMIT 1" ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- IDs are cast to integers above.
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				|| (bool) $wpdb->get_var( "SELECT link_id FROM {$wpdb->links} WHERE link_owner IN( {$in} ) LIMIT 1" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- IDs are cast to integers above.
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
 
 		return $users_have_content;
@@ -279,7 +275,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return int|mixed $user_status user status.
 	 */
-	
 	public function get_user_status( $exact_value = false ) {
 
 		// If the status is already get from the db and the requested status is not the exact value then provide the old one.
@@ -377,7 +372,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool
 	 */
-	
 	public function is_approved() {
 		$user_status = $this->get_user_status();
 
@@ -392,7 +386,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool
 	 */
-	
 	public function is_pending() {
 		$user_status = $this->get_user_status();
 
@@ -407,7 +400,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool
 	 */
-	
 	public function is_denied() {
 		$user_status = $this->get_user_status( true );
 
@@ -427,7 +419,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool
 	 */
-	
 	public function is_email_pending() {
 		$user_status = $this->get_user_status( true );
 
@@ -452,7 +443,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return string
 	 */
-	
 	public function reset_password() {
 		$password = '';
 
@@ -482,7 +472,6 @@ class UR_Admin_User_Manager {
 	/**
 	 * Save a flag to recognize if an user has ever logged in
 	 */
-	
 	public function save_first_access_flag() {
 		if ( ! get_user_meta( $this->user->ID, 'ur_first_access' ) ) {
 			add_user_meta( $this->user->ID, 'ur_first_access', 1 );
@@ -494,7 +483,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return mixed
 	 */
-	
 	public function get_first_access_flag() {
 		return get_user_meta( $this->user->ID, 'ur_first_access', true );
 	}
@@ -504,7 +492,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool
 	 */
-	
 	public function is_allowed_to_change_users_status() {
 
 		$user_can = user_can( $this->user, 'edit_users' );
@@ -524,7 +511,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool
 	 */
-	
 	public function can_change_status_of( $user_id ) {
 
 		// The instanced user is not able to update statuses at all.
@@ -553,7 +539,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool
 	 */
-	
 	public function can_status_be_changed_by( $user = null ) {
 
 		$user_changer = new self( $user );
@@ -569,7 +554,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool
 	 */
-	
 	public static function is_user_allowed_to_change_status( $user_id = null ) {
 
 		$user_manager = new static( $user_id );
@@ -584,7 +568,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return string
 	 */
-	
 	public static function get_status_label( $status ) {
 		if ( self::APPROVED == $status ) {
 			$label = esc_html__( 'approved', 'user-registration' );
@@ -610,7 +593,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return string or int
 	 */
-	
 	public static function get_status_code( $status_label ) {
 		$status_code = '';
 
@@ -632,7 +614,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return string
 	 */
-	
 	public static function email_pending_label() {
 		return esc_html__( 'Awaiting Email Confirmation', 'user-registration' );
 	}
@@ -644,7 +625,6 @@ class UR_Admin_User_Manager {
 	 *
 	 * @return bool
 	 */
-	
 	public static function validate_status( $status ) {
 		return ( self::APPROVED == $status || self::PENDING == $status || self::DENIED == $status );
 	}

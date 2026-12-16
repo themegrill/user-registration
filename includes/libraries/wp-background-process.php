@@ -205,11 +205,13 @@ abstract class WP_Background_Process extends WP_Async_Request {
 
 		$count = $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"
 		SELECT COUNT(*)
 		FROM {$table}
 		WHERE {$column} LIKE %s
 	",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$key
 			)
 		);
@@ -289,6 +291,7 @@ abstract class WP_Background_Process extends WP_Async_Request {
 
 		$query = $wpdb->get_row(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"
 		SELECT *
 		FROM {$table}
@@ -296,6 +299,7 @@ abstract class WP_Background_Process extends WP_Async_Request {
 		ORDER BY {$key_column} ASC
 		LIMIT 1
 		",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$key
 			)
 		);

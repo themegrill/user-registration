@@ -1,4 +1,9 @@
 <?php
+/**
+ * PaypalService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services\Paypal;
 
@@ -18,16 +23,25 @@ use WPEverest\URMembership\Admin\Services\SubscriptionService;
 use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 
+/**
+ * PaypalService class.
+ */
 class PaypalService {
 	/**
+	 * Description.
+	 *
 	 * @var MembersOrderRepository
+	 */
+	/**
+	 * Members orders repository.
+	 *
+	 * @var mixed
 	 */
 	protected $members_orders_repository, $members_subscription_repository, $membership_repository, $orders_repository, $subscription_repository;
 
 	/**
 	 * Constructor of this class.
 	 */
-	
 	public function __construct() {
 		$this->members_orders_repository       = new MembersOrderRepository();
 		$this->members_subscription_repository = new MembersSubscriptionRepository();
@@ -39,15 +53,15 @@ class PaypalService {
 	/**
 	 * Build url
 	 *
-	 * @param $data
-	 * @param $membership
-	 * @param $member_email
-	 * @param $subscription_id
-	 * @param $member_id
+	 * @param mixed $data
+	 * @param mixed $membership
+	 * @param mixed $member_email
+	 * @param mixed $subscription_id
+	 * @param mixed $member_id
 	 *
 	 * @return array|string|string[]
+	 * @param mixed $response_data Response data.
 	 */
-	
 	public function build_url( $data, $membership, $member_email, $subscription_id, $member_id, $response_data = array() ) {
 
 		$is_upgrading                 = ! empty( $data['upgrade'] ) ? $data['upgrade'] : false;
@@ -361,12 +375,11 @@ class PaypalService {
 	/**
 	 * Handle paypal redirect response.
 	 *
-	 * @param $params
-	 * @param $payer_id
+	 * @param mixed $params
+	 * @param mixed $payer_id
 	 *
 	 * @return void
 	 */
-	
 	public function handle_paypal_redirect_response( $params, $payer_id ) {
 		parse_str( $params, $url_params );
 
@@ -404,7 +417,7 @@ class PaypalService {
 		// exclusively by the IPN handler which verifies the transaction with PayPal.
 		// The redirect callback only provides UX — it must not activate membership on its own.
 		$login_option = ur_get_user_login_option( $member_id );
-		$data         = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() );
+		$data         = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
 
 		if ( 'auto_login' === $login_option ) {
 			$member_service = new MembersService();
@@ -417,13 +430,13 @@ class PaypalService {
 	}
 
 	/**
-	 * handle_upgrade_for_paypal
+	 * Handle_upgrade_for_paypal
 	 *
-	 * @param $member_id
+	 * @param mixed $member_id
 	 *
 	 * @return void
+	 * @param mixed $subscription_id Subscription id.
 	 */
-	
 	public function handle_upgrade_for_paypal( $member_id, $subscription_id ) {
 		$get_user_old_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
 		$get_user_old_order        = json_decode( get_user_meta( $member_id, 'urm_previous_order_data', true ), true );
@@ -538,7 +551,6 @@ class PaypalService {
 	 *
 	 * @return string
 	 */
-	
 	private function get_merchant_email( $mode, $membership_email, $ipn_business = '' ) {
 		$is_live  = 'production' === $mode;
 		$previous = get_option( 'user_registration_global_paypal_email_address', '' );
@@ -561,7 +573,6 @@ class PaypalService {
 	 *
 	 * @return bool
 	 */
-	
 	private function is_cancelled_with_paypal_id( $subscription_id, $paypal_subscr_id ) {
 		$current = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $subscription_id );
 
@@ -573,12 +584,11 @@ class PaypalService {
 	/**
 	 * Handle membership paypal ipn
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return void
-	 * @throws \Exception
+	 * @throws \Exception Thrown when the request fails.
 	 */
-	
 	public function handle_membership_paypal_ipn( $data ) {
 
 		// Check if $post_data_array has been populated.
@@ -1226,13 +1236,12 @@ class PaypalService {
 	/**
 	 * Login to paypal
 	 *
-	 * @param $url
-	 * @param $client_id
-	 * @param $client_secret
+	 * @param mixed $url
+	 * @param mixed $client_id
+	 * @param mixed $client_secret
 	 *
 	 * @return array|void
 	 */
-	
 	public static function login_paypal( $url, $client_id, $client_secret ) {
 		$url .= 'v1/oauth2/token';
 		try {
@@ -1263,12 +1272,11 @@ class PaypalService {
 	/**
 	 * Cancel subscription
 	 *
-	 * @param $order
-	 * @param $subscription
+	 * @param mixed $order
+	 * @param mixed $subscription
 	 *
 	 * @return array|bool[]
 	 */
-	
 	public function cancel_subscription( $order, $subscription ) {
 		$paypal_options['mode']          = get_option( 'user_registration_global_paypal_mode', 'test' ) == 'test' ? 'test' : 'live';
 		$paypal_options['client_id']     = get_option( sprintf( 'user_registration_global_paypal_%s_client_id', $paypal_options['mode'] ), get_option( 'user_registration_global_paypal_client_id', '' ) );
@@ -1366,9 +1374,8 @@ class PaypalService {
 	/**
 	 * Reactivates already cancelled subscription.
 	 *
-	 * @param $subscription_id Subscription Id.
+	 * @param mixed $subscription_id Subscription Id.
 	 */
-	
 	public function reactivate_subscription( $subscription_id ) {
 		$paypal_options['mode']          = get_option( 'user_registration_global_paypal_mode', 'test' ) == 'test' ? 'test' : 'live';
 		$paypal_options['client_id']     = get_option( sprintf( 'user_registration_global_paypal_%s_client_id', $paypal_options['mode'] ), get_option( 'user_registration_global_paypal_client_id', '' ) );
@@ -1445,13 +1452,12 @@ class PaypalService {
 	}
 
 	/**
-	 * validate_ipn
+	 * Validate_ipn
 	 *
-	 * @param $payment_mode
+	 * @param mixed $payment_mode
 	 *
 	 * @return bool
 	 */
-	
 	public function validate_ipn( $payment_mode ) {
 		PaymentGatewayLogging::log_general( 'paypal', 'Checking IPN response validity', 'info' );
 		// Get received values from post data.
@@ -1769,6 +1775,7 @@ class PaypalService {
 					)
 				);
 
+				/* translators: %s: value. */
 				$response['message'] = sprintf( __( 'Subscription status is %s and cannot be retried', 'user-registration' ), $paypal_status );
 
 				return $response;

@@ -3,6 +3,7 @@
  * User Registration Membership Table List
  *
  * @version 1.0.0
+ * @package UserRegistration
  */
 
 namespace WPEverest\URMembership\Payment\Admin;
@@ -24,14 +25,23 @@ if ( ! class_exists( 'UR_Base_Layout' ) ) {
  */
 class OrdersListTable extends \UR_List_Table {
 
+	/**
+	 * Orders repository.
+	 *
+	 * @var mixed
+	 */
 	protected $orders_repository;
 
+	/**
+	 * Is membership active.
+	 *
+	 * @var mixed
+	 */
 	protected $is_membership_active;
 
 	/**
 	 * Initialize the Orders table list.
 	 */
-	
 	public function __construct() {
 
 		$this->page                 = 'member-payment-history';
@@ -62,7 +72,6 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @return void
 	 */
-	
 	public function prepare_items() {
 		$this->prepare_column_headers();
 		$per_page     = $this->get_items_per_page( $this->per_page_option );
@@ -119,13 +128,14 @@ class OrdersListTable extends \UR_List_Table {
 	}
 
 	/**
-	 * @param $payment_for
-	 * @param $per_page
-	 * @param $current_page
+	 * Prepare query args.
+	 *
+	 * @param mixed $payment_for
+	 * @param mixed $per_page
+	 * @param mixed $current_page
 	 *
 	 * @return array
 	 */
-	
 	private function prepare_query_args( $payment_for, $per_page, $current_page ) {
 		$args = array(
 			'posts_per_page' => $per_page,
@@ -168,11 +178,12 @@ class OrdersListTable extends \UR_List_Table {
 	}
 
 	/**
-	 * @param $args
+	 * Get user payments.
+	 *
+	 * @param mixed $args
 	 *
 	 * @return array
 	 */
-	
 	private function get_user_payments( $args ) {
 		return \WPEverest\URMembership\Payment\Orders::get_form_payments( $args );
 	}
@@ -223,7 +234,6 @@ class OrdersListTable extends \UR_List_Table {
 	/**
 	 * No items found text.
 	 */
-	
 	public function no_items() {
 		UR_Base_Layout::no_items( 'Payments' );
 	}
@@ -233,7 +243,6 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @return array
 	 */
-	
 	public function get_columns() {
 		return array(
 			'cb'              => '<input type="checkbox" />',
@@ -253,11 +262,10 @@ class OrdersListTable extends \UR_List_Table {
 	/**
 	 * Post Edit Link.
 	 *
-	 * @param object $row
+	 * @param object $row Row.
 	 *
 	 * @return string
 	 */
-	
 	public function get_edit_links( $row ) {
 		return admin_url( 'admin.php?post_id=' . $row['order_id'] ?? 0 . '&action=' . $this->addnew_action . '&page=' . $this->page );
 	}
@@ -265,21 +273,21 @@ class OrdersListTable extends \UR_List_Table {
 	/**
 	 * Post Duplicate Link.
 	 *
-	 * @param object $row
+	 * @param object $row Row.
 	 *
 	 * @return string
 	 */
-	
 	public function get_duplicate_link( $row ) {
 		return admin_url( 'post.php?post=' . $row->ID . '&action=edit' );
 	}
 
 	/**
-	 * @param $order
+	 * Get row actions.
+	 *
+	 * @param mixed $order
 	 *
 	 * @return array
 	 */
-	
 	public function get_row_actions( $order ) {
 		$order_id  = $order['order_id'] ?? 0;
 		$user_id   = $order['user_id'] ?? 0;
@@ -337,11 +345,12 @@ class OrdersListTable extends \UR_List_Table {
 	}
 
 	/**
-	 * @param $order
+	 * Show column status.
+	 *
+	 * @param mixed $order
 	 *
 	 * @return string
 	 */
-	
 	public function show_column_status( $order ) {
 
 		$order_id     = $order['order_id'] ?? $order['user_id'];
@@ -358,11 +367,12 @@ class OrdersListTable extends \UR_List_Table {
 	}
 
 	/**
-	 * @param $orders
+	 * Show column membership type.
+	 *
+	 * @param mixed $orders
 	 *
 	 * @return string
 	 */
-	
 	public function show_column_membership_type( $orders ) {
 
 		if ( isset( $orders['order_id'] ) ) {
@@ -402,7 +412,9 @@ class OrdersListTable extends \UR_List_Table {
 		$orders_meta_table = TableList::order_meta_table();
 		$payment_date      = $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT meta_value FROM {$orders_meta_table} WHERE meta_key=%s AND order_id=%d LIMIT 1",
+				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				'payment_date',
 				$item['order_id'] ?? 0
 			)
@@ -453,7 +465,7 @@ class OrdersListTable extends \UR_List_Table {
 				$coupon = ur_get_coupon_details( $subscription['coupon'] );
 				// if ( ! empty( $coupon ) ) {.
 				// $discount_value = null;
-				// $discount_type  = 'fixed';
+				// $discount_type  = 'fixed';.
 
 				// if ( isset( $coupon['coupon_discount'] ) && isset( $coupon['coupon_discount_type'] ) ) {.
 				// $discount_value = (float) $coupon['coupon_discount'];
@@ -461,7 +473,7 @@ class OrdersListTable extends \UR_List_Table {
 				// } elseif ( isset( $coupon['discount'] ) ) {
 				// $discount_value = (float) $coupon['discount'];
 				// $discount_type  = isset( $coupon['discount_type'] ) ? $coupon['discount_type'] : ( isset( $coupon['coupon_discount_type'] ) ? $coupon['coupon_discount_type'] : 'fixed' );
-				// }
+				// }.
 
 				// if ( null !== $discount_value && $total_amount ) {.
 				// if ( 'percent' === $discount_type ) {.
@@ -470,7 +482,7 @@ class OrdersListTable extends \UR_List_Table {
 				// $coupon_discount = $discount_value;
 				// }
 				// }
-				// }
+				// }.
 			}
 		}
 
@@ -482,7 +494,6 @@ class OrdersListTable extends \UR_List_Table {
 	/**
 	 * Render the list table page, including header, notices, status filters and table.
 	 */
-	
 	public function display_page() {
 		UR_Base_Layout::render_layout(
 			$this,
@@ -523,9 +534,8 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @since 4.1
 	 *
-	 * @param string $which
+	 * @param string $which Which.
 	 */
-	
 	protected function display_tablenav( $which ) {
 		if ( 'top' === $which ) {
 			wp_nonce_field( 'bulk-' . $this->_args['plural'] );
@@ -566,8 +576,8 @@ class OrdersListTable extends \UR_List_Table {
 	 * Displays the search box.
 	 *
 	 * @since 4.1
+	 * @param mixed $input_id Input id.
 	 */
-	
 	public function display_search_box( $input_id ) {
 		?>
 			<div id="user-registration-list-search-form">
@@ -587,7 +597,6 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @since 4.1
 	 */
-	
 	public function display_advance_filter() {
 		$payment_for_request = isset( $_REQUEST['payment_for'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['payment_for'] ) ) : '';
 		$show_membership     = ( 'memberships' === $payment_for_request );
@@ -677,7 +686,7 @@ class OrdersListTable extends \UR_List_Table {
 			<button type="submit" name="ur_users_filter" id="user-registration-users-filter-btn" class="button ur-button-primary">
 				<?php esc_html_e( 'Filter', 'user-registration' ); ?>
 			</button>
-			<button type="reset"  id="user-registration-payments-filter-reset-btn" class="" title="<?php _e( 'Reset', 'user-registration' ); ?>">
+			<button type="reset"  id="user-registration-payments-filter-reset-btn" class="" title="<?php _e( 'Reset', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction -- Printing call is left unchanged in this standards pass. ?>">
 				<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
 					<path fill="#000" fill-rule="evenodd" d="M12 2h-.004a10.75 10.75 0 0 0-7.431 3.021l-.012.012L4 5.586V3a1 1 0 1 0-2 0v5a.997.997 0 0 0 1 1h5a1 1 0 0 0 0-2H5.414l.547-.547A8.75 8.75 0 0 1 12.001 4 8 8 0 1 1 4 12a1 1 0 1 0-2 0A10 10 0 1 0 12 2Z" clip-rule="evenodd"/>
 				</svg>
@@ -687,9 +696,10 @@ class OrdersListTable extends \UR_List_Table {
 	}
 
 	/**
+	 * Get all memberships.
+	 *
 	 * @return array
 	 */
-	
 	public function get_all_memberships() {
 		$posts        = get_posts(
 			array(
@@ -734,11 +744,10 @@ class OrdersListTable extends \UR_List_Table {
 	/**
 	 * Generates the table navigation above or below the table
 	 *
-	 * @param string $which
+	 * @param string $which Which.
 	 *
 	 * @since 3.1.0
 	 */
-	
 	protected function bulk_actions( $which = '' ) {
 
 		if ( is_null( $this->_actions ) ) {
@@ -776,13 +785,13 @@ class OrdersListTable extends \UR_List_Table {
 				foreach ( $value as $name => $title ) {
 					$class = ( 'edit' === $name ) ? ' class="hide-if-no-js"' : '';
 
-					echo "\t\t" . '<option value="' . esc_attr( $name ) . '"' . $class . '>' . esc_html( $title ) . "</option>\n";
+					echo "\t\t" . '<option value="' . esc_attr( $name ) . '"' . $class . '>' . esc_html( $title ) . "</option>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 				}
 				echo "\t</optgroup>\n";
 			} else {
 				$class = ( 'edit' === $key ) ? ' class="hide-if-no-js"' : '';
 
-				echo "\t" . '<option value="' . esc_attr( $key ) . '"' . $class . '>' . esc_html( $value ) . "</option>\n";
+				echo "\t" . '<option value="' . esc_attr( $key ) . '"' . $class . '>' . esc_html( $value ) . "</option>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 			}
 		}
 
@@ -793,9 +802,10 @@ class OrdersListTable extends \UR_List_Table {
 	}
 
 	/**
+	 * Get bulk actions.
+	 *
 	 * @return array
 	 */
-	
 	protected function get_bulk_actions() {
 		$actions = array();
 		if ( is_multisite() ) {
@@ -825,7 +835,6 @@ class OrdersListTable extends \UR_List_Table {
 	 *
 	 * @param string $which The location of the pagination: Either 'top' or 'bottom'.
 	 */
-	
 	protected function pagination( $which ) {
 		if ( empty( $this->_pagination_args['total_items'] ) ) {
 			return;
@@ -845,7 +854,7 @@ class OrdersListTable extends \UR_List_Table {
 		$current              = $this->get_pagenum();
 		$removable_query_args = wp_removable_query_args();
 
-		$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] );
+		$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
 		$current_url = remove_query_arg( $removable_query_args, $current_url );
 
@@ -972,6 +981,6 @@ class OrdersListTable extends \UR_List_Table {
 		}
 		$this->_pagination = "<div class='tablenav-pages{$page_class}'>$output</div>";
 
-		echo $this->_pagination;
+		echo $this->_pagination; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 	}
 }

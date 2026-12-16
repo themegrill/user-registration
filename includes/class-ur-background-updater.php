@@ -29,7 +29,7 @@ class UR_Background_Updater extends WP_Background_Process {
 
 	/**
 	 * Action name.
-     *
+	 *
 	 * @var string ur_updater in default.
 	 */
 	protected $action = 'ur_updater';
@@ -39,7 +39,6 @@ class UR_Background_Updater extends WP_Background_Process {
 	 *
 	 * Updater will still run via cron job if this fails for any reason.
 	 */
-	
 	public function dispatch() {
 		parent::dispatch();
 	}
@@ -50,7 +49,6 @@ class UR_Background_Updater extends WP_Background_Process {
 	 * Restart the background process if not already running
 	 * and data exists in the queue.
 	 */
-	
 	public function handle_cron_healthcheck() {
 		if ( $this->is_process_running() ) {
 			// Background process already running.
@@ -68,7 +66,6 @@ class UR_Background_Updater extends WP_Background_Process {
 	/**
 	 * Schedule fallback event.
 	 */
-	
 	protected function schedule_event() {
 		if ( ! wp_next_scheduled( $this->cron_hook_identifier ) ) {
 			wp_schedule_event( time() + 10, $this->cron_interval_identifier, $this->cron_hook_identifier );
@@ -80,7 +77,6 @@ class UR_Background_Updater extends WP_Background_Process {
 	 *
 	 * @return boolean
 	 */
-	
 	public function is_updating() {
 		return false === $this->is_queue_empty();
 	}
@@ -97,7 +93,6 @@ class UR_Background_Updater extends WP_Background_Process {
 	 *
 	 * @return mixed
 	 */
-	
 	protected function task( $callback ) {
 		if ( ! defined( 'UR_UPDATING' ) ) {
 			define( 'UR_UPDATING', true );
@@ -118,7 +113,6 @@ class UR_Background_Updater extends WP_Background_Process {
 	 * Override if applicable, but ensure that the below actions are
 	 * performed, or, call parent::complete().
 	 */
-	
 	protected function complete() {
 		UR_Install::update_db_version();
 		parent::complete();

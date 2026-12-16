@@ -26,7 +26,6 @@ class UR_Base_Layout {
 	 *
 	 * @return void
 	 */
-	
 	public static function render_layout( $table, $args = array() ) {
 		$defaults = array(
 			'page'           => '',
@@ -163,12 +162,11 @@ class UR_Base_Layout {
 	/**
 	 * Display Search Input with button
 	 *
-	 * @param $search_id Search id.
-	 * @param $placeholder Placeholder for seasrch field.
+	 * @param mixed $search_id Search id.
+	 * @param mixed $placeholder Placeholder for seasrch field.
 	 *
 	 * @return void
 	 */
-	
 	public static function display_search_field( $search_id, $placeholder ) {
 		$search_value = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 		?>
@@ -193,7 +191,6 @@ class UR_Base_Layout {
 	 * @param string $secondary_message_override Optional. Overrides the generic secondary
 	 *                                            message (only when not showing search results).
 	 */
-	
 	public static function no_items( $type, $secondary_message_override = '' ) {
 		$image_url    = esc_url( plugin_dir_url( UR_PLUGIN_FILE ) . 'assets/images/empty-table.png' );
 		$search_value = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';

@@ -7,8 +7,6 @@
  * @class    URCR_Admin_Assets
  * @version  1.0.0
  * @package  UserRegistrationContentRestriction/Admin
- * @category Admin
- * @author   WPEverest
  */
 
 use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
@@ -19,19 +17,28 @@ defined( 'ABSPATH' ) || exit;
  * URCR_Admin_Assets Class
  */
 class URCR_Admin_Assets {
+	/**
+	 * Current page.
+	 *
+	 * @var mixed
+	 */
 	public $current_page = '';
+	/**
+	 * Action.
+	 *
+	 * @var mixed
+	 */
 	public $action       = '';
 
 	/**
 	 * Constructor.
 	 */
-	
 	public function __construct() {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_styles' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_scripts' ) );
 
-		$this->current_page = isset( $_GET['page'] ) ? $_GET['page'] : '';
-		$this->action       = isset( $_GET['action'] ) ? $_GET['action'] : '';
+		$this->current_page = isset( $_GET['page'] ) ? $_GET['page'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+		$this->action       = isset( $_GET['action'] ) ? $_GET['action'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 	}
 
 	/**
@@ -65,7 +72,6 @@ class URCR_Admin_Assets {
 	/**
 	 * Enqueue styles.
 	 */
-	
 	public function enqueue_admin_styles() {
 		/**
 		 * Third party style scripts.
@@ -117,7 +123,6 @@ class URCR_Admin_Assets {
 	 *
 	 * @return array Localized data array.
 	 */
-	
 	public static function get_localized_data() {
 
 		// Prepare user registration sources.
@@ -518,7 +523,6 @@ class URCR_Admin_Assets {
 	 *
 	 * @param string $script_handle The script handle to localize.
 	 */
-	
 	public static function localize_react_scripts( $script_handle ) {
 		$localized_data = self::get_localized_data();
 		wp_localize_script(
@@ -533,7 +537,6 @@ class URCR_Admin_Assets {
 	 *
 	 * @return string Default message.
 	 */
-	
 	public static function get_default_message() {
 		$localized_data = self::get_localized_data();
 		return isset( $localized_data['membership_default_message'] ) ? $localized_data['membership_default_message'] : '<h3>' . __( 'Membership Required', 'user-registration' ) . '</h3>

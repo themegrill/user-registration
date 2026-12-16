@@ -3,8 +3,6 @@
  * URMembership Interfaces.
  *
  * @package  URMembership/BaseInterface
- * @category Interface
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Interfaces;
@@ -18,7 +16,6 @@ interface BaseInterface {
 	 *
 	 * @return mixed The created entry.
 	 */
-	
 	public function create( $data );
 
 	/**
@@ -28,7 +25,6 @@ interface BaseInterface {
 	 *
 	 * @return mixed The retrieved entry.
 	 */
-	
 	public function retrieve( $id );
 
 	/**
@@ -39,7 +35,6 @@ interface BaseInterface {
 	 *
 	 * @return mixed The updated entry.
 	 */
-	
 	public function update( $id, $data );
 
 	/**
@@ -49,7 +44,6 @@ interface BaseInterface {
 	 *
 	 * @return bool Returns true on success.
 	 */
-	
 	public function delete( $id );
 
 	/**
@@ -59,7 +53,6 @@ interface BaseInterface {
 	 *
 	 * @return void
 	 */
-	
 	public function delete_multiple( $ids );
 
 	/**

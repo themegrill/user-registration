@@ -10,17 +10,27 @@
  * @version   5.0.0
  * @since     5.0.0
  */
+
 if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 	/**
 	 * UR_Settings_Integration Class
 	 */
 	class UR_Settings_Integration extends UR_Settings_Page {
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
 		private static $_instance = null;
+		/**
+		 * Integrations.
+		 *
+		 * @var array
+		 */
 		public $integrations      = array();
 		/**
 		 * Constructor.
 		 */
-		
 		private function __construct() {
 			$this->id    = 'integration';
 			$this->label = __( 'Integration', 'user-registration' );
@@ -38,10 +48,9 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 		}
 		/**
 		 * Register hooks for submenus and section UI.
-         *
+		 *
 		 * @return void
 		 */
-		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
@@ -54,8 +63,9 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 
 		/**
 		 * Filter to provide sections submenu for integration settings.
+         *
+		 * @param mixed $sections Sections.
 		 */
-		
 		public function get_sections_callback( $sections ) {
 			$sections['email-marketing'] = __( 'Email Marketing', 'user-registration' );
 			$sections['pdf-submission']  = __( 'PDF Submission', 'user-registration' );
@@ -70,8 +80,9 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 		}
 		/**
 		 * Filter to provide sections UI for integration settings.
+         *
+		 * @param mixed $settings Settings.
 		 */
-		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 			if ( ! in_array( $current_section, array( '', 'email-marketing', 'sms-integration', 'pdf-submission', 'google-sheets', 'salesforce', 'geolocation', 'cloud-storage', 'woocommerce' ) ) ) {

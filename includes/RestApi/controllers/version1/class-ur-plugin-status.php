@@ -34,7 +34,6 @@ class UR_Plugin_Status {
 	 *
 	 * @return void
 	 */
-	
 	public function register_routes() {
 		register_rest_route(
 			$this->namespace,
@@ -75,7 +74,7 @@ class UR_Plugin_Status {
 	}
 
 	/**
-	 * plugin Upgrade
+	 * Plugin Upgrade
 	 *
 	 * @since 4.0
 	 *
@@ -83,7 +82,6 @@ class UR_Plugin_Status {
 	 *
 	 * @return WP_Error|WP_REST_Response
 	 */
-	
 	public static function plugin_upgrade( $request ) {
 
 		$required_plugins = $request->get_param( 'requiredPlugins' );
@@ -113,7 +111,6 @@ class UR_Plugin_Status {
 	 *
 	 * @return WP_REST_Response|WP_Error
 	 */
-	
 	public function get_plugin_status() {
 		$extension_data = self::get_addons_data();
 		$addons_lists   = $extension_data->products;
@@ -176,7 +173,6 @@ class UR_Plugin_Status {
 	 * @param WP_REST_Request $request Full data about the request.
 	 * @return WP_Error|bool
 	 */
-	
 	public static function check_admin_permissions( $request ) {
 		return current_user_can( 'manage_options' );
 	}
@@ -188,7 +184,6 @@ class UR_Plugin_Status {
 	 *
 	 * @return object
 	 */
-	
 	public static function get_addons_data() {
 		$addons_data          = ur_get_json_file_contents( 'assets/extensions-json/sections/all_extensions.json' );
 		$module_features_data = ur_get_json_file_contents( 'assets/extensions-json/all-features.json' );
@@ -246,7 +241,6 @@ class UR_Plugin_Status {
 	 *
 	 * @return WP_REST_Response
 	 */
-	
 	public static function get_license_plan() {
 		$license_data = get_option( 'user-registration_license_active', new stdClass() );
 		if ( ! empty( $license_data && isset( $license_data->item_name ) ) ) {
@@ -266,7 +260,6 @@ class UR_Plugin_Status {
 	 *
 	 * @return WP_Error|WP_REST_Response
 	 */
-	
 	public static function plugin_activate( $request ) {
 		$addon = $request->get_param( 'addonData' );
 
@@ -310,6 +303,7 @@ class UR_Plugin_Status {
 				array(
 					'success' => false,
 					'message' => sprintf(
+						/* translators: %1$s: value, %2$s: value. */
 						__( '%1$s cannot be activated at the moment. %2$s', 'user-registration' ),
 						$addon['name'],
 						$status['errorMessage']
@@ -321,6 +315,7 @@ class UR_Plugin_Status {
 			return new \WP_REST_Response(
 				array(
 					'success' => true,
+					/* translators: %1$s: value. */
 					'message' => sprintf( __( '%1$s activated successfully.', 'user-registration' ), $addon['name'] ),
 				),
 				200

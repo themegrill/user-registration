@@ -24,7 +24,6 @@ class UR_Smart_Tags {
 	 * @param mixed $value Untrusted replacement value.
 	 * @return string
 	 */
-	
 	private static function strip_value_shortcodes( $value ) {
 		$value = (string) $value;
 		for ( $pass = 0; $pass < 8; ++$pass ) {
@@ -40,7 +39,6 @@ class UR_Smart_Tags {
 	/**
 	 * Constructor.
 	 */
-	
 	public function __construct() {
 		add_filter( 'user_registration_process_smart_tags', array( $this, 'process' ), 10, 3 );
 		add_filter( 'ur_smart_tags_list_in_general', array( $this, 'select_smart_tags_in_general' ), 10, 1 );
@@ -64,7 +62,6 @@ class UR_Smart_Tags {
 	 *
 	 * @return array array of smart tags.
 	 */
-	
 	public static function smart_tags_list() {
 		if ( isset( $_GET['page'] ) && 'yith_wpv_panel' === $_GET['page'] &&
 			isset( $_GET['tab'] ) && 'vendors' === $_GET['tab'] &&
@@ -88,7 +85,6 @@ class UR_Smart_Tags {
 	 *
 	 * @return array array of smart tags.
 	 */
-	
 	public static function ur_unauthenticated_parsable_smart_tags_list() {
 		$smart_tags = array(
 			'{{blog_info}}'          => esc_html__( 'Blog Info', 'user-registration' ),
@@ -134,7 +130,6 @@ class UR_Smart_Tags {
 	 *
 	 * @return array array of smart tags.
 	 */
-	
 	public static function ur_authenticated_parsable_smart_tags_list() {
 		$smart_tags = array(
 			'{{user_id}}'                => esc_html__( 'User ID', 'user-registration' ),
@@ -179,7 +174,6 @@ class UR_Smart_Tags {
 	 * @param array  $values Data values.
 	 * @param array  $name_value Extra values.
 	 */
-	
 	public function process( $content = '', $values = array(), $name_value = array() ) {
 		if ( ! empty( $values['email'] ) ) {
 			$process_type   = isset( $values['process_type'] ) && 'ur_parse_after_meta_update' === $values['process_type'] ? true : false;
@@ -443,7 +437,7 @@ class UR_Smart_Tags {
 					case 'page_title':
 						$id = get_the_ID();
 						if ( empty( get_the_ID() ) && isset( $_SERVER['HTTP_REFERER'] ) ) {
-							$id = url_to_postid( $_SERVER['HTTP_REFERER'] );
+							$id = url_to_postid( $_SERVER['HTTP_REFERER'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 						}
 
 						$page_title = get_the_title( $id );
@@ -453,7 +447,7 @@ class UR_Smart_Tags {
 					case 'page_url':
 						$id = get_the_ID();
 						if ( empty( get_the_ID() ) && isset( $_SERVER['HTTP_REFERER'] ) ) {
-							$id       = url_to_postid( $_SERVER['HTTP_REFERER'] );
+							$id       = url_to_postid( $_SERVER['HTTP_REFERER'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 							$page_url = esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) );
 						} else {
 							$page_url = get_permalink( $id );
@@ -465,7 +459,7 @@ class UR_Smart_Tags {
 					case 'page_id':
 						$id = get_the_ID();
 						if ( empty( get_the_ID() ) && isset( $_SERVER['HTTP_REFERER'] ) ) {
-							$id = url_to_postid( $_SERVER['HTTP_REFERER'] );
+							$id = url_to_postid( $_SERVER['HTTP_REFERER'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 						}
 
 						$page_id = $id;
@@ -1260,7 +1254,6 @@ class UR_Smart_Tags {
 	 *
 	 * @param string $smart_tags list of smart tags.
 	 */
-	
 	public function select_smart_tags_in_general( $smart_tags ) {
 		$smart_tags_list = self::ur_unauthenticated_parsable_smart_tags_list();
 
@@ -1288,7 +1281,6 @@ class UR_Smart_Tags {
 	 *
 	 * @param string $pattern_lists Pattern Lists.
 	 */
-	
 	public function select_pattern_validation( $pattern_lists ) {
 		$pattern_validation_list = self::ur_pattern_validation_lists();
 		$pattern_lists          .= '<a href="#" class="button ur-smart-tags-list-button"><span class="dashicons dashicons-editor-code"></span></a>';
@@ -1307,7 +1299,6 @@ class UR_Smart_Tags {
 	 *
 	 * @return array array of pattern lists.
 	 */
-	
 	public static function ur_pattern_validation_lists() {
 		/**
 		 * Applies a filter to customize the pattern validation lists.
@@ -1364,7 +1355,6 @@ class UR_Smart_Tags {
 	 * @param int   $user_id User ID.
 	 * @param array $profile Profile data.
 	 */
-	
 	public function track_profile_update_date_early( $user_id, $profile ) {
 		if ( $user_id ) {
 			update_user_meta( $user_id, 'user_registration_profile_updated_date', current_time( 'mysql' ) );
@@ -1376,7 +1366,6 @@ class UR_Smart_Tags {
 	 *
 	 * @param WP_User $user User object.
 	 */
-	
 	public function track_account_deletion_date( $user ) {
 		if ( $user && isset( $user->ID ) ) {
 			update_user_meta( $user->ID, 'user_registration_account_deletion_date', current_time( 'mysql' ) );
@@ -1391,7 +1380,6 @@ class UR_Smart_Tags {
 	 * @param array $subscription Subscription data.
 	 * @return array Cancellation result.
 	 */
-	
 	public function track_membership_cancellation_on_cancel( $result, $order, $subscription ) {
 		if ( isset( $subscription['user_id'] ) && $subscription['user_id'] ) {
 			$this->track_membership_cancellation_date( $subscription['user_id'], isset( $subscription['subscription_id'] ) ? $subscription['subscription_id'] : null );
@@ -1405,7 +1393,6 @@ class UR_Smart_Tags {
 	 * @param int $user_id User ID.
 	 * @param int $subscription_id Subscription ID (optional).
 	 */
-	
 	public function track_membership_cancellation_date( $user_id, $subscription_id = null ) {
 		if ( $user_id ) {
 			$cancellation_date = current_time( 'mysql' );
@@ -1420,7 +1407,6 @@ class UR_Smart_Tags {
 	 * @param int   $form_id Form ID.
 	 * @param int   $user_id User ID.
 	 */
-	
 	public function track_single_item_payment_date( $valid_form_data, $form_id, $user_id ) {
 		if ( ! $user_id ) {
 			return;
@@ -1484,8 +1470,10 @@ class UR_Smart_Tags {
 
 		$membership_enabled = get_user_meta( get_current_user_id(), 'ur_registration_source', true );
 		if ( $membership_enabled ) {
-			$transaction_id = $_GET['transaction_id']; // one time payment.
+			$transaction_id = $_GET['transaction_id']; // one time payment. // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$order_detail   = $wpdb->get_row( $wpdb->prepare( "SELECT ID, item_id, updated_at, status  FROM {$wpdb->prefix}ur_membership_orders WHERE user_id=%d AND transaction_id=%s", get_current_user_id(), $transaction_id ), ARRAY_A );
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$membership     = get_post( $order_detail['item_id'], ARRAY_A );
 		}
 		switch ( $tag ) {

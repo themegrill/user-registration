@@ -3,8 +3,6 @@
  * URMembership Interfaces.
  *
  * @package  URMembership/OrdersInterface
- * @category Interface
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Interfaces;
@@ -24,7 +22,6 @@ interface OrdersInterface extends BaseInterface {
 	 *
 	 * @return array The orders.
 	 */
-	
 	public function get_all( array $args );
 
 	/**
@@ -36,16 +33,14 @@ interface OrdersInterface extends BaseInterface {
 	 *
 	 * @return array|object The details of the order.
 	 */
-	
 	public function get_order_detail( $order_id  );
 
 	/**
-	 * get_order_by_subscription
+	 * Get_order_by_subscription
 	 *
-	 * @param $subscription_id
+	 * @param mixed $subscription_id
 	 *
 	 * @return mixed
 	 */
-	
 	public function get_order_by_subscription( $subscription_id );
 }

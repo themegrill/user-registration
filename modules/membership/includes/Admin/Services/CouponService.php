@@ -1,4 +1,9 @@
 <?php
+/**
+ * CouponService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
@@ -6,16 +11,25 @@ use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 use WPEverest\URMembership\TableList;
 
+/**
+ * CouponService class.
+ */
 class CouponService {
 	/**
+	 * Description.
+	 *
 	 * @var string
+	 */
+	/**
+	 * Table.
+	 *
+	 * @var mixed
 	 */
 	protected $table, $membership_repository;
 
 	/**
 	 * Constructor of this class.
 	 */
-	
 	public function __construct() {
 		$this->table                 = TableList::posts_table();
 		$this->membership_repository = new MembershipRepository();
@@ -24,14 +38,13 @@ class CouponService {
 	/**
 	 * Set Coupon Response.
 	 *
-	 * @param $status
-	 * @param $code
-	 * @param $message
-	 * @param array $data
+	 * @param mixed $status
+	 * @param mixed $code
+	 * @param mixed $message
+	 * @param array $data Data.
 	 *
 	 * @return array
 	 */
-	
 	public function set_coupon_response( $status, $code, $message, array $data = array() ) {
 		return array(
 			'status'  => $status,
@@ -51,7 +64,6 @@ class CouponService {
 	 * @return string|false The claimed code, '' when no coupon applies, false when the coupon is used up.
 	 * @since 5.3.4
 	 */
-	
 	public function claim_for_checkout( $data ) {
 		if ( empty( $data['coupon'] ) || ! ur_check_module_activation( 'coupon' ) ) {
 			return '';
@@ -72,11 +84,10 @@ class CouponService {
 	/**
 	 * Validate coupon data
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return array
 	 */
-	
 	public function validate( $data ) {
 
 		if ( ! isset( $data['coupon'] ) ) {

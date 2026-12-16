@@ -29,7 +29,6 @@ class UR_Block_Membership_Listing extends UR_Block_Abstract {
 	 *
 	 * @return string
 	 */
-	
 	protected function build_html( $content ) {
 		$attr       = $this->attributes;
 		$parameters = array();

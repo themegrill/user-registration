@@ -1,13 +1,28 @@
 <?php
+/**
+ * OrderService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
 use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 
+/**
+ * OrderService class.
+ */
 class OrderService {
 	/**
+	 * Description.
+	 *
 	 * @var OrdersRepository
+	 */
+	/**
+	 * Orders repository.
+	 *
+	 * @var mixed
 	 */
 	protected $orders_repository, $response;
 
@@ -139,8 +154,10 @@ class OrderService {
 		$creator = $is_admin ? 'admin' : 'member';
 		$type    = $is_renewal ? 'Renewal' : ( ! empty( $upgrade_details ) ? 'Upgrade' : '' );
 		if ( ! empty( $type ) ) {
+			/* translators: %1$s: value, %2$s: value, %3$s: value. */
 			$note = sprintf( __( '%1$s created order for %2$s of %3$s', 'user-registration' ), $creator, $type, $membership['post_title'] );
 		} else {
+			/* translators: %1$s: value, %2$s: value. */
 			$note = sprintf( __( '%1$s created order for %2$s', 'user-registration' ), $creator, $membership['post_title'] );
 		}
 

@@ -36,7 +36,6 @@ class UR_Gutenberg_Blocks {
 	 * @return void
 	 * @since 2.1.4
 	 */
-	
 	public function register_routes() {
 		register_rest_route(
 			$this->namespace,
@@ -145,7 +144,6 @@ class UR_Gutenberg_Blocks {
 	 * @return array Addon lists.
 	 * @since 3.2.0
 	 */
-	
 	public static function ur_get_form_list() {
 		$form_lists = ur_get_all_user_registration_form();
 
@@ -159,11 +157,10 @@ class UR_Gutenberg_Blocks {
 	}
 
 	/**
-	 * ur_get_content_rules
+	 * Ur_get_content_rules
 	 *
 	 * @return WP_REST_Response
 	 */
-	
 	public static function ur_get_content_rules() {
 		$rule_lists = urcr_get_rules();
 
@@ -177,11 +174,10 @@ class UR_Gutenberg_Blocks {
 	}
 
 	/**
-	 * ur_get_pages
+	 * Ur_get_pages
 	 *
 	 * @return WP_REST_Response
 	 */
-	
 	public static function ur_get_pages() {
 		$page_lists = ur_get_all_pages();
 
@@ -195,11 +191,11 @@ class UR_Gutenberg_Blocks {
 	}
 
 	/**
-	 * ur_get_pages
+	 * Ur_get_pages
 	 *
 	 * @return WP_REST_Response
+	 * @param WP_REST_Request $request Request.
 	 */
-	
 	public static function ur_verify_pages( WP_REST_Request $request ) {
 		$params = json_decode( $request->get_json_params(), true );
 
@@ -224,7 +220,6 @@ class UR_Gutenberg_Blocks {
 	 * @return WP_REST_Response Groups lists.
 	 * @since xx.xx.xx
 	 */
-	
 	public static function ur_get_active_memberships() {
 		$service         = new MembershipService();
 		$membership_list = $service->list_active_memberships();
@@ -244,7 +239,6 @@ class UR_Gutenberg_Blocks {
 	 * @return WP_REST_Response Groups lists.
 	 * @since 4.2.1
 	 */
-	
 	public static function ur_get_active_groups() {
 		$group_service = new MembershipGroupService();
 		$group_lists   = $group_service->get_membership_groups();
@@ -264,7 +258,6 @@ class UR_Gutenberg_Blocks {
 	 * @return array Role lists.
 	 * @since 4.0
 	 */
-	
 	public static function ur_get_role_list_list() {
 		global $wp_roles;
 
@@ -300,7 +293,6 @@ class UR_Gutenberg_Blocks {
 	 * @return WP_REST_Response
 	 * @since 4.0
 	 */
-	
 	public static function ur_get_content_restriction_data() {
 		$message = get_option( 'user_registration_content_restriction_message' );
 
@@ -322,7 +314,6 @@ class UR_Gutenberg_Blocks {
 	 *
 	 * @return array Role lists.
 	 */
-	
 	public static function ur_get_access_role_list() {
 		$access_options = array(
 			'all_logged_in_users'   => 'All Logged In Users',
@@ -355,7 +346,6 @@ class UR_Gutenberg_Blocks {
 	 *                            - 'success' (bool): Indicates the success of the operation.
 	 *                            - 'membership_roles_list' (array): List of active membership roles.
 	 */
-	
 	public static function ur_get_membership_role_list() {
 		$membership_roles_options = get_active_membership_id_name();
 
@@ -375,7 +365,6 @@ class UR_Gutenberg_Blocks {
 	 *
 	 * @return WP_Error|bool
 	 */
-	
 	public static function check_admin_permissions( $request ) {
 		return current_user_can( 'manage_options' );
 	}

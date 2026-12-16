@@ -1,4 +1,9 @@
 <?php
+/**
+ * EmailSettings.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Emails;
 
@@ -29,11 +34,10 @@ class EmailSettings {
 	/**
 	 * Add email settings
 	 *
-	 * @param $emails
+	 * @param mixed $emails
 	 *
 	 * @return array
 	 */
-	
 	public function add_email_settings( $emails ) {
 		if ( empty( ( new MembershipRepository() )->get_all_membership() ) ) {
 			return $emails;

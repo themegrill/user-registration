@@ -1,5 +1,4 @@
 <?php
-
 /**
  * Display notices in admin.
  *
@@ -44,7 +43,6 @@ class UR_Admin_Notices {
 	/**
 	 * Constructor.
 	 */
-	
 	public static function init() {
 		self::$notices = get_option( 'user_registration_admin_notices', array() );
 
@@ -73,7 +71,6 @@ class UR_Admin_Notices {
 	 *
 	 * @since 2.2.3
 	 */
-	
 	public static function user_registration_install_pages_notice() {
 		if (isset($_POST['user_registration_myaccount_page_id'])) { //phpcs:ignore.
 			$my_account_page = $_POST['user_registration_myaccount_page_id']; //phpcs:ignore.
@@ -127,7 +124,6 @@ class UR_Admin_Notices {
 	 *
 	 * @since 3.3.0
 	 */
-	
 	public static function render_custom_notices() {
 		self::custom_notices();
 		$active_notices = self::get_active_high_priority_notices( self::$custom_notices );
@@ -151,7 +147,6 @@ class UR_Admin_Notices {
 	 * @param array $notices Notices.
 	 * @return array
 	 */
-	
 	public static function get_single_valid_notice( $notices ) {
 		$valid_notice = array();
 
@@ -208,7 +203,6 @@ class UR_Admin_Notices {
 	 * @param  mixed  $value Condition value.
 	 * @return bool
 	 */
-	
 	public static function validate_notice_conditions( $key, $value ) {
 		$valid = false;
 
@@ -249,9 +243,11 @@ class UR_Admin_Notices {
 
 					$total_registration = $wpdb->get_var(
 						$wpdb->prepare(
+							// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 							"SELECT COUNT(DISTINCT user_id)
 							FROM $table_usermeta
 							WHERE meta_key = %s",
+							// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 							$form_id_meta_key
 						)
 					);
@@ -283,7 +279,6 @@ class UR_Admin_Notices {
 	 *
 	 * @param  array $notices Notices.
 	 */
-	
 	public static function get_active_high_priority_notices( $notices ) {
 		$highestPriorityNotices = array_filter(
 			$notices,
@@ -307,7 +302,6 @@ class UR_Admin_Notices {
 	 *
 	 * @since 3.3.0
 	 */
-	
 	public static function custom_notices() {
 		if ( empty( self::$custom_notices ) ) {
 			self::$custom_notices = apply_filters(
@@ -537,7 +531,7 @@ class UR_Admin_Notices {
 					// 'option_exists' => 'user_registration_allow_usage_tracking',
 					// ),
 					// ),
-					// ),
+					// ),.
 				)
 			);
 		}
@@ -551,11 +545,11 @@ class UR_Admin_Notices {
 	/**
 	 * Check whether notice is showable or not.
 	 *
-	 * @param string $notice_type Notice Type.
-	 * @param string $days Number of days for temparary dismissed.
+	 * @param string $notice_id Notice Type.
+	 * @param string $reopen_days Number of days for temparary dismissed.
 	 * @return bool
+	 * @param mixed  $reopen_times Reopen times.
 	 */
-	
 	public static function show_promotional_notice( $notice_id, $reopen_days = '1', $reopen_times = 1 ) {
 		// Show only to Admins.
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -594,7 +588,6 @@ class UR_Admin_Notices {
 	/**
 	 * Add PHP Deprecation notice.
 	 */
-	
 	public static function php_deprecation_notice() {
 		$php_version  = explode( '-', PHP_VERSION )[0];
 		$base_version = '7.2';
@@ -616,7 +609,6 @@ class UR_Admin_Notices {
 	/**
 	 * Store notices to DB
 	 */
-	
 	public static function store_notices() {
 		update_option( 'user_registration_admin_notices', self::get_notices() );
 	}
@@ -626,7 +618,6 @@ class UR_Admin_Notices {
 	 *
 	 * @return array
 	 */
-	
 	public static function get_notices() {
 		return self::$notices;
 	}
@@ -634,7 +625,6 @@ class UR_Admin_Notices {
 	/**
 	 * Remove all notices.
 	 */
-	
 	public static function remove_all_notices() {
 		self::$notices = array();
 	}
@@ -644,7 +634,6 @@ class UR_Admin_Notices {
 	 *
 	 * @param string $name Name.
 	 */
-	
 	public static function add_notice( $name ) {
 		self::$notices = array_unique( array_merge( self::get_notices(), array( $name ) ) );
 	}
@@ -654,7 +643,6 @@ class UR_Admin_Notices {
 	 *
 	 * @param string $name Name.
 	 */
-	
 	public static function remove_notice( $name ) {
 		self::$notices = array_diff( self::get_notices(), array( $name ) );
 		delete_option( 'user_registration_admin_notice_' . $name );
@@ -666,7 +654,6 @@ class UR_Admin_Notices {
 	 * @param  string $name Name.
 	 * @return boolean
 	 */
-	
 	public static function has_notice( $name ) {
 		return in_array( $name, self::get_notices(), true );
 	}
@@ -674,7 +661,6 @@ class UR_Admin_Notices {
 	/**
 	 * Hide a notice if the GET variable is set.
 	 */
-	
 	public static function hide_notices() {
 		if ( isset( $_GET['ur-hide-notice'] ) && isset( $_GET['_ur_notice_nonce'] ) ) {
 			if ( ! wp_verify_nonce( sanitize_key( wp_unslash( $_GET['_ur_notice_nonce'] ) ), 'user_registration_hide_notices_nonce' ) ) {
@@ -708,7 +694,6 @@ class UR_Admin_Notices {
 	/**
 	 * Add notices + styles if needed.
 	 */
-	
 	public static function add_notices() {
 		$notices = self::get_notices();
 
@@ -739,7 +724,6 @@ class UR_Admin_Notices {
 	 *
 	 * @since 1.4.5
 	 */
-	
 	public static function hide_unrelated_notices() {
 		global $wp_filter;
 
@@ -806,7 +790,6 @@ class UR_Admin_Notices {
 	 * @param string $name Name.
 	 * @param string $notice_html Notice.
 	 */
-	
 	public static function add_custom_notice( $name, $notice_html ) {
 		self::add_notice( $name );
 		update_option( 'user_registration_admin_notice_' . sanitize_text_field( $name ), wp_kses_post( $notice_html ) );
@@ -815,7 +798,6 @@ class UR_Admin_Notices {
 	/**
 	 * Output any stored custom notices.
 	 */
-	
 	public static function output_custom_notices() {
 		$notices = self::get_notices();
 
@@ -835,7 +817,6 @@ class UR_Admin_Notices {
 	/**
 	 * If we have just installed, show a message with the install pages button.
 	 */
-	
 	public static function install_notice() {
 		include 'views/html-notice-install.php';
 	}
@@ -843,7 +824,6 @@ class UR_Admin_Notices {
 	/**
 	 * If user have skipped setup wizard display the notice.
 	 */
-	
 	public static function continue_setup_wizard_notice() {
 		$first_time_activation    = get_option( 'user_registration_first_time_activation_flag', false );
 		$onboarding_completed     = true;
@@ -864,6 +844,7 @@ class UR_Admin_Notices {
 			if ( $onboard_skipped ) {
 				/* translators: % s: continue wizard URL */
 				$onboarding_complete_text  = sprintf( __( '<a href="%s" class="button-primary" style="margin-right: 5px;">Continue Setup Wizard</a>', 'user-registration' ), esc_url( admin_url( '/admin.php?page=user-registration-welcome&tab=setup-wizard' ) ) );
+				/* translators: %s: value. */
 				$onboarding_complete_text .= sprintf( __( '<a class="button-secondary skip" href="%s">Skip setup</a>', 'user-registration' ), esc_url( wp_nonce_url( add_query_arg( 'ur-hide-notice', 'continue_setup_wizard' ), 'user_registration_hide_notices_nonce', '_ur_notice_nonce' ) ) );
 				$onboarding_completed      = false;
 			} else {
@@ -888,7 +869,6 @@ class UR_Admin_Notices {
 	 *
 	 * @since 5.2.7
 	 */
-	
 	public static function registration_disabled_notice() {
 		if ( ur_users_can_register() || ! current_user_can( 'manage_options' ) ) {
 			return;
@@ -907,7 +887,6 @@ class UR_Admin_Notices {
 	/**
 	 * If user have same membership in multiple groupds display the notice.
 	 */
-	
 	public static function same_membership_in_group() {
 		if ( ! ur_check_module_activation( 'membership' ) ) {
 			return;

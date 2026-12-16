@@ -10,16 +10,21 @@
  * @version   5.0.0
  * @since     5.0.0
  */
+
 if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 	/**
 	 * UR_Settings_Advanced Class
 	 */
 	class UR_Settings_Advanced extends UR_Settings_Page {
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
 		private static $_instance = null;
 		/**
 		 * Constructor.
 		 */
-		
 		private function __construct() {
 			$this->id    = 'advanced';
 			$this->label = __( 'Advanced', 'user-registration' );
@@ -40,7 +45,6 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
@@ -67,8 +71,9 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 
 		/**
 		 * Filter to provide sections submenu for advanced settings.
+         *
+		 * @param mixed $sections Sections.
 		 */
-		
 		public function get_sections_callback( $sections ) {
 			$sections['import-export']   = __( 'Import/Export', 'user-registration' );
 			$sections['plugin-deletion'] = __( 'Plugin Deletion', 'user-registration' );
@@ -78,8 +83,9 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 
 		/**
 		 * Filter to provide sections UI for advanced settings.
+         *
+		 * @param mixed $settings Settings.
 		 */
-		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 

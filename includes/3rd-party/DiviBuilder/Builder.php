@@ -1,4 +1,10 @@
 <?php
+/**
+ * Builder.
+ *
+ * @package UserRegistration
+ */
+
 namespace WPEverest\URM\DiviBuilder;
 
 use WPEverest\URM\DiviBuilder\Modules\ContentRestriction;
@@ -35,7 +41,6 @@ class Builder {
 	 *
 	 * @return static
 	 */
-	
 	final public static function init() {
 		if ( is_null( static::$instance ) ) {
 			static::$instance = new static();
@@ -48,7 +53,6 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public function __construct() {
 		$this->setup();
 	}
@@ -57,7 +61,6 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public function setup() {
 
 		if ( ! function_exists( 'urm_is_divi_active' ) || ! urm_is_divi_active() ) {
@@ -86,7 +89,6 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public function init_divi_integration() {
 		if ( urm_is_divi5_active() ) {
 			D5\Builder::init();
@@ -108,7 +110,6 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public function register_shortcodes(): void {
 		add_shortcode( 'urm-content-restriction', array( ContentRestriction::class, 'render_module' ) );
 	}
@@ -118,7 +119,6 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public function register_divi_builder() {
 		if ( ! class_exists( 'ET_Builder_Module' ) ) {
 			return;

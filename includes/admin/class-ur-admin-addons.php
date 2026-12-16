@@ -20,7 +20,6 @@ class UR_Admin_Addons {
 	 *
 	 * @return array of objects
 	 */
-	
 	public static function get_sections() {
 
 		$raw_sections   = ur_file_get_contents( '/assets/extensions-json/addon-section.json' );
@@ -56,7 +55,6 @@ class UR_Admin_Addons {
 	 *
 	 * @return object|bool
 	 */
-	
 	public static function get_section( $section_id ) {
 		$sections = self::get_sections();
 		if ( isset( $sections[ $section_id ] ) ) {
@@ -73,7 +71,6 @@ class UR_Admin_Addons {
 	 *
 	 * @return array
 	 */
-	
 	public static function get_section_data( $section_id ) {
 
 		$section      = self::get_section( $section_id );

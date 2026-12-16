@@ -47,7 +47,6 @@ if ( ! class_exists( 'UR_Settings_Successfully_Registered_Email', false ) ) :
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 			$this->id          = 'successfully_registered_email';
 			$this->title       = __( 'Registration Success', 'user-registration' );
@@ -60,7 +59,6 @@ if ( ! class_exists( 'UR_Settings_Successfully_Registered_Email', false ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function get_settings() {
 
 			/**
@@ -131,7 +129,6 @@ if ( ! class_exists( 'UR_Settings_Successfully_Registered_Email', false ) ) :
 		 *
 		 * @return string $message Message content for successfully registered email.
 		 */
-		
 		public function ur_get_successfully_registered_email() {
 
 			/**

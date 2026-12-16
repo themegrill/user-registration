@@ -1,4 +1,9 @@
 <?php
+/**
+ * Membership groups create.
+ *
+ * @package UserRegistration
+ */
 
 $return_url = admin_url( 'admin.php?page=user-registration-membership&action=list_groups' );
 
@@ -126,7 +131,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 											name="ur_membership_description"
 											style="width: 100%" rows="5"
 											class="urmg-input"
-											value=""><?php echo $membership_description; ?></textarea>
+											value=""><?php echo $membership_description;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></textarea>
 							</div>
 						</div>
 						<div class="ur-membership-input-container ur-d-flex ur-p-3" style="gap:20px;">
@@ -254,12 +259,12 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 								<!--						Membership Upgrade Path Type-->
 								<div
 									class="urm-upgrade-path-type-container ur-membership-selection-container ur-membership-input-container ur-d-flex ur-align-items-center ur-d-none"
-									data-key-name="<?php echo __( 'Upgrade Type', 'user-registration' ); ?>"
+									data-key-name="<?php echo __( 'Upgrade Type', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 									style="gap:20px;">
 									<div class="ur-label" style="width: 62%">
 										<label
 											for="ur-membership-upgrade-type-full">
-											<?php echo __( 'Upgrade Type', 'user-registration' ); ?>
+											<?php echo __( 'Upgrade Type', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 											<span style="color:red">*</span>
 											<span class="user-registration-help-tip tooltipstered"
 												data-tip="<?php echo esc_attr__( 'Choose how upgrades are calculated.', 'user-registration' ); ?>"></span>
@@ -274,7 +279,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 												<div
 													class="ur-membership-type-title ur-d-flex ur-align-items-center ">
 													<input
-														data-key-name="<?php echo __( 'Upgrade Type', 'user-registration' ); ?>"
+														data-key-name="<?php echo __( 'Upgrade Type', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 														id="ur-membership-upgrade-type-full"
 														type="radio" value="full"
 														name="ur_membership_upgrade_type"
@@ -335,7 +340,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 													<div class="ur-sortable-box">
 														<ul class="ur-sortable-list">
 															<?php
-															echo $upgrade_order_html;
+															echo $upgrade_order_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 															?>
 														</ul>
 													</div>

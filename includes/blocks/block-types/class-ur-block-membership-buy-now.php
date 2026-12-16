@@ -17,10 +17,18 @@ use WPEverest\URMembership\Admin\Services\MembershipService;
  */
 class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 
+	/**
+	 * Block name.
+	 *
+	 * @var mixed
+	 */
 	protected $block_name = 'membership-buy-now';
 
-	/** Parse preset color */
-	
+	/**
+	 * Parse preset color
+	 *
+	 * @param mixed $value Value.
+	 */
 	private function parse_preset_color( $value ) {
 
 		if ( strpos( $value, 'var:preset|color|' ) !== false ) {
@@ -32,8 +40,11 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 		return $value;
 	}
 
-	/** Parse preset spacing */
-	
+	/**
+	 * Parse preset spacing
+	 *
+	 * @param mixed $value Value.
+	 */
 	private function parse_preset_spacing( $value ) {
 		if ( strpos( $value, 'var:preset|spacing|' ) !== false ) {
 			$slug = str_replace( 'var:preset|spacing|', '', $value );
@@ -44,8 +55,9 @@ class UR_Block_Membership_Buy_Now extends UR_Block_Abstract {
 
 	/**
 	 * Build HTML.
+     *
+	 * @param mixed $content Content.
 	 */
-	
 	protected function build_html( $content ) {
 		// This block renders the visitor's own plan state instead of routing through the membership wrapper.
 		UR_Cache_Helper::disable_page_cache( 'membership' );

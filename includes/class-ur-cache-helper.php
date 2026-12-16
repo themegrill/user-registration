@@ -4,6 +4,7 @@
  *
  * @class   UR_Cache_Helper
  * @since   1.5.7
+ * @package UserRegistration
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -18,7 +19,6 @@ class UR_Cache_Helper {
 	/**
 	 * Hook in methods.
 	 */
-	
 	public static function init() {
 		add_action( 'admin_notices', array( __CLASS__, 'notices' ) );
 		add_action( 'user_registration_before_registration_form', array( __CLASS__, 'flush_w3tc_cache' ) );
@@ -35,7 +35,6 @@ class UR_Cache_Helper {
 	/**
 	 * Flush already set cache by w3total cache plugin on registration page.
 	 */
-	
 	public static function flush_w3tc_cache() {
 		if ( function_exists( 'w3tc_pgcache_flush_post' ) ) {
 			$post_id = get_the_ID();
@@ -46,7 +45,6 @@ class UR_Cache_Helper {
 	/**
 	 * Flush already set cache by wp super cache plugin on registration page.
 	 */
-	
 	public static function flush_wpsuper_cache() {
 		if ( function_exists( 'wpsc_delete_post_cache' ) ) {
 			$post_id = get_the_ID();
@@ -57,7 +55,6 @@ class UR_Cache_Helper {
 	/**
 	 * Flush already set cache by wp rocket cache plugin on registration page.
 	 */
-	
 	public static function flush_wprocket_cache() {
 		if ( function_exists( 'rocket_clean_post' ) ) {
 			$post_id = get_the_ID();
@@ -76,7 +73,6 @@ class UR_Cache_Helper {
 	 * @param mixed   $restriction_rule The matched access rule data.
 	 * @param WP_Post $post             The post being restricted.
 	 */
-	
 	public static function flush_post_cache_on_restriction( $restriction_rule, $post ) {
 		$post_id = is_object( $post ) && isset( $post->ID ) ? $post->ID : absint( $post );
 		if ( ! $post_id ) {
@@ -102,7 +98,6 @@ class UR_Cache_Helper {
 	 * @param  mixed $return Value to return. Previously hooked into a filter.
 	 * @return mixed
 	 */
-	
 	public static function set_nocache_constants( $return = true ) {
 		ur_maybe_define_constant( 'DONOTCACHEPAGE', true );
 		ur_maybe_define_constant( 'DONOTCACHEOBJECT', true );
@@ -113,7 +108,6 @@ class UR_Cache_Helper {
 	/**
 	 * Notices function.
 	 */
-	
 	public static function notices() {
 		if ( ! function_exists( 'w3tc_pgcache_flush' ) || ! function_exists( 'w3_instance' ) ) {
 			return;
@@ -126,6 +120,7 @@ class UR_Cache_Helper {
 		if ( $enabled && ! in_array( '_ur_session_', $settings, true ) ) {
 			?>
 			<div class="error">
+				/* translators: %1$s: value, %2$s: value. */
 				<p><?php echo wp_kses_post( sprintf( __( 'In order for <strong>database caching</strong> to work with User Registration you must add %1$s to the "Ignored Query Strings" option in <a href="%2$s">W3 Total Cache settings</a>.', 'user-registration' ), '<code>_ur_session_</code>', esc_url( admin_url( 'admin.php?page=w3tc_dbcache' ) ) ) ); ?></p>
 			</div>
 			<?php
@@ -139,7 +134,6 @@ class UR_Cache_Helper {
 	 *
 	 * @return string[] List of option names.
 	 */
-	
 	protected static function get_dynamic_page_options() {
 		return array(
 			'user_registration_myaccount_page_id',
@@ -160,7 +154,6 @@ class UR_Cache_Helper {
 	 *
 	 * @return string[] List of block names.
 	 */
-	
 	protected static function get_dynamic_block_names() {
 		return array(
 			'user-registration/login-form',
@@ -186,7 +179,6 @@ class UR_Cache_Helper {
 	 *
 	 * @return string[] List of shortcode tags.
 	 */
-	
 	protected static function get_dynamic_shortcode_tags() {
 		$shortcodes = array(
 			'user_registration_form',
@@ -225,7 +217,6 @@ class UR_Cache_Helper {
 	 * @param int $post_id Queried post ID.
 	 * @return bool
 	 */
-	
 	protected static function is_dynamic_ur_page( $post_id ) {
 		$page_ids = array();
 
@@ -271,7 +262,6 @@ class UR_Cache_Helper {
 	 * @param int $post_id Queried post ID.
 	 * @return bool
 	 */
-	
 	protected static function post_has_dynamic_ur_content( $post_id ) {
 		$post = get_post( $post_id );
 
@@ -312,7 +302,6 @@ class UR_Cache_Helper {
 	 *
 	 * @return bool
 	 */
-	
 	public static function is_dynamic_ur_request() {
 		$is_dynamic = false;
 
@@ -352,7 +341,6 @@ class UR_Cache_Helper {
 	 *                        pass their own string.
 	 * @return bool Whether caching was disabled for this response.
 	 */
-	
 	public static function disable_page_cache( $context = 'page' ) {
 		/**
 		 * Filters whether User Registration keeps the current response out of the page cache.
@@ -385,7 +373,6 @@ class UR_Cache_Helper {
 	 *
 	 * @since 5.2.9
 	 */
-	
 	public static function disable_page_cache_on_registration_form() {
 		self::disable_page_cache( 'registration' );
 	}
@@ -395,7 +382,6 @@ class UR_Cache_Helper {
 	 *
 	 * @since 5.2.9
 	 */
-	
 	protected static function send_nocache_headers() {
 		if ( headers_sent() ) {
 			return;
@@ -423,7 +409,6 @@ class UR_Cache_Helper {
 	 * a page cache stores whichever branch rendered first and replays it to every visitor, so a
 	 * logged out visitor can be served the logged in notice, or a stale login nonce.
 	 */
-	
 	public static function maybe_disable_cache_for_dynamic_pages() {
 		if ( ! self::is_dynamic_ur_request() ) {
 			return;

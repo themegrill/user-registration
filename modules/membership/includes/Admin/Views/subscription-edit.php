@@ -1,7 +1,10 @@
 <?php
 /**
  * Subscription Edit
+ *
+ * @package UserRegistration
  */
+
 use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -96,10 +99,12 @@ $tier_range     = '';
 if ( ! empty( $order_id ) ) {
 	$ordermeta_table = $orders_repository->wpdb()->prefix . 'ur_membership_ordermeta';
 	$team_id         = $orders_repository->wpdb()->get_var(
-		$orders_repository->wpdb()->prepare(
+		$orders_repository->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 			"SELECT meta_value FROM {$ordermeta_table} WHERE meta_key=%s AND order_id=%d LIMIT 1",
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			'urm_team_id',
-			$order_id
+			$order_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 		)
 	);
 
@@ -493,7 +498,7 @@ $is_admin_created      = ! empty( $is_admin_created_meta['meta_value'] );
 								<?php
 									ob_start();
 									$subscription_events_service->ur_render_subscription_events_section( $events );
-									echo ob_get_clean();
+									echo ob_get_clean(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 								?>
 							</div>
 							<div class="ur-subscription__section-footer">

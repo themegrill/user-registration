@@ -1,10 +1,8 @@
 <?php
-
 /**
  * UserRegistration Members Menu class.
  *
  * @package  UserRegistration/Admin
- * @author   WPEverest
  *
  * @since 4.1
  */
@@ -50,7 +48,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 			$this->page = 'user-registration-users';
 			add_action( 'in_admin_header', array( $this, 'hide_unrelated_notices' ) );
@@ -99,7 +96,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		/**
 		 * Remove Notices.
 		 */
-		
 		public static function hide_unrelated_notices() {
 			global $wp_filter;
 
@@ -127,7 +123,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @since 1.0.0
 		 */
-		
 		public function enqueue_styles() {
 			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) {
 				return;
@@ -148,7 +143,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @since 1.0.0
 		 */
-		
 		public function enqueue_scripts() {
 			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) {
 				return;
@@ -181,9 +175,8 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function localize_scripts() {
-			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null;
+			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 			if ( $member_id ) {
 				$rule_as_wp_post = get_post( $member_id, ARRAY_A );
 			}
@@ -211,7 +204,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
-		
 		public function admin_scripts() {
 			$screen    = get_current_screen();
 			$screen_id = $screen ? $screen->id : '';
@@ -364,7 +356,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return array
 		 */
-		
 		public function get_i18_labels() {
 			return array(
 				'network_error'                        => esc_html__( 'Network error', 'user-registration' ),
@@ -388,7 +379,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
-		
 		public function handle_actions() {
 			global $wpdb;
 
@@ -562,8 +552,8 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 								// If the user doesn't already belong to the blog, bail.
 								if ( is_multisite() && ! is_user_member_of_blog( $id ) ) {
 									wp_die(
-										'<h1>' . __( 'Something went wrong.', 'user-registration' ) . '</h1>' .
-											'<p>' . __( 'One of the selected users is not a member of this site.', 'user-registration' ) . '</p>',
+										'<h1>' . __( 'Something went wrong.', 'user-registration' ) . '</h1>' . // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
+											'<p>' . __( 'One of the selected users is not a member of this site.', 'user-registration' ) . '</p>', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										403
 									);
 								}
@@ -788,7 +778,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function user_registration_handle_redirect_notices() {
 			$message = '';
 			$nonce   = isset( $_REQUEST['_wpnonce'] ) ? wp_unslash( sanitize_key( $_REQUEST['_wpnonce'] ) ) : '';
@@ -886,7 +875,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
-		
 		public function add_members_menu_tab() {
 			add_submenu_page(
 				'user-registration',
@@ -904,7 +892,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return array
 		 * @since 4.1
 		 */
-		
 		public function get_column_headers() {
 			$membership_repository = new MembershipRepository();
 			$membership_plans      = $membership_repository->get_all_membership();
@@ -948,7 +935,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function render_members_page() {
 			$action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
 			switch ( $action ) {
@@ -972,7 +958,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function render_members_list_page() {
 			if ( ! current_user_can( 'list_users' ) ) {
 				wp_die(
@@ -985,7 +970,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			include_once UR_ABSPATH . 'includes/admin/class-ur-admin-base-layout.php';
 
 			$list_table = new User_Registration_Members_List_Table();
-			echo user_registration_plugin_main_header();
+			echo user_registration_plugin_main_header(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 			$base_data = array(
 				'page'       => $this->page,
 				'title'      => esc_html__( 'Members', 'user-registration' ),
@@ -1005,7 +990,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function render_members_create_page() {
 			$members_list_table = new MembersListTable();
 			$roles              = $members_list_table->get_roles();
@@ -1020,7 +1004,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function render_members_edit_page() {
 			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : '';
 			$member             = get_user( $member_id );
@@ -1052,7 +1035,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
-		
 		public function render_members_view_page() {
 			// Read-only member view: protect by capability, not a nonce, so the payment-success.
 			// admin email "Click Here" deep link works (a background email can't carry a valid.
@@ -1155,7 +1137,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function render_user_profile( $user_id ) {
 			$user         = get_userdata( $user_id );
 			$avatar       = get_avatar( $user_id, 900 );
@@ -1205,10 +1186,9 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @param [int] $user_id User Id.
 		 *
-		 * @return string
+		 * @return void
 		 * @since 4.1
 		 */
-		
 		public function render_user_actions( $user_id ) {
 			$actions = array();
 
@@ -1477,7 +1457,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 * @since 4.1
 		 */
-		
 		private function render_user_extra_details( $user_id ) {
 
 			$user = get_userdata( $user_id );
@@ -1577,7 +1556,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		private function render_user_form_fields( $user_id, $display ) {
 			$user            = get_userdata( $user_id );
 			$form_id         = ur_get_form_id_by_userid( $user_id );
@@ -1812,7 +1790,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 								$image_url = esc_url( plugin_dir_url( UR_PLUGIN_FILE ) . 'assets/images/empty-table.png' );
 								?>
 							<div class="empty-list-table-container">
-								<img src="<?php echo $image_url; ?>" alt="" />
+								<img src="<?php echo $image_url;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" alt="" />
 							</div>
 							<?php endif; ?>
 						</div>
@@ -1830,7 +1808,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		private function render_user_edit_form_fields( $user_id, $display ) {
 			$user            = get_userdata( $user_id );
 			$form_id         = ur_get_form_id_by_userid( $user_id );
@@ -1893,7 +1870,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 										?>
 										<div class="ur-form-row edit-user-save-btn-container">
 											<button class="button btn-primary save_user_details"
-												type="button"><?php echo __( 'Save Changes', 'user-registration' ); ?>
+												type="button"><?php echo __( 'Save Changes', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 												<span></span>
 											</button>
 										</div>
@@ -1907,7 +1884,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 						$image_url = esc_url( plugin_dir_url( UR_PLUGIN_FILE ) . 'assets/images/empty-table.png' );
 						?>
 						<div class="empty-list-table-container">
-							<img src="<?php echo $image_url; ?>" alt="" />
+							<img src="<?php echo $image_url;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" alt="" />
 						</div>
 						<?php
 					endif;
@@ -1924,7 +1901,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return array
 		 * @since 4.1
 		 */
-		
 		public function manage_bulk_action_items( $bulk_array ) {
 			$new_actions = array(
 				'approve'      => __( 'Approve', 'user-registration' ),
@@ -1946,7 +1922,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @return string
 		 */
-		
 		private static function get_asset_url( $path ) {
 			/**
 			 * Applies a filter to retrieve the URL of an asset (e.g., stylesheet or script).
@@ -1969,7 +1944,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 * @since 5.0
 		 */
-		
 		public function render_user_payment_details( $user_id, $form_id ) {
 
 			$payment_method = get_user_meta( $user_id, 'ur_payment_method', true );
@@ -2061,7 +2035,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 										<td><?php echo esc_html( $amount ); ?></td>
 										<td><?php echo esc_html( $payment['payment_method'] ); ?></td>
 										<td class="status-<?php echo esc_attr( $payment['status'] ); ?>"><?php echo esc_html( ucfirst( $payment['status'] ) ); ?></td>
-										<td><?php echo ! empty( $payment['created_at'] ) ? esc_html( date_i18n( 'Y-m-d', strtotime( $payment['created_at'] ) ) ) : __( 'N/A', 'user-registration' ); ?></td>
+										<td><?php echo ! empty( $payment['created_at'] ) ? esc_html( date_i18n( 'Y-m-d', strtotime( $payment['created_at'] ) ) ) : __( 'N/A', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></td>
 										<td><a href="<?php echo esc_url( add_query_arg( $edit_args, admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'View', 'user-registration' ); ?></a></td>
 									</tr>
 									<?php

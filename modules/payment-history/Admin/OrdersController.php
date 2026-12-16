@@ -1,10 +1,23 @@
 <?php
+/**
+ * OrdersController.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Payment\Admin;
 
 use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 
+/**
+ * OrdersController class.
+ */
 class OrdersController {
+	/**
+	 * Order service.
+	 *
+	 * @var mixed
+	 */
 	protected $order_service, $is_membership_active, $orders;
 
 	/**

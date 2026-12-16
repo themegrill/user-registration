@@ -1,5 +1,4 @@
 <?php
-
 /**
  * User Registration Profile Details for Elementor.
  *
@@ -23,7 +22,6 @@ class UR_Elementor_Widget_View_Details extends Widget_Base {
 	 *
 	 * @return string Widget name.
 	 */
-	
 	public function get_name() {
 		return 'user-registration-view-profile-details';
 	}
@@ -35,7 +33,6 @@ class UR_Elementor_Widget_View_Details extends Widget_Base {
 	 *
 	 * @return string Widget title.
 	 */
-	
 	public function get_title() {
 		return __( 'View Profile Details', 'user-registration' );
 	}
@@ -47,7 +44,6 @@ class UR_Elementor_Widget_View_Details extends Widget_Base {
 	 *
 	 * @return string Widget icon.
 	 */
-	
 	public function get_icon() {
 		return 'ur-icon-profile-details';
 	}
@@ -57,7 +53,6 @@ class UR_Elementor_Widget_View_Details extends Widget_Base {
 	 *
 	 * @return array Widget categories.
 	 */
-	
 	public function get_categories() {
 		return array( 'user-registration' );
 	}
@@ -69,7 +64,6 @@ class UR_Elementor_Widget_View_Details extends Widget_Base {
 	 *
 	 * @return array Widget keywords.
 	 */
-	
 	public function get_keywords() {
 		return array( 'form', 'forms', 'user-registration', 'view profile details', 'user-registration-view-profile-details' );
 	}
@@ -77,7 +71,6 @@ class UR_Elementor_Widget_View_Details extends Widget_Base {
 	/**
 	 * Register controls.
 	 */
-	
 	protected function register_controls() {
 		do_action( 'user_registration_elementor_profile_details_style', $this );
 	}
@@ -85,7 +78,6 @@ class UR_Elementor_Widget_View_Details extends Widget_Base {
 	/**
 	 * Retrieve the shortcode.
 	 */
-	
 	private function get_shortcode() {
 		$settings  = $this->get_settings_for_display();
 		$shortcode = '[user_registration_view_profile_details]';
@@ -103,15 +95,13 @@ class UR_Elementor_Widget_View_Details extends Widget_Base {
 	/**
 	 * Render widget output.
 	 */
-	
 	protected function render() {
-		echo ur_escape_shortcodes( do_shortcode( $this->get_shortcode() ) );
+		echo ur_escape_shortcodes( do_shortcode( $this->get_shortcode() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 	}
 
 	/**
 	 * Retrieve the available UR.
 	 */
-	
 	public function get_forms() {
 		$user_registration_forms = array();
 

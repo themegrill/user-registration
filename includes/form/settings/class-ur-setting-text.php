@@ -19,7 +19,6 @@ class UR_Setting_Text extends UR_Field_Settings {
 	/**
 	 * UserRegistration Form Text Settings Constructor.
 	 */
-	
 	public function __construct() {
 		$this->field_id = 'text_advance_setting';
 	}
@@ -29,7 +28,6 @@ class UR_Setting_Text extends UR_Field_Settings {
 	 *
 	 * @param array $field_data Field data array.
 	 */
-	
 	public function output( $field_data = array() ) {
 		$this->field_data = $field_data;
 		$this->register_fields();
@@ -41,7 +39,6 @@ class UR_Setting_Text extends UR_Field_Settings {
 	/**
 	 * Register new settings field.
 	 */
-	
 	public function register_fields() {
 		$fields = array(
 			'limit_length'               => array(

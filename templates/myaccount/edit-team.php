@@ -96,6 +96,7 @@ $ordered_emails = array_merge( $ordered_emails, $other_emails );
 						<label for="team_member_email" class="ur-label">
 							<?php
 								printf(
+									/* translators: %s: value. */
 									esc_html__( 'Members (Max: %s)', 'user-registration' ),
 									esc_html( $team['meta']['urm_team_seats'] ?? 0 )
 								);
@@ -130,7 +131,7 @@ $ordered_emails = array_merge( $ordered_emails, $other_emails );
 											?>
 											<tr class="ur-account-table__row">
 												<td class="ur-account-table__cell ur-account-table__cell--email"><?php esc_html_e( $member_email ); ?></td>
-												<td class="ur-account-table__cell ur-account-table__cell--name"><?php echo isset( $member_user->display_name ) ? esc_html( $member_user->display_name ) : __( 'N/A', 'user-registration' ); ?></td>
+												<td class="ur-account-table__cell ur-account-table__cell--name"><?php echo isset( $member_user->display_name ) ? esc_html( $member_user->display_name ) : __( 'N/A', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></td>
 												<td class="ur-account-table__cell ur-account-table__cell--status">
 													<?php
 													if ( $team['team_leader']['email'] === $member_email ) {

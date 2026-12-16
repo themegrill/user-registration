@@ -34,7 +34,6 @@ if ( ! class_exists( 'Helper' ) ) :
 		 *
 		 * @return array The items for the integration.
 		 */
-		
 		public static function get_courses( $items = array(), $search = '', $course_price = '' ) {
 
 			$meta_query = array();
@@ -83,7 +82,6 @@ if ( ! class_exists( 'Helper' ) ) :
 		 *
 		 * @return string
 		 */
-		
 		public static function get_checkout_page_url() {
 			$registration_page_id = get_option( 'user_registration_member_registration_page_id' );
 
@@ -97,7 +95,6 @@ if ( ! class_exists( 'Helper' ) ) :
 		 *
 		 * @return string
 		 */
-		
 		public static function get_membership_upgrade_url() {
 			$registration_page_id = get_option( 'user_registration_member_registration_page_id' );
 			$thankyou_page_id     = get_option( 'user_registration_thank_you_page_id' );
@@ -114,7 +111,6 @@ if ( ! class_exists( 'Helper' ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public static function get_courses_based_on_membership( $membership_id ) {
 			$content_rules = $membership_id ? urcr_get_membership_rule_data( $membership_id ) : array();
 
@@ -138,7 +134,6 @@ if ( ! class_exists( 'Helper' ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public static function get_membership_list_by_course( $course_id ) {
 			$membership_list = array();
 
@@ -185,7 +180,6 @@ if ( ! class_exists( 'Helper' ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public static function urcr_get_rules_based_membership_type() {
 
 			// Find existing rule for this membership.
@@ -237,7 +231,6 @@ if ( ! class_exists( 'Helper' ) ) :
 		 * @param mixed $course Course object.
 		 * @return bool
 		 */
-		
 		public static function check_course_access( $course ) {
 
 			$can_start_course = false;

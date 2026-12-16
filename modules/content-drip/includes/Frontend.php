@@ -4,7 +4,6 @@
  *
  * @class    Frontend
  * @package  Frontend
- * @category Frontend
  */
 
 namespace WPEverest\URM\ContentDrip;
@@ -13,12 +12,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Frontend class.
+ */
 class Frontend {
 
 	/**
 	 * Constructor – initialize hooks.
 	 */
-	
 	public function __construct() {
 		$this->init_hooks();
 	}
@@ -28,7 +29,6 @@ class Frontend {
 	 *
 	 * @return void
 	 */
-	
 	private function init_hooks() {
 		// add_action( 'wp_enqueue_scripts', array( $this, 'load_scripts' ), 10, 2 );.
 	}
@@ -37,7 +37,6 @@ class Frontend {
 	 *
 	 * @return void
 	 */
-	
 	public function load_scripts() {
 		global $post;
 
@@ -178,7 +177,6 @@ class Frontend {
 	 * @return bool
 	 * @since 5.2.8
 	 */
-	
 	public static function is_drip_pending( $target_post ) {
 		if ( ! is_object( $target_post ) || ! get_current_user_id() ) {
 			return false;
@@ -316,7 +314,6 @@ class Frontend {
 	 * @return bool
 	 * @since 2.0.0
 	 */
-	
 	public static function is_target_post( $targets = array(), $target_post = null ) {
 
 		if ( is_array( $targets ) ) {

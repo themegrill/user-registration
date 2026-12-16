@@ -15,7 +15,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function list_subscriptions( $input ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -53,7 +52,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function list_orders( $input ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -96,7 +94,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function get_order( $input ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -121,7 +118,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function get_revenue_summary( $input ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -207,7 +203,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $order Order row.
 	 * @return array
 	 */
-	
 	private static function order( $order ) {
 		return array(
 			'id'              => (int) $order['order_id'],
@@ -234,7 +229,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
-	
 	public static function preview_assign_membership( $input ) {
 		$request = self::assignment( $input );
 
@@ -263,7 +257,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function assign_membership( $input ) {
 		$request = self::assignment( $input );
 
@@ -284,7 +277,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
-	
 	public static function preview_extend_subscription( $input ) {
 		$subscription = self::extendable( $input );
 
@@ -311,7 +303,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function extend_subscription( $input ) {
 		$subscription = self::extendable( $input );
 
@@ -332,7 +323,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
-	
 	public static function preview_cancel_subscription( $input ) {
 		$subscription = self::cancellable( $input );
 
@@ -378,7 +368,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function cancel_subscription( $input ) {
 		$subscription = self::cancellable( $input );
 
@@ -410,7 +399,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
-	
 	public static function preview_delete_subscription( $input ) {
 		$subscription = self::deletable_subscription( $input );
 
@@ -431,7 +419,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function delete_subscription( $input ) {
 		$subscription = self::deletable_subscription( $input );
 
@@ -455,7 +442,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	private static function deletable_subscription( $input ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -479,7 +465,6 @@ class UR_Abilities_Subscriptions {
 	 * @param string $message Plain sentence about the result.
 	 * @return array
 	 */
-	
 	public static function deleted( $id, $message ) {
 		return array(
 			'id'      => (int) $id,
@@ -494,7 +479,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error User, plan name and form fields.
 	 */
-	
 	private static function assignment( $input ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -555,7 +539,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	private static function extendable( $input ) {
 		$subscription = self::changeable_subscription( $input['id'] );
 
@@ -589,7 +572,6 @@ class UR_Abilities_Subscriptions {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	private static function cancellable( $input ) {
 		return self::changeable_subscription( $input['id'] );
 	}
@@ -600,7 +582,6 @@ class UR_Abilities_Subscriptions {
 	 * @param int $id Subscription ID.
 	 * @return array|WP_Error
 	 */
-	
 	private static function changeable_subscription( $id ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -636,7 +617,6 @@ class UR_Abilities_Subscriptions {
 	 * @param int $id Subscription ID.
 	 * @return array|WP_Error
 	 */
-	
 	private static function subscription_by_id( $id ) {
 		$row = ( new \WPEverest\URMembership\Admin\Repositories\SubscriptionRepository() )->retrieve( $id );
 
@@ -649,7 +629,6 @@ class UR_Abilities_Subscriptions {
 	 * @param object $subscription Subscription row.
 	 * @return array
 	 */
-	
 	private static function subscription( $subscription ) {
 		$user = get_userdata( $subscription->user_id );
 

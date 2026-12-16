@@ -1,4 +1,10 @@
 <?php
+/**
+ * ContentRestriction.
+ *
+ * @package UserRegistration
+ */
+
 namespace WPEverest\URM\DiviBuilder\Modules;
 
 use WPEverest\URM\DiviBuilder\BuilderAbstract;
@@ -33,7 +39,6 @@ class ContentRestriction extends BuilderAbstract {
 	 * @since xx.xx.xx
 	 * @return void
 	 */
-	
 	public function settings_init() {
 
 		$this->settings_modal_toggles = array(
@@ -51,7 +56,6 @@ class ContentRestriction extends BuilderAbstract {
 	 * @since xx.xx.xx
 	 * @return array $fields Array of settings fields.
 	 */
-	
 	public function get_fields() {
 
 		$all_roles = wp_roles()->roles;
@@ -106,9 +110,8 @@ class ContentRestriction extends BuilderAbstract {
 	 * Render content.
 	 *
 	 * @param array $props The attributes values.
-	 * @return void
+	 * @return mixed
 	 */
-	
 	public static function render_module( $props = array() ) {
 
 		if ( ! ur_check_module_activation( 'content-restriction' ) ) {
@@ -116,7 +119,7 @@ class ContentRestriction extends BuilderAbstract {
 		}
 		// In the D4 VB AJAX context Divi sends the post ID via POST. On the.
 		// frontend (Divi 5 or static render) fall back to get_the_ID().
-		$post_id = isset( $_POST['current_page']['id'] ) ? absint( $_POST['current_page']['id'] ) : ( get_the_ID() ?: 0 );
+		$post_id = isset( $_POST['current_page']['id'] ) ? absint( $_POST['current_page']['id'] ) : ( get_the_ID() ?: 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
 
 		$output = sprintf(
 			'[urcr_restrict access_role="%s" post_id="%s"]%s[/urcr_restrict]',

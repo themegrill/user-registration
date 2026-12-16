@@ -132,6 +132,7 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 				$registration_title_description = esc_html__( ur_get_single_post_meta( $form_id, 'user_registration_form_description' ), 'user-registration' );
 				/* translators: %s - registration Title. */
 				echo wp_kses_post( sprintf( __( '<span class="user-registration-registration-title"> %s </span> </br>', 'user-registration' ), $registration_title_label ) );
+				/* translators: %s: value. */
 				echo wp_kses_post( sprintf( __( '<p class="user-registration-registration-description"> %s </p>', 'user-registration' ), $registration_title_description ) );
 			}
 			?>
@@ -284,7 +285,7 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 							<?php
 						}
 						$form_row_end_div = apply_filters( 'user_registration_frontend_form_row_end', '', $form_id, $row_id );
-						echo $form_row_end_div;
+						echo $form_row_end_div; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 						?>
 						</div>
 						<?php

@@ -1,4 +1,10 @@
 <?php
+/**
+ * User registration content restriction.
+ *
+ * @package UserRegistration
+ */
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -11,7 +17,6 @@ class User_Registration_Content_Restriction {
 	/**
 	 * FlashToolkit Constructor.
 	 */
-	
 	public function __construct() {
 
 		$this->define( 'URCR_TEMPLATES_DIR', UR()->plugin_path() . '/templates/modules/content-restriction/' );
@@ -22,10 +27,9 @@ class User_Registration_Content_Restriction {
 	/**
 	 * Define constant if not already set.
 	 *
-	 * @param string      $name
-	 * @param string|bool $value
+	 * @param string      $name Name.
+	 * @param string|bool $value Value.
 	 */
-	
 	private function define( $name, $value ) {
 		if ( ! defined( $name ) ) {
 			define( $name, $value );
@@ -39,7 +43,6 @@ class User_Registration_Content_Restriction {
 	 *
 	 * @return bool
 	 */
-	
 	private function is_request( $type ) {
 		switch ( $type ) {
 			case 'admin':
@@ -56,7 +59,6 @@ class User_Registration_Content_Restriction {
 	/**
 	 * Includes.
 	 */
-	
 	private function includes() {
 
 		if ( $this->is_request( 'admin' ) ) {

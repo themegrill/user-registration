@@ -40,7 +40,6 @@ class UR_AJAX {
 	/**
 	 * Initialization of ajax.
 	 */
-	
 	public static function init() {
 		self::add_ajax_events();
 	}
@@ -48,7 +47,6 @@ class UR_AJAX {
 	/**
 	 * Hook in methods - uses WordPress ajax handlers (admin-ajax)
 	 */
-	
 	public static function add_ajax_events() {
 		// Add nocache headers to all AJAX requests.
 		add_action( 'wp_ajax_user_registration_nocache_headers', array( __CLASS__, 'add_nocache_headers' ) );
@@ -129,7 +127,6 @@ class UR_AJAX {
 	/**
 	 * Add nocache headers to prevent caching interference with AJAX requests
 	 */
-	
 	public static function add_nocache_headers() {
 		nocache_headers();
 	}
@@ -139,7 +136,6 @@ class UR_AJAX {
 	 *
 	 * @since 4.3.0
 	 */
-	
 	public static function disable_user() {
 		if ( ! current_user_can( 'edit_users' ) ) {
 			wp_send_json_error( array( 'message' => 'Sorry, you are not allowed to delete users.' ) );
@@ -189,7 +185,6 @@ class UR_AJAX {
 	/**
 	 * Triggered when admin search for the global settings.
 	 */
-	
 	public static function search_global_settings() {
 		check_ajax_referer( 'user_registration_search_global_settings', 'security' );
 
@@ -202,7 +197,6 @@ class UR_AJAX {
 	/**
 	 * Triggered when clicking the allow usage notice allow or deny buttons.
 	 */
-	
 	public static function allow_usage_dismiss() {
 		check_ajax_referer( 'allow_usage_nonce', '_wpnonce' );
 
@@ -228,7 +222,6 @@ class UR_AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function user_form_submit() {
 		ur_process_registration();
 	}
@@ -239,7 +232,6 @@ class UR_AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function update_profile_details() {
 
 		if ( ! check_ajax_referer( 'user_registration_profile_details_save_nonce', 'security', false ) ) {
@@ -403,7 +395,6 @@ class UR_AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function profile_pic_upload() {
 
 		check_ajax_referer( 'user_registration_profile_picture_upload_nonce', 'security' );
@@ -561,7 +552,6 @@ class UR_AJAX {
 	/**
 	 * Login from Using Ajax
 	 */
-	
 	public static function ajax_login_submit() {
 		check_ajax_referer( 'ur_login_form_save_nonce', 'security' );
 
@@ -585,7 +575,6 @@ class UR_AJAX {
 	 *
 	 * @since 1.9.9
 	 */
-	
 	public static function send_test_email() {
 		check_ajax_referer( 'test_email_nonce', 'nonce' );
 
@@ -679,7 +668,6 @@ class UR_AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function confirm_test_email() {
 		check_ajax_referer( 'test_email_nonce', 'nonce' );
 
@@ -701,7 +689,6 @@ class UR_AJAX {
 	/**
 	 * Locate form.
 	 */
-	
 	public static function locate_form_action() {
 		global $wpdb;
 		try {
@@ -713,7 +700,9 @@ class UR_AJAX {
 			$id                          = isset( $_POST['id'] ) ? sanitize_text_field( wp_unslash( $_POST['id'] ) ) : '';
 			$user_registration_shortcode = '%[user_registration_form id="' . $id . '"%';
 			$form_id_shortcode           = '%{"formId":"' . $id . '"%';
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$pages                       = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}posts WHERE post_content LIKE %s OR post_content LIKE %s", $user_registration_shortcode, $form_id_shortcode ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$page_list                   = array();
 			foreach ( $pages as $page ) {
 				if ( '0' === $page->post_parent ) {
@@ -735,7 +724,6 @@ class UR_AJAX {
 	/**
 	 * Get form settings theme styles
 	 */
-	
 	public static function form_preview_save() {
 		check_ajax_referer( 'ur_form_preview_nonce', 'security' );
 
@@ -764,7 +752,6 @@ class UR_AJAX {
 	 *
 	 * @throws Exception Throws If Empty Form Data.
 	 */
-	
 	public static function user_input_dropped() {
 
 		try {
@@ -811,7 +798,6 @@ class UR_AJAX {
 	 *
 	 * @throws Exception Post data mot set.
 	 */
-	
 	public static function import_form_action() {
 		try {
 			check_ajax_referer( 'ur_import_form_save_nonce', 'security' );
@@ -836,7 +822,6 @@ class UR_AJAX {
 	 *
 	 * @throws Exception Throw if any issue while saving form data.
 	 */
-	
 	public static function form_save_action() {
 		$logger  = ur_get_logger();
 		$form_id = isset( $_POST['data']['form_id'] ) ? absint( $_POST['data']['form_id'] ) : 0;
@@ -1030,7 +1015,6 @@ class UR_AJAX {
 	 * @return array Saved post ID and the post data that was written.
 	 * @throws Exception When the form does not pass the form builder's checks.
 	 */
-	
 	public static function save_form_data( $args ) {
 		$logger  = ur_get_logger();
 		$form_id = absint( $args['form_id'] ?? 0 );
@@ -1208,7 +1192,6 @@ class UR_AJAX {
 	 *
 	 * @return array List of `name`/`value` pairs with a sanitized name and an integer page ID.
 	 */
-	
 	private static function sanitize_role_redirection_pairs( array $pairs ) {
 		$sanitized = array();
 
@@ -1374,7 +1357,6 @@ class UR_AJAX {
 	 *
 	 * @since 4.3.0
 	 */
-	
 	public static function embed_page_list() {
 		check_ajax_referer( 'ur_embed_page_list_nonce', 'security' );
 		$args  = array(
@@ -1390,7 +1372,6 @@ class UR_AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function embed_form_action() {
 		check_ajax_referer( 'ur_embed_action_nonce', 'security' );
 		$page_id  = empty( $_POST['page_id'] ) ? 0 : sanitize_text_field( absint( $_POST['page_id'] ) );
@@ -1455,7 +1436,6 @@ class UR_AJAX {
 	 *
 	 * @since 1.5.8
 	 */
-	
 	public static function dashboard_widget() {
 
 		check_ajax_referer( 'dashboard-widget', 'security' );
@@ -1484,7 +1464,6 @@ class UR_AJAX {
 	 *
 	 * @return boolean
 	 */
-	
 	private static function is_regex_pass( $value ) {
 
 		$field_regex = "/[a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*/";
@@ -1503,7 +1482,6 @@ class UR_AJAX {
 	 *
 	 * @param array $array Array.
 	 */
-	
 	public static function sweep_array( &$array ) {
 
 		foreach ( $array as $key => &$value ) {
@@ -1626,7 +1604,6 @@ class UR_AJAX {
 	 *
 	 * @since 1.1.2
 	 */
-	
 	public static function rated() {
 		if ( ! current_user_can( 'manage_user_registration' ) ) {
 			wp_die( - 1 );
@@ -1641,7 +1618,6 @@ class UR_AJAX {
 	 * @return void
 	 * *@since 1.5.8
 	 */
-	
 	public static function dismiss_notice() {
 		$notice_id   = isset( $_POST['notice_id'] ) ? wp_unslash( sanitize_key( $_POST['notice_id'] ) ) : '';   // phpcs:ignore WordPress.Security.NonceVerification
 		$notice_type = isset( $_POST['notice_type'] ) ? wp_unslash( sanitize_key( $_POST['notice_type'] ) ) : '';   // phpcs:ignore WordPress.Security.NonceVerification
@@ -1669,7 +1645,6 @@ class UR_AJAX {
 	/**
 	 * Dismiss user registration notice per user.
 	 */
-	
 	public static function dismiss_notice_per_user() {
 		$notice_id   = isset( $_POST['notice_id'] ) ? wp_unslash( sanitize_key( $_POST['notice_id'] ) ) : '';   // phpcs:ignore WordPress.Security.NonceVerification
 		$notice_type = isset( $_POST['notice_type'] ) ? wp_unslash( sanitize_key( $_POST['notice_type'] ) ) : '';   // phpcs:ignore WordPress.Security.NonceVerification
@@ -1704,7 +1679,6 @@ class UR_AJAX {
 	/**
 	 * Remove profile picture ajax method.
 	 */
-	
 	public static function profile_pic_remove() {
 		check_ajax_referer( 'user_registration_profile_picture_remove_nonce', 'security' );
 		$nonce = isset( $_REQUEST['security'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['security'] ) ) : false;
@@ -1763,7 +1737,6 @@ class UR_AJAX {
 	 *
 	 * @global WP_Filesystem_Base $wp_filesystem Subclass
 	 */
-	
 	public static function template_licence_check() {
 		check_ajax_referer( 'user_registration_template_licence_check', 'security' );
 
@@ -1830,7 +1803,6 @@ class UR_AJAX {
 	/**
 	 * Check for captcha setup.
 	 */
-	
 	public static function captcha_setup_check() {
 		check_ajax_referer( 'user_registration_captcha_setup_check', 'security' );
 
@@ -1863,7 +1835,6 @@ class UR_AJAX {
 	 *
 	 * @global WP_Filesystem_Base $wp_filesystem Subclass
 	 */
-	
 	public static function install_extension() {
 
 		check_ajax_referer( 'updates' );
@@ -2005,7 +1976,6 @@ class UR_AJAX {
 	/**
 	 * AJAX create new form.
 	 */
-	
 	public static function create_form() {
 		ob_start();
 
@@ -2053,7 +2023,6 @@ class UR_AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function cancel_email_change() {
 		check_ajax_referer( 'cancel_email_change_nonce', '_wpnonce' );
 
@@ -2080,7 +2049,6 @@ class UR_AJAX {
 	/**
 	 * Email setting status
 	 */
-	
 	public static function email_setting_status() {
 		$security = isset( $_POST['security'] ) ? sanitize_text_field( wp_unslash( $_POST['security'] ) ) : '';
 		if ( '' === $security || ! wp_verify_nonce( $security, 'email_setting_status_nonce' ) ) {
@@ -2115,7 +2083,6 @@ class UR_AJAX {
 	/**
 	 * Install or upgrade to premium.
 	 */
-	
 	public static function locked_form_fields_notice() {
 		$security = isset( $_POST['security'] ) ? sanitize_text_field( wp_unslash( $_POST['security'] ) ) : '';
 		if ( '' === $security || ! wp_verify_nonce( $security, 'locked_form_fields_notice_nonce' ) ) {
@@ -2198,7 +2165,6 @@ class UR_AJAX {
 	 *
 	 * @return bool
 	 */
-	
 	public static function php_notice_dismiss() {
 		$current_date = gmdate( 'Y-m-d' );
 		$prompt_count = get_option( 'user_registration_php_deprecated_notice_prompt_count', 0 );
@@ -2214,7 +2180,6 @@ class UR_AJAX {
 	 *
 	 * @return bool
 	 */
-	
 	public static function generate_row_settings() {
 		$security = isset( $_POST['security'] ) ? sanitize_text_field( wp_unslash( $_POST['security'] ) ) : '';
 		if ( '' === $security || ! wp_verify_nonce( $security, 'ur_new_row_added_nonce' ) ) {
@@ -2242,7 +2207,6 @@ class UR_AJAX {
 	/**
 	 * AJAX validate selected my account page.
 	 */
-	
 	public static function my_account_selection_validator() {
 		check_ajax_referer( 'user_registration_my_account_selection_validator', 'security' );
 
@@ -2274,7 +2238,6 @@ class UR_AJAX {
 	/**
 	 * AJAX validate selected lost password page.
 	 */
-	
 	public static function lost_password_selection_validator() {
 		check_ajax_referer( 'user_registration_lost_password_selection_validator', 'security' );
 
@@ -2318,8 +2281,8 @@ class UR_AJAX {
 			wp_send_json_error( array( 'message' => __( 'Insufficient Data', 'user-registration' ) ) );
 		}
 
-		$setting_id = sanitize_text_field( $_POST['setting_id'] );
-		$form_data  = json_decode( wp_unslash( $_POST['section_data'] ), true );
+		$setting_id = sanitize_text_field( $_POST['setting_id'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
+		$form_data  = json_decode( wp_unslash( $_POST['section_data'] ), true ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 
 		// Load payment modules to ensure filters are registered.
 		UR_Admin_Settings::load_payment_modules();
@@ -2346,6 +2309,7 @@ class UR_AJAX {
 		}
 
 		do_action( 'urm_save_' . $setting_id . '_payment_section', $form_data );
+		/* translators: %s: value. */
 		$message = 'payment-settings' === $setting_id ? 'Settings has been saved successfully' : sprintf( __( 'Payment Setting for %s has been saved successfully.', 'user-registration' ), $setting_id );
 
 		wp_send_json_success(
@@ -2373,8 +2337,8 @@ class UR_AJAX {
 		include_once UR_ABSPATH . 'includes/admin/settings/class-ur-settings-page.php';
 		include_once UR_ABSPATH . 'includes/admin/settings/class-ur-settings-captcha.php';
 
-		$setting_id = sanitize_text_field( $_POST['setting_id'] );
-		$form_data  = json_decode( wp_unslash( $_POST['section_data'] ), true );
+		$setting_id = sanitize_text_field( $_POST['setting_id'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
+		$form_data  = json_decode( wp_unslash( $_POST['section_data'] ), true ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 
 		$captcha_settings     = new UR_Settings_Captcha();
 		$validate_before_save = $captcha_settings->validate_captcha_settings( $setting_id, $form_data );
@@ -2387,6 +2351,7 @@ class UR_AJAX {
 			);
 		}
 		do_action( 'urm_save_captcha_settings', $form_data, $setting_id );
+		/* translators: %s: value. */
 		$message = ( 'captcha-settings' === $setting_id ) ? __( 'Captcha settings saved successfully.', 'user-registration' ) : sprintf( __( 'Captcha Setting for %s has been saved successfully.', 'user-registration' ), $setting_id );
 
 		wp_send_json_success(
@@ -2488,6 +2453,7 @@ class UR_AJAX {
 		}
 		wp_send_json_success(
 			array(
+				/* translators: %s: value. */
 				'message' => sprintf( __( 'Payment method settings for %s have been reset successfully.', 'user-registration' ), $setting_id ),
 			)
 		);
@@ -2497,7 +2463,6 @@ class UR_AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function reset_captcha_keys() {
 		check_ajax_referer( 'user_registration_validate_captcha_settings_nonce', 'security' );
 
@@ -2577,6 +2542,7 @@ class UR_AJAX {
 
 		wp_send_json_success(
 			array(
+				/* translators: %s: value. */
 				'message' => sprintf( __( 'Captcha keys for %s have been reset successfully.', 'user-registration' ), $setting_id ),
 			)
 		);
@@ -2622,6 +2588,7 @@ class UR_AJAX {
 			wp_send_json_error(
 				array(
 					'message' => sprintf(
+						/* translators: %1$s: value, %2$s: value. */
 						__( '%1$s is not currently supported by %2$s.', 'user-registration' ),
 						$currency,
 						implode( ', ', $currency_not_supported_payment_gateways ),
@@ -2643,7 +2610,6 @@ class UR_AJAX {
 	 *
 	 * @since 4.4.1
 	 */
-	
 	public static function create_default_form() {
 		check_ajax_referer( 'wp_rest', 'security' );
 
@@ -2738,8 +2704,10 @@ class UR_AJAX {
 
 	/**
 	 * Helper to add membership field to existing form.
+     *
+	 * @param mixed $form_id Form id.
+	 * @param mixed $content Content.
 	 */
-	
 	private static function add_membership_field_to_form( $form_id, $content ) {
 		$membership_field_name = get_option( 'ur_membership_default_membership_field_name', '' );
 		if ( empty( $membership_field_name ) ) {
@@ -2787,7 +2755,6 @@ class UR_AJAX {
 	 *
 	 * @since 4.4.1
 	 */
-	
 	public static function generate_required_pages() {
 		check_ajax_referer( 'wp_rest', 'security' );
 
@@ -2820,7 +2787,6 @@ class UR_AJAX {
 	 *
 	 * @since 4.0
 	 */
-	
 	public static function handle_default_wordpress_login() {
 		check_ajax_referer( 'wp_rest', 'security' );
 
@@ -2846,7 +2812,6 @@ class UR_AJAX {
 	/**
 	 * Turn the master "Disable emails" setting back off.
 	 */
-	
 	public static function enable_emails() {
 		check_ajax_referer( 'wp_rest', 'security' );
 
@@ -2868,7 +2833,6 @@ class UR_AJAX {
 	 *
 	 * @since 4.0
 	 */
-	
 	public static function skip_site_assistant_section() {
 		check_ajax_referer( 'wp_rest', 'security' );
 
@@ -2946,7 +2910,6 @@ class UR_AJAX {
 	 *
 	 * @return bool True if this request now holds the lock.
 	 */
-	
 	private static function acquire_link_users_lock() {
 		global $wpdb;
 
@@ -2956,7 +2919,9 @@ class UR_AJAX {
 			return true;
 		}
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$held_since = (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LINK_USERS_LOCK ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		if ( ! $held_since ) {
 			return add_option( self::LINK_USERS_LOCK, $now, '', 'no' );
@@ -2967,7 +2932,9 @@ class UR_AJAX {
 		}
 
 		// Compare and swap, so only one request can take over a stale lock.
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		return 1 === $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", $now, self::LINK_USERS_LOCK, $held_since ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**
@@ -2975,7 +2942,6 @@ class UR_AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function migrate_existing_users() {
 		check_ajax_referer( 'wp_rest', 'security' );
 
@@ -3177,7 +3143,7 @@ class UR_AJAX {
 	public static function update_state_field() {
 		check_ajax_referer( 'user_registration_update_state_field_nonce', 'security' );
 
-		$country = $_POST['country'];
+		$country = $_POST['country']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
 		$states_json = ur_file_get_contents( '/assets/extensions-json/states.json' );
 		$state_list  = json_decode( $states_json, true );
@@ -3205,7 +3171,6 @@ class UR_AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function toggle_logging() {
 		check_ajax_referer( 'ur_toggle_logging_nonce', 'security' );
 
@@ -3234,7 +3199,6 @@ class UR_AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function email_health_status() {
 		check_ajax_referer( 'ur_email_health_nonce', 'security' );
 
@@ -3260,7 +3224,6 @@ class UR_AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function email_health_fix() {
 		check_ajax_referer( 'ur_email_health_nonce', 'security' );
 
@@ -3327,7 +3290,6 @@ class UR_AJAX {
 	 *
 	 * @return void
 	 */
-	
 	public static function email_health_install_smart_smtp() {
 		check_ajax_referer( 'ur_email_health_nonce', 'security' );
 

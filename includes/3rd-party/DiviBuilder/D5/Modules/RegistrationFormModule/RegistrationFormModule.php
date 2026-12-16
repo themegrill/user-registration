@@ -26,7 +26,6 @@ class RegistrationFormModule implements DependencyInterface {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public function load(): void {
 		ModuleRegistration::register_module(
 			__DIR__,
@@ -46,7 +45,6 @@ class RegistrationFormModule implements DependencyInterface {
 	 * @param WP_Block $block   Block instance (unused).
 	 * @return string Rendered HTML.
 	 */
-	
 	public static function render_callback( array $attrs, string $content, WP_Block $block ): string {
 		$d5_values  = $attrs['content']['innerContent']['desktop']['value'] ?? array();
 		$form_id    = absint( $d5_values['formId'] ?? 0 );
@@ -77,6 +75,7 @@ class RegistrationFormModule implements DependencyInterface {
 			return apply_filters(
 				'ur_register_pre_form_message',
 				'<p class="alert" id="ur_register_pre_form_message">' . sprintf(
+					/* translators: %1$1s: value, %2$2s: value. */
 					__( 'You are currently logged in as %1$1s. %2$2s', 'user-registration' ),
 					'<a href="#" title="' . esc_attr( $display_name ) . '">' . esc_html( $display_name ) . '</a>',
 					'<a href="' . wp_logout_url( $current_url ) . '" title="' . __( 'Log out of this account.', 'user-registration' ) . '">' . __( 'Logout', 'user-registration' ) . '  &raquo;</a>'

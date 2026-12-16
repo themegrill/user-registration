@@ -6,7 +6,6 @@
  * @version 1.0.2
  */
 
-
 if ( file_exists( UR()->plugin_path() . '/vendor/autoload.php' ) ) {
 	require_once UR()->plugin_path() . '/vendor/autoload.php';
 }

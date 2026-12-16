@@ -11,6 +11,9 @@ namespace WPEverest\URMembership;
 use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 
+/**
+ * Crons class.
+ */
 class Crons {
 
 	/**
@@ -42,7 +45,6 @@ class Crons {
 	/**
 	 * Retry payments check for failed subscriptions.
 	 */
-	
 	public function payment_retry_check() {
 		$subscription_service = new SubscriptionService();
 		$subscription_service->daily_payment_retry_check();
@@ -53,7 +55,6 @@ class Crons {
 	 *
 	 * @return void
 	 */
-	
 	public function run_daily_delayed_membership_subscriptions() {
 		$subscription_service = new SubscriptionService();
 		$subscription_service->run_daily_delayed_membership_subscriptions();
@@ -64,7 +65,6 @@ class Crons {
 	 *
 	 * @return void
 	 */
-	
 	public function membership_renewal_check() {
 		// Each subscription is matched to the reminder of the renewal behaviour it was created under.
 		if ( ! ur_option_checked( 'user_registration_membership_enable_renewal_reminder_user_email', true ) ) {
@@ -75,11 +75,10 @@ class Crons {
 	}
 
 	/**
-	 * membership_expiring_soon_check
+	 * Membership_expiring_soon_check
 	 *
 	 * @return void
 	 */
-	
 	public function membership_expiring_soon_check() {
 
 		if ( ! ur_option_checked( 'user_registration_membership_enable_expiring_soon_user_email', true ) ) {
@@ -104,24 +103,22 @@ class Crons {
 	}
 
 	/**
-	 * membership_expiration_check
+	 * Membership_expiration_check
 	 * Check for memberships that have passed their expiry date and mark them as expired
 	 *
 	 * @return void
 	 */
-	
 	public function membership_expiration_check() {
 		$subscription_service = new SubscriptionService();
 		$subscription_service->daily_membership_expiration_check();
 	}
 
 	/**
-	 * membership_missed_payment_check
+	 * Membership_missed_payment_check
 	 * Check for memberships that have missed payments and add related details.
 	 *
 	 * @return void
 	 */
-	
 	public function membership_missed_payment_check() {
 		$subscription_service = new SubscriptionService();
 		$subscription_service->membership_missed_payment_check();
@@ -134,7 +131,6 @@ class Crons {
 	 *
 	 * @return void
 	 */
-	
 	public function retry_upgrade_cancellations() {
 		( new StripeService() )->retry_pending_upgrade_cancellations();
 	}

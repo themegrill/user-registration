@@ -1,4 +1,9 @@
 <?php
+/**
+ * Subscriptions.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Subscriptions;
 
@@ -7,6 +12,9 @@ use WPEverest\URMembership\Admin\Repositories\SubscriptionRepository;
 
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * Subscriptions class.
+ */
 class Subscriptions {
 
 	/**
@@ -83,7 +91,6 @@ class Subscriptions {
 	 *
 	 * @since 5.3
 	 */
-	
 	public function render_cancel_failed_notice() {
 		$page   = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$failed = isset( $_GET['cancel_failed'] ) ? absint( $_GET['cancel_failed'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended

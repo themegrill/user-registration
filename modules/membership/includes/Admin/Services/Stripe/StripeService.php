@@ -1,4 +1,9 @@
 <?php
+/**
+ * StripeService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services\Stripe;
 
@@ -80,8 +85,9 @@ class StripeService {
 
 	/**
 	 * Construct.
+     *
+     * @throws Exception Thrown when the request fails.
 	 */
-	
 	public function __construct() {
 
 		// Initialize necessary repositories.
@@ -123,7 +129,6 @@ class StripeService {
 	 *
 	 * @return array
 	 */
-	
 	public static function get_stripe_settings() {
 		$is_enabled        = get_option( 'user_registration_stripe_enabled', '' );
 		$stripe_default    = ur_string_to_bool( get_option( 'urm_is_new_installation', false ) );
@@ -150,7 +155,6 @@ class StripeService {
 	 * @param string $payment_method_id Stripe PaymentMethod ID (pm_...).
 	 * @return array
 	 */
-	
 	public function validate_card_mode( $payment_method_id ) {
 		$stripe_settings = self::get_stripe_settings();
 		$mode            = $stripe_settings['mode'];
@@ -199,7 +203,6 @@ class StripeService {
 	 *
 	 * @return string[]
 	 */
-	
 	public static function get_handled_webhook_events() {
 		return array(
 			'invoice.payment_succeeded',
@@ -222,7 +225,6 @@ class StripeService {
 	 * @param string $mode 'test' or 'live'.
 	 * @return array
 	 */
-	
 	public static function create_webhook( $mode ) {
 		if ( ! class_exists( 'Stripe\Stripe' ) ) {
 			require_once plugin_dir_path( __FILE__ ) . 'lib/stripe-php/init.php';
@@ -319,7 +321,6 @@ class StripeService {
 	/**
 	 * Ensure webhook exists for current mode (for backwards compatibility on first payment).
 	 */
-	
 	public static function ensure_webhook_for_current_mode() {
 		$settings = self::get_stripe_settings();
 		$mode     = isset( $settings['mode'] ) ? $settings['mode'] : 'test';
@@ -356,7 +357,6 @@ class StripeService {
 	 * @param bool  $should_create_new_price Should create new price.
 	 * @return array|void
 	 */
-	
 	public function create_stripe_product_and_price( $post_data, $meta_data, $should_create_new_price ) {
 		$product_version = UR_PRO_ACTIVE ? '6.1.4' : '5.1.5';
 		ur_deprecated_function( __METHOD__, $product_version, 'sync_product_and_price_in_stripe' );
@@ -369,7 +369,6 @@ class StripeService {
 	 * @param array $membership Membership data.
 	 * @return array|void
 	 */
-	
 	public function sync_product_and_price_in_stripe( $membership ) {
 
 		if ( empty( $membership ) ) {
@@ -461,7 +460,6 @@ class StripeService {
 	 * @param string|array $field     Mapped field name, or names for a multiselect.
 	 * @return string
 	 */
-	
 	private function get_synced_value( $member_id, $field ) {
 		// Moved to ur_get_synced_field_value() in core so Mollie (a separate plugin) can reuse it instead of duplicating.
 		return ur_get_synced_field_value( $member_id, $field );
@@ -475,7 +473,6 @@ class StripeService {
 	 * @param string $username   Username, used when sync does not map a name.
 	 * @return array
 	 */
-	
 	private function build_customer_payload( $member_id, $user_email, $username ) {
 		$payload = array(
 			'email' => $user_email,
@@ -581,7 +578,6 @@ class StripeService {
 	 * @param array $response_data Response data.
 	 * @return array
 	 */
-	
 	public function process_stripe_payment( $payment_data, $response_data ) {
 		self::ensure_webhook_for_current_mode();
 		$currency   = get_option( 'user_registration_payment_currency', 'USD' );
@@ -909,10 +905,9 @@ class StripeService {
 	 * @param array       $response    Base response array.
 	 * @param string      $message     User-facing error message.
 	 * @param string|null $log_message Optional. Message for PaymentGatewayLogging::log_error.
-	 * @param array       $log_context Optional. Context for log
+	 * @param array       $log_context Optional. Context for log.
 	 * @return array
 	 */
-	
 	private function update_order_error( array $response, $message, $log_message = null, $log_context = array() ) {
 		$response['status']  = false;
 		$response['message'] = $message;
@@ -928,7 +923,6 @@ class StripeService {
 	 * @param array $data Data from frontend.
 	 * @return array
 	 */
-	
 	public function update_order( $data ) {
 		$payment_status         = sanitize_text_field( $data['payment_status'] );
 		$member_id              = isset( $_POST['member_id'] ) ? absint( wp_unslash( $_POST['member_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -1494,7 +1488,7 @@ class StripeService {
 	/**
 	 * Sends an email.
 	 *
-	 * @param int   $id                 The ID of the order.
+	 * @param int   $ID                 The ID of the order.
 	 * @param mixed $member_subscription The subscription details of the member.
 	 * @param array $membership_metas   Metadata related to the membership.
 	 * @param int   $member_id          The ID of the member.
@@ -1503,7 +1497,6 @@ class StripeService {
 	 *
 	 * @return array The result of the email operation.
 	 */
-	
 	public function sendEmail( int $ID, $member_subscription, array $membership_metas, int $member_id, array $response, $is_upgrading = false ): array {
 		$email_service = new EmailService();
 		$order_detail  = $this->orders_repository->get_order_detail( $ID );
@@ -1561,7 +1554,6 @@ class StripeService {
 	 * @param int|string $membership_id      Membership ID.
 	 * @return bool
 	 */
-	
 	private function is_renewing_membership( $membership_process, $membership_id ) {
 		return ! empty( $membership_process['renew'] ) && in_array( absint( $membership_id ), array_map( 'absint', (array) $membership_process['renew'] ), true );
 	}
@@ -1575,7 +1567,6 @@ class StripeService {
 	 * @param array $order Order row (needs `ID`, `user_id`, `item_id` and `order_type`).
 	 * @return bool
 	 */
-	
 	private function is_amount_checked_order( $order ) {
 		if ( 'paid' !== ( $order['order_type'] ?? '' ) || $this->is_team_order( $order['ID'] ) ) {
 			return false;
@@ -1596,7 +1587,6 @@ class StripeService {
 	 * @param int|string $order_id Order ID.
 	 * @return bool
 	 */
-	
 	private function is_team_order( $order_id ) {
 		return ! empty(
 			get_posts(
@@ -1623,7 +1613,6 @@ class StripeService {
 	 * @param array                 $order  Order row (needs `ID` and `total_amount`).
 	 * @return bool
 	 */
-	
 	private function is_payment_intent_covering_order( $intent, $order ) {
 		$local_currency = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order['ID'], 'local_currency' );
 
@@ -1651,7 +1640,6 @@ class StripeService {
 	 * @param int|string $membership_id Membership ID.
 	 * @return void
 	 */
-	
 	private function clear_renewal_marker( $member_id, $membership_id ) {
 		$membership_process          = urm_get_membership_process( $member_id );
 		$membership_process['renew'] = array_values(
@@ -1674,7 +1662,6 @@ class StripeService {
 	 * @param int|string $member_id Pending member user ID.
 	 * @return bool
 	 */
-	
 	private function can_discard_pending_member( $member_id ) {
 		return absint( $member_id ) === get_current_user_id() || current_user_can( 'edit_users' ) || ( ! is_user_logged_in() && \WPEverest\URMembership\AJAX::verify_pending_member_session( absint( $member_id ) ) );
 	}
@@ -1688,7 +1675,6 @@ class StripeService {
 	 * @param int|string $member_id Member user ID.
 	 * @return bool
 	 */
-	
 	private function is_existing_member( $member_id ) {
 		return $this->orders_repository->has_completed_order_for_user( absint( $member_id ) );
 	}
@@ -1703,7 +1689,6 @@ class StripeService {
 	 * @param string $stripe_subscription_id Optional confirmed Stripe subscription ID.
 	 * @return array Subscription columns to apply, or empty array for delayed/non-deferred upgrades.
 	 */
-	
 	private function apply_deferred_stripe_upgrade( int $member_id, array $member_order, string $stripe_subscription_id = '' ): array {
 		$next_subscription     = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
 		$previous_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
@@ -1761,7 +1746,6 @@ class StripeService {
 	 *
 	 * @return void
 	 */
-	
 	public function retry_pending_upgrade_cancellations(): void {
 		$member_ids = array();
 		$page       = 1;
@@ -1809,7 +1793,6 @@ class StripeService {
 	 * @param string $stripe_subscription_id Stripe subscription ID.
 	 * @return string 'active', 'trial', or '' when Stripe does not report it as paid or cannot be reached.
 	 */
-	
 	private function get_live_local_subscription_status( string $stripe_subscription_id ): string {
 		try {
 			$stripe_status = \Stripe\Subscription::retrieve( $stripe_subscription_id )->status;
@@ -1838,7 +1821,6 @@ class StripeService {
 	 * @param string     $new_stripe_status   Status Stripe reported for the new subscription.
 	 * @return void
 	 */
-	
 	private function stop_replaced_subscription( $old_subscription_id, $new_subscription_id, $member_id, $new_stripe_status ) {
 		if ( empty( $old_subscription_id ) || $old_subscription_id === $new_subscription_id || 0 !== strpos( (string) $old_subscription_id, 'sub_' ) || 0 === strpos( (string) $old_subscription_id, 'sub_sched_' ) ) {
 			return;
@@ -1903,7 +1885,6 @@ class StripeService {
 	 * @param int    $team_id           Team ID.
 	 * @return array|\WP_Error
 	 */
-	
 	public function create_subscription( $customer_id, $payment_method_id, $member_id, $is_upgrading, $team_id ) {
 		self::ensure_webhook_for_current_mode();
 		$member_order     = $this->members_orders_repository->get_member_orders( $member_id );
@@ -2756,7 +2737,6 @@ class StripeService {
 	 * @return array
 	 * @throws ApiErrorException When Stripe API error occurs.
 	 */
-	
 	public function sync_coupon( $data, $old_coupon_data ) {
 
 		$currency         = get_option( 'user_registration_payment_currency', 'USD' );
@@ -2809,7 +2789,6 @@ class StripeService {
 	 * @param bool  $force_cancel  When true, cancel immediately; otherwise cancel at period end.
 	 * @return array
 	 */
-	
 	public function cancel_subscription( $order, $subscription, $force_cancel = false ) {
 
 		$response = array(
@@ -2953,7 +2932,6 @@ class StripeService {
 	 *
 	 * @return array Response with status flag and message.
 	 */
-	
 	public function reactivate_subscription( $subscription_id ) {
 		$response = array(
 			'status' => false,
@@ -3063,7 +3041,6 @@ class StripeService {
 	 * @param string $subscription_id Subscription ID.
 	 * @return void
 	 */
-	
 	public function handle_webhook( $event, $subscription_id ) {
 		// Verify that the event was sent by Stripe.
 		if ( isset( $event['id'] ) ) {
@@ -3127,7 +3104,6 @@ class StripeService {
 	 * @param array $event Stripe event.
 	 * @return void
 	 */
-	
 	public function handle_scheduled_subscription_started( $event ) {
 		$object      = isset( $event['data']['object'] ) ? $event['data']['object'] : array();
 		$schedule_id = isset( $object['schedule'] ) ? $object['schedule'] : '';
@@ -3176,7 +3152,6 @@ class StripeService {
 	 * @param string $subscription_id Subscription ID.
 	 * @return void
 	 */
-	
 	public function handle_succeeded_invoice( $event, $subscription_id ) {
 		$webhook_type = ! empty( $event['type'] ) ? $event['type'] : 'invoice.payment_succeeded';
 
@@ -3755,7 +3730,6 @@ class StripeService {
 	 * @param array $invoice Invoice object from a Stripe event.
 	 * @return array Timestamps under `start` and `end`; empty when the invoice carries no line period.
 	 */
-	
 	private function get_invoice_period( $invoice ) {
 		$period = array();
 
@@ -3784,7 +3758,6 @@ class StripeService {
 	 * @return string PaymentIntent id, or an empty string when no PaymentIntent paid the invoice.
 	 * @throws \Exception When the invoice cannot be fetched from Stripe.
 	 */
-	
 	private function get_invoice_payment_intent_id( $invoice ) {
 		$payment_intent_id = $this->extract_stripe_id( $invoice['payment_intent'] ?? null );
 		if ( ! empty( $payment_intent_id ) ) {
@@ -3814,7 +3787,6 @@ class StripeService {
 	 * @param string $subscription_id Subscription ID.
 	 * @return void
 	 */
-	
 	public function handle_failed_invoice( $event, $subscription_id ) {
 		PaymentGatewayLogging::log_webhook_received(
 			'stripe',
@@ -3906,7 +3878,6 @@ class StripeService {
 	 * @param array $event Event.
 	 * @return void
 	 */
-	
 	public function handle_failed_payment_intent( $event ) {
 		$payment_intent    = isset( $event['data']['object'] ) ? $event['data']['object'] : array();
 		$payment_intent_id = isset( $payment_intent['id'] ) ? $payment_intent['id'] : '';
@@ -3956,7 +3927,6 @@ class StripeService {
 	 * @param array $event Stripe event array.
 	 * @return void
 	 */
-	
 	public function handle_refunded_charge( $event ) {
 		$charge            = isset( $event['data']['object'] ) ? $event['data']['object'] : array();
 		$payment_intent_id = is_array( $charge )
@@ -4038,7 +4008,6 @@ class StripeService {
 	 * @param array|object|null $charge       Optional Stripe charge object/array from the refund event.
 	 * @return bool
 	 */
-	
 	private function order_belongs_to_current_subscription( $order, $subscription, $charge = null ) {
 		if ( ! empty( $order['item_id'] ) && ! empty( $subscription['item_id'] ) && (int) $order['item_id'] !== (int) $subscription['item_id'] ) {
 			return false;
@@ -4101,7 +4070,6 @@ class StripeService {
 	 * @param array|object|null $charge            Optional Stripe charge payload from the refund event.
 	 * @return bool True when the linked subscription was canceled; false when only the order was updated.
 	 */
-	
 	private function apply_refund_to_order_and_subscription( $order, $is_fully_refunded = true, $charge = null ) {
 		if ( empty( $order['ID'] ) ) {
 			return false;
@@ -4191,7 +4159,6 @@ class StripeService {
 	 * @param array|object|null $charge Optional Stripe charge payload from the refund event.
 	 * @return bool
 	 */
-	
 	private function is_refund_subscription_canceled( $order, $charge = null ) {
 		$subscription_id = ! empty( $order['subscription_id'] ) ? absint( $order['subscription_id'] ) : 0;
 		if ( ! $subscription_id ) {
@@ -4213,7 +4180,6 @@ class StripeService {
 	 * @param array $event Stripe event array.
 	 * @return void
 	 */
-	
 	public function handle_dispute_created( $event ) {
 		$dispute = isset( $event['data']['object'] ) ? $event['data']['object'] : array();
 		$order   = $this->resolve_order_from_dispute( $dispute );
@@ -4287,7 +4253,6 @@ class StripeService {
 	 * @param array $event Stripe event array.
 	 * @return void
 	 */
-	
 	public function handle_dispute_closed( $event ) {
 		$dispute        = isset( $event['data']['object'] ) ? $event['data']['object'] : array();
 		$dispute_status = isset( $dispute['status'] ) ? sanitize_text_field( $dispute['status'] ) : '';
@@ -4351,7 +4316,6 @@ class StripeService {
 	 * @param array $event Stripe event array.
 	 * @return void
 	 */
-	
 	public function handle_dispute_updated( $event ) {
 		$dispute = isset( $event['data']['object'] ) ? $event['data']['object'] : array();
 		$order   = $this->resolve_order_from_dispute( $dispute );
@@ -4391,7 +4355,6 @@ class StripeService {
 	 * @param array $dispute Stripe dispute.
 	 * @return bool
 	 */
-	
 	private function is_inquiry_dispute( $dispute ) {
 		return isset( $dispute['status'] ) && 0 === strpos( (string) $dispute['status'], 'warning_' );
 	}
@@ -4402,7 +4365,6 @@ class StripeService {
 	 * @param string $status Stripe dispute status or local flag status.
 	 * @return bool
 	 */
-	
 	private function is_final_dispute_status( $status ) {
 		return in_array( (string) $status, array( 'won', 'lost', 'warning_closed', 'closed', 'charge_refunded' ), true );
 	}
@@ -4413,7 +4375,6 @@ class StripeService {
 	 * @param array $dispute Stripe dispute object.
 	 * @return array
 	 */
-	
 	private function resolve_order_from_dispute( $dispute ) {
 		$payment_intent_id = isset( $dispute['payment_intent'] ) ? $dispute['payment_intent'] : '';
 
@@ -4450,7 +4411,6 @@ class StripeService {
 	 * @param string $status  Local dispute status label.
 	 * @return void
 	 */
-	
 	private function flag_order_dispute( $order, $dispute, $status ) {
 		$user_id = absint( $order['user_id'] ?? 0 );
 		if ( ! $user_id ) {
@@ -4478,7 +4438,6 @@ class StripeService {
 	 * @param array $dispute Stripe dispute.
 	 * @return void
 	 */
-	
 	private function revoke_membership_for_dispute( $order, $dispute ) {
 		$this->orders_repository->update( $order['ID'], array( 'status' => 'refunded' ) );
 
@@ -4533,7 +4492,6 @@ class StripeService {
 	 * @param int    $order_id               Local order id for logs.
 	 * @return void
 	 */
-	
 	private function cancel_stripe_subscription_immediately( $stripe_subscription_id, $order_id = 0 ) {
 		try {
 			$stripe_sub = \Stripe\Subscription::retrieve( $stripe_subscription_id );
@@ -4561,7 +4519,6 @@ class StripeService {
 	 * @param string $event_kind created|closed.
 	 * @return void
 	 */
-	
 	private function notify_admin_of_dispute( $order, $dispute, $event_kind ) {
 		$recipients = get_option( 'user_registration_payments_admin_email_receipents', get_option( 'admin_email' ) );
 		$recipients = array_filter( array_map( 'trim', explode( ',', (string) $recipients ) ) );
@@ -4626,7 +4583,6 @@ class StripeService {
 	 *
 	 * @return bool
 	 */
-	
 	public function validate_setup() {
 		$stripe_settings = self::get_stripe_settings();
 
@@ -4642,7 +4598,6 @@ class StripeService {
 	 * @param int $member_id Member user ID.
 	 * @return array Status and message array.
 	 */
-	
 	private function verify_and_complete_paid_upgrade_order( int $member_id ): array {
 		$stripe_settings = self::get_stripe_settings();
 		if ( empty( $stripe_settings['secret_key'] ) ) {
@@ -4708,7 +4663,6 @@ class StripeService {
 	 * @param array $subscription Local subscription row of the upgrade.
 	 * @return void
 	 */
-	
 	private function send_paid_upgrade_email( int $member_id, array $order, array $subscription ): void {
 		$membership = $this->membership_repository->get_single_membership_by_ID( $order['item_id'] ?? 0 );
 		if ( empty( $membership['meta_value'] ) || empty( $order['ID'] ) ) {
@@ -4729,7 +4683,6 @@ class StripeService {
 	 * @param array $subscription Local subscription row.
 	 * @return void
 	 */
-	
 	private function ensure_paid_upgrade_records_active( int $member_id, array $order, array $subscription ): void {
 		if ( ! empty( $order['ID'] ) && 'completed' !== ( $order['status'] ?? '' ) ) {
 			$this->members_orders_repository->update(
@@ -4763,7 +4716,6 @@ class StripeService {
 	 * @param string $stripe_subscription_id Stripe ID of the paid subscription.
 	 * @return void
 	 */
-	
 	private function cancel_replaced_subscription_for_paid_upgrade( int $member_id, array $paid_subscription, string $stripe_subscription_id ): void {
 		$previous_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
 		$next_subscription     = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
@@ -4789,7 +4741,6 @@ class StripeService {
 	 * @param string $new_stripe_subscription_id Newly created Stripe subscription or schedule ID.
 	 * @return bool True when the previous subscription was canceled or none needed cancellation.
 	 */
-	
 	public function cancel_previous_upgrade_subscription( int $member_id, array $previous_subscription = array(), string $new_stripe_subscription_id = '' ): bool {
 		if ( empty( $previous_subscription ) ) {
 			$decoded               = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
@@ -4860,7 +4811,6 @@ class StripeService {
 	 *
 	 * @return void
 	 */
-	
 	public function revert_subscription( int $member_id ): void {
 		$last_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
 		if ( ! is_array( $last_subscription ) || empty( $last_subscription['ID'] ) ) {
@@ -4950,7 +4900,6 @@ class StripeService {
 	 * @param array $previous_subscription Snapshot from urm_previous_subscription_data.
 	 * @return string One of the CHARGE_* constants; CHARGE_UNKNOWN when Stripe could not be reached.
 	 */
-	
 	private function get_upgrade_charge_state( $order, $subscription, $previous_subscription = array() ) {
 		try {
 			$stripe_settings = self::get_stripe_settings();
@@ -5000,7 +4949,6 @@ class StripeService {
 	 * @param string $new_stripe_id New Stripe subscription ID from the order's pending marker, if any.
 	 * @return bool False when Stripe could not be reached or refused, so the caller keeps its state and retries later.
 	 */
-	
 	private function cancel_unpaid_upgrade_payment( array $order, string $new_stripe_id ): bool {
 		if ( 'subscription' === ( $order['order_type'] ?? '' ) ) {
 			if ( '' === $new_stripe_id ) {
@@ -5040,7 +4988,6 @@ class StripeService {
 	 * @param array $subscription Subscription data.
 	 * @return array
 	 */
-	
 	public function refund( $order, $subscription ) {
 		$response = array(
 			'status' => false,
@@ -5064,7 +5011,6 @@ class StripeService {
 	 * @param bool     $cancel_at_end_period Whether to cancel at period end.
 	 * @return array
 	 */
-	
 	public function refund_subscription( $subscription, $refund_amount = null, $cancel_subscription = false, $cancel_at_end_period = false ) {
 		try {
 			$response        = array(
@@ -5130,7 +5076,6 @@ class StripeService {
 	 * @param string $payment_intent_id Payment intent ID.
 	 * @return array
 	 */
-	
 	public function refund_transaction( $payment_intent_id ) {
 		try {
 			// Full refund using payment intent.
@@ -5161,7 +5106,6 @@ class StripeService {
 	 * @since 4.4.2
 	 * @return array
 	 */
-	
 	public function check_exists_product_in_stripe( $product_id ) {
 		try {
 			$product = \Stripe\Product::retrieve( $product_id );
@@ -5191,7 +5135,6 @@ class StripeService {
 	 * @since 4.4.2
 	 * @return array
 	 */
-	
 	public function check_price_exists_in_stripe( $price_id ) {
 		try {
 			$price = \Stripe\Price::retrieve( $price_id );
@@ -5217,7 +5160,6 @@ class StripeService {
 	 * @since 4.4.2
 	 * @return array
 	 */
-	
 	public function create_stripe_price_for_existing_product( $product_id, $meta_data ) {
 		$currency = get_option( 'user_registration_payment_currency', 'USD' );
 
@@ -5273,7 +5215,6 @@ class StripeService {
 	 * @param string $stripe_subscription_id Stripe subscription ID.
 	 * @return string|\WP_Error Stripe subscription status, or WP_Error if it could not be read.
 	 */
-	
 	public function get_subscription_status( $stripe_subscription_id ) {
 		$stripe_subscription = $this->get_subscription( $stripe_subscription_id );
 
@@ -5288,7 +5229,6 @@ class StripeService {
 	 * @param string $stripe_subscription_id Stripe subscription ID.
 	 * @return \Stripe\Subscription|\WP_Error The Stripe subscription, or WP_Error if it could not be read.
 	 */
-	
 	public function get_subscription( $stripe_subscription_id ) {
 		try {
 			$stripe_subscription = \Stripe\Subscription::retrieve( $stripe_subscription_id );
@@ -5305,7 +5245,6 @@ class StripeService {
 	 * @param mixed $value Stripe id, expanded object, or null.
 	 * @return string|null
 	 */
-	
 	private function extract_stripe_id( $value ) {
 		if ( empty( $value ) ) {
 			return null;
@@ -5334,7 +5273,6 @@ class StripeService {
 	 * @param string     $preferred_status       Optional local status override (e.g. 'active').
 	 * @return bool True when the local row was updated.
 	 */
-	
 	public function sync_local_subscription_from_stripe( $stripe_subscription_id, $current_subscription = null, $preferred_status = '' ) {
 		if ( empty( $stripe_subscription_id ) ) {
 			return false;
@@ -5382,7 +5320,6 @@ class StripeService {
 	 * @param object $stripe_subscription Stripe Subscription object.
 	 * @return int Zero when Stripe sent no period end.
 	 */
-	
 	private function get_stripe_subscription_period_end( $stripe_subscription ) {
 		$ends = array();
 
@@ -5409,7 +5346,6 @@ class StripeService {
 	 * @param string $preferred_status     Optional local status override.
 	 * @return bool
 	 */
-	
 	public function apply_stripe_subscription_to_local( $stripe_subscription, $current_subscription, $preferred_status = '' ) {
 		if ( empty( $current_subscription['sub_id'] ) || empty( $stripe_subscription ) ) {
 			return false;
@@ -5464,7 +5400,6 @@ class StripeService {
 	 * @param array $subscription Subscription data.
 	 * @return array
 	 */
-	
 	public function retry_subscription( $subscription ) {
 		$response = array(
 			'status'  => false,
@@ -5640,6 +5575,7 @@ class StripeService {
 					)
 				);
 
+				/* translators: %s: value. */
 				$response['message'] = sprintf( __( 'Subscription status is %s and cannot be retried', 'user-registration' ), $stripe_subscription->status );
 			}
 
@@ -5681,7 +5617,6 @@ class StripeService {
 	 *
 	 * @return bool True if credentials are valid, false otherwise.
 	 */
-	
 	public function validate_credentials() {
 		try {
 			\Stripe\Account::retrieve();
@@ -5734,7 +5669,6 @@ class StripeService {
 	 * @param string $currency The currency code (e.g., 'USD', 'JPY').
 	 * @return int The amount in the smallest currency unit (e.g., cents for USD).
 	 */
-	
 	private function calculate_stripe_amount( $amount, $currency ) {
 
 		$zero_decimal = array( 'JPY', 'KRW', 'VND', 'CLP', 'IDR' );
@@ -5757,7 +5691,6 @@ class StripeService {
 	 * @param array  $membership_metas The membership metadata which may contain subscription details.
 	 * @return string The final price ID.
 	 */
-	
 	private function ensure_price_in_stripe(
 		$type,
 		$product_id,
@@ -5856,8 +5789,8 @@ class StripeService {
 	 * @param string|null $interval       The interval for recurring prices (e.g., 'month', 'year').
 	 * @param integer     $interval_count The number of intervals between billing cycles.
 	 * @return string The ID of the newly created Stripe price.
+     * @throws Exception Thrown when the request fails.
 	 */
-	
 	private function create_price_in_stripe(
 		$type,
 		$product_id,
@@ -5903,7 +5836,6 @@ class StripeService {
 	 * @param string $local_status  Current local status.
 	 * @return string Local status, or an empty string when nothing should be written.
 	 */
-	
 	private function map_stripe_subscription_status( $stripe_status, $local_status ) {
 		$allowed = array( 'active', 'canceled', 'expired', 'trial', 'pending' );
 
@@ -5931,7 +5863,6 @@ class StripeService {
 	 * @param string $last_synced Last synced timestamp to fetch events from.
 	 * @return void
 	 */
-	
 	public function run_missed_subscription_backfill( $last_synced ) {
 		$logger = ur_get_logger();
 		$logger->info( '[Backfill][Stripe][Status] ---------- STARTED ----------', array( 'source' => 'urm-missed-payment-backfill' ) );
@@ -6082,7 +6013,6 @@ class StripeService {
 	 *
 	 * @return bool
 	 */
-	
 	public function has_backfill_failure() {
 		return $this->backfill_failed;
 	}
@@ -6093,7 +6023,6 @@ class StripeService {
 	 * @param string $last_synced Last synced timestamp to fetch events from.
 	 * @return void
 	 */
-	
 	public function run_missed_payment_backfill( $last_synced ) {
 		$logger = ur_get_logger();
 		$logger->info( '[Backfill][Stripe][Payments] ---------- STARTED ----------', array( 'source' => 'urm-missed-payment-backfill' ) );
@@ -6458,7 +6387,6 @@ class StripeService {
 	 * @param int $last_synced Unix timestamp — fetch events created on or after this time.
 	 * @return void
 	 */
-	
 	public function run_missed_onetime_payment_backfill( $last_synced ) {
 		$logger = ur_get_logger();
 		$logger->info( '[Backfill][Stripe][OneTime] ---------- STARTED ----------', array( 'source' => 'urm-missed-payment-backfill' ) );
@@ -6575,7 +6503,6 @@ class StripeService {
 	 * @param int $last_synced Unix timestamp of the previous sync.
 	 * @return void
 	 */
-	
 	public function run_missed_refund_backfill( $last_synced ) {
 		$logger = ur_get_logger();
 		$logger->info( '[Backfill][Stripe][Refunds] ---------- STARTED ----------', array( 'source' => 'urm-missed-payment-backfill' ) );
@@ -6679,7 +6606,6 @@ class StripeService {
 	 * @param int $last_synced Unix timestamp of the previous sync.
 	 * @return void
 	 */
-	
 	public function run_missed_dispute_backfill( $last_synced ) {
 		$logger = ur_get_logger();
 		$logger->info( '[Backfill][Stripe][Disputes] ---------- STARTED ----------', array( 'source' => 'urm-missed-payment-backfill' ) );
@@ -6758,8 +6684,9 @@ class StripeService {
 	/**
 	 * Returns an existing Stripe Tax Rate ID for the given percentage, creating one if needed.
 	 * IDs are cached per mode (test/live) in WordPress options to avoid duplicate Tax Rates in Stripe.
+     *
+	 * @param mixed $percentage Percentage.
 	 */
-	
 	private function get_or_create_stripe_tax_rate( $percentage ) {
 		$mode        = self::get_stripe_settings()['mode'] ?? 'test';
 		$option_key  = 'urm_stripe_tax_rate_' . $mode . '_' . str_replace( '.', '_', (string) $percentage );

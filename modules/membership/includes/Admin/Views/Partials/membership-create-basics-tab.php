@@ -5,7 +5,9 @@
  * @var object $membership Membership post object
  * @var array $membership_content Membership content data
  * @var array $membership_details Membership details data
+ * @package UserRegistration
  */
+
 ?>
 <div class="user-registration-card__body">
 	<div id="ur-membership-main-fields">

@@ -34,7 +34,6 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public static function init(): void {
 		add_action( 'divi_module_library_modules_dependency_tree', array( self::class, 'register_modules' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue_scripts' ) );
@@ -52,7 +51,6 @@ class Builder {
 	 *
 	 * @param DependencyTree $dependency_tree Divi 5 dependency tree instance.
 	 */
-	
 	public static function register_modules( DependencyTree $dependency_tree ): void {
 		$modules = apply_filters(
 			'urm_divi5_modules',
@@ -81,7 +79,6 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public static function enqueue_vb_scripts(): void {
 		wp_enqueue_script(
 			'urm-divi-vb-modules',
@@ -148,7 +145,6 @@ class Builder {
 	 * @since xx.xx.xx
 	 * @return array<string, callable>
 	 */
-	
 	private static function get_preview_callbacks(): array {
 		return array(
 			'urm/registration-form'    => array( RegistrationFormModule::class, 'render_callback' ),
@@ -169,7 +165,6 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public static function ajax_preview(): void {
 		if ( ! check_ajax_referer( 'urm_d5_preview', 'nonce', false ) || ! current_user_can( 'edit_posts' ) ) {
 			wp_send_json_error( 'Unauthorized', 403 );
@@ -227,7 +222,6 @@ class Builder {
 	 *
 	 * @since xx.xx.xx
 	 */
-	
 	public static function enqueue_scripts(): void {
 		wp_register_style(
 			'urm-form-style',

@@ -19,7 +19,6 @@ class UR_Abilities_Safety {
 	 *
 	 * @return array
 	 */
-	
 	public static function token_schema() {
 		return array(
 			'type'        => 'string',
@@ -36,7 +35,6 @@ class UR_Abilities_Safety {
 	 * @param array $output Output schema of the ability.
 	 * @return array
 	 */
-	
 	public static function output_schema( $output ) {
 		return array(
 			'type'  => 'object',
@@ -65,7 +63,6 @@ class UR_Abilities_Safety {
 	 * @param array  $ability Ability definition, with `execute` and `preview` callables.
 	 * @return callable
 	 */
-	
 	public static function wrap( $name, $ability ) {
 		return function ( $input = null ) use ( $name, $ability ) {
 			$input = is_array( $input ) ? $input : array();
@@ -90,7 +87,6 @@ class UR_Abilities_Safety {
 	 * @param array  $input   Input without the code.
 	 * @return array|WP_Error
 	 */
-	
 	private static function preview( $name, $ability, $input ) {
 		$preview = call_user_func( $ability['preview'], $input );
 
@@ -144,7 +140,6 @@ class UR_Abilities_Safety {
 	 * @param string $token   Confirmation code.
 	 * @return mixed|WP_Error
 	 */
-	
 	private static function confirm( $name, $ability, $input, $token ) {
 		$key    = self::TRANSIENT_PREFIX . $token;
 		$stored = get_transient( $key );
@@ -167,7 +162,6 @@ class UR_Abilities_Safety {
 	 * @param array  $input Input without the code.
 	 * @return string
 	 */
-	
 	private static function fingerprint( $name, $input ) {
 		return hash( 'sha256', wp_json_encode( array( $name, self::sorted( $input ) ) ) );
 	}
@@ -178,7 +172,6 @@ class UR_Abilities_Safety {
 	 * @param mixed $value Value to sort.
 	 * @return mixed
 	 */
-	
 	private static function sorted( $value ) {
 		if ( ! is_array( $value ) ) {
 			return $value;

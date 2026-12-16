@@ -19,7 +19,6 @@ class UR_Email_Approval {
 	/**
 	 * UR_Email_Approval Constructor.
 	 */
-	
 	public function __construct() {
 		add_action( 'user_registration_after_register_user_action', array( $this, 'set_approval_status' ), 5, 3 );
 		add_action( 'user_registration_after_register_user_action', array( $this, 'set_denial_status' ), 5, 3 );
@@ -30,7 +29,6 @@ class UR_Email_Approval {
 	/**
 	 * Verify the token and approve the user if the token matches
 	 */
-	
 	public static function approve_user_after_verification() {
 		if ( ! isset( $_GET['ur_approval_token'] ) || empty( $_GET['ur_approval_token'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return;
@@ -88,7 +86,6 @@ class UR_Email_Approval {
 	/**
 	 * Verify the token and deny the user if the token matches
 	 */
-	
 	public static function deny_user_after_verification() {
 		if ( ! isset( $_GET['ur_denial_token'] ) || empty( $_GET['ur_denial_token'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return;
@@ -147,7 +144,6 @@ class UR_Email_Approval {
 	/**
 	 * Message to show when user approved successfully
 	 */
-	
 	public static function approved_success() {
 		echo '<div class="notice notice-success"><p>' . esc_html__( 'User approved successfully.', 'user-registration' );
 	}
@@ -155,7 +151,6 @@ class UR_Email_Approval {
 	/**
 	 * Message to show when user denied successfully
 	 */
-	
 	public static function denied_success() {
 		echo '<div class="notice notice-success"><p>' . esc_html__( 'User denied successfully.', 'user-registration' );
 	}
@@ -163,7 +158,6 @@ class UR_Email_Approval {
 	/**
 	 * Message to show when passed token doesn't match with stored token
 	 */
-	
 	public static function invalid_approval_token_message() {
 		echo "<div class='notice notice-error'><p>" . esc_html__( 'The token is invalid. Please try again.', 'user-registration' ) . '</p></div>';
 	}
@@ -171,7 +165,6 @@ class UR_Email_Approval {
 	/**
 	 * Email Approval Disabled Message
 	 */
-	
 	public static function email_approval_disabled_message() {
 		echo '<div class="notice notice-warning"><p>' . esc_html__( 'Failed to approve user. Email Approval Option is Disabled.', 'user-registration' ) . '</p></div>';
 	}
@@ -179,7 +172,6 @@ class UR_Email_Approval {
 	/**
 	 * Email denial Disabled Message
 	 */
-	
 	public static function email_denial_disabled_message() {
 		echo '<div class="notice notice-warning"><p>' . esc_html__( 'Failed to deny user. Email Approval Option is Disabled.', 'user-registration' ) . '</p></div>';
 	}
@@ -190,7 +182,6 @@ class UR_Email_Approval {
 	 * @param  int $user_id User ID.
 	 * @return string   Token.
 	 */
-	
 	public function get_token( $user_id ) {
 
 		$length         = 50;
@@ -224,7 +215,6 @@ class UR_Email_Approval {
 	 * @param int   $form_id         Form ID.
 	 * @param int   $user_id         User ID.
 	 */
-	
 	public function set_approval_status( $valid_form_data, $form_id, $user_id ) {
 		$form_id      = isset( $form_id ) ? $form_id : get_user_meta( $this->user->ID, 'ur_form_id', true );
 		$login_option = ur_get_user_login_option( $user_id );
@@ -251,7 +241,6 @@ class UR_Email_Approval {
 	 * @param int   $form_id         Form ID.
 	 * @param int   $user_id         User ID.
 	 */
-	
 	public function set_denial_status( $valid_form_data, $form_id, $user_id ) {
 		$form_id      = isset( $form_id ) ? $form_id : get_user_meta( $this->user->ID, 'ur_form_id', true );
 		$login_option = ur_get_user_login_option( $user_id );

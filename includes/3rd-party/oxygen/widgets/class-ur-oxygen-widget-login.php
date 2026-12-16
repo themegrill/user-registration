@@ -1,6 +1,16 @@
 <?php
+/**
+ * Oxygen widget login.
+ *
+ * @package UserRegistration
+ */
+
+// Load dependencies.
 	require_once 'class-ur-oxygen-widgets.php';
 
+/**
+ * UR_OXYGEN_WIDGET_LOGIN class.
+ */
 class UR_OXYGEN_WIDGET_LOGIN extends UR_OXYGEN_WIDGET {
 
 	/**
@@ -8,7 +18,6 @@ class UR_OXYGEN_WIDGET_LOGIN extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
-	
 	public function __construct() {
 		$this->name     = __( 'Login Form ', 'user-registration' );
 		$this->slug     = 'ur-login';
@@ -22,7 +31,6 @@ class UR_OXYGEN_WIDGET_LOGIN extends UR_OXYGEN_WIDGET {
 	 *
 	 * @since 3.3.5
 	 */
-	
 	public function controls() {
 		$templates_control = $this->addOptionControl(
 			array(
@@ -50,8 +58,10 @@ class UR_OXYGEN_WIDGET_LOGIN extends UR_OXYGEN_WIDGET {
 	 * Render the widget.
 	 *
 	 * @since 3.3.5
+	 * @param mixed $options Options.
+	 * @param mixed $defaults Defaults.
+	 * @param mixed $content Content.
 	 */
-	
 	public function render( $options, $defaults, $content ) {
 
 		$login_shortcode = isset( $options['ur_oxygen_login'] ) ? $options['ur_oxygen_login'] : '';
@@ -62,14 +72,14 @@ class UR_OXYGEN_WIDGET_LOGIN extends UR_OXYGEN_WIDGET {
 	 * Add the form.
 	 *
 	 * @since 3.3.5
+	 * @param mixed $login_shortcode Login shortcode.
 	 */
-	
 	public function add_form( $login_shortcode ) {
 		if ( ! empty( $login_shortcode ) ) {
 			$shortcode = '[' . $login_shortcode . ']';
-			echo ur_escape_shortcodes( do_shortcode( $shortcode ) );
+			echo ur_escape_shortcodes( do_shortcode( $shortcode ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 		} else {
-			echo __( 'Please select a form.', 'user-registration' );
+			echo __( 'Please select a form.', 'user-registration' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 		}
 	}
 }

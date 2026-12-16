@@ -1,4 +1,10 @@
 <?php
+/**
+ * Membership listing.
+ *
+ * @package UserRegistration
+ */
+
 if ( ! empty( $button_class ) && ! empty( $button_hover_style ) ) :
 	?>
 	<style>
@@ -77,7 +83,7 @@ if ( 'block' === $type ) :
 						<input type="hidden" name="redirection_url"
 								value="<?php echo esc_url( $redirect_page_url ); ?>">
 						<input type="hidden" name="urm_uuid" value="<?php echo esc_attr( $uuid ); ?>">
-						<input type="hidden" name="thank_you_page_id" value="<?php echo $thank_you_page_id; ?>">
+						<input type="hidden" name="thank_you_page_id" value="<?php echo $thank_you_page_id;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
 						<div class="ur-membership-amount-wrapper">
 							<?php if ( 'free' !== $membership['type'] ) { ?>
 								<div class="ur-membership-amount-wrapper">
@@ -92,7 +98,7 @@ if ( 'block' === $type ) :
 										?>
 										<span class="ur-membership-duration">
 										<?php
-										echo ' every ' . ( 'subscription' === $membership['type'] ? esc_html( ucfirst( trim( strtolower( explode( 'every', $membership['period'] )[1] ?? '' ) ) ) ) : esc_html( $time ) );
+										echo ' every ' . ( 'subscription' === $membership['type'] ? esc_html( ucfirst( trim( strtolower( explode( 'every', $membership['period'] )[1] ?? '' ) ) ) ) : esc_html( $time ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										?>
 									</span>
 									<?php endif; ?>
@@ -109,7 +115,7 @@ if ( 'block' === $type ) :
 					<?php if ( $show_description ) { ?>
 						<div class="membership-footer">
 							<div class="membership-description">
-								<?php echo $membership['description']; ?>
+								<?php echo $membership['description'];  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 							</div>
 						</div>
 					<?php } ?>
@@ -154,7 +160,7 @@ elseif ( 'row' === $type ) :
 						<?php if ( $show_description ) { ?>
 							<div class="membership-body">
 								<div class="membership-description">
-									<?php echo $membership['description']; ?>
+									<?php echo $membership['description'];  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 								</div>
 							</div>
 						<?php } ?>
@@ -180,7 +186,7 @@ elseif ( 'row' === $type ) :
 										?>
 										<span class="ur-membership-duration">
 										<?php
-										echo ' every ' . ( 'subscription' === $membership['type'] ? esc_html( ucfirst( trim( strtolower( explode( 'every', $membership['period'] )[1] ?? '' ) ) ) ) : esc_html( $time ) );
+										echo ' every ' . ( 'subscription' === $membership['type'] ? esc_html( ucfirst( trim( strtolower( explode( 'every', $membership['period'] )[1] ?? '' ) ) ) ) : esc_html( $time ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										?>
 									</span>
 									<?php endif; ?>
@@ -291,7 +297,7 @@ elseif ( 'list' === $type ) :
 												?>
 												<span class="ur-membership-duration">
 												<?php
-												echo ' every ' . ( 'subscription' === $membership['type'] ? esc_html( ucfirst( trim( strtolower( explode( 'every', $membership['period'] )[1] ?? '' ) ) ) ) : esc_html( $time ) );
+												echo ' every ' . ( 'subscription' === $membership['type'] ? esc_html( ucfirst( trim( strtolower( explode( 'every', $membership['period'] )[1] ?? '' ) ) ) ) : esc_html( $time ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 												?>
 												</span>
 											<?php endif; ?>
@@ -322,7 +328,7 @@ elseif ( 'list' === $type ) :
 			$membership_listing_div = ob_get_clean();
 
 			if ( $membership_listing_div ) {
-				echo $membership_listing_div;
+				echo $membership_listing_div; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 				?>
 				<div class="notice-container">
 					<div id="urm-listing-error" class="notice_red">

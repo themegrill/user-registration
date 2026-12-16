@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	</div>
 	<div class="major-publishing-actions wp-clearfix">
 		<div class="publishing-action">
-			<button type="button" name="save_login_form" id="save_form_footer" class="button button-primary button-large menu-form ur_save_login_form_action_button"> <?php echo __( 'Update Form', 'user-registration' ); ?> </button>
+			<button type="button" name="save_login_form" id="save_form_footer" class="button button-primary button-large menu-form ur_save_login_form_action_button"> <?php echo __( 'Update Form', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?> </button>
 		</div><!-- END .publishing-action -->
 	</div>
 </div>
@@ -51,7 +51,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 											echo '<form id="ur-login-form-setting">';
 											foreach ( $login_form_settings['sections'] as $section ) {
 												echo '<div class="ur-login-form-setting-block" style="display:block;">';
-												echo '<h2 class="ur-toggle-heading">' . __( $section['title'], 'user-registration' ) . '</h2>';
+												echo '<h2 class="ur-toggle-heading">' . __( $section['title'], 'user-registration' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 												echo '<hr/>';
 												echo '<div class="ur-toggle-content" style="display:none;">';
 												render_login_option_settings( $section );

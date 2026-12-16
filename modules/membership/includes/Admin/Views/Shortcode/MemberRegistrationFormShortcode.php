@@ -1,4 +1,9 @@
 <?php
+/**
+ * MemberRegistrationFormShortcode.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Views\Shortcode;
 
@@ -29,7 +34,6 @@ class MemberRegistrationFormShortcode {
 	 *
 	 * @param array $attributes Shortcode attributes.
 	 */
-	
 	public static function display_form( $attributes ) {
 		global $wp, $post;
 		$allow = ( is_user_logged_in() && $attributes['preview'] ) || ! is_user_logged_in();

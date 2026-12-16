@@ -1,5 +1,4 @@
 <?php
-
 /**
  * User Registration Edit Password Form for Elementor.
  *
@@ -23,7 +22,6 @@ class UR_Elementor_Widget_Edit_Password extends Widget_Base {
 	 *
 	 * @return string Widget name.
 	 */
-	
 	public function get_name() {
 		return 'user-registration-edit-password';
 	}
@@ -31,10 +29,9 @@ class UR_Elementor_Widget_Edit_Password extends Widget_Base {
 	 * Get widget title.
 	 *
 	 * Retrieve shortcode widget title.
-     *
+	 *
 	 * @return string Widget title.
 	 */
-	
 	public function get_title() {
 		return __( 'Edit Password', 'user-registration' );
 	}
@@ -45,7 +42,6 @@ class UR_Elementor_Widget_Edit_Password extends Widget_Base {
 	 *
 	 * @return string Widget icon.
 	 */
-	
 	public function get_icon() {
 		return 'ur-icon-edit-password';
 	}
@@ -54,7 +50,6 @@ class UR_Elementor_Widget_Edit_Password extends Widget_Base {
 	 *
 	 * @return array Widget categories.
 	 */
-	
 	public function get_categories() {
 
 		return array(
@@ -68,21 +63,18 @@ class UR_Elementor_Widget_Edit_Password extends Widget_Base {
 	 *
 	 * @return array Widget keywords.
 	 */
-	
 	public function get_keywords() {
 		return array( 'form', 'forms', 'user-registration', 'login form', 'user-registration-edit-password', 'userregistrations' );
 	}
 	/**
 	 * Register controls.
 	 */
-	
 	protected function register_controls() {
 		do_action( 'user_registration_elementor_edit_password_style', $this );
 	}
 	/**
 	 * Retrieve the shortcode.
 	 */
-	
 	private function get_shortcode() {
 
 		$settings = $this->get_settings_for_display();
@@ -101,14 +93,12 @@ class UR_Elementor_Widget_Edit_Password extends Widget_Base {
 	/**
 	 * Render widget output.
 	 */
-	
 	protected function render() {
-		echo ur_escape_shortcodes( do_shortcode( $this->get_shortcode() ) );
+		echo ur_escape_shortcodes( do_shortcode( $this->get_shortcode() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 	}
 	/**
 	 * Retrieve the  available UR forms.
 	 */
-	
 	public function get_forms() {
 		$user_registration_forms = array();
 

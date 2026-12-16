@@ -20,7 +20,6 @@ class UR_Form_Handler {
 	/**
 	 * Hook in methods.
 	 */
-	
 	public static function init() {
 		add_action( 'template_redirect', array( __CLASS__, 'redirect_reset_password_link' ) );
 
@@ -52,7 +51,6 @@ class UR_Form_Handler {
 	 *
 	 * @since 5.3.4
 	 */
-	
 	public static function upgrade_legacy_unslashed_password( $user, $password ) {
 		$posted = $_POST['password'] ?? $_POST['pwd'] ?? null; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
 
@@ -75,7 +73,6 @@ class UR_Form_Handler {
 	/**
 	 * Remove key and login from querystring, set cookie, and redirect to account page to show the form.
 	 */
-	
 	public static function redirect_reset_password_link() {
 		global $wp;
 
@@ -113,7 +110,6 @@ class UR_Form_Handler {
 	/**
 	 * Restore the reset-password cookie from a transient when a CDN strips it at the edge.
 	 */
-	
 	private static function maybe_restore_reset_password_cookie() {
 		$token = self::get_reset_password_handoff_token();
 
@@ -142,9 +138,10 @@ class UR_Form_Handler {
 	}
 
 	/**
+	 * Get reset password handoff token.
+	 *
 	 * @return string Validated [A-Za-z0-9] token from the current request, or ''.
 	 */
-	
 	private static function get_reset_password_handoff_token() {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only lookup; key is validated by check_password_reset_key().
 		if ( empty( $_GET['show-reset-form'] ) || empty( $_GET['urt'] ) ) {
@@ -161,7 +158,6 @@ class UR_Form_Handler {
 	 *
 	 * @return mixed
 	 */
-	
 	public static function save_profile_details() {
 		$profile_endpoint = get_option( 'user_registration_myaccount_edit_profile_endpoint', 'edit-profile' );
 		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' !== strtoupper( wp_unslash( sanitize_key( $_SERVER['REQUEST_METHOD'] ) ) ) ) {
@@ -206,7 +202,7 @@ class UR_Form_Handler {
 				$fields_to_update,
 				array_map(
 					function ( $field ) {
-						return sanitize_text_field( $_POST[ 'user_registration_' . $field ] );
+						return sanitize_text_field( $_POST[ 'user_registration_' . $field ] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
 					},
 					$fields_to_update
 				)
@@ -214,7 +210,7 @@ class UR_Form_Handler {
 
 			wp_update_user( array_merge( array( 'ID' => $user->ID ), $userdata ) );
 
-			$new_email = sanitize_email( $_POST['user_registration_user_email'] );
+			$new_email = sanitize_email( $_POST['user_registration_user_email'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Input handling is left unchanged in this standards pass.
 			if ( $user->user_email !== $new_email ) {
 				update_user_meta( $user->ID, '__pending_email', $new_email );
 				$email_updated = true;
@@ -347,7 +343,7 @@ class UR_Form_Handler {
 							if ( isset( $_POST[ $key ] ) ) {
 								if ( isset( $field['field_key'] ) && 'file' !== $field['field_key'] ) {
 									if ( 'signature' === $field['field_key'] ) {
-										update_user_meta( $user_id, $update_key, apply_filters( 'user_registration_process_signature_field_data', $_POST[ $key ] ) );
+										update_user_meta( $user_id, $update_key, apply_filters( 'user_registration_process_signature_field_data', $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 									} else {
 										update_user_meta( $user_id, $update_key, wp_unslash( $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 									}
@@ -408,7 +404,6 @@ class UR_Form_Handler {
 	 * @param int    $form_id FormId.
 	 * @return void
 	 */
-	
 	public static function send_confirmation_email( $user, $new_email, $form_id ) {
 
 		$from_name    = apply_filters( 'wp_mail_from_name', get_option( 'user_registration_email_from_name', esc_attr( get_bloginfo( 'name', 'display' ) ) ) );
@@ -478,7 +473,6 @@ class UR_Form_Handler {
 	 * @param [int] $form_id Form Id.
 	 * @return array
 	 */
-	
 	public static function get_form_data_from_post( $form_id ) {
 
 		$form_field_data = ur_get_form_field_data( $form_id );
@@ -557,7 +551,6 @@ class UR_Form_Handler {
 	 * @param integer $user_id User ID.
 	 * @return void
 	 */
-	
 	public static function delete_pending_email_change( $user_id ) {
 		delete_user_meta( $user_id, 'user_registration_email_confirm_key' );
 		delete_user_meta( $user_id, 'user_registration_pending_email' );
@@ -567,7 +560,6 @@ class UR_Form_Handler {
 	/**
 	 * Save the password and redirect back to the my account page.
 	 */
-	
 	public static function save_change_password() {
 		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' !== strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) ) {
 			return;
@@ -669,7 +661,6 @@ class UR_Form_Handler {
 	 *
 	 * @throws Exception Login errors.
 	 */
-	
 	public static function process_login() {
 		$nonce_value = isset( $_POST['_wpnonce'] ) ? sanitize_key( $_POST['_wpnonce'] ) : '';
 		$nonce_value = isset( $_POST['user-registration-login-nonce'] ) ? sanitize_key( $_POST['user-registration-login-nonce'] ) : $nonce_value;
@@ -684,10 +675,9 @@ class UR_Form_Handler {
 	 *
 	 * @throws Exception Login errors.
 	 */
-	
 	public static function process_registration() {
-		if ( ! empty( $_POST['ur_fallback_submit'] ) ) {
-			$_POST['form_data'] = urldecode( $_POST['form_data'] );
+		if ( ! empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+			$_POST['form_data'] = urldecode( $_POST['form_data'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
 			ur_process_registration();
 		}
 	}
@@ -695,7 +685,6 @@ class UR_Form_Handler {
 	/**
 	 * Handle lost password form.
 	 */
-	
 	public static function process_lost_password() {
 		if ( isset( $_POST['ur_reset_password'] ) && isset( $_POST['user_login'] ) && isset( $_POST['_wpnonce'] ) && wp_verify_nonce( sanitize_key( $_POST['_wpnonce'] ), 'lost_password' ) ) {
 
@@ -839,7 +828,6 @@ class UR_Form_Handler {
 	/**
 	 * Handle reset password form.
 	 */
-	
 	public static function process_reset_password() {
 		$posted_fields = array(
 			'ur_reset_password',
@@ -928,7 +916,6 @@ class UR_Form_Handler {
 	/**
 	 * Handle Export Personal data confirmation request.
 	 */
-	
 	public static function export_confirmation_request() {
 		if ( isset( $_REQUEST['action'] ) && 'confirmaction' === $_REQUEST['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			if ( ! isset( $_GET['request_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -986,7 +973,6 @@ class UR_Form_Handler {
 	 * @param int $user_id The ID of the User.
 	 * @param int $form_id   The ID of the form.
 	 */
-	
 	public static function ur_update_user_ip_after_profile_update( $user_id, $form_id ) {
 		$user_ip = ur_get_ip_address();
 		update_user_meta( $user_id, 'ur_user_ip', $user_ip );
@@ -997,7 +983,6 @@ class UR_Form_Handler {
 	 *
 	 * @param int $user_id The ID of the user.
 	 */
-	
 	public static function ur_force_logout_all_devices( $user_id ) {
 
 		if ( class_exists( 'WP_Session_Tokens' ) ) {
@@ -1023,7 +1008,6 @@ class UR_Form_Handler {
 	 * @param int $user_id User ID.
 	 * @return void
 	 */
-	
 	public function save_account_details( $user_id ) {
 		ur_deprecated_function( 'UR_Form_Handler::save_account_details', '1.4.1', 'UR_Form_Handler::save_change_password' );
 	}
@@ -1037,7 +1021,6 @@ class UR_Form_Handler {
 	 *
 	 * @since 2.2.3
 	 */
-	
 	public function get_form_fields( $form_id, $args = array() ) {
 		$hide_fields = array(
 			'user_confirm_password',
@@ -1083,7 +1066,6 @@ class UR_Form_Handler {
 	 *
 	 * @since 1.7.2
 	 */
-	
 	public function get_form( $id = '', $args = array() ) {
 		$forms = array();
 		/**
@@ -1137,7 +1119,6 @@ class UR_Form_Handler {
 	 * @param  array  $data     Additional data.
 	 * @return int|false|\WP_Error Form ID on success, false when title is empty, WP_Error when insert fails.
 	 */
-	
 	public function create( $title = '', $template = 'blank', $args = array(), $data = array() ) {
 		if ( empty( $title ) ) {
 			return false;

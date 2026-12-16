@@ -1,4 +1,9 @@
 <?php
+/**
+ * UR Settings Membership Expiring Soon User Email.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Emails\User;
 
@@ -10,6 +15,8 @@ namespace WPEverest\URMembership\Emails\User;
  */
 class UR_Settings_Membership_Expiring_Soon_User_Email {
 	/**
+	 * Description.
+	 *
 	 * @var string
 	 */
 	public $id = '';
@@ -42,7 +49,6 @@ class UR_Settings_Membership_Expiring_Soon_User_Email {
 	 *
 	 * @since 1.0.0
 	 */
-	
 	public function __construct() {
 		$this->id          = 'membership_expiring_soon_user_email';
 		$this->title       = __( 'Membership Expiring Soon', 'user-registration' );
@@ -56,7 +62,6 @@ class UR_Settings_Membership_Expiring_Soon_User_Email {
 	 * @return array
 	 * @since 1.0.0
 	 */
-	
 	public function get_settings() {
 
 		$settings = apply_filters(
@@ -146,7 +151,6 @@ class UR_Settings_Membership_Expiring_Soon_User_Email {
 	/**
 	 * Notification sent to admin when member cancel their membership.
 	 */
-	
 	public function user_registration_get_membership_expiring_soon_user_email() {
 		$body_content = __(
 			'<p style="margin: 0 0 16px 0; color: #000000; font-size: 16px; line-height: 1.6;">Hi {{username}},</p>

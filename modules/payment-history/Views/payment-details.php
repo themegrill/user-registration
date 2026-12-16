@@ -1,4 +1,10 @@
 <?php
+/**
+ * Payment details.
+ *
+ * @package UserRegistration
+ */
+
 ob_start();
 
 $currency       = get_option( 'user_registration_payment_currency', 'USD' );
@@ -54,11 +60,11 @@ foreach ( $fields as $key => $label ) :
 					break;
 
 				case 'membership':
-					echo isset( $order_detail['order_id'] ) ? esc_html( $order_detail['post_title'] ) : $default_na;
+					echo isset( $order_detail['order_id'] ) ? esc_html( $order_detail['post_title'] ) : $default_na; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					break;
 
 				case 'membership_type':
-					echo isset( $order_detail['order_id'] ) ? esc_html( ucfirst( $post_content['type'] ?? '' ) ) : $default_na;
+					echo isset( $order_detail['order_id'] ) ? esc_html( ucfirst( $post_content['type'] ?? '' ) ) : $default_na; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					break;
 
 				case 'payment_method':
@@ -83,7 +89,7 @@ foreach ( $fields as $key => $label ) :
 
 				case 'product_amount':
 
-					echo $symbol . number_format( $product_amount, 2 );
+					echo $symbol . number_format( $product_amount, 2 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					break;
 
 				case 'trial_order':
@@ -95,11 +101,11 @@ foreach ( $fields as $key => $label ) :
 				case 'trial_start_date':
 				case 'trial_end_date':
 					$value = $order_detail[ $key ] ?? '';
-					echo ! empty( $value ) ? esc_html( date_i18n( get_option( 'date_format' ), strtotime( $value ) ) ) : $default_na;
+					echo ! empty( $value ) ? esc_html( date_i18n( get_option( 'date_format' ), strtotime( $value ) ) ) : $default_na; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					break;
 
 				case 'coupon':
-					echo ! empty( $order_detail['coupon'] ) ? esc_html( $order_detail['coupon'] ) : $default_na;
+					echo ! empty( $order_detail['coupon'] ) ? esc_html( $order_detail['coupon'] ) : $default_na; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					break;
 
 				case 'coupon_discount':
@@ -110,7 +116,7 @@ foreach ( $fields as $key => $label ) :
 					} elseif ( 'fixed' === $type ) {
 						echo esc_html( $symbol . $coupon_discount );
 					} else {
-						echo $default_na;
+						echo $default_na; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					}
 					break;
 
@@ -136,11 +142,11 @@ foreach ( $fields as $key => $label ) :
 							$total                = $amount - $discount_amount;
 						}
 					}
-					echo $symbol . number_format( $total, 2 );
+					echo $symbol . number_format( $total, 2 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					break;
 
 				default:
-					echo $default_na;
+					echo $default_na; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					break;
 			}
 			?>

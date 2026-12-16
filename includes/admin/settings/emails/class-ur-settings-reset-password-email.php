@@ -46,7 +46,6 @@ if ( ! class_exists( 'UR_Settings_Reset_Password_Email', false ) ) :
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 			$this->id          = 'reset_password_email';
 			$this->title       = __( 'Reset Password', 'user-registration' );
@@ -84,7 +83,6 @@ if ( ! class_exists( 'UR_Settings_Reset_Password_Email', false ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function get_settings() {
 
 			/**
@@ -155,7 +153,6 @@ if ( ! class_exists( 'UR_Settings_Reset_Password_Email', false ) ) :
 		 *
 		 * @return string $message Message content for reset password email.
 		 */
-		
 		public function ur_get_reset_password_email() {
 
 			/**

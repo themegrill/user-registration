@@ -5,14 +5,17 @@
  * FormFields.php
  *
  * @class    FormFields.php
- * @author   Yoyal Limbu
  * @date     11/20/2024 : 2:33 PM
+ * @package UserRegistration
  */
 
 namespace WPEverest\URMembership\Admin\Forms;
 
 use WPEverest\URMembership\Admin\Services\MembershipGroupService;
 
+/**
+ * FormFields class.
+ */
 class FormFields {
 	/**
 	 * Construct.

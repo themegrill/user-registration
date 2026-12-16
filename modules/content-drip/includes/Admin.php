@@ -31,7 +31,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @return object A single instance of this class.
 		 */
-		
 		public static function init() {
 			// If the single instance hasn't been set, set it now.
 			if ( is_null( self::$instance ) ) {
@@ -46,7 +45,6 @@ if ( ! class_exists( 'Admin' ) ) :
 		 *
 		 * @since 1.0.0
 		 */
-		
 		private function __construct() {
 			add_filter( 'user_registration_get_sections_membership', array( $this, 'add_section' ) );
 			add_filter( 'user_registration_get_settings_membership', array( $this, 'add_settings' ) );

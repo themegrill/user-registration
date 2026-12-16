@@ -10,16 +10,21 @@
  * @version   5.0.0
  * @since     5.0.0
  */
+
 if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 	/**
 	 * UR_Settings_My_Account Class
 	 */
 	class UR_Settings_My_Account extends UR_Settings_Page {
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
 		private static $_instance = null;
 		/**
 		 * Constructor.
 		 */
-		
 		private function __construct() {
 			$this->id    = 'my_account';
 			$this->label = __( 'My Account', 'user-registration' );
@@ -40,15 +45,15 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 		 *
 		 * @return void
 		 */
-		
 		public function handle_hooks() {
 			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
 		}
 		/**
 		 * Filter to provide sections submenu for my_account settings.
+         *
+		 * @param mixed $sections Sections.
 		 */
-		
 		public function get_sections_callback( $sections ) {
 			$sections['general']              = __( 'General', 'user-registration' );
 			$sections['customize-my-account'] = __( 'Customize My Account', 'user-registration' );
@@ -58,8 +63,9 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 		}
 		/**
 		 * Filter to provide sections UI for my_account settings.
+         *
+		 * @param mixed $settings Settings.
 		 */
-		
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 			if ( 'general' === $current_section ) {
@@ -95,6 +101,7 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 						'title'    => __( 'General', 'user-registration' ),
 						'type'     => 'card',
 						'desc'     => ur_string_to_bool( get_option( 'urm_is_new_installation', '' ) ) ? '' : sprintf(
+							/* translators: %s: value. */
 							__( '<strong>My Account page setting has moved.</strong> Configure your my account page <a href="%s">here</a>.', 'user-registration' ),
 							admin_url( 'admin.php?page=user-registration-settings&tab=general&section=pages' )
 						),
@@ -215,6 +222,7 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 		}
 	}
 }
+
 /*
 Existing Filters have been deprecated and removed where not applicable, I have made appropriate changes to addons that rely on those filters.
 and follows the following naming convention for new setting sections.

@@ -57,7 +57,6 @@ abstract class UR_Block_Abstract {
 	 *
 	 * @param string $block_name Block name.
 	 */
-	
 	public function __construct( $block_name = '' ) {
 		$this->block_name = empty( $block_name ) ? $this->block_name : $block_name;
 		$this->register();
@@ -68,7 +67,6 @@ abstract class UR_Block_Abstract {
 	 *
 	 * @return void
 	 */
-	
 	protected function register() {
 		if ( empty( $this->block_name ) ) {
 			_doing_it_wrong( __CLASS__, esc_html__( 'Block name is not set.', 'user-registration' ), '3.1.5' );
@@ -99,7 +97,6 @@ abstract class UR_Block_Abstract {
 	 *
 	 * @return string
 	 */
-	
 	protected function get_metadata_base_dir() {
 		return dirname( UR_PLUGIN_FILE ) . '/chunks';
 	}
@@ -109,7 +106,6 @@ abstract class UR_Block_Abstract {
 	 *
 	 * @return string
 	 */
-	
 	protected function get_block_type() {
 		return "$this->namespace/$this->block_name";
 	}
@@ -123,7 +119,6 @@ abstract class UR_Block_Abstract {
 	 *
 	 * @return string
 	 */
-	
 	public function render( $attributes, $content, $block ) {
 		$this->attributes = $attributes;
 		$this->block      = $block;
@@ -142,7 +137,6 @@ abstract class UR_Block_Abstract {
 	 * @param string $content Build html content.
 	 * @return string
 	 */
-	
 	protected function build_html( $content ) {
 		return $content;
 	}

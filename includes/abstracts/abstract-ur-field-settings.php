@@ -1,5 +1,4 @@
 <?php
-
 /**
  * Abstract UR Field Setting Class
  *
@@ -51,7 +50,6 @@ abstract class UR_Field_Settings {
 	 *
 	 * @param string $key Field Option Key.
 	 */
-	
 	public function get_advance_setting_data( $key ) {
 
 		if ( isset( $this->field_data->advance_setting->$key ) ) {
@@ -67,14 +65,12 @@ abstract class UR_Field_Settings {
 	 *
 	 * @param array $field_data field Data.
 	 */
-	
 	abstract public function output( $field_data = array());
 
 
 	/**
 	 * Register Fields.
 	 */
-	
 	abstract public function register_fields();
 
 
@@ -83,7 +79,6 @@ abstract class UR_Field_Settings {
 	 *
 	 * @param array $fields Fields data.
 	 */
-	
 	public function render_html( $fields ) {
 
 		$this->fields_html = '';

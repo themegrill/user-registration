@@ -3,8 +3,6 @@
  * URMembership Interfaces.
  *
  * @package  URMembership/MembersInterface
- * @category Interface
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Interfaces;
@@ -20,7 +18,6 @@ interface MembersInterface extends BaseInterface {
 	 *
 	 * @return array
 	 */
-	
 	public function get_member_membership_by_id( $id );
 
 }

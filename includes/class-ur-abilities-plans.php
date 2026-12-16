@@ -15,7 +15,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function list_memberships( $input ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -59,7 +58,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
-	
 	public static function preview_delete_membership( $input ) {
 		$plan = self::deletable_plan( $input );
 
@@ -78,7 +76,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function delete_membership( $input ) {
 		$plan = self::deletable_plan( $input );
 
@@ -101,7 +98,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
-	
 	public static function preview_delete_membership_group( $input ) {
 		$group = self::deletable_group( $input );
 
@@ -120,7 +116,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function delete_membership_group( $input ) {
 		$group = self::deletable_group( $input );
 
@@ -141,7 +136,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function get_membership( $input ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -160,7 +154,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
-	
 	public static function preview_create_membership( $input ) {
 		$values = self::plan_values( $input, null );
 
@@ -205,7 +198,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function create_membership( $input ) {
 		$values = self::plan_values( $input, null );
 
@@ -230,7 +222,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
-	
 	public static function preview_update_membership( $input ) {
 		$change = self::plan_change( $input );
 
@@ -254,7 +245,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function update_membership( $input ) {
 		$change = self::plan_change( $input );
 
@@ -281,7 +271,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function list_membership_groups( $input ) {
 		$ready = self::groups_ready();
 
@@ -318,7 +307,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function get_membership_group( $input ) {
 		$ready = self::groups_ready();
 
@@ -343,7 +331,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
-	
 	public static function preview_create_membership_group( $input ) {
 		$values = self::group_values( $input, null );
 
@@ -371,7 +358,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function create_membership_group( $input ) {
 		$values = self::group_values( $input, null );
 
@@ -393,7 +379,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return string|WP_Error
 	 */
-	
 	public static function preview_update_membership_group( $input ) {
 		$change = self::group_change( $input );
 
@@ -417,7 +402,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error
 	 */
-	
 	public static function update_membership_group( $input ) {
 		$change = self::group_change( $input );
 
@@ -430,7 +414,6 @@ class UR_Abilities_Plans {
 	 * @param int $id Plan ID.
 	 * @return WP_Post|WP_Error
 	 */
-	
 	private static function plan_post( $id ) {
 		$plan = get_post( $id );
 
@@ -443,7 +426,6 @@ class UR_Abilities_Plans {
 	 * @param WP_Post $plan Plan.
 	 * @return array
 	 */
-	
 	private static function plan_meta( $plan ) {
 		$meta = json_decode( wp_unslash( get_post_meta( $plan->ID, 'ur_membership', true ) ), true );
 
@@ -459,7 +441,6 @@ class UR_Abilities_Plans {
 	 *
 	 * @return bool
 	 */
-	
 	private static function gateways_from_site() {
 		return ur_string_to_bool( get_option( 'urm_is_new_installation', '' ) );
 	}
@@ -470,7 +451,6 @@ class UR_Abilities_Plans {
 	 * @param WP_Post $plan Plan.
 	 * @return array
 	 */
-	
 	private static function plan_detail( $plan ) {
 		$meta       = self::plan_meta( $plan );
 		$content    = json_decode( wp_unslash( $plan->post_content ), true );
@@ -524,7 +504,6 @@ class UR_Abilities_Plans {
 	 * @param WP_Post|null $current The plan being changed, or null when making a new one.
 	 * @return array|WP_Error
 	 */
-	
 	private static function plan_values( $input, $current ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -628,7 +607,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error The plan, the settled values and a list of the changes.
 	 */
-	
 	private static function plan_change( $input ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -710,7 +688,6 @@ class UR_Abilities_Plans {
 	 * @param WP_Post|null $current The plan being changed, or null.
 	 * @return array
 	 */
-	
 	private static function plan_editor_data( $values, $current ) {
 		$meta = $current ? self::plan_meta( $current ) : array(
 			'email_marketing_sync' => array( 'addons_sync_details' => array() ),
@@ -784,7 +761,6 @@ class UR_Abilities_Plans {
 	 * @param array $values Settled values.
 	 * @return string
 	 */
-	
 	private static function plan_price_text( $values ) {
 		$currency = get_option( 'user_registration_payment_currency', 'USD' );
 
@@ -815,7 +791,6 @@ class UR_Abilities_Plans {
 	 * @param string $period day, week, month or year.
 	 * @return string
 	 */
-	
 	private static function period_text( $count, $period ) {
 		$names = array(
 			/* translators: %d: number of days. */
@@ -837,7 +812,6 @@ class UR_Abilities_Plans {
 	 * @param string $message What is wrong.
 	 * @return WP_Error
 	 */
-	
 	private static function invalid_plan( $message ) {
 		return UR_Abilities_Error::invalid( 'ur_abilities_invalid_plan', $message );
 	}
@@ -848,7 +822,6 @@ class UR_Abilities_Plans {
 	 *
 	 * @return true|WP_Error
 	 */
-	
 	private static function groups_ready() {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -863,7 +836,6 @@ class UR_Abilities_Plans {
 	 * @param WP_Post $group Group.
 	 * @return array
 	 */
-	
 	private static function group_detail( $group ) {
 		$content = json_decode( wp_unslash( $group->post_content ), true );
 		$plans   = json_decode( wp_unslash( (string) get_post_meta( $group->ID, 'urmg_memberships', true ) ), true );
@@ -890,7 +862,6 @@ class UR_Abilities_Plans {
 	 * @param WP_Post|null $current The group being changed, or null.
 	 * @return array|WP_Error
 	 */
-	
 	private static function group_values( $input, $current ) {
 		$ready = self::groups_ready();
 
@@ -1027,7 +998,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return array|WP_Error The group, the settled values and a list of the changes.
 	 */
-	
 	private static function group_change( $input ) {
 		$ready = self::groups_ready();
 
@@ -1102,7 +1072,6 @@ class UR_Abilities_Plans {
 	 * @param WP_Post|null $current The group being changed, or null.
 	 * @return array|WP_Error
 	 */
-	
 	private static function save_group( $values, $current ) {
 		$post_data = array(
 			'name'        => $values['name'],
@@ -1174,7 +1143,6 @@ class UR_Abilities_Plans {
 	 * @param int[] $ids Plan IDs.
 	 * @return string
 	 */
-	
 	private static function plan_names( $ids ) {
 		$names = array();
 
@@ -1191,7 +1159,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return WP_Post|WP_Error
 	 */
-	
 	private static function deletable_plan( $input ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();
@@ -1226,7 +1193,6 @@ class UR_Abilities_Plans {
 	 * @param array $input Validated input.
 	 * @return WP_Post|WP_Error
 	 */
-	
 	private static function deletable_group( $input ) {
 		if ( ! UR_Abilities_Common::membership_ready() ) {
 			return UR_Abilities_Common::membership_unavailable();

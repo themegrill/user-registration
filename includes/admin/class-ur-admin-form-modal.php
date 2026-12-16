@@ -28,7 +28,6 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		/**
 		 * Primary class constructor.
 		 */
-		
 		public function __construct() {
 
 			add_action( 'media_buttons', array( $this, 'media_button' ), 15 );
@@ -43,7 +42,6 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		 *
 		 * @param string $editor_id Editor ID.
 		 */
-		
 		public function media_button( $editor_id ) {
 
 			/**
@@ -116,7 +114,6 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		 * @param string $editor_id Editor ID.
 		 * @return bool True if button should be shown, false otherwise.
 		 */
-		
 		private function should_show_registration_button( $editor_id ) {
 			$show_button = $this->get_editor_setting( $editor_id, 'show-ur-registration-form-button' );
 			return false !== $show_button; // Show by default, hide only if explicitly set to false.
@@ -130,7 +127,6 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		 * @param string $editor_id Editor ID.
 		 * @return bool True if button should be shown, false otherwise.
 		 */
-		
 		private function should_show_smart_tags_button( $editor_id ) {
 			$show_button = $this->get_editor_setting( $editor_id, 'show-smart-tags-button' );
 			return false !== $show_button; // Show by default, hide only if explicitly set to false.
@@ -144,7 +140,6 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		 * @param string $editor_id Editor ID.
 		 * @return bool True if button should be shown, false otherwise.
 		 */
-		
 		private function should_show_reset_content_button( $editor_id ) {
 			$show_button = $this->get_editor_setting( $editor_id, 'show-reset-content-button' );
 			return false !== $show_button; // Show by default, hide only if explicitly set to false.
@@ -159,7 +154,6 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		 * @param string $editor_id Editor ID.
 		 * @return array Editor settings.
 		 */
-		
 		public function capture_editor_settings( $settings, $editor_id ) {
 			// Store the settings for this editor.
 			$this->editor_settings[ $editor_id ] = $settings;
@@ -175,7 +169,6 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		 * @param string $setting_name Setting name to retrieve.
 		 * @return mixed Setting value or null if not found.
 		 */
-		
 		private function get_editor_setting( $editor_id, $setting_name ) {
 
 			if ( isset( $this->editor_settings[ $editor_id ] ) && isset( $this->editor_settings[ $editor_id ][ $setting_name ] ) ) {
@@ -188,7 +181,6 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		/**
 		 * Shortcode Modal
 		 */
-		
 		public function shortcode_modal() {
 
 			?>
@@ -239,7 +231,6 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		 *
 		 * @param int $editor_id  editor id.
 		 */
-		
 		public function select_smart_tags( $editor_id ) {
 			// Check if the Smart Tags button should be shown.
 			if ( ! $this->should_show_smart_tags_button( $editor_id ) ) {

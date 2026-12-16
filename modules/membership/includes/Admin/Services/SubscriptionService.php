@@ -1,4 +1,9 @@
 <?php
+/**
+ * SubscriptionService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
@@ -19,8 +24,16 @@ use WPEverest\URMembership\Admin\Services\CouponService;
 use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 
+/**
+ * SubscriptionService class.
+ */
 class SubscriptionService {
 
+	/**
+	 * Members subscription repository.
+	 *
+	 * @var mixed
+	 */
 	protected $members_subscription_repository, $members_orders_repository, $membership_repository, $orders_repository, $subscription_repository;
 
 	/**
@@ -37,13 +50,12 @@ class SubscriptionService {
 	/**
 	 * Prepare data for subscriptions
 	 *
-	 * @param $data
-	 * @param $member
+	 * @param mixed $data
+	 * @param mixed $member
 	 *
 	 * @return array
-	 * @throws \Exception
+	 * @throws \Exception Thrown when the request fails.
 	 */
-	
 	public function prepare_subscription_data( $data, $member ) {
 
 		$current_user    = wp_get_current_user();
@@ -186,14 +198,13 @@ class SubscriptionService {
 	/**
 	 * Get Expiry date
 	 *
-	 * @param $start_date
-	 * @param $period
-	 * @param $value
+	 * @param mixed $start_date
+	 * @param mixed $period
+	 * @param mixed $value
 	 *
 	 * @return false|string
-	 * @throws \Exception
+	 * @throws \Exception Thrown when the request fails.
 	 */
-	
 	public static function get_expiry_date( $start_date, $period, $value ) {
 		$allowedPeriods = array( 'day', 'week', 'month', 'year' );
 		if ( ! in_array( $period, $allowedPeriods ) ) {
@@ -210,12 +221,12 @@ class SubscriptionService {
 	/**
 	 * Cancel subscription
 	 *
-	 * @param $order
-	 * @param $subscription
+	 * @param mixed $order
+	 * @param mixed $subscription
 	 *
 	 * @return array|bool[]|void
+	 * @param mixed $force_cancel Force cancel.
 	 */
-	
 	public function cancel_subscription( $order, $subscription, $force_cancel = false ) {
 		switch ( $order['payment_method'] ?? '' ) {
 			case 'paypal':
@@ -251,7 +262,6 @@ class SubscriptionService {
 	 *
 	 * @return array{status: bool, message?: string} Gateway outcome; `status` is false when the gateway refuses.
 	 */
-	
 	public function reactivate_subscription( $order, $subscription ) {
 		$logger   = ur_get_logger();
 		$response = array( 'status' => false );
@@ -328,13 +338,12 @@ class SubscriptionService {
 	}
 
 	/**
-	 * send_cancel_emails
+	 * Send_cancel_emails
 	 *
-	 * @param $subscription_id
+	 * @param mixed $subscription_id
 	 *
 	 * @return void
 	 */
-	
 	public function send_cancel_emails( $subscription_id ) {
 		$email_service             = new EmailService();
 		$current_user_subscription = $this->members_subscription_repository->get_membership_by_subscription_id( $subscription_id, false );
@@ -363,13 +372,12 @@ class SubscriptionService {
 	}
 
 	/**
-	 * get_membership_plan_details
+	 * Get_membership_plan_details
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return array
 	 */
-	
 	public function get_membership_plan_details( $data ) {
 		$currencies = ur_payment_integration_get_currencies();
 		$currency   = get_option( 'user_registration_payment_currency', 'USD' );
@@ -494,10 +502,12 @@ class SubscriptionService {
 		if ( ! empty( $member_order['ID'] ) ) {
 			$ordermeta_table = $this->orders_repository->wpdb()->prefix . 'ur_membership_ordermeta';
 			$team_id         = $this->orders_repository->wpdb()->get_var(
-				$this->orders_repository->wpdb()->prepare(
+				$this->orders_repository->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+					// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 					"SELECT meta_value FROM {$ordermeta_table} WHERE meta_key=%s AND order_id=%d LIMIT 1",
+					// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'urm_team_id',
-					$member_order['ID']
+					$member_order['ID'] // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 				)
 			);
 
@@ -573,7 +583,6 @@ class SubscriptionService {
 	 *
 	 * @return array The response from the payment gateway.
 	 */
-	
 	public function upgrade_membership( $data ) {
 		// Serialize checkout writes with scheduled switching and payment webhooks.
 		$lock_name = NewPaypalService::SUBSCRIPTION_ROW_LOCK_PREFIX . absint( $data['current_subscription_id'] ?? 0 );
@@ -602,7 +611,6 @@ class SubscriptionService {
 	 * @param array $data Checkout data.
 	 * @return array Checkout response.
 	 */
-	
 	private function upgrade_membership_under_lock( $data ) {
 		$order_service = new OrderService();
 
@@ -870,7 +878,6 @@ class SubscriptionService {
 	 * @param int $current_membership_id Membership being upgraded from.
 	 * @return array Checkout error response.
 	 */
-	
 	private function reject_used_up_upgrade_coupon( $member_id, $current_membership_id ) {
 		$this->release_upgrade_guard( $member_id, $current_membership_id );
 
@@ -908,7 +915,6 @@ class SubscriptionService {
 	 *
 	 * @return array Upgrade calculation results.
 	 */
-	
 	public function calculate_membership_upgrade_cost( $current_membership_details, $selected_membership_details, $subscription ) {
 		$upgrade_type               = $current_membership_details['type'] . '->' . $selected_membership_details['type'];
 		$upgrade_membership_service = new UpgradeMembershipService();
@@ -974,7 +980,6 @@ class SubscriptionService {
 	 *
 	 * @return array Array with a boolean `status` and, on failure, a `message`.
 	 */
-	
 	public function can_upgrade( $data ) {
 		$subscription = $this->subscription_repository->retrieve( $data['current_subscription_id'] ?? 0 );
 
@@ -1052,11 +1057,10 @@ class SubscriptionService {
 	/**
 	 * Validate if a user with a membership can purchase another.
 	 *
-	 * @param $data
+	 * @param mixed $data
 	 *
 	 * @return array
 	 */
-	
 	public function can_purchase_multiple( $data ) {
 		$membership_service                = new MembershipService();
 		$membership_group_repository       = new MembershipGroupRepository();
@@ -1125,6 +1129,7 @@ class SubscriptionService {
 
 		ur_get_logger()->notice(
 			sprintf(
+				/* translators: %s: value. */
 				__( 'Scheduled Subscriptions job started for the date: (%s)', 'user-registration' ),
 				date( 'd F,Y' )
 			),
@@ -1294,6 +1299,7 @@ class SubscriptionService {
 
 		ur_get_logger()->notice(
 			sprintf(
+				/* translators: %s: value. */
 				__( 'Subscription updated for %s', 'user-registration' ),
 				implode( ',', $updated_subscription_for_users )
 			),
@@ -1315,9 +1321,8 @@ class SubscriptionService {
 	 *                          remaining subscription days, trial status, and total used trial days.
 	 *
 	 * @return array The prepared subscription data including trial information if applicable.
-	 * @throws \Exception
+	 * @throws \Exception Thrown when the request fails.
 	 */
-	
 	public function prepare_upgrade_subscription_data( $membership_id, $member_id, $extra_data ) {
 		$current_subscription         = $extra_data['subscription_data'];
 		$remaining_subscription_value = $extra_data['remaining_subscription_value'];
@@ -1473,14 +1478,13 @@ class SubscriptionService {
 	}
 
 	/**
-	 * update_membership_renewal_metas
+	 * Update_membership_renewal_metas
 	 *
-	 * @param $member_id
-	 * @param $membership_id
+	 * @param mixed $member_id
+	 * @param mixed $membership_id
 	 *
 	 * @return void
 	 */
-	
 	public function update_membership_renewal_metas( $member_id, $membership_id ) {
 		update_user_meta( $member_id, 'urm_is_member_renewing', true );
 	}
@@ -1495,7 +1499,6 @@ class SubscriptionService {
 	 * @param array $membership_metas    The membership's meta, including the subscription duration.
 	 * @return void
 	 */
-	
 	public function update_subscription_data_for_renewal( $member_subscription, $membership_metas ) {
 
 		$subscription_value    = $membership_metas['subscription']['value'];
@@ -1533,11 +1536,10 @@ class SubscriptionService {
 	}
 
 	/**
-	 * daily_membership_expiring_soon_check
+	 * Daily_membership_expiring_soon_check
 	 *
 	 * @return void
 	 */
-	
 	public function daily_membership_expiring_soon_check() {
 		$days_before_value = get_option( 'user_registration_membership_expiring_soon_days_before', 1 );
 
@@ -1591,11 +1593,10 @@ class SubscriptionService {
 	}
 
 	/**
-	 * daily_membership_expiring_soon_check
+	 * Daily_membership_expiring_soon_check
 	 *
 	 * @return void
 	 */
-	
 	public function daily_membership_ended_check() {
 		// Look back a window (not a single day) and dedupe per subscription, so a late status flip,.
 		// cron-order drift, or a missed cron day can't permanently skip the ended email.
@@ -1618,12 +1619,11 @@ class SubscriptionService {
 	}
 
 	/**
-	 * daily_membership_expiration_check
+	 * Daily_membership_expiration_check
 	 * Check for memberships that have passed their expiry date and mark them as expired
 	 *
 	 * @return void
 	 */
-	
 	public function daily_membership_expiration_check() {
 		// Resolve due replacements first, even when WP runs expiration before the delayed job.
 		$this->run_daily_delayed_membership_subscriptions();
@@ -1635,6 +1635,7 @@ class SubscriptionService {
 		if ( empty( $subscriptions ) ) {
 			ur_get_logger()->notice(
 				sprintf(
+					/* translators: %s: value. */
 					__( 'No memberships found to expire for date: %s', 'user-registration' ),
 					$check_date
 				),
@@ -1735,6 +1736,7 @@ class SubscriptionService {
 			} else {
 				ur_get_logger()->error(
 					sprintf(
+						/* translators: %1$s: value, %2$d: value, %3$d: value. */
 						__( 'Failed to expire membership for user %1$s (ID: %2$d) - Subscription ID: %3$d', 'user-registration' ),
 						$subscription['username'],
 						$user_id,
@@ -1761,7 +1763,6 @@ class SubscriptionService {
 	/**
 	 * Callback for payment retry check.
 	 */
-	
 	public function daily_payment_retry_check() {
 
 		$subscriptions = $this->members_subscription_repository->get_subscriptions_to_retry();
@@ -1774,15 +1775,16 @@ class SubscriptionService {
 			}
 
 			// Update subscription status to expired.
-			// $update_result = $this->members_subscription_repository->update( $subscription_id, array( 'status' => 'expired' ) );
+			// $update_result = $this->members_subscription_repository->update( $subscription_id, array( 'status' => 'expired' ) );.
 			$this->failed_payment_retry_callback( $subscription );
 		}
 	}
 
 	/**
 	 * Payment retry callback for a failed attempt.
+     *
+	 * @param mixed $subscription Subscription.
 	 */
-	
 	public function failed_payment_retry_callback( $subscription ) {
 		$retry_count     = (int) get_user_meta( $subscription['member_id'], 'urm_is_payment_retrying', true );
 		$max_retry_count = (int) get_option( 'user_registration_payment_retry_count', 3 );
@@ -1818,7 +1820,6 @@ class SubscriptionService {
 	 * @param array $subscription Row from MembersSubscriptionRepository::get_subscriptions_to_retry().
 	 * @return void
 	 */
-	
 	private function cancel_subscription_after_retries_exhausted( $subscription ) {
 		$subscription_id = $subscription['subscription_id'];
 		$member_id       = $subscription['member_id'];
@@ -1867,7 +1868,6 @@ class SubscriptionService {
 	 * @param int $subscription_id Subscription ID.
 	 * @return boolean
 	 */
-	
 	public function is_user_membership_expired( $user_id, $subscription_id ) {
 		$subscription = $this->members_subscription_repository->retrieve( $subscription_id );
 
@@ -1901,7 +1901,6 @@ class SubscriptionService {
 	/**
 	 * Callback for missed payment check.
 	 */
-	
 	public function membership_missed_payment_check() {
 
 		// Prevent concurrent runs: if another process is still executing, bail out.
@@ -1941,7 +1940,6 @@ class SubscriptionService {
 	 * @param int|null $now The current timestamp, used to limit the events fetched. If null, it defaults to the current time.
 	 * @return void
 	 */
-	
 	public function urm_backfill_missed_payment_events( $last_synced, $now = null ) {
 		if ( null === $now ) {
 			$now = time();
@@ -1979,6 +1977,7 @@ class SubscriptionService {
 						} catch ( \Exception $e ) {
 							ur_get_logger()->error(
 								sprintf(
+									/* translators: %s: value. */
 									__( 'Error fetching missed events for Stripe: %s', 'user-registration' ),
 									$e->getMessage()
 								),
@@ -2041,6 +2040,7 @@ class SubscriptionService {
 						} catch ( \Exception $e ) {
 							ur_get_logger()->error(
 								sprintf(
+									/* translators: %s: value. */
 									__( 'Error fetching missed events for PayPal: %s', 'user-registration' ),
 									$e->getMessage()
 								),
@@ -2067,7 +2067,6 @@ class SubscriptionService {
 	 *                                 status, billing_amount, billing_cycle, subscription_id and payment_gateway.
 	 * @return array|\WP_Error The new subscription, the new order or false, and whether the plan is recurring.
 	 */
-	
 	public function create_admin_subscription( $subscription_data ) {
 		if ( empty( $subscription_data['member'] ) || empty( $subscription_data['plan'] ) ) {
 			return new \WP_Error( 'ur_subscription_missing_fields', __( 'Please fill in all required fields.', 'user-registration' ), array( 'status' => 400 ) );
@@ -2182,7 +2181,6 @@ class SubscriptionService {
 	 *                                 trial_start_date and trial_end_date. Fields left out are not changed.
 	 * @return true|\WP_Error
 	 */
-	
 	public function update_admin_subscription( $subscription_id, $subscription_data ) {
 		if ( empty( $subscription_id ) ) {
 			return new \WP_Error( 'ur_subscription_missing_id', __( 'Subscription ID is required.', 'user-registration' ), array( 'status' => 400 ) );

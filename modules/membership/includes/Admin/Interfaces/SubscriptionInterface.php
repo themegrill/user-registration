@@ -3,8 +3,6 @@
  * URMembership Interfaces.
  *
  * @package  URMembership/SubscriptionInterface
- * @category Interface
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Interfaces;
@@ -21,7 +19,6 @@ interface SubscriptionInterface extends BaseInterface {
 	 *
 	 * @return mixed
 	 */
-	
 	public function cancel_subscription_by_id( $subscription_id, $send_email = true, $is_upgrade = false, $force_cancel = false );
 
 }

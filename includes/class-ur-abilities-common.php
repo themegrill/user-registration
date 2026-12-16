@@ -15,7 +15,6 @@ class UR_Abilities_Common {
 	 * @param array $input Validated input.
 	 * @return array
 	 */
-	
 	public static function page( $input ) {
 		return array(
 			'items'    => array(),
@@ -37,7 +36,6 @@ class UR_Abilities_Common {
 	 * @param callable $callback What saves the post.
 	 * @return mixed What the callback returns.
 	 */
-	
 	public static function save_without_html_filter( $callback ) {
 		$filtered = function_exists( 'kses_remove_filters' ) && false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
 
@@ -62,7 +60,6 @@ class UR_Abilities_Common {
 	 * @param string $to_key   End date key.
 	 * @return WP_Error|null
 	 */
-	
 	public static function date_range_error( $input, $from_key, $to_key ) {
 		$dates = array();
 		foreach ( array( $from_key, $to_key ) as $key ) {
@@ -86,7 +83,6 @@ class UR_Abilities_Common {
 	 *
 	 * @return bool
 	 */
-	
 	public static function membership_ready() {
 		return ur_check_module_activation( 'membership' ) && class_exists( '\WPEverest\URMembership\Admin\Repositories\MembersRepository' );
 	}
@@ -96,7 +92,6 @@ class UR_Abilities_Common {
 	 *
 	 * @return WP_Error
 	 */
-	
 	public static function membership_unavailable() {
 		return UR_Abilities_Error::forbidden( 'ur_abilities_membership_disabled', __( 'Membership is not enabled on this site.', 'user-registration' ) );
 	}
@@ -106,7 +101,6 @@ class UR_Abilities_Common {
 	 *
 	 * @return WP_Error
 	 */
-	
 	public static function pro_only() {
 		// The status sits in the error data with the upgrade link, so this one is built by hand.
 		return new WP_Error(
@@ -131,7 +125,6 @@ class UR_Abilities_Common {
 	 *
 	 * @return WP_Error
 	 */
-	
 	public static function not_found() {
 		return UR_Abilities_Error::not_found( 'ur_abilities_not_found', __( 'Registration record not found.', 'user-registration' ) );
 	}

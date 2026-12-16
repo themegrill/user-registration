@@ -47,7 +47,6 @@ if ( ! class_exists( 'UR_Settings_Registration_Denied_Email', false ) ) :
 		/**
 		 * Constructor.
 		 */
-		
 		public function __construct() {
 			$this->id          = 'registration_denied_email';
 			$this->title       = __( 'Registration Denied', 'user-registration' );
@@ -60,7 +59,6 @@ if ( ! class_exists( 'UR_Settings_Registration_Denied_Email', false ) ) :
 		 *
 		 * @return array
 		 */
-		
 		public function get_settings() {
 
 			/**
@@ -131,7 +129,6 @@ if ( ! class_exists( 'UR_Settings_Registration_Denied_Email', false ) ) :
 		 *
 		 * @return string $message Message content for registration denied email.
 		 */
-		
 		public function ur_get_registration_denied_email() {
 
 			/**

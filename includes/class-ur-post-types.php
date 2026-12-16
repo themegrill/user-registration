@@ -21,7 +21,6 @@ class UR_Post_Types {
 	/**
 	 * Hook in methods.
 	 */
-	
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_post_types' ), 5 );
 		add_action( 'user_registration_after_register_post_type', array( __CLASS__, 'maybe_flush_rewrite_rules' ) );
@@ -32,7 +31,6 @@ class UR_Post_Types {
 	/**
 	 * Register core post types.
 	 */
-	
 	public static function register_post_types() {
 		if ( ! is_blog_installed() || post_type_exists( 'user_registration' ) ) {
 			return;
@@ -101,7 +99,6 @@ class UR_Post_Types {
 	 *
 	 * @since 1.2.0
 	 */
-	
 	public static function maybe_flush_rewrite_rules() {
 		if ( ur_option_checked( 'user_registration_queue_flush_rewrite_rules' ) ) {
 			update_option( 'user_registration_queue_flush_rewrite_rules', 'no' );
@@ -112,7 +109,6 @@ class UR_Post_Types {
 	/**
 	 * Flush rewrite rules.
 	 */
-	
 	public static function flush_rewrite_rules() {
 		flush_rewrite_rules();
 	}
@@ -124,7 +120,6 @@ class UR_Post_Types {
 	 * @param int     $post_id Post ID.
 	 * @param WP_Post $post    Post object.
 	 */
-	
 	public static function handle_form_deletion( $post_id, $post ) {
 		// Handle user_registration form deletion.
 		if ( 'user_registration' === $post->post_type ) {

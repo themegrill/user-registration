@@ -21,7 +21,6 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		 *
 		 * @return array Statistics array with total_rules, logic_gates_and_count, logic_gates_or_count, and logic_gates_not_count.
 		 */
-		
 		public static function get_content_restriction_stats() {
 			$rules_query = new WP_Query(
 				array(
@@ -65,7 +64,6 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		 * @param string $plugin_slug_or_path Plugin slug (e.g., 'user-registration-content-restriction') or full path (e.g., 'user-registration-content-restriction/user-registration-content-restriction.php').
 		 * @return bool True if it's the content-restriction plugin/module.
 		 */
-		
 		public static function is_content_restriction_plugin( $plugin_slug_or_path ) {
 			// Extract slug from full path if needed.
 			$slug = self::extract_plugin_slug( $plugin_slug_or_path );
@@ -79,7 +77,6 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		 * @param string $plugin_slug_or_path Plugin slug (e.g., 'user-registration-email-templates') or full path (e.g., 'user-registration-email-templates/user-registration-email-templates.php').
 		 * @return bool True if it's the email-templates plugin.
 		 */
-		
 		public static function is_email_template_plugin( $plugin_slug_or_path ) {
 			// Extract slug from full path if needed.
 			$slug = self::extract_plugin_slug( $plugin_slug_or_path );
@@ -90,10 +87,9 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		/**
 		 * Extract plugin slug from plugin path.
 		 *
-		 * @param string $plugin_path
+		 * @param string $plugin_path Plugin path.
 		 * @return string Plugin slug.
 		 */
-		
 		public static function extract_plugin_slug( $plugin_path ) {
 			if ( false !== strpos( $plugin_path, '/' ) ) {
 				$plugin_array = explode( '/', $plugin_path );
@@ -109,7 +105,6 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		 * @param string $plugin_slug_or_path Plugin slug or path to check.
 		 * @return array
 		 */
-		
 		public static function maybe_add_content_restriction_stats( $addon_info, $plugin_slug_or_path ) {
 			if ( self::is_content_restriction_plugin( $plugin_slug_or_path ) ) {
 				$content_restriction_stats = self::get_content_restriction_stats();
@@ -125,7 +120,6 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		 * @param string $plugin_slug_or_path Plugin slug or path to check.
 		 * @return array
 		 */
-		
 		public static function maybe_add_email_template_stats( $addon_info, $plugin_slug_or_path ) {
 			if ( self::is_email_template_plugin( $plugin_slug_or_path ) ) {
 				$email_template_count                     = self::get_email_template_stats();
@@ -139,7 +133,6 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		 *
 		 * @return int Total count of active popup posts.
 		 */
-		
 		public static function get_popup_stats() {
 			$popup_query = new WP_Query(
 				array(
@@ -158,7 +151,6 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		 *
 		 * @return int Total count of active email template posts.
 		 */
-		
 		public static function get_email_template_stats() {
 			if ( ! function_exists( 'is_plugin_active' ) ) {
 				include_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -182,7 +174,6 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		 * @param array $logic_map Logic map structure.
 		 * @return array Statistics array with and_count, or_count, and not_count.
 		 */
-		
 		private static function analyze_logic_map( $logic_map ) {
 			$stats = array(
 				'and_count' => 0,

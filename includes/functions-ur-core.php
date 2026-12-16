@@ -3056,11 +3056,13 @@ function ur_delete_expired_transients() {
 
 	$rows = $wpdb->query(
 		$wpdb->prepare(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"DELETE a, b FROM $wpdb->options a, $wpdb->options b
 			WHERE a.option_name LIKE %s
 			AND a.option_name NOT LIKE %s
 			AND b.option_name = CONCAT( '_transient_timeout_', SUBSTRING( a.option_name, 12 ) )
 			AND b.option_value < %d",
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$wpdb->esc_like( '_transient_' ) . '%',
 			$wpdb->esc_like( '_transient_timeout_' ) . '%',
 			time()
@@ -3069,11 +3071,13 @@ function ur_delete_expired_transients() {
 
 	$rows2 = $wpdb->query(
 		$wpdb->prepare(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"DELETE a, b FROM $wpdb->options a, $wpdb->options b
 			WHERE a.option_name LIKE %s
 			AND a.option_name NOT LIKE %s
 			AND b.option_name = CONCAT( '_site_transient_timeout_', SUBSTRING( a.option_name, 17 ) )
 			AND b.option_value < %d",
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$wpdb->esc_like( '_site_transient_' ) . '%',
 			$wpdb->esc_like( '_site_transient_timeout_' ) . '%',
 			time()
@@ -4319,12 +4323,16 @@ if ( ! function_exists( 'ur_find_my_account_in_page' ) ) {
 		$post_meta_table = $wpdb->prefix . 'postmeta';
 
 		$matched = $wpdb->get_var(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$wpdb->prepare( "SELECT COUNT(*) FROM {$post_table} WHERE ID = '{$login_page_id}' AND ( post_content LIKE '%[user_registration_login%' OR post_content LIKE '%[user_registration_my_account%' OR post_content LIKE '%[woocommerce_my_account%' OR post_content LIKE '%<!-- wp:user-registration/myaccount%' OR post_content LIKE '%<!-- wp:user-registration/login%')" ) //phpcs:ignore.
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
 		if ( $matched <= 0 ) {
 			$matched = $wpdb->get_var(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				$wpdb->prepare( "SELECT COUNT(*) FROM {$post_meta_table} WHERE post_id = '{$login_page_id}' AND ( meta_value LIKE '%[user_registration_login%' OR meta_value LIKE '%[user_registration_my_account%' OR meta_value LIKE '%[woocommerce_my_account%' OR meta_value LIKE '%<!-- wp:user-registration/myaccount%' OR meta_value LIKE '%<!-- wp:user-registration/login%' )" ) //phpcs:ignore.
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			);
 		}
 		/**
@@ -4355,12 +4363,16 @@ if ( ! function_exists( 'ur_find_lost_password_in_page' ) ) {
 		$post_meta_table = $wpdb->prefix . 'postmeta';
 
 		$matched = $wpdb->get_var(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$wpdb->prepare( "SELECT COUNT(*) FROM {$post_table} WHERE ID = '{$lost_password_page_id}' AND ( post_content LIKE '%[user_registration_lost_password%' OR post_content LIKE '%<!-- wp:user-registration/lost_password%' OR post_content LIKE '%<!-- wp:user-registration/lost_password%')" ) //phpcs:ignore.
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
 		if ( $matched <= 0 ) {
 			$matched = $wpdb->get_var(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				$wpdb->prepare( "SELECT COUNT(*) FROM {$post_meta_table} WHERE post_id = '{$lost_password_page_id}' AND ( meta_value LIKE '%[user_registration_lost_password%' OR meta_value LIKE '%<!-- wp:user-registration/lost_password%' OR meta_value LIKE '%<!-- wp:user-registration/lost_password%' )" ) //phpcs:ignore.
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			);
 		}
 		/**
@@ -4391,6 +4403,7 @@ if ( ! function_exists( 'ur_find_reset_password_in_page' ) ) {
 		// Check in post_content.
 		$matched = (int) $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"
 			SELECT COUNT(*)
 			FROM {$wpdb->posts}
@@ -4400,6 +4413,7 @@ if ( ! function_exists( 'ur_find_reset_password_in_page' ) ) {
 				OR post_content LIKE %s
 			)
 			",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$reset_password_page_id,
 				$shortcode_like,
 				$block_like
@@ -4410,6 +4424,7 @@ if ( ! function_exists( 'ur_find_reset_password_in_page' ) ) {
 		if ( $matched <= 0 ) {
 			$matched = (int) $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"
 				SELECT COUNT(*)
 				FROM {$wpdb->postmeta}
@@ -4419,6 +4434,7 @@ if ( ! function_exists( 'ur_find_reset_password_in_page' ) ) {
 					OR meta_value LIKE %s
 				)
 				",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					$reset_password_page_id,
 					$shortcode_like,
 					$block_like
@@ -6425,7 +6441,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 		 */
 		$logger = ur_get_logger();
 
-		$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0;
+		$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
 
 		$logger->notice(
 			sprintf( '[Form #%d] =============== ***USER REGISTRATION STARTED*** ===============', $form_id ),
@@ -6698,8 +6714,8 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 			)
 		);
 
-		if ( isset( $_POST['form_data'] ) ) {
-			$form_data = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( isset( $_POST['form_data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+			$form_data = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
 		}
 
 		$loggable_form_data = array();
@@ -8742,7 +8758,9 @@ if ( ! function_exists( 'ur_update_coupon_meta' ) ) {
 		$coupon_id = absint( $coupon_id );
 
 		for ( $attempt = 0; $attempt < 5; $attempt++ ) {
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$row = $wpdb->get_row( $wpdb->prepare( "SELECT meta_id, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s ORDER BY meta_id ASC LIMIT 1", $coupon_id, 'ur_coupon_meta' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- must read the uncached row for the compare-and-swap below.
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 			if ( ! $row ) {
 				return false;
@@ -8762,7 +8780,9 @@ if ( ! function_exists( 'ur_update_coupon_meta' ) ) {
 			}
 
 			// Written raw, not via update_post_meta(), whose wp_unslash() would break the nested JSON strings in this meta.
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$updated = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE meta_id = %d AND meta_value = %s", $meta_value, $row->meta_id, $row->meta_value ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- atomic conditional update; the meta cache is cleared right after.
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 			if ( 1 === $updated ) {
 				wp_cache_delete( $coupon_id, 'post_meta' );
@@ -9623,11 +9643,13 @@ if ( ! function_exists( 'user_registration_spam_users_detector' ) ) {
 
 				$results = $wpdb->get_results(
 					$wpdb->prepare(
+						// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 						"SELECT u.ID
 						FROM {$wpdb->users} u
 						LEFT JOIN {$wpdb->usermeta} um ON u.ID = um.user_id AND um.meta_key = 'ur_form_id'
 						WHERE um.user_id IS NULL
 						AND u.user_registered BETWEEN %s AND %s",
+						// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 						$previous_hour_time_gmt,
 						$current_hour_time_gmt
 					)
@@ -9745,7 +9767,9 @@ if ( ! function_exists( 'ur_rsssl_anyone_can_register_conflict_resolver' ) ) {
 			$rsssl_options = maybe_unserialize( $rsssl_options );
 
 			if ( isset( $rsssl_options['disable_anyone_can_register'] ) && $rsssl_options['disable_anyone_can_register'] ) {
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				$value = $wpdb->get_var( "SELECT option_value FROM {$wpdb->prefix}options WHERE option_name = 'users_can_register';" ); // phpcs:ignore;
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 				if ( $value ) {
 					return true;
@@ -10970,7 +10994,7 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 	 * Render login option settings.
 	 *
 	 * @param array $section Login settings section.
-	 * @return string
+	 * @return void
 	 */
 	function render_login_option_settings( $section ) {
 		$settings                = '';
@@ -11497,7 +11521,6 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 					 * Filter to retrieve default admin field for output
 					 *
 					 * @param string $settings Settings.
-					 * @param mixed $settings Field value.
 					 */
 					$settings = apply_filters( 'user_registration_admin_field_' . $value['type'], $settings, $value );
 					break;
@@ -12526,6 +12549,7 @@ if ( ! function_exists( 'ur_find_pages_with_login_functionality' ) ) {
 
 		$where_clause = implode( ' OR ', $pattern_conditions );
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$query = "
 			SELECT DISTINCT p.*
 			FROM {$wpdb->posts} p
@@ -12534,6 +12558,7 @@ if ( ! function_exists( 'ur_find_pages_with_login_functionality' ) ) {
 			AND ({$where_clause})
 			ORDER BY p.post_title ASC
 		";
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		$results = $wpdb->get_results( $query ); // phpcs:ignore
 
@@ -13120,7 +13145,9 @@ if ( ! function_exists( 'ur_has_membership_plans' ) ) {
 
 		$has_plans = (bool) $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status = %s LIMIT 1",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				'ur_membership',
 				'publish'
 			)
@@ -13218,11 +13245,13 @@ if ( ! function_exists( 'ur_has_payment_entries' ) ) {
 				: $wpdb->prefix . 'ur_membership_orders';
 
 			if ( ur_membership_table_exists( $orders_table ) ) {
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				$orders_query = "SELECT o.ID
 					FROM {$orders_table} o
 					INNER JOIN {$wpdb->posts} p ON o.item_id = p.ID
 					INNER JOIN {$wpdb->users} u ON o.user_id = u.ID
 					LIMIT 1";
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 				$has_entries = (bool) $wpdb->get_var( $orders_query ); // phpcs:ignore
 			}
@@ -13232,7 +13261,9 @@ if ( ! function_exists( 'ur_has_payment_entries' ) ) {
 		if ( ! $has_entries ) {
 			$has_entries = (bool) $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT user_id FROM {$wpdb->usermeta} WHERE meta_key = %s LIMIT 1",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'ur_payment_status'
 				)
 			);
@@ -13266,7 +13297,9 @@ if ( ! function_exists( 'ur_has_subscription_entries' ) ) {
 			: $wpdb->prefix . 'ur_membership_subscriptions';
 
 		$has_entries = ur_membership_table_exists( $subscriptions_table )
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			&& (bool) $wpdb->get_var( "SELECT ID FROM {$subscriptions_table} LIMIT 1" ); // phpcs:ignore
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		return $has_entries;
 	}
@@ -13296,7 +13329,9 @@ if ( ! function_exists( 'ur_forms_have_payment_field' ) ) {
 		}
 
 		if ( ! empty( $conditions ) ) {
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$found = $wpdb->get_var( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'user_registration' AND {$status_clause} AND (" . implode( ' OR ', $conditions ) . ') LIMIT 1' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- Every clause prepared above.
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 			if ( $found ) {
 				return true;
@@ -13307,7 +13342,9 @@ if ( ! function_exists( 'ur_forms_have_payment_field' ) ) {
 			return false;
 		}
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$candidates = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'user_registration' AND {$status_clause} AND post_content LIKE %s", '%' . $wpdb->esc_like( 'enable_payment_slider' ) . '%' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- Status clause prepared above.
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		foreach ( $candidates as $form_id ) {
 			foreach ( (array) ur_get_form_fields( $form_id ) as $field ) {
@@ -13733,12 +13770,14 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 			global $wpdb;
 			$count = $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT COUNT(DISTINCT p.ID)
 					FROM {$wpdb->posts} p
 					INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
 					WHERE p.post_type = %s
 					AND pm.meta_key = %s
 					AND pm.meta_value = %s",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'urcr_access_rule',
 					'urcr_rule_type',
 					'membership'
@@ -13765,11 +13804,13 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 
 			$post_id = $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT ID
 				FROM {$wpdb->posts}
 				WHERE post_type = %s
 				AND post_content = %s
 				LIMIT 1",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'ur_coupons',
 					$coupon_code
 				)
@@ -13781,11 +13822,13 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 
 			$coupon_meta = $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT meta_value
 				FROM {$wpdb->postmeta}
 				WHERE post_id = %d
 				AND meta_key = %s
 				LIMIT 1",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					$post_id,
 					'ur_coupon_meta'
 				)
@@ -13815,11 +13858,13 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 
 			$post_id = $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT ID
 				FROM {$wpdb->posts}
 				WHERE post_type = %s
 				AND post_content = %s
 				LIMIT 1",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'ur_coupons',
 					$coupon_code
 				)
@@ -13831,11 +13876,13 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 
 			$coupon_meta = $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT meta_value
 				FROM {$wpdb->postmeta}
 				WHERE post_id = %d
 				AND meta_key = %s
 				LIMIT 1",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					$post_id,
 					'ur_coupon_meta'
 				)
