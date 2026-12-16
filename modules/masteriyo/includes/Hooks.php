@@ -208,7 +208,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 										$time = esc_html__( 'lifetime', 'user-registration' );
 									}
 									$is_lifetime_listing = ( 'subscription' !== $membership['type'] && $time && false !== stripos( (string) $time, 'lifetime' ) )
-														   || ( isset( $membership['period'] ) && false !== stripos( (string) $membership['period'], 'lifetime' ) );
+														|| ( isset( $membership['period'] ) && false !== stripos( (string) $membership['period'], 'lifetime' ) );
 									if ( ! $is_lifetime_listing && ( $time || isset( $membership['period'] ) ) ) :
 										?>
 										<span class="ur-membership-duration">

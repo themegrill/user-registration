@@ -1,3 +1,12 @@
+<?php
+/**
+ * Payment history page header view.
+ *
+ * @package UserRegistration
+ */
+
+// phpcs:disable WordPress.WhiteSpace.PrecisionAlignment.Found -- The HTML indentation is part of the output.
+?>
 <div class="ur-membership-header ur-d-flex ur-mr-0 ur-p-3 ur-align-items-center" id=""
 	 style="margin-left: -20px; background:white; gap: 20px; position: sticky; top: 32px; z-index: 700">
 	<img style="max-width: 30px"

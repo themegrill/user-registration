@@ -1,3 +1,11 @@
+<?php
+/**
+ * Payment form footer actions view.
+ *
+ * @package UserRegistration
+ */
+
+?>
 <div class="submit ur-d-flex ur-justify-content-end ur-p-3" style="gap: 10px">
 	<button class="button-secondary" type="button">
 		<a style="text-decoration:none;color:#0b0b0b;" href="<?php echo $return_url;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">

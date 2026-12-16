@@ -392,7 +392,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 			include_once UR_ABSPATH . 'includes/admin/class-ur-config.php';
 
 			if ( ur_check_module_activation( 'membership' ) ) {
-				/** include modules */
+				/** Include modules */
 				include_once UR_ABSPATH . 'modules/membership/user-registration-membership.php';
 
 				if ( ur_check_module_activation( 'masteriyo-course-integration' ) && ( is_plugin_active( 'learning-management-system/lms.php' )

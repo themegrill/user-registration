@@ -1692,7 +1692,7 @@ class URCR_Frontend {
 	/**
 	 * Display restriction message for elementor content.
 	 *
-	 * @param mixed $content actual content
+	 * @param mixed $content Actual content.
 	 * @return string restricted content
 	 */
 	public function elementor_restrict( $content ) {

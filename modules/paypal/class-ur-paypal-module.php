@@ -191,9 +191,9 @@ class User_Registration_Paypal_Module {
 	}
 
 	/**
-	 * Validate_stripe_section
+	 * Validate_paypal_section
 	 *
-	 * @param mixed $form_data
+	 * @param array $form_data Submitted settings keyed by option name.
 	 *
 	 * @return true[]
 	 * @throws \Stripe\Exception\ApiErrorException Thrown when the request fails.
@@ -349,7 +349,7 @@ class User_Registration_Paypal_Module {
 	/**
 	 * Save_section_settings
 	 *
-	 * @param mixed $form_data
+	 * @param array $form_data Submitted settings keyed by option name.
 	 *
 	 * @return void
 	 */

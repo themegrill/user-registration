@@ -24,15 +24,7 @@ class URCR_Admin {
 		 */
 		add_action( 'in_admin_header', array( __CLASS__, 'hide_unrelated_notices' ) );
 
-		/**
-		 * Register admin menus.
-		 */
-		// add_action( 'admin_menu', array( $this, 'add_urcr_menus' ), 30 );.
-
-		/**
-		 * Register a settings in the core settings list.
-		 */
-		// add_filter( 'user_registration_get_settings_pages', array( $this, 'add_content_restriction_setting' ), 10, 1 );.
+		// The add_urcr_menus() menu and add_content_restriction_setting() settings page are not hooked.
 
 		/**
 		 * Elementor Section Restriction
@@ -71,8 +63,9 @@ class URCR_Admin {
 	/**
 	 * Add Control to restrict Elementor section.
 	 *
-	 * @param mixed $element Element.
-	 * @param mixed $section_id Arguments.
+	 * @param object $element    Elementor element instance.
+	 * @param string $section_id Section ID.
+	 * @param array  $args Section arguments.
 	 */
 	public function urcr_add_option_to_restrict_elementor_section( $element, $section_id, $args ) {
 		if ( 'section_layout_additional_options' === $section_id ) {

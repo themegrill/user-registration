@@ -23,7 +23,7 @@ class OrderService {
 	 *
 	 * @var mixed
 	 */
-	protected $response, $is_membership_active, $orders_repository, $subscription_repository;
+	protected $response, $is_membership_active, $orders_repository, $subscription_repository; // phpcs:ignore Squiz.Commenting.VariableComment.Missing -- Splitting the declaration is a code change, left to the naming phase.
 
 	/**
 	 * Construct.
@@ -59,7 +59,7 @@ class OrderService {
 	/**
 	 * Extracted
 	 *
-	 * @param mixed $order
+	 * @param array $order Order row to validate.
 	 *
 	 * @return array|void
 	 */
@@ -195,7 +195,7 @@ class OrderService {
 	/**
 	 * Delete user form order.
 	 *
-	 * @param mixed $user_id
+	 * @param int $user_id User whose payment meta is deleted.
 	 *
 	 * @return bool
 	 */
@@ -217,7 +217,7 @@ class OrderService {
 	/**
 	 * Delete multiple user form order.
 	 *
-	 * @param mixed $user_ids
+	 * @param int[] $user_ids Users whose payment meta is deleted.
 	 *
 	 * @return bool
 	 */
@@ -236,7 +236,7 @@ class OrderService {
 	/**
 	 * Approve_payment_status
 	 *
-	 * @param mixed $order
+	 * @param array $order Order row being approved.
 	 *
 	 * @return bool[]
 	 * @param mixed $subscription_id Subscription id.

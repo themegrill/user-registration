@@ -30,7 +30,7 @@ class Frontend {
 	 * @return void
 	 */
 	private function init_hooks() {
-		// add_action( 'wp_enqueue_scripts', array( $this, 'load_scripts' ), 10, 2 );.
+		// No frontend hooks are registered here.
 	}
 	/**
 	 * Enqueue styles for the course portal page.

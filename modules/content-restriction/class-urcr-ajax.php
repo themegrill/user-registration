@@ -228,6 +228,7 @@ class URCR_AJAX {
 	 *
 	 * @param array  $context Context.
 	 * @param string $access_rule_data Access rule data.
+	 * @param string $post_status Post status to save the rule with.
 	 *
 	 * @return array WP_Post data in array.
 	 */

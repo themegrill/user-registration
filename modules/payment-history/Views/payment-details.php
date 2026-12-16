@@ -94,7 +94,7 @@ foreach ( $fields as $key => $label ) :
 				case 'trial_order':
 					$completed = ( 'on' === $trial_status );
 					echo '<span class="payment-status-btn ' . esc_attr( $completed ? 'completed' : 'pending' ) . '">' .
-						 esc_html__( $completed ? '✓' : 'x', 'user-registration' ) . '</span>';
+						esc_html__( $completed ? '✓' : 'x', 'user-registration' ) . '</span>';
 					break;
 
 				case 'trial_start_date':

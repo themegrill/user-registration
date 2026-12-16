@@ -45,7 +45,7 @@ class Orders {
 	 * @since 1.0.0
 	 */
 	private function init_hooks() {
-		// add_action( 'admin_menu', array( $this, 'add_orders_menu' ), 40 );.
+		// The add_orders_menu() admin menu is not hooked here.
 		add_action( 'in_admin_header', array( __CLASS__, 'hide_unrelated_notices' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_styles' ) );

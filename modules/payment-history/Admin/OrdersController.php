@@ -18,7 +18,7 @@ class OrdersController {
 	 *
 	 * @var mixed
 	 */
-	protected $order_service, $is_membership_active, $orders;
+	protected $order_service, $is_membership_active, $orders; // phpcs:ignore Squiz.Commenting.VariableComment.Missing -- Splitting the declaration is a code change, left to the naming phase.
 
 	/**
 	 * Construct.
