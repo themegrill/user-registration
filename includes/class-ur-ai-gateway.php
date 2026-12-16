@@ -288,6 +288,13 @@ class UR_AI_Gateway {
 
 		if ( '' !== $token ) {
 			$headers['X-TG-Token'] = $token;
+
+			// The licence tells the gateway which plan the site is on, and so how many requests it gets a day.
+			$license_key = get_option( 'user-registration_license_key' );
+
+			if ( $license_key && is_string( $license_key ) ) {
+				$body['license_key'] = $license_key;
+			}
 		}
 
 		$response = wp_remote_post(
