@@ -15,7 +15,7 @@
 
 // Initialize variables.
 $return_url = admin_url( 'admin.php?page=user-registration-membership' );
-$is_editing = ! empty( $_GET['post_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+$is_editing = ! empty( $_GET['post_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 if ( isset( $membership->post_content ) && ! empty( $membership->post_content ) ) {
 	$membership_content = json_decode( wp_unslash( $membership->post_content ), true );
 }

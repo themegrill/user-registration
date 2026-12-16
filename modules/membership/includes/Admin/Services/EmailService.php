@@ -137,9 +137,9 @@ class EmailService {
 		$email_status = get_user_meta( $user_id, 'ur_confirm_email', true );
 
 		// 'payment' (Payment before login): the welcome is whitelisted below so it can be sent, but it must
-		// only go out once payment is confirmed — never before. urm_member_registered can fire before payment.
-		// settles (bank transfer fires it at submission while the order is still pending), so hold the welcome.
-		// here until the member's latest order is 'completed'. Async gateways and bank approval fire it only.
+		// only go out once payment is confirmed — never before. urm_member_registered can fire before payment
+		// settles (bank transfer fires it at submission while the order is still pending), so hold the welcome
+		// here until the member's latest order is 'completed'. Async gateways and bank approval fire it only
 		// after completion, so the whitelist + this guard deliver it exactly once, after confirmation. UR-4681.
 		if ( 'payment' === $login_option && ! $this->is_member_payment_completed( $user_id ) ) {
 			return;
@@ -389,9 +389,9 @@ class EmailService {
 	// *
 	// * @return bool|mixed|void
 	// */
-	// public function send_payment_successful_email( $data ) {.
-	// if ( ! $this->validate_email_fields( $data ) ) {.
-	// return false;.
+	// public function send_payment_successful_email( $data ) {
+	// if ( ! $this->validate_email_fields( $data ) ) {
+	// return false;
 	// }
 	// $subject          = __( 'Payment Received!', 'user-registration' );
 	// $user             = get_userdata( $data['member_id'] );
@@ -405,7 +405,7 @@ class EmailService {
 	//
 	// $total = $order['total_amount'];
 	//
-	// if ( isset( $order['coupon'] ) && ! empty( $order['coupon'] ) && "bank" !== $order['payment_method'] && isset( $membership_metas ) && ( "paid" === $membership_metas['type'] || ( "subscription" === $membership_metas['type'] && "off" === $order['trial_status'] ) ) ) {.
+	// if ( isset( $order['coupon'] ) && ! empty( $order['coupon'] ) && "bank" !== $order['payment_method'] && isset( $membership_metas ) && ( "paid" === $membership_metas['type'] || ( "subscription" === $membership_metas['type'] && "off" === $order['trial_status'] ) ) ) {
 	// $discount_amount = ( $order['coupon_discount_type'] === 'fixed' ) ? $order['coupon_discount'] : $order['total_amount'] * $order['coupon_discount'] / 100;
 	// $total           = $order['total_amount'] - $discount_amount;
 	// }
@@ -428,17 +428,17 @@ class EmailService {
 	//
 	// $template_file = locate_template( 'payment-successful-email.php' );
 	//
-	// if ( ! $template_file ) {.
+	// if ( ! $template_file ) {
 	// $template_file = UR_MEMBERSHIP_DIR . 'includes/Templates/Emails/payment-successful-email.php';
 	// }
-	// ob_start();.
+	// ob_start();
 	// require $template_file;.
 	//
 	// $message = ob_get_clean();
 	// $message = apply_filters( 'ur_membership_payment_successful_email_custom_template', $message, $subject );
 	// $headers = \UR_Emailer::ur_get_header();
 	//
-	// return wp_mail( $user->user_email, $subject, $message, $headers );.
+	// return wp_mail( $user->user_email, $subject, $message, $headers );
 	// }
 
 	/**
@@ -527,9 +527,10 @@ class EmailService {
 	/**
 	 * Checks if the 'is_membership_email_enabled' option is set to true or false.
 	 *
-	 * @return bool Returns true if the option is set to true, false otherwise.
 	 * @since 1.0.0
 	 * @param mixed $option Option.
+	 *
+	 * @return bool Returns true if the option is set to true, false otherwise.
 	 */
 	public static function is_membership_email_enabled( $option ) {
 		return ur_string_to_bool( get_option( $option, true ) );
@@ -784,11 +785,11 @@ class EmailService {
 
 		$membership_title = get_the_title( $data['membership'] );
 		$subject          = __( 'Congratulations! Registration completed', 'user-registration' );
-		/* translators: %s: value, %1$s: value, %2$s: value. */
+		/* translators: %s: username. */
 		$message = sprintf( __( 'Hi, %s', 'user-registration' ), $data['username'] ) . "\n\n";
-		/* translators: %s: value, %1$s: value, %2$s: value. */
+		/* translators: %s: membership title. */
 		$message .= sprintf( __( 'Account created successfully under membership <b><i>%s</i></b>.', 'user-registration' ), $membership_title ) . "\n\n";
-		/* translators: %1$s: value, %2$s: value. */
+		/* translators: %1$s: username, %2$s: password. */
 		$extra_message  = sprintf( __( '<b>Username: </b><i>%1$s</i> <b>Password: </b><i>%2$s</i> ', 'user-registration' ), $data['username'], $data['password'] ) . "\n\n";
 		$final_greeting = __( 'Thank You.', 'user-registration' );
 

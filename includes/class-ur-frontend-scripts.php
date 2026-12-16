@@ -71,8 +71,9 @@ class UR_Frontend_Scripts {
 	/**
 	 * Load form custom password params.
 	 *
-	 * @return array|string
 	 * @param mixed $form_id Form id.
+	 *
+	 * @return array|string
 	 */
 	public static function get_custom_password_params( $form_id ) {
 
@@ -94,7 +95,7 @@ class UR_Frontend_Scripts {
 
 		/* translators: %d: Minimum password length. */
 		$hint = sprintf(
-			/* translators: %d: value. */
+			/* translators: %d: minimum password length. */
 			__( 'The password must have minimum length of %d characters', 'user-registration' ),
 			$custom_params['minimum_pass_length']
 		);
@@ -102,7 +103,7 @@ class UR_Frontend_Scripts {
 		if ( $custom_params['minimum_uppercase'] > 0 ) {
 			/* translators: %d: Minimum number of uppercase letters required. */
 			$hint .= ' ' . sprintf(
-				/* translators: %d: value. */
+				/* translators: %d: minimum number of uppercase letters. */
 				__( 'and contain at least %d uppercase letters', 'user-registration' ),
 				$custom_params['minimum_uppercase']
 			);
@@ -113,9 +114,9 @@ class UR_Frontend_Scripts {
 			/* translators: %d: Minimum number of digits required. */
 			$hint .= ' ' . sprintf(
 				$add_prefix
-				/* translators: %d: value. */
+				/* translators: %d: minimum number of digits. */
 				? __( 'and contain at least %d number', 'user-registration' )
-				/* translators: %d: value. */
+				/* translators: %d: minimum number of digits. */
 				: __( 'and contain at least %d number', 'user-registration' ),
 				$custom_params['minimum_digits']
 			);
@@ -126,9 +127,9 @@ class UR_Frontend_Scripts {
 			/* translators: %d: Minimum number of special characters required. */
 			$hint .= ' ' . sprintf(
 				$add_prefix
-				/* translators: %d: value. */
+				/* translators: %d: minimum number of special characters. */
 				? __( 'and contain at least %d special character', 'user-registration' )
-				/* translators: %d: value. */
+				/* translators: %d: minimum number of special characters. */
 				: __( 'and contain at least %d special characters', 'user-registration' ),
 				$custom_params['minimum_special_chars']
 			);
@@ -138,7 +139,7 @@ class UR_Frontend_Scripts {
 		if ( $custom_params['no_rep_chars'] ) {
 			/* translators: %d: Maximum allowed consecutive repeated characters. */
 			$hint .= ' ' . sprintf(
-				/* translators: %d: value. */
+				/* translators: %d: maximum number of repeated characters. */
 				__( 'and should only have %d repetitive letters at max', 'user-registration' ),
 				$custom_params['max_rep_chars']
 			);
@@ -246,8 +247,8 @@ class UR_Frontend_Scripts {
 				'version' => '3.0.0',
 			),
 			'ur-recaptcha-hcaptcha'      => array(
-				// recaptchacompat=off prevents hCaptcha from aliasing window.grecaptcha,.
-				// which would otherwise collide with Google reCAPTCHA when another plugin.
+				// recaptchacompat=off prevents hCaptcha from aliasing window.grecaptcha,
+				// which would otherwise collide with Google reCAPTCHA when another plugin
 				// (e.g. Gravity Forms reCAPTCHA add-on) loads Google's api.js on the same page.
 				'src'     => 'https://hcaptcha.com/1/api.js?onload=onloadURHcaptchaCallback&render=explicit&recaptchacompat=off',
 				'deps'    => array(),

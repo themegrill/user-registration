@@ -55,8 +55,9 @@ if ( ! class_exists( 'URCR_Settings_File ' ) ) :
 		/**
 		 * Get settings
 		 *
-		 * @return array
 		 * @param mixed $current_section Current section.
+		 *
+		 * @return array
 		 */
 		public function get_settings( $current_section = '' ) {
 			$settings = $this->urcr_settings();
@@ -70,7 +71,7 @@ if ( ! class_exists( 'URCR_Settings_File ' ) ) :
 		public function urcr_settings() {
 
 			$access_rules_list_link = admin_url( 'admin.php?page=user-registration-content-restriction' );
-			/* translators: %s: value. */
+			/* translators: %s: Content Rules page URL. */
 			$link_html = sprintf( __( 'Go to <a href="%s">Content Rules page</a> for advanced restrictions', 'user-registration' ), $access_rules_list_link );
 
 			// Build settings array for Advanced section.
@@ -92,7 +93,7 @@ if ( ! class_exists( 'URCR_Settings_File ' ) ) :
 			$sections['user_registration_content_restriction_settings'] = array(
 				'title'    => __( 'Global Restriction Settings', 'user-registration' ),
 				'type'     => 'card',
-				/* translators: %1$s: value. */
+				/* translators: %1$s: documentation URL. */
 				'desc'     => sprintf( __( 'These settings affect whole site restriction as well as individual page/post restriction if enabled. <a href="%1$s" target="_blank" style="text-decoration: underline;" >Learn More.</a>', 'user-registration' ), esc_url_raw( 'https://docs.wpuserregistration.com/docs/content-restriction/' ) ),
 				'settings' => array(
 					array(

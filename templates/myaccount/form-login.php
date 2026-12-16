@@ -175,7 +175,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 					echo '<div class="' . esc_attr( $admin_class ) . '" data-field="login-title">';
 					/* translators: %s - Login Title. */
 					echo wp_kses_post( sprintf( __( '<span class="user-registration-login-title"> %s </span> </br>', 'user-registration' ), $login_title_label ) );
-					/* translators: %s: value. */
+					/* translators: %s: login form description. */
 					echo wp_kses_post( sprintf( __( '<p class="user-registration-login-description"> %s </p>', 'user-registration' ), $login_title_description ) ); // phpcs:ignore WordPress.WP.I18n.NoHtmlWrappedStrings -- The HTML string is left unchanged because changing it would orphan existing translations.
 					echo '</div>';
 				}

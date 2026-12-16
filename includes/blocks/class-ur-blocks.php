@@ -153,7 +153,7 @@ class UR_Blocks {
 		);
 
 		wp_enqueue_script( 'user-registration-blocks-editor' );
-		if ( 'post.php' === $pagenow && isset( $_GET['action'] ) && 'edit' === $_GET['action'] && isset( $_GET['form'] ) && 'user_registration' === $_GET['form'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+		if ( 'post.php' === $pagenow && isset( $_GET['action'] ) && 'edit' === $_GET['action'] && isset( $_GET['form'] ) && 'user_registration' === $_GET['form'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			wp_enqueue_script( 'user-registration-shortcode-embed-form' );
 			wp_localize_script(
 				'user-registration-shortcode-embed-form',

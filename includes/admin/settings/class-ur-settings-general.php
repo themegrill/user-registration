@@ -76,7 +76,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 							'settings' => array(
 								array(
 									'title'    => __( 'Registration Page', 'user-registration' ),
-									/* translators: %s: value. */
+									/* translators: %s: registration form shortcode tag. */
 									'desc'     => sprintf( __( 'Displays the registration form where new users can sign up. Add the Registration Form block or [%s] shortcode to this page.', 'user-registration' ), apply_filters( 'user_registration_registration_shortcode_tag', 'user_registration_form' ) ),
 									//phpcs:ignore
 									'id'       => 'user_registration_member_registration_page_id',
@@ -88,7 +88,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 								),
 								array(
 									'title'    => __( 'Login Page', 'user-registration' ),
-									/* translators: %s: value. */
+									/* translators: %s: login shortcode tag. */
 									'desc'     => sprintf( __( 'Displays the login form where existing users can access their account. Add the Login Form block or [%s] shortcode to this page. ', 'user-registration' ), apply_filters( 'user_registration_myaccount_shortcode_tag', 'user_registration_login' ) ),
 									'desc_tip' => true,
 									'css'      => '',
@@ -109,7 +109,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 								),
 								array(
 									'title'     => __( 'Lost Password Page', 'user-registration' ),
-									/* translators: %s: value. */
+									/* translators: %s: lost password shortcode tag. */
 									'desc'      => sprintf( __( 'Allows users to reset their password if forgotten. A password reset link will be sent to their registered email address. Add the [%s] shortcode to this page.', 'user-registration' ), apply_filters( '', 'user_registration_lost_password' ) ),
 									'id'        => 'user_registration_lost_password_page_id',
 									'type'      => 'single_select_page',
@@ -131,7 +131,7 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 									'desc_tip' => false,
 								) : array(
 									'title'    => __( 'Membership Pricing Page', 'user-registration' ),
-									/* translators: %s: value. */
+									/* translators: %s: membership pricing shortcode tag. */
 									'desc'     => sprintf( __( 'Displays all available membership plans and pricing options. Users can view and select which membership to purchase. Add the Membership Pricing block or [%s] shortcode to this page.', 'user-registration' ), apply_filters( 'user_registration_membership_pricing_shortcode_tag', 'user_registration_membership_pricing' ) ),
 									//phpcs:ignore
 									'id'       => 'user_registration_membership_pricing_page_id',

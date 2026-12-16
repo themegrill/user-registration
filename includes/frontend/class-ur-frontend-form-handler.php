@@ -270,7 +270,7 @@ class UR_Frontend_Form_Handler {
 
 				wp_send_json_error(
 					array(
-						/* translators: %s: value. */
+						/* translators: %s: error message HTML, already built. */
 						'message' => sprintf( __( '%s', 'user-registration' ), $err_msg ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings -- The passthrough translation is left unchanged because removing it would change the output.
 					)
 				);
@@ -360,10 +360,10 @@ class UR_Frontend_Form_Handler {
 					if ( 'auto_login' === $login_option ) {
 						$success_params['auto_login'] = false;
 					}
-				} elseif ( isset( $_POST['is_membership_active'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+				} elseif ( isset( $_POST['is_membership_active'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 					if ( 'auto_login' === $login_option ) {
 						$success_params['auto_login']      = true;
-						$success_params['membership_type'] = $_POST['membership_type']; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+						$success_params['membership_type'] = $_POST['membership_type']; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322. Validation and unslashing and sanitization are left unchanged.
 					}
 				} elseif ( 'auto_login' === $login_option ) {
 					delete_transient( 'urm_pending_login_' . $user_id );
@@ -443,7 +443,7 @@ class UR_Frontend_Form_Handler {
 					)
 				);
 
-				if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+				if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 					wp_send_json_success( $success_params );
 				} else {
 					apply_filters( 'user_registration_post_success_message', __( 'User successfully registered.', 'user-registration' ) );
@@ -458,7 +458,7 @@ class UR_Frontend_Form_Handler {
 				)
 			);
 
-			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 				wp_send_json_error(
 					array(
 						'message' => __( 'Something went wrong! please try again', 'user-registration' ),
@@ -468,7 +468,7 @@ class UR_Frontend_Form_Handler {
 		} else {
 			apply_filters( 'user_registration_post_registration_errors', self::$response_array );
 
-			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 				wp_send_json_error(
 					array(
 						'message' => array_unique( self::$response_array, SORT_REGULAR ),
@@ -580,7 +580,7 @@ class UR_Frontend_Form_Handler {
 		update_user_meta( $user_id, 'ur_registered_language', $current_language );
 		$login_option = ur_get_user_login_option( $user_id );
 
-		if ( ! empty( $_POST['membership_type'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! empty( $_POST['membership_type'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 			$hash = ur_start_pending_member_session( $user_id );
 
 			// Bind the pending nopriv payment/auto-login flow to this browser session.
@@ -602,9 +602,9 @@ add_filter(
 	'user_registration_post_registration_errors',
 	function ( $errors ) {
 		// Check if we're in a traditional form submission context.
-		if ( ! empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 			// Get the current form ID.
-			$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+			$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 			if ( $form_id > 0 ) {
 				// Check for stored errors in transient.
 				$form_errors_key = 'ur_form_errors_' . $form_id . '_' . wp_create_nonce( 'ur_form_errors' );
@@ -625,7 +625,7 @@ add_filter(
 	'user_registration_post_success_message',
 	function ( $success_message ) {
 		// Check if we're in a traditional form submission context.
-		if ( ! empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 			$success_message = __( 'User successfully registered.', 'user-registration' );
 		}
 		return $success_message;

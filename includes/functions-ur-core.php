@@ -509,7 +509,7 @@ function ur_bool_to_string( $bool ) {
  * @param string $default_path Default path of template provided(default: '').
  */
 function ur_get_template( $template_name, $args = array(), $template_path = '', $default_path = '' ) {
-	// NOTE: extract() is intentionally deferred to the isolated closure below to prevent.
+	// NOTE: extract() is intentionally deferred to the isolated closure below to prevent
 	// $args from overriding $template_name or other path-related variables.
 
 	$located = ur_locate_template( $template_name, $template_path, $default_path );
@@ -584,7 +584,7 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 	 */
 	do_action( 'user_registration_before_template_part', $template_name, $template_path, $located, $args );
 
-	// Isolated closure: extract() runs inside a separate scope so it cannot override.
+	// Isolated closure: extract() runs inside a separate scope so it cannot override
 	// $located or any other path-related variable in the outer function.
 	// EXTR_SKIP prevents the closure's own parameters from being overridden.
 	( function ( $ur_template_file, $ur_template_args ) {
@@ -3625,7 +3625,7 @@ if ( ! function_exists( 'user_registration_pro_render_conditional_logic' ) ) {
 		$output .= '</div>';
 		$output .= '</div>';
 
-		// Keep the rules hidden initially when conditional logic is disabled,.
+		// Keep the rules hidden initially when conditional logic is disabled,
 		// so the "Conditional Rules" section only shows once the toggle is on.
 		$wrapper_style = $checked ? '' : ' style="display:none;"';
 		$output       .= '<div class="form-row ur_conditional_logic_wrapper" data-source="' . esc_attr( $integration ) . '"' . $wrapper_style . '>';
@@ -4975,9 +4975,9 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 			}
 			wp_update_attachment_metadata( $attachment_id, wp_generate_attachment_metadata( $attachment_id, $file_path ) );
 		} else {
-			// A numeric value is sent when the user keeps their existing profile picture.
+			// A numeric value is sent when the user keeps their existing profile picture
 			// (the template pre-populates the hidden field with the stored attachment ID).
-			// Only allow it if the attachment actually belongs to this user; a bare numeric.
+			// Only allow it if the attachment actually belongs to this user; a bare numeric
 			// ID referencing another user's media must be rejected.
 			if ( (int) get_post_field( 'post_author', $upload_file ) !== (int) $user_id ) {
 				return false;
@@ -8120,9 +8120,9 @@ if ( ! function_exists( 'user_registration_validate_edit_profile_form_field_data
 			}
 
 			if ( 'user_email' === $single_form_field->field_key ) {
-				// Do not allow admin to update others email, case may change in future.
-				// if ( ! email_exists( sanitize_text_field( wp_unslash( $single_field_value ) ) ) && $user_id !== get_current_user_id( ) ) {.
-				// ur_add_notice( esc_html__( 'Email field is not editable.', 'user-registration' ), 'error' );.
+				// Do not allow admin to update others email, case may change in future
+				// if ( ! email_exists( sanitize_text_field( wp_unslash( $single_field_value ) ) ) && $user_id !== get_current_user_id( ) ) {
+				// ur_add_notice( esc_html__( 'Email field is not editable.', 'user-registration' ), 'error' );
 				// }
 				// Check if email already exists before updating user details.
 				if ( email_exists( sanitize_text_field( wp_unslash( $single_field_value ) ) ) && email_exists( sanitize_text_field( wp_unslash( $single_field_value ) ) ) !== $user_id ) {
@@ -13624,7 +13624,7 @@ if ( ! function_exists( 'ur_form_has_legacy_payment_fields' ) ) {
 		$post_content = $post ? (string) $post->post_content : '';
 		$has_field    = false;
 
-		// Same charging keys ur_has_payment_enabled_form() filters on, plus total/quantity - fields that never.
+		// Same charging keys ur_has_payment_enabled_form() filters on, plus total/quantity - fields that never
 		// trigger a gateway on their own, but still need to keep working on a form that already has them.
 		$field_keys = array_merge(
 			apply_filters( 'user_registration_payments_menu_field_keys', array( 'single_item', 'multiple_choice', 'subscription_plan' ) ),

@@ -40,12 +40,77 @@
 		<exclude name="WordPress.PHP.StrictInArray.MissingTrueStrict" />
 		<exclude name="WordPress.PHP.StrictComparisons.LooseComparison" />
 		<exclude name="WordPress.PHP.DevelopmentFunctions.error_log_wp_debug_backtrace_summary" />
-		<!-- Renames are out of scope: include paths and class maps depend on the current file names. -->
-		<exclude name="WordPress.Files.FileName" />
 	</rule>
 
 	<!-- Rules -->
 	<rule ref="WPEverest-Core" />
+
+	<!-- File names are include paths that Pro and add-ons rely on, so no file is renamed. New files are still checked. -->
+	<!-- PSR-4 folders from composer.json: the file name has to match the class name. -->
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>modules/membership/includes/</exclude-pattern>
+		<exclude-pattern>modules/payment-history/</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/DiviBuilder/</exclude-pattern>
+		<exclude-pattern>modules/masteriyo/includes/</exclude-pattern>
+		<exclude-pattern>includes/Analytics/</exclude-pattern>
+		<exclude-pattern>modules/content-drip/includes/</exclude-pattern>
+	</rule>
+
+	<rule ref="WordPress.Files.FileName.InvalidClassFileName">
+		<exclude-pattern>includes/**/abstract-*.php</exclude-pattern>
+		<exclude-pattern>includes/class-user-registration.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-edit-password.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-edit-profile.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-login.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-membership-listing.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-myaccount.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-popup.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-profile-details.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-registration.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/oxygen/widgets/class-ur-oxygen-widgets.php</exclude-pattern>
+		<exclude-pattern>includes/admin/class-ur-admin-base-layout.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-members-list-table.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-members-menu.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-users-list-table.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-users-menu.php</exclude-pattern>
+		<exclude-pattern>includes/admin/updater/class-ur-plugin-updater-api.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-display_name.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-first_name.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-last_name.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_confirm_email.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_confirm_password.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_email.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_login.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_pass.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_url.php</exclude-pattern>
+		<exclude-pattern>modules/class-ur-payment-settings.php</exclude-pattern>
+		<exclude-pattern>modules/content-restriction/admin/class-urcr-admin-meta-boxes.php</exclude-pattern>
+		<exclude-pattern>modules/content-restriction/user-registration-content-restriction.php</exclude-pattern>
+		<exclude-pattern>modules/paypal/class-ur-paypal-module.php</exclude-pattern>
+		<exclude-pattern>modules/stripe/class-ur-stripe-module.php</exclude-pattern>
+	</rule>
+
+	<rule ref="WordPress.Files.FileName.NotHyphenatedLowercase">
+		<exclude-pattern>includes/Functions/CoreFunctions.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-display_name.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-first_name.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-last_name.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_confirm_email.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_confirm_password.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_email.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_login.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_pass.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_url.php</exclude-pattern>
+	</rule>
+
+	<!-- This helper calls check_ajax_referer() and ends the request on failure. -->
+	<rule ref="WordPress.Security.NonceVerification">
+		<properties>
+			<property name="customNonceVerificationFunctions" type="array">
+				<element value="ur_membership_verify_nonce"/>
+			</property>
+		</properties>
+	</rule>
 
 	<rule ref="PEAR.NamingConventions.ValidClassName">
 		<exclude-pattern>includes/</exclude-pattern>

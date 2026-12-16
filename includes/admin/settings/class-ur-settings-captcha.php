@@ -114,8 +114,9 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		 * Returns the active captcha settings.
 		 * Returns false if captcha is not set or settings empty.
 		 *
-		 * @return array or boolean
 		 * @param mixed $value Value.
+		 *
+		 * @return array or boolean
 		 */
 		public static function get_active_captcha( $value ) {
 			$captcha_type = $value['captcha_type'];

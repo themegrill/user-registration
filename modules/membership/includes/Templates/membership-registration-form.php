@@ -105,7 +105,7 @@
 		if ( ! empty( $memberships ) ) :
 			if ( is_user_logged_in() ) {
 				$membership_service = new WPEverest\URMembership\Admin\Services\MembershipService();
-				$fetched_data       = $membership_service->fetch_membership_details_from_intended_actions( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+				$fetched_data       = $membership_service->fetch_membership_details_from_intended_actions( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: preselects the membership shown in the form.
 				if ( isset( $fetched_data['status'] ) && $fetched_data['status'] ) {
 					$memberships = $fetched_data['memberships'] ?? array();
 				}
@@ -114,7 +114,7 @@
 				$memberships = apply_filters( 'user_registration_membership_lists', $memberships );
 			}
 
-			// A single active plan is auto-selected and rendered without a selectable radio;.
+			// A single active plan is auto-selected and rendered without a selectable radio;
 			// everything else about the field (total, coupon, payment gateway sections) is unchanged.
 			$single_plan = 1 === count( $memberships ) ? reset( $memberships ) : null;
 
@@ -245,13 +245,13 @@
 							data-urm-membership-amount="<?php echo esc_attr( $membership['amount'] ); ?>"
 							data-urm-pg-calculated-amount="<?php echo esc_attr( $membership['calculated_amount'] ); ?>"
 							<?php
-							echo isset( $_GET['action'] ) && 'upgrade' === $_GET['action'] && $membership['amount'] > $membership['calculated_amount'] ? 'data-urm-upgrade-type="' . esc_attr__( 'Prorated', 'user-registration' ) . '"' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+							echo isset( $_GET['action'] ) && 'upgrade' === $_GET['action'] && $membership['amount'] > $membership['calculated_amount'] ? 'data-urm-upgrade-type="' . esc_attr__( 'Prorated', 'user-registration' ) . '"' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: preselects the membership shown in the form.
 							?>
 							data-urm-default-pg="<?php echo $urm_default_pg;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 							data-urm-local-currency-details = "<?php echo esc_attr( json_encode( $enabled_zones ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload. ?>"
 							data-urm-converted-amount = "<?php echo esc_attr( $converted_amount ); ?>"
 							data-has-coupon-link="<?php echo esc_attr( in_array( $membership['ID'], $membership_ids_link_with_coupons ) ? 'yes' : 'no' ); ?>"
-						<?php echo ( $single_plan || ( isset( $_GET['membership_id'] ) && ! empty( $_GET['membership_id'] ) && $_GET['membership_id'] == $membership['ID'] ) ) ? 'checked' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
+						<?php echo ( $single_plan || ( isset( $_GET['membership_id'] ) && ! empty( $_GET['membership_id'] ) && $_GET['membership_id'] == $membership['ID'] ) ) ? 'checked' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: preselects the membership shown in the form. ?>
 							data-local-currency="<?php echo esc_attr( ! empty( $final_period ) ? $local_currency_by_country : '' ); ?>"
 							data-zone-id="<?php echo esc_attr( ! empty( $final_period ) && isset( $enabled_zones[ $local_currency_by_country ]['ID'] ) ? $enabled_zones[ $local_currency_by_country ]['ID'] : '' ); ?>"
 					>
@@ -294,7 +294,7 @@
 										data-urm-pg-calculated-amount="<?php echo esc_attr( $membership['calculated_amount'] ); ?>"
 										data-has-coupon-link="<?php echo esc_attr( in_array( $membership['ID'], $membership_ids_link_with_coupons ) ? 'yes' : 'no' ); ?>"
 										data-urm-default-pg="<?php echo $urm_default_pg;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
-									<?php echo ( $single_plan || ( isset( $_GET['membership_id'] ) && ! empty( $_GET['membership_id'] ) && $_GET['membership_id'] == $membership['ID'] ) ) ? 'checked' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
+									<?php echo ( $single_plan || ( isset( $_GET['membership_id'] ) && ! empty( $_GET['membership_id'] ) && $_GET['membership_id'] == $membership['ID'] ) ) ? 'checked' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: preselects the membership shown in the form. ?>
 								>
 								<span
 									class="ur-membership-duration ur-membership-title ur-membership-name-wrap">
@@ -342,7 +342,7 @@
 												$size = $team['team_size'];
 												if ( 'subscription' === $team_plan_type ) {
 													$price = sprintf(
-														/* translators: %1$s: value, %2$s: value, %3$s: value. */
+														/* translators: %1$s: team price with currency symbol, %2$s: duration number, %3$s: duration unit. */
 														esc_html__( '%1$s / %2$s %3$s', 'user-registration' ),
 														$membership['currency_symbol'] . $team_price,
 														$team_duration_value,
@@ -356,7 +356,7 @@
 												if ( 'per_seat' === $team['pricing_model'] ) {
 													if ( 'subscription' === $team_plan_type ) {
 														$price = sprintf(
-															/* translators: %1$s: value, %2$s: value, %3$s: value. */
+															/* translators: %1$s: price per seat with currency symbol, %2$s: duration number, %3$s: duration unit. */
 															esc_html__( '%1$s / seat for %2$s %3$s', 'user-registration' ),
 															$membership['currency_symbol'] . $per_seat_price,
 															$team_duration_value,
@@ -364,7 +364,7 @@
 														);
 													} else {
 														$price = sprintf(
-															/* translators: %s: value. */
+															/* translators: %s: price per seat with currency symbol. */
 															esc_html__( '%s / seat', 'user-registration' ),
 															$membership['currency_symbol'] . $per_seat_price
 														);
@@ -403,7 +403,7 @@
 															<?php
 															echo esc_html(
 																sprintf(
-																	/* translators: %s: value. */
+																	/* translators: %s: number of seats, or a "minimum - maximum" range. */
 																	__( '%s seats included', 'user-registration' ),
 																	$size
 																)
@@ -430,14 +430,14 @@
 														$tier_radio_name = 'tier_selection_' . esc_attr( $index );
 														foreach ( $tiers as $tier_index => $tier ) :
 															$tier_seat = sprintf(
-																/* translators: %1$d: value, %2$d: value. */
+																/* translators: %1$d: first seat number of the tier, %2$d: last seat number. */
 																esc_html__( '%1$d - %2$d seats', 'user-registration' ),
 																$tier['tier_from'],
 																$tier['tier_to']
 															);
 															if ( 'subscription' === $team_plan_type ) {
 																$tier_price = sprintf(
-																	/* translators: %1$s: value, %2$s: value, %3$s: value. */
+																	/* translators: %1$s: price per seat with currency symbol, %2$s: duration number, %3$s: duration unit. */
 																	esc_html__( '%1$s / seat for %2$s %3$s', 'user-registration' ),
 																	$membership['currency_symbol'] . $tier['tier_per_seat_price'],
 																	$team_duration_value,
@@ -445,7 +445,7 @@
 																);
 															} else {
 																$tier_price = sprintf(
-																	/* translators: %s: value. */
+																	/* translators: %s: price per seat with currency symbol. */
 																	esc_html__( '%s / seat', 'user-registration' ),
 																	$membership['currency_symbol'] . $tier['tier_per_seat_price']
 																);

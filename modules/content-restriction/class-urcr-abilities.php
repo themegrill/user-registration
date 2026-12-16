@@ -595,7 +595,7 @@ class URCR_Abilities {
 			$request->set_param( $key, $value );
 		}
 
-		// A rule is saved as JSON in the post content, which the HTML filter for the AI user would break. The message is.
+		// A rule is saved as JSON in the post content, which the HTML filter for the AI user would break. The message is
 		// already cleaned with wp_kses_post() when the rule is built.
 		$response = UR_Abilities_Common::save_without_html_filter(
 			function () use ( $method, $request ) {

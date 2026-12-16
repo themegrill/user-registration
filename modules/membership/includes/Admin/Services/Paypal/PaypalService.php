@@ -87,8 +87,9 @@ class PaypalService {
 	 * @param mixed $subscription_id Subscription id.
 	 * @param mixed $member_id Member id.
 	 *
-	 * @return array|string|string[]
 	 * @param mixed $response_data Response data.
+	 *
+	 * @return array|string|string[]
 	 */
 	public function build_url( $data, $membership, $member_email, $subscription_id, $member_id, $response_data = array() ) {
 
@@ -441,11 +442,11 @@ class PaypalService {
 			ur_membership_redirect_to_thank_you_page( $member_id, $member_order );
 		}
 
-		// Payment activation (order/subscription status, email, upgrade) is handled.
+		// Payment activation (order/subscription status, email, upgrade) is handled
 		// exclusively by the IPN handler which verifies the transaction with PayPal.
 		// The redirect callback only provides UX — it must not activate membership on its own.
 		$login_option = ur_get_user_login_option( $member_id );
-		$data         = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$data         = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- PayPal return URL: its hash is verified above and there is no WordPress nonce. Sanitization is left unchanged.
 
 		if ( 'auto_login' === $login_option ) {
 			$member_service = new MembersService();
@@ -462,8 +463,9 @@ class PaypalService {
 	 *
 	 * @param mixed $member_id Member id.
 	 *
-	 * @return void
 	 * @param mixed $subscription_id Subscription id.
+	 *
+	 * @return void
 	 */
 	public function handle_upgrade_for_paypal( $member_id, $subscription_id ) {
 		$get_user_old_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
@@ -917,8 +919,8 @@ class PaypalService {
 			} elseif ( 'web_accept' === $txn_type
 				&& ( empty( $latest_order['total_amount'] )
 					|| number_format( (float) ( $data['mc_gross'] ?? 0 ), 2 ) !== number_format( (float) $latest_order['total_amount'], 2 ) ) ) {
-				// Amount check applies only to web_accept (one-time payment), against the.
-				// server-stored order total. subscr_signup carries no payment — the first.
+				// Amount check applies only to web_accept (one-time payment), against the
+				// server-stored order total. subscr_signup carries no payment — the first
 				// real charge arrives via subscr_payment.
 				$ipn_error = esc_html__( 'Payment failed: payment amounts do not match ', 'user-registration' );
 			}
@@ -1068,7 +1070,7 @@ class PaypalService {
 				return;
 			}
 
-			// Verify receiver email, currency and amount before activating — this path must not.
+			// Verify receiver email, currency and amount before activating — this path must not
 			// skip the checks that run below for later payments.
 			if ( empty( $receiver_email ) || ! is_email( $receiver_email )
 				|| strtolower( $data['business'] ?? '' ) !== strtolower( trim( $receiver_email ) )
@@ -1804,7 +1806,7 @@ class PaypalService {
 					)
 				);
 
-				/* translators: %s: value. */
+				/* translators: %s: subscription status returned by the gateway. */
 				$response['message'] = sprintf( __( 'Subscription status is %s and cannot be retried', 'user-registration' ), $paypal_status );
 
 				return $response;

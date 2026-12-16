@@ -110,7 +110,7 @@ class FormFields {
 	 * Enqueue scripts.
 	 */
 	public function enqueue_scripts() {
-		if ( empty( $_GET['page'] ) || 'add-new-registration' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		if ( empty( $_GET['page'] ) || 'add-new-registration' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			return;
 		}
 

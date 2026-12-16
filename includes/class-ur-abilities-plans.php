@@ -533,7 +533,7 @@ class UR_Abilities_Plans {
 		$values['enabled']     = (bool) $values['enabled'];
 		$values['role']        = '' === (string) $values['role'] ? 'subscriber' : sanitize_key( (string) $values['role'] );
 
-		// Anyone who joins or is given the plan gets this role, so it can never be one with admin-level rights. A plan the.
+		// Anyone who joins or is given the plan gets this role, so it can never be one with admin-level rights. A plan the
 		// admin already set up on the plan screen keeps its role as long as the request does not change it.
 		$role_changes = ! $current || ( array_key_exists( 'role', $input ) && sanitize_key( (string) $input['role'] ) !== (string) self::plan_detail( $current )['role'] );
 
@@ -1080,7 +1080,7 @@ class UR_Abilities_Plans {
 		);
 
 		if ( $current ) {
-			// The service compares this with the ID it reads from the database, which is text, so a number would make.
+			// The service compares this with the ID it reads from the database, which is text, so a number would make
 			// the group's own name look taken. The screen posts it as text too.
 			$post_data['ID'] = (string) $current->ID;
 		}

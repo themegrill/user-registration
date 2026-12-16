@@ -37,7 +37,7 @@ class Builder {
 	public static function init(): void {
 		add_action( 'divi_module_library_modules_dependency_tree', array( self::class, 'register_modules' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue_scripts' ) );
-		// Enqueue VB JS registration after Divi's divi-module-library and.
+		// Enqueue VB JS registration after Divi's divi-module-library and
 		// divi-edit-post have both loaded (store is initialized at that point).
 		add_action( 'divi_visual_builder_assets_after_enqueue_app_window_scripts', array( self::class, 'enqueue_vb_scripts' ) );
 		// AJAX endpoint used by the VB canvas renderer to preview module output.
@@ -88,9 +88,9 @@ class Builder {
 			true
 		);
 
-		// The VB canvas runs in a separate "app-window" context served by this.
-		// hook, not the regular frontend wp_enqueue_scripts pass.  Enqueue URM.
-		// front-end styles here so the module preview HTML is styled correctly.
+		// The VB canvas runs in a separate "app-window" context served by this
+		// hook, not the regular frontend wp_enqueue_scripts pass.  Enqueue URM
+		// front-end styles here so the module preview HTML is styled correctly
 		// (lavender notice box, ::before emoji, etc.).  Also enqueue dashicons
 		// so the info-circle icon in the admin-only notice renders.
 		wp_enqueue_style( 'dashicons' );
@@ -185,10 +185,10 @@ class Builder {
 			wp_send_json_error( 'Unknown block', 404 );
 		}
 
-		// For 'logged_out' preview, temporarily simulate a guest user so:.
+		// For 'logged_out' preview, temporarily simulate a guest user so:
 		// (a) the userState visibility filter passes, and
 		// (b) the form renders its guest-facing content (the actual form fields).
-		// For 'logged_in', the logged-in admin is the correct context: the form.
+		// For 'logged_in', the logged-in admin is the correct context: the form
 		// naturally renders the "You are already logged in. Log out?" message.
 		$user_state        = $attrs['content']['innerContent']['desktop']['value']['userState'] ?? '';
 		$simulated_user_id = null;

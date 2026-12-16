@@ -438,22 +438,6 @@ class UR_Admin {
 		if ( isset( $current_screen->id ) && apply_filters( 'user_registration_display_admin_footer_text', in_array( $current_screen->id, $ur_pages, true ) ) ) {
 			// Change the footer text.
 			if ( ! get_option( 'user_registration_admin_footer_text_rated' ) ) {
-				// $footer_text = wp_kses_post(
-				// sprintf(.
-				// * translators: 1: User Registration 2:: five stars */
-				// __( 'If you like %1$s please leave us a %2$s rating. A huge thanks in advance!', 'user-registration' ),
-				// sprintf( '<strong>%s</strong>', esc_html( 'User Registration' ) ),.
-				// '<a href="https://wordpress.org/support/plugin/user-registration/reviews?rate=5#new-post" rel="noreferrer noopener" target="_blank" class="ur-rating-link" data-rated="' . esc_attr__( 'Thank You!', 'user-registration' ) . '">&#9733;&#9733;&#9733;&#9733;&#9733;</a>'
-				// )
-				// );
-				// ur_enqueue_js(.
-				// "
-				// jQuery( 'a.ur-rating-link' ).on('click', function() {.
-				// jQuery.post( '" . UR()->ajax_url() . "', { action: 'user_registration_rated' } );.
-				// jQuery( this ).parent().text( jQuery( this ).data( 'rated' ) );.
-				// });
-				// "
-				// );
 				$footer_text = '';
 			} else {
 				$footer_text = esc_html__( 'Thank you for using User Registration & Membership.', 'user-registration' );

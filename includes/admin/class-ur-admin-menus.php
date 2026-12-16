@@ -39,9 +39,9 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 			add_action( 'admin_menu', array( $this, 'settings_menu' ), 20 );
 			add_action( 'admin_menu', array( $this, 'add_registration_menu' ), 8 );
 			add_action( 'admin_menu', array( $this, 'dashboard_menu' ), 3 );
-			// Fires right where WP core is about to wp_die() an unregistered.
-			// admin page (wp-admin/includes/menu.php), before admin_init.
-			// even runs — the old Tools page slug is unregistered now, so.
+			// Fires right where WP core is about to wp_die() an unregistered
+			// admin page (wp-admin/includes/menu.php), before admin_init
+			// even runs — the old Tools page slug is unregistered now, so
 			// this is the earliest point that can still redirect it.
 			add_action( 'admin_page_access_denied', array( $this, 'redirect_legacy_tools_page' ) );
 			// Duplicate admin menu items are not removed from this hook.
@@ -599,8 +599,8 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 				$content_rules->add_urcr_menus();
 			}
 
-			// Instantiate regardless of the gate: the constructor wires the invoice.
-			// download handler and gateway options, which must keep working even when.
+			// Instantiate regardless of the gate: the constructor wires the invoice
+			// download handler and gateway options, which must keep working even when
 			// the Payments submenu itself is hidden.
 			$orders_obj = new Orders();
 
@@ -640,8 +640,8 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					10
 				);
 
-				if ( isset( $_GET['page'] ) && in_array( // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
-					$_GET['page'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+				if ( isset( $_GET['page'] ) && in_array( // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+					$_GET['page'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 					array(
 						'user-registration',
 						'user-registration-login-forms',
@@ -650,7 +650,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					add_submenu_page(
 						'user-registration',
 						__( 'Registration Forms', 'user-registration' ),
-						/* translators: %s: value. */
+						/* translators: %s: the word "Form" or "Forms". */
 						'↳ ' . sprintf( __( 'Registration %s', 'user-registration' ), $postfix ),
 						'manage_user_registration',
 						'user-registration',
@@ -677,7 +677,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 				add_submenu_page(
 					'user-registration',
 					__( 'Registration Form', 'user-registration' ),
-					/* translators: %s: value. */
+					/* translators: %s: the word "Form" or "Forms". */
 					sprintf( __( 'Registration %s', 'user-registration' ), $postfix ),
 					'manage_user_registration',
 					'user-registration',
@@ -748,9 +748,9 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 
 			if ( ( ! empty( $all_forms ) && count( $all_forms ) <= 1 && ! ur_check_module_activation( 'multiple-registration' ) ) ) {
 				$form_id          = key( $all_forms );
-				$form_id_from_url = isset( $_GET['edit-registration'] ) ? absint( $_GET['edit-registration'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+				$form_id_from_url = isset( $_GET['edit-registration'] ) ? absint( $_GET['edit-registration'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: the value only decides which screen to show or redirect to.
 
-				if ( ! isset( $_GET['edit-registration'] ) || $form_id_from_url != $form_id ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+				if ( ! isset( $_GET['edit-registration'] ) || $form_id_from_url != $form_id ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: the value only decides which screen to show or redirect to.
 					wp_redirect( admin_url( 'admin.php?page=add-new-registration&edit-registration=' . $form_id ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- admin_url() host can differ from home_url(), which wp_safe_redirect() would reject.
 					exit;
 				}
@@ -802,8 +802,8 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 				exit;
 			}
 
-			// Any other tab — logs, system_info, or an add-on-registered.
-			// slug (see UR_Settings_Tools::get_sections_callback()) — maps.
+			// Any other tab — logs, system_info, or an add-on-registered
+			// slug (see UR_Settings_Tools::get_sections_callback()) — maps
 			// directly onto the matching Tools section by the same name.
 			$query_args = array(
 				'page'    => 'user-registration-settings',
@@ -811,8 +811,8 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 				'section' => $tab,
 			);
 
-			// Preserve the specific query args the Logs view and its delete.
-			// actions rely on (the "View" form submits log_file via POST;.
+			// Preserve the specific query args the Logs view and its delete
+			// actions rely on (the "View" form submits log_file via POST;
 			// nothing else from the old URL is forwarded).
 			foreach ( array( 'log_file', 'handle', 'handle_all', '_wpnonce' ) as $key ) {
 				if ( isset( $_REQUEST[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
@@ -1114,7 +1114,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					'ajax_url'                    => admin_url( 'admin-ajax.php' ),
 					'ur_login_settings_save'      => wp_create_nonce( 'ur_login_settings_save_nonce' ),
 					'login_settings'              => $login_settings,
-					'is_login_settings_page'      => isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ? true : false, // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+					'is_login_settings_page'      => isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ? true : false, // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 					'i18n_admin'                  => self::get_i18n_admin_data(),
 					'user_registration_lost_password_selection_validator_nonce' => wp_create_nonce( 'user_registration_lost_password_selection_validator' ),
 					'user_registration_my_account_selection_validator_nonce' => wp_create_nonce( 'user_registration_my_account_selection_validator' ),

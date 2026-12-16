@@ -117,12 +117,12 @@ class AJAX {
 		// Developers can override the verify_nonce function.
 		ur_membership_verify_nonce( 'ur_membership' );
 		$membership = new MembershipService();
-		$data       = isset( $_POST['membership_data'] ) ? (array) json_decode( wp_unslash( $_POST['membership_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$data       = isset( $_POST['membership_data'] ) ? (array) json_decode( wp_unslash( $_POST['membership_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 
 		// Get rule data from POST if available (check both in POST directly and in membership_data).
 		$rule_data = null;
-		if ( isset( $_POST['urcr_membership_access_rule_data'] ) && ! empty( $_POST['urcr_membership_access_rule_data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-			$rule_data_raw = wp_unslash( $_POST['urcr_membership_access_rule_data'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		if ( isset( $_POST['urcr_membership_access_rule_data'] ) && ! empty( $_POST['urcr_membership_access_rule_data'] ) ) {
+			$rule_data_raw = wp_unslash( $_POST['urcr_membership_access_rule_data'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$rule_data     = json_decode( $rule_data_raw, true );
 		} elseif ( isset( $data['urcr_membership_access_rule_data'] ) && ! empty( $data['urcr_membership_access_rule_data'] ) ) {
 			$rule_data = is_array( $data['urcr_membership_access_rule_data'] ) ? $data['urcr_membership_access_rule_data'] : json_decode( $data['urcr_membership_access_rule_data'], true );
@@ -154,7 +154,7 @@ class AJAX {
 	 * @return void
 	 */
 	public static function update_membership() {
-		if ( empty( $_POST['membership_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( empty( $_POST['membership_id'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field membership_id is required.', 'user-registration' ),
@@ -171,11 +171,11 @@ class AJAX {
 		ur_membership_verify_nonce( 'ur_membership' );
 
 		$membership = new MembershipService();
-		$data       = isset( $_POST['membership_data'] ) ? (array) json_decode( wp_unslash( $_POST['membership_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$data       = isset( $_POST['membership_data'] ) ? (array) json_decode( wp_unslash( $_POST['membership_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		// Get rule data from POST if available (check both in POST directly and in membership_data).
 		$rule_data = null;
-		if ( isset( $_POST['urcr_membership_access_rule_data'] ) && ! empty( $_POST['urcr_membership_access_rule_data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-			$rule_data_raw = wp_unslash( $_POST['urcr_membership_access_rule_data'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		if ( isset( $_POST['urcr_membership_access_rule_data'] ) && ! empty( $_POST['urcr_membership_access_rule_data'] ) ) {
+			$rule_data_raw = wp_unslash( $_POST['urcr_membership_access_rule_data'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$rule_data     = json_decode( $rule_data_raw, true );
 		}
 
@@ -209,7 +209,7 @@ class AJAX {
 			wp_send_json_error( array( 'message' => __( 'You do not have permission to view membership details.', 'user-registration' ) ) );
 		}
 
-		$membership_id = isset( $_POST['membership_id'] ) ? sanitize_text_field( wp_unslash( $_POST['membership_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$membership_id = isset( $_POST['membership_id'] ) ? sanitize_text_field( wp_unslash( $_POST['membership_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read-only: the capability is checked above and nothing is changed.
 
 		if ( empty( $membership_id ) ) {
 			wp_send_json_error( array( 'message' => __( 'Membership ID is missing.', 'user-registration' ) ) );
@@ -284,7 +284,7 @@ class AJAX {
 		}
 
 		ur_membership_verify_nonce( 'ur_membership' );
-		if ( empty( $_POST['membership_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( empty( $_POST['membership_id'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field membership_id is required.', 'user-registration' ),
@@ -292,7 +292,7 @@ class AJAX {
 				422
 			);
 		}
-		$membership_id = absint( $_POST['membership_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$membership_id = absint( $_POST['membership_id'] );
 
 		$membership_service = new MembershipService();
 		$deleted            = $membership_service->delete_membership( $membership_id );
@@ -325,7 +325,7 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'ur_membership' );
-		if ( ! isset( $_POST ) && ! isset( $_POST['membership_ids'] ) && ! empty( $_POST['membership_ids'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! isset( $_POST ) && ! isset( $_POST['membership_ids'] ) && ! empty( $_POST['membership_ids'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field membership_ids is required.', 'user-registration' ),
@@ -333,7 +333,7 @@ class AJAX {
 				422
 			);
 		}
-		$membership_ids = wp_unslash( $_POST['membership_ids'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$membership_ids = wp_unslash( $_POST['membership_ids'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$membership_ids = implode( ',', json_decode( $membership_ids, true ) );
 
 		$membership_repository = new MembershipRepository();
@@ -369,7 +369,7 @@ class AJAX {
 		}
 
 		ur_membership_verify_nonce( 'ur_membership_group' );
-		if ( empty( $_POST['membership_group_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( empty( $_POST['membership_group_id'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field membership_group_id is required.', 'user-registration' ),
@@ -377,7 +377,7 @@ class AJAX {
 				422
 			);
 		}
-		$membership_group_id   = absint( $_POST['membership_group_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$membership_group_id   = absint( $_POST['membership_group_id'] );
 		$membership_service    = new MembershipGroupService();
 		$membership_group_form = $membership_service->check_if_group_used_in_form( $membership_group_id );
 		if ( false === $membership_group_form ) {
@@ -419,7 +419,7 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'ur_membership_group' );
-		if ( ! isset( $_POST ) || empty( $_POST['membership_group_ids'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! isset( $_POST ) || empty( $_POST['membership_group_ids'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field membership_group_ids is required.', 'user-registration' ),
@@ -427,7 +427,7 @@ class AJAX {
 				422
 			);
 		}
-		$membership_group_ids = wp_unslash( $_POST['membership_group_ids'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$membership_group_ids = wp_unslash( $_POST['membership_group_ids'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$membership_service   = new MembershipGroupService();
 		$membership_group_ids = $membership_service->remove_form_related_groups( json_decode( $membership_group_ids, true ) );
 
@@ -465,7 +465,7 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'ur_members' );
-		if ( ! isset( $_POST ) && ! isset( $_POST['members_ids'] ) && ! empty( $_POST['members_ids'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! isset( $_POST ) && ! isset( $_POST['members_ids'] ) && ! empty( $_POST['members_ids'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field members_ids is required.', 'user-registration' ),
@@ -473,7 +473,7 @@ class AJAX {
 				422
 			);
 		}
-		$members_ids        = wp_unslash( $_POST['members_ids'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$members_ids        = wp_unslash( $_POST['members_ids'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$members_ids        = array_map( 'absint', (array) json_decode( $members_ids, true ) );
 		$members_ids        = implode( ',', $members_ids );
 		$members_repository = new MembersRepository();
@@ -508,7 +508,7 @@ class AJAX {
 		}
 		ur_membership_verify_nonce( 'ur_membership' );
 
-		$data                   = json_decode( wp_unslash( $_POST['membership_data'] ), true ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$data                   = json_decode( wp_unslash( $_POST['membership_data'] ), true ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validation and sanitization are left unchanged.
 		$post                   = get_post( $data['ID'] );
 		$post_content           = json_decode( wp_unslash( $post->post_content ), true );
 		$post_content['status'] = $data['status'];
@@ -616,7 +616,7 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'ur_members' );
-		$data               = isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$data               = isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$members_controller = new MembersController( new MembersRepository(), new OrdersRepository(), new SubscriptionRepository() );
 
 		$response = $members_controller->create_members_admin( $data );
@@ -653,7 +653,7 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'ur_edit_members' );
-		$data               = isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$data               = isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$members_controller = new MembersController( new MembersRepository(), new OrdersRepository(), new SubscriptionRepository() );
 
 		$response = $members_controller->update_members_admin( $data );
@@ -697,7 +697,7 @@ class AJAX {
 
 		set_transient( $rate_limit_key, $attempts + 1, MINUTE_IN_SECONDS );
 
-		$data           = isset( $_POST['coupon_data'] ) ? (array) wp_unslash( $_POST['coupon_data'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$data           = isset( $_POST['coupon_data'] ) ? (array) wp_unslash( $_POST['coupon_data'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$coupon_service = new CouponService();
 
 		$response = $coupon_service->validate( $data );
@@ -729,7 +729,7 @@ class AJAX {
 	public static function validate_stripe_card_mode() {
 		ur_membership_verify_nonce( 'ur_members_frontend' );
 
-		$payment_method_id = isset( $_POST['payment_method_id'] ) ? sanitize_text_field( wp_unslash( $_POST['payment_method_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$payment_method_id = isset( $_POST['payment_method_id'] ) ? sanitize_text_field( wp_unslash( $_POST['payment_method_id'] ) ) : '';
 
 		if ( empty( $payment_method_id ) ) {
 			wp_send_json_error( array( 'message' => __( 'Payment method ID is required.', 'user-registration' ) ) );
@@ -797,14 +797,14 @@ class AJAX {
 	public static function confirm_payment() {
 
 		ur_membership_verify_nonce( 'urm_confirm_payment' );
-		if ( empty( $_POST['member_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( empty( $_POST['member_id'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field member_id is required', 'user-registration' ),
 				)
 			);
 		}
-		if ( empty( $_POST['form_response'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( empty( $_POST['form_response'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field form_response is required', 'user-registration' ),
@@ -812,19 +812,19 @@ class AJAX {
 			);
 		}
 
-		$member_id              = absint( $_POST['member_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$member_id              = absint( $_POST['member_id'] );
 		$orders_repository      = new MembersOrderRepository();
 		$member_latest_order    = $orders_repository->get_member_orders( $member_id );
 		$has_pending_order      = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
 		$membership_process     = urm_get_membership_process( $member_id );
-		$selected_membership_id = isset( $_POST['selected_membership_id'] ) && '' !== $_POST['selected_membership_id'] ? absint( $_POST['selected_membership_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-		$current_membership_id  = isset( $_POST['current_membership_id'] ) && '' !== $_POST['current_membership_id'] ? absint( $_POST['current_membership_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( absint( $_POST['team_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$selected_membership_id = isset( $_POST['selected_membership_id'] ) && '' !== $_POST['selected_membership_id'] ? absint( $_POST['selected_membership_id'] ) : 0;
+		$current_membership_id  = isset( $_POST['current_membership_id'] ) && '' !== $_POST['current_membership_id'] ? absint( $_POST['current_membership_id'] ) : 0;
+		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( absint( $_POST['team_id'] ) );
 		$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $selected_membership_id, $membership_process['multiple'] );
 		$is_renewing            = absint( $member_latest_order['item_id'] ?? 0 ) === $current_membership_id && ! empty( $membership_process['renew'] ) && in_array( $current_membership_id, $membership_process['renew'] );
 
-		$payment_status  = sanitize_text_field( wp_unslash( $_POST['payment_status'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-		$payment_result  = isset( $_POST['payment_result'] ) && is_array( $_POST['payment_result'] ) ? $_POST['payment_result'] : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$payment_status  = sanitize_text_field( wp_unslash( $_POST['payment_status'] ?? '' ) );
+		$payment_result  = isset( $_POST['payment_result'] ) && is_array( $_POST['payment_result'] ) ? $_POST['payment_result'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Unslashing and sanitization are left unchanged.
 		$submitted_pi_id = sanitize_text_field( wp_unslash( $payment_result['paymentIntent']['id'] ?? '' ) );
 		if ( '' === $submitted_pi_id || 0 === strpos( $submitted_pi_id, 'sub_' ) ) {
 			$submitted_pi_id = sanitize_text_field( wp_unslash( $payment_result['latest_invoice']['payment_intent']['id'] ?? '' ) );
@@ -868,7 +868,7 @@ class AJAX {
 		}
 		$stripe_service = new StripeService();
 
-		$update_stripe_order = $stripe_service->update_order( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$update_stripe_order = $stripe_service->update_order( $_POST );
 
 		if ( $update_stripe_order['status'] ) {
 
@@ -879,8 +879,8 @@ class AJAX {
 				$stripe_service->cancel_previous_upgrade_subscription( $member_id );
 			}
 
-			$form_response = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
-			$data          = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+			$form_response = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
+			$data          = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			if ( self::should_auto_login_after_payment( $member_id, 'failed' !== $payment_status ) ) {
 				$members_service = new MembersService();
 				$password        = isset( $data['password'] ) ? $data['password'] : '';
@@ -1084,20 +1084,20 @@ class AJAX {
 	 */
 	public static function create_stripe_subscription() {
 		ur_membership_verify_nonce( 'urm_confirm_payment' );
-		$customer_id         = isset( $_POST['customer_id'] ) ? $_POST['customer_id'] : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
-		$payment_method_id   = isset( $_POST['payment_method_id'] ) ? sanitize_text_field( $_POST['payment_method_id'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
+		$customer_id         = isset( $_POST['customer_id'] ) ? $_POST['customer_id'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Unslashing and sanitization are left unchanged.
+		$payment_method_id   = isset( $_POST['payment_method_id'] ) ? sanitize_text_field( $_POST['payment_method_id'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 		$member_id           = absint( wp_unslash( $_POST['member_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Input validation is left unchanged in this standards pass.
 		$orders_repository   = new MembersOrderRepository();
 		$member_latest_order = $orders_repository->get_member_orders( $member_id );
 		$has_pending_order   = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
 
 		$membership_process     = urm_get_membership_process( $member_id );
-		$selected_membership_id = isset( $_POST['selected_membership_id'] ) && '' !== $_POST['selected_membership_id'] ? absint( $_POST['selected_membership_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-		$current_membership_id  = isset( $_POST['current_membership_id'] ) && '' !== $_POST['current_membership_id'] ? absint( $_POST['current_membership_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$selected_membership_id = isset( $_POST['selected_membership_id'] ) && '' !== $_POST['selected_membership_id'] ? absint( $_POST['selected_membership_id'] ) : 0;
+		$current_membership_id  = isset( $_POST['current_membership_id'] ) && '' !== $_POST['current_membership_id'] ? absint( $_POST['current_membership_id'] ) : 0;
 		$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $selected_membership_id, $membership_process['multiple'] );
-		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( absint( $_POST['team_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( absint( $_POST['team_id'] ) );
 		$is_renewing            = $has_pending_order && absint( $member_latest_order['item_id'] ?? 0 ) === $current_membership_id && ! empty( $membership_process['renew'] ) && in_array( $current_membership_id, $membership_process['renew'] );
-		$team_id                = ! empty( $_POST['team_id'] ) ? absint( $_POST['team_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$team_id                = ! empty( $_POST['team_id'] ) ? absint( $_POST['team_id'] ) : 0;
 
 		if ( ! $has_pending_order && ! $is_upgrading && ! $is_renewing && ! $is_purchasing_multiple ) {
 			wp_send_json_error(
@@ -1125,7 +1125,7 @@ class AJAX {
 			}
 		}
 		$stripe_service      = new StripeService();
-		$form_response       = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$form_response       = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$stripe_subscription = $stripe_service->create_subscription( $customer_id, $payment_method_id, $member_id, $is_upgrading, $team_id );
 
 		if ( $stripe_subscription['status'] ) {
@@ -1135,7 +1135,7 @@ class AJAX {
 
 			$subscription_is_active = in_array( $subscription_status, array( 'active', 'trialing' ), true );
 
-			$data = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+			$data = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 
 			if ( self::should_auto_login_after_payment( $member_id, $subscription_is_active ) ) {
 				$members_service = new MembersService();
@@ -1245,7 +1245,7 @@ class AJAX {
 			if ( isset( $membership_details['type'] ) && 'subscription' !== $membership_details['type'] ) {
 				$subscription_repository = new SubscriptionRepository();
 
-				// Only restore to 'active' if the order's payment has actually been approved/completed.
+				// Only restore to 'active' if the order's payment has actually been approved/completed
 				// (e.g. Bank Transfer orders stay 'pending' until an admin approves them); otherwise
 				// restore to 'pending' instead of bypassing the manual payment verification flow.
 				$reactivated_status = ( 'completed' === ( $order_associated_with_subscription_id['status'] ?? '' ) ) ? 'active' : 'pending';
@@ -1317,14 +1317,14 @@ class AJAX {
 	 */
 	public static function get_group_memberships() {
 		ur_membership_verify_nonce( 'ur_membership_group' );
-		if ( ! isset( $_POST['group_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! isset( $_POST['group_id'] ) ) {
 			wp_send_json_error( __( 'Wrong request.', 'user-registration' ) );
 		}
-		if ( ! isset( $_POST['list_type'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! isset( $_POST['list_type'] ) ) {
 			wp_send_json_error( __( 'Field list type is required.', 'user-registration' ) );
 		}
-		$list_type = sanitize_text_field( $_POST['list_type'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
-		$group_id  = absint( $_POST['group_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$list_type = sanitize_text_field( $_POST['list_type'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
+		$group_id  = absint( $_POST['group_id'] );
 		if ( 'group' == $list_type ) {
 			$membership_group_service = new MembershipGroupService();
 			$membership_plans         = $membership_group_service->get_group_memberships( $group_id );
@@ -1357,7 +1357,7 @@ class AJAX {
 	public static function get_selected_memberships() {
 		ur_membership_verify_nonce( 'ur_membership_group' );
 
-		if ( ! isset( $_POST['membership_ids'] ) || ! is_array( $_POST['membership_ids'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! isset( $_POST['membership_ids'] ) || ! is_array( $_POST['membership_ids'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'No memberships selected.', 'user-registration' ),
@@ -1365,7 +1365,7 @@ class AJAX {
 			);
 		}
 
-		$raw_ids      = array_map( 'intval', (array) $_POST['membership_ids'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$raw_ids      = array_map( 'intval', (array) $_POST['membership_ids'] );
 		$selected_ids = array_filter( $raw_ids );
 
 		if ( empty( $selected_ids ) ) {
@@ -1418,14 +1418,14 @@ class AJAX {
 				)
 			);
 		}
-		if ( ! isset( $_POST['membership_groups_data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! isset( $_POST['membership_groups_data'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field membership_groups_data is required', 'user-registration' ),
 				)
 			);
 		}
-		$data = $_POST['membership_groups_data']; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$data = $_POST['membership_groups_data']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Unslashing and sanitization are left unchanged.
 
 		$membership_group_service = new MembershipGroupService();
 		$create_groups            = $membership_group_service->create_membership_groups( $data );
@@ -1460,14 +1460,14 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'user_registration_validate_page_none' );
-		if ( ! isset( $_POST['value'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! isset( $_POST['value'] ) ) {
 			wp_send_json_error( __( 'Wrong request.', 'user-registration' ) );
 		}
-		if ( ! isset( $_POST['type'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! isset( $_POST['type'] ) ) {
 			wp_send_json_error( __( 'Wrong request.', 'user-registration' ) );
 		}
 		if ( ! in_array(
-			$_POST['type'], // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+			$_POST['type'],
 			array(
 				'user_registration_member_registration_page_id',
 				'user_registration_thank_you_page_id',
@@ -1475,8 +1475,8 @@ class AJAX {
 		) ) {
 			wp_send_json_error( __( 'Invalid post type', 'user-registration' ) );
 		}
-		$post_id = absint( $_POST['value'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-		$type    = sanitize_text_field( $_POST['type'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
+		$post_id = absint( $_POST['value'] );
+		$type    = sanitize_text_field( $_POST['type'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 
 		$membership_service = new MembershipService();
 		$response           = $membership_service->verify_page_content( $type, $post_id );
@@ -1497,11 +1497,11 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'ur_membership' );
-		if ( ! isset( $_POST['pg'] ) || ! isset( $_POST['membership_type'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! isset( $_POST['pg'] ) || ! isset( $_POST['membership_type'] ) ) {
 			wp_send_json_error( __( 'Wrong request.', 'user-registration' ) );
 		}
-		$pg                 = sanitize_text_field( $_POST['pg'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
-		$subscription_type  = sanitize_text_field( $_POST['membership_type'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
+		$pg                 = sanitize_text_field( $_POST['pg'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
+		$subscription_type  = sanitize_text_field( $_POST['membership_type'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 		$membership_service = new MembershipService();
 		$result             = $membership_service->validate_payment_gateway( array( $pg, $subscription_type ) );
 
@@ -1539,7 +1539,7 @@ class AJAX {
 				$membership            = get_post( $upcoming_subscription['membership'] );
 				wp_send_json_error(
 					array(
-						/* translators: %s: value. */
+						/* translators: First %s: new plan title, second %s: date the current cycle ends. */
 						'message' => apply_filters( 'urm_delayed_plan_exist_notice', __( sprintf( 'You already have a scheduled upgrade to the <b>%s</b> plan at the end of your current subscription cycle (<i><b>%s</b></i>) <br> If you\'d like to cancel this upcoming change, please proceed from my account page.', $membership->post_title, date( 'M d, Y', strtotime( $order_meta['meta_value'] ) ) ), 'user-registration' ), $membership->post_title, $order_meta['meta_value'] ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText, WordPress.DateTime.RestrictedFunctions.date_date -- The translated text is left unchanged because a string literal would change the output. date() is left unchanged because gmdate() would shift the stored calendar day.
 					)
 				);
@@ -1613,14 +1613,14 @@ class AJAX {
 
 		ur_membership_verify_nonce( 'urm_upgrade_membership' );
 
-		if ( empty( $_POST['current_subscription_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( empty( $_POST['current_subscription_id'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field current_subscription_id is required', 'user-registration' ),
 				)
 			);
 		}
-		if ( empty( $_POST['selected_membership_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( empty( $_POST['selected_membership_id'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field selected_membership_id is required', 'user-registration' ),
@@ -1638,11 +1638,11 @@ class AJAX {
 			);
 		}
 
-		if ( isset( $_POST['form_data'] ) && ! empty( $_POST['form_data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( isset( $_POST['form_data'] ) && ! empty( $_POST['form_data'] ) ) {
 			$single_field = array();
-			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$user_id      = get_current_user_id();
-			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
 			$profile      = user_registration_form_data( $user_id, $form_id );
 
 			foreach ( $form_data as $data ) {
@@ -1705,22 +1705,22 @@ class AJAX {
 			);
 		}
 
-		$ur_authorize_data = isset( $_POST['ur_authorize_data'] ) ? $_POST['ur_authorize_data'] : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$ur_authorize_data = isset( $_POST['ur_authorize_data'] ) ? $_POST['ur_authorize_data'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Unslashing and sanitization are left unchanged.
 		$data              = array(
-			'current_subscription_id' => absint( $_POST['current_subscription_id'] ), // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-			'selected_membership_id'  => absint( $_POST['selected_membership_id'] ), // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-			'selected_pg'             => sanitize_text_field( $_POST['selected_pg'] ), // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
+			'current_subscription_id' => absint( $_POST['current_subscription_id'] ),
+			'selected_membership_id'  => absint( $_POST['selected_membership_id'] ),
+			'selected_pg'             => sanitize_text_field( $_POST['selected_pg'] ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Validation and unslashing are left unchanged.
 			'ur_authorize_net'        => $ur_authorize_data,
 		);
 
 		// Forward the local-currency zone the member checked out in.
-		if ( ! empty( $_POST['switched_currency'] ) && ! empty( $_POST['urm_zone_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-			$data['switched_currency'] = sanitize_text_field( $_POST['switched_currency'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
-			$data['urm_zone_id']       = sanitize_text_field( $_POST['urm_zone_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
+		if ( ! empty( $_POST['switched_currency'] ) && ! empty( $_POST['urm_zone_id'] ) ) {
+			$data['switched_currency'] = sanitize_text_field( $_POST['switched_currency'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
+			$data['urm_zone_id']       = sanitize_text_field( $_POST['urm_zone_id'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 		}
 
-		if ( ! empty( $_POST['coupon'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-			$data['coupon'] = sanitize_text_field( $_POST['coupon'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
+		if ( ! empty( $_POST['coupon'] ) ) {
+			$data['coupon'] = sanitize_text_field( $_POST['coupon'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 		}
 
 		// Tax comes from the member's saved country and the tax settings, never from the request.
@@ -1886,7 +1886,7 @@ class AJAX {
 
 		ur_membership_verify_nonce( 'urm_upgrade_membership' );
 
-		if ( empty( $_POST['selected_membership_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( empty( $_POST['selected_membership_id'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field selected_membership_id is required', 'user-registration' ),
@@ -1904,13 +1904,13 @@ class AJAX {
 			);
 		}
 
-		if ( isset( $_POST['form_data'] ) && ! empty( $_POST['form_data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( isset( $_POST['form_data'] ) && ! empty( $_POST['form_data'] ) ) {
 			$single_field = array();
-			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$user_id      = get_current_user_id();
-			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
 
-			if ( isset( $_POST['type'] ) && 'register' === sanitize_text_field( $_POST['type'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
+			if ( isset( $_POST['type'] ) && 'register' === sanitize_text_field( $_POST['type'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 				update_user_meta( $user_id, 'ur_form_id', $form_id );
 			}
 
@@ -1991,23 +1991,23 @@ class AJAX {
 			);
 		}
 
-		$ur_authorize_data = isset( $_POST['ur_authorize_data'] ) ? $_POST['ur_authorize_data'] : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$ur_authorize_data = isset( $_POST['ur_authorize_data'] ) ? $_POST['ur_authorize_data'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Unslashing and sanitization are left unchanged.
 		$data              = array(
-			'selected_membership_id' => absint( $_POST['selected_membership_id'] ), // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+			'selected_membership_id' => absint( $_POST['selected_membership_id'] ),
 			'current_membership_ids' => $user_membership_ids,
-			'payment_method'         => sanitize_text_field( $_POST['selected_pg'] ), // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
+			'payment_method'         => sanitize_text_field( $_POST['selected_pg'] ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Validation and unslashing are left unchanged.
 			'ur_authorize_net'       => $ur_authorize_data,
 			'is_purchasing_multiple' => true,
 		);
 
 		// Forward the local-currency zone the member checked out in.
-		if ( ! empty( $_POST['switched_currency'] ) && ! empty( $_POST['urm_zone_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-			$data['switched_currency'] = sanitize_text_field( $_POST['switched_currency'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
-			$data['urm_zone_id']       = sanitize_text_field( $_POST['urm_zone_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
+		if ( ! empty( $_POST['switched_currency'] ) && ! empty( $_POST['urm_zone_id'] ) ) {
+			$data['switched_currency'] = sanitize_text_field( $_POST['switched_currency'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
+			$data['urm_zone_id']       = sanitize_text_field( $_POST['urm_zone_id'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 		}
 
-		if ( ! empty( $_POST['coupon'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-			$data['coupon'] = sanitize_text_field( $_POST['coupon'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
+		if ( ! empty( $_POST['coupon'] ) ) {
+			$data['coupon'] = sanitize_text_field( $_POST['coupon'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 		}
 
 		// Tax comes from the member's saved country and the tax settings, never from the request.
@@ -2219,7 +2219,7 @@ class AJAX {
 					'updated_membership_title' => $added_membership_title,
 					'message'                  => $message,
 					'selected_membership_id'   => $data['selected_membership_id'],
-					// Include order_id so the Stripe confirmation step can identify this order.
+					// Include order_id so the Stripe confirmation step can identify this order
 					// (matches the upgrade response); without it the payment stays pending.
 					'order_id'                 => $data['order_id'],
 				)
@@ -2275,9 +2275,9 @@ class AJAX {
 		$member_id            = get_current_user_id();
 		$user                 = get_userdata( $member_id );
 		$subscription_service = new SubscriptionService();
-		$selected_pg          = sanitize_text_field( $_POST['selected_pg'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
-		$membership_id        = absint( $_POST['membership_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Security handling is left unchanged in this standards pass.
-		$team_id              = ! empty( $_POST['team_id'] ) ? absint( $_POST['team_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$selected_pg          = sanitize_text_field( $_POST['selected_pg'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Validation and unslashing are left unchanged.
+		$membership_id        = absint( $_POST['membership_id'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Validation is left unchanged.
+		$team_id              = ! empty( $_POST['team_id'] ) ? absint( $_POST['team_id'] ) : 0;
 
 		// Get membership type for logging.
 		$members_subscription_repo = new MembersSubscriptionRepository();
@@ -2292,11 +2292,11 @@ class AJAX {
 			}
 		}
 
-		if ( isset( $_POST['form_data'] ) && ! empty( $_POST['form_data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( isset( $_POST['form_data'] ) && ! empty( $_POST['form_data'] ) ) {
 			$single_field = array();
-			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$user_id      = get_current_user_id();
-			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
 			$profile      = user_registration_form_data( $user_id, $form_id );
 
 			foreach ( $form_data as $data ) {
@@ -2475,12 +2475,12 @@ class AJAX {
 			wp_send_json_error( array( 'message' => __( 'You do not have permission to change membership details.', 'user-registration' ) ) );
 		}
 
-		if ( 'user_registration_membership_addons_get_lists' != sanitize_text_field( wp_unslash( $_POST['action'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Security handling is left unchanged in this standards pass.
+		if ( 'user_registration_membership_addons_get_lists' != sanitize_text_field( wp_unslash( $_POST['action'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- No nonce here: the capability is checked above and the request only fetches lists. Validation is left unchanged.
 			wp_send_json_error( array( 'message' => __( 'You do not have permission to change membership details.', 'user-registration' ) ) );
 		}
 
-		$addon_name = ! empty( $_POST['addon'] ) ? sanitize_text_field( wp_unslash( $_POST['addon'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-		$api_key    = ! empty( $_POST['api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$addon_name = ! empty( $_POST['addon'] ) ? sanitize_text_field( wp_unslash( $_POST['addon'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- No nonce here: the capability is checked above and the request only fetches lists.
+		$api_key    = ! empty( $_POST['api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- No nonce here: the capability is checked above and the request only fetches lists.
 
 		$function_name = 'ur_' . $addon_name . '_get_lists';
 		$lists         = $function_name( $api_key );
@@ -2521,7 +2521,7 @@ class AJAX {
 			);
 		}
 
-		if ( empty( $_POST['membership_ids'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( empty( $_POST['membership_ids'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Please select memberships.', 'user-registration' ),
@@ -2529,7 +2529,7 @@ class AJAX {
 			);
 		}
 		$membership_upgrade_service = new UpgradeMembershipService();
-		$membership_ids             = isset( $_POST['membership_ids'] ) ? $_POST['membership_ids'] : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$membership_ids             = isset( $_POST['membership_ids'] ) ? $_POST['membership_ids'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Unslashing and sanitization are left unchanged.
 
 		if ( empty( $membership_ids ) ) {
 			return wp_send_json_error(
@@ -2581,7 +2581,7 @@ class AJAX {
 
 		ur_membership_verify_nonce( 'validate_payment_currency_nonce' );
 
-		$zone_id = ! empty( sanitize_text_field( wp_unslash( $_POST['zone_id'] ) ) ) ? sanitize_text_field( wp_unslash( $_POST['zone_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$zone_id = ! empty( sanitize_text_field( wp_unslash( $_POST['zone_id'] ) ) ) ? sanitize_text_field( wp_unslash( $_POST['zone_id'] ) ) : '';
 
 		if ( empty( $zone_id ) ) {
 			wp_send_json_success(
@@ -2622,7 +2622,7 @@ class AJAX {
 			wp_send_json_error(
 				array(
 					'message' => sprintf(
-						/* translators: %1$s: value, %2$s: value. */
+						/* translators: %1$s: currency code, %2$s: comma-separated payment gateway names. */
 						__( '%1$s is not currently supported by %2$s.', 'user-registration' ),
 						$currency,
 						implode( ', ', $currency_not_supported_payment_gateways ),

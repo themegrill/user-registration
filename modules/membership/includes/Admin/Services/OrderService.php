@@ -118,7 +118,7 @@ class OrderService {
 			$total                  = max( 0, $total - $coupon_discount_amount );
 		}
 
-		// For upgrades, replace $total with the pre-tax prorated amount so that.
+		// For upgrades, replace $total with the pre-tax prorated amount so that
 		// tax and total_amount are both calculated on the correct base.
 		// PayPal bills a trial-plan upgrade nothing up front, so its order stays 0; other gateways keep the prorated amount.
 		$is_proration_upgrade_order = false;
@@ -139,7 +139,7 @@ class OrderService {
 
 				if ( ! empty( $local_currency_data ) && ur_string_to_bool( $local_currency_data['is_enable'] ) ) {
 					$currency = $local_currency;
-					// Pass $base_amount so manual pricing scales the flat price by the discount.
+					// Pass $base_amount so manual pricing scales the flat price by the discount
 					// ratio (a 100% coupon converts 0 to 0, not back to the full local price).
 					$total                           = CoreFunctions::ur_get_amount_after_conversion( $total, $currency, $pricing_data, $local_currency_data, $ur_zone_id, $base_amount );
 					$local_currency_converted_amount = CoreFunctions::ur_get_amount_after_conversion( $membership_meta['amount'], $currency, $pricing_data, $local_currency_data, $ur_zone_id );
@@ -161,10 +161,10 @@ class OrderService {
 		$creator = $is_admin ? 'admin' : 'member';
 		$type    = $is_renewal ? 'Renewal' : ( ! empty( $upgrade_details ) ? 'Upgrade' : '' );
 		if ( ! empty( $type ) ) {
-			/* translators: %1$s: value, %2$s: value, %3$s: value. */
+			/* translators: %1$s: admin or member, %2$s: Renewal or Upgrade, %3$s: membership title. */
 			$note = sprintf( __( '%1$s created order for %2$s of %3$s', 'user-registration' ), $creator, $type, $membership['post_title'] );
 		} else {
-			/* translators: %1$s: value, %2$s: value. */
+			/* translators: %1$s: admin or member, %2$s: membership title. */
 			$note = sprintf( __( '%1$s created order for %2$s', 'user-registration' ), $creator, $membership['post_title'] );
 		}
 
@@ -176,7 +176,7 @@ class OrderService {
 			'transaction_id'  => $transaction_id,
 			'payment_method'  => ( $data['membership_data']['payment_method'] ) ? sanitize_text_field( $data['membership_data']['payment_method'] ) : '',
 			'total_amount'    => number_format( $total, 2, '.', '' ),
-			// UR-4386: a one-time free order (paid plan + 100% coupon, payment_method="free") has no.
+			// UR-4386: a one-time free order (paid plan + 100% coupon, payment_method="free") has no
 			// gateway step, so complete it immediately like a free plan.
 			'status'          => ( 'free' === $membership_meta['type'] || $is_admin || ( 'free' === ( $data['membership_data']['payment_method'] ?? '' ) && 0.0 === (float) $total && $coupon_discount_amount > 0 ) ) ? 'completed' : 'pending',
 			'order_type'      => $order_type,

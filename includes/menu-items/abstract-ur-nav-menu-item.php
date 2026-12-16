@@ -137,7 +137,7 @@ abstract class UR_Nav_Menu_Item {
 	 */
 	public function update_fields( $menu_id, $item_id, $args ) {
 		foreach ( $this->get_fields() as $field_id => $field_data ) {
-			// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+			// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Runs on wp_update_nav_menu_item; core's menu screen checks its nonce before saving. Unslashing and sanitization are left unchanged.
 			$posted = $_POST[ "menu-item-$field_id" ][ $item_id ] ?? null;
 			// phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			if ( $posted ) {

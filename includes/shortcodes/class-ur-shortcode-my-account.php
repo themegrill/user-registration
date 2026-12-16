@@ -402,7 +402,7 @@ class UR_Shortcode_My_Account {
 				'email_failed',
 			);
 
-			$error_type = sanitize_key( wp_unslash( $_GET['ur-lp-error'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+			$error_type = sanitize_key( wp_unslash( $_GET['ur-lp-error'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks the notice to show.
 
 			if ( in_array( $error_type, $allowed_error_types, true ) ) {
 				$error_message = '';
@@ -410,7 +410,7 @@ class UR_Shortcode_My_Account {
 				if ( isset( $_GET['message'] ) && is_scalar( $_GET['message'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 					$error_message = ur_escape_shortcodes(
 						sanitize_text_field(
-							rawurldecode( wp_unslash( $_GET['message'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass. Nonce checks are left unchanged because adding one would reject requests that work today.
+							rawurldecode( wp_unslash( $_GET['message'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks the notice to show. Sanitization is left unchanged in this standards pass.
 						)
 					);
 				}
@@ -457,7 +457,7 @@ class UR_Shortcode_My_Account {
 
 		$login = isset( $_POST['user_login'] ) ? trim( wp_unslash( $_POST['user_login'] ) ) : null; // phpcs:ignore
 
-		unset( $_POST['user_login'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		unset( $_POST['user_login'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Every caller verifies its nonce before this method runs.
 
 		if ( empty( $login ) ) {
 			$result = array(

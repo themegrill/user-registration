@@ -181,8 +181,8 @@ class User_Registration_Stripe_Module {
 			}
 
 			// Verify the publishable key against the Stripe API.
-			// POST /v1/tokens is a publishable-key-accessible endpoint:.
-			// HTTP 401 → key does not exist in Stripe (invalid).
+			// POST /v1/tokens is a publishable-key-accessible endpoint:
+			// HTTP 401 → key does not exist in Stripe (invalid)
 			// HTTP 400 → key is valid, request just lacks required card fields.
 			$stripe_pk_check = wp_remote_post(
 				'https://api.stripe.com/v1/tokens',

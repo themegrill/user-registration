@@ -33,8 +33,9 @@ class MembersService {
 	 *
 	 * @param mixed $data Data.
 	 *
-	 * @return array|bool[]
 	 * @param mixed $is_edit Is edit.
+	 *
+	 * @return array|bool[]
 	 */
 	public function validate_user_data( $data, $is_edit = false ) {
 
@@ -113,8 +114,9 @@ class MembersService {
 	 *
 	 * @param mixed $data Data.
 	 *
-	 * @return array
 	 * @param mixed $context Context.
+	 *
+	 * @return array
 	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function prepare_members_data( $data, $context = 'admin' ) {
@@ -222,7 +224,7 @@ class MembersService {
 					if ( $no_of_seats < $tier_from || $no_of_seats > $tier_to ) {
 						throw new \Exception(
 							sprintf(
-								/* translators: %1$d: value, %2$d: value. */
+								/* translators: %1$d: minimum seats, %2$d: maximum seats. */
 								__( 'Number of seats must be between %1$d and %2$d for the selected tier.', 'user-registration' ),
 								esc_html( $tier_from ),
 								esc_html( $tier_to )
@@ -277,12 +279,12 @@ class MembersService {
 				)
 			);
 		} elseif ( ! empty( $data['is_initial_registration'] ) ) {
-			// Fresh membership registration: the membership role replaces the default role the.
+			// Fresh membership registration: the membership role replaces the default role the
 			// registration assigned, so the member ends up with only the membership role.
 			$user->set_role( $data['role'] );
 		} else {
-			// Existing user gaining or upgrading a membership: preserve their other role(s) and.
-			// add the membership role on top, instead of overwriting. On an upgrade, drop the.
+			// Existing user gaining or upgrading a membership: preserve their other role(s) and
+			// add the membership role on top, instead of overwriting. On an upgrade, drop the
 			// previous membership's role so it does not linger, while still keeping the base role.
 			if ( ! empty( $data['is_upgrade'] ) && ! empty( $data['previous_role'] ) && $data['previous_role'] !== $data['role'] ) {
 				$user->remove_role( $data['previous_role'] );
@@ -337,9 +339,10 @@ class MembersService {
 	 *
 	 * @param mixed $user_id User id.
 	 *
-	 * @return bool
 	 * @param mixed $check_just_created Check just created.
 	 * @param mixed $password Password.
+	 *
+	 * @return bool
 	 */
 	public function login_member( $user_id, $check_just_created, $password = '' ) {
 		if ( empty( $user_id ) ) {

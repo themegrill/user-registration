@@ -75,7 +75,7 @@ class RegistrationFormModule implements DependencyInterface {
 			return apply_filters(
 				'ur_register_pre_form_message',
 				'<p class="alert" id="ur_register_pre_form_message">' . sprintf(
-					/* translators: %1$1s: value, %2$2s: value. */
+					/* translators: %1$1s: link showing the user's display name, %2$2s: logout link. */
 					__( 'You are currently logged in as %1$1s. %2$2s', 'user-registration' ),
 					'<a href="#" title="' . esc_attr( $display_name ) . '">' . esc_html( $display_name ) . '</a>',
 					'<a href="' . wp_logout_url( $current_url ) . '" title="' . __( 'Log out of this account.', 'user-registration' ) . '">' . __( 'Logout', 'user-registration' ) . '  &raquo;</a>'

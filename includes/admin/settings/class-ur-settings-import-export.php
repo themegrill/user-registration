@@ -41,8 +41,9 @@ if ( ! class_exists( 'UR_Settings_Import_Export' ) ) :
 		/**
 		 * Get sections.
 		 *
-		 * @return array
 		 * @param mixed $sections Sections.
+		 *
+		 * @return array
 		 */
 		public function get_parts( $sections ) {
 			global $current_section;

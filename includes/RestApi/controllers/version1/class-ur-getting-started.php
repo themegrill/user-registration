@@ -1719,8 +1719,8 @@ class UR_Getting_Started {
 		update_option( 'user_registration_paypal_enabled', $paypal_enabled );
 		update_option( 'user_registration_stripe_enabled', $stripe_enabled );
 
-		// Stripe is a built-in module now, not a separate add-on to activate - validating its keys here.
-		// is the only activation step a user sees, so it must also flip the module flag that gates.
+		// Stripe is a built-in module now, not a separate add-on to activate - validating its keys here
+		// is the only activation step a user sees, so it must also flip the module flag that gates
 		// Field Sync and the rest of Stripe's admin UI (Addons > E-Commerce controls the same flag).
 		if ( $stripe_enabled ) {
 			$enabled_features = get_option( 'user_registration_enabled_features', array() );
@@ -1761,7 +1761,7 @@ class UR_Getting_Started {
 					throw new \Exception( __( 'Invalid Stripe API credentials. Please verify your keys.', 'user-registration' ) );
 				}
 
-				// Match Payment → Stripe settings save: register webhooks so charge.refunded.
+				// Match Payment → Stripe settings save: register webhooks so charge.refunded
 				// and other events reach the site after setup-wizard onboarding.
 				foreach ( array( 'test', 'live' ) as $mode ) {
 					$mode_secret = get_option( 'user_registration_stripe_' . $mode . '_secret_key', '' );

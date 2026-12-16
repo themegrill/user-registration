@@ -76,8 +76,8 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 * @return int Number of subscriptions activated.
 	 */
 	public function activate_pending_with_completed_orders() {
-		// Only activate subscriptions whose start date has already arrived, so a future-dated /.
-		// scheduled subscription is never activated early. A completed order with a non-future.
+		// Only activate subscriptions whose start date has already arrived, so a future-dated /
+		// scheduled subscription is never activated early. A completed order with a non-future
 		// start date that is still pending is an anomaly left by a partial confirmation.
 		$updated = $this->wpdb()->query(
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
@@ -214,8 +214,9 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 *
 	 * @param mixed $subscription_id Subscription id.
 	 *
-	 * @return array|false|mixed|object|\stdClass|void
 	 * @param mixed $secondary Secondary.
+	 *
+	 * @return array|false|mixed|object|\stdClass|void
 	 */
 	public function get_membership_by_subscription_id( $subscription_id, $secondary = false ) {
 		$compare_id = ! $secondary ? 'wpus.ID = %d' : 'wpus.subscription_id = %s';
@@ -415,7 +416,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 		// Calculate a retry window in days.
 		$retry_window_days = $retry_count * $retry_interval;
 
-		// Calculate the date from which we need to fetch subscriptions.
+		// Calculate the date from which we need to fetch subscriptions
 		// We want subscriptions updated within the last X days based on the retry window.
 		$current_date = current_time( 'mysql' );
 		$check_date   = date( 'Y-m-d H:i:s', strtotime( "-{$retry_window_days} days", strtotime( $current_date ) ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.

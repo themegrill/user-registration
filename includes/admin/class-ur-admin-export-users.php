@@ -165,7 +165,7 @@ class UR_Admin_Export_Users {
 				break;
 			}
 
-			// Load full user objects individually — prevents the single bulk.
+			// Load full user objects individually — prevents the single bulk
 			// usermeta SQL query from exhausting available memory.
 			$users = array_map( 'get_userdata', $user_ids );
 

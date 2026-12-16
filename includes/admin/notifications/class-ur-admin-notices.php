@@ -247,7 +247,7 @@ class UR_Admin_Notices {
 							"SELECT COUNT(DISTINCT user_id)
 							FROM $table_usermeta
 							WHERE meta_key = %s",
-							// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+							// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 							$form_id_meta_key
 						)
 					);
@@ -505,8 +505,9 @@ class UR_Admin_Notices {
 	 *
 	 * @param string $notice_id Notice Type.
 	 * @param string $reopen_days Number of days for temparary dismissed.
-	 * @return bool
 	 * @param mixed  $reopen_times Reopen times.
+	 *
+	 * @return bool
 	 */
 	public static function show_promotional_notice( $notice_id, $reopen_days = '1', $reopen_times = 1 ) {
 		// Show only to Admins.
@@ -802,7 +803,7 @@ class UR_Admin_Notices {
 			if ( $onboard_skipped ) {
 				/* translators: % s: continue wizard URL */
 				$onboarding_complete_text = sprintf( __( '<a href="%s" class="button-primary" style="margin-right: 5px;">Continue Setup Wizard</a>', 'user-registration' ), esc_url( admin_url( '/admin.php?page=user-registration-welcome&tab=setup-wizard' ) ) );
-				/* translators: %s: value. */
+				/* translators: %s: URL that skips the setup wizard. */
 				$onboarding_complete_text .= sprintf( __( '<a class="button-secondary skip" href="%s">Skip setup</a>', 'user-registration' ), esc_url( wp_nonce_url( add_query_arg( 'ur-hide-notice', 'continue_setup_wizard' ), 'user_registration_hide_notices_nonce', '_ur_notice_nonce' ) ) );
 				$onboarding_completed      = false;
 			} else {

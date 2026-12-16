@@ -147,8 +147,8 @@ class SubscriptionService {
 			$status      = 'pending';
 		}
 
-		// UR-4386: a ONE-TIME (paid) plan fully covered by a 100% coupon is a free order (no gateway),.
-		// so activate it immediately like a free plan. Subscriptions are excluded here — they are.
+		// UR-4386: a ONE-TIME (paid) plan fully covered by a 100% coupon is a free order (no gateway),
+		// so activate it immediately like a free plan. Subscriptions are excluded here — they are
 		// activated by their gateway flow (e.g. the Stripe delayed-start schedule).
 		$is_full_discount_paid = false;
 		if ( 'paid' === $membership_meta['type'] && ! empty( $data['coupon_data'] ) ) {
@@ -159,7 +159,7 @@ class SubscriptionService {
 			$is_full_discount_paid = ( $plan_amount > 0 ) && ( 0.0 === round( max( 0, $plan_amount - $discount ), 2 ) );
 		}
 
-		// Only auto-activate for admin Members UI (or free / 100% coupon). A logged-in.
+		// Only auto-activate for admin Members UI (or free / 100% coupon). A logged-in
 		// administrator submitting a frontend/preview form must still start as pending.
 		$is_frontend      = isset( $data['context'] ) && 'frontend' === $data['context'];
 		$is_admin_created = ! $is_frontend && 0 !== (int) $current_user->ID;
@@ -252,8 +252,9 @@ class SubscriptionService {
 	 * @param mixed $order Order.
 	 * @param mixed $subscription Subscription.
 	 *
-	 * @return array|bool[]|void
 	 * @param mixed $force_cancel Force cancel.
+	 *
+	 * @return array|bool[]|void
 	 */
 	public function cancel_subscription( $order, $subscription, $force_cancel = false ) {
 		switch ( $order['payment_method'] ?? '' ) {
@@ -320,7 +321,7 @@ class SubscriptionService {
 		$period        = get_option( 'user_registration_membership_renewal_reminder_period', 'weeks' );
 		$value_in_days = convert_to_days( $days_before_value, $period );
 
-		// Ideal target = today + lead time. Look back so a missed cron day can still catch up;.
+		// Ideal target = today + lead time. Look back so a missed cron day can still catch up;
 		// urm_billing_reminder_sent_for_date_{subscription_id} dedupes per billing cycle (same pattern as ended email).
 		$lookback_days = (int) apply_filters( 'urm_reminder_email_lookback_days', 7 );
 		$lookback_days = max( 0, $lookback_days );
@@ -417,7 +418,7 @@ class SubscriptionService {
 		if ( ! empty( $data['context'] ) && 'thank_you_page' === $data['context'] && ! empty( $data['transaction_id'] ) ) {
 			$order_by_txn = $this->orders_repository->get_order_by_transaction_id( $data['transaction_id'] );
 
-			// Only trust this order if it belongs to the member the page is rendered for,.
+			// Only trust this order if it belongs to the member the page is rendered for,
 			// otherwise a submitted transaction_id could surface another member's order.
 			if ( ! empty( $order_by_txn ) && ! empty( $order_by_txn['ID'] )
 				&& isset( $order_by_txn['user_id'], $data['member_id'] )
@@ -792,7 +793,7 @@ class SubscriptionService {
 			$members_data['role'] = ! empty( $membership_details['role'] ) ? $membership_details['role'] : 'subscriber';
 		}
 
-		// UR-4573: Flag the upgrade so the previous membership's role is swapped out (instead of.
+		// UR-4573: Flag the upgrade so the previous membership's role is swapped out (instead of
 		// accumulating) while the user's base role is preserved.
 		$members_data['is_upgrade']    = true;
 		$members_data['previous_role'] = ! empty( $current_membership_details['role'] ) ? sanitize_text_field( $current_membership_details['role'] ) : '';
@@ -1157,7 +1158,7 @@ class SubscriptionService {
 
 		ur_get_logger()->notice(
 			sprintf(
-				/* translators: %s: value. */
+				/* translators: %s: date the job runs. */
 				__( 'Scheduled Subscriptions job started for the date: (%s)', 'user-registration' ),
 				date( 'd F,Y' ) // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 			),
@@ -1327,7 +1328,7 @@ class SubscriptionService {
 
 		ur_get_logger()->notice(
 			sprintf(
-				/* translators: %s: value. */
+				/* translators: %s: comma-separated users whose subscriptions were updated. */
 				__( 'Subscription updated for %s', 'user-registration' ),
 				implode( ',', $updated_subscription_for_users )
 			),
@@ -1626,7 +1627,7 @@ class SubscriptionService {
 	 * @return void
 	 */
 	public function daily_membership_ended_check() {
-		// Look back a window (not a single day) and dedupe per subscription, so a late status flip,.
+		// Look back a window (not a single day) and dedupe per subscription, so a late status flip,
 		// cron-order drift, or a missed cron day can't permanently skip the ended email.
 		$lookback_days = (int) apply_filters( 'urm_ended_email_lookback_days', 7 );
 		$check_date    = ( new \DateTime( "-{$lookback_days} days" ) )->format( 'Y-m-d H:i:s' );
@@ -1663,7 +1664,7 @@ class SubscriptionService {
 		if ( empty( $subscriptions ) ) {
 			ur_get_logger()->notice(
 				sprintf(
-					/* translators: %s: value. */
+					/* translators: %s: date checked for expiry. */
 					__( 'No memberships found to expire for date: %s', 'user-registration' ),
 					$check_date
 				),
@@ -1691,8 +1692,8 @@ class SubscriptionService {
 			}
 			delete_user_meta( $user_id, 'urm_pending_cancel_' . $subscription_id );
 
-			// Don't lock the member out while Stripe is still collecting (past_due) or still.
-			// considers the subscription live (active/trialing). Mika's case: local expiry ran.
+			// Don't lock the member out while Stripe is still collecting (past_due) or still
+			// considers the subscription live (active/trialing). Mika's case: local expiry ran
 			// while Stripe stayed active after a renewal invoice with no payment_intent.
 			if ( ! $pending_cancel_meta && 'stripe' === ( $order['payment_method'] ?? '' ) && ! empty( $subscription['gateway_subscription_id'] ) ) {
 				$stripe_service      = new StripeService();
@@ -1764,7 +1765,7 @@ class SubscriptionService {
 			} else {
 				ur_get_logger()->error(
 					sprintf(
-						/* translators: %1$s: value, %2$d: value, %3$d: value. */
+						/* translators: %1$s: username, %2$d: user ID, %3$d: subscription ID. */
 						__( 'Failed to expire membership for user %1$s (ID: %2$d) - Subscription ID: %3$d', 'user-registration' ),
 						$subscription['username'],
 						$user_id,
@@ -2005,7 +2006,7 @@ class SubscriptionService {
 						} catch ( \Exception $e ) {
 							ur_get_logger()->error(
 								sprintf(
-									/* translators: %s: value. */
+									/* translators: %s: error message. */
 									__( 'Error fetching missed events for Stripe: %s', 'user-registration' ),
 									$e->getMessage()
 								),
@@ -2068,7 +2069,7 @@ class SubscriptionService {
 						} catch ( \Exception $e ) {
 							ur_get_logger()->error(
 								sprintf(
-									/* translators: %s: value. */
+									/* translators: %s: error message. */
 									__( 'Error fetching missed events for PayPal: %s', 'user-registration' ),
 									$e->getMessage()
 								),

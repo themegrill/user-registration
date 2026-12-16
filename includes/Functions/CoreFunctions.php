@@ -601,10 +601,10 @@ if ( ! function_exists( 'get_membership_menus' ) ) {
 			'memberships'       => array(
 				'label'  => __( 'Memberships', 'user-registration' ),
 				'url'    => admin_url( 'admin.php?page=user-registration-membership' ),
-				'active' => isset( $_GET['page'] ) && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
-							'user-registration-membership' === $_GET['page'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
-							( isset( $_GET['action'] ) ? ! in_array( // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
-								$_GET['action'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+				'active' => isset( $_GET['page'] ) && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+							'user-registration-membership' === $_GET['page'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+							( isset( $_GET['action'] ) ? ! in_array( // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+								$_GET['action'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 								array(
 									'list_groups',
 									'add_groups',
@@ -614,14 +614,14 @@ if ( ! function_exists( 'get_membership_menus' ) ) {
 			'membership_groups' => array(
 				'label'  => __( 'Membership Groups', 'user-registration' ),
 				'url'    => admin_url( 'admin.php?page=user-registration-membership&action=list_groups' ),
-				'active' => isset( $_GET['page'], $_GET['action'] ) && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
-							'user-registration-membership' === $_GET['page'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
-							in_array( $_GET['action'], array( 'list_groups', 'add_groups' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+				'active' => isset( $_GET['page'], $_GET['action'] ) && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+							'user-registration-membership' === $_GET['page'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+							in_array( $_GET['action'], array( 'list_groups', 'add_groups' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			),
 			'members'           => array(
 				'label'  => __( 'Members', 'user-registration' ),
 				'url'    => admin_url( 'admin.php?page=user-registration-members' ),
-				'active' => isset( $_GET['page'] ) && 'user-registration-members' === $_GET['page'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+				'active' => isset( $_GET['page'] ) && 'user-registration-members' === $_GET['page'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			),
 			'settings'          => array(
 				'label'  => __( 'Settings', 'user-registration' ),
@@ -775,8 +775,8 @@ if ( ! function_exists( 'urm_get_thank_you_page' ) ) {
 	function urm_get_thank_you_page() {
 		$thank_you_page_id = get_option( 'user_registration_thank_you_page_id' );
 		$thank_you_page    = get_permalink( $thank_you_page_id );
-		if ( ! empty( $_GET['urm_uuid'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
-			$uuid           = sanitize_text_field( $_GET['urm_uuid'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass. Nonce checks are left unchanged because adding one would reject requests that work today.
+		if ( ! empty( $_GET['urm_uuid'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Return URL after payment: urm_uuid only selects the stored thank-you page.
+			$uuid           = sanitize_text_field( $_GET['urm_uuid'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Return URL after payment: urm_uuid only selects the stored thank-you page. Unslashing is left unchanged in this standards pass.
 			$transient_id   = "uuid_{$uuid}_thank_you";
 			$thank_you_page = get_transient( $transient_id );
 
@@ -789,16 +789,16 @@ if ( ! function_exists( 'urm_get_date_at_percent_interval' ) ) {
 	/**
 	 * Urm get date at percent interval.
 	 *
-	 * @param mixed $start_date_str Start date string.
-	 * @param mixed $end_date_str   End date string.
-	 * @param mixed $percent        Percent through the interval.
+	 * @param mixed $startDateStr Start date string.
+	 * @param mixed $endDateStr   End date string.
+	 * @param mixed $percent      Percent through the interval.
 	 *
 	 * @throws InvalidArgumentException When the percent is outside 0 to 100.
 	 */
-	function urm_get_date_at_percent_interval( $start_date_str, $end_date_str, $percent ) {
+	function urm_get_date_at_percent_interval( $startDateStr, $endDateStr, $percent ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.VariableNotSnakeCase -- Parameter names are public: a PHP 8 named-argument caller depends on them.
 
-		$start_date = new \DateTime( $start_date_str );
-		$end_date   = new \DateTime( $end_date_str );
+		$start_date = new \DateTime( $startDateStr ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.VariableNotSnakeCase -- Public parameter name.
+		$end_date   = new \DateTime( $endDateStr ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.VariableNotSnakeCase -- Public parameter name.
 		if ( $percent < 0 || $percent > 100 ) {
 			throw new InvalidArgumentException( 'Percent must be between 0 and 100.' );
 		}
@@ -1178,7 +1178,7 @@ if ( ! function_exists( 'urcr_create_membership_rule' ) ) {
 			'actions'         => urcr_build_migration_actions( 'membership', $timestamp ),
 		);
 
-		/* translators: %s: value. */
+		/* translators: %s: membership title. */
 		$rule_title = sprintf( __( '%s Rule', 'user-registration' ), $membership_title );
 
 		$rule_post = array(
@@ -1272,7 +1272,7 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 			$membership_post  = get_post( $membership_id );
 			$membership_title = $membership_post ? $membership_post->post_title : '';
 			if ( ! empty( $membership_title ) ) {
-				/* translators: %s: value. */
+				/* translators: %s: membership title. */
 				$rule_title = sprintf( __( '%s Rule', 'user-registration' ), $membership_title );
 			} else {
 				$rule_title = isset( $rule_data['title'] ) && ! empty( $rule_data['title'] ) ? $rule_data['title'] : __( 'Membership Access Rule', 'user-registration' );
@@ -1324,8 +1324,9 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 		/**
 		 * Ur_check_if_membership_is_team
 		 *
-		 * @return mixed|null
 		 * @param mixed $membership_id Membership id.
+		 *
+		 * @return mixed|null
 		 */
 		function ur_check_if_membership_is_team( $membership_id ) {
 			$membership = get_post_meta( $membership_id, 'ur_membership', true );
@@ -1351,8 +1352,9 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 		/**
 		 * Ur_check_if_member_is_team_leader
 		 *
-		 * @return mixed|null
 		 * @param mixed $membership_id Membership id.
+		 *
+		 * @return mixed|null
 		 */
 		function ur_check_if_member_is_team_leader( $membership_id ) {
 

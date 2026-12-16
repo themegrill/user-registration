@@ -43,7 +43,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 			<div class="ur-page-title__wrapper--left-menu">
 				<div class="ur-page-title__wrapper--left-menu__items">
 					<p>
-						<?php echo isset( $_GET['post_id'] ) ? esc_html_e( 'Edit Membership Group', 'user-registration' ) : esc_html_e( 'Create New Membership Group', 'user-registration' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today. ?>
+						<?php echo isset( $_GET['post_id'] ) ? esc_html_e( 'Edit Membership Group', 'user-registration' ) : esc_html_e( 'Create New Membership Group', 'user-registration' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show. ?>
 					</p>
 				</div>
 			</div>

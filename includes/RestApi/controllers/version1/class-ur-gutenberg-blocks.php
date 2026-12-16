@@ -193,8 +193,9 @@ class UR_Gutenberg_Blocks {
 	/**
 	 * Ur_get_pages
 	 *
-	 * @return WP_REST_Response
 	 * @param WP_REST_Request $request Request.
+	 *
+	 * @return WP_REST_Response
 	 */
 	public static function ur_verify_pages( WP_REST_Request $request ) {
 		$params = json_decode( $request->get_json_params(), true );

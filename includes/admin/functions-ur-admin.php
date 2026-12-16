@@ -679,8 +679,9 @@ if ( ! function_exists( 'ur_check_all_functions' ) ) {
 	/**
 	 * Check common functions.
 	 *
-	 * @return bool
 	 * @param mixed $conditions Conditions.
+	 *
+	 * @return bool
 	 */
 	function ur_check_all_functions( $conditions ) {
 		$valid_function = false;
@@ -735,8 +736,9 @@ if ( ! function_exists( 'ur_check_products_version' ) ) {
 	/**
 	 * Check products version.
 	 *
-	 * @return bool
 	 * @param mixed $conditions Conditions.
+	 *
+	 * @return bool
 	 */
 	function ur_check_products_version( $conditions ) {
 		$valid_product = false;
@@ -818,10 +820,11 @@ if ( ! function_exists( 'ur_check_condition_operator' ) ) {
 	/**
 	 * Check condition operator.
 	 *
-	 * @return bool
 	 * @param mixed $condition_to_validate Condition to validate.
 	 * @param mixed $expected_value Expected value.
 	 * @param mixed $response_value Response value.
+	 *
+	 * @return bool
 	 */
 	function ur_check_condition_operator( $condition_to_validate, $expected_value, $response_value ) {
 		// Extract the operator and the number.
@@ -865,9 +868,10 @@ if ( ! function_exists( 'ur_check_numeric_operator' ) ) {
 	/**
 	 * Check numeric operator.
 	 *
-	 * @return bool
 	 * @param mixed $value Value.
 	 * @param mixed $condition Condition.
+	 *
+	 * @return bool
 	 */
 	function ur_check_numeric_operator( $value, $condition ) {
 		// Extract the operator and the number.
@@ -1016,7 +1020,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 							'sub_menu'  => array(
 								'registration-form' => array(
 									'page_slug' => 'user-registration',
-									/* translators: %s: value. */
+									/* translators: %s: the word "Form" or "Forms". */
 									'label'     => sprintf( esc_html__( 'Registration %s', 'user-registration' ), $postfix ),
 								),
 								'login-form'        => array(
@@ -1028,7 +1032,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 					) : array(
 						'registration-form' => array(
 							'page_slug' => 'user-registration',
-							/* translators: %s: value. */
+							/* translators: %s: the word "Form" or "Forms". */
 							'label'     => sprintf( esc_html__( 'Registration %s', 'user-registration' ), $postfix ),
 						),
 						'login-form'        => array(
@@ -1053,7 +1057,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 
 		ob_start();
 		?>
-		<div class="ur-admin-page-topnav <?php echo isset( $_GET['page'] ) && ( 'user-registration-dashboard' === $_GET['page'] ) ? 'ur-dashboard-page-topnav' : '';  // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today. ?>" id="ur-lists-page-topnav">
+		<div class="ur-admin-page-topnav <?php echo isset( $_GET['page'] ) && ( 'user-registration-dashboard' === $_GET['page'] ) ? 'ur-dashboard-page-topnav' : '';  // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed. ?>" id="ur-lists-page-topnav">
 			<div class="ur-page-title__wrapper">
 				<div class="ur-page-title__wrapper--left">
 					<div class="ur-page-title__wrapper--left-logo">
@@ -1156,7 +1160,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 					}
 					?>
 					<?php
-					if ( isset( $_GET['page'] ) && 'user-registration-dashboard' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+					if ( isset( $_GET['page'] ) && 'user-registration-dashboard' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 						?>
 						<div class="ur-version-tag-separator" bis_skin_checked="1"><hr></div>
 						<button type="button" class="ur-announcement-button"><img alt="announcement" src="<?php echo esc_url_raw( UR()->plugin_url() . '/assets/images/announcement.gif' ); ?>" /></button>

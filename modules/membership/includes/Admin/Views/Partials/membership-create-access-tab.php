@@ -50,7 +50,7 @@
 									}
 								);
 
-								// Render all conditions including the first membership condition.
+								// Render all conditions including the first membership condition
 								// First condition (membership) should be non-editable.
 								foreach ( $conditions as $index => $condition ) {
 									$first_condition     = ! empty( $conditions ) ? $conditions[0] : null;
@@ -59,7 +59,7 @@
 									echo $this->render_condition_row( $condition, $membership_condition_options, $membership_localized_data, $is_locked ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 								}
 							} elseif ( ! empty( $membership_id ) && $membership_id > 0 ) {
-								// If no conditions exist, show membership condition for the current membership.
+								// If no conditions exist, show membership condition for the current membership
 								// This applies to both free and pro users.
 								$membership_condition = array(
 									'id'    => 'x' . time() . '_' . wp_rand(),

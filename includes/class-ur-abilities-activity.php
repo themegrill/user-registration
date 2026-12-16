@@ -196,7 +196,7 @@ class UR_Abilities_Activity {
 	private static function note_call( $row ) {
 		$last = get_option( UR_Abilities_Connect::LAST_CALL_OPTION );
 
-		// One write a minute is enough to say when an AI app was last seen. A different user still updates it, so an.
+		// One write a minute is enough to say when an AI app was last seen. A different user still updates it, so an
 		// administrator password is not hidden behind a recent call from the AI user, or the other way around.
 		$by_password = function_exists( 'rest_get_authenticated_app_password' ) && null !== rest_get_authenticated_app_password();
 

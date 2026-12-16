@@ -97,7 +97,7 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		/**
 		 * Supported page list.
 		 *
-		 * @return mixed
+		 * @return array
 		 */
 		public function supported_screen_ids() {
 			if ( ! function_exists( 'ur_get_screen_ids' ) ) {

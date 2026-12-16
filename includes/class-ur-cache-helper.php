@@ -236,7 +236,7 @@ class UR_Cache_Helper {
 			return true;
 		}
 
-		// Resolving translations costs two queries per page ID under WPML, so only reach for it when.
+		// Resolving translations costs two queries per page ID under WPML, so only reach for it when
 		// a multilingual plugin is active and the request could actually be a translated UR page.
 		if ( ! function_exists( 'pll_current_language' ) && ! class_exists( 'SitePress', false ) ) {
 			return false;
@@ -273,7 +273,7 @@ class UR_Cache_Helper {
 			return false;
 		}
 
-		// has_block() matches raw markup, so a block left behind by a deactivated module would.
+		// has_block() matches raw markup, so a block left behind by a deactivated module would
 		// otherwise keep the page out of the cache forever. Blocks register on init, before this runs.
 		$block_registry = WP_Block_Type_Registry::get_instance();
 

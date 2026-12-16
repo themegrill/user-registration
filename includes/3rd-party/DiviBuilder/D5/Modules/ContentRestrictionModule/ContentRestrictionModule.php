@@ -68,9 +68,9 @@ class ContentRestrictionModule implements DependencyInterface {
 			: array_filter( array_map( 'trim', explode( ',', sanitize_text_field( (string) $selected_roles_raw ) ) ) );
 		$selected_roles_str = implode( ',', $selected_roles_arr );
 
-		// In the VB canvas AJAX preview context, return a lightweight preview that does not.
+		// In the VB canvas AJAX preview context, return a lightweight preview that does not
 		// inject a <style> block into the canvas DOM (which would leak styles to other modules).
-		if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'urm_d5_preview' === sanitize_text_field( wp_unslash( $_POST['action'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'urm_d5_preview' === sanitize_text_field( wp_unslash( $_POST['action'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read-only: detects the Divi preview request.
 			$label_map = array(
 				'all_logged_in_users'   => 'All Logged In Users',
 				'guest_users'           => 'Guest Users',

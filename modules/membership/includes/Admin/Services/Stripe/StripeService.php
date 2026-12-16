@@ -213,7 +213,7 @@ class StripeService {
 			'charge.dispute.created',
 			'charge.dispute.updated',
 			'charge.dispute.closed',
-			// Fires when a delayed-start Subscription Schedule (100% coupon) actually starts and.
+			// Fires when a delayed-start Subscription Schedule (100% coupon) actually starts and
 			// materializes its subscription, so we can back-fill the real subscription id. UR-4386.
 			'customer.subscription.created',
 		);
@@ -507,7 +507,7 @@ class StripeService {
 			'address'  => '',
 			'shipping' => 'shipping_',
 		) as $group => $prefix ) {
-			// Each group has its own enable toggle in the form settings; turning it off must stop.
+			// Each group has its own enable toggle in the form settings; turning it off must stop
 			// sending that group's mapped values, not just hide the fields.
 			$enable_option = 'shipping' === $group
 				? 'user_registration_enable_sync_shipping_address_with_stripe'
@@ -667,7 +667,7 @@ class StripeService {
 			$pricing_data        = CoreFunctions::ur_get_pricing_zone_by_id( $ur_zone_id );
 			$local_currency_data = ! empty( $payment_data['local_currency'] ) ? $payment_data['local_currency'] : array();
 
-			// Switch currency only when the membership has local currency enabled; otherwise the.
+			// Switch currency only when the membership has local currency enabled; otherwise the
 			// unconverted global amount ships in the local currency (20 USD as 20 NPR ≈ $0.13). Mirrors PayPal.
 			if ( ! empty( $local_currency_data ) && ur_string_to_bool( $local_currency_data['is_enable'] ) ) {
 				$currency = $local_currency;
@@ -720,7 +720,7 @@ class StripeService {
 			$amount     = $amount + $tax_amount;
 		}
 
-		// UR-4386: allow a 100%-coupon subscription (amount 0) past the min-amount guards below;.
+		// UR-4386: allow a 100%-coupon subscription (amount 0) past the min-amount guards below;
 		// it is created with a delayed start in create_subscription().
 		$is_full_discount_subscription = ( 'subscription' === $membership_type )
 			&& ( (float) $amount <= 0.0 )
@@ -754,7 +754,7 @@ class StripeService {
 				)
 			);
 		}
-		// Return if invalid amount. A full-discount subscription legitimately has a $0 first.
+		// Return if invalid amount. A full-discount subscription legitimately has a $0 first
 		// charge (delayed-start schedule), so it must not be aborted here. UR-4386.
 		if ( ! $is_full_discount_subscription && ( empty( $amount ) || user_registration_sanitize_amount( 0, $currency ) == $amount ) ) {
 			PaymentGatewayLogging::log_error(
@@ -960,8 +960,8 @@ class StripeService {
 			'status' => true,
 		);
 
-		// A failed client-side confirmation (card validation error, decline, 3DS.
-		// abandonment) is a normal gateway outcome, not a verification anomaly:.
+		// A failed client-side confirmation (card validation error, decline, 3DS
+		// abandonment) is a normal gateway outcome, not a verification anomaly:
 		// surface the gateway's own message and leave the order pending for retry.
 		if ( 'failed' === $payment_status ) {
 			// For upgrades, verify against Stripe before trusting a client-side failure so a paid new subscription is still finalized.
@@ -1009,7 +1009,7 @@ class StripeService {
 			$existing_order = $this->members_orders_repository->get_member_orders( $member_id );
 			$is_renewing    = ! empty( $membership_process['renew'] ) && in_array( $current_membership_id, array_map( 'absint', $membership_process['renew'] ), true );
 
-			// A completed earlier order is not proof of payment for a renewal, upgrade or extra purchase, unless the.
+			// A completed earlier order is not proof of payment for a renewal, upgrade or extra purchase, unless the
 			// request names the Stripe subscription saved on it: trials and free coupons have no PaymentIntent to verify.
 			$subscription_ref  = sanitize_text_field( wp_unslash( $data['payment_result']['id'] ?? '' ) );
 			$is_order_verified = 0 === strpos( $subscription_ref, 'sub_' ) && ! empty( $existing_order['transaction_id'] ) && $subscription_ref === $existing_order['transaction_id'];
@@ -1135,9 +1135,9 @@ class StripeService {
 			);
 		}
 
-		// Exclude the order that actually owns this transaction (already fetched above), not the.
-		// client-supplied order_id which can arrive empty on the registration/first-purchase.
-		// flow. Otherwise the order's own transaction is treated as a duplicate and the payment.
+		// Exclude the order that actually owns this transaction (already fetched above), not the
+		// client-supplied order_id which can arrive empty on the registration/first-purchase
+		// flow. Otherwise the order's own transaction is treated as a duplicate and the payment
 		// is reported "already verified" without ever completing the order/subscription.
 		if ( $this->members_orders_repository->does_transaction_id_exists( $transaction_id, $latest_order['ID'] ) ) {
 
@@ -1298,9 +1298,9 @@ class StripeService {
 			try {
 				$member_order = $this->members_orders_repository->get_member_orders( $member_id );
 
-				// The retrieved PaymentIntent must belong to the order being completed. Verification runs.
-				// against the order that owns the transaction while completion applies to the member's newest.
-				// order; without this guard a succeeded PaymentIntent from an earlier order can be replayed to.
+				// The retrieved PaymentIntent must belong to the order being completed. Verification runs
+				// against the order that owns the transaction while completion applies to the member's newest
+				// order; without this guard a succeeded PaymentIntent from an earlier order can be replayed to
 				// complete a newer pending order, renewing/extending a membership with no new payment.
 				if ( empty( $member_order ) || (int) $latest_order['ID'] !== (int) $member_order['ID'] ) {
 					return $this->update_order_error(
@@ -1488,16 +1488,17 @@ class StripeService {
 	/**
 	 * Sends an email.
 	 *
-	 * @param int   $order_id           The ID of the order.
+	 * @param int   $ID                  The ID of the order.
 	 * @param mixed $member_subscription The subscription details of the member.
-	 * @param array $membership_metas   Metadata related to the membership.
-	 * @param int   $member_id          The ID of the member.
-	 * @param array $response           The response data.
-	 * @param bool  $is_upgrading       Whether this is an upgrade.
+	 * @param array $membership_metas    Metadata related to the membership.
+	 * @param int   $member_id           The ID of the member.
+	 * @param array $response            The response data.
+	 * @param bool  $is_upgrading        Whether this is an upgrade.
 	 *
 	 * @return array The result of the email operation.
 	 */
-	public function sendEmail( int $order_id, $member_subscription, array $membership_metas, int $member_id, array $response, $is_upgrading = false ): array { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- sendEmail() is left unchanged because renaming it would change the public method.
+	public function sendEmail( int $ID, $member_subscription, array $membership_metas, int $member_id, array $response, $is_upgrading = false ): array { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid, WordPress.NamingConventions.ValidVariableName.VariableNotSnakeCase -- Public method and parameter names.
+		$order_id      = $ID; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.VariableNotSnakeCase -- Public parameter name.
 		$email_service = new EmailService();
 		$order_detail  = $this->orders_repository->get_order_detail( $order_id );
 
@@ -2081,8 +2082,8 @@ class StripeService {
 				$effective_price_id = $stored_price_id;
 			}
 
-			// UR-4386: 100% coupon on a subscription => first period free. Create a Stripe.
-			// Subscription Schedule starting one billing period out (nothing charged now; full.
+			// UR-4386: 100% coupon on a subscription => first period free. Create a Stripe
+			// Subscription Schedule starting one billing period out (nothing charged now; full
 			// price bills from the next cycle) instead of a normal subscription.
 			$is_full_discount_subscription = ( ! $team_id )
 				&& ( 'subscription' === $membership_type )
@@ -2091,7 +2092,7 @@ class StripeService {
 				&& ur_check_module_activation( 'coupon' );
 
 			if ( $is_full_discount_subscription ) {
-				// Server-side re-validation: the coupon must exist, be active, and truly zero the.
+				// Server-side re-validation: the coupon must exist, be active, and truly zero the
 				// plan amount, so a forged $0 order cannot obtain a free period.
 				$coupon_details = ur_get_coupon_details( $order_detail['coupon'] );
 				$plan_amount    = floatval( $membership_metas['amount'] ?? 0 );
@@ -2106,7 +2107,7 @@ class StripeService {
 				if ( $is_zeroed ) {
 					$start_ts = ( new \DateTime( "+ {$subscription_value} {$subscription_duration}" ) )->getTimestamp();
 
-					// UR-4386: the price above came from the discounted order total (0) => a $0 recurring.
+					// UR-4386: the price above came from the discounted order total (0) => a $0 recurring
 					// price for local-currency / missing-price subs. Re-resolve against the FULL amount.
 					$schedule_full_amount = $plan_amount;
 					if ( $is_local_currency_subscription ) {
@@ -2136,7 +2137,7 @@ class StripeService {
 						)
 					);
 
-					// Single open-ended phase starting one billing period in the future: nothing is.
+					// Single open-ended phase starting one billing period in the future: nothing is
 					// charged until start_date, then the plan bills at full price indefinitely.
 					$phase = array(
 						'items' => array(
@@ -2165,7 +2166,7 @@ class StripeService {
 					try {
 						$schedule = \Stripe\SubscriptionSchedule::create( $schedule_args );
 					} catch ( \Exception $schedule_ex ) {
-						// UR-4386: schedule not created -> keep order/subscription pending (no access);.
+						// UR-4386: schedule not created -> keep order/subscription pending (no access);
 						// don't delete the registered user.
 						PaymentGatewayLogging::log_error(
 							'stripe',
@@ -2205,8 +2206,8 @@ class StripeService {
 					// Store the schedule id; the webhook back-fills the real subscription id once it starts.
 					update_user_meta( $member_id, 'urm_stripe_schedule_id', sanitize_text_field( $schedule->id ) );
 
-					// UR-4386: schedule created (sub_sched_ returned) -> billing is set up, so activate.
-					// now. First charge is one period later; if it fails, handle_failed_invoice() reverts.
+					// UR-4386: schedule created (sub_sched_ returned) -> billing is set up, so activate
+					// now. First charge is one period later; if it fails, handle_failed_invoice() reverts
 					// to pending once Stripe has no retry left.
 					$this->members_orders_repository->update(
 						$member_order['ID'],
@@ -2488,7 +2489,7 @@ class StripeService {
 				$payment_intent = $subscription->latest_invoice->payment_intent;
 			}
 
-			// Retrieve the PaymentIntent (newer Stripe API returns only an id) and expose it on the.
+			// Retrieve the PaymentIntent (newer Stripe API returns only an id) and expose it on the
 			// invoice so the front-end can run 3D Secure / SCA.
 			if ( ! empty( $payment_intent ) && is_string( $payment_intent ) ) {
 				try {
@@ -3242,7 +3243,7 @@ class StripeService {
 
 			return;
 		}
-		// Successful invoice means access should continue. Keep canceled (admin/gateway cancel).
+		// Successful invoice means access should continue. Keep canceled (admin/gateway cancel)
 		// terminal; everything else — including expired after a late renewal — becomes active.
 		$subscription_status = ( 'canceled' === ( $current_subscription['status'] ?? '' ) ) ? 'canceled' : 'active';
 
@@ -5542,7 +5543,7 @@ class StripeService {
 					}
 				}
 			} elseif ( 'active' === $stripe_subscription->status || 'trialing' === $stripe_subscription->status ) {
-				// Stripe already collected (or never left active). Sync local dates/status so an.
+				// Stripe already collected (or never left active). Sync local dates/status so an
 				// expired WP row does not stay expired while Stripe keeps billing (inflowmind Mika).
 				$local_subscription = $this->members_subscription_repository->get_membership_by_subscription_id( $subscription['sub_id'], true );
 				if ( ! empty( $local_subscription ) ) {
@@ -5575,7 +5576,7 @@ class StripeService {
 					)
 				);
 
-				/* translators: %s: value. */
+				/* translators: %s: subscription status returned by the gateway. */
 				$response['message'] = sprintf( __( 'Subscription status is %s and cannot be retried', 'user-registration' ), $stripe_subscription->status );
 			}
 
@@ -5594,10 +5595,10 @@ class StripeService {
 				)
 			);
 
-			// A missing subscription can never come back (deleted, or created under the other API mode),.
+			// A missing subscription can never come back (deleted, or created under the other API mode),
 			// so stop the daily cron from retrying this row forever.
 			if ( 'resource_missing' === $e->getStripeCode() && ! empty( $subscription['member_id'] ) ) {
-				// The failure detail is already in the log entry above, so store only a timestamp:.
+				// The failure detail is already in the log entry above, so store only a timestamp:
 				// it is never empty, and keeps the gateway's message out of user meta.
 				update_user_meta(
 					absint( $subscription['member_id'] ),

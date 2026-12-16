@@ -9,7 +9,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-// phpcs:disable Generic.Classes.DuplicateClassName.Found -- Also declared under includes/RestApi; only includes/RestApi is loaded.
+// phpcs:disable Generic.Classes.DuplicateClassName.Found -- Also declared in includes/RestApi/controllers/version1/class-ur-form-templates.php; only includes/RestApi is loaded, and the sniff reports whichever copy it scans second.
 /**
  * UR_AddonsClass
  */
@@ -70,8 +70,9 @@ class UR_Form_Templates {
 	 *
 	 * @since 4.2.1
 	 *
-	 * @return WP_REST_Response|WP_Error
 	 * @param WP_REST_Request $request Request.
+	 *
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function get_templates_data( WP_REST_Request $request ) {
 

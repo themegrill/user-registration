@@ -206,8 +206,9 @@ class PaymentService {
 	 * @param mixed $subscription_id Subscription id.
 	 * @param mixed $member_id Member id.
 	 *
-	 * @return array
 	 * @param mixed $response_data Response data.
+	 *
+	 * @return array
 	 */
 	public function build_paypal_response( $data, $subscription_id, $member_id, $response_data = array() ) {
 		$paypal_service = new NewPaypalService();

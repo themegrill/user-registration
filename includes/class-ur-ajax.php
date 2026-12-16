@@ -2309,7 +2309,7 @@ class UR_AJAX {
 		}
 
 		do_action( 'urm_save_' . $setting_id . '_payment_section', $form_data );
-		/* translators: %s: value. */
+		/* translators: %s: payment method ID. */
 		$message = 'payment-settings' === $setting_id ? 'Settings has been saved successfully' : sprintf( __( 'Payment Setting for %s has been saved successfully.', 'user-registration' ), $setting_id );
 
 		wp_send_json_success(
@@ -2351,7 +2351,7 @@ class UR_AJAX {
 			);
 		}
 		do_action( 'urm_save_captcha_settings', $form_data, $setting_id );
-		/* translators: %s: value. */
+		/* translators: %s: captcha settings ID. */
 		$message = ( 'captcha-settings' === $setting_id ) ? __( 'Captcha settings saved successfully.', 'user-registration' ) : sprintf( __( 'Captcha Setting for %s has been saved successfully.', 'user-registration' ), $setting_id );
 
 		wp_send_json_success(
@@ -2453,7 +2453,7 @@ class UR_AJAX {
 		}
 		wp_send_json_success(
 			array(
-				/* translators: %s: value. */
+				/* translators: %s: payment method ID. */
 				'message' => sprintf( __( 'Payment method settings for %s have been reset successfully.', 'user-registration' ), $setting_id ),
 			)
 		);
@@ -2542,7 +2542,7 @@ class UR_AJAX {
 
 		wp_send_json_success(
 			array(
-				/* translators: %s: value. */
+				/* translators: %s: captcha settings ID. */
 				'message' => sprintf( __( 'Captcha keys for %s have been reset successfully.', 'user-registration' ), $setting_id ),
 			)
 		);
@@ -2588,7 +2588,7 @@ class UR_AJAX {
 			wp_send_json_error(
 				array(
 					'message' => sprintf(
-						/* translators: %1$s: value, %2$s: value. */
+						/* translators: %1$s: currency code, %2$s: comma-separated payment gateway names. */
 						__( '%1$s is not currently supported by %2$s.', 'user-registration' ),
 						$currency,
 						implode( ', ', $currency_not_supported_payment_gateways ),

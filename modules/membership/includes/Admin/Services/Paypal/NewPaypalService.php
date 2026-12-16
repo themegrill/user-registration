@@ -545,7 +545,7 @@ class NewPaypalService {
 
 		// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 		// Legacy trial/proration/delayed upgrade flows are not a clean 1:1 REST map.
-		// if (.
+		// if (
 		// $context['is_subscription'] &&
 		// $context['is_upgrading'] &&
 		// (
@@ -554,20 +554,20 @@ class NewPaypalService {
 		// )
 		// ) {
 		// $context['fallback_reasons'][] = 'subscription_upgrade_with_trial_or_proration';
-		// return true;.
+		// return true;
 		// }.
 
 		// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 		// Team subscription must have quantity when plan is quantity based.
-		// if (.
+		// if (
 		// $context['is_subscription'] &&
 		// $context['has_team'] &&
 		// ! empty( $context['data']['team_data']['seat_model'] ) &&
 		// 'fixed' !== $context['data']['team_data']['seat_model'] &&
-		// empty( $context['team_quantity'] ).
+		// empty( $context['team_quantity'] )
 		// ) {
 		// $context['fallback_reasons'][] = 'team_subscription_missing_quantity';
-		// return true;.
+		// return true;
 		// }.
 
 		return false;
@@ -834,12 +834,12 @@ class NewPaypalService {
 
 		// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 		// $plan_override = $this->build_subscription_plan_override( $context );
-		// if ( ! empty( $plan_override ) ) {.
+		// if ( ! empty( $plan_override ) ) {
 		// $payload['plan'] = $plan_override;
 		// }
 		$has_trial = ! empty( $context['data']['trial_status'] ) && 'on' === $context['data']['trial_status'];
 
-		// UR-4386: full-discount subs use a plain REGULAR plan + future start_time (below), not a.
+		// UR-4386: full-discount subs use a plain REGULAR plan + future start_time (below), not a
 		// discounted/$0 TRIAL override cycle.
 		$plan_override = array();
 		if ( ! $has_trial && empty( $context['is_full_discount_sub'] ) ) {
@@ -850,7 +850,7 @@ class NewPaypalService {
 			$payload['plan'] = $plan_override;
 		}
 
-		// Start time. UR-4386: for a 100% coupon the first period is free, so start billing one full.
+		// Start time. UR-4386: for a 100% coupon the first period is free, so start billing one full
 		// billing period out (nothing charged now); otherwise start almost immediately.
 		if ( ! empty( $context['is_full_discount_sub'] ) ) {
 			$sub_data              = ! empty( $context['has_team'] )
@@ -1362,8 +1362,8 @@ class NewPaypalService {
 		$is_deferred      = false;
 
 		// if buyer already returned and internal order is completed, just redirect .
-		// if ( 'completed' === ( isset( $member_order['status'] ) ? $member_order['status'] : '' ) ) {.
-		// ur_membership_redirect_to_thank_you_page( $member_id, $member_order );.
+		// if ( 'completed' === ( isset( $member_order['status'] ) ? $member_order['status'] : '' ) ) {
+		// ur_membership_redirect_to_thank_you_page( $member_id, $member_order );
 		// }.
 
 		// REST one-time order capture.
@@ -2040,7 +2040,7 @@ class NewPaypalService {
 		}
 
 		if ( empty( $custom_id ) ) {
-			// PAYMENT.CAPTURE.COMPLETED sends a capture resource with no purchase_units,.
+			// PAYMENT.CAPTURE.COMPLETED sends a capture resource with no purchase_units,
 			// so custom_id is absent. Look up the order by transaction ID instead.
 			if ( 'PAYMENT.CAPTURE.COMPLETED' === $event_type && ! empty( $resource['id'] ) ) {
 				$transaction_id = sanitize_text_field( $resource['id'] );
@@ -3632,8 +3632,9 @@ class NewPaypalService {
 	 * @param array $order Order.
 	 * @param array $subscription Subscription.
 	 *
-	 * @return array
 	 * @param mixed $force_cancel Force cancel.
+	 *
+	 * @return array
 	 */
 	public function cancel_subscription( $order, $subscription, $force_cancel = false ) {
 		if ( empty( $subscription['subscription_id'] ) ) {
@@ -3820,7 +3821,7 @@ class NewPaypalService {
 		}
 
 		$response['message'] = sprintf(
-			/* translators: %s: value. */
+			/* translators: %s: subscription status returned by the gateway. */
 			__( 'Subscription status is %s and cannot be retried', 'user-registration' ),
 			$paypal_status
 		);
@@ -4730,7 +4731,7 @@ class NewPaypalService {
 	 * @return string
 	 */
 	// -------------------------------------------------------------------------
-	// Missed-payment backfill (hourly cron).
+	// Missed-payment backfill (hourly cron)
 	// -------------------------------------------------------------------------
 
 	/**
@@ -4982,8 +4983,8 @@ class NewPaypalService {
 			$all_events = array_merge( $all_events, $events );
 		}
 
-		// Sort ascending by create_time so the most recent event for each subscription.
-		// is processed last and its status wins — avoids an old ACTIVATED event.
+		// Sort ascending by create_time so the most recent event for each subscription
+		// is processed last and its status wins — avoids an old ACTIVATED event
 		// overriding a newer SUSPENDED/CANCELLED event when both fall in the same window.
 		usort(
 			$all_events,
@@ -5835,7 +5836,7 @@ class NewPaypalService {
 			);
 		}
 
-		// Second pass: activate subscriptions for orders already completed locally.
+		// Second pass: activate subscriptions for orders already completed locally
 		// but whose subscription status was never flipped to active.
 		$orphaned        = $this->orders_repository->get_completed_paypal_onetime_with_pending_subscription();
 		$count_activated = 0;
@@ -6173,7 +6174,7 @@ class NewPaypalService {
 			'info'
 		);
 
-		// PayPal requires HTTPS for webhook URLs. Skip registration on non-HTTPS.
+		// PayPal requires HTTPS for webhook URLs. Skip registration on non-HTTPS
 		// sites (e.g. local dev) and log a notice so the user knows why.
 		if ( 0 !== strpos( $webhook_url, 'https://' ) ) {
 			PaymentGatewayLogging::log_general(

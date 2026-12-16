@@ -202,7 +202,7 @@ class UR_Form_Handler {
 				$fields_to_update,
 				array_map(
 					function ( $field ) {
-						return sanitize_text_field( $_POST[ 'user_registration_' . $field ] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
+						return sanitize_text_field( $_POST[ 'user_registration_' . $field ] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- The nonce is verified at the top of this method; PHPCS does not follow it into here. Validation and unslashing are left unchanged.
 					},
 					$fields_to_update
 				)
@@ -676,8 +676,8 @@ class UR_Form_Handler {
 	 * @throws Exception Login errors.
 	 */
 	public static function process_registration() {
-		if ( ! empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-			$_POST['form_data'] = urldecode( $_POST['form_data'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		if ( ! empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
+			$_POST['form_data'] = urldecode( $_POST['form_data'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322. Validation and unslashing and sanitization are left unchanged.
 			ur_process_registration();
 		}
 	}

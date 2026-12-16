@@ -693,8 +693,8 @@ class UR_Abilities_Forms {
 	 */
 	private static function save_form_layout( $form ) {
 		try {
-			// The form is saved as JSON in the post content. An existing label can hold HTML, such as a link in a Terms.
-			// checkbox, and the HTML filter for the AI user would rewrite its quotes and break the form. The fields the AI.
+			// The form is saved as JSON in the post content. An existing label can hold HTML, such as a link in a Terms
+			// checkbox, and the HTML filter for the AI user would rewrite its quotes and break the form. The fields the AI
 			// sends were cleaned when they were set.
 			UR_Abilities_Common::save_without_html_filter(
 				function () use ( $form ) {

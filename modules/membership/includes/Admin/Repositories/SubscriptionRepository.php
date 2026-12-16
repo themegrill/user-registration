@@ -455,8 +455,8 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 		$needs_gateway_cancel = is_array( $subscription ) && ! empty( $subscription['subscription_id'] ) && 'canceled' !== ( $subscription['status'] ?? '' );
 
 		// Cancel at the gateway first (force for PayPal/Stripe) so delete does not leave live billing.
-		// send_email=false: admin cleanup should not email members. A failed cancel does not block the.
-		// local delete (already-canceled / bank / unconfigured gateway rows must stay removable), but it is.
+		// send_email=false: admin cleanup should not email members. A failed cancel does not block the
+		// local delete (already-canceled / bank / unconfigured gateway rows must stay removable), but it is
 		// reported so the admin is told to cancel it in the gateway dashboard.
 		try {
 			$result = $this->cancel_subscription_by_id( $id, false, false, true );

@@ -144,7 +144,7 @@ class UR_Abilities_Safety {
 		$key    = self::TRANSIENT_PREFIX . $token;
 		$stored = get_transient( $key );
 
-		// A code works once, even when the request below turns out to be a different one. Only the request that deletes the.
+		// A code works once, even when the request below turns out to be a different one. Only the request that deletes the
 		// row has claimed it.
 		$claimed = delete_transient( $key );
 

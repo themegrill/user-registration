@@ -128,7 +128,7 @@ if ( $invoice_details['is_membership'] ) :
 		if ( ! empty( $per_seat_price ) && 'variable' === $seat_model ) {
 			$per_seat_label = __( 'Per seat', 'user-registration' );
 			if ( 'tier' === $pricing_model && ! empty( $tier_range ) ) {
-				/* translators: %s: value. */
+				/* translators: %s: seat range of the pricing tier. */
 				$per_seat_label = sprintf( __( 'Per seat (tier %s)', 'user-registration' ), $tier_range );
 			} elseif ( 'tier' === $pricing_model ) {
 				$per_seat_label = __( 'Per seat (tier pricing)', 'user-registration' );

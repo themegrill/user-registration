@@ -78,7 +78,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * Include files.
 		 */
 		public function include_files() {
-			$is_user_registration_page = isset( $_REQUEST['page'] ) && 'user-registration-users' === $_REQUEST['page'] && ! empty( $_REQUEST['user_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+			$is_user_registration_page = isset( $_REQUEST['page'] ) && 'user-registration-users' === $_REQUEST['page'] && ! empty( $_REQUEST['user_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			if ( ! $is_user_registration_page ) {
 				return false;
 			}
@@ -100,7 +100,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			global $wp_filter;
 
 			// Return on other than access rule creator page.
-			if ( empty( $_REQUEST['page'] ) || 'user-registration-users' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+			if ( empty( $_REQUEST['page'] ) || 'user-registration-users' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				return;
 			}
 
@@ -124,7 +124,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @since 1.0.0
 		 */
 		public function enqueue_styles() {
-			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				return;
 			}
 			wp_register_style( 'ur-snackbar', UR()->plugin_url() . '/assets/css/ur-snackbar/ur-snackbar.css', array(), UR_VERSION );
@@ -144,7 +144,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @since 1.0.0
 		 */
 		public function enqueue_scripts() {
-			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				return;
 			}
 			$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
@@ -176,7 +176,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 */
 		public function localize_scripts() {
-			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A nonce check here would reject a request that works today. Input handling is left unchanged.
+			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks which record or view to show. Input handling is left unchanged.
 			if ( $member_id ) {
 				$rule_as_wp_post = get_post( $member_id, ARRAY_A );
 			}
@@ -209,7 +209,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			$screen_id = $screen ? $screen->id : '';
 			$suffix    = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 
-			if ( isset( $_GET['page'] ) && 'user-registration-users' === $_GET['page'] && in_array( $screen_id, ur_get_screen_ids(), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+			if ( isset( $_GET['page'] ) && 'user-registration-users' === $_GET['page'] && in_array( $screen_id, ur_get_screen_ids(), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				wp_enqueue_style( 'user-registration-pro-admin-style' );
 				wp_enqueue_script(
 					'user-registration-pro-users',
@@ -395,7 +395,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 
 				$action = sanitize_text_field( wp_unslash( $_REQUEST['action'] ) );
 
-				// edit/view only render the member for display (no state change), so they are not.
+				// edit/view only render the member for display (no state change), so they are not
 				// nonce-gated — lets the payment-success admin email "Click Here" deep link work.
 				// State-changing actions below stay nonce-protected.
 				if ( ! in_array( $action, array( 'edit', 'view' ), true ) ) {
@@ -781,7 +781,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 */
 		public function user_registration_handle_redirect_notices() {
 			$message = '';
-			$nonce   = isset( $_REQUEST['_wpnonce'] ) ? wp_unslash( sanitize_key( $_REQUEST['_wpnonce'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+			$nonce   = isset( $_REQUEST['_wpnonce'] ) ? wp_unslash( sanitize_key( $_REQUEST['_wpnonce'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- This reads the nonce that wp_verify_nonce() checks below.
 
 			$flag = wp_verify_nonce( $nonce, 'count-nonce' );
 
@@ -937,7 +937,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 */
 		public function render_members_page() {
-			$action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+			$action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 			switch ( $action ) {
 				case 'add':
 					$this->render_members_create_page();
@@ -1006,7 +1006,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 */
 		public function render_members_edit_page() {
-			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 			$member             = get_user( $member_id );
 			$members_list_table = new MembersListTable();
 			$membership_service = new MembershipService();
@@ -1037,8 +1037,8 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @since 4.1
 		 */
 		public function render_members_view_page() {
-			// Read-only member view: protect by capability, not a nonce, so the payment-success.
-			// admin email "Click Here" deep link works (a background email can't carry a valid.
+			// Read-only member view: protect by capability, not a nonce, so the payment-success
+			// admin email "Click Here" deep link works (a background email can't carry a valid
 			// nonce). A valid nonce still passes.
 			$has_valid_nonce = isset( $_REQUEST['_wpnonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'bulk-users' );
 			if ( ! $has_valid_nonce && ! current_user_can( 'list_users' ) && ! current_user_can( 'manage_user_registration' ) ) {
@@ -1204,8 +1204,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				);
 				$active_class = '';
 
-				// phpcs:disable WordPress.Security.NonceVerification.Recommended
-				$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
+				$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: highlights the active button.
 
 				if ( 'edit' === $action ) {
 					$active_class = 'active';

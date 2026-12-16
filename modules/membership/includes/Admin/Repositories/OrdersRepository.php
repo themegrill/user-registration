@@ -292,8 +292,8 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		}
 
 		if ( ! empty( $result ) ) {
-			// Deferred Stripe upgrades leave urms.coupon empty until payment; the pending order already.
-			// holds the claim (and sometimes coupon_data). Prefer those so create_subscription() still.
+			// Deferred Stripe upgrades leave urms.coupon empty until payment; the pending order already
+			// holds the claim (and sometimes coupon_data). Prefer those so create_subscription() still
 			// applies 100%/partial coupons. Refs themegrill/user-registration-pro#2157.
 			$result['coupon'] = $this->resolve_order_coupon( $order_id, $result['coupon'] ?? '' );
 		}

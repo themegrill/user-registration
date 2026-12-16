@@ -618,7 +618,7 @@ class Orders {
 		$invoice_amount   = number_format( $invoice_pre_tax, 2, '.', '' );
 		$total_amount_str = number_format( $raw_total, 2, '.', '' );
 
-		// Coupon discount — applied to the post-proration amount, back-calculated from.
+		// Coupon discount — applied to the post-proration amount, back-calculated from
 		// what was actually charged (invoice_pre_tax = post_proration − coupon).
 		$coupon_code    = $order['coupon'] ?? '';
 		$coupon_label   = '';

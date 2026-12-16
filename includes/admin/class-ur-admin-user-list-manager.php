@@ -190,7 +190,7 @@ class UR_Admin_User_List_Manager {
 					SELECT 1 FROM {$prefix}usermeta WHERE user_id = users.ID AND meta_key = 'ur_admin_approval_after_email_confirmation'
 				)
 			));"
-			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
 		// Get the results from the query, returning the first user.
@@ -214,14 +214,15 @@ class UR_Admin_User_List_Manager {
 		$urm_dismissed_notices = get_user_meta( $current_user_id, 'urm_dismissed_notices', true );
 
 		if ( is_array( $urm_dismissed_notices ) && isset( $urm_dismissed_notices['non_urm_users_notice'] ) ) {
-			$closed_count = isset( $urm_dismissed_notices['non_urm_users_notice']['dismiss_count'] ) ? true : 0;
-			$last_closed  = isset( $urm_dismissed_notices['non_urm_users_notice']['last_dismissed_at'] ) ? true : 0;
+			$notice       = $urm_dismissed_notices['non_urm_users_notice'];
+			$closed_count = isset( $notice['dismiss_count'] ) ? (int) $notice['dismiss_count'] : 0;
+			$last_closed  = isset( $notice['last_dismissed_at'] ) ? (int) $notice['last_dismissed_at'] : 0;
 			// if it was closed twice in a row, don't show again.
 			if ( $closed_count >= 2 ) {
 				return;
 			}
 			// Don't show if it has been closed recently(within past 24 hours).
-			if ( $last_closed && ( time() - $last_closed ) < DAY_IN_SECONDS ) {
+			if ( $last_closed && ( current_time( 'timestamp' ) - $last_closed ) < DAY_IN_SECONDS ) { // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- Must use the same clock as dismiss_notice_per_user(), which stores this value.
 				return;
 			}
 		}

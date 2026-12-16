@@ -58,12 +58,12 @@ class UR_Base_Layout {
 			$total_items = (int) $table->get_pagination_arg( 'total_items' );
 		}
 
-		$search_param = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+		$search_param = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 		$is_searching = '' !== trim( $search_param );
 
 		$show_search = ( $total_items > 0 ) || $is_searching;
 
-		$is_membership_page = isset( $_GET['page'] ) && 'user-registration-membership' == $_GET['page'] && ! isset( $_GET['action'] ) ? true : false; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+		$is_membership_page = isset( $_GET['page'] ) && 'user-registration-membership' == $_GET['page'] && ! isset( $_GET['action'] ) ? true : false; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 
 		?>
 		<div id="user-registration-base-list-table-page" class="<?php echo esc_attr( $data['class'] ); ?>">
@@ -168,7 +168,7 @@ class UR_Base_Layout {
 	 * @return void
 	 */
 	public static function display_search_field( $search_id, $placeholder ) {
-		$search_value = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+		$search_value = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 		?>
 		<input type="search" id="<?php echo esc_attr( $search_id ); ?>" name="s"
 				value="<?php echo esc_attr( $search_value ); ?>"
@@ -193,7 +193,7 @@ class UR_Base_Layout {
 	 */
 	public static function no_items( $type, $secondary_message_override = '' ) {
 		$image_url    = esc_url( plugin_dir_url( UR_PLUGIN_FILE ) . 'assets/images/empty-table.png' );
-		$search_value = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+		$search_value = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 		$is_searching = '' !== trim( $search_value );
 
 		if ( $is_searching ) {

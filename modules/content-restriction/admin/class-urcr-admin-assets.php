@@ -437,7 +437,7 @@ class URCR_Admin_Assets {
 			$smart_tags_list = UR_Smart_Tags::smart_tags_list();
 		}
 
-		// Filter to only include sign_up and log_in tags for content restriction editor.
+		// Filter to only include sign_up and log_in tags for content restriction editor
 		// The smart tags list uses keys with curly braces like {{sign_up}} and {{log_in}}.
 		$allowed_tags    = array( '{{sign_up}}', '{{log_in}}' );
 		$smart_tags_list = array_intersect_key( $smart_tags_list, array_flip( $allowed_tags ) );

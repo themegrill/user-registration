@@ -59,7 +59,7 @@ class Frontend {
 	 * Single membership redirect intent.
 	 */
 	public function single_membership_redirect_intent() {
-		$membership_id = isset( $_POST['membership_id'] ) ? absint( $_POST['membership_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$membership_id = isset( $_POST['membership_id'] ) ? absint( $_POST['membership_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read-only: only returns the signup URL for the requested membership.
 
 		if ( ! $membership_id ) {
 			wp_send_json_error( __( 'Invalid membership ID', 'user-registration' ) );

@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// phpcs:disable Generic.Classes.DuplicateClassName.Found -- Also declared under includes/RestApi; only includes/RestApi is loaded.
+// phpcs:disable Generic.Classes.DuplicateClassName.Found -- Also declared in includes/RestApi/class-ur-rest-api.php; only includes/RestApi is loaded, and the sniff reports whichever copy it scans second.
 /**
  * UR_REST_API Class
  */

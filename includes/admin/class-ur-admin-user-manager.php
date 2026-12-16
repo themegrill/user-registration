@@ -523,7 +523,7 @@ class UR_Admin_User_Manager {
 			return false;
 		}
 
-		// If the changer user has the capability "edit_users" but not "manage_options" (isn't an admin),.
+		// If the changer user has the capability "edit_users" but not "manage_options" (isn't an admin),
 		// then allow to edit the status of another user only if him hasn't capability "manage_options" (isn't an admin).
 		if ( ! user_can( $this->user, 'manage_options' ) && user_can( $user_id, 'manage_options' ) ) {
 			return false;

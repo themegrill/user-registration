@@ -127,7 +127,7 @@ class PaymentGatewaysWebhookActions {
 	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function handle_membership_paypal_ipn() {
-		if ( ! isset( $_GET['ur-membership-listener'] ) || 'IPN' !== $_GET['ur-membership-listener'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		if ( ! isset( $_GET['ur-membership-listener'] ) || 'IPN' !== $_GET['ur-membership-listener'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- PayPal sends IPN requests, so they carry no WordPress nonce.
 			return;
 		}
 
@@ -136,7 +136,7 @@ class PaymentGatewaysWebhookActions {
 			'PayPal IPN POST received at membership listener',
 			array(
 				'webhook_type' => 'ipn',
-				'raw_get'      => $_GET, // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+				'raw_get'      => $_GET, // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- PayPal sends IPN requests, so they carry no WordPress nonce.
 			)
 		);
 

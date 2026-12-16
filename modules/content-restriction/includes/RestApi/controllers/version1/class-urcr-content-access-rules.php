@@ -436,7 +436,7 @@ class URCR_Content_Access_Rules {
 					'success' => true,
 					'rule_id' => $saved_post,
 					'enabled' => $enabled,
-					/* translators: %s: value. */
+					/* translators: %s: "enabled" or "disabled". */
 					'message' => sprintf( esc_html__( 'Successfully %s the Access Rule.', 'user-registration' ), $enabled_text ),
 				),
 				200

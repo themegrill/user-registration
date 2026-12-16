@@ -69,7 +69,7 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 			if ( ! empty( $form_fields ) ) {
 
 				foreach ( $form_fields as $key => $value ) {
-					if ( isset( $value['field_key'] ) && 'signature' === $value['field_key'] && isset( $_GET['user_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+					if ( isset( $value['field_key'] ) && 'signature' === $value['field_key'] && isset( $_GET['user_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: only checks whether another user's profile is being shown.
 						unset( $form_fields[ $key ] );
 					}
 					// Membership fields stay in the profile field list.

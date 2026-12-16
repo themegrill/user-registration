@@ -59,7 +59,7 @@ class UR_Logger implements UR_Logger_Interface {
 				} else {
 					/* translators: %1$s is replaced with the handler name. */
 					$message = sprintf(
-						/* translators: %1$s: value. */
+						/* translators: %1$s: class name of the invalid log handler, or the value passed. */
 						__( 'The provided handler <code>%1$s</code> does not implement UR_Log_Handler_Interface.', 'user-registration' ),
 						esc_html( is_object( $handler ) ? get_class( $handler ) : $handler )
 					);

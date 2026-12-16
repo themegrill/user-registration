@@ -518,8 +518,9 @@ if ( ! function_exists( 'check_membership_field_in_form' ) ) {
 	/**
 	 * Check_membership_field_in_form
 	 *
-	 * @return bool
 	 * @param mixed $form_id Form id.
+	 *
+	 * @return bool
 	 */
 	function check_membership_field_in_form( $form_id ) {
 

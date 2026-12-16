@@ -52,7 +52,7 @@ class UR_Abilities_Tabs {
 			return $settings;
 		}
 
-		// The same tabs as Content Rules (Membership Rules and Custom Rules): their class names and their rules. Those rules.
+		// The same tabs as Content Rules (Membership Rules and Custom Rules): their class names and their rules. Those rules
 		// are scoped to the Content Rules page, so the same ones are given here, scoped to this settings page.
 		$css = '.user-registration-options-container > .urcr-tabs{display:flex;gap:8px;margin:16px 0 8px;border-bottom:1px solid #e0e0e0;padding-bottom:0}'
 			. '.user-registration-options-container > .urcr-tabs .urcr-tab{padding:12px 16px;font-size:14px;font-weight:500;color:#666;background:0 0;border:none;cursor:pointer;transition:all .2s ease;border-radius:4px 4px 0 0;margin:0;box-shadow:none;position:relative}'

@@ -60,15 +60,15 @@ class Membership {
 	public function fix_menu_highlighting() {
 		global $submenu_file, $parent_file;
 
-		if ( isset( $_GET['page'] ) && 'user-registration-members' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		if ( isset( $_GET['page'] ) && 'user-registration-members' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			$parent_file  = 'user-registration'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 			$submenu_file = 'user-registration-membership'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 		}
 
 		if (
-			isset( $_GET['page'], $_GET['action'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
-			&& 'user-registration-membership' === $_GET['page'] // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
-			&& in_array( $_GET['action'], array( 'list_groups', 'add_groups' ), true ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			isset( $_GET['page'], $_GET['action'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+			&& 'user-registration-membership' === $_GET['page'] // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+			&& in_array( $_GET['action'], array( 'list_groups', 'add_groups' ), true ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 		) {
 			$parent_file  = 'user-registration'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 			$submenu_file = 'user-registration-membership&action=list_groups'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
@@ -84,7 +84,7 @@ class Membership {
 		global $wp_scripts;
 		$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
 
-		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			return;
 		}
 
@@ -109,7 +109,7 @@ class Membership {
 		wp_enqueue_script( 'user-registration-membership' );
 
 		// Enqueue membership access rules script if content restriction module is enabled.
-		$membership_id = isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		$membership_id = isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 
 		// Enqueue jQuery UI for sortable if needed.
 		wp_enqueue_script( 'jquery-ui-sortable' );
@@ -155,7 +155,7 @@ class Membership {
 	 * @since 1.0.0
 	 */
 	public function enqueue_styles() {
-		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			return;
 		}
 		if ( ! wp_style_is( 'ur-snackbar', 'registered' ) ) {
@@ -190,15 +190,15 @@ class Membership {
 	 * Membership Listing admin actions.
 	 */
 	public function actions() {
-		if ( isset( $_GET['page'] ) && 'user-registration-membership' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		if ( isset( $_GET['page'] ) && 'user-registration-membership' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only routes the request: bulk_actions() changes nothing and empty_trash() checks its own nonce.
 
 			// Bulk actions.
-			if ( isset( $_REQUEST['action'] ) && ( isset( $_REQUEST['membership'] ) || isset( $_REQUEST['membership_group_id'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			if ( isset( $_REQUEST['action'] ) && ( isset( $_REQUEST['membership'] ) || isset( $_REQUEST['membership_group_id'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only routes the request: bulk_actions() changes nothing and empty_trash() checks its own nonce.
 				$this->bulk_actions();
 			}
 
 			// Empty trash.
-			if ( isset( $_GET['empty_trash'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			if ( isset( $_GET['empty_trash'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only routes the request: bulk_actions() changes nothing and empty_trash() checks its own nonce.
 				$this->empty_trash();
 			}
 		}
@@ -215,15 +215,15 @@ class Membership {
 			wp_die( esc_html__( 'You do not have permissions to edit user registration membership lists!', 'user-registration' ) );
 		}
 		$delete_membership = true;
-		$membership_list   = array_map( 'absint', ! empty( $_REQUEST['membership'] ) ? (array) $_REQUEST['membership'] : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		$membership_list   = array_map( 'absint', ! empty( $_REQUEST['membership'] ) ? (array) $_REQUEST['membership'] : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nothing is changed: the calls in the switch below are commented out.
 
 		if ( empty( $membership_list ) ) {
 			$delete_membership = false;
-			$membership_list   = array_map( 'absint', ! empty( $_REQUEST['membership_group_id'] ) ? (array) $_REQUEST['membership_group_id'] : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			$membership_list   = array_map( 'absint', ! empty( $_REQUEST['membership_group_id'] ) ? (array) $_REQUEST['membership_group_id'] : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nothing is changed: the calls in the switch below are commented out.
 		}
 
 		$delete_list = $membership_list;
-		$action      = isset( $_REQUEST['action'] ) ? wp_unslash( $_REQUEST['action'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checks are left unchanged because adding one would reject membership requests that work today. Sanitization is left unchanged in this standards pass.
+		$action      = isset( $_REQUEST['action'] ) ? wp_unslash( $_REQUEST['action'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nothing is changed: the calls in the switch below are commented out. Sanitization is left unchanged in this standards pass.
 
 		switch ( $action ) {
 			case 'trash':
@@ -266,7 +266,7 @@ class Membership {
 
 		$type   = ! EMPTY_TRASH_DAYS || $delete ? 'deleted' : 'trashed';
 		$qty    = count( $membership_lists );
-		$status = isset( $_GET['status'] ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		$status = isset( $_GET['status'] ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only carries the status filter into the redirect URL.
 
 		$redirect_args = array(
 			'page' => 'user-registration-membership',
@@ -339,7 +339,7 @@ class Membership {
 	 */
 	public static function hide_unrelated_notices() {
 		// Return on other than access rule creator page.
-		if ( empty( $_REQUEST['page'] ) || 'user-registration-membership' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		if ( empty( $_REQUEST['page'] ) || 'user-registration-membership' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			return;
 		}
 
@@ -383,7 +383,7 @@ class Membership {
 		);
 		add_action( 'load-' . $rules_page, array( $this, 'membership_initialization' ) );
 
-		if ( isset( $_GET['page'] ) && in_array( $_GET['page'], array( 'user-registration-membership', 'user-registration-membership-groups', 'user-registration-members', 'user-registration-coupons', 'user-registration-content-restriction', 'member-payment-history', 'user-registration-team' ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		if ( isset( $_GET['page'] ) && in_array( $_GET['page'], array( 'user-registration-membership', 'user-registration-membership-groups', 'user-registration-members', 'user-registration-coupons', 'user-registration-content-restriction', 'member-payment-history', 'user-registration-team' ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			add_submenu_page(
 				'user-registration',
 				__( 'Membership Groups', 'user-registration' ),
@@ -423,9 +423,9 @@ class Membership {
 				403
 			);
 		}
-		if ( isset( $_GET['page'] ) && 'user-registration-membership' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		if ( isset( $_GET['page'] ) && 'user-registration-membership' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 
-			$action_page = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Nonce checks are left unchanged because adding one would reject membership requests that work today. Unslashing is left unchanged in this standards pass.
+			$action_page = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only screen check; nothing is changed. Unslashing is left unchanged in this standards pass.
 			switch ( $action_page ) {
 				case 'add_new_membership':
 					break;
@@ -446,8 +446,8 @@ class Membership {
 	 */
 	public function render_membership_page() {
 
-		$action_page        = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Nonce checks are left unchanged because adding one would reject membership requests that work today. Unslashing is left unchanged in this standards pass.
-		$post_id            = isset( $_GET['post_id'] ) ? sanitize_text_field( $_GET['post_id'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Nonce checks are left unchanged because adding one would reject membership requests that work today. Unslashing is left unchanged in this standards pass.
+		$action_page        = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only: picks which record or view to show. Unslashing is left unchanged in this standards pass.
+		$post_id            = isset( $_GET['post_id'] ) ? sanitize_text_field( $_GET['post_id'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only: picks which record or view to show. Unslashing is left unchanged in this standards pass.
 		$membership_details = array();
 		$membership         = array();
 		$menu_items         = get_membership_menus();
@@ -483,8 +483,9 @@ class Membership {
 	/**
 	 * Render_membership_viewer
 	 *
-	 * @return void
 	 * @param mixed $menu_items Menu items.
+	 *
+	 * @return void
 	 */
 	public function render_membership_viewer( $menu_items ) {
 		global $membership_table_list;
@@ -516,8 +517,8 @@ class Membership {
 
 		$group_id = 0;
 
-		if ( isset( $_GET['post_id'] ) && ! empty( $_GET['post_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
-			$membership_id    = absint( $_GET['post_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+		if ( isset( $_GET['post_id'] ) && ! empty( $_GET['post_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
+			$membership_id    = absint( $_GET['post_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 			$membership_group = $membership_group_repository->get_membership_group_by_membership_id( $membership_id );
 			$group_id         = $membership_group['ID'] ?? 0;
 		}
@@ -542,7 +543,7 @@ class Membership {
 			$membership_localized_data    = \URCR_Admin_Assets::get_localized_data();
 			$membership_condition_options = isset( $membership_localized_data['condition_options'] ) ? $membership_localized_data['condition_options'] : array();
 
-			// Filter for free users - show membership, roles, and user_state.
+			// Filter for free users - show membership, roles, and user_state
 			// For pro users, show all conditions.
 			if ( ! isset( $membership_localized_data['is_pro'] ) || ! $membership_localized_data['is_pro'] ) {
 				$membership_condition_options = array_filter(
@@ -843,8 +844,8 @@ class Membership {
 			}
 			$html .= '<span data-content-type="whole_site" data-field-type="whole_site">' . esc_html( $whole_site_value_label ) . '</span>';
 		} elseif ( 'taxonomy' === $type ) {
-			// Handle taxonomy value structure.
-			// Target can have: { type: 'taxonomy', taxonomy: 'cat', value: [] }.
+			// Handle taxonomy value structure
+			// Target can have: { type: 'taxonomy', taxonomy: 'cat', value: [] }
 			// Or value can be: { taxonomy: 'cat', value: [] }.
 			$taxonomy = '';
 			$terms    = array();
@@ -974,7 +975,7 @@ class Membership {
 	 * @return void
 	 */
 	public function localize_scripts() {
-		$membership_id      = ! empty( $_GET['post_id'] ) ? $_GET['post_id'] : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checks are left unchanged because adding one would reject membership requests that work today. Input handling is left unchanged in this standards pass.
+		$membership_id      = ! empty( $_GET['post_id'] ) ? $_GET['post_id'] : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks which record or view to show. Input handling is left unchanged in this standards pass.
 		$membership_content = null;
 		$title              = esc_html__( 'Untitled', 'user-registration' );
 

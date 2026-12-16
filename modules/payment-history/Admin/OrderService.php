@@ -258,8 +258,9 @@ class OrderService {
 	 *
 	 * @param array $order Order row being approved.
 	 *
-	 * @return bool[]
 	 * @param mixed $subscription_id Subscription id.
+	 *
+	 * @return bool[]
 	 */
 	public function approve_payment_status( $order, $subscription_id ) {
 		try {

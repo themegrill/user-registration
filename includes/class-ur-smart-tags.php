@@ -63,9 +63,9 @@ class UR_Smart_Tags {
 	 * @return array array of smart tags.
 	 */
 	public static function smart_tags_list() {
-		if ( isset( $_GET['page'] ) && 'yith_wpv_panel' === $_GET['page'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
-			isset( $_GET['tab'] ) && 'vendors' === $_GET['tab'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
-			isset( $_GET['sub_tab'] ) && 'vendors-list' === $_GET['sub_tab'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+		if ( isset( $_GET['page'] ) && 'yith_wpv_panel' === $_GET['page'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+			isset( $_GET['tab'] ) && 'vendors' === $_GET['tab'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+			isset( $_GET['sub_tab'] ) && 'vendors-list' === $_GET['sub_tab'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			$smart_tags = array();
 		} else {
 			$smart_tags = array_merge( self::ur_unauthenticated_parsable_smart_tags_list(), self::ur_authenticated_parsable_smart_tags_list() );
@@ -317,7 +317,7 @@ class UR_Smart_Tags {
 						break;
 
 					case 'force_logout_url':
-						// Only the prevent concurrent login email supplies this through $values; anywhere.
+						// Only the prevent concurrent login email supplies this through $values; anywhere
 						// else there is no link to give, so drop the tag rather than print it.
 						$content = str_replace( '{{' . $other_tag . '}}', '', $content );
 						break;
@@ -1470,7 +1470,7 @@ class UR_Smart_Tags {
 
 		$membership_enabled = get_user_meta( get_current_user_id(), 'ur_registration_source', true );
 		if ( $membership_enabled ) {
-			$transaction_id = $_GET['transaction_id']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- One time payment. Nonce checks are left unchanged because adding one would reject requests that work today. Input handling is left unchanged because sanitizing it here would change the submitted value.
+			$transaction_id = $_GET['transaction_id']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks which record or view to show. One time payment. Input handling is left unchanged because sanitizing it here would change the submitted value.
 			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$order_detail = $wpdb->get_row( $wpdb->prepare( "SELECT ID, item_id, updated_at, status  FROM {$wpdb->prefix}ur_membership_orders WHERE user_id=%d AND transaction_id=%s", get_current_user_id(), $transaction_id ), ARRAY_A );
 			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared

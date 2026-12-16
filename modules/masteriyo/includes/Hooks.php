@@ -252,7 +252,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 */
 		public function filter_ajax_prepare_query_args( $args ) {
 
-			$price_type = isset( $_POST['price-type'] ) ? sanitize_text_field( $_POST['price-type'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Security handling is left unchanged in this standards pass.
+			$price_type = isset( $_POST['price-type'] ) ? sanitize_text_field( $_POST['price-type'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only list search, filter or sort; nothing is changed. Unslashing is left unchanged.
 
 			if ( empty( $price_type ) || 'all' === $price_type ) {
 

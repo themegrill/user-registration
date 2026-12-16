@@ -343,8 +343,9 @@ function render_bank_settings( $membership_details ) {
 /**
  * Render_stripe_settings
  *
- * @return void
  * @param mixed $membership_details Membership details.
+ *
+ * @return void
  */
 function render_stripe_settings( $membership_details ) {
 	$stripe_settings  = \WPEverest\URMembership\Admin\Services\Stripe\StripeService::get_stripe_settings();

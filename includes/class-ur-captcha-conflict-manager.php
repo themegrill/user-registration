@@ -155,7 +155,7 @@ class UR_Captcha_Conflict_Manager {
 		foreach ( $wpforms_handles as $handle ) {
 			if ( wp_script_is( $handle, 'enqueued' ) ) {
 				ur_get_logger()->notice(
-					/* translators: %s: value. */
+					/* translators: %s: script handle. */
 					sprintf( __( 'Removing WPForms captcha script: %s', 'user-registration' ), $handle ),
 					array( 'source' => 'ur-captcha-logs' )
 				);
@@ -177,7 +177,7 @@ class UR_Captcha_Conflict_Manager {
 		foreach ( $cf7_handles as $handle ) {
 			if ( wp_script_is( $handle, 'enqueued' ) ) {
 				ur_get_logger()->notice(
-					/* translators: %s: value. */
+					/* translators: %s: script handle. */
 					sprintf( __( 'Removing Contact Form 7 captcha script: %s', 'user-registration' ), $handle ),
 					array( 'source' => 'ur-captcha-logs' )
 				);
@@ -200,7 +200,7 @@ class UR_Captcha_Conflict_Manager {
 		foreach ( $cf7sr_handles as $handle ) {
 			if ( wp_script_is( $handle, 'enqueued' ) ) {
 				ur_get_logger()->notice(
-					/* translators: %s: value. */
+					/* translators: %s: script handle. */
 					sprintf( __( 'Removing Contact Form 7 Simple reCAPTCHA script: %s', 'user-registration' ), $handle ),
 					array( 'source' => 'ur-captcha-logs' )
 				);
@@ -222,7 +222,7 @@ class UR_Captcha_Conflict_Manager {
 		foreach ( $gf_handles as $handle ) {
 			if ( wp_script_is( $handle, 'enqueued' ) ) {
 				ur_get_logger()->notice(
-					/* translators: %s: value. */
+					/* translators: %s: script handle. */
 					sprintf( __( 'Removing Gravity Forms captcha script: %s', 'user-registration' ), $handle ),
 					array( 'source' => 'ur-captcha-logs' )
 				);
@@ -244,7 +244,7 @@ class UR_Captcha_Conflict_Manager {
 		foreach ( $wc_handles as $handle ) {
 			if ( wp_script_is( $handle, 'enqueued' ) ) {
 				ur_get_logger()->notice(
-					/* translators: %s: value. */
+					/* translators: %s: script handle. */
 					sprintf( __( 'Removing WooCommerce captcha script: %s', 'user-registration' ), $handle ),
 					array( 'source' => 'ur-captcha-logs' )
 				);
@@ -266,7 +266,7 @@ class UR_Captcha_Conflict_Manager {
 		foreach ( $elementor_handles as $handle ) {
 			if ( wp_script_is( $handle, 'enqueued' ) ) {
 				ur_get_logger()->notice(
-					/* translators: %s: value. */
+					/* translators: %s: script handle. */
 					sprintf( __( 'Removing Elementor captcha script: %s', 'user-registration' ), $handle ),
 					array( 'source' => 'ur-captcha-logs' )
 				);
@@ -313,7 +313,7 @@ class UR_Captcha_Conflict_Manager {
 			foreach ( $captcha_urls as $url ) {
 				if ( false !== strpos( $script_src, $url ) ) {
 					ur_get_logger()->notice(
-						/* translators: %1$s: value, %2$s: value. */
+						/* translators: %1$s: script handle, %2$s: script URL. */
 						sprintf( __( 'Removing generic captcha script: %1$s (src: %2$s)', 'user-registration' ), $handle, $script_src ),
 						array( 'source' => 'ur-captcha-logs' )
 					);

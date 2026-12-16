@@ -327,7 +327,7 @@ class UR_Admin_Settings {
 		// Get current tab/section.
 		$current_tab          = empty( $_GET['tab'] ) ? 'general' : sanitize_title( wp_unslash( $_GET['tab'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		$current_section      = empty( $_REQUEST['section'] ) ? apply_filters( 'user_registration_settings_' . $current_tab . '_default_section', '' ) : sanitize_title( wp_unslash( $_REQUEST['section'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
-		$current_section_part = empty( $_GET['part'] ) ? '' : sanitize_title( wp_unslash( $_GET['part'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A nonce check here would reject a request that works today.
+		$current_section_part = empty( $_GET['part'] ) ? '' : sanitize_title( wp_unslash( $_GET['part'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 		/**
 		 * Filter to save settings actions
 		 *
@@ -1923,7 +1923,7 @@ class UR_Admin_Settings {
 			return false;
 		}
 		// Return if default wp_login is disabled and no redirect url is set.
-		$is_wp_login_disabled_error = apply_filters( 'user_registration_settings_prevent_default_login', $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		$is_wp_login_disabled_error = apply_filters( 'user_registration_settings_prevent_default_login', $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Reads a state value during a settings save; this method does not check the nonce itself.
 		if ( $is_wp_login_disabled_error && 'redirect_login_error' === $is_wp_login_disabled_error ) {
 			return;
 		} elseif ( $is_wp_login_disabled_error && 'invalid_renewal_period' === $is_wp_login_disabled_error ) {
@@ -1973,7 +1973,7 @@ class UR_Admin_Settings {
 
 							// Check if the field exists in POST (even if empty).
 							if ( array_key_exists( $state_id, $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-								$state_raw_value = isset( $_POST[ $state_id ] ) ? wp_unslash( $_POST[ $state_id ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+								$state_raw_value = isset( $_POST[ $state_id ] ) ? wp_unslash( $_POST[ $state_id ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- Reads a state value during a settings save; this method does not check the nonce itself. Sanitization is left unchanged.
 
 								// Create a temporary option array for sanitization (same as regular color field).
 								$state_option = array_merge(
@@ -1992,7 +1992,7 @@ class UR_Admin_Settings {
 							}
 						}
 
-						// Save as array structure: id => array('normal' => value, 'hover' => value).
+						// Save as array structure: id => array('normal' => value, 'hover' => value)
 						// Same pattern as regular color field but as array.
 						if ( ! empty( $color_array ) ) {
 							$update_options[ $base_id ] = $color_array;
@@ -2001,7 +2001,7 @@ class UR_Admin_Settings {
 					continue; // Skip the regular processing for color-group.
 				}
 
-				// A field without an id, such as the Connect MCP panel, holds nothing to save. Without this it would reuse the.
+				// A field without an id, such as the Connect MCP panel, holds nothing to save. Without this it would reuse the
 				// value of the field before it.
 				if ( ! isset( $option['id'] ) || null === $option['id'] ) {
 					continue;

@@ -303,7 +303,7 @@ class UR_Plugin_Status {
 				array(
 					'success' => false,
 					'message' => sprintf(
-						/* translators: %1$s: value, %2$s: value. */
+						/* translators: %1$s: add-on name, %2$s: error message. */
 						__( '%1$s cannot be activated at the moment. %2$s', 'user-registration' ),
 						$addon['name'],
 						$status['errorMessage']
@@ -315,7 +315,7 @@ class UR_Plugin_Status {
 			return new \WP_REST_Response(
 				array(
 					'success' => true,
-					/* translators: %1$s: value. */
+					/* translators: %1$s: add-on name. */
 					'message' => sprintf( __( '%1$s activated successfully.', 'user-registration' ), $addon['name'] ),
 				),
 				200

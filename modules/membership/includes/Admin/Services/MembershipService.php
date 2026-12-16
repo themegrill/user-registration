@@ -250,7 +250,7 @@ class MembershipService {
 		$membership_type = isset( $membership_meta['type'] ) ? $membership_meta['type'] : 'unknown';
 
 		if ( 'free' === $membership_type ) {
-			// A free plan has no gateway, so only an empty or 'free' method is legitimate. Rejecting a.
+			// A free plan has no gateway, so only an empty or 'free' method is legitimate. Rejecting a
 			// forged gateway value keeps a free plan off the paid, deferred-role order path.
 			return '' === $payment_method || 'free' === $payment_method;
 		}
@@ -804,7 +804,7 @@ class MembershipService {
 			}
 		}
 
-		// Warn only when at least one active membership exists, since the field is.
+		// Warn only when at least one active membership exists, since the field is
 		// pointless with none (see UR-4604).
 		$active_memberships_count = count( ( new MembershipRepository() )->get_all_membership() );
 		$show_notice              = ! $membership_field_exists && $active_memberships_count >= 1;
@@ -1406,7 +1406,7 @@ class MembershipService {
 					return array(
 						'status'  => false,
 						'message' => sprintf(
-							/* translators: %1$s: value, %2$s: value. */
+							/* translators: %1$s: current plan name, %2$s: plan being upgraded to. */
 							esc_html__( 'You already have a membership plan upgrade initiated from %1$s to %2$s. Please complete the process and try again.', 'user-registration' ),
 							$current_plan_name,
 							$initiated_plan_name
@@ -1473,7 +1473,7 @@ class MembershipService {
 						return array(
 							'status'  => false,
 							'message' => sprintf(
-								/* translators: %1$s: value, %2$s: value. */
+								/* translators: %1$s: current plan name, %2$s: plan being upgraded to. */
 								esc_html__( 'You already have a membership plan upgrade initiated from %1$s to %2$s. Please complete the process and try again.', 'user-registration' ),
 								$current_plan_name,
 								$initiated_plan_name

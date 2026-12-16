@@ -107,7 +107,7 @@ $plugin_url = UR()->plugin_url();
 // Get field label.
 $field_label = esc_html( $this->get_general_setting_data( 'label' ) );
 
-// A single membership is auto-selected and rendered without a selectable radio,.
+// A single membership is auto-selected and rendered without a selectable radio,
 // both here in the builder preview and on the live frontend.
 $memberships_count = count( $memberships );
 

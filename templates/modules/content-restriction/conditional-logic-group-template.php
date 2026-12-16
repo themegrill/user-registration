@@ -5,7 +5,7 @@
  * @package UserRegistration
  */
 
-// phpcs:disable WordPress.WhiteSpace.PrecisionAlignment.Found -- The HTML indentation is part of the output.
+// phpcs:disable WordPress.WhiteSpace.PrecisionAlignment.Found -- Whole file: this template's HTML indentation is part of its output.
 ?>
 <!-- Wrapped with WP Widget UI -->
 <div class="urcr-settings-widget postbox urcr-conditional-logic-item user-registration-card" data-store-id="{{{ID}}}"

@@ -69,10 +69,10 @@ class LoginFormModule implements DependencyInterface {
 			$parameters['logout_redirect'] = $logout_redirect;
 		}
 
-		// Do NOT pass userState — UR_Shortcode_Login::output() treats userState='logged_out'.
-		// as a force-render flag that bypasses its own is_user_logged_in() check, causing.
-		// the form to appear for logged-in users. The shortcode's own logic already handles.
-		// both states: "You are already logged in. Log out?" for logged-in users, the.
+		// Do NOT pass userState — UR_Shortcode_Login::output() treats userState='logged_out'
+		// as a force-render flag that bypasses its own is_user_logged_in() check, causing
+		// the form to appear for logged-in users. The shortcode's own logic already handles
+		// both states: "You are already logged in. Log out?" for logged-in users, the
 		// login form for guests.
 		return \UR_Shortcodes::login( $parameters );
 	}

@@ -96,7 +96,7 @@ $ordered_emails = array_merge( $ordered_emails, $other_emails );
 						<label for="team_member_email" class="ur-label">
 							<?php
 								printf(
-									/* translators: %s: value. */
+									/* translators: %s: maximum number of seats. */
 									esc_html__( 'Members (Max: %s)', 'user-registration' ),
 									esc_html( $team['meta']['urm_team_seats'] ?? 0 )
 								);

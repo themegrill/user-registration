@@ -238,7 +238,7 @@ class UR_Frontend {
 				ur_get_logger()->info( sprintf( 'Invalid page ID %s set for after login redirection.', $page_id ), array( 'source' => 'user-registration' ) );
 			}
 		} elseif ( 'previous-page' === $redirect_option ) {
-			$referer = ! empty( $_REQUEST['previous_page'] ) ? esc_url_raw( wp_unslash( $_REQUEST['previous_page'] ) ) : wp_get_referer(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+			$referer = ! empty( $_REQUEST['previous_page'] ) ? esc_url_raw( wp_unslash( $_REQUEST['previous_page'] ) ) : wp_get_referer(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only chooses the redirect target, which wp_validate_redirect() checks.
 			$referer = $referer ? wp_validate_redirect( $referer, '' ) : '';
 
 			if ( $referer ) {
@@ -352,7 +352,7 @@ class UR_Frontend {
 		}
 
 		// Check if the request is for registration action.
-		$request_action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+		$request_action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: decides whether to redirect away from wp-login.php.
 		$current_action = ! empty( $action ) ? $action : $request_action;
 
 		if ( ! empty( $current_action ) && 'register' === $current_action ) {
@@ -527,8 +527,8 @@ class UR_Frontend {
 
 		$current_page = 1;
 
-		if ( isset( $_GET['paged'] ) && intval( $_GET['paged'] ) > 0 ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
-			$current_page = intval( $_GET['paged'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject requests that work today.
+		if ( isset( $_GET['paged'] ) && intval( $_GET['paged'] ) > 0 ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only pagination.
+			$current_page = intval( $_GET['paged'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only pagination.
 		} else {
 			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass. parse_url() is left unchanged because wp_parse_url() can change the parsed URL.
 			$segments     = explode( '/', $request_path );
@@ -796,7 +796,7 @@ class UR_Frontend {
 						$data['period'] = $amount;
 					}
 
-					// UR-4386: Local Currency terms show the full recurring price via the stored converted.
+					// UR-4386: Local Currency terms show the full recurring price via the stored converted
 					// amount, not total_amount (a coupon discounts the first order, e.g. 100% => 0).
 					if ( 'free' !== ( $membership['post_content']['type'] ?? '' ) ) {
 						$period_order = $orders_repository->get_order_by_subscription( $membership['subscription_id'] );

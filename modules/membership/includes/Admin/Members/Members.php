@@ -81,7 +81,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @since 1.0.0
 		 */
 		public function enqueue_scripts() {
-			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				return;
 			}
 			$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
@@ -112,7 +112,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @since 1.0.0
 		 */
 		public function enqueue_styles() {
-			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				return;
 			}
 			wp_register_style( 'ur-snackbar', UR()->plugin_url() . '/assets/css/ur-snackbar/ur-snackbar.css', array(), UR_VERSION );
@@ -134,7 +134,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @return void
 		 */
 		public function localize_scripts() {
-			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checks are left unchanged because adding one would reject membership requests that work today. Sanitization is left unchanged in this standards pass.
+			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks which record or view to show. Sanitization is left unchanged in this standards pass.
 			if ( $member_id ) {
 				$rule_as_wp_post = get_post( $member_id, ARRAY_A );
 			}
@@ -185,7 +185,7 @@ if ( ! class_exists( 'Members' ) ) {
 			global $wp_filter;
 
 			// Return on other than access rule creator page.
-			if ( empty( $_REQUEST['page'] ) || 'user-registration-members' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			if ( empty( $_REQUEST['page'] ) || 'user-registration-members' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				return;
 			}
 
@@ -210,7 +210,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @return void
 		 */
 		public function render_members_page() {
-			$action     = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			$action     = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 			$menu_items = get_membership_menus();
 			switch ( $action ) {
 				case 'add':
@@ -229,8 +229,9 @@ if ( ! class_exists( 'Members' ) ) {
 		/**
 		 * Render members list page.
 		 *
-		 * @return void
 		 * @param mixed $menu_items Menu items.
+		 *
+		 * @return void
 		 */
 		public function render_members_list_page( $menu_items ) {
 			if ( ! current_user_can( 'list_users' ) ) {
@@ -282,8 +283,9 @@ if ( ! class_exists( 'Members' ) ) {
 		/**
 		 * Renders the members create page.
 		 *
-		 * @return void
 		 * @param mixed $menu_items Menu items.
+		 *
+		 * @return void
 		 */
 		public function render_members_create_page( $menu_items ) {
 			$members_list_table = new MembersListTable();
@@ -298,11 +300,12 @@ if ( ! class_exists( 'Members' ) ) {
 		/**
 		 * Renders the members edit page.
 		 *
-		 * @return void
 		 * @param mixed $menu_items Menu items.
+		 *
+		 * @return void
 		 */
 		public function render_members_edit_page( $menu_items ) {
-			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 			$member             = get_user( $member_id );
 			$members_list_table = new MembersListTable();
 			$membership_service = new MembershipService();
@@ -364,8 +367,9 @@ if ( ! class_exists( 'Members' ) ) {
 		/**
 		 * Renders the members create page.
 		 *
-		 * @return void
 		 * @param mixed $menu_items Menu items.
+		 *
+		 * @return void
 		 */
 		public function render_members_view_page( $menu_items ) {
 			$members_list_table = new MembersListTable();

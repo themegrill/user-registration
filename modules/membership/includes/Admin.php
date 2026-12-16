@@ -461,7 +461,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * Register membership admin scripts.
 		 */
 		public function register_membership_admin_scripts() {
-			if ( isset( $_GET['post'] ) && isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			if ( isset( $_GET['post'] ) && isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				// Enqueue frontend scripts here.
 				$suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 				wp_register_script( 'user-registration-membership-frontend-script', UR()->plugin_url() . '/assets/js/modules/membership/frontend/user-registration-membership-frontend' . $suffix . '.js', array( 'jquery' ), UR_VERSION, true );
@@ -536,7 +536,7 @@ if ( ! class_exists( 'Admin' ) ) :
 
 			$success_params['payment_process'] = true;
 
-			// payment_process suppresses the core after_register hook for paid memberships; stash its.
+			// payment_process suppresses the core after_register hook for paid memberships; stash its
 			// args so maybe_fire_deferred_after_register() can replay it once payment completes. UR-4681.
 			update_user_meta(
 				$user_id,
@@ -607,8 +607,8 @@ if ( ! class_exists( 'Admin' ) ) :
 			if ( ! ur_check_module_activation( 'membership' ) ) {
 				return $success_params;
 			}
-			// Membership processing requirement is derived from the server-side selected value of the.
-			// membership field, never from client POST signals (is_membership_active / membership_type).
+			// Membership processing requirement is derived from the server-side selected value of the
+			// membership field, never from client POST signals (is_membership_active / membership_type)
 			// or members_data — those are trivially omitted to skip enrollment and the payment gate.
 			$membership_field_data = null;
 			foreach ( $valid_form_data as $field_data ) {
@@ -636,7 +636,7 @@ if ( ! class_exists( 'Admin' ) ) :
 
 			$data = apply_filters(
 				'user_registration_membership_before_register_member',
-				isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+				isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322. Sanitization is left unchanged.
 			);
 			if ( ! is_array( $data ) ) {
 				$data = array();
@@ -656,7 +656,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			}
 
 			// Validate that the submitted membership ID is one the form is actually configured to offer.
-			// Read field config from the stored form definition (post_content), not the runtime.
+			// Read field config from the stored form definition (post_content), not the runtime
 			// submission object — submission objects do not carry general_setting at this point.
 			$stored_membership_config = null;
 			$form_post                = get_post( absint( $form_id ) );
@@ -747,7 +747,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			$membership_meta = json_decode( wp_unslash( $membership_data['meta_value'] ), true );
 			$membership_type = $membership_meta['type'] ?? 'unknown';
 
-			// A paid plan needs a payment method to produce a payable order. Missing method (forged or.
+			// A paid plan needs a payment method to produce a payable order. Missing method (forged or
 			// omitted members_data) must fail closed, not create an unpaid payment-gated account.
 			if ( 'free' === $membership_type ) {
 				$data['payment_method'] = 'free';
@@ -808,8 +808,8 @@ if ( ! class_exists( 'Admin' ) ) :
 				wp_send_json_error( array( 'message' => esc_html__( 'This coupon has reached its usage limit.', 'user-registration' ) ) );
 			}
 
-			// Create order + subscription.
-			// UR-4573: This is a fresh membership registration, so the membership role should.
+			// Create order + subscription
+			// UR-4573: This is a fresh membership registration, so the membership role should
 			// replace the default role the registration assigned (not stack on top of it).
 			$data['is_initial_registration'] = true;
 			$membership_service              = new MembershipService();
@@ -874,7 +874,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			$pg_data = array();
 			if ( 'free' !== $data['payment_method'] && $response['status'] ) {
 				$payment_service  = new PaymentService( $data['payment_method'], $data['membership'], $data['email'] );
-				$ur_authorize_net = array( 'ur_authorize_net' => ! empty( $_POST['ur_authorize_net'] ) ? (array) $_POST['ur_authorize_net'] : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+				$ur_authorize_net = array( 'ur_authorize_net' => ! empty( $_POST['ur_authorize_net'] ) ? (array) $_POST['ur_authorize_net'] : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322. Unslashing and sanitization are left unchanged.
 				$data             = array_merge( $data, $ur_authorize_net );
 
 				$pg_data = $payment_service->build_response( $data );
@@ -897,20 +897,20 @@ if ( ! class_exists( 'Admin' ) ) :
 					}
 				}
 
-				// Free and bank settle synchronously at registration — no gateway redirect/webhook fires.
-				// urm_member_registered later — so fire it now (drives send_registration_emails and the.
+				// Free and bank settle synchronously at registration — no gateway redirect/webhook fires
+				// urm_member_registered later — so fire it now (drives send_registration_emails and the
 				// deferred after_register replay). Async gateways fire it on payment completion. UR-4681.
 				//
-				// Exception: bank + 'payment' (payment before login). The bank order is still pending until an.
-				// admin confirms it, so the welcome must wait for that confirmation — defer it like an async.
-				// gateway. approve_payment() replays urm_member_registered once the order is marked 'completed',.
+				// Exception: bank + 'payment' (payment before login). The bank order is still pending until an
+				// admin confirms it, so the welcome must wait for that confirmation — defer it like an async
+				// gateway. approve_payment() replays urm_member_registered once the order is marked 'completed',
 				// so the welcome is delivered exactly once, after payment, instead of prematurely at submission.
 				$defer_bank_payment = ( 'bank' === $data['payment_method'] && 'payment' === ur_get_user_login_option( $member_id ) );
 
 				if ( in_array( $data['payment_method'], array( 'free', 'bank' ), true ) && ! $defer_bank_payment ) {
 					do_action( 'urm_member_registered', $data, $member_id );
 				} else {
-					// Paid async path (and deferred bank+payment) skips user_registration_after_register_user_action.
+					// Paid async path (and deferred bank+payment) skips user_registration_after_register_user_action
 					// (payment_process=true), so the core login-gate setters never run before payment. Seed the gate
 					// now; the emails follow on completion via maybe_fire_deferred_after_register(). UR-4681.
 					$this->set_login_gate_for_pending_member( $member_id );
@@ -1029,7 +1029,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 */
 		public function is_admin() {
 			$check_ajax    = defined( 'DOING_AJAX' ) && DOING_AJAX;
-			$check_context = isset( $_REQUEST['context'] ) && 'frontend' === $_REQUEST['context']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			$check_context = isset( $_REQUEST['context'] ) && 'frontend' === $_REQUEST['context']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request context check.
 
 			return is_admin() && ! ( $check_ajax && $check_context );
 		}

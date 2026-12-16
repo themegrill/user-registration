@@ -185,7 +185,7 @@ class AJAX {
 
 		ur_membership_verify_nonce( 'ur_membership_order' );
 
-		$order_data = isset( $_POST['order_data'] ) ? (array) json_decode( wp_unslash( $_POST['order_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$order_data = isset( $_POST['order_data'] ) ? (array) json_decode( wp_unslash( $_POST['order_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 
 		global $wpdb;
 		$subscription_table = TableList::subscriptions_table();
@@ -196,7 +196,7 @@ class AJAX {
 					SELECT s.ID FROM $subscription_table  AS s
 					WHERE s.user_id = %d LIMIT 1
 				",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$order_data['ur_member_id']
 			)
 		);
@@ -255,7 +255,7 @@ class AJAX {
 
 		ur_membership_verify_nonce( 'ur_membership_edit_order' );
 
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- L:303
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- ur_membership_verify_nonce() above ends the request on a bad nonce.
 		$order_id        = absint( $_POST['order_id'] ?? 0 );
 		$is_form_payment = isset( $_POST['is_form_payment'] ) && 'true' === $_POST['is_form_payment'];
 
@@ -450,8 +450,7 @@ class AJAX {
 			$subscription_duration   = isset( $membership_data['subscription']['duration'] ) ? $membership_data['subscription']['duration'] : 'day';
 
 			$next_billing_timestamp = strtotime( "+{$subscription_period} {$subscription_duration}", $trial_end_timestamp );
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$next_billing_date = wp_date( 'Y-m-d H:i:s', $next_billing_timestamp );
+			$next_billing_date      = wp_date( 'Y-m-d H:i:s', $next_billing_timestamp );
 
 			$result = ( new SubscriptionRepository() )->update(
 				$order['subscription_id'],
@@ -502,6 +501,7 @@ class AJAX {
 		if ( 'failed' === $status ) {
 			do_action( 'ur_membership_order_status_failed', $order_id, $order, $status );
 		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 		wp_send_json_success(
 			array(

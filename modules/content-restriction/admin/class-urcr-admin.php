@@ -225,8 +225,8 @@ class URCR_Admin {
 		}
 
 		// Check if rule data was provided from the UI.
-		$rule_data = isset( $_POST['urcr_membership_access_rule_data'] ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-			? json_decode( wp_unslash( $_POST['urcr_membership_access_rule_data'] ), true ) // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Security handling is left unchanged in this standards pass.
+		$rule_data = isset( $_POST['urcr_membership_access_rule_data'] ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Runs on a filter applied after the membership AJAX handlers verify their nonce.
+			? json_decode( wp_unslash( $_POST['urcr_membership_access_rule_data'] ), true ) // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Runs on a filter applied after the membership AJAX handlers verify their nonce. Sanitization is left unchanged.
 			: null;
 
 		// Create or update rule for the new membership.
@@ -337,7 +337,7 @@ class URCR_Admin {
 		$rule_content['id']    = $rule_post->ID;
 		$rule_content['title'] = $rule_post->post_title;
 
-		// Get enabled status from rule content (stored in post_content JSON).
+		// Get enabled status from rule content (stored in post_content JSON)
 		// Default to true if not set (matches default for new rules).
 		if ( ! isset( $rule_content['enabled'] ) ) {
 			$rule_content['enabled'] = true;

@@ -566,8 +566,9 @@ class UR_Form_Validation extends UR_Validation {
 	 *
 	 * @param [WP_Error] $error Error object.
 	 * @param string     $label Field label.
-	 * @return mixed
 	 * @param mixed      $response_array Response array.
+	 *
+	 * @return mixed
 	 */
 	public function add_error( $error, $label = '', $response_array = array() ) {
 		if ( ! empty( $error ) && is_wp_error( $error ) ) {

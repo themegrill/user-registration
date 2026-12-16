@@ -52,8 +52,8 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 				'search' => $usersearch,
 				'fields' => 'all_with_meta',
 			);
-			if ( isset( $_REQUEST['membership_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
-				$membership_id = sanitize_text_field( wp_unslash( $_REQUEST['membership_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			if ( isset( $_REQUEST['membership_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+				$membership_id = sanitize_text_field( wp_unslash( $_REQUEST['membership_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 
 				if ( ! empty( $membership_id ) && in_array( $membership_id, array_keys( $this->get_all_memberships() ), false ) ) { // phpcs:ignore WordPress.PHP.StrictInArray.FoundNonStrictFalse -- The comparison is left unchanged because a strict check would change which values match.
 					$subscription_table = TableList::subscriptions_table();
@@ -71,12 +71,12 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 				}
 			}
 
-			if ( isset( $_REQUEST['orderby'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
-				$args['orderby'] = sanitize_key( wp_unslash( $_REQUEST['orderby'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			if ( isset( $_REQUEST['orderby'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+				$args['orderby'] = sanitize_key( wp_unslash( $_REQUEST['orderby'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 			}
 
-			if ( isset( $_REQUEST['order'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
-				$order         = strtoupper( sanitize_text_field( wp_unslash( $_REQUEST['order'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+			if ( isset( $_REQUEST['order'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+				$order         = strtoupper( sanitize_text_field( wp_unslash( $_REQUEST['order'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 				$args['order'] = in_array( $order, array( 'ASC', 'DESC' ), true ) ? $order : 'ASC';
 			}
 
@@ -282,11 +282,11 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 
 			$input_id = 'user-registration-users-search-input';
 
-			if ( ! empty( $_REQUEST['orderby'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
-				echo '<input type="hidden" name="orderby" value="' . esc_attr( wp_unslash( $_REQUEST['orderby'] ) ) . '" />'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checks are left unchanged because adding one would reject membership requests that work today. Sanitization is left unchanged in this standards pass.
+			if ( ! empty( $_REQUEST['orderby'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+				echo '<input type="hidden" name="orderby" value="' . esc_attr( wp_unslash( $_REQUEST['orderby'] ) ) . '" />'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only list search, filter or sort; nothing is changed. Sanitization is left unchanged in this standards pass.
 			}
-			if ( ! empty( $_REQUEST['order'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
-				echo '<input type="hidden" name="order" value="' . esc_attr( wp_unslash( $_REQUEST['order'] ) ) . '" />'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checks are left unchanged because adding one would reject membership requests that work today. Sanitization is left unchanged in this standards pass.
+			if ( ! empty( $_REQUEST['order'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+				echo '<input type="hidden" name="order" value="' . esc_attr( wp_unslash( $_REQUEST['order'] ) ) . '" />'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only list search, filter or sort; nothing is changed. Sanitization is left unchanged in this standards pass.
 			}
 			?>
 
@@ -310,7 +310,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 						value=""><?php echo esc_html__( 'All Membership', 'user-registration' ); ?></option>
 					<?php
 					foreach ( $this->get_all_memberships() as $id => $form ) {
-						$selected = isset( $_REQUEST['membership_id'] ) && $id == $_REQUEST['membership_id'] ? 'selected=selected' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce checks are left unchanged because adding one would reject membership requests that work today.
+						$selected = isset( $_REQUEST['membership_id'] ) && $id == $_REQUEST['membership_id'] ? 'selected=selected' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 						?>
 
 						<option
@@ -498,14 +498,14 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		/**
 		 * Get user membership by user id.
 		 *
-		 * @param mixed $user_id User id.
+		 * @param mixed $userId User id.
 		 *
 		 * @return array|object|\stdClass|void|null
 		 */
-		public function get_user_membership( $user_id ) {
+		public function get_user_membership( $userId ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.VariableNotSnakeCase -- Parameter name is public: a PHP 8 named-argument caller depends on it.
 			$members_repository = new MembersRepository();
 
-			return $members_repository->get_member_membership_by_id( $user_id );
+			return $members_repository->get_member_membership_by_id( $userId ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.VariableNotSnakeCase -- Public parameter name.
 		}
 	}
 }

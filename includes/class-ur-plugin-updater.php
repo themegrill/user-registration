@@ -159,8 +159,8 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	private function activate_license_request() {
 		$license_key = '';
 
-		if ( ! empty( $_POST[ $this->plugin_slug . '_license_key' ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
-			$license_key = sanitize_text_field( wp_unslash( $_POST[ $this->plugin_slug . '_license_key' ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verification is left unchanged in this standards pass.
+		if ( ! empty( $_POST[ $this->plugin_slug . '_license_key' ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Every caller verifies its nonce before this method runs.
+			$license_key = sanitize_text_field( wp_unslash( $_POST[ $this->plugin_slug . '_license_key' ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Every caller verifies its nonce before this method runs.
 		}
 
 		if ( $this->activate_license( $license_key ) ) {
@@ -420,7 +420,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 							/* translators: %s: Contact Support URL */
 							$error_msg = wp_kses_post(
 								sprintf(
-									/* translators: %s: value. */
+									/* translators: %s: contact page URL. */
 									__( 'The provided license key has been disabled. Please <a href="%s" rel="noreferrer noopener" target="_blank">contact support</a> for more information.', 'user-registration' ),
 									esc_url(
 										ur_utm_url(
@@ -440,7 +440,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 							/* translators: %s: Account Page URL */
 							$error_msg = wp_kses_post(
 								sprintf(
-									/* translators: %s: value. */
+									/* translators: %s: account page URL. */
 									__( 'The provided license is invalid. Please <a href="%s" rel="noreferrer noopener" target="_blank">visit your account page</a> and verify it.', 'user-registration' ),
 									esc_url(
 										ur_utm_url(
@@ -461,7 +461,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 							/* translators: %s: Account Page URL */
 							$error_msg = wp_kses_post(
 								sprintf(
-									/* translators: %s: value. */
+									/* translators: %s: account page URL. */
 									__( 'The provided license is not active for this URL. Please <a href="%s" rel="noreferrer noopener" target="_blank">visit your account page</a> to manage your license key URLs.', 'user-registration' ),
 									esc_url(
 										ur_utm_url(
