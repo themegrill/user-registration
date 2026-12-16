@@ -10,7 +10,7 @@ command -v php >/dev/null 2>&1 || { echo "pre-commit: php is not on PATH." >&2; 
 [ -f vendor/bin/phpcs ] || { echo "pre-commit: vendor/bin/phpcs is missing. Run: composer install" >&2; exit 1; }
 
 # Fully staged files are checked from disk in one run; partly staged ones are piped from the index.
-unstaged=$(list)
+unstaged=$(git -c core.quotepath=off diff --name-only)
 batch=$(mktemp) || exit 1
 trap 'rm -f "$batch"' EXIT
 status=0
