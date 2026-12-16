@@ -419,7 +419,7 @@ class OrdersListTable extends \UR_List_Table {
 				$item['order_id'] ?? 0
 			)
 		);
-		$payment_date      = ! empty( $payment_date ) ? $payment_date : $item['created_at'];
+		$payment_date = ! empty( $payment_date ) ? $payment_date : $item['created_at'];
 		return ( new \DateTime( $payment_date ) )->format( 'F j, Y' );
 	}
 

@@ -88,7 +88,6 @@ foreach ( $fields as $key => $label ) :
 					break;
 
 				case 'product_amount':
-
 					echo $symbol . number_format( $product_amount, 2 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					break;
 

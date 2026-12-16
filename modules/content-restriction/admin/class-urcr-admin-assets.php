@@ -28,7 +28,7 @@ class URCR_Admin_Assets {
 	 *
 	 * @var mixed
 	 */
-	public $action       = '';
+	public $action = '';
 
 	/**
 	 * Constructor.
@@ -145,7 +145,7 @@ class URCR_Admin_Assets {
 
 			$form_fields = array();
 			foreach ( $form_data as $field_name => $data ) {
-				if ( ! empty( $data['field_key'] ) && "membership" === $data['field_key'] ) {
+				if ( ! empty( $data['field_key'] ) && 'membership' === $data['field_key'] ) {
 					continue;
 				}
 				$form_fields[ $field_name ] = array(

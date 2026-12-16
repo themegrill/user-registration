@@ -47,7 +47,9 @@ if ( ! class_exists( 'UR_Settings_Import_Export' ) ) :
 		public function get_parts( $sections ) {
 			global $current_section;
 
-			if ( 'import-export' !== $current_section ) return $sections;
+			if ( 'import-export' !== $current_section ) {
+				return $sections;
+			}
 
 			$sections = array(
 				''                    => __( 'Export Members', 'user-registration' ),
@@ -64,7 +66,9 @@ if ( ! class_exists( 'UR_Settings_Import_Export' ) ) :
 
 			global $current_section;
 			global $current_section_part;
-			if ( 'import-export' !== $current_section ) return;
+			if ( 'import-export' !== $current_section ) {
+				return;
+			}
 
 			add_filter( 'user_registration_settings_hide_save_button', '__return_true' );
 			if ( '' === $current_section_part ) {
@@ -87,7 +91,9 @@ if ( ! class_exists( 'UR_Settings_Import_Export' ) ) :
 
 			global $current_section;
 			global $current_section_part;
-			if ( 'import-export' !== $current_section ) return;
+			if ( 'import-export' !== $current_section ) {
+				return;
+			}
 			$settings = $this->get_settings();
 
 			if ( '' === $current_section_part ) {

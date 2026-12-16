@@ -168,7 +168,7 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 		if ( ! empty( $migrated_rule_id ) ) {
 			$content_rules_url = admin_url( 'admin.php?page=user-registration-content-restriction&id=' . absint( $migrated_rule_id ) );
 		} else {
-			$message           = esc_html__( "This page uses custom restriction settings. We recommend switching to Content Rules for centralized management.", 'user-registration' );
+			$message           = esc_html__( 'This page uses custom restriction settings. We recommend switching to Content Rules for centralized management.', 'user-registration' );
 			$content_rules_url = admin_url( 'admin.php?page=user-registration-content-restriction' );
 			$link_text         = esc_html__( 'Manage Content Rules', 'user-registration' );
 		}
@@ -186,7 +186,7 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 
 	/**
 	 * Renders the meta box.
-     *
+	 *
 	 * @param mixed $post Post.
 	 */
 	public function render_metabox( $post ) {

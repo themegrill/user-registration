@@ -71,7 +71,7 @@ if ( ! class_exists( 'URCR_Settings_File ' ) ) :
 
 			$access_rules_list_link = admin_url( 'admin.php?page=user-registration-content-restriction' );
 			/* translators: %s: value. */
-			$link_html              = sprintf( __( 'Go to <a href="%s">Content Rules page</a> for advanced restrictions', 'user-registration' ), $access_rules_list_link );
+			$link_html = sprintf( __( 'Go to <a href="%s">Content Rules page</a> for advanced restrictions', 'user-registration' ), $access_rules_list_link );
 
 			// Build settings array for Advanced section.
 			$advanced_settings = array();
@@ -127,7 +127,9 @@ if ( ! class_exists( 'URCR_Settings_File ' ) ) :
 
 			global $current_section;
 
-			if ( 'content-rules' !== $current_section ) return;
+			if ( 'content-rules' !== $current_section ) {
+				return;
+			}
 
 			$settings = $this->get_settings( $current_section );
 

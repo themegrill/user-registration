@@ -138,7 +138,7 @@ $user_registration_settings_form_method_tab = apply_filters( 'user_registration_
 							 */
 							$user_registration_setting_save_label = apply_filters( 'user_registration_setting_save_label', esc_attr__( 'Save Changes', 'user-registration' ) );
 							?>
-							<input name="save" class="<?php echo implode( ' ', apply_filters( 'user_registration_setting_save_button_classes', array( 'button-primary' ) ) )  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" type="submit" value="<?php echo esc_attr( $user_registration_setting_save_label ); ?>" />
+							<input name="save" class="<?php echo implode( ' ', apply_filters( 'user_registration_setting_save_button_classes', array( 'button-primary' ) ) );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" type="submit" value="<?php echo esc_attr( $user_registration_setting_save_label ); ?>" />
 						<?php endif; ?>
 						<input type="hidden" name="subtab" id="last_tab" />
 						<?php wp_nonce_field( 'user-registration-settings' ); ?>

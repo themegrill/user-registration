@@ -287,8 +287,8 @@ class URCR_AJAX {
 
 				$content_rule_content = json_decode( $content_rule->post_content, true );
 
-				$content_rule_content['enabled'] = ( "true" === $_POST['enabled'] ) ? true : false;
-				$enabled_text                    = ( "true" === $_POST['enabled'] ) ? "enabled" : "disabled";
+				$content_rule_content['enabled'] = ( 'true' === $_POST['enabled'] ) ? true : false;
+				$enabled_text                    = ( 'true' === $_POST['enabled'] ) ? 'enabled' : 'disabled';
 
 				$content_rule->post_content = json_encode( $content_rule_content );
 

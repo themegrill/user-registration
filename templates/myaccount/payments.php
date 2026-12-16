@@ -86,9 +86,10 @@ $is_invoice_active = ur_check_module_activation( 'pdf-invoice' );
 						?>
 						<tr class="ur-account-table__row">
 							<td class="ur-account-table__cell ur-account-table__cell--transaction-id"><?php echo esc_html( $user_order['transaction_id'] ?? '-' ); ?></td>
-							<td class="ur-account-table__cell ur-account-table__cell--payment"><?php
+							<td class="ur-account-table__cell ur-account-table__cell--payment"><?php // phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentBeforeOpen, Squiz.PHP.EmbeddedPhp.ContentAfterOpen -- Moving the tag would add whitespace to the output.
 								$method = $user_order['payment_method'] ?? '';
 								echo esc_html( ! empty( $method ) ? ur_get_payment_gateway_label( $method ) : '-' );
+							// phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentAfterEnd -- Moving the tag would add whitespace to the output.
 							?></td>
 							<td class="ur-account-table__cell ur-account-table__cell--amount"><?php echo esc_html( $total_amount ); ?></td>
 							<td class="ur-account-table__cell ur-account-table__cell--status"><span id="ur-membership-status" class="btn-<?php echo esc_attr( $user_order['status'] ?? '-' ); ?>"><?php echo esc_html( $user_order['status'] ?? '-' ); ?></span></td>

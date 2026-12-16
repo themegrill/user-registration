@@ -200,7 +200,7 @@ class AJAX {
 				$order_data['ur_member_id']
 			)
 		);
-		$order_meta_data    = array(
+		$order_meta_data = array(
 			'meta_key'   => 'payment_date',
 			'meta_value' => ( new \DateTime( $order_data['ur_payment_date'] ) )->format( 'Y-m-d H:i:s' ),
 		);
@@ -451,7 +451,7 @@ class AJAX {
 
 			$next_billing_timestamp = strtotime( "+{$subscription_period} {$subscription_duration}", $trial_end_timestamp );
 		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$next_billing_date      = wp_date( 'Y-m-d H:i:s', $next_billing_timestamp );
+			$next_billing_date = wp_date( 'Y-m-d H:i:s', $next_billing_timestamp );
 
 			$result = ( new SubscriptionRepository() )->update(
 				$order['subscription_id'],

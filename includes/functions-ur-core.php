@@ -11013,7 +11013,7 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 		);
 		foreach ( $repositionable_settings as $setting ) {
 			list( $position, $setting_id ) = $setting['item_position'];
-			$offset                    = array_search( $setting_id, array_column( $section_settings, 'id' ) );
+			$offset                        = array_search( $setting_id, array_column( $section_settings, 'id' ) );
 			if ( 'before' === $position ) {
 				array_splice( $section_settings, $offset, 0, array( $setting ) );
 			}

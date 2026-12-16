@@ -1114,7 +1114,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 					if ( ! UR_PRO_ACTIVE ) {
 						?>
 							<div class="ur-version-tag-separator" bis_skin_checked="1"><hr></div>
-							<a target="_blank" rel="noopener" class="ur-free-vs-pro--link" href="<?php
+							<a target="_blank" rel="noopener" class="ur-free-vs-pro--link" href="<?php // phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentBeforeOpen, Squiz.PHP.EmbeddedPhp.ContentAfterOpen -- Moving the tag would add whitespace to the output.
 								echo esc_url(
 									ur_utm_url(
 										'https://wpuserregistration.com/free-vs-pro/',
@@ -1124,7 +1124,8 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 											'content' => 'free-vs-pro',
 										)
 									)
-																								 );
+																								 ); // phpcs:ignore PEAR.Functions.FunctionCallSignature.Indent -- Conflicts with ScopeIndent while the PHP tag shares a line with HTML.
+																									// phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentAfterEnd -- Moving the tag would add whitespace to the output.
 																									?>">
 								<?php esc_html_e( 'Free vs Pro', 'user-registration' ); ?>
 							</a>
@@ -1136,7 +1137,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 					if ( ! UR_PRO_ACTIVE ) {
 						?>
 							<div class="ur-version-tag-separator" bis_skin_checked="1"><hr></div>
-							<a target="_blank" rel="noopener" class="ur-upgrade--link" href="<?php
+							<a target="_blank" rel="noopener" class="ur-upgrade--link" href="<?php // phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentBeforeOpen, Squiz.PHP.EmbeddedPhp.ContentAfterOpen -- Moving the tag would add whitespace to the output.
 								echo esc_url(
 									ur_utm_url(
 										'https://wpuserregistration.com/upgrade/',
@@ -1146,7 +1147,8 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 											'content' => 'header-upgrade-button',
 										)
 									)
-																							 );
+																							 ); // phpcs:ignore PEAR.Functions.FunctionCallSignature.Indent -- Conflicts with ScopeIndent while the PHP tag shares a line with HTML.
+																								// phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentAfterEnd -- Moving the tag would add whitespace to the output.
 																								?>">
 								<?php esc_html_e( 'Upgrade To Pro', 'user-registration' ); ?>
 							</a>

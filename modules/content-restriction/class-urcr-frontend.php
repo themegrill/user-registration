@@ -124,7 +124,7 @@ class URCR_Frontend {
 	}
 	/**
 	 * Perform content restriction task.
-     *
+	 *
 	 * @param mixed $template Template.
 	 */
 	public function include_run_content_restrictions( $template ) {
@@ -461,7 +461,7 @@ class URCR_Frontend {
 
 	/**
 	 * Restrict Blog Page.
-     *
+	 *
 	 * @param mixed $template Template.
 	 */
 	public function restrict_blog_page( $template ) {
@@ -1252,7 +1252,7 @@ class URCR_Frontend {
 
 	/**
 	 * Perform basic restriction task for blogs.
-     *
+	 *
 	 * @param mixed $template Template.
 	 * @param mixed $post Post.
 	 */

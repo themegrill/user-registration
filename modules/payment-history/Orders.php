@@ -294,7 +294,7 @@ class Orders {
 			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			ARRAY_A
 		);
-		$users              = array_filter(
+		$users       = array_filter(
 			$users,
 			function ( $user ) {
 				$post = get_post(
@@ -311,7 +311,7 @@ class Orders {
 				return false;
 			}
 		);
-		$memberships        = $wpdb->get_results(
+		$memberships = $wpdb->get_results(
 			$wpdb->prepare(
 				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT ID, post_title as title FROM {$wpdb->posts} WHERE post_type = %s AND post_status=%s",
@@ -321,7 +321,7 @@ class Orders {
 			),
 			ARRAY_A
 		);
-		$membership_plans   = array();
+		$membership_plans = array();
 		foreach ( $memberships as $membership ) {
 			$membership_details = json_decode( wp_unslash( ur_get_single_post_meta( $membership['ID'], 'ur_membership' ) ), true );
 			$membership_plans[] = array_merge( $membership, array( 'amount' => $membership_details['amount'] ) );

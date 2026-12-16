@@ -56,16 +56,19 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 					<p class="existing-users">
 					<strong>Existing users:</strong> Your site has <span class="highlight"><?php echo $existing_non_urm_user;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?> users</span> registered before this plugin.
 					Want them to enjoy the new profile features too? Use the
-					<a class="addon-link" href="<?php echo esc_url(
-						ur_utm_url(
-							'https://wpuserregistration.com/features/profile-connect/',
-							array(
-								'source' => 'my-account',
-								'medium' => 'button',
-								'content' => 'profile-connect',
+					<a class="addon-link" href="<?php // phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentBeforeOpen, Squiz.PHP.EmbeddedPhp.ContentAfterOpen -- Moving the tag would add whitespace to the output.
+						echo esc_url(
+							ur_utm_url(
+								'https://wpuserregistration.com/features/profile-connect/',
+								array(
+									'source'  => 'my-account',
+									'medium'  => 'button',
+									'content' => 'profile-connect',
+								)
 							)
-						)
-												); ?>" rel="noreferrer noopener" target="_blank">Profile Connect addon</a> to link these existing users to your new registration form.
+												); // phpcs:ignore PEAR.Functions.FunctionCallSignature.Indent -- Conflicts with ScopeIndent while the PHP tag shares a line with HTML.
+												// phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentAfterEnd -- Moving the tag would add whitespace to the output.
+												?>" rel="noreferrer noopener" target="_blank">Profile Connect addon</a> to link these existing users to your new registration form.
 					</p>
 				<?php endif; ?>
 			</div>
@@ -184,12 +187,12 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 												// Same pending-email notice non-ajax UR-form fields get (see functions-ur-template.php).
 												// Rendered right after the input - matches where the ajax success handler.
 												// looks (input.next('div.email-updated')) so it gets replaced, not duplicated.
-												$pending_email       = get_user_meta( $user_id, 'user_registration_pending_email', true );
-												$expiration          = get_user_meta( $user_id, 'user_registration_pending_email_expiration', true );
+												$pending_email        = get_user_meta( $user_id, 'user_registration_pending_email', true );
+												$expiration           = get_user_meta( $user_id, 'user_registration_pending_email_expiration', true );
 												$pending_email_notice = '';
 
 												if ( ! empty( $pending_email ) && time() <= $expiration ) {
-													$cancel_url = esc_url(
+													$cancel_url           = esc_url(
 														add_query_arg(
 															array(
 																'cancel_email_change' => $user_id,
