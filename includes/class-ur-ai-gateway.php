@@ -234,8 +234,9 @@ class UR_AI_Gateway {
 			$types[ $type ] = isset( $labels[ $type ] ) ? $labels[ $type ] : $type;
 		}
 
-		$settings                = UR_AI_Settings::catalog( array_keys( $types ) );
-		$settings['email_tools'] = UR_AI_Email_Tools::catalog();
+		$settings                     = UR_AI_Settings::catalog( array_keys( $types ) );
+		$settings['email_tools']      = UR_AI_Email_Tools::catalog();
+		$settings['membership_plans'] = UR_AI_Memberships::options();
 
 		if ( '' !== $change ) {
 			return self::request(

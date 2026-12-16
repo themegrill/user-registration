@@ -46,6 +46,10 @@ class UR_AI_Form_Builder {
 		$row_data  = array();
 		$new_plans = UR_AI_Memberships::clean( isset( $data['new_memberships'] ) ? $data['new_memberships'] : array() );
 
+		if ( ! in_array( 'subscription', UR_AI_Memberships::types(), true ) && in_array( 'subscription', array_column( array_filter( isset( $data['new_memberships'] ) ? (array) $data['new_memberships'] : array(), 'is_array' ), 'type' ), true ) ) {
+			$left_out[] = __( 'Subscription plans (they need User Registration Pro)', 'user-registration' );
+		}
+
 		if ( $new_plans ) {
 			$needs   = array_values(
 				array_filter(
@@ -240,8 +244,8 @@ class UR_AI_Form_Builder {
 
 		$has_membership = in_array( 'membership', wp_list_pluck( $fields, 'type' ), true );
 		$source         = isset( $data['membership_source'] ) && is_string( $data['membership_source'] ) ? $data['membership_source'] : '';
-		$source         = $new_plans ? 'new' : ( in_array( $source, array( 'existing', 'ask' ), true ) ? $source : '' );
-		$question       = $has_membership && 'ask' === $source ? UR_AI_Memberships::question() : $email_plan['question'];
+		$source         = $new_plans ? 'new' : ( in_array( $source, array( 'existing', 'ask', 'details' ), true ) ? $source : '' );
+		$question       = $has_membership && 'ask' === $source ? UR_AI_Memberships::question() : ( $has_membership && 'details' === $source ? UR_AI_Memberships::details_question() : $email_plan['question'] );
 
 		return array(
 			'form_title'        => $title,

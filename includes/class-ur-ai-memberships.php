@@ -16,6 +16,87 @@ class UR_AI_Memberships {
 	const MAX_PLANS = 5;
 
 	/**
+	 * Plan types this site can create. Recurring plans, and so free trials, need Pro.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return string[]
+	 */
+	public static function types() {
+		$types = array( 'free', 'paid' );
+
+		if ( class_exists( '\WPEverest\URMembership\Admin\Services\MembershipService' ) && \WPEverest\URMembership\Admin\Services\MembershipService::is_plan_type_available( 'subscription' ) ) {
+			$types[] = 'subscription';
+		}
+
+		return $types;
+	}
+
+	/**
+	 * What a new plan can have on this site, for the gateway.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return array Plan types, whether a free trial is possible, and the currency.
+	 */
+	public static function options() {
+		return array(
+			'types'    => self::types(),
+			'trial'    => in_array( 'subscription', self::types(), true ),
+			'currency' => get_option( 'user_registration_payment_currency', 'USD' ),
+		);
+	}
+
+	/**
+	 * The question to ask when the request wants new plans but does not describe them.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return array Text and the answers, each with a button label and the message it sends.
+	 */
+	public static function details_question() {
+		$types    = self::types();
+		$currency = get_option( 'user_registration_payment_currency', 'USD' );
+		$answers  = array(
+			array(
+				'label'   => __( 'A free and a paid plan', 'user-registration' ),
+				'message' => sprintf(
+					/* translators: %s: currency code. */
+					__( 'Create two new memberships: a free plan called Basic and a one time paid plan called Premium for 20 %s.', 'user-registration' ),
+					$currency
+				),
+			),
+		);
+
+		if ( in_array( 'subscription', $types, true ) ) {
+			$answers[] = array(
+				'label'   => __( 'A monthly subscription', 'user-registration' ),
+				'message' => sprintf(
+					/* translators: %s: currency code. */
+					__( 'Create one new membership: a monthly subscription plan called Premium for 10 %s every month.', 'user-registration' ),
+					$currency
+				),
+			);
+			$text      = sprintf(
+				/* translators: %s: currency code. */
+				__( 'What new memberships should I create? For each one tell me the name, the type (free, one time payment or subscription), the price in %s and, for a subscription, how often it bills and whether it has a free trial.', 'user-registration' ),
+				$currency
+			);
+		} else {
+			$text = sprintf(
+				/* translators: %s: currency code. */
+				__( 'What new memberships should I create? For each one tell me the name, the type (free or one time payment) and the price in %s. Subscriptions and free trials need User Registration Pro.', 'user-registration' ),
+				$currency
+			);
+		}
+
+		return array(
+			'text'    => $text,
+			'answers' => $answers,
+		);
+	}
+
+	/**
 	 * Clean the plans the AI listed.
 	 *
 	 * @since 5.3.5
@@ -34,6 +115,10 @@ class UR_AI_Memberships {
 
 		foreach ( $plans as $plan ) {
 			if ( ! is_array( $plan ) || empty( $plan['name'] ) || ! is_string( $plan['name'] ) || empty( $plan['type'] ) || ! in_array( $plan['type'], array( 'free', 'paid', 'subscription' ), true ) ) {
+				continue;
+			}
+
+			if ( ! in_array( $plan['type'], self::types(), true ) ) {
 				continue;
 			}
 
