@@ -82,7 +82,7 @@ class UR_OXYGEN {
 	 * @since 3.3.5
 	 */
 	public function register_add_plus_subsections() {
-		do_action( 'oxygen_add_plus_user-registration_forms' );
+		do_action( 'oxygen_add_plus_user-registration_forms' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- Public hook name; renaming would detach existing callbacks.
 	}
 
 	/**

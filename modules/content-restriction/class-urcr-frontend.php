@@ -1025,16 +1025,16 @@ class URCR_Frontend {
 	 * @param mixed $array1 Array1.
 	 * @param mixed $array2 Array2.
 	 */
-	public function compareTaxonomy( $array1, $array2 ) {
+	public function compareTaxonomy( $array1, $array2 ) { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- Public method name kept for Pro and add-ons.
 		$result = array();
 
 		foreach ( $array1 as $key => $value ) {
 			if ( array_key_exists( $key, $array2 ) ) {
 				if ( is_array( $value ) && is_array( $array2[ $key ] ) ) {
-					$nestedResult = $this->compareTaxonomy( $value, $array2[ $key ] );
+					$nested_result = $this->compareTaxonomy( $value, $array2[ $key ] );
 
-					if ( ! empty( $nestedResult ) ) {
-						$result[ $key ] = $nestedResult;
+					if ( ! empty( $nested_result ) ) {
+						$result[ $key ] = $nested_result;
 					}
 				} elseif ( $value === $array2[ $key ] ) {
 					$result[ $key ] = $value;

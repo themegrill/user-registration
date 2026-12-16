@@ -23,7 +23,28 @@ class OrderService {
 	 *
 	 * @var mixed
 	 */
-	protected $response, $is_membership_active, $orders_repository, $subscription_repository; // phpcs:ignore Squiz.Commenting.VariableComment.Missing -- Splitting the declaration is a code change, left to the naming phase.
+	protected $response;
+
+	/**
+	 * Whether the membership module is active.
+	 *
+	 * @var mixed
+	 */
+	protected $is_membership_active;
+
+	/**
+	 * Orders repository.
+	 *
+	 * @var mixed
+	 */
+	protected $orders_repository;
+
+	/**
+	 * Subscription repository.
+	 *
+	 * @var mixed
+	 */
+	protected $subscription_repository;
 
 	/**
 	 * Construct.

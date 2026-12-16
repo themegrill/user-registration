@@ -155,7 +155,7 @@ class UR_Shortcode_My_Account {
 			/**
 			 * Action to handel before rendering User Registration my account page shortcode.
 			 */
-			do_action( 'before-user-registration-my-account-shortcode' );
+			do_action( 'before-user-registration-my-account-shortcode' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- Public hook name; renaming would detach existing callbacks.
 
 			// Collect notices before output.
 			include_once UR_ABSPATH . 'includes/functions-ur-notice.php';

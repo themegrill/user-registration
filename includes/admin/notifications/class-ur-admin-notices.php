@@ -280,7 +280,7 @@ class UR_Admin_Notices {
 	 * @param  array $notices Notices.
 	 */
 	public static function get_active_high_priority_notices( $notices ) {
-		$highestPriorityNotices = array_filter(
+		$highest_priority_notices = array_filter(
 			$notices,
 			function ( $notice ) {
 				return 'active' === $notice['status'];
@@ -288,13 +288,13 @@ class UR_Admin_Notices {
 		);
 
 		usort(
-			$highestPriorityNotices,
+			$highest_priority_notices,
 			function ( $a, $b ) {
 				return $a['priority'] - $b['priority'];
 			}
 		);
 
-		return $highestPriorityNotices;
+		return $highest_priority_notices;
 	}
 
 	/**

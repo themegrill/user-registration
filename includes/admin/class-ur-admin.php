@@ -190,7 +190,7 @@ class UR_Admin {
 	 * @return void
 	 * @since 3.3.3
 	 */
-	public function render_integration_List_section( $form_id = 0 ) {
+	public function render_integration_List_section( $form_id = 0 ) { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- Public method name kept for Pro and add-ons.
 
 		$integration_addons = ur_integration_addons();
 

@@ -102,7 +102,7 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 		 */
 		public function get_plugin_deletion_settings() {
 			return apply_filters(
-				'user_registration_settings_advanced_plugin-deletion',
+				'user_registration_settings_advanced_plugin-deletion', // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- Public hook name; renaming would detach existing callbacks.
 				array(
 					'title'    => '',
 					'sections' => array(

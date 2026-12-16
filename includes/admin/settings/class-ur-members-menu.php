@@ -1662,9 +1662,9 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 														$value = implode( ',', $values );
 													}
 												} elseif ( 'country' === $field_key ) {
-													$value  = get_user_meta( $user->ID, 'user_registration_' . $field_name, true );
-													$isJson = preg_match( '/^\{.*\}$/s', $value ) ? true : false;
-													if ( $isJson ) {
+													$value   = get_user_meta( $user->ID, 'user_registration_' . $field_name, true );
+													$is_json = preg_match( '/^\{.*\}$/s', $value ) ? true : false;
+													if ( $is_json ) {
 														$country_data = json_decode( $value, true );
 														$country_code = isset( $country_data['country'] ) ? $country_data['country'] : '';
 														$state_code   = isset( $country_data['state'] ) ? $country_data['state'] : '';

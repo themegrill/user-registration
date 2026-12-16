@@ -401,8 +401,8 @@ class UR_Form_Field_Country extends UR_Form_Field {
 			return;
 		}
 
-		$isJson = preg_match( '/^\{.*\}$/s', $value ) ? true : false;
-		if ( $isJson ) {
+		$is_json = preg_match( '/^\{.*\}$/s', $value ) ? true : false;
+		if ( $is_json ) {
 			$country_data = json_decode( $value, true );
 			$value        = ! empty( $value['country'] ) ? $value['country'] : '';
 		}
