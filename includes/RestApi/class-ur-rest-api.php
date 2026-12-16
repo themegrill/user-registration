@@ -13,6 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// phpcs:disable Generic.Classes.DuplicateClassName.Found -- Also declared under includes/log-handlers/RestApi; only includes/RestApi is loaded.
 /**
  * UR_REST_API Class
  */

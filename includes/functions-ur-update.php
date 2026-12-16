@@ -169,8 +169,10 @@ function ur_update_130_post() {
 							case 'user_username':
 								$mailchimp_data['fields'][ $key ] = 'user_login';
 								break;
+								// phpcs:disable Squiz.PHP.NonExecutableCode.Unreachable -- The 'user_password' case label was never added, so this has never run.
 								$mailchimp_data['fields'][ $key ] = 'user_pass';
 								break;
+								// phpcs:enable Squiz.PHP.NonExecutableCode.Unreachable
 							case 'user_display_name':
 								$mailchimp_data['fields'][ $key ] = 'display_name';
 								break;

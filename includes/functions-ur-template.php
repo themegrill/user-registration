@@ -880,7 +880,7 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 
 				$value           = ! empty( $value ) ? $value : $default_value;
 				$options         = $field .= '';
-				$backtrace       = debug_backtrace();
+				$backtrace       = debug_backtrace(); // phpcs:ignore PHPCompatibility.FunctionUse.ArgumentFunctionsReportCurrentValue.Changed -- False positive: only the caller's name is read.
 				$parent_function = isset( $backtrace[1] ) ? $backtrace[1]['function'] : '';
 				$args['options'] = ( 'frontend_includes' === $parent_function ) ? apply_filters( 'override_options_for_select_field', $args['options'], $args['id'] ) : $args['options'];
 
@@ -2214,7 +2214,7 @@ if ( ! function_exists( 'user_registration_form_settings_field' ) ) {
 				$value           = ! empty( $value ) ? $value : $default_value;
 				$options         = $field .= '';
 				$field          .= '<div class="ur-settings-field">';
-				$backtrace       = debug_backtrace();
+				$backtrace       = debug_backtrace(); // phpcs:ignore PHPCompatibility.FunctionUse.ArgumentFunctionsReportCurrentValue.Changed -- False positive: only the caller's name is read.
 				$parent_function = isset( $backtrace[1] ) ? $backtrace[1]['function'] : '';
 				$args['options'] = ( 'frontend_includes' === $parent_function ) ? apply_filters( 'override_options_for_select_field', $args['options'], $args['id'] ) : $args['options'];
 

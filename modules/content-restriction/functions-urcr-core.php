@@ -397,7 +397,6 @@ function urcr_is_target_post( $targets = array(), $target_post = null ) {
 						break;
 					case 'whole_site':
 						return true;
-						break;
 
 					default:
 						break;

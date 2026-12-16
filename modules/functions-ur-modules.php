@@ -892,6 +892,7 @@ $modules = array(
 
 foreach ( $modules as $module_key => $function_name ) {
 	if ( ! function_exists( $function_name ) ) {
+		// phpcs:ignore Squiz.PHP.Eval.Discouraged -- Legacy shims built only from the hardcoded $modules array above.
 		eval(
 			"
 		        function $function_name() {

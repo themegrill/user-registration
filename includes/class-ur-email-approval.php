@@ -205,7 +205,7 @@ class UR_Email_Approval {
 
 		return $token;
 
-		do_action( 'user_registration_get_token' );
+		do_action( 'user_registration_get_token' ); // phpcs:ignore Squiz.PHP.NonExecutableCode.Unreachable -- This hook has never fired; moving it above the return would change behavior.
 	}
 
 	/**

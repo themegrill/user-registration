@@ -71,7 +71,6 @@ if ( ! class_exists( 'UR_Settings_Security' ) ) {
 			switch ( $current_section ) {
 				case 'general':
 					return $this->get_general_settings();
-					break;
 				case '2fa':
 					return $this->upgrade_to_pro_setting();
 			}

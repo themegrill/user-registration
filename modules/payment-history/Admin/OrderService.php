@@ -48,7 +48,6 @@ class OrderService {
 		switch ( $method ) {
 			case 'view':
 				return $this->validate_view( $data );
-				break;
 			case 'approval':
 				return $this->validate_payment_approval_request( $data );
 			default:

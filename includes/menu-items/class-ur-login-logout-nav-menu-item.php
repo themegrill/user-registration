@@ -24,7 +24,7 @@ class UR_Login_Logout_Nav_Menu_Item extends UR_Nav_Menu_Item {
 	/**
 	 * Construct.
 	 */
-	public function __construct() {
+	public function __construct() { // phpcs:ignore Generic.CodeAnalysis.UselessOverridingMethod.Found -- Public method kept for add-on compatibility.
 		parent::__construct();
 	}
 	/**

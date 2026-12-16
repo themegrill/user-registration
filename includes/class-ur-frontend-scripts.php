@@ -622,7 +622,6 @@ class UR_Frontend_Scripts {
 					'currency_pos'                         => isset( $currencies[ $currency ]['symbol_pos'] ) ? $currencies[ $currency ]['symbol_pos'] : 'left',
 					'is_tax_calculation_activated'         => ur_string_to_bool( $is_tax_calculation_enabled ),
 				);
-				break;
 
 			case 'ur-password-strength-meter':
 				return array(
@@ -649,7 +648,6 @@ class UR_Frontend_Scripts {
 					'i18n_password_hint_2' => esc_html__( 'Hint: Minimum one uppercase letter, a number, must be 7 characters and no repetitive words or common words', 'user-registration' ),
 					'i18n_password_hint_3' => apply_filters( 'user_registration_password_hint3_message', esc_html__( 'Hint: Minimum one uppercase letter, a number, a special character, must be 9 characters and no repetitive words or common words', 'user-registration' ) ),
 				);
-				break;
 			case 'ur-login':
 				return array(
 					'ajax_url'                    => admin_url( 'admin-ajax.php' ),
@@ -658,7 +656,6 @@ class UR_Frontend_Scripts {
 					'recaptcha_type'              => get_option( 'user_registration_login_options_configured_captcha_type', get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' ) ),
 					'ajax_form_submit_error'      => esc_html__( 'Something went wrong while submitting form through AJAX request. Please contact site administrator.', 'user-registration' ),
 				);
-				break;
 		}
 
 		return false;

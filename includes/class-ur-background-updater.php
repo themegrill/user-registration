@@ -39,7 +39,7 @@ class UR_Background_Updater extends WP_Background_Process {
 	 *
 	 * Updater will still run via cron job if this fails for any reason.
 	 */
-	public function dispatch() {
+	public function dispatch() { // phpcs:ignore Generic.CodeAnalysis.UselessOverridingMethod.Found -- Not useless: it discards the parent's return value.
 		parent::dispatch();
 	}
 

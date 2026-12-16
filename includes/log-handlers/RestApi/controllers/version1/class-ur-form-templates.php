@@ -9,6 +9,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable Generic.Classes.DuplicateClassName.Found -- Also declared under includes/RestApi; only includes/RestApi is loaded.
 /**
  * UR_AddonsClass
  */
