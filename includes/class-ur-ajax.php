@@ -3001,7 +3001,7 @@ class UR_AJAX {
 			// Atomically link only if not already associated by a concurrent process.
 			$added = add_user_meta( (int) $user_id, 'ur_form_id', $form_id, true );
 			if ( $added ) {
-				$migrated_count++;
+				++$migrated_count;
 			}
 		}
 

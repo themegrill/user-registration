@@ -39,7 +39,7 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 				$access_rule = json_decode( $rule_post->post_content, true );
 
 				if ( ! empty( $access_rule['enabled'] ) && true === $access_rule['enabled'] ) {
-					$total_rules++;
+					++$total_rules;
 
 					if ( ! empty( $access_rule['logic_map'] ) && is_array( $access_rule['logic_map'] ) ) {
 						$stats            = self::analyze_logic_map( $access_rule['logic_map'] );
