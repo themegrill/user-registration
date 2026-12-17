@@ -79,5 +79,4 @@
 		</div>
 	</div>
 </div>
-<?php // phpcs:enable Universal.WhiteSpace.PrecisionAlignment.Found ?>
 

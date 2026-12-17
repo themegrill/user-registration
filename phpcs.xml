@@ -32,6 +32,7 @@
 	<!-- WordPress -->
 	<rule ref="WordPress">
 		<exclude name="WordPress.DB.SlowDBQuery.slow_db_query_meta_key" />
+		<!-- Same three DirectDatabaseQuery excludes WPEverest-Core in wpeverest-sniffs 0.1.2 applies. -->
 		<exclude name="WordPress.DB.DirectDatabaseQuery.NoCaching" />
 		<exclude name="WordPress.DB.DirectDatabaseQuery.DirectQuery" />
 		<exclude name="WordPress.DB.DirectDatabaseQuery.SchemaChange" />
@@ -43,9 +44,9 @@
 		<exclude name="WordPress.PHP.DevelopmentFunctions.error_log_wp_debug_backtrace_summary" />
 		<!-- == and != stay. Replacing them with === and !== would change runtime behavior. -->
 		<exclude name="Universal.Operators.StrictComparisons" />
-		<!-- Hook callbacks and public methods keep unused parameters. Renaming or removing them changes the signature. -->
+		<!-- Hook callbacks and public methods keep unused parameters. Renaming or removing them changes the signature. This also silences private methods, which could be cleaned up separately. -->
 		<exclude name="Generic.CodeAnalysis.UnusedFunctionParameter" />
-		<!-- Parameter names are part of the public signature. PHP 8 callers can pass them by name. -->
+		<!-- Parameter names are part of the public signature. PHP 8 callers can pass them by name. This also silences private methods. -->
 		<exclude name="Universal.NamingConventions.NoReservedKeywordParameterNames" />
 	</rule>
 
