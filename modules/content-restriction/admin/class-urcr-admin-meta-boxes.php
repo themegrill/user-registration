@@ -305,7 +305,6 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 		update_post_meta( $post_id, 'urcr_meta_memberships', $array_of_memberships );
 
 		update_post_meta( $post_id, 'urcr_meta_content', $restricted_message );
-
 	}
 }
 

@@ -44,6 +44,5 @@ class ThankYouShortcode {
 			$template_file = UR_MEMBERSHIP_DIR . 'includes/Templates/thank-you-page.php';
 		}
 		require $template_file;
-
 	}
 }

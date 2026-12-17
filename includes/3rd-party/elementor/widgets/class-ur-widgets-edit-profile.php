@@ -72,7 +72,6 @@ class UR_Elementor_Widget_Edit_Profile extends Widget_Base {
 	 */
 	protected function register_controls() {
 		do_action( 'user_registration_elementor_edit_profile_style', $this );
-
 	}
 	/**
 	 * Retrieve the shortcode.
