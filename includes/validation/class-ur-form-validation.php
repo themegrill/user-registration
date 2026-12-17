@@ -511,13 +511,11 @@ class UR_Form_Validation extends UR_Validation {
 				// Check for the field visibility settings.
 				if ( isset( $form_field_data[ $key ]->advance_setting->field_visibility ) && 'edit_form' === $form_field_data[ $key ]->advance_setting->field_visibility ) {
 					return;
-				} else {
-					if ( ! ur_is_field_hidden_by_conditional_logic( $form_field_data[ $key ], $this->form_id ) ) {
+				} elseif ( ! ur_is_field_hidden_by_conditional_logic( $form_field_data[ $key ], $this->form_id ) ) {
 						$field_label = $form_field_data[ $key ]->general_setting->label;
 						/* translators: %s - Field Label */
 						$response = sprintf( __( '<strong>%s</strong> is a required field.', 'user-registration' ), $field_label );
 						array_push( $this->response_array, $response );
-					}
 				}
 			}
 		}
