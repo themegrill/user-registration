@@ -81,7 +81,7 @@ class UR_Form_Field_User_Pass extends UR_Form_Field {
 		$patterns = array( '#[a-z]#', '#[A-Z]#', '#[0-9]#', '/[¬!"£$%^&*()`{}\[\]:@~;\'#<>?,.\/\\-=_+\|]/' );
 		foreach ( $patterns as $pattern ) {
 			if ( preg_match( $pattern, $password, $matches ) ) {
-				$strength ++;
+				$strength++;
 			}
 		}
 
