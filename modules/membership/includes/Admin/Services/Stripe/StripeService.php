@@ -3674,6 +3674,9 @@ class StripeService {
 					unset( $subscription_update['start_date'], $subscription_update['next_billing_date'], $subscription_update['expiry_date'] );
 					$booked_subscription = $this->members_subscription_repository->retrieve( $current_subscription['sub_id'] );
 					$next_billing_date   = is_array( $booked_subscription ) ? ( $booked_subscription['next_billing_date'] ?? null ) : null;
+				} else {
+					// The renewal rolls the dates a cycle forward; when the invoice period is not applied, put the stored ones back.
+					$subscription_update += array_intersect_key( $stored_subscription, array_flip( array( 'start_date', 'expiry_date', 'next_billing_date' ) ) );
 				}
 			}
 
