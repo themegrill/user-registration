@@ -29,7 +29,7 @@ class UR_Admin_Import_Export_Forms {
 	 */
 	public static function output() {
 		$all_forms = ur_get_all_user_registration_form();
-		include_once dirname( __FILE__ ) . '/views/html-admin-page-import-export-forms.php';
+		include_once __DIR__ . '/views/html-admin-page-import-export-forms.php';
 	}
 
 	/**
