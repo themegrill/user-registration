@@ -27,23 +27,66 @@
 	<!-- PHPCompatibility -->
 	<rule ref="PHPCompatibility">
 		<exclude-pattern>tests/</exclude-pattern>
-		<exclude name="PHPCompatibility.FunctionUse.NewParameters.unserialize_allowed_classesFound" />
+		<exclude name="PHPCompatibility.FunctionUse.NewFunctionParameters.unserialize_optionsFound" />
 	</rule>
 
 	<!-- WordPress -->
 	<rule ref="WordPress">
 		<exclude name="WordPress.DB.SlowDBQuery.slow_db_query_meta_key" />
+		<exclude name="WordPress.DB.DirectDatabaseQuery.NoCaching" />
+		<exclude name="WordPress.DB.DirectDatabaseQuery.DirectQuery" />
+		<exclude name="WordPress.DB.DirectDatabaseQuery.SchemaChange" />
 		<exclude name="WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid" />
 		<!-- Ignore base64_encode() and base64_decode() obfuscation error in parser -->
 		<exclude name="WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode" />
 		<exclude name="WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode" />
 		<exclude name="WordPress.PHP.StrictInArray.MissingTrueStrict" />
-		<exclude name="WordPress.PHP.StrictComparisons.LooseComparison" />
 		<exclude name="WordPress.PHP.DevelopmentFunctions.error_log_wp_debug_backtrace_summary" />
+		<!-- == and != stay. Replacing them with === and !== would change runtime behavior. -->
+		<exclude name="Universal.Operators.StrictComparisons" />
+		<!-- Hook callbacks and public methods keep unused parameters. Renaming or removing them changes the signature. -->
+		<exclude name="Generic.CodeAnalysis.UnusedFunctionParameter" />
+		<!-- Parameter names are part of the public signature. PHP 8 callers can pass them by name. -->
+		<exclude name="Universal.NamingConventions.NoReservedKeywordParameterNames" />
 	</rule>
 
-	<!-- Rules -->
-	<rule ref="WPEverest-Core" />
+	<!-- WPEverest-Core, inlined. Its ruleset passes array properties as comma strings, which PHPCS prints as DEPRECATED and which corrupts the CI report. -->
+	<rule ref="WPEverest" />
+	<rule ref="PHPCompatibilityWP" />
+	<rule ref="Squiz.Commenting">
+		<exclude name="Squiz.Commenting.LongConditionClosingComment" />
+		<exclude name="Squiz.Commenting.PostStatementComment" />
+	</rule>
+
+	<!-- Same custom functions as WPEverest-Core, passed as element nodes. -->
+	<rule ref="WordPress.Security.ValidatedSanitizedInput">
+		<properties>
+			<property name="customSanitizingFunctions" type="array">
+				<element value="evf_clean"/>
+				<element value="evf_sanitize_tooltip"/>
+				<element value="evf_sanitize_textarea"/>
+			</property>
+		</properties>
+	</rule>
+	<rule ref="WordPress.Security.EscapeOutput">
+		<properties>
+			<property name="customEscapingFunctions" type="array">
+				<element value="evf_help_tip"/>
+				<element value="evf_sanitize_tooltip"/>
+				<element value="evf_selected"/>
+				<element value="evf_html_attributes"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- Registered for administrators in UR_Install::get_core_capabilities(). -->
+	<rule ref="WordPress.WP.Capabilities">
+		<properties>
+			<property name="custom_capabilities" type="array">
+				<element value="manage_user_registration"/>
+			</property>
+		</properties>
+	</rule>
 
 	<!-- File names are include paths that Pro and add-ons rely on, so no file is renamed. New files are still checked. -->
 	<!-- PSR-4 folders. This file is synced to Pro, so Pro's composer.json paths are listed too. -->

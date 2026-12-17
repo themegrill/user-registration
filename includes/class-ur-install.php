@@ -833,11 +833,11 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 
 		foreach ( $files as $file ) {
 			if ( wp_mkdir_p( $file['base'] ) && ! file_exists( trailingslashit( $file['base'] ) . $file['file'] ) ) {
-				$file_handle = @fopen( trailingslashit( $file['base'] ) . $file['file'], 'w' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write. The silence operator is left unchanged because removing it would change the error output.
+				$file_handle = @fopen( trailingslashit( $file['base'] ) . $file['file'], 'w' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write. The silence operator is left unchanged because removing it would change the error output.
 
 				if ( $file_handle ) {
-					fwrite( $file_handle, $file['content'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fwrite -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write.
-					fclose( $file_handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write.
+					fwrite( $file_handle, $file['content'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write.
+					fclose( $file_handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write.
 				}
 			}
 		}

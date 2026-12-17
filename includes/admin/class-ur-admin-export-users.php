@@ -184,7 +184,7 @@ class UR_Admin_Export_Users {
 		}
 
 		// Close the file.
-		fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Closes the php://output download stream; WP_Filesystem has no streams.
+		fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the php://output download stream; WP_Filesystem has no streams.
 
 		exit;
 	}

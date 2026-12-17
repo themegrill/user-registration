@@ -594,7 +594,7 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 		if ( ! is_array( $ur_template_args ) || ! array_key_exists( 'args', $ur_template_args ) ) {
 			$args = $ur_template_args; // Back-compat for template overrides copied before 5.2.0.
 		}
-		include $ur_template_file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable
+		include $ur_template_file;
 	} )( $located, $args );
 
 	/**
@@ -7835,7 +7835,7 @@ if ( ! function_exists( 'ur_merge_translations' ) ) {
 				}
 
 				$source_content = file_get_contents( $source_file_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a local language file, not a URL.
-				file_put_contents( $destination_file_path, $source_content, FILE_APPEND ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_file_put_contents -- Appends to a local file; WP_Filesystem has no append mode.
+				file_put_contents( $destination_file_path, $source_content, FILE_APPEND ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Appends to a local file; WP_Filesystem has no append mode.
 			}
 		}
 	}

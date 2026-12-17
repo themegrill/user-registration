@@ -5,7 +5,7 @@
  * @package UserRegistration
  */
 
-// phpcs:disable WordPress.WhiteSpace.PrecisionAlignment.Found -- Whole file: this template's HTML indentation is part of its output.
+// phpcs:disable Universal.WhiteSpace.PrecisionAlignment.Found -- Whole file: this template's HTML indentation is part of its output.
 ?>
 <div class="ur-membership-header ur-d-flex ur-mr-0 ur-p-3 ur-align-items-center" id=""
 	 style="margin-left: -20px; background:white; gap: 20px; position: sticky; top: 32px; z-index: 700">
@@ -19,3 +19,4 @@
 	</a>
 
 </div>
+<?php // phpcs:enable Universal.WhiteSpace.PrecisionAlignment.Found ?>
