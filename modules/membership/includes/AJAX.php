@@ -2475,15 +2475,22 @@ class AJAX {
 			wp_send_json_error( array( 'message' => __( 'You do not have permission to change membership details.', 'user-registration' ) ) );
 		}
 
-		if ( 'user_registration_membership_addons_get_lists' != sanitize_text_field( wp_unslash( $_POST['action'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- No nonce here: the capability is checked above and the request only fetches lists. Validation is left unchanged.
-			wp_send_json_error( array( 'message' => __( 'You do not have permission to change membership details.', 'user-registration' ) ) );
+		ur_membership_verify_nonce( 'ur_membership' );
+
+		$addon_name = isset( $_POST['addon'] ) ? sanitize_key( wp_unslash( $_POST['addon'] ) ) : '';
+		$api_key    = isset( $_POST['api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) : '';
+
+		$function_name   = 'ur_' . $addon_name . '_get_lists';
+		$render_function = 'ur_' . $addon_name . '_render_list';
+		if ( '' === $addon_name || ! function_exists( $function_name ) || ! function_exists( $render_function ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'API list not found', 'user-registration' ),
+				)
+			);
 		}
 
-		$addon_name = ! empty( $_POST['addon'] ) ? sanitize_text_field( wp_unslash( $_POST['addon'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- No nonce here: the capability is checked above and the request only fetches lists.
-		$api_key    = ! empty( $_POST['api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- No nonce here: the capability is checked above and the request only fetches lists.
-
-		$function_name = 'ur_' . $addon_name . '_get_lists';
-		$lists         = $function_name( $api_key );
+		$lists = $function_name( $api_key );
 
 		if ( is_wp_error( $lists ) ) {
 			wp_send_json_error(
@@ -2493,9 +2500,8 @@ class AJAX {
 			);
 		}
 
-		$render_function = 'ur_' . $addon_name . '_render_list';
-		$html            = $render_function( $api_key );
-		$data            = array(
+		$html = $render_function( $api_key );
+		$data = array(
 			'html' => $html,
 		);
 		if ( 'mailchimp' === $addon_name && function_exists( 'urmc_render_list_tags' ) ) {

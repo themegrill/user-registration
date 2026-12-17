@@ -7,6 +7,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '**.php'
+      - 'phpcs.xml'
       - '.github/workflows/lint.yml'
 
 jobs:

@@ -22,7 +22,7 @@ while IFS= read -r file; do
 		printf 'Syntax error in the staged version of %s\n%s\n' "$file" "$lint" >&2
 		status=1
 	elif printf '%s\n' "$unstaged" | grep -qxF -- "$file"; then
-		php vendor/bin/phpcs -q --standard=phpcs.xml --stdin-path="$file" - <"$content" || status=1
+		php vendor/bin/phpcs -n -s -q --standard=phpcs.xml --stdin-path="$file" - <"$content" || status=1
 	else
 		printf '%s\n' "$file" >>"$batch"
 	fi
@@ -31,7 +31,7 @@ $staged
 EOF
 
 if [ -s "$batch" ]; then
-	php vendor/bin/phpcs -q --standard=phpcs.xml --file-list="$batch" || status=1
+	php vendor/bin/phpcs -n -s -q --standard=phpcs.xml --file-list="$batch" || status=1
 fi
 
 exit $status

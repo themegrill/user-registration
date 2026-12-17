@@ -451,13 +451,14 @@ class AnalyticsDataService {
 			);
 		}
 
-		$membership   = ( 'membership' === $scope && null !== $membership ) ? absint( $membership ) : null;
+		$membership = ( 'membership' === $scope && null !== $membership ) ? absint( $membership ) : null;
+		// %% escapes MySQL format specifiers from wpdb::prepare. %d in the hour format is a placeholder otherwise.
 		$group_by_map = array(
-			'hour'  => "DATE_FORMAT(created_at, '%Y-%m-%d %H')",
+			'hour'  => "DATE_FORMAT(created_at, '%%Y-%%m-%%d %%H')",
 			'day'   => 'DATE(created_at)',
 			'week'  => 'DATE(DATE_SUB(created_at, INTERVAL WEEKDAY(created_at) DAY))',
-			'month' => "DATE_FORMAT(created_at, '%Y-%m')",
-			'year'  => "DATE_FORMAT(created_at, '%Y')",
+			'month' => "DATE_FORMAT(created_at, '%%Y-%%m')",
+			'year'  => "DATE_FORMAT(created_at, '%%Y')",
 		);
 
 		$group_by       = $group_by_map[ $unit ] ?? $group_by_map['day'];
@@ -474,7 +475,7 @@ class AnalyticsDataService {
 		}
 
 		$results = $wpdb->get_results(
-			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The query is left unchanged because fixing the placeholders would change the SQL.
+			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The replacements are the spread $query_params. MySQL date formats in $group_by are escaped as %%.
 				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT
 					{$group_by} AS time_key,

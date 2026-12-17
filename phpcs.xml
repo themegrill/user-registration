@@ -46,7 +46,7 @@
 	<rule ref="WPEverest-Core" />
 
 	<!-- File names are include paths that Pro and add-ons rely on, so no file is renamed. New files are still checked. -->
-	<!-- PSR-4 folders from composer.json: the file name has to match the class name. -->
+	<!-- PSR-4 folders. This file is synced to Pro, so Pro's composer.json paths are listed too. -->
 	<rule ref="WordPress.Files.FileName">
 		<exclude-pattern>modules/membership/includes/</exclude-pattern>
 		<exclude-pattern>modules/payment-history/</exclude-pattern>
@@ -54,6 +54,17 @@
 		<exclude-pattern>modules/masteriyo/includes/</exclude-pattern>
 		<exclude-pattern>includes/Analytics/</exclude-pattern>
 		<exclude-pattern>modules/content-drip/includes/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/frontend-listing/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/sms-integration/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/coupons/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/Local_Currency/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/Taxes/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/pdf-invoice/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/team-membership/</exclude-pattern>
+		<exclude-pattern>includes/pro/External/</exclude-pattern>
+		<exclude-pattern>includes/pro/Analytics/</exclude-pattern>
+		<exclude-pattern>modules/file-downloads/</exclude-pattern>
+		<exclude-pattern>modules/fixed-period-membership/includes/</exclude-pattern>
 	</rule>
 
 	<rule ref="WordPress.Files.FileName.InvalidClassFileName">

@@ -1661,11 +1661,12 @@ class UR_AJAX {
 			case 'non_urm_users_notice':
 				$previous      = isset( $urm_dismissed_notices['non_urm_users_notice'] ) && is_array( $urm_dismissed_notices['non_urm_users_notice'] ) ? $urm_dismissed_notices['non_urm_users_notice'] : array();
 				$dismiss_count = isset( $previous['dismiss_count'] ) ? (int) $previous['dismiss_count'] : 0;
-				$last          = isset( $previous['last_dismissed_at'] ) ? (int) $previous['last_dismissed_at'] : 0;
 				$now           = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The timestamp call is left unchanged because the replacement uses a different clock.
 
-				// A dismissal within 48 hours of the previous one counts as consecutive; a later one starts over.
-				$dismiss_count                                 = $last && $now - $last <= 48 * HOUR_IN_SECONDS ? $dismiss_count + 1 : 1;
+				// Two dismissals hide the notice for good. A gap longer than 48 hours still counts.
+				if ( $dismiss_count < 2 ) {
+					++$dismiss_count;
+				}
 				$urm_dismissed_notices['non_urm_users_notice'] = array(
 					'dismiss_count'     => $dismiss_count,
 					'last_dismissed_at' => $now,

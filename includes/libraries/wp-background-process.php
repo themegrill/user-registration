@@ -51,7 +51,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	/**
 	 * Initiate new background process
 	 */
-	
 	public function __construct() {
 		parent::__construct();
 
@@ -68,7 +67,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * @access public
 	 * @return void
 	 */
-	
 	public function dispatch() {
 		// Schedule the cron healthcheck.
 		$this->schedule_event();
@@ -84,7 +82,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * @return $this
 	 */
-	
 	public function push_to_queue( $data ) {
 		$this->data[] = $data;
 
@@ -96,7 +93,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * @return $this
 	 */
-	
 	public function save() {
 		$key = $this->generate_key();
 
@@ -115,7 +111,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * @return $this
 	 */
-	
 	public function update( $key, $data ) {
 		if ( ! empty( $data ) ) {
 			update_site_option( $key, $data );
@@ -131,7 +126,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * @return $this
 	 */
-	
 	public function delete( $key ) {
 		delete_site_option( $key );
 
@@ -148,7 +142,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * @return string
 	 */
-	
 	protected function generate_key( $length = 64 ) {
 		$unique  = hash( 'sha256', microtime() . rand() );
 		$prepend = $this->identifier . '_batch_';
@@ -162,9 +155,8 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * Checks whether data exists within the queue and that
 	 * the process is not already running.
 	 */
-	
 	public function maybe_handle() {
-		// Don't lock up other requests while processing.
+		// Don't lock up other requests while processing
 		session_write_close();
 
 		if ( $this->is_process_running() ) {
@@ -189,7 +181,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * @return bool
 	 */
-	
 	protected function is_queue_empty() {
 		global $wpdb;
 
@@ -205,13 +196,11 @@ abstract class WP_Background_Process extends WP_Async_Request {
 
 		$count = $wpdb->get_var(
 			$wpdb->prepare(
-				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"
 		SELECT COUNT(*)
 		FROM {$table}
 		WHERE {$column} LIKE %s
 	",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$key
 			)
 		);
@@ -225,7 +214,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * Check whether the current process is already running
 	 * in a background process.
 	 */
-	
 	protected function is_process_running() {
 		if ( get_site_transient( $this->identifier . '_process_lock' ) ) {
 			// Process already running.
@@ -242,7 +230,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * Override if applicable, but the duration should be greater than that
 	 * defined in the time_exceeded() method.
 	 */
-	
 	protected function lock_process() {
 		$this->start_time = time(); // Set start time of current process.
 
@@ -259,7 +246,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * @return $this
 	 */
-	
 	protected function unlock_process() {
 		delete_site_transient( $this->identifier . '_process_lock' );
 
@@ -271,7 +257,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * @return stdClass Return the first batch from the queue
 	 */
-	
 	protected function get_batch() {
 		global $wpdb;
 
@@ -291,7 +276,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 
 		$query = $wpdb->get_row(
 			$wpdb->prepare(
-				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"
 		SELECT *
 		FROM {$table}
@@ -299,7 +283,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 		ORDER BY {$key_column} ASC
 		LIMIT 1
 		",
-				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$key
 			)
 		);
@@ -317,7 +300,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * Pass each queue item to the task handler, while remaining
 	 * within server memory and time limit constraints.
 	 */
-	
 	protected function handle() {
 		$this->lock_process();
 
@@ -365,7 +347,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * @return bool
 	 */
-	
 	protected function memory_exceeded() {
 		$memory_limit   = $this->get_memory_limit() * 0.9; // 90% of max memory
 		$current_memory = memory_get_usage( true );
@@ -383,7 +364,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * @return int
 	 */
-	
 	protected function get_memory_limit() {
 		if ( function_exists( 'ini_get' ) ) {
 			$memory_limit = ini_get( 'memory_limit' );
@@ -408,7 +388,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * @return bool
 	 */
-	
 	protected function time_exceeded() {
 		$finish = $this->start_time + apply_filters( $this->identifier . '_default_time_limit', 20 ); // 20 seconds
 		$return = false;
@@ -426,7 +405,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * Override if applicable, but ensure that the below actions are
 	 * performed, or, call parent::complete().
 	 */
-	
 	protected function complete() {
 		// Unschedule the cron healthcheck.
 		$this->clear_scheduled_event();
@@ -439,7 +417,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * @param mixed $schedules Schedules.
 	 * @return mixed
 	 */
-	
 	public function schedule_cron_healthcheck( $schedules ) {
 		$interval = apply_filters( $this->identifier . '_cron_interval', 5 );
 
@@ -462,7 +439,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 * Restart the background process if not already running
 	 * and data exists in the queue.
 	 */
-	
 	public function handle_cron_healthcheck() {
 		if ( $this->is_process_running() ) {
 			// Background process already running.
@@ -483,7 +459,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	/**
 	 * Schedule event
 	 */
-	
 	protected function schedule_event() {
 		if ( ! wp_next_scheduled( $this->cron_hook_identifier ) ) {
 			wp_schedule_event( time(), $this->cron_interval_identifier, $this->cron_hook_identifier );
@@ -493,7 +468,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	/**
 	 * Clear scheduled event
 	 */
-	
 	protected function clear_scheduled_event() {
 		$timestamp = wp_next_scheduled( $this->cron_hook_identifier );
 
@@ -507,7 +481,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * Stop processing queue items, clear cronjob and delete batch.
 	 */
-	
 	public function cancel_process() {
 		if ( ! $this->is_queue_empty() ) {
 			$batch = $this->get_batch();
@@ -531,7 +504,6 @@ abstract class WP_Background_Process extends WP_Async_Request {
 	 *
 	 * @return mixed
 	 */
-	
 	abstract protected function task( $item );
 
 }

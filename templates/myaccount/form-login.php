@@ -161,12 +161,12 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						 */
 						apply_filters(
 							'ur_login_title_description',
-							esc_html__( // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- The text domain is left unchanged because adding one would change which translation is loaded.
-								get_option( // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
+							esc_html__(
+								get_option( // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The description is an option value, so the translated text cannot be a literal in this file.
 									'user_registration_general_setting_login_form_desc',
-									__( 'Please enter your details to access your account.', 'user-registration' ),
-									'user-registration'
-								)
+									__( 'Please enter your details to access your account.', 'user-registration' )
+								),
+								'user-registration'
 							)
 						);
 					?>
