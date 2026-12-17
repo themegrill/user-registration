@@ -210,4 +210,3 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		}
 	}
 }
-

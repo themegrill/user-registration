@@ -45,4 +45,3 @@ class URCR_REST_API {
 }
 
 URCR_REST_API::init();
-
