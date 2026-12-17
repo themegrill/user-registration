@@ -178,7 +178,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // * @param array $settings settings.
 // */
 // public function get_bank_settings( $settings ) {
-// //			$default_text  = '<p>Please transfer the amount to the following bank detail.</p><p>Bank Name: XYZ</p><p>Bank Acc.No: ##############</p>';.
+// //           $default_text  = '<p>Please transfer the amount to the following bank detail.</p><p>Bank Name: XYZ</p><p>Bank Acc.No: ##############</p>';.
 
 // phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 // $bank_settings = $this->get_raw_settings();
