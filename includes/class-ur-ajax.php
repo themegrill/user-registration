@@ -1060,7 +1060,7 @@ class UR_AJAX {
 					'function' => __FUNCTION__,
 				)
 			);
-			throw new Exception( esc_html__( 'Could not save form. Invalid field name. Please check all field name', 'user-registration' ) );
+			throw new Exception( __( 'Could not save form. Invalid field name. Please check all field name', 'user-registration' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Exception message is returned in JSON/API responses, not rendered directly as HTML.
 		}
 
 		$required_fields = array(

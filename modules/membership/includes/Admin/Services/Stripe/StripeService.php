@@ -5810,7 +5810,7 @@ class StripeService {
 		if ( 'subscription' === $type ) {
 			if ( 'year' === $interval && $interval_count > 3 ) {
 				throw new \Exception(
-					esc_html__( 'Stripe does not support yearly subscription periods greater than 3 years.', 'user-registration' )
+					__( 'Stripe does not support yearly subscription periods greater than 3 years.', 'user-registration' ) // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Exception message is returned in API/AJAX responses, not rendered directly as HTML.
 				);
 			}
 			$data['recurring'] = array(

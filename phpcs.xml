@@ -27,7 +27,6 @@
 	<!-- PHPCompatibility -->
 	<rule ref="PHPCompatibility">
 		<exclude-pattern>tests/</exclude-pattern>
-		<exclude name="PHPCompatibility.FunctionUse.NewFunctionParameters.unserialize_optionsFound" />
 	</rule>
 
 	<!-- WordPress -->
@@ -56,27 +55,6 @@
 	<rule ref="Squiz.Commenting">
 		<exclude name="Squiz.Commenting.LongConditionClosingComment" />
 		<exclude name="Squiz.Commenting.PostStatementComment" />
-	</rule>
-
-	<!-- Same custom functions as WPEverest-Core, passed as element nodes. -->
-	<rule ref="WordPress.Security.ValidatedSanitizedInput">
-		<properties>
-			<property name="customSanitizingFunctions" type="array">
-				<element value="evf_clean"/>
-				<element value="evf_sanitize_tooltip"/>
-				<element value="evf_sanitize_textarea"/>
-			</property>
-		</properties>
-	</rule>
-	<rule ref="WordPress.Security.EscapeOutput">
-		<properties>
-			<property name="customEscapingFunctions" type="array">
-				<element value="evf_help_tip"/>
-				<element value="evf_sanitize_tooltip"/>
-				<element value="evf_selected"/>
-				<element value="evf_html_attributes"/>
-			</property>
-		</properties>
 	</rule>
 
 	<!-- Registered for administrators in UR_Install::get_core_capabilities(). -->
