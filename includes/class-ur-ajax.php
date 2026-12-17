@@ -1659,14 +1659,16 @@ class UR_AJAX {
 
 		switch ( $notice_id ) {
 			case 'non_urm_users_notice':
-				list( 'dismiss_count' => $dismiss_count, 'last_dismissed_at' => $last_dismissed_at ) = isset( $urm_dismissed_notices['non_urm_users_notice'] ) ? $urm_dismissed_notices['non_urm_users_notice'] : array(
-					'dismiss_count' => 0,
-					current_time( 'timestamp' ) - 3 * DAY_IN_SECONDS, // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The timestamp call is left unchanged because the replacement uses a different clock.
-				);
-				$dismiss_count                                 = current_time( 'timestamp' ) - $last_dismissed_at <= 48 * HOUR_IN_SECONDS ? $dismiss_count + 1 : $dismiss_count; // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The timestamp call is left unchanged because the replacement uses a different clock.
+				$previous      = isset( $urm_dismissed_notices['non_urm_users_notice'] ) && is_array( $urm_dismissed_notices['non_urm_users_notice'] ) ? $urm_dismissed_notices['non_urm_users_notice'] : array();
+				$dismiss_count = isset( $previous['dismiss_count'] ) ? (int) $previous['dismiss_count'] : 0;
+				$last          = isset( $previous['last_dismissed_at'] ) ? (int) $previous['last_dismissed_at'] : 0;
+				$now           = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The timestamp call is left unchanged because the replacement uses a different clock.
+
+				// A dismissal within 48 hours of the previous one counts as consecutive; a later one starts over.
+				$dismiss_count                                 = $last && $now - $last <= 48 * HOUR_IN_SECONDS ? $dismiss_count + 1 : 1;
 				$urm_dismissed_notices['non_urm_users_notice'] = array(
 					'dismiss_count'     => $dismiss_count,
-					'last_dismissed_at' => current_time( 'timestamp' ), // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The timestamp call is left unchanged because the replacement uses a different clock.
+					'last_dismissed_at' => $now,
 				);
 				break;
 			default:
