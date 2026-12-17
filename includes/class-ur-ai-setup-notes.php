@@ -82,7 +82,7 @@ class UR_AI_Setup_Notes {
 	 * @return string[]
 	 */
 	public static function allowed_types() {
-		return array( 'membership', 'payment', 'captcha', 'email_marketing', 'condition_trigger', 'new_memberships', 'other' );
+		return array( 'membership', 'payment', 'captcha', 'email_marketing', 'condition_trigger', 'other' );
 	}
 
 	/**
@@ -164,19 +164,6 @@ class UR_AI_Setup_Notes {
 							'docs'    => self::DOCS_URL,
 						);
 					}
-					break;
-				case 'new_memberships':
-					$notes[] = array(
-						'title'   => __( 'New memberships will be created', 'user-registration' ),
-						'message' => sprintf(
-							/* translators: %s: the memberships, with their prices. */
-							__( 'When you create the draft, these memberships are added and put in a new group, so the form shows only them: %s.', 'user-registration' ),
-							'' !== $detail ? $detail : __( 'the ones you asked for', 'user-registration' )
-						),
-						'url'     => admin_url( 'admin.php?page=user-registration-membership' ),
-						'label'   => __( 'Open memberships', 'user-registration' ),
-						'docs'    => '',
-					);
 					break;
 				case 'condition_trigger':
 					$notes[] = array(

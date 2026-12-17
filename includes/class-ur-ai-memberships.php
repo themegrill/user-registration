@@ -33,6 +33,124 @@ class UR_AI_Memberships {
 	}
 
 	/**
+	 * The memberships the site already has.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return string[] Membership names by ID.
+	 */
+	public static function existing() {
+		if ( ! class_exists( '\\WPEverest\\URMembership\\Admin\\Services\\MembershipService' ) ) {
+			return array();
+		}
+
+		$service = new \WPEverest\URMembership\Admin\Services\MembershipService();
+		$names   = array();
+
+		foreach ( (array) $service->list_active_memberships() as $membership ) {
+			$membership = (array) $membership;
+			$id         = isset( $membership['ID'] ) ? (int) $membership['ID'] : ( isset( $membership['id'] ) ? (int) $membership['id'] : 0 );
+			$title      = isset( $membership['post_title'] ) ? $membership['post_title'] : ( isset( $membership['title'] ) ? $membership['title'] : '' );
+
+			if ( $id && '' !== trim( (string) $title ) ) {
+				$names[ $id ] = sanitize_text_field( $title );
+			}
+		}
+
+		return $names;
+	}
+
+	/**
+	 * The existing memberships the form can list, like the group screen: not already in another group.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return string[] Membership names by ID.
+	 */
+	public static function available() {
+		if ( ! class_exists( '\\WPEverest\\URMembership\\Admin\\Repositories\\MembershipGroupRepository' ) ) {
+			return self::existing();
+		}
+
+		$groups = new \WPEverest\URMembership\Admin\Repositories\MembershipGroupRepository();
+
+		return array_filter(
+			self::existing(),
+			function ( $id ) use ( $groups ) {
+				return empty( $groups->get_membership_group_by_membership_id( $id ) );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
+	}
+
+	/**
+	 * Memberships the membership field should list for an answer, empty to list every membership.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param string $source Membership source: existing or existing_all.
+	 * @param mixed  $names  Names the admin picked, for existing.
+	 * @return int[]
+	 */
+	public static function selected_ids( $source, $names ) {
+		if ( 'existing_all' === $source ) {
+			return count( self::available() ) === count( self::existing() ) ? array() : array_keys( self::available() );
+		}
+
+		return 'existing' === $source ? self::existing_ids( $names ) : array();
+	}
+
+	/**
+	 * IDs of the existing memberships with these names.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param mixed $names Names the admin picked.
+	 * @return int[]
+	 */
+	public static function existing_ids( $names ) {
+		if ( ! is_array( $names ) ) {
+			return array();
+		}
+
+		$wanted = array_map( 'strtolower', array_map( 'sanitize_text_field', array_filter( $names, 'is_string' ) ) );
+
+		return array_values(
+			array_keys(
+				array_filter(
+					self::available(),
+					function ( $name ) use ( $wanted ) {
+						return in_array( strtolower( $name ), $wanted, true );
+					}
+				)
+			)
+		);
+	}
+
+	/**
+	 * The question to ask when the admin wants existing memberships but has not said which.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return array Text and the answers, each with a button label and the message it sends.
+	 */
+	public static function pick_question() {
+		return array(
+			'text'     => __( 'Which existing memberships should the form show?', 'user-registration' ),
+			'choices'  => array_slice( array_values( self::available() ), 0, 30 ),
+			/* translators: %s: membership names in quotes, separated by commas. */
+			'template' => __( 'Use only the existing memberships %s for the membership field.', 'user-registration' ),
+			'submit'   => __( 'Use selected', 'user-registration' ),
+			'answers'  => array(
+				array(
+					'label'   => __( 'Use all of them', 'user-registration' ),
+					'message' => __( 'Use all the existing memberships for the membership field.', 'user-registration' ),
+				),
+			),
+		);
+	}
+
+	/**
 	 * What a new plan can have on this site, for the gateway.
 	 *
 	 * @since 5.3.5
@@ -44,6 +162,7 @@ class UR_AI_Memberships {
 			'types'    => self::types(),
 			'trial'    => in_array( 'subscription', self::types(), true ),
 			'currency' => get_option( 'user_registration_payment_currency', 'USD' ),
+			'existing' => array_slice( array_values( self::available() ), 0, 30 ),
 		);
 	}
 
@@ -192,8 +311,8 @@ class UR_AI_Memberships {
 
 		return array(
 			'text'    => $count
-				? __( 'This form signs people up to a membership. Should it use your existing memberships or create new ones?', 'user-registration' )
-				: __( 'This form signs people up to a membership, but this site has none yet. Should I create new ones?', 'user-registration' ),
+				? __( 'This form will sign people up to a membership. Should it use your existing memberships or create new ones?', 'user-registration' )
+				: __( 'This form will sign people up to a membership, but this site has none yet. Should I create new ones?', 'user-registration' ),
 			'answers' => $answers,
 		);
 	}
@@ -278,6 +397,27 @@ class UR_AI_Memberships {
 		}
 
 		return implode( '; ', $parts );
+	}
+
+	/**
+	 * Settings line for the preview: the plans that will be made with the draft.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array[] $plans Clean plans.
+	 * @return array[] One line with a label and a value, or none.
+	 */
+	public static function describe( $plans ) {
+		if ( ! $plans ) {
+			return array();
+		}
+
+		return array(
+			array(
+				'label' => __( 'New memberships', 'user-registration' ),
+				'value' => self::summary( $plans ),
+			),
+		);
 	}
 
 	/**

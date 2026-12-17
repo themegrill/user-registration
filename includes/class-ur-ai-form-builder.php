@@ -51,17 +51,13 @@ class UR_AI_Form_Builder {
 		}
 
 		if ( $new_plans ) {
-			$needs   = array_values(
+			$needs = array_values(
 				array_filter(
 					$needs,
 					function ( $need ) {
 						return 'membership' !== $need['type'];
 					}
 				)
-			);
-			$needs[] = array(
-				'type'   => 'new_memberships',
-				'detail' => UR_AI_Memberships::summary( $new_plans ),
 			);
 		}
 
@@ -121,7 +117,7 @@ class UR_AI_Form_Builder {
 			$left_out[] = $email_plan['left_out'];
 		}
 
-		$rows = self::build_rows( $items, $left_out, $no_logic, isset( $data['row_conditions'] ) ? (array) $data['row_conditions'] : array(), $row_data, 0, ! empty( $form_settings['auto_password'] ) );
+		$rows = self::build_rows( $items, $left_out, $no_logic, isset( $data['row_conditions'] ) ? (array) $data['row_conditions'] : array(), $row_data, 0, ! empty( $form_settings['auto_password'] ), UR_AI_Memberships::selected_ids( isset( $data['membership_source'] ) ? $data['membership_source'] : '', isset( $data['existing_memberships'] ) ? $data['existing_memberships'] : array() ) );
 
 		if ( self::$bad_triggers ) {
 			$needs[] = array(
@@ -244,26 +240,31 @@ class UR_AI_Form_Builder {
 
 		$has_membership = in_array( 'membership', wp_list_pluck( $fields, 'type' ), true );
 		$source         = isset( $data['membership_source'] ) && is_string( $data['membership_source'] ) ? $data['membership_source'] : '';
-		$source         = $new_plans ? 'new' : ( in_array( $source, array( 'existing', 'ask', 'details' ), true ) ? $source : '' );
-		$question       = $has_membership && 'ask' === $source ? UR_AI_Memberships::question() : ( $has_membership && 'details' === $source ? UR_AI_Memberships::details_question() : $email_plan['question'] );
+		$source         = $new_plans ? 'new' : ( in_array( $source, array( 'existing', 'existing_all', 'pick', 'ask', 'details' ), true ) ? $source : '' );
+		$chosen         = 'existing' === $source ? UR_AI_Memberships::available() : array();
+		$chosen         = array_values( array_intersect( $chosen, isset( $data['existing_memberships'] ) && is_array( $data['existing_memberships'] ) ? array_map( 'sanitize_text_field', array_filter( $data['existing_memberships'], 'is_string' ) ) : array() ) );
+		$source         = 'existing' === $source && ! $chosen ? 'pick' : $source;
+		$question       = $has_membership && 'ask' === $source ? UR_AI_Memberships::question() : ( $has_membership && 'details' === $source ? UR_AI_Memberships::details_question() : ( $has_membership && 'pick' === $source ? UR_AI_Memberships::pick_question() : $email_plan['question'] ) );
 
 		return array(
-			'form_title'        => $title,
-			'editor'            => self::editor_document( $rows, $new_plans, $title ),
-			'row_conditions'    => $row_conditions,
-			'new_memberships'   => $new_plans,
-			'membership_source' => $has_membership ? $source : '',
-			'email_tool'        => UR_AI_Email_Tools::clean( isset( $data['email_tool'] ) ? $data['email_tool'] : array() ),
-			'question'          => $question,
-			'form_settings'     => $form_settings,
-			'settings'          => array_merge( UR_AI_Settings::describe( $form_settings ), UR_AI_Email_Tools::describe( $email_plan ), $field_setting_lines ),
-			'settings_skipped'  => $skipped,
-			'fields'            => $fields,
-			'summary'           => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
-			'left_out'          => array_values( array_unique( $left_out ) ),
-			'needs'             => $needs,
-			'notes'             => UR_AI_Setup_Notes::build( $needs ),
-			'pro_link'          => UR_AI_Setup_Notes::get_pro_link(),
+			'form_title'           => $title,
+			'editor'               => self::editor_document( $rows, $new_plans, $title, $has_membership && in_array( $source, array( 'ask', 'details', 'pick' ), true ) ),
+			'row_conditions'       => $row_conditions,
+			'new_memberships'      => $new_plans,
+			'membership_source'    => $has_membership ? $source : '',
+			'existing_memberships' => $has_membership ? $chosen : array(),
+			'existing_ids'         => $has_membership ? UR_AI_Memberships::selected_ids( $source, $chosen ) : array(),
+			'email_tool'           => UR_AI_Email_Tools::clean( isset( $data['email_tool'] ) ? $data['email_tool'] : array() ),
+			'question'             => $question,
+			'form_settings'        => $form_settings,
+			'settings'             => array_merge( UR_AI_Settings::describe( $form_settings ), UR_AI_Email_Tools::describe( $email_plan ), $field_setting_lines, UR_AI_Memberships::describe( $new_plans ) ),
+			'settings_skipped'     => $skipped,
+			'fields'               => $fields,
+			'summary'              => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
+			'left_out'             => array_values( array_unique( $left_out ) ),
+			'needs'                => $needs,
+			'notes'                => UR_AI_Setup_Notes::build( $needs ),
+			'pro_link'             => UR_AI_Setup_Notes::get_pro_link(),
 		);
 	}
 
@@ -275,9 +276,10 @@ class UR_AI_Form_Builder {
 	 * @param array  $rows Rows of grids of field objects.
 	 * @param array  $new_plans Memberships the form will create, shown in the membership field until they exist.
 	 * @param string $title     Form name, shown in the header like the form builder shows it.
+	 * @param bool   $plans_pending Whether the admin still has to choose the plans, so the membership field shows grey boxes.
 	 * @return string Full HTML document for an iframe.
 	 */
-	private static function editor_document( $rows, $new_plans = array(), $title = '' ) {
+	private static function editor_document( $rows, $new_plans = array(), $title = '', $plans_pending = false ) {
 		$styles = array(
 			includes_url( 'css/dashicons.min.css' ),
 			admin_url( 'css/common.min.css' ),
@@ -328,6 +330,12 @@ class UR_AI_Form_Builder {
 				foreach ( $grid as $field ) {
 					$template = '';
 
+					if ( $plans_pending && 'membership' === $field->field_key ) {
+						$html .= '<div class="ur-selected-item" data-ai-index="' . esc_attr( $index ) . '">' . self::plans_skeleton() . '</div>';
+						++$index;
+						continue;
+					}
+
 					try {
 						$admin = UR_Admin_Menus::get_admin_field( $field );
 
@@ -360,11 +368,22 @@ class UR_AI_Form_Builder {
 			. 'document.addEventListener("click",function(e){var t=e.target.closest(".ur-selected-item");if(!t){return}e.preventDefault();if(!e.target.closest(".ur-ai-add")){return}var i=Number(t.getAttribute("data-ai-index"));if(isNaN(i)){return}send({type:"ur-ai-select",indexes:sel.indexOf(i)>-1?sel.filter(function(x){return x!==i}):sel.concat([i])})},true);'
 			. 'window.addEventListener("message",function(e){if(e.data&&"ur-ai-mark"===e.data.type){mark(e.data.indexes)}});window.addEventListener("load",height);new ResizeObserver(height).observe(document.body);})();';
 
-		$css = 'html,body{background:#fff !important;margin:0;height:auto !important;overflow:visible !important}body{padding:0}.wrap,.ur-builder-wrapper,.ur-registered-from,.menu-edit,.ur-form-subcontainer{margin:0;height:auto !important;min-height:0 !important;max-height:none !important;overflow:visible !important}.ur-builder-wrapper-content{padding:0}.ur-selected-item{position:relative;border:1px solid transparent;margin-bottom:5px}.ur-selected-item:hover{border-color:#DFDFDF}.ur-selected-item.ur-ai-selected{border-color:#A9B4E0;background:#F7F8FD;border-radius:4px}.ur-ai-add{position:absolute;top:6px;right:6px;z-index:2;display:none;cursor:pointer;border:1px solid #C7CEEA;background:#fff;color:#475BB2;border-radius:4px;width:28px;height:28px;padding:0;line-height:0;align-items:center;justify-content:center}.ur-ai-add svg{pointer-events:none}.ur-ai-add:hover{background:#475BB2;color:#fff}.ur-selected-item:hover .ur-ai-add,.ur-selected-item.ur-ai-selected .ur-ai-add{display:flex}.ur-selected-item.ur-ai-selected .ur-ai-add{background:#475BB2;color:#fff}.ur-selected-item input,.ur-selected-item select,.ur-selected-item textarea,.ur-selected-item canvas,.ur-selected-item a{pointer-events:none}.ur-selected-item *{user-select:none}.ur-single-row .ur-grid-lists{display:flex;gap:4%;align-items:flex-start}.ur-selected-item .ur-action-buttons{display:none}';
+		$css = 'html{scrollbar-width:thin;scrollbar-color:#C4C4C4 transparent}html,body{background:#fff !important;margin:0;height:auto !important;overflow:visible !important}body{padding:0}.wrap,.ur-builder-wrapper,.ur-registered-from,.menu-edit,.ur-form-subcontainer{margin:0;height:auto !important;min-height:0 !important;max-height:none !important;overflow:visible !important}.ur-builder-wrapper-content{padding:0}.ur-selected-item{position:relative;border:1px solid transparent;margin-bottom:5px}.ur-selected-item:hover{border-color:#DFDFDF}.ur-selected-item.ur-ai-selected{border-color:#A9B4E0;background:#F7F8FD;border-radius:4px}.ur-ai-add{position:absolute;top:6px;right:6px;z-index:2;display:none;cursor:pointer;border:1px solid #C7CEEA;background:#fff;color:#475BB2;border-radius:4px;width:28px;height:28px;padding:0;line-height:0;align-items:center;justify-content:center}.ur-ai-add svg{pointer-events:none}.ur-ai-add:hover{background:#475BB2;color:#fff}.ur-selected-item:hover .ur-ai-add,.ur-selected-item.ur-ai-selected .ur-ai-add{display:flex}.ur-selected-item.ur-ai-selected .ur-ai-add{background:#475BB2;color:#fff}.ur-selected-item input,.ur-selected-item select,.ur-selected-item textarea,.ur-selected-item canvas,.ur-selected-item a{pointer-events:none}.ur-selected-item *{user-select:none}.ur-single-row .ur-grid-lists{display:flex;gap:4%;align-items:flex-start}.ur-selected-item .ur-action-buttons{display:none}.ur-ai-skeleton{padding:10px 0}.ur-ai-skeleton span{display:block;border-radius:4px;background:linear-gradient(90deg,#EDEDED 25%,#F7F7F7 50%,#EDEDED 75%);background-size:200% 100%;animation:ur-ai-shimmer 1.4s infinite linear}.ur-ai-skeleton .ur-ai-skeleton-label{width:40%;height:14px;margin-bottom:12px}.ur-ai-skeleton .ur-ai-skeleton-plan{height:52px;margin-bottom:10px}@keyframes ur-ai-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}';
 
 		remove_filter( 'user_registration_membership_field_admin_memberships', $show_plans );
 
 		return '<!doctype html><html><head><meta charset="utf-8">' . $head . '<style>' . $css . '</style></head><body class="wp-admin wp-core-ui user-registration-membership_page_add-new-registration"><div class="wrap user-registration__wrap ur-form-container"><div class="ur-form-subcontainer"><div class="menu-edit"><div class="ur-registered-from"><div class="ur-builder-wrapper"><div class="ur-selected-inputs"><div class="ur-builder-wrapper-content"><div class="ur-builder-header"><div class="user-registration-editable-title ur-form-name-wrapper ur-my-4"><input type="text" class="user-registration-editable-title__input ur-form-name regular-text menu-item-textbox" value="' . esc_attr( $title ) . '" readonly tabindex="-1"></div></div><div class="ur-input-grids">' . $html . '</div></div></div></div></div></div></div></div><script>' . $script . '</script></body></html>';
+	}
+
+	/**
+	 * Grey placeholder boxes for the membership field, shown until the admin picks which plans the form uses.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return string
+	 */
+	private static function plans_skeleton() {
+		return '<div class="ur-ai-skeleton" aria-hidden="true"><span class="ur-ai-skeleton-label"></span><span class="ur-ai-skeleton-plan"></span><span class="ur-ai-skeleton-plan"></span><span class="ur-ai-skeleton-plan"></span></div>';
 	}
 
 	/**
@@ -750,7 +769,7 @@ class UR_AI_Form_Builder {
 
 		$auto = ! empty( $preview['form_settings']['auto_password'] );
 
-		$rows = self::build_rows( $preview['fields'], $left, $none, $preview['row_conditions'], $data, $group, $auto );
+		$rows = self::build_rows( $preview['fields'], $left, $none, $preview['row_conditions'], $data, $group, $auto, $preview['existing_ids'] );
 		$ids  = wp_json_encode( array_map( 'strval', array_keys( $rows ) ) );
 
 		$form_id = UR()->form->create( $title, 'blank' );
@@ -816,9 +835,10 @@ class UR_AI_Form_Builder {
 	 * @param array $row_data Filled with the row settings that carry a condition.
 	 * @param int   $membership_group Group the membership field lists, 0 to list every membership.
 	 * @param bool  $auto_password True when the form makes the password itself, so it has no password fields.
+	 * @param int[] $membership_ids Memberships the membership field lists when it has no group, empty to list every membership.
 	 * @return array Rows of grids of fields. Empty when email or password is missing.
 	 */
-	private static function build_rows( $fields, &$left_out = array(), &$no_logic = false, $row_conditions = array(), &$row_data = array(), $membership_group = 0, $auto_password = false ) {
+	private static function build_rows( $fields, &$left_out = array(), &$no_logic = false, $row_conditions = array(), &$row_data = array(), $membership_group = 0, $auto_password = false, $membership_ids = array() ) {
 		$list           = array();
 		$taken          = array();
 		$pending        = array();
@@ -891,9 +911,9 @@ class UR_AI_Form_Builder {
 			if ( 'membership' === $type ) {
 				$has_membership = true;
 
-				$field->general_setting->membership_listing_option     = $membership_group ? 'group' : 'all';
+				$field->general_setting->membership_listing_option     = $membership_group ? 'group' : ( $membership_ids ? 'selected' : 'all' );
 				$field->general_setting->membership_group              = (string) (int) $membership_group;
-				$field->general_setting->membership_active_memberships = array();
+				$field->general_setting->membership_active_memberships = array_map( 'strval', $membership_ids );
 			}
 
 			$taken[] = $name;

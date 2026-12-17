@@ -165,6 +165,7 @@ const AiGenerate = ({ asTile = true }) => {
 	const [confirm, setConfirm] = useState(null);
 	const [approval, setApproval] = useState(null);
 	const [noticeIndex, setNoticeIndex] = useState(0);
+	const [picked, setPicked] = useState([]);
 	const [checking, setChecking] = useState(false);
 	const [showSettings, setShowSettings] = useState(false);
 	const cancelRef = useRef();
@@ -240,6 +241,7 @@ const AiGenerate = ({ asTile = true }) => {
 
 	useEffect(() => {
 		setNoticeIndex(0);
+		setPicked([]);
 	}, [form]);
 
 	const noticeAt = Math.min(noticeIndex, Math.max(notices.length - 1, 0));
@@ -565,7 +567,7 @@ const AiGenerate = ({ asTile = true }) => {
 
 			<Modal isOpen={isOpen} onClose={requestClose} size="6xl" isCentered closeOnOverlayClick={false}>
 				<ModalOverlay />
-				<ModalContent borderRadius="8px" overflow="hidden" h="min(780px, calc(100vh - 110px))" maxW="2400px" w={{ base: "96vw", md: "calc(100vw - 260px)" }} ml={{ base: 0, md: "220px" }}>
+				<ModalContent borderRadius="8px" overflow="hidden" h="min(780px, calc(100vh - 110px))" maxW="2400px" w={{ base: "96vw", md: "calc(100vw - 260px)" }} ml={{ base: 0, md: "220px" }} sx={{ "& *": { scrollbarWidth: "thin", scrollbarColor: "#C4C4C4 transparent" } }}>
 					<ModalCloseButton top="12px" right="12px" zIndex="2" />
 					<Flex h="100%">
 						<Flex
@@ -698,16 +700,39 @@ const AiGenerate = ({ asTile = true }) => {
 									</Flex>
 								)}
 								{form && form.question && form.question.text && "working" !== stage && (
-									<Box border="1px solid #C7CEEA" borderRadius="4px" bg="#F3F5FD" fontSize="13px" p="10px 12px" mb="10px">
-										<Text m="0 0 8px" lineHeight="1.6" color="#383838">{form.question.text}</Text>
-										<Flex gap="8px" wrap="wrap">
-											{form.question.answers.map((answer) => (
-												<Button key={answer.label} size="sm" variant="outline" color="#475BB2" bg="#FFFFFF" borderColor="#475BB2" _hover={{ bg: "#475BB2", color: "#FFFFFF" }} isDisabled={busy || limitReached} onClick={() => handleGenerate(answer.message)}>
-													{answer.label}
-												</Button>
-											))}
-										</Flex>
-									</Box>
+									<Alert status="warning" borderRadius="4px" alignItems="flex-start" fontSize="13px" p="10px 12px" mb="10px">
+										<AlertIcon boxSize="16px" mt="2px" />
+										<Box lineHeight="1.6" flex="1" minW="0">
+											{form.question.text}
+											{(form.question.choices || []).length > 0 && (
+												<VStack align="stretch" spacing="4px" mt="8px" maxH="160px" overflowY="auto">
+													{form.question.choices.map((name) => (
+														<label key={name} style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
+															<input
+																type="checkbox"
+																checked={picked.includes(name)}
+																disabled={busy || limitReached}
+																onChange={() => setPicked((items) => (items.includes(name) ? items.filter((item) => item !== name) : [...items, name]))}
+															/>
+															{name}
+														</label>
+													))}
+												</VStack>
+											)}
+											<Flex gap="8px" wrap="wrap" mt="8px">
+												{(form.question.choices || []).length > 0 && (
+													<Button size="xs" bg="#475BB2" color="#FFFFFF" _hover={{ bg: "#4153A2" }} isDisabled={busy || limitReached || 0 === picked.length} onClick={() => handleGenerate(sprintf(form.question.template, picked.map((name) => '"' + name + '"').join(", ")))}>
+														{form.question.submit}
+													</Button>
+												)}
+												{form.question.answers.map((answer) => (
+													<Button key={answer.label} size="xs" variant="outline" color="#4D4D4D" bg="#FFFFFF" _hover={{ color: "#4D4D4D", bg: "#EFEFEF" }} isDisabled={busy || limitReached} onClick={() => handleGenerate(answer.message)}>
+														{answer.label}
+													</Button>
+												))}
+											</Flex>
+										</Box>
+									</Alert>
 								)}
 								{form && "working" !== stage && ((form.settings || []).length > 0 || (form.settings_skipped || []).length > 0) && (
 									<Box border="1px solid #E1E1E1" borderRadius="4px" bg="#FFFFFF" fontSize="13px" p="8px 12px" mb="10px">
@@ -848,6 +873,7 @@ const AiGenerate = ({ asTile = true }) => {
 												)}
 											</Flex>
 										)}
+										<Box position="relative">
 										<Textarea
 											ref={promptRef}
 											value={prompt}
@@ -906,6 +932,7 @@ const AiGenerate = ({ asTile = true }) => {
 												</svg>
 											}
 										/>
+										</Box>
 										{"ready" === stage && (
 											<Text m="6px 0 0" fontSize="12px" color="#6B6F87">
 												{focusFields.length
@@ -1055,6 +1082,26 @@ const AiGenerate = ({ asTile = true }) => {
 										"You will lose the changes you made to this form. Are you sure?",
 										"user-registration"
 								  )}
+							{form && (form.fields || []).length > 0 && (
+								<Box mt="12px" p="10px 12px" bg="#F7F7F7" borderRadius="4px" fontSize="13px" lineHeight="1.6" color="#4D4D4D" maxH="180px" overflowY="auto">
+									<Text m="0" fontWeight="600" color="#383838">
+										{sprintf(__("Fields (%d)", "user-registration"), form.fields.length)}
+									</Text>
+									<Text m="0 0 6px">{form.fields.map((field) => field.label).filter(Boolean).join(", ")}</Text>
+									{(form.settings || []).length > 0 && (
+										<>
+											<Text m="0" fontWeight="600" color="#383838">
+												{sprintf(__("Settings applied (%d)", "user-registration"), form.settings.length)}
+											</Text>
+											{form.settings.map((item, itemIndex) => (
+												<Text key={itemIndex} m="0">
+													{item.label + ": " + item.value}
+												</Text>
+											))}
+										</>
+									)}
+								</Box>
+							)}
 						</AlertDialogBody>
 						<AlertDialogFooter padding="0px" marginTop="20px" gap="8px">
 							<Button ref={cancelRef} variant="ghost" border="1px solid #DFDFDF" onClick={() => setConfirm(null)}>
