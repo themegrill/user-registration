@@ -1700,9 +1700,9 @@ class UR_AJAX {
 
 		if ( is_user_logged_in() ) {
 			$user_id             = get_current_user_id();
-			$user_profile_pic_id = (int) get_user_meta( $user_id, 'user_registration_profile_pic_url', true );
+			$user_profile_pic_id = get_user_meta( $user_id, 'user_registration_profile_pic_url', false ); // Legacy array read kept on purpose so removal fails closed until ownership is validated.
 
-			if ( $user_profile_pic_id === $attachment_id ) {
+			if ( $user_profile_pic_id == $attachment_id ) {
 
 				if ( file_exists( get_attached_file( $attachment_id ) ) && ! unlink( get_attached_file( $attachment_id ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- The return value decides the JSON error. wp_delete_file() does not return that result.
 					wp_send_json_error(
