@@ -113,7 +113,7 @@ namespace {
 				'ID'              => 3,
 				'item_id'         => $override['row_item'] ?? 7,
 				'status'          => 'active',
-				'subscription_id' => 'I-OLD',
+				'subscription_id' => $override['paypal_id'] ?? 'I-OLD',
 			),
 		);
 		$harness                                  = new WPEverest\URMembership\Admin\Services\Paypal\IpnHarness();
@@ -152,8 +152,14 @@ namespace {
 	security_assert( in_array( array( '3', $stored ), $writes, true ), 'The upgrade signup IPN stores the new PayPal subscription ID' );
 	security_assert( array() === $GLOBALS['upgraded'], 'The upgrade signup IPN does not switch the plan before a payment' );
 
-	// The signup IPN completed the order already; the payment IPN must still be accepted.
-	$writes    = deliver_ipn( $payment, array( 'order' => array( 'status' => 'completed' ) ) );
+	// The signup IPN already stored the new id and completed the order; the payment for that id must still be accepted.
+	$writes    = deliver_ipn(
+		$payment,
+		array(
+			'order'     => array( 'status' => 'completed' ),
+			'paypal_id' => 'I-NEW',
+		)
+	);
 	$completed = array(
 		'status'         => 'completed',
 		'transaction_id' => 'TX1',
@@ -164,6 +170,17 @@ namespace {
 	$writes = deliver_ipn( $payment );
 	security_assert( array( array( '9', '3' ) ) === $GLOBALS['upgraded'], 'An upgrade payment IPN that arrives before the signup IPN also moves the plan' );
 	security_assert( in_array( array( '3', array( 'status' => 'active', 'start_date' => date( 'Y-m-d 00:00:00' ), 'subscription_id' => 'I-NEW' ) ), $writes, true ), 'An upgrade payment IPN that arrives before the signup IPN stores the new PayPal subscription ID' );
+
+	// The order is already completed and still holds the member's old id. Another subscription must not replace it or finish the upgrade.
+	$foreign = array_merge(
+		$payment,
+		array(
+			'subscr_id' => 'I-FOREIGN',
+			'txn_id'    => 'TX-FOREIGN',
+		)
+	);
+	$writes  = deliver_ipn( $foreign, array( 'order' => array( 'status' => 'completed' ) ) );
+	security_assert( array() === $writes && array() === $GLOBALS['upgraded'] && in_array( 'IPN_SUBSCR_ID_MISMATCH', $GLOBALS['log_codes'], true ), 'A completed upgrade ignores a payment from a different PayPal subscription' );
 
 	$web_accept = array_merge( $payment, array( 'txn_type' => 'web_accept' ) );
 	deliver_ipn( $web_accept, array( 'type' => 'paid' ) );
