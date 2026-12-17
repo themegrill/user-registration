@@ -481,7 +481,7 @@ class Membership {
 	}
 
 	/**
-	 * Render_membership_viewer
+	 * Render membership viewer.
 	 *
 	 * @param mixed $menu_items Menu items.
 	 *

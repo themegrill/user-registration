@@ -28,11 +28,6 @@ use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
  */
 class PaypalService {
 	/**
-	 * Description.
-	 *
-	 * @var MembersOrderRepository
-	 */
-	/**
 	 * Members orders repository.
 	 *
 	 * @var mixed
@@ -459,7 +454,7 @@ class PaypalService {
 	}
 
 	/**
-	 * Handle_upgrade_for_paypal
+	 * Handle upgrade for paypal.
 	 *
 	 * @param mixed $member_id Member id.
 	 *
@@ -1483,7 +1478,7 @@ class PaypalService {
 	}
 
 	/**
-	 * Validate_ipn
+	 * Validate ipn.
 	 *
 	 * @param mixed $payment_mode Payment mode.
 	 *

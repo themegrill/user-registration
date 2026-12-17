@@ -516,7 +516,7 @@ if ( ! function_exists( 'ur_get_all_roles' ) ) {
 
 if ( ! function_exists( 'check_membership_field_in_form' ) ) {
 	/**
-	 * Check_membership_field_in_form
+	 * Check membership field in form.
 	 *
 	 * @param mixed $form_id Form id.
 	 *

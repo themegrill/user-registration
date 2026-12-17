@@ -9,18 +9,20 @@ staged=$(list --cached)
 command -v php >/dev/null 2>&1 || { echo "pre-commit: php is not on PATH." >&2; exit 1; }
 [ -f vendor/bin/phpcs ] || { echo "pre-commit: vendor/bin/phpcs is missing. Run: composer install" >&2; exit 1; }
 
-# Fully staged files are checked from disk in one run; partly staged ones are piped from the index.
+# Fully staged files are checked from disk in one run; partly staged ones are read from the index. A temp file is used because php reads a large piped stdin incorrectly on Windows.
 unstaged=$(git -c core.quotepath=off diff --name-only)
 batch=$(mktemp) || exit 1
-trap 'rm -f "$batch"' EXIT
+content=$(mktemp) || exit 1
+trap 'rm -f "$batch" "$content"' EXIT
 status=0
 
 while IFS= read -r file; do
-	if ! lint=$(git show ":$file" | php -l 2>&1); then
+	git show ":$file" >"$content"
+	if ! lint=$(php -l <"$content" 2>&1); then
 		printf 'Syntax error in the staged version of %s\n%s\n' "$file" "$lint" >&2
 		status=1
 	elif printf '%s\n' "$unstaged" | grep -qxF -- "$file"; then
-		git show ":$file" | php vendor/bin/phpcs -q --standard=phpcs.xml --stdin-path="$file" - || status=1
+		php vendor/bin/phpcs -q --standard=phpcs.xml --stdin-path="$file" - <"$content" || status=1
 	else
 		printf '%s\n' "$file" >>"$batch"
 	fi

@@ -215,7 +215,7 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 	}
 
 	/**
-	 * Set_membership_field
+	 * Set membership field.
 	 *
 	 * @param mixed $field Field.
 	 * @param mixed $key Key.

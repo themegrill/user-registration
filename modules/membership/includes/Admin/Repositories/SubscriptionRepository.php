@@ -17,14 +17,14 @@ use WPEverest\URMembership\TableList;
 class SubscriptionRepository extends BaseRepository implements SubscriptionInterface {
 
 	/**
-	 * Description.
+	 * Table.
 	 *
 	 * @var string
 	 */
 	protected $table;
 
 	/**
-	 * Description.
+	 * Orders repository.
 	 *
 	 * @var mixed
 	 */
@@ -55,7 +55,7 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	}
 
 	/**
-	 * Cancel_subscription_by_id
+	 * Cancel subscription by ID.
 	 *
 	 * @param int  $subscription_id Subscription ID.
 	 * @param bool $send_email      Whether to send cancellation emails.

@@ -15,7 +15,7 @@ use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
  */
 class MembersService {
 	/**
-	 * Description.
+	 * Membership repository.
 	 *
 	 * @var MembershipRepository
 	 */
@@ -335,7 +335,7 @@ class MembersService {
 	}
 
 	/**
-	 * Login_member
+	 * Login member.
 	 *
 	 * @param mixed $user_id User id.
 	 *

@@ -16,11 +16,6 @@ use WPEverest\URMembership\TableList;
  */
 class CouponService {
 	/**
-	 * Description.
-	 *
-	 * @var string
-	 */
-	/**
 	 * Table.
 	 *
 	 * @var mixed

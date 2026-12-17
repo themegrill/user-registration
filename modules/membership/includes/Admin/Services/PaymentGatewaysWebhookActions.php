@@ -19,14 +19,14 @@ use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 class PaymentGatewaysWebhookActions {
 
 	/**
-	 * Description.
+	 * Paypal service.
 	 *
 	 * @var NewPaypalService
 	 */
 	protected $paypal_service;
 
 	/**
-	 * Description.
+	 * Legacy paypal service.
 	 *
 	 * @var PaypalService
 	 */

@@ -15,7 +15,7 @@ namespace WPEverest\URMembership\Emails\User;
  */
 class UR_Settings_Membership_Renewal_Reminder_User_Email {
 	/**
-	 * Description.
+	 * Id.
 	 *
 	 * @var string
 	 */

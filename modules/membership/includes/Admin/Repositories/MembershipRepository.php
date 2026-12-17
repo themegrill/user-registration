@@ -120,7 +120,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	}
 
 	/**
-	 * Get_single_membership_by_ID
+	 * Get single membership by ID.
 	 *
 	 * @param mixed $id Id.
 	 *
@@ -210,7 +210,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	}
 
 	/**
-	 * Replace_old_form_shortcode_with_new
+	 * Replace old form shortcode with new.
 	 *
 	 * @param mixed $form_id Form id.
 	 *
@@ -253,7 +253,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	}
 
 	/**
-	 * Get_membership_forms
+	 * Get membership forms.
 	 *
 	 * @return array|mixed|object|\stdClass[]|null
 	 */
@@ -273,7 +273,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	}
 
 	/**
-	 * Assign_users_to_new_form
+	 * Assign users to new form.
 	 *
 	 * @param mixed $form_id Form id.
 	 *
@@ -303,7 +303,7 @@ class MembershipRepository extends BaseRepository implements MembershipInterface
 	}
 
 	/**
-	 * Check_deletable_membership
+	 * Check deletable membership.
 	 *
 	 * @param mixed $id Id.
 	 * @param mixed $statuses Statuses.

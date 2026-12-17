@@ -838,7 +838,7 @@ class UR_AJAX {
 			);
 
 			$logger->info(
-				sprintf( '[Form #%d] Function == ***%s( )*** - Started execution', $form_id, __FUNCTION__ ),
+				sprintf( '[Form #%d] Function == ***%s()*** - Started execution', $form_id, __FUNCTION__ ),
 				array(
 					'source'  => 'form-save',
 					'form_id' => $form_id,

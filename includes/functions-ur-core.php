@@ -6452,7 +6452,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 		);
 
 		$logger->debug(
-			sprintf( '[Form #%d] Function == ***%s( )*** - Started execution.', $form_id, __FUNCTION__ ),
+			sprintf( '[Form #%d] Function == ***%s()*** - Started execution.', $form_id, __FUNCTION__ ),
 			array(
 				'source'   => 'form-submission',
 				'form_id'  => $form_id,
@@ -8121,7 +8121,7 @@ if ( ! function_exists( 'user_registration_validate_edit_profile_form_field_data
 
 			if ( 'user_email' === $single_form_field->field_key ) {
 				// Do not allow admin to update others email, case may change in future
-				// if ( ! email_exists( sanitize_text_field( wp_unslash( $single_field_value ) ) ) && $user_id !== get_current_user_id( ) ) {
+				// if ( ! email_exists( sanitize_text_field( wp_unslash( $single_field_value ) ) ) && $user_id !== get_current_user_id() ) {
 				// ur_add_notice( esc_html__( 'Email field is not editable.', 'user-registration' ), 'error' );
 				// }
 				// Check if email already exists before updating user details.
@@ -8159,7 +8159,7 @@ if ( ! function_exists( 'user_registration_edit_profile_row_template' ) ) {
 		$user_id = ! empty( $_REQUEST['user_id'] ) ? absint( $_REQUEST['user_id'] ) : get_current_user_id(); // phpcs:ignore
 		$form_id = ur_get_form_id_by_userid( $user_id );
 		$width   = floor( 100 / count( $data ) ) - count( $data );
-		$is_edit = isset( $_REQUEST['action'] ) && ( 'edit' === $_REQUEST['action'] || 'view' === $_REQUEST['action'] ) && $user_id !== get_current_user_id( ); // phpcs:ignore
+		$is_edit = isset( $_REQUEST['action'] ) && ( 'edit' === $_REQUEST['action'] || 'view' === $_REQUEST['action'] ) && $user_id !== get_current_user_id(); // phpcs:ignore
 
 		foreach ( $data as $grid_key => $grid_data ) {
 			$found_field = false;

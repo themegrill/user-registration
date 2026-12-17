@@ -443,7 +443,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		}
 
 		/**
-		 * Get_bulk_actions
+		 * Get bulk actions.
 		 *
 		 * @return array
 		 */
@@ -461,7 +461,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		}
 
 		/**
-		 * Get_roles
+		 * Get roles.
 		 *
 		 * @return string[]
 		 */
@@ -472,7 +472,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		}
 
 		/**
-		 * Get_all_memberships
+		 * Get all memberships.
 		 *
 		 * @return array
 		 */

@@ -15,11 +15,6 @@ use WPEverest\URMembership\TableList;
  */
 class MembersSubscriptionRepository extends BaseRepository implements MembersSubscriptionInterface {
 	/**
-	 * Description.
-	 *
-	 * @var string
-	 */
-	/**
 	 * Table.
 	 *
 	 * @var mixed

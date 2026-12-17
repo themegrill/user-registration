@@ -99,7 +99,7 @@ if ( ! class_exists( 'UR_Payment_Setting' ) ) :
 		}
 
 		/**
-		 * Save_section_settings
+		 * Save section settings.
 		 *
 		 * @param array $form_data Submitted settings keyed by option name.
 		 *

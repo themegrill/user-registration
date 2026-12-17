@@ -157,7 +157,7 @@ class UR_Gutenberg_Blocks {
 	}
 
 	/**
-	 * Ur_get_content_rules
+	 * UR get content rules.
 	 *
 	 * @return WP_REST_Response
 	 */
@@ -174,7 +174,7 @@ class UR_Gutenberg_Blocks {
 	}
 
 	/**
-	 * Ur_get_pages
+	 * UR get pages.
 	 *
 	 * @return WP_REST_Response
 	 */
@@ -191,7 +191,7 @@ class UR_Gutenberg_Blocks {
 	}
 
 	/**
-	 * Ur_get_pages
+	 * UR get pages.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 *

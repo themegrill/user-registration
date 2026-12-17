@@ -57,7 +57,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 
 
 	/**
-	 * Get_single_membership_by_ID
+	 * Get single membership by ID.
 	 *
 	 * @param mixed $id Id.
 	 *
@@ -114,7 +114,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 
 
 	/**
-	 * Get_group_memberships_by_id
+	 * Get group memberships by ID.
 	 *
 	 * @param mixed $id Id.
 	 *
@@ -134,7 +134,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	}
 
 	/**
-	 * Get_single_membership_group_by_name
+	 * Get single membership group by name.
 	 *
 	 * @param mixed $name Name.
 	 *
@@ -166,7 +166,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	}
 
 	/**
-	 * Is_form_related
+	 * Is form related.
 	 * Just having the meta key means the form consist of a membership group
 	 *
 	 * @param mixed $group_id Group id.
@@ -187,7 +187,7 @@ class MembershipGroupRepository extends BaseRepository implements MembershipGrou
 	}
 
 	/**
-	 * Get_default_group_id
+	 * Get default group ID.
 	 *
 	 * @return string|null
 	 */

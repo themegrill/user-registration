@@ -175,7 +175,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 		}
 
 		/**
-		 * Initialize_email_classes
+		 * Initialize email classes.
 		 *
 		 * @return void
 		 */

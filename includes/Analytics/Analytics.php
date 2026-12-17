@@ -97,7 +97,7 @@ class Analytics {
 	 */
 	public function register_rest_routes() {
 		/**
-		 * Description.
+		 * Filters the user registration analytics controllers hook.
 		 *
 		 * @var array<int, \WP_REST_Controller> $controllers
 		 */

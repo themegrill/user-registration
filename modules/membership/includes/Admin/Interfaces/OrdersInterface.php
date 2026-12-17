@@ -36,7 +36,7 @@ interface OrdersInterface extends BaseInterface {
 	public function get_order_detail( $order_id  );
 
 	/**
-	 * Get_order_by_subscription
+	 * Get order by subscription.
 	 *
 	 * @param mixed $subscription_id Subscription id.
 	 *

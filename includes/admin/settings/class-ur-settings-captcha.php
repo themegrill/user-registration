@@ -468,7 +468,7 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		}
 
 		/**
-		 * Validate_captcha_settings
+		 * Validate captcha settings.
 		 *
 		 * @param mixed $setting_id Captcha setting identifier.
 		 * @param mixed $form_data  Submitted captcha form data.

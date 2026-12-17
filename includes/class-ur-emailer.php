@@ -284,7 +284,7 @@ class UR_Emailer {
 	}
 
 	/**
-	 * User_registration_process_and_send_email
+	 * User registration process and send email.
 	 *
 	 * @param  string $email Email of the user.
 	 * @param  string $subject Subject of the email.

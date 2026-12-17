@@ -28,7 +28,7 @@ interface MembershipGroupInterface extends BaseInterface {
 	public function get_single_membership_group_by_ID( $id );
 
 	/**
-	 * Get_group_memberships_by_id
+	 * Get group memberships by ID.
 	 *
 	 * @param mixed $id Id.
 	 *
@@ -37,7 +37,7 @@ interface MembershipGroupInterface extends BaseInterface {
 	public function get_group_memberships_by_id( $id );
 
 	/**
-	 * Is_form_related
+	 * Is form related.
 	 *
 	 * @param mixed $id Id.
 	 *

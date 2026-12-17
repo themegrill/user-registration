@@ -1310,7 +1310,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		}
 
 		/**
-		 * Add_membership_settings_page
+		 * Add membership settings page.
 		 *
 		 * @param mixed $settings Settings.
 		 *

@@ -844,7 +844,7 @@ CREATE TABLE {$wpdb->prefix}user_registration_sessions (
 	}
 
 	/**
-	 * Create_membership_form
+	 * Create membership form.
 	 *
 	 * @param mixed $group_id Membership group ID.
 	 *

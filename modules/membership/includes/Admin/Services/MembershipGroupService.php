@@ -39,7 +39,7 @@ class MembershipGroupService {
 	}
 
 	/**
-	 * Get_defaut_group_id
+	 * Get defaut group ID.
 	 *
 	 * @return string|null
 	 */
@@ -73,7 +73,7 @@ class MembershipGroupService {
 	}
 
 	/**
-	 * Get_membership_groups
+	 * Get membership groups.
 	 *
 	 * @return array
 	 */
@@ -84,7 +84,7 @@ class MembershipGroupService {
 	}
 
 	/**
-	 * Get_group_form_id
+	 * Get group form ID.
 	 *
 	 * @param mixed $group_id Group id.
 	 *
@@ -95,7 +95,7 @@ class MembershipGroupService {
 	}
 
 	/**
-	 * Get_membership_group_by_id
+	 * Get membership group by ID.
 	 *
 	 * @param mixed $group_id Group id.
 	 *
@@ -270,7 +270,7 @@ class MembershipGroupService {
 
 
 	/**
-	 * Create_membership_groups
+	 * Create membership groups.
 	 *
 	 * @param mixed $post_data Post data.
 	 *

@@ -75,7 +75,7 @@ class Crons {
 	}
 
 	/**
-	 * Membership_expiring_soon_check
+	 * Membership expiring soon check.
 	 *
 	 * @return void
 	 */
@@ -103,7 +103,7 @@ class Crons {
 	}
 
 	/**
-	 * Membership_expiration_check
+	 * Membership expiration check.
 	 * Check for memberships that have passed their expiry date and mark them as expired
 	 *
 	 * @return void
@@ -114,7 +114,7 @@ class Crons {
 	}
 
 	/**
-	 * Membership_missed_payment_check
+	 * Membership missed payment check.
 	 * Check for memberships that have missed payments and add related details.
 	 *
 	 * @return void

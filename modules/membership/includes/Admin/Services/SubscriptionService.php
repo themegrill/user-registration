@@ -367,7 +367,7 @@ class SubscriptionService {
 	}
 
 	/**
-	 * Send_cancel_emails
+	 * Send cancel emails.
 	 *
 	 * @param mixed $subscription_id Subscription id.
 	 *
@@ -401,7 +401,7 @@ class SubscriptionService {
 	}
 
 	/**
-	 * Get_membership_plan_details
+	 * Get membership plan details.
 	 *
 	 * @param mixed $data Data.
 	 *
@@ -1507,7 +1507,7 @@ class SubscriptionService {
 	}
 
 	/**
-	 * Update_membership_renewal_metas
+	 * Update membership renewal metas.
 	 *
 	 * @param mixed $member_id Member id.
 	 * @param mixed $membership_id Membership id.
@@ -1565,7 +1565,7 @@ class SubscriptionService {
 	}
 
 	/**
-	 * Daily_membership_expiring_soon_check
+	 * Daily membership expiring soon check.
 	 *
 	 * @return void
 	 */
@@ -1622,7 +1622,7 @@ class SubscriptionService {
 	}
 
 	/**
-	 * Daily_membership_expiring_soon_check
+	 * Daily membership expiring soon check.
 	 *
 	 * @return void
 	 */
@@ -1648,7 +1648,7 @@ class SubscriptionService {
 	}
 
 	/**
-	 * Daily_membership_expiration_check
+	 * Daily membership expiration check.
 	 * Check for memberships that have passed their expiry date and mark them as expired
 	 *
 	 * @return void

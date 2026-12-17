@@ -28,7 +28,7 @@ interface MembershipInterface extends BaseInterface {
 	public function get_single_membership_by_ID( $id );
 
 	/**
-	 * Get_multiple_membership_by_ID
+	 * Get multiple membership by ID.
 	 *
 	 * @param mixed $ids Ids.
 	 *
@@ -37,7 +37,7 @@ interface MembershipInterface extends BaseInterface {
 	public function get_multiple_membership_by_ID( $ids );
 
 	/**
-	 * Get_all_page_with_membership_form
+	 * Get all page with membership form.
 	 *
 	 * @param mixed $form_id Form id.
 	 *
@@ -46,14 +46,14 @@ interface MembershipInterface extends BaseInterface {
 	public function replace_old_form_shortcode_with_new( $form_id );
 
 	/**
-	 * Get_membership_forms
+	 * Get membership forms.
 	 *
 	 * @return mixed
 	 */
 	public function get_membership_forms();
 
 	/**
-	 * Assign_users_to_new_form
+	 * Assign users to new form.
 	 *
 	 * @param mixed $form_id Form id.
 	 *

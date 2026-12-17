@@ -53,7 +53,7 @@ class UR_Frontend_Form_Handler {
 
 		$logger = ur_get_logger();
 		$logger->debug(
-			sprintf( '[Form #%d] Function == ***%s( )*** - Started execution', $form_id, __FUNCTION__ ),
+			sprintf( '[Form #%d] Function == ***%s()*** - Started execution', $form_id, __FUNCTION__ ),
 			array(
 				'source'  => 'form-submission',
 				'form_id' => $form_id,

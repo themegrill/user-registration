@@ -943,7 +943,7 @@ class AJAX {
 	}
 
 	/**
-	 * Cancel_subscription
+	 * Cancel subscription.
 	 */
 	public static function cancel_subscription() {
 		$security = isset( $_POST['security'] ) ? sanitize_text_field( wp_unslash( $_POST['security'] ) ) : '';
@@ -1311,7 +1311,7 @@ class AJAX {
 	}
 
 	/**
-	 * Get_group_memberships
+	 * Get group memberships.
 	 *
 	 * @return void
 	 */
@@ -1348,7 +1348,7 @@ class AJAX {
 	}
 
 	/**
-	 * Get_selected_memberships
+	 * Get selected memberships.
 	 *
 	 * Returns membership plans for a list of selected membership IDs.
 	 *
@@ -1405,7 +1405,7 @@ class AJAX {
 	}
 
 	/**
-	 * Create_membership_group
+	 * Create membership group.
 	 *
 	 * @return void
 	 */
@@ -1509,7 +1509,7 @@ class AJAX {
 	}
 
 	/**
-	 * Fetch_upgradable_membership
+	 * Fetch upgradable membership.
 	 *
 	 * @return void
 	 */
@@ -2234,7 +2234,7 @@ class AJAX {
 	}
 
 	/**
-	 * Cancel_upcoming_subscription
+	 * Cancel upcoming subscription.
 	 *
 	 * @return void
 	 */
@@ -2266,7 +2266,7 @@ class AJAX {
 	}
 
 	/**
-	 * Renew_subscription
+	 * Renew subscription.
 	 *
 	 * @return void
 	 */

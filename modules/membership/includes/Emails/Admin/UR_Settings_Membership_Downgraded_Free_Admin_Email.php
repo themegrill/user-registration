@@ -12,7 +12,7 @@ namespace WPEverest\URMembership\Emails\Admin;
  */
 class UR_Settings_Membership_Downgraded_Free_Admin_Email {
 	/**
-	 * Description.
+	 * Id.
 	 *
 	 * @var string
 	 */

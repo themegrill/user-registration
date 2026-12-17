@@ -1106,7 +1106,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 		}
 
 		/**
-		 * Get_all_memberships
+		 * Get all memberships.
 		 *
 		 * @return array
 		 */

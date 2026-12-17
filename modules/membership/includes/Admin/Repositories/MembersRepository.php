@@ -16,11 +16,6 @@ use WPEverest\URMembership\TableList;
  */
 class MembersRepository extends BaseRepository implements MembersInterface {
 	/**
-	 * Description.
-	 *
-	 * @var string
-	 */
-	/**
 	 * Table.
 	 *
 	 * @var mixed

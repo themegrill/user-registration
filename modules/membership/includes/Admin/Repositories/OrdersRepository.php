@@ -15,11 +15,6 @@ use WPEverest\URMembership\TableList;
  */
 class OrdersRepository extends BaseRepository implements OrdersInterface {
 	/**
-	 * Description.
-	 *
-	 * @var string
-	 */
-	/**
 	 * Table.
 	 *
 	 * @var mixed

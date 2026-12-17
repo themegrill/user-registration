@@ -20,11 +20,6 @@ use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
  */
 class PaymentService {
 	/**
-	 * Description.
-	 *
-	 * @var mixed
-	 */
-	/**
 	 * Payment method.
 	 *
 	 * @var mixed

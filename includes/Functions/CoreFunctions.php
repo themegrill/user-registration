@@ -218,7 +218,7 @@ if ( ! function_exists( 'ur_membership_get_safe_role' ) ) {
 
 if ( ! function_exists( 'ur_membership_get_currencies' ) ) {
 	/**
-	 * Ur_membership_get_currencies
+	 * UR membership get currencies.
 	 *
 	 * This function returns a list of currencies of different countries, this is a copy of a function in payment gateways
 	 *
@@ -592,7 +592,7 @@ if ( ! function_exists( 'build_membership_list_frontend' ) ) {
 
 if ( ! function_exists( 'get_membership_menus' ) ) {
 	/**
-	 * Get_memberhsip_menus
+	 * Get membership menus.
 	 *
 	 * @return array[]
 	 */
@@ -634,7 +634,7 @@ if ( ! function_exists( 'get_membership_menus' ) ) {
 
 if ( ! function_exists( 'get_active_membership_id_name' ) ) {
 	/**
-	 * Get_active_membership_id_name
+	 * Get active membership ID name.
 	 *
 	 * @return array
 	 */
@@ -680,7 +680,7 @@ if ( ! function_exists( 'urm_is_divi5_active' ) ) {
 
 if ( ! function_exists( 'convert_to_days' ) ) {
 	/**
-	 * Convert_to_days
+	 * Convert to days.
 	 *
 	 * @param mixed $value Amount to convert.
 	 * @param mixed $unit  Time unit.
@@ -1322,7 +1322,7 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 	if ( ! function_exists( 'ur_check_if_membership_is_team' ) ) {
 
 		/**
-		 * Ur_check_if_membership_is_team
+		 * UR check if membership is team.
 		 *
 		 * @param mixed $membership_id Membership id.
 		 *
@@ -1350,7 +1350,7 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 	if ( ! function_exists( 'ur_check_if_member_is_team_leader' ) ) {
 
 		/**
-		 * Ur_check_if_member_is_team_leader
+		 * UR check if member is team leader.
 		 *
 		 * @param mixed $membership_id Membership id.
 		 *

@@ -51,7 +51,7 @@ class UR_Frontend_Scripts {
 	}
 
 	/**
-	 * Localize_scripts_with_form_id
+	 * Localize scripts with form ID.
 	 *
 	 * @param mixed $form_data Form data.
 	 * @param mixed $form_id   Form ID.

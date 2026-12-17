@@ -330,7 +330,7 @@ class Orders {
 		include __DIR__ . '/Views/orders-create.php';
 	}
 	/**
-	 * Render_payment_history_list
+	 * Render payment history list.
 	 *
 	 * @return void
 	 */
@@ -425,7 +425,7 @@ class Orders {
 	}
 
 	/**
-	 * Localize_scripts
+	 * Localize scripts.
 	 *
 	 * @return void
 	 */
@@ -465,7 +465,7 @@ class Orders {
 	}
 
 	/**
-	 * Get_i18_labels
+	 * Get i18 labels.
 	 *
 	 * @return array
 	 */

@@ -15,7 +15,7 @@ namespace WPEverest\URMembership\Emails\Admin;
  */
 class UR_Settings_Membership_Cancellation_Admin_Email {
 	/**
-	 * Description.
+	 * Id.
 	 *
 	 * @var string
 	 */

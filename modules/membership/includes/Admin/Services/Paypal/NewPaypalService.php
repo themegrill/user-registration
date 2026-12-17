@@ -92,42 +92,42 @@ class NewPaypalService {
 	private $backfill_failed = false;
 
 	/**
-	 * Description.
+	 * Members orders repository.
 	 *
 	 * @var MembersOrderRepository
 	 */
 	protected $members_orders_repository;
 
 	/**
-	 * Description.
+	 * Members subscription repository.
 	 *
 	 * @var MembersSubscriptionRepository
 	 */
 	protected $members_subscription_repository;
 
 	/**
-	 * Description.
+	 * Membership repository.
 	 *
 	 * @var MembershipRepository
 	 */
 	protected $membership_repository;
 
 	/**
-	 * Description.
+	 * Orders repository.
 	 *
 	 * @var OrdersRepository
 	 */
 	protected $orders_repository;
 
 	/**
-	 * Description.
+	 * Subscription repository.
 	 *
 	 * @var SubscriptionRepository
 	 */
 	protected $subscription_repository;
 
 	/**
-	 * Description.
+	 * Legacy service.
 	 *
 	 * @var PaypalService
 	 */

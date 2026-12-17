@@ -25,7 +25,7 @@
 
 <?php
 /**
- * Render_payment_gateways
+ * Render payment gateways.
  *
  * @param mixed $membership_details Membership details.
  *
@@ -50,7 +50,7 @@ function render_payment_gateways( $membership_details ) {
 }
 
 /**
- * Render_paypal_settings
+ * Render paypal settings.
  *
  * @param mixed $membership_details Membership details.
  *
@@ -281,7 +281,7 @@ function render_paypal_settings( $membership_details ) {
 }
 
 /**
- * Render_bank_settings
+ * Render bank settings.
  *
  * @param mixed $membership_details Membership details.
  *
@@ -341,7 +341,7 @@ function render_bank_settings( $membership_details ) {
 }
 
 /**
- * Render_stripe_settings
+ * Render stripe settings.
  *
  * @param mixed $membership_details Membership details.
  *

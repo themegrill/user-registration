@@ -254,7 +254,7 @@ class OrderService {
 	}
 
 	/**
-	 * Approve_payment_status
+	 * Approve payment status.
 	 *
 	 * @param array $order Order row being approved.
 	 *

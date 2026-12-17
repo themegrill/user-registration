@@ -17,11 +17,6 @@ use WPEverest\URMembership\TableList;
  */
 class MembersOrderRepository extends BaseRepository implements MembersOrderInterface {
 	/**
-	 * Description.
-	 *
-	 * @var string
-	 */
-	/**
 	 * Table.
 	 *
 	 * @var mixed
@@ -44,7 +39,7 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 	}
 
 	/**
-	 * Get_member_orders
+	 * Get member orders.
 	 *
 	 * @param mixed $member_id Member id.
 	 *
@@ -90,7 +85,7 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 	}
 
 	/**
-	 * Get_member_all_orders
+	 * Get member all orders.
 	 *
 	 * @param mixed $member_id Member id.
 	 *

@@ -15,11 +15,6 @@ use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
  */
 class OrderService {
 	/**
-	 * Description.
-	 *
-	 * @var OrdersRepository
-	 */
-	/**
 	 * Orders repository.
 	 *
 	 * @var mixed

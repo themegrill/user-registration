@@ -134,7 +134,7 @@ class URCR_Content_Access_Rules {
 		);
 
 		/**
-		 * Description.
+		 * Filters the urm content access rules query args hook.
 		 *
 		 * @param array $query_args
 		 * @param WP_REST_Request $request
@@ -183,7 +183,7 @@ class URCR_Content_Access_Rules {
 			);
 
 			/**
-			 * Description.
+			 * Filters the urm content access rule data hook.
 			 *
 			 * @param array $rule_data
 			 * @param WP_Post $rule_post
@@ -195,7 +195,7 @@ class URCR_Content_Access_Rules {
 		}
 
 		/**
-		 * Description.
+		 * Filters the urm content access rules list hook.
 		 *
 		 * @param array $rules
 		 * @param WP_REST_Request $request
@@ -252,7 +252,7 @@ class URCR_Content_Access_Rules {
 		}
 
 		/**
-		 * Description.
+		 * Filters the urm content access rule data before process hook.
 		 *
 		 * @param array $access_rule_data
 		 * @param WP_REST_Request $request
@@ -310,7 +310,7 @@ class URCR_Content_Access_Rules {
 			);
 
 			/**
-			 * Description.
+			 * Filters the urm content access rule create response hook.
 			 *
 			 * @param array $response_data
 			 * @param WP_Post $rule_post
@@ -376,7 +376,7 @@ class URCR_Content_Access_Rules {
 		);
 
 		/**
-		 * Description.
+		 * Filters the urm content access rule get response hook.
 		 *
 		 * @param array $rule_data
 		 * @param WP_Post $rule_post
@@ -481,7 +481,7 @@ class URCR_Content_Access_Rules {
 
 		if ( $access_rule_data && is_array( $access_rule_data ) ) {
 			/**
-			 * Description.
+			 * Filters the urm content access rule data before process hook.
 			 *
 			 * @param array $access_rule_data
 			 * @param WP_REST_Request $request
@@ -521,7 +521,7 @@ class URCR_Content_Access_Rules {
 				);
 
 				/**
-				 * Description.
+				 * Filters the urm content access rule update response hook.
 				 *
 				 * @param array $response_data
 				 * @param int $saved_post

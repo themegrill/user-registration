@@ -34,7 +34,7 @@ class User_Registration_Paypal_Module {
 
 
 	/**
-	 * Raw_settings
+	 * Raw settings.
 	 *
 	 * @return array
 	 */
@@ -191,7 +191,7 @@ class User_Registration_Paypal_Module {
 	}
 
 	/**
-	 * Validate_paypal_section
+	 * Validate paypal section.
 	 *
 	 * @param array $form_data Submitted settings keyed by option name.
 	 *
@@ -347,7 +347,7 @@ class User_Registration_Paypal_Module {
 	}
 
 	/**
-	 * Save_section_settings
+	 * Save section settings.
 	 *
 	 * @param array $form_data Submitted settings keyed by option name.
 	 *
