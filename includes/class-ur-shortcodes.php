@@ -325,6 +325,13 @@ class UR_Shortcodes {
 						add_filter(
 							'user_registration_' . $field->field_key . '_frontend_form_data',
 							function ( $default_data ) use ( $user_id, $field ) {
+								// The hook is per field type, so skip other fields of the same type.
+								$rendered_name = $default_data['data']['general_setting']->field_name ?? '';
+
+								if ( $rendered_name !== $field->general_setting->field_name ) {
+									return $default_data;
+								}
+
 								if ( 'membership' !== $field->field_key && isset( $field->general_setting->field_name ) ) {
 									$default_fields      = ur_get_user_table_fields();
 									$default_meta_fields = ur_get_registered_user_meta_fields();
