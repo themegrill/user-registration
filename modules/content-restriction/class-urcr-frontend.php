@@ -1614,9 +1614,9 @@ class URCR_Frontend {
 		// Add filter for elementor content.
 		add_filter( 'elementor/frontend/the_content', array( $this, 'elementor_restrict' ) );
 
-		$get_site_origin_data = get_post_meta( $post->ID, 'panels_data' );
+		$get_site_origin_data = get_post_meta( $post->ID, 'panels_data', false );
 
-		$get_beaver_data = get_post_meta( $post->ID, '_fl_builder_data' );
+		$get_beaver_data = get_post_meta( $post->ID, '_fl_builder_data', false );
 
 		if ( isset( $get_site_origin_data ) && ! empty( $get_site_origin_data ) ) {
 			update_post_meta( $post->ID, 'panels_data', '' );

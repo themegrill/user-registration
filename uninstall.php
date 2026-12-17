@@ -22,7 +22,7 @@ wp_clear_scheduled_hook( 'user_registration_cleanup_sessions' );
 
 $uninstall_option = get_option( 'user_registration_general_setting_uninstall_option', false );
 
-if ( defined( 'UR_REMOVE_ALL_DATA' ) && true === UR_REMOVE_ALL_DATA || 'yes' == $uninstall_option || true == $uninstall_option ) {
+if ( ( defined( 'UR_REMOVE_ALL_DATA' ) && true === UR_REMOVE_ALL_DATA ) || 'yes' == $uninstall_option || true == $uninstall_option ) {
 	include_once __DIR__ . '/includes/class-ur-install.php';
 
 	// Roles + caps.
@@ -77,7 +77,6 @@ if ( defined( 'UR_REMOVE_ALL_DATA' ) && true === UR_REMOVE_ALL_DATA || 'yes' == 
 	$wpdb->query( "DELETE FROM $wpdb->usermeta WHERE meta_key IN ( 'ur_form_id', 'ur_confirm_email', 'ur_confirm_email_token' ) " );
 
 	$args      = array(
-		'order'         => 'ASC',
 		'numberposts'   => -1,
 		'status'        => 'publish',
 		'post_type'     => array( 'user_registration', 'ur_membership', 'ur_membership_groups' ),

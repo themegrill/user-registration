@@ -77,7 +77,7 @@ class UR_Frontend {
 		// phpcs:disable WordPress.Security.NonceVerification
 
 		$valid_form_data        = array();
-		$previous_attachment_id = get_user_meta( $user_id, 'user_registration_profile_pic_url' );
+		$previous_attachment_id = get_user_meta( $user_id, 'user_registration_profile_pic_url', false );
 
 		$disable_profile_pic = ur_option_checked( 'user_registration_disable_profile_picture', false );
 
@@ -123,7 +123,7 @@ class UR_Frontend {
 
 			// Only delete the previous picture once the new one is confirmed saved, so a failed upload never leaves the meta pointing at a deleted file.
 			if ( ur_upload_profile_pic( $valid_form_data, $user_id ) && $remove_previous_attachment ) {
-				unlink( get_attached_file( $previous_attachment_id[0] ) );
+				unlink( get_attached_file( $previous_attachment_id[0] ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Removes the previous profile picture file before the attachment row is deleted.
 				wp_delete_attachment( $previous_attachment_id[0], true );
 			}
 		}

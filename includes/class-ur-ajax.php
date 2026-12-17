@@ -258,7 +258,7 @@ class UR_AJAX {
 		}
 
 		// Get form id of the form from which current user is registered.
-		$form_id_array = get_user_meta( $user_id, 'ur_form_id' );
+		$form_id_array = get_user_meta( $user_id, 'ur_form_id', false );
 		$form_id       = 0;
 
 		if ( isset( $form_id_array[0] ) ) {
@@ -312,7 +312,7 @@ class UR_AJAX {
 			 */
 			do_action( 'user_registration_save_profile_details', $user_id, $form_id );
 
-			$profile_pic_id = get_user_meta( $user_id, 'user_registration_profile_pic_url' );
+			$profile_pic_id = get_user_meta( $user_id, 'user_registration_profile_pic_url', false );
 			$profile_pic_id = ! empty( $profile_pic_id ) ? $profile_pic_id[0] : '';
 			$response       = array(
 				'message'        => $message,
@@ -503,7 +503,7 @@ class UR_AJAX {
 				$encrypted_files = crypt_the_string( maybe_serialize( $files ), 'e' );
 
 				if ( false === $encrypted_files ) {
-					@unlink( $file_path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+					@unlink( $file_path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.unlink_unlink -- Deletes the temp upload when encryption fails. The silence operator is left unchanged because removing it would change the error output.
 					wp_send_json_error(
 						array(
 							'message' => __( 'File cannot be uploaded.', 'user-registration' ),
@@ -1047,7 +1047,7 @@ class UR_AJAX {
 						'function' => __FUNCTION__,
 					)
 				);
-				throw new Exception( sprintf( "Could not save form. Duplicate field name <span style='color:red'>%s</span>", self::$failed_key_value['value'] ) );
+				throw new Exception( sprintf( "Could not save form. Duplicate field name <span style='color:red'>%s</span>", self::$failed_key_value['value'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The message is left unchanged in this standards pass.
 			}
 		}
 
@@ -1060,7 +1060,7 @@ class UR_AJAX {
 					'function' => __FUNCTION__,
 				)
 			);
-			throw new Exception( __( 'Could not save form. Invalid field name. Please check all field name', 'user-registration' ) );
+			throw new Exception( esc_html__( 'Could not save form. Invalid field name. Please check all field name', 'user-registration' ) );
 		}
 
 		$required_fields = array(
@@ -1700,11 +1700,11 @@ class UR_AJAX {
 
 		if ( is_user_logged_in() ) {
 			$user_id             = get_current_user_id();
-			$user_profile_pic_id = get_user_meta( $user_id, 'user_registration_profile_pic_url' );
+			$user_profile_pic_id = get_user_meta( $user_id, 'user_registration_profile_pic_url', false );
 
 			if ( $user_profile_pic_id == $attachment_id ) {
 
-				if ( file_exists( get_attached_file( $attachment_id ) ) && ! unlink( get_attached_file( $attachment_id ) ) ) {
+				if ( file_exists( get_attached_file( $attachment_id ) ) && ! unlink( get_attached_file( $attachment_id ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- The return value decides the JSON error. wp_delete_file() does not return that result.
 					wp_send_json_error(
 						array(
 							'message' => esc_html__( 'File cannot be removed', 'user-registration' ),

@@ -44,13 +44,13 @@ class MembershipGroups {
 	 * Enqueue scripts.
 	 */
 	public function enqueue_scripts() {
-		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] && ! in_array( // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+		if ( empty( $_GET['page'] ) || ( 'user-registration-membership' !== $_GET['page'] && ! in_array( // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			$_GET['page'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			array(
 				'add_groups',
 				'list_groups',
 			)
-		) ) {
+		) ) ) {
 			return;
 		}
 

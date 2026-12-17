@@ -22,7 +22,7 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 		 */
 		public function __construct() {
 			if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'manage_user_registration' ) ) {
-				return false;
+				return;
 			}
 			add_action( 'show_user_profile', array( $this, 'show_user_extra_fields' ) );
 			add_action( 'edit_user_profile', array( $this, 'show_user_extra_fields' ) );

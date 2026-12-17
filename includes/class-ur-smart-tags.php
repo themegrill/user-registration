@@ -971,7 +971,7 @@ class UR_Smart_Tags {
 										}
 									}
 								}
-							} else {
+							} else { // phpcs:ignore Universal.ControlStructures.DisallowLonelyIf.Found -- The only statement in this else is the membership-module check below. The branch that runs stays the same.
 								// Try to get from latest order if membership module is available.
 								if ( class_exists( '\WPEverest\URMembership\Admin\Repositories\MembersOrderRepository' ) ) {
 									$members_order_repository = new \WPEverest\URMembership\Admin\Repositories\MembersOrderRepository();

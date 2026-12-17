@@ -910,7 +910,7 @@ class UR_Form_Validation extends UR_Validation {
 		$response = apply_filters( $filter_hook, '' );
 
 		if ( ! empty( $response ) ) {
-			if ( ! defined( 'DOING_AJAX' ) || ! DOING_AJAX && ! ur_option_checked( 'user_registration_ajax_form_submission_on_edit_profile', false ) ) {
+			if ( ! defined( 'DOING_AJAX' ) || ( ! DOING_AJAX && ! ur_option_checked( 'user_registration_ajax_form_submission_on_edit_profile', false ) ) ) {
 				// A validator may return a single message instead of a list of them.
 				$response = is_array( $response ) ? array_values( $response ) : array( $response );
 				ur_add_notice( $response[0], 'error' );

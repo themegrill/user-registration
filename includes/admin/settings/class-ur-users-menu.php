@@ -1584,7 +1584,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 									function () use ( $enable_disable_count, $message ) {
 										printf(
 											"<div class='updated notice ur-users-notice is-dismissible'><p>%s %s</p></div>",
-											$enable_disable_count,
+											esc_html( $enable_disable_count ),
 											isset( $message ) ? $message : '', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										);
 									}

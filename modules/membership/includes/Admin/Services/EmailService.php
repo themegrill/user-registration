@@ -118,7 +118,7 @@ class EmailService {
 		$message  = get_option( 'user_registration_successfully_registered_email', $message );
 
 		$form_id          = ur_get_form_id_by_userid( $user_id );
-		$current_language = get_user_meta( $user_id, 'ur_registered_language' );
+		$current_language = get_user_meta( $user_id, 'ur_registered_language', false );
 
 		list( $message, $subject ) = user_registration_email_content_overrider( $form_id, $settings, $message, $subject );
 		$message                   = ur_get_translated_string( 'admin_texts_user_registration_successfully_registered_email', $message, $current_language, 'user_registration_successfully_registered_email' );
@@ -191,7 +191,7 @@ class EmailService {
 		$settings         = new UR_Settings_Admin_Email();
 		$message          = $settings->ur_get_admin_email();
 		$message          = get_option( 'user_registration_admin_email', $message );
-		$current_language = get_user_meta( $user_id, 'ur_registered_language' );
+		$current_language = get_user_meta( $user_id, 'ur_registered_language', false );
 
 		list( $message, $subject ) = user_registration_email_content_overrider( $form_id, $settings, $message, $subject );
 		$message                   = ur_get_translated_string( 'admin_texts_user_registration_successfully_registered_email', $message, $current_language, 'user_registration_successfully_registered_email' );

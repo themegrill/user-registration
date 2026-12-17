@@ -171,7 +171,7 @@ class UR_Install {
 		$path = UR_UPLOAD_PATH . 'profile-pictures';
 
 		if ( ! is_dir( $path ) ) {
-			mkdir( $path, 0777, true );
+			mkdir( $path, 0777, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Activation creates the profile-pictures directory. WP_Filesystem can stop and ask for credentials here.
 		}
 
 		delete_transient( 'ur_installing' );

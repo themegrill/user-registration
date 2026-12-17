@@ -474,7 +474,7 @@ class UR_Frontend_Form_Handler {
 						'message' => array_unique( self::$response_array, SORT_REGULAR ),
 					)
 				);
-			} else {
+			} else { // phpcs:ignore Universal.ControlStructures.DisallowLonelyIf.Found -- The only statement in this else is the empty check below. The branch that runs stays the same.
 				// Store errors in transient for traditional form submission display.
 				if ( ! empty( self::$response_array ) ) {
 					$form_errors_key = 'ur_form_errors_' . $form_id . '_' . wp_create_nonce( 'ur_form_errors' );

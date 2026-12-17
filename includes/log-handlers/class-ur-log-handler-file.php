@@ -150,7 +150,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 					@fclose( $temphandle ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write. The silence operator is left unchanged because removing it would change the error output.
 
 					if ( defined( 'FS_CHMOD_FILE' ) ) {
-						@chmod( $file, FS_CHMOD_FILE ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The silence operator is left unchanged because removing it would change the error output.
+						@chmod( $file, FS_CHMOD_FILE ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Applies the WordPress file mode to a log file. The silence operator is left unchanged because removing it would change the error output.
 					}
 				}
 			}
@@ -383,8 +383,8 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 			$this->close( $rename_from );
 		}
 
-		if ( is_writable( $rename_from ) ) {
-			return rename( $rename_from, $rename_to );
+		if ( is_writable( $rename_from ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Log rotation checks the local log file before renaming it.
+			return rename( $rename_from, $rename_to ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Rotates a log file in the local log directory. WP_Filesystem can stop and ask for credentials.
 		} else {
 			return false;
 		}

@@ -141,7 +141,7 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 		$has_checkbox = get_post_meta( $post->ID, 'urcr_meta_checkbox', true ) === 'on';
 		$is_migrated  = in_array( $post->ID, $migrated_ids, true );
 
-		if ( $has_checkbox && ! $is_migrated || $is_migrated ) {
+		if ( ( $has_checkbox && ! $is_migrated ) || $is_migrated ) {
 			return true; // Show metabox for posts with checkbox that haven't been migrated.
 		}
 

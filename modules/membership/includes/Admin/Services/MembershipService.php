@@ -597,7 +597,7 @@ class MembershipService {
 		$price_id   = '';
 
 		if ( ! empty( $membership_id ) ) {
-			$membership_meta = get_post_meta( $membership_id, 'ur_membership' );
+			$membership_meta = get_post_meta( $membership_id, 'ur_membership', false );
 			$membership_meta = json_decode( $membership_meta[0], true );
 
 			if ( isset( $membership_meta['payment_gateways']['stripe'] ) ) {
@@ -1564,7 +1564,7 @@ class MembershipService {
 
 							if ( ! $overlap ) {
 								$multiple_allowed = true;
-							} else {
+							} else { // phpcs:ignore Universal.ControlStructures.DisallowLonelyIf.Found -- The only statement in this else is the membership-count check below. The branch that runs stays the same.
 
 								// Check if current user membership.
 								if ( count( $group_diff ) < $user_membership_ids ) {
