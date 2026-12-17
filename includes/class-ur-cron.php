@@ -95,7 +95,6 @@ class UR_Cron {
 			wp_schedule_event( time(), 'hourly', 'urm_missed_payment_events_check' );
 		}
 	}
-
 }
 
 $user_registration_cron = new UR_Cron();
