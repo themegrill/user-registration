@@ -108,8 +108,14 @@ eval( // phpcs:ignore Squiz.PHP.Eval.Discouraged
 			$data = array( "membership_data" => array( "membership" => 5, "payment_method" => $method ) );
 			return $this->prepare_orders_data( $data, 76, array( "ID" => 7 ), null, $is_renewal )["orders_data"]["total_amount"];
 		}
+		public function trial( $method, $is_renewal ) {
+			$data = array( "membership_data" => array( "membership" => 5, "payment_method" => $method ) );
+			return $this->prepare_orders_data( $data, 76, array( "ID" => 7 ), null, $is_renewal )["orders_data"]["trial_status"];
+		}
 		public function check() {
 			$GLOBALS["renewal_behaviour"] = "manual";
+			security_assert( "off" === $this->trial( "stripe", true ), "A manual Stripe renewal of a trial plan is not recorded as a trial" );
+			security_assert( "on" === $this->trial( "stripe", false ), "A first purchase of a trial plan is still recorded as a trial" );
 			security_assert( "420.00" === $this->total( "stripe", true ), "A manual Stripe renewal of a trial plan is recorded at full price, as Stripe charges it" );
 			security_assert( "0.00" === $this->total( "stripe", false ), "A first purchase of a trial plan is still recorded at 0" );
 			security_assert( "0.00" === $this->total( "paypal", true ), "A PayPal renewal keeps its trial and stays at 0" );
