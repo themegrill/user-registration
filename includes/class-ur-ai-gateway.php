@@ -237,6 +237,7 @@ class UR_AI_Gateway {
 		$settings                     = UR_AI_Settings::catalog( array_keys( $types ) );
 		$settings['email_tools']      = UR_AI_Email_Tools::catalog();
 		$settings['membership_plans'] = UR_AI_Memberships::options();
+		$settings['content_access']   = UR_AI_Content_Access::catalog();
 
 		if ( '' !== $change ) {
 			return self::request(

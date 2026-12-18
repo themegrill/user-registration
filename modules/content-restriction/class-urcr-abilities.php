@@ -492,6 +492,51 @@ class URCR_Abilities {
 	}
 
 	/**
+	 * Give a membership's own rule more content to open up, like the Access tab of the plan does.
+	 *
+	 * The rule is created when the plan has none. Targets already on it are kept.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param int     $membership_id Membership post ID.
+	 * @param array[] $targets       Targets with `type`, `values` and, for a taxonomy, `taxonomy`.
+	 * @return int|WP_Error Rule ID.
+	 */
+	public static function add_membership_targets( $membership_id, $targets ) {
+		if ( ! function_exists( 'urcr_create_membership_rule' ) || ! function_exists( 'urcr_get_membership_rule_data' ) || ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
+			return self::invalid( __( 'Membership access rules are not available on this site.', 'user-registration' ) );
+		}
+
+		urcr_create_membership_rule( $membership_id );
+
+		$data = urcr_get_membership_rule_data( $membership_id );
+
+		if ( ! $data ) {
+			return self::invalid( __( 'The access rule of this membership could not be read.', 'user-registration' ) );
+		}
+
+		unset( $data['id'], $data['title'] );
+
+		$next    = self::id_maker();
+		$current = isset( $data['target_contents'] ) && is_array( $data['target_contents'] ) ? $data['target_contents'] : array();
+
+		foreach ( $targets as $target ) {
+			$built = self::target( $target, $next() );
+
+			if ( is_wp_error( $built ) ) {
+				return $built;
+			}
+
+			$current[] = $built;
+		}
+
+		$data['target_contents'] = $current;
+		$rule_id                 = urcr_create_or_update_membership_rule( $membership_id, array( 'access_rule_data' => $data ) );
+
+		return $rule_id ? (int) $rule_id : self::invalid( __( 'The access rule of this membership could not be saved.', 'user-registration' ) );
+	}
+
+	/**
 	 * Update a rule through the rules API, keeping the parts that were not given.
 	 *
 	 * @since 5.3.4

@@ -163,6 +163,7 @@ class UR_AI_Memberships {
 			'trial'    => in_array( 'subscription', self::types(), true ),
 			'currency' => get_option( 'user_registration_payment_currency', 'USD' ),
 			'existing' => array_slice( array_values( self::available() ), 0, 30 ),
+			'all'      => array_slice( array_values( self::existing() ), 0, 60 ),
 		);
 	}
 
@@ -433,6 +434,7 @@ class UR_AI_Memberships {
 	 */
 	public static function create( $plans, $title ) {
 		$ids     = array();
+		$map     = array();
 		$message = '';
 
 		foreach ( $plans as $plan ) {
@@ -458,7 +460,8 @@ class UR_AI_Memberships {
 				continue;
 			}
 
-			$ids[] = (int) $result['id'];
+			$ids[]                              = (int) $result['id'];
+			$map[ strtolower( $plan['name'] ) ] = (int) $result['id'];
 		}
 
 		if ( ! $ids ) {
@@ -481,6 +484,7 @@ class UR_AI_Memberships {
 		return array(
 			'group_id' => (int) $group['id'],
 			'plan_ids' => $ids,
+			'plan_map' => $map,
 		);
 	}
 

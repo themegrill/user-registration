@@ -50,6 +50,11 @@ class UR_AI_Form_Builder {
 			$left_out[] = __( 'Subscription plans (they need User Registration Pro)', 'user-registration' );
 		}
 
+		$access = UR_AI_Content_Access::resolve(
+			isset( $data['membership_access'] ) ? $data['membership_access'] : array(),
+			array_merge( wp_list_pluck( $new_plans, 'name' ), array_values( UR_AI_Memberships::existing() ) )
+		);
+
 		if ( $new_plans ) {
 			$needs = array_values(
 				array_filter(
@@ -257,8 +262,9 @@ class UR_AI_Form_Builder {
 			'email_tool'           => UR_AI_Email_Tools::clean( isset( $data['email_tool'] ) ? $data['email_tool'] : array() ),
 			'question'             => $question,
 			'form_settings'        => $form_settings,
-			'settings'             => array_merge( UR_AI_Settings::describe( $form_settings ), UR_AI_Email_Tools::describe( $email_plan ), $field_setting_lines, UR_AI_Memberships::describe( $new_plans ) ),
-			'settings_skipped'     => $skipped,
+			'settings'             => array_merge( UR_AI_Settings::describe( $form_settings ), UR_AI_Email_Tools::describe( $email_plan ), $field_setting_lines, UR_AI_Memberships::describe( $new_plans ), UR_AI_Content_Access::describe( $access['items'] ) ),
+			'settings_skipped'     => array_merge( $skipped, $access['skipped'] ),
+			'membership_access'    => $access['items'],
 			'fields'               => $fields,
 			'summary'              => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
 			'left_out'             => array_values( array_unique( $left_out ) ),
@@ -686,6 +692,36 @@ class UR_AI_Form_Builder {
 	}
 
 	/**
+	 * Whether the request talks about memberships, even with a spelling mistake like "memberhsip".
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param string $prompt What the admin asked for.
+	 * @return bool
+	 */
+	public static function mentions_membership( $prompt ) {
+		if ( preg_match( '/\b(member|members|membership|memberships|plans?|tiers?|subscriptions?|subscribers?)\b/i', $prompt ) ) {
+			return true;
+		}
+
+		$words = array( 'membership', 'memberships', 'subscription', 'subscriptions', 'subscriber', 'subscribers' );
+
+		foreach ( preg_split( '/[^a-z]+/', strtolower( $prompt ), -1, PREG_SPLIT_NO_EMPTY ) as $word ) {
+			if ( strlen( $word ) < 6 ) {
+				continue;
+			}
+
+			foreach ( $words as $known ) {
+				if ( abs( strlen( $word ) - strlen( $known ) ) <= 2 && levenshtein( $word, $known ) <= 2 ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Make sure a request about members or memberships gets the membership field.
 	 *
 	 * @since 5.3.5
@@ -699,7 +735,7 @@ class UR_AI_Form_Builder {
 			return $form;
 		}
 
-		if ( ! preg_match( '/\b(member|members|membership|memberships|plans?|tiers?|subscriptions?|subscribers?)\b/i', $prompt ) ) {
+		if ( ! self::mentions_membership( $prompt ) ) {
 			$form['fields'] = array_values(
 				array_filter(
 					$form['fields'],
@@ -756,6 +792,7 @@ class UR_AI_Form_Builder {
 		$none       = false;
 		$data       = array();
 		$group      = 0;
+		$made       = array();
 
 		if ( ! empty( $preview['new_memberships'] ) ) {
 			$made = UR_AI_Memberships::create( $preview['new_memberships'], $title );
@@ -765,6 +802,17 @@ class UR_AI_Form_Builder {
 			}
 
 			$group = $made['group_id'];
+		}
+
+		if ( ! empty( $preview['membership_access'] ) ) {
+			$existing = array_change_key_case( array_flip( UR_AI_Memberships::existing() ) );
+			$plan_ids = array_merge( $existing, isset( $made['plan_map'] ) ? $made['plan_map'] : array() );
+			$access   = UR_AI_Content_Access::resolve( $preview['membership_access'], array_keys( $plan_ids ) );
+			$applied  = UR_AI_Content_Access::apply( $access['targets'], $plan_ids );
+
+			if ( is_wp_error( $applied ) ) {
+				return $applied;
+			}
 		}
 
 		$auto = ! empty( $preview['form_settings']['auto_password'] );
