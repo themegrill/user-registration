@@ -23,7 +23,8 @@ defined( 'ABSPATH' ) || exit;
 					overflow: auto;
 					-webkit-overflow-scrolling: auto;
 					margin: 0;
-					min-height: 100vh;
+					/* No 100vh here: the Thickbox modal is sized from the body height. */
+					min-height: 0;
 				}
 
 				.ur-email-preview-container a {
