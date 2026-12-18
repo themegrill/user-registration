@@ -330,7 +330,10 @@ class URCR_Frontend {
 					do_action( 'urcr_pre_content_restriction_applied', $restriction_rule, $post );
 
 					if ( ! is_singular() ) {
-						$this->apply_loop_content_restriction( $restriction_rule );
+						// The WooCommerce shop loop prints products, not the_content, so its handler must run first.
+						if ( ! apply_filters( 'urcr_restrict_page', false, $restriction_rule, $post ) ) {
+							$this->apply_loop_content_restriction( $restriction_rule );
+						}
 						do_action( 'urcr_post_content_restriction_applied', $restriction_rule, $post );
 						return $template;
 					}
