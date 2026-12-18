@@ -127,3 +127,39 @@ security_assert( $result['loop'], 'A non shop archive still gets the loop conten
 // Shop page, visitor with access: nothing is restricted.
 $result = whole_site_run( true, true );
 security_assert( 0 === $GLOBALS['restrict_page_calls'] && ! $result['loop'], 'A visitor with access keeps the shop page untouched' );
+
+class WP_Query {
+	public $posts         = array( 'product' );
+	public $post_count    = 1;
+	public $found_posts   = 1;
+	public $max_num_pages = 1;
+}
+function is_shop() {
+	return 'shop' === $GLOBALS['view']; }
+function is_post_type_archive( $type ) {
+	return 'archive' === $GLOBALS['view']; }
+function is_product_taxonomy() {
+	return 'taxonomy' === $GLOBALS['view']; }
+function remove_all_actions( $hook ) {}
+function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
+	$GLOBALS['actions'][] = $hook; }
+function do_shortcode( $content ) {
+	return $content; }
+eval( security_function( 'modules/functions-ur-modules.php', 'urwc_handle_shop_restriction' ) );
+
+function shop_handler_run( $view ) {
+	$GLOBALS['view']     = $view;
+	$GLOBALS['actions']  = array();
+	$GLOBALS['wp_query'] = new WP_Query();
+	$handled             = urwc_handle_shop_restriction( false, array( 'actions' => array( array( 'type' => 'message' ) ) ), null );
+	return array( $handled, $GLOBALS['wp_query']->post_count, $GLOBALS['actions'] );
+}
+
+// The real shop handler hides the product loop on the shop and on product taxonomy archives, and ignores other views.
+foreach ( array( 'shop', 'archive', 'taxonomy' ) as $view ) {
+	list( $handled, $count, $actions ) = shop_handler_run( $view );
+	security_assert( true === $handled && 0 === $count, "The product loop is emptied on the {$view} view" );
+	security_assert( in_array( 'woocommerce_before_main_content', $actions, true ), "The rule message is queued on the {$view} view" );
+}
+list( $handled, $count, $actions ) = shop_handler_run( 'other' );
+security_assert( false === $handled && 1 === $count && array() === $actions, 'Any other view is left alone by the shop handler' );

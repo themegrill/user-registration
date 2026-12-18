@@ -748,7 +748,7 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 	 */
 	function urwc_handle_shop_restriction( $handled, $access_rule, $post ) {
 
-		if ( ! function_exists( 'is_shop' ) || ( ! is_shop() && ! is_post_type_archive( 'product' ) ) ) {
+		if ( ! function_exists( 'is_shop' ) || ( ! is_shop() && ! is_post_type_archive( 'product' ) && ! is_product_taxonomy() ) ) {
 			return $handled;
 		}
 
@@ -806,8 +806,21 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 		remove_all_actions( 'woocommerce_after_shop_loop_item' );
 		remove_all_actions( 'woocommerce_after_shop_loop' );
 
-		add_action( 'woocommerce_no_products_found', 'ob_start', 0 );
-		add_action( 'woocommerce_no_products_found', 'ob_end_clean', PHP_INT_MAX, 0 );
+		// Closures, not the bare function names: a theme firing this hook with arguments would pass them to ob_start() and break the page.
+		add_action(
+			'woocommerce_no_products_found',
+			function () {
+				ob_start();
+			},
+			0
+		);
+		add_action(
+			'woocommerce_no_products_found',
+			function () {
+				ob_end_clean();
+			},
+			PHP_INT_MAX
+		);
 
 		add_action(
 			'wp_head',

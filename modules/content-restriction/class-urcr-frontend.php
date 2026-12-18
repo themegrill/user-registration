@@ -662,6 +662,9 @@ class URCR_Frontend {
 							 * $post->post_content (e.g. WooCommerce archives). Return true to skip the
 							 * default urcr_apply_content_restriction() call.
 							 *
+							 * Also applied by restrict_whole_site() on non-singular views (archives, product listings), where
+							 * $post can be the global post or the queried object rather than a WP_Post.
+							 *
 							 * @since x.x.x
 							 * @param bool  $handled     Whether restriction was already handled. Default false.
 							 * @param array $access_rule The current access rule array.
