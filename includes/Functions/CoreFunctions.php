@@ -72,6 +72,47 @@ if ( ! function_exists( 'ur_membership_remove_unrelated_notices' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_membership_get_stored_fields' ) ) {
+	/**
+	 * Read a membership's Status/Type from post_content, with ur_membership meta as the Type fallback.
+	 *
+	 * The post_content column is decoded as stored first, then unslashed, so rows saved either way keep decoding.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param object $membership Membership post object.
+	 *
+	 * @return array{content:array,type:string,status:mixed,content_valid:bool}
+	 */
+	function ur_membership_get_stored_fields( $membership ) {
+		$raw_content = (string) $membership->post_content;
+		$content     = json_decode( $raw_content, true );
+
+		if ( ! is_array( $content ) ) {
+			$content = json_decode( wp_unslash( $raw_content ), true );
+		}
+
+		$content_valid = is_array( $content );
+		$content       = $content_valid ? $content : array();
+		$type          = ! empty( $content['type'] ) ? (string) $content['type'] : '';
+
+		if ( '' === $type ) {
+			$meta = json_decode( wp_unslash( (string) get_post_meta( $membership->ID, 'ur_membership', true ) ), true );
+
+			if ( is_array( $meta ) && ! empty( $meta['type'] ) ) {
+				$type = (string) $meta['type'];
+			}
+		}
+
+		return array(
+			'content'       => $content,
+			'type'          => $type,
+			'status'        => array_key_exists( 'status', $content ) ? $content['status'] : null,
+			'content_valid' => $content_valid,
+		);
+	}
+}
+
 if ( ! function_exists( 'ur_membership_verify_nonce' ) ) {
 	/**
 	 * Verify the nonce for AJAX requests.

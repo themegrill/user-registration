@@ -148,45 +148,6 @@ class ListTable extends \UR_List_Table {
 	}
 
 	/**
-	 * Decode list-table Status/Type fields from post_content, with meta fallback for type.
-	 *
-	 * Status lives only in post_content. Type is duplicated in ur_membership meta, which the
-	 * edit screen already trusts — so a malformed/empty post_content must not blank the Plan
-	 * column or silently show Status as off.
-	 *
-	 * @since x.x.x
-	 *
-	 * @param object $membership Membership post object.
-	 * @return array{type:string,status:mixed,content_valid:bool}
-	 */
-	private function get_membership_list_fields( $membership ) {
-		$raw_content = (string) $membership->post_content;
-		$content     = json_decode( $raw_content, true );
-
-		// Rows saved with slashed JSON only decode after unslashing; unslashing first would break escaped quotes.
-		if ( ! is_array( $content ) ) {
-			$content = json_decode( wp_unslash( $raw_content ), true );
-		}
-
-		$content_valid = is_array( $content );
-		$type          = ( $content_valid && ! empty( $content['type'] ) ) ? (string) $content['type'] : '';
-		$status        = ( $content_valid && array_key_exists( 'status', $content ) ) ? $content['status'] : null;
-
-		if ( '' === $type ) {
-			$meta = json_decode( wp_unslash( (string) get_post_meta( $membership->ID, 'ur_membership', true ) ), true );
-			if ( is_array( $meta ) && ! empty( $meta['type'] ) ) {
-				$type = (string) $meta['type'];
-			}
-		}
-
-		return array(
-			'type'          => $type,
-			'status'        => $status,
-			'content_valid' => $content_valid,
-		);
-	}
-
-	/**
 	 * Explicit marker when post_content is not valid Status/Type JSON.
 	 *
 	 * @since x.x.x
@@ -207,7 +168,7 @@ class ListTable extends \UR_List_Table {
 	 * @return string
 	 */
 	public function column_status( $membership ) {
-		$fields = $this->get_membership_list_fields( $membership );
+		$fields = ur_membership_get_stored_fields( $membership );
 
 		if ( ! $fields['content_valid'] ) {
 			return $this->render_invalid_membership_data_indicator();
@@ -239,7 +200,7 @@ class ListTable extends \UR_List_Table {
 	 * @return string
 	 */
 	public function column_membership_type( $membership ) {
-		$fields = $this->get_membership_list_fields( $membership );
+		$fields = ur_membership_get_stored_fields( $membership );
 		$type   = $fields['type'];
 
 		if ( '' === $type ) {

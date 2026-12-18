@@ -510,17 +510,31 @@ class AJAX {
 		}
 		ur_membership_verify_nonce( 'ur_membership' );
 
-		$data         = json_decode( wp_unslash( $_POST['membership_data'] ), true );
-		$post         = get_post( $data['ID'] );
-		$post_content = json_decode( wp_unslash( $post->post_content ), true );
+		$data = json_decode( wp_unslash( $_POST['membership_data'] ), true );
+		$post = ! empty( $data['ID'] ) ? get_post( $data['ID'] ) : null;
 
-		// Malformed post_content: rebuild minimal JSON, recovering type from ur_membership meta.
-		if ( ! is_array( $post_content ) ) {
-			$post_content = array();
-			$meta         = json_decode( wp_unslash( (string) get_post_meta( $post->ID, 'ur_membership', true ) ), true );
-			if ( is_array( $meta ) && ! empty( $meta['type'] ) ) {
-				$post_content['type'] = sanitize_text_field( $meta['type'] );
+		if ( ! $post || 'ur_membership' !== $post->post_type ) {
+			wp_send_json_error(
+				array(
+					'message' => esc_html__( 'Sorry, this membership could not be found.', 'user-registration' ),
+				)
+			);
+		}
+
+		$fields       = ur_membership_get_stored_fields( $post );
+		$post_content = $fields['content'];
+
+		// Malformed post_content: rebuild minimal JSON with the type recovered from ur_membership meta.
+		if ( ! $fields['content_valid'] ) {
+			if ( '' === $fields['type'] ) {
+				wp_send_json_error(
+					array(
+						'message' => esc_html__( 'This membership has invalid data. Please save it from the edit screen first.', 'user-registration' ),
+					)
+				);
 			}
+
+			$post_content['type'] = sanitize_text_field( $fields['type'] );
 		}
 
 		$post_content['status'] = $data['status'];
