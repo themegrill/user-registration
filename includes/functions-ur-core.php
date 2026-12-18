@@ -1565,6 +1565,87 @@ function ur_load_form_field_class( $class_key ) {
 }
 
 /**
+ * Append option keys to labels that share the same display text.
+ *
+ * Leaves unique labels unchanged so dropdowns stay uncluttered when there
+ * are no naming collisions.
+ *
+ * @param array $options Associative array of value => label.
+ * @return array
+ */
+function ur_disambiguate_duplicate_option_labels( $options ) {
+	if ( empty( $options ) || ! is_array( $options ) ) {
+		return $options;
+	}
+
+	$counts = array_count_values( array_map( 'strval', array_values( $options ) ) );
+
+	foreach ( $options as $key => $label ) {
+		$label_key = (string) $label;
+		if ( isset( $counts[ $label_key ] ) && $counts[ $label_key ] > 1 ) {
+			/* translators: 1: option label, 2: option key/slug */
+			$options[ $key ] = sprintf( __( '%1$s (%2$s)', 'user-registration' ), $label, $key );
+		}
+	}
+
+	return $options;
+}
+
+/**
+ * Like wp_dropdown_pages(), but appends page IDs when titles collide.
+ *
+ * Scoped to this call via a temporary list_pages filter so WordPress core
+ * page dropdowns elsewhere are unaffected.
+ *
+ * @param array|string $args Arguments for wp_dropdown_pages().
+ * @return string HTML select markup.
+ */
+function ur_dropdown_pages( $args ) {
+	$args         = wp_parse_args( $args );
+	$args['echo'] = 0;
+
+	$duplicate_titles = array();
+	$pages            = get_pages( $args );
+
+	if ( ! empty( $pages ) ) {
+		$title_counts = array();
+
+		foreach ( $pages as $page ) {
+			if ( '' === $page->post_title ) {
+				continue;
+			}
+
+			if ( ! isset( $title_counts[ $page->post_title ] ) ) {
+				$title_counts[ $page->post_title ] = 0;
+			}
+
+			++$title_counts[ $page->post_title ];
+		}
+
+		foreach ( $title_counts as $title => $count ) {
+			if ( $count > 1 ) {
+				$duplicate_titles[ $title ] = true;
+			}
+		}
+	}
+
+	$callback = function ( $title, $page ) use ( $duplicate_titles ) {
+		if ( isset( $duplicate_titles[ $page->post_title ] ) ) {
+			/* translators: 1: page title, 2: page ID */
+			$title = sprintf( __( '%1$s (ID: %2$d)', 'user-registration' ), $title, $page->ID );
+		}
+
+		return $title;
+	};
+
+	add_filter( 'list_pages', $callback, 10, 2 );
+	$output = wp_dropdown_pages( $args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML select markup; echo is forced off above.
+	remove_filter( 'list_pages', $callback, 10 );
+
+	return $output;
+}
+
+/**
  * List of all roles
  *
  * @return array $all_roles
@@ -1592,7 +1673,9 @@ function ur_get_default_admin_roles() {
 	 *
 	 * @param array $all_roles An array of all available user roles.
 	 */
-	return apply_filters( 'user_registration_user_default_roles', $all_roles );
+	$all_roles = apply_filters( 'user_registration_user_default_roles', $all_roles );
+
+	return ur_disambiguate_duplicate_option_labels( $all_roles );
 }
 
 if ( ! function_exists( 'ur_registration_role_is_privileged' ) ) {
@@ -11107,7 +11190,7 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 					$settings .= '<div class="user-registration-login-form-global-settings single_select_page form-row" ' . ( ( isset( $value['display'] ) && 'none' === $value['display'] ) ? 'style="display:none"' : '' ) . ' data-field-key="' . esc_attr( $value['field-key'] ) . '">';
 					$settings .= '<label for="' . esc_attr( $value['id'] ) . '">' . esc_html( $value['title'] ) . ' ' . wp_kses_post( $tooltip_html ) . '</label>';
 					$settings .= '<div class="user-registration-login-form-global-settings--field">';
-					$settings .= str_replace( ' id=', " data-placeholder='" . esc_attr__( 'Select a page&hellip;', 'user-registration' ) . "' style='" . esc_attr( $value['css'] ) . "' class='" . esc_attr( $value['class'] ) . "' id=", wp_dropdown_pages( $args ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					$settings .= str_replace( ' id=', " data-placeholder='" . esc_attr__( 'Select a page&hellip;', 'user-registration' ) . "' style='" . esc_attr( $value['css'] ) . "' class='" . esc_attr( $value['class'] ) . "' id=", ur_dropdown_pages( $args ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					$settings .= wp_kses_post( $description );
 					$settings .= '</div>';
 					$settings .= '</div>';
