@@ -27,6 +27,7 @@ require UR_ABSPATH . 'includes/functions-ur-account.php';
 require UR_ABSPATH . 'includes/functions-ur-deprecated.php';
 
 UR_Abilities::init();
+UR_AI_Gateway::init();
 
 /**
  * Define a constant if it is not already defined.
@@ -3715,7 +3716,7 @@ if ( ! function_exists( 'user_registration_pro_get_field_data' ) ) {
 	function user_registration_pro_get_field_data( $form_id, $field_name ) {
 		$args      = array(
 			'post_type'   => 'user_registration',
-			'post_status' => 'publish',
+			'post_status' => array( 'publish', 'draft' ),
 			'post__in'    => array( $form_id ),
 		);
 		$post_data = get_posts( $args );
