@@ -514,7 +514,7 @@ class AJAX {
 		$post         = get_post( $data['ID'] );
 		$post_content = json_decode( wp_unslash( $post->post_content ), true );
 
-		// Empty/malformed post_content previously wrote array-access-on-null and dropped type.
+		// Malformed post_content: rebuild minimal JSON, recovering type from ur_membership meta.
 		if ( ! is_array( $post_content ) ) {
 			$post_content = array();
 			$meta         = json_decode( wp_unslash( (string) get_post_meta( $post->ID, 'ur_membership', true ) ), true );
