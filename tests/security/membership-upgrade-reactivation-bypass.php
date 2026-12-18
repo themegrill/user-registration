@@ -144,6 +144,7 @@ namespace {
 	security_assert( array() === $GLOBALS['subscription_updates'], 'A fabricated payment method does not rewrite the subscription row' );
 
 	$GLOBALS['subscription_updates'] = array();
+	$GLOBALS['user_meta']            = array();
 	$build_runner->payment_method    = 'authorize';
 	$build_runner->build_response(
 		array(
@@ -158,8 +159,8 @@ namespace {
 			),
 		)
 	);
-	security_assert( array() === $GLOBALS['subscription_updates'], 'Authorize defers the subscription rewrite until payment confirms' );
-	security_assert( ! empty( $GLOBALS['user_meta'][7]['urm_next_subscription_data'] ), 'Authorize stores urm_next_subscription_data instead of promoting the row' );
+	security_assert( array( array( 5, array( 'item_id' => 99, 'status' => 'pending' ) ) ) === $GLOBALS['subscription_updates'], 'Authorize updates the subscription immediately so the add-on can find the destination plan row' );
+	security_assert( empty( $GLOBALS['user_meta'][7]['urm_next_subscription_data'] ), 'Authorize does not defer via urm_next_subscription_data' );
 
 	$GLOBALS['subscription_updates'] = array();
 	$build_runner->payment_method    = 'free';
