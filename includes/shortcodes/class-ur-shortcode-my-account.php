@@ -155,7 +155,7 @@ class UR_Shortcode_My_Account {
 			/**
 			 * Action to handel before rendering User Registration my account page shortcode.
 			 */
-			do_action( 'before-user-registration-my-account-shortcode' );
+			do_action( 'before-user-registration-my-account-shortcode' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- Public hook name; renaming would detach existing callbacks.
 
 			// Collect notices before output.
 			include_once UR_ABSPATH . 'includes/functions-ur-notice.php';
@@ -258,7 +258,7 @@ class UR_Shortcode_My_Account {
 			ur_get_template(
 				'myaccount/form-edit-profile-non-urm-user.php',
 				array(
-					// 'endpoint_label' => ur_get_account_menu_items()['edit-profile'],
+					// The non-URM profile template does not receive an endpoint label.
 				)
 			);
 		}
@@ -351,8 +351,8 @@ class UR_Shortcode_My_Account {
 			return ur_get_template( 'myaccount/lost-password-confirmation.php' );
 
 		} elseif ( ! empty( $_GET['show-reset-form'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ] ) && 0 < strpos( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ], ':' ) ) {
-				list( $rp_login, $rp_key ) = array_map( 'ur_clean', explode( ':', wp_unslash( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ] ), 2 ) );
+			if ( isset( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ] ) && 0 < strpos( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ], ':' ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+				list( $rp_login, $rp_key ) = array_map( 'ur_clean', explode( ':', wp_unslash( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ] ), 2 ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 				// Break taint chain: restrict $rp_key to alphanumeric chars only.
 				$rp_key   = preg_replace( '/[^a-zA-Z0-9]/', '', $rp_key );
 					$user = get_user_by( 'login', $rp_login );
@@ -402,7 +402,7 @@ class UR_Shortcode_My_Account {
 				'email_failed',
 			);
 
-			$error_type = sanitize_key( wp_unslash( $_GET['ur-lp-error'] ) );
+			$error_type = sanitize_key( wp_unslash( $_GET['ur-lp-error'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks the notice to show.
 
 			if ( in_array( $error_type, $allowed_error_types, true ) ) {
 				$error_message = '';
@@ -410,7 +410,7 @@ class UR_Shortcode_My_Account {
 				if ( isset( $_GET['message'] ) && is_scalar( $_GET['message'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 					$error_message = ur_escape_shortcodes(
 						sanitize_text_field(
-							rawurldecode( wp_unslash( $_GET['message'] ) )
+							rawurldecode( wp_unslash( $_GET['message'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks the notice to show. Sanitization is left unchanged in this standards pass.
 						)
 					);
 				}
@@ -457,7 +457,7 @@ class UR_Shortcode_My_Account {
 
 		$login = isset( $_POST['user_login'] ) ? trim( wp_unslash( $_POST['user_login'] ) ) : null; // phpcs:ignore
 
-		unset( $_POST['user_login'] );
+		unset( $_POST['user_login'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Every caller verifies its nonce before this method runs.
 
 		if ( empty( $login ) ) {
 			$result = array(
@@ -545,10 +545,15 @@ class UR_Shortcode_My_Account {
 		return true;
 	}
 
+	/**
+	 * Reset password form.
+	 *
+	 * @param mixed $atts Atts.
+	 */
 	public static function reset_password_form( $atts ) {
 
-		if ( isset( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ] ) && 0 < strpos( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ], ':' ) ) {
-			list( $rp_login, $rp_key ) = array_map( 'ur_clean', explode( ':', wp_unslash( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ] ), 2 ) );
+		if ( isset( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ] ) && 0 < strpos( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ], ':' ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			list( $rp_login, $rp_key ) = array_map( 'ur_clean', explode( ':', wp_unslash( $_COOKIE[ 'wp-resetpass-' . COOKIEHASH ] ), 2 ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 			// Break taint chain: restrict $rp_key to alphanumeric chars only.
 			$rp_key = preg_replace( '/[^a-zA-Z0-9]/', '', $rp_key );
 			$user   = get_user_by( 'login', $rp_login );

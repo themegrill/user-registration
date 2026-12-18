@@ -10,11 +10,17 @@
  * @version   5.0.0
  * @since     5.0.0
  */
+
 if ( ! class_exists( 'UR_Settings_License' ) ) {
 	/**
 	 * UR_Settings_License Class
 	 */
 	class UR_Settings_License extends UR_Settings_Page {
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
 		private static $_instance = null;
 		/**
 		 * Constructor.
@@ -25,6 +31,9 @@ if ( ! class_exists( 'UR_Settings_License' ) ) {
 			parent::__construct();
 			$this->handle_hooks();
 		}
+		/**
+		 * Get instance.
+		 */
 		public static function get_instance() {
 			if ( null === self::$_instance ) {
 				self::$_instance = new self();
@@ -102,7 +111,19 @@ if ( ! class_exists( 'UR_Settings_License' ) ) {
 					$settings['sections']['license_options_settings']['desc']        = '';
 					$settings['sections']['license_options_settings']['before_desc'] = wp_kses_post( '<div class="urm_license_setting_notice urm_install_pro_notice"><h3><span class="dashicons dashicons-info-outline notice-icon"></span>' . __( 'Complete Your Pro Setup', 'user-registration' ) . '</h3><p>' . __( 'Your license is activated, but User Registration & Membership pro plugin needs to be installed to unlock all features. This is a one-time setup that takes less than a minute.', 'user-registration' ) . '</p><button class="button install_pro_version_button">' . __( 'Install Pro Version', 'user-registration' ) . '</button></div>' );
 				} else {
-					$settings['sections']['license_options_settings']['before_desc'] = sprintf( __( 'You\'re currently using the free version of User Registration & Membership.<br>You can continue using all free features without any limitations.<br><br>Want more? <a target="_blank" href="%s">Upgrade to Pro</a> to unlock advanced features and premium support.<br>Already purchased Pro? Enter your license key below and we\'ll automatically upgrade you to Pro.', 'user-registration' ), esc_url( ur_utm_url( 'https://wpuserregistration.com/upgrade/', array( 'source' => 'ur-license-setting', 'medium' => 'upgrade-link' ) ) ) );
+					$settings['sections']['license_options_settings']['before_desc'] = sprintf(
+						/* translators: %s: upgrade page URL. */
+						__( 'You\'re currently using the free version of User Registration & Membership.<br>You can continue using all free features without any limitations.<br><br>Want more? <a target="_blank" href="%s">Upgrade to Pro</a> to unlock advanced features and premium support.<br>Already purchased Pro? Enter your license key below and we\'ll automatically upgrade you to Pro.', 'user-registration' ),
+						esc_url(
+							ur_utm_url(
+								'https://wpuserregistration.com/upgrade/',
+								array(
+									'source' => 'ur-license-setting',
+									'medium' => 'upgrade-link',
+								)
+							)
+						)
+					);
 				}
 			} elseif ( $license_key ) {
 					$settings['sections']['license_options_settings']['before_desc'] = __( 'Your Pro license is active! Enjoy all premium features and priority support.', 'user-registration' );
@@ -141,10 +162,13 @@ if ( ! class_exists( 'UR_Settings_License' ) ) {
 						'id'   => 'user_registration_license_section_settings',
 					),
 				);
-				$GLOBALS['hide_save_button'] = true;
+				$GLOBALS['hide_save_button']                                  = true;
 			}
 			return $settings;
 		}
+		/**
+		 * User registration license setting label.
+		 */
 		public function user_registration_license_setting_label() {
 			return esc_html__( 'Activate License', 'user-registration' );
 		}
@@ -189,6 +213,11 @@ if ( ! class_exists( 'UR_Settings_License' ) ) {
 
 			return $settings;
 		}
+		/**
+		 * User registration license setting classes.
+		 *
+		 * @param mixed $classes Classes.
+		 */
 		public function user_registration_license_setting_classes( $classes ) {
 			$classes[] = 'license_setting_save_button';
 			return $classes;

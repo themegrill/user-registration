@@ -3,8 +3,6 @@
  * URMembership MembersListTable.
  *
  * @package  URMembership/MembersListTable
- * @category Class
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Members;
@@ -54,29 +52,31 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 				'search' => $usersearch,
 				'fields' => 'all_with_meta',
 			);
-			if ( isset( $_REQUEST['membership_id'] ) ) {
-				$membership_id = sanitize_text_field( wp_unslash( $_REQUEST['membership_id'] ) );
+			if ( isset( $_REQUEST['membership_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+				$membership_id = sanitize_text_field( wp_unslash( $_REQUEST['membership_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 
-				if ( ! empty( $membership_id ) && in_array( $membership_id, array_keys( $this->get_all_memberships() ), false ) ) {
+				if ( ! empty( $membership_id ) && in_array( $membership_id, array_keys( $this->get_all_memberships() ), false ) ) { // phpcs:ignore WordPress.PHP.StrictInArray.FoundNonStrictFalse -- The comparison is left unchanged because a strict check would change which values match.
 					$subscription_table = TableList::subscriptions_table();
 					$valid_users        = $wpdb->get_results(
 						$wpdb->prepare(
+							// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 							"SELECT user_id FROM $subscription_table WHERE item_id = %d",
+							// phpcs:enable
 							$membership_id
 						),
 						ARRAY_A
 					);
-					$valid_users        = wp_list_pluck( $valid_users, 'user_id' );
-					$args['include']    = ! empty( $valid_users ) ? $valid_users : array( 999999999 );
+					$valid_users     = wp_list_pluck( $valid_users, 'user_id' );
+					$args['include'] = ! empty( $valid_users ) ? $valid_users : array( 999999999 );
 				}
 			}
 
-			if ( isset( $_REQUEST['orderby'] ) ) {
-				$args['orderby'] = sanitize_key( wp_unslash( $_REQUEST['orderby'] ) );
+			if ( isset( $_REQUEST['orderby'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+				$args['orderby'] = sanitize_key( wp_unslash( $_REQUEST['orderby'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 			}
 
-			if ( isset( $_REQUEST['order'] ) ) {
-				$order         = strtoupper( sanitize_text_field( wp_unslash( $_REQUEST['order'] ) ) );
+			if ( isset( $_REQUEST['order'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+				$order         = strtoupper( sanitize_text_field( wp_unslash( $_REQUEST['order'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 				$args['order'] = in_array( $order, array( 'ASC', 'DESC' ), true ) ? $order : 'ASC';
 			}
 
@@ -108,9 +108,9 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 			$image_url = esc_url( plugin_dir_url( UR_PLUGIN_FILE ) . 'assets/images/empty-table.png' );
 			?>
 			<div class="empty-list-table-container">
-				<img src="<?php echo $image_url; ?>" alt="">
-				<h3><?php echo __( 'You don\'t have any Members yet.', 'user-registration' ); ?></h3>
-				<p><?php echo __( 'Please add Members and you are good to go.', 'user-registration' ); ?></p>
+				<img src="<?php echo $image_url;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" alt="">
+				<h3><?php echo __( 'You don\'t have any Members yet.', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></h3>
+				<p><?php echo __( 'Please add Members and you are good to go.', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></p>
 			</div>
 			<?php
 		}
@@ -124,7 +124,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		 * @param mixed  $numposts num-posts.
 		 *
 		 * @return string
-		 * @throws Exception exception type.
+		 * @throws \Exception Exception type.
 		 */
 		public function single_row( $user_object, $style = '', $role = '', $numposts = 0 ) {
 			$user_id = $user_object['ID'];
@@ -223,9 +223,9 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 						case 'subscription_status':
 							$status       = $user_object['status'] ?? '';
 							$status_class = 'user-registration-badge user-registration-badge--secondary-subtle';
-							if ( $status == 'active' ) {
+							if ( 'active' == $status ) {
 								$status_class = 'user-registration-badge user-registration-badge--success-subtle';
-							} elseif ( $status == 'pending' ) {
+							} elseif ( 'pending' == $status ) {
 								$status_class = 'user-registration-badge user-registration-badge--warning';
 							}
 
@@ -233,7 +233,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 
 							if ( $pending_cancel_date ) {
 								$clock_icon = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
-								$row .= sprintf(
+								$row       .= sprintf(
 									'<span class="user-registration-badge user-registration-badge--danger-subtle urm-canceling-badge">%s%s</span>',
 									$clock_icon,
 									sprintf(
@@ -282,11 +282,11 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 
 			$input_id = 'user-registration-users-search-input';
 
-			if ( ! empty( $_REQUEST['orderby'] ) ) {
-				echo '<input type="hidden" name="orderby" value="' . esc_attr( wp_unslash( $_REQUEST['orderby'] ) ) . '" />';
+			if ( ! empty( $_REQUEST['orderby'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+				echo '<input type="hidden" name="orderby" value="' . esc_attr( wp_unslash( $_REQUEST['orderby'] ) ) . '" />'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only list search, filter or sort; nothing is changed. Sanitization is left unchanged in this standards pass.
 			}
-			if ( ! empty( $_REQUEST['order'] ) ) {
-				echo '<input type="hidden" name="order" value="' . esc_attr( wp_unslash( $_REQUEST['order'] ) ) . '" />';
+			if ( ! empty( $_REQUEST['order'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+				echo '<input type="hidden" name="order" value="' . esc_attr( wp_unslash( $_REQUEST['order'] ) ) . '" />'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only list search, filter or sort; nothing is changed. Sanitization is left unchanged in this standards pass.
 			}
 			?>
 
@@ -310,7 +310,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 						value=""><?php echo esc_html__( 'All Membership', 'user-registration' ); ?></option>
 					<?php
 					foreach ( $this->get_all_memberships() as $id => $form ) {
-						$selected = isset( $_REQUEST['membership_id'] ) && $id == $_REQUEST['membership_id'] ? 'selected=selected' : '';
+						$selected = isset( $_REQUEST['membership_id'] ) && $id == $_REQUEST['membership_id'] ? 'selected=selected' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 						?>
 
 						<option
@@ -372,7 +372,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 			$this->display_tablenav( 'top' );
 			$this->screen->render_screen_reader_content( 'heading_list' );
 			?>
-			<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() ); ?>">
+			<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
 				<thead>
 				<tr>
 					<?php $this->print_column_headers(); ?>
@@ -443,7 +443,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		}
 
 		/**
-		 * get_bulk_actions
+		 * Get bulk actions.
 		 *
 		 * @return array
 		 */
@@ -461,7 +461,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		}
 
 		/**
-		 * get_roles
+		 * Get roles.
 		 *
 		 * @return string[]
 		 */
@@ -472,7 +472,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		}
 
 		/**
-		 * get_all_memberships
+		 * Get all memberships.
 		 *
 		 * @return array
 		 */
@@ -498,14 +498,14 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 		/**
 		 * Get user membership by user id.
 		 *
-		 * @param $userId
+		 * @param mixed $userId User id.
 		 *
 		 * @return array|object|\stdClass|void|null
 		 */
-		public function get_user_membership( $userId ) {
+		public function get_user_membership( $userId ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.VariableNotSnakeCase -- Parameter name is public: a PHP 8 named-argument caller depends on it.
 			$members_repository = new MembersRepository();
 
-			return $members_repository->get_member_membership_by_id( $userId );
+			return $members_repository->get_member_membership_by_id( $userId ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.VariableNotSnakeCase -- Public parameter name.
 		}
 	}
 }

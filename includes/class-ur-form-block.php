@@ -40,7 +40,7 @@ class UR_Form_Block {
 		$enqueue_style  = array();
 		if ( ur_check_module_activation( 'membership' ) ) {
 
-			wp_register_style( 'user-registration-membership-frontend-style', UR()->plugin_url(). '/assets/css/modules/membership/user-registration-membership-frontend.css', array( 'wp-edit-blocks' ), UR_VERSION );
+			wp_register_style( 'user-registration-membership-frontend-style', UR()->plugin_url() . '/assets/css/modules/membership/user-registration-membership-frontend.css', array( 'wp-edit-blocks' ), UR_VERSION );
 			$enqueue_style[] = 'user-registration-membership-frontend-style';
 		}
 		wp_register_style( 'user-registration-my-account', UR()->plugin_url() . '/assets/css/my-account-layout.css', array(), UR()->version );
@@ -56,7 +56,7 @@ class UR_Form_Block {
 		if ( 'widgets.php' === $pagenow ) {
 			unset( $enqueue_script[ array_search( 'wp-editor', $enqueue_script ) ] );
 		}
-		wp_register_script(
+		wp_register_script( // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.NotInFooter -- The script is left in the header because moving it to the footer would change the output.
 			'user-registration-block-editor',
 			UR()->plugin_url() . '/chunks/formblock.js',
 			$enqueue_script,

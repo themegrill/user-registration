@@ -1,4 +1,9 @@
 <?php
+/**
+ * PaypalService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services\Paypal;
 
@@ -18,11 +23,44 @@ use WPEverest\URMembership\Admin\Services\SubscriptionService;
 use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 
+/**
+ * PaypalService class.
+ */
 class PaypalService {
 	/**
-	 * @var MembersOrderRepository
+	 * Members orders repository.
+	 *
+	 * @var mixed
 	 */
-	protected $members_orders_repository, $members_subscription_repository, $membership_repository, $orders_repository, $subscription_repository;
+	protected $members_orders_repository;
+
+	/**
+	 * Members subscription repository.
+	 *
+	 * @var mixed
+	 */
+	protected $members_subscription_repository;
+
+	/**
+	 * Membership repository.
+	 *
+	 * @var mixed
+	 */
+	protected $membership_repository;
+
+	/**
+	 * Orders repository.
+	 *
+	 * @var mixed
+	 */
+	protected $orders_repository;
+
+	/**
+	 * Subscription repository.
+	 *
+	 * @var mixed
+	 */
+	protected $subscription_repository;
 
 	/**
 	 * Constructor of this class.
@@ -38,11 +76,13 @@ class PaypalService {
 	/**
 	 * Build url
 	 *
-	 * @param $data
-	 * @param $membership
-	 * @param $member_email
-	 * @param $subscription_id
-	 * @param $member_id
+	 * @param mixed $data Data.
+	 * @param mixed $membership Membership.
+	 * @param mixed $member_email Member email.
+	 * @param mixed $subscription_id Subscription id.
+	 * @param mixed $member_id Member id.
+	 *
+	 * @param mixed $response_data Response data.
 	 *
 	 * @return array|string|string[]
 	 */
@@ -64,7 +104,7 @@ class PaypalService {
 				$membership_type = 'paid';
 			}
 		} else {
-			$membership_type = $membership_metas['type'] ?? 'unknown'; // free, paid, or subscription
+			$membership_type = $membership_metas['type'] ?? 'unknown'; // free, paid, or subscription.
 		}
 
 		PaymentGatewayLogging::log_transaction_start(
@@ -198,7 +238,7 @@ class PaypalService {
 						$ur_zone_id,
 						$base_membership_amount
 					);
-					$discount_amount = max( 0, $membership_amount - $discounted_local );
+					$discount_amount  = max( 0, $membership_amount - $discounted_local );
 				}
 
 				$final_amount = floatval( user_registration_sanitize_amount( $membership_amount ) - $discount_amount );
@@ -232,7 +272,7 @@ class PaypalService {
 			// $final_amount stays pre-tax; PayPal Standard adds tax via 'tax'/'tax_rate' params.
 		}
 
-		// Build item name with pricing information
+		// Build item name with pricing information.
 		$item_name = $membership_data['post_title'];
 		if ( 'subscription' === $membership_type && ! empty( $data['subscription'] ) ) {
 			$subscription_value    = $data['subscription']['value'];
@@ -241,7 +281,7 @@ class PaypalService {
 			$item_name            .= ' - ' . $currency_symbol . $final_amount . ' for ' . $subscription_value . ' ' . $subscription_duration;
 		}
 
-		// override with team subscription data
+		// override with team subscription data.
 		if ( ! empty( $data['team_id'] ) && ! empty( $data['team_data'] ) && 'subscription' === $membership_type ) {
 			$subscription_value    = $data['team_data']['team_duration_value'];
 			$subscription_duration = $data['team_data']['team_duration_period'];
@@ -359,8 +399,8 @@ class PaypalService {
 	/**
 	 * Handle paypal redirect response.
 	 *
-	 * @param $params
-	 * @param $payer_id
+	 * @param mixed $params Params.
+	 * @param mixed $payer_id Payer id.
 	 *
 	 * @return void
 	 */
@@ -401,7 +441,7 @@ class PaypalService {
 		// exclusively by the IPN handler which verifies the transaction with PayPal.
 		// The redirect callback only provides UX — it must not activate membership on its own.
 		$login_option = ur_get_user_login_option( $member_id );
-		$data         = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() );
+		$data         = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- PayPal return URL: its hash is verified above and there is no WordPress nonce. Sanitization is left unchanged.
 
 		if ( 'auto_login' === $login_option ) {
 			$member_service = new MembersService();
@@ -414,9 +454,11 @@ class PaypalService {
 	}
 
 	/**
-	 * handle_upgrade_for_paypal
+	 * Handle upgrade for paypal.
 	 *
-	 * @param $member_id
+	 * @param mixed $member_id Member id.
+	 *
+	 * @param mixed $subscription_id Subscription id.
 	 *
 	 * @return void
 	 */
@@ -567,10 +609,10 @@ class PaypalService {
 	/**
 	 * Handle membership paypal ipn
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return void
-	 * @throws \Exception
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function handle_membership_paypal_ipn( $data ) {
 
@@ -598,7 +640,7 @@ class PaypalService {
 				'mc_gross'       => $data['mc_gross'] ?? 'N/A',
 				'mc_currency'    => $data['mc_currency'] ?? 'N/A',
 				'custom'         => $data['custom'] ?? 'N/A',
-				'raw_data'       => json_encode( $data ),
+				'raw_data'       => json_encode( $data ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 			)
 		);
 
@@ -630,10 +672,10 @@ class PaypalService {
 			// A pending order this payment is not tied to must never be activated by it.
 			$latest_order = array();
 		}
-		$membership            = $this->membership_repository->get_single_membership_by_ID( $membership_id );
-		$membership_metas      = wp_unslash( json_decode( $membership['meta_value'], true ) );
-		$membership_type       = $membership_metas['type'] ?? 'unknown'; // free, paid, or subscription
-		$paypal_options        = is_array( $membership_metas['payment_gateways']['paypal'] ) ? $membership_metas['payment_gateways']['paypal'] : array();
+		$membership       = $this->membership_repository->get_single_membership_by_ID( $membership_id );
+		$membership_metas = wp_unslash( json_decode( $membership['meta_value'], true ) );
+		$membership_type  = $membership_metas['type'] ?? 'unknown'; // free, paid, or subscription.
+		$paypal_options   = is_array( $membership_metas['payment_gateways']['paypal'] ) ? $membership_metas['payment_gateways']['paypal'] : array();
 
 		$mode                         = get_option( 'user_registration_global_paypal_mode', 'test' ) === 'test' ? 'test' : 'production';
 		$paypal_options['mode']       = $mode;
@@ -923,7 +965,7 @@ class PaypalService {
 					$subscription_id,
 					array(
 						'status'     => 'active',
-						'start_date' => date( 'Y-m-d 00:00:00' ),
+						'start_date' => date( 'Y-m-d 00:00:00' ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 					)
 				);
 
@@ -945,7 +987,7 @@ class PaypalService {
 					$subscription_id,
 					array(
 						'subscription_id' => sanitize_text_field( $data['subscr_id'] ),
-						'start_date'      => date( 'Y-m-d 00:00:00' ),
+						'start_date'      => date( 'Y-m-d 00:00:00' ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 					)
 				);
 
@@ -994,11 +1036,11 @@ class PaypalService {
 
 			return;
 		}
-		$payment_date = \DateTime::createFromFormat( 'H:i:s M d, Y T', $data['payment_date'] ?? date( 'Y-m-d' ), new \DateTimeZone( 'PDT' ) );
+		$payment_date = \DateTime::createFromFormat( 'H:i:s M d, Y T', $data['payment_date'] ?? date( 'Y-m-d' ), new \DateTimeZone( 'PDT' ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 
 		$payment_date = $payment_date->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d' );
 		// handle first ipn of the day appart from the signup ipn.
-		if ( 'subscr_payment' === $txn_type && $payment_date == date( 'Y-m-d' ) ) {
+		if ( 'subscr_payment' === $txn_type && date( 'Y-m-d' ) == $payment_date ) { // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 			$first_payment_status = strtolower( $data['payment_status'] ?? '' );
 
 			if ( 'completed' !== $first_payment_status ) {
@@ -1054,7 +1096,7 @@ class PaypalService {
 				$subscription_id,
 				array(
 					'status'     => 'active',
-					'start_date' => date( 'Y-m-d 00:00:00' ),
+					'start_date' => date( 'Y-m-d 00:00:00' ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 				)
 			);
 			PaymentGatewayLogging::log_transaction_success(
@@ -1105,9 +1147,10 @@ class PaypalService {
 			return;
 		}
 
+		// phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		if ( 'subscr_payment' == $txn_type && $payment_date > date( 'Y-m-d' ) ) { // only create new order if ipn comes after the payment date since min subscription period is of a day.
 
-			// create new order for ipn
+			// create new order for ipn.
 			$order_info                                   = array(
 				'membership_data' => array(
 					'membership'     => $membership_id,
@@ -1135,25 +1178,25 @@ class PaypalService {
 
 			// Only a completed payment may activate or renew the subscription.
 			if ( $order_id && 'completed' === $payment_status ) {
-				// update subscription
+				// update subscription.
 				if ( isset( $data['next_payment_date'] ) ) {
 					$start_date        = new \DateTime( $data['next_payment_date'] );
 					$next_billing_date = $start_date->format( 'Y-m-d' );
 				} else {
-					$next_billing_date = SubscriptionService::get_expiry_date( date( 'Y-m-d' ), $membership_metas['subscription']['duration'], $membership_metas['subscription']['value'] );
+					$next_billing_date = SubscriptionService::get_expiry_date( date( 'Y-m-d' ), $membership_metas['subscription']['duration'], $membership_metas['subscription']['value'] ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 				}
 				$this->members_subscription_repository->update(
 					$subscription_id,
 					array(
-						'start_date'        => date( 'Y-m-d 00:00:00' ),
+						'start_date'        => date( 'Y-m-d 00:00:00' ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 						'status'            => 'active',
 						'next_billing_date' => $next_billing_date,
 						'subscription_id'   => sanitize_text_field( $data['subscr_id'] ),
 					)
 				);
 			}
-		} elseif ( 'subscr_eot' == $txn_type ) {
-			// Verify further if eot is ever received for time specified subscriptions
+		} elseif ( 'subscr_eot' == $txn_type ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedElseif -- The empty payment branch is left unchanged because removing it would change the case structure.
+			// Verify further if eot is ever received for time specified subscriptions.
 		}
 		if ( 'completed' === $payment_status && ! empty( $order_id ) ) {
 			PaymentGatewayLogging::log_transaction_success(
@@ -1219,28 +1262,28 @@ class PaypalService {
 	/**
 	 * Login to paypal
 	 *
-	 * @param $url
-	 * @param $client_id
-	 * @param $client_secret
+	 * @param mixed $url Url.
+	 * @param mixed $client_id Client id.
+	 * @param mixed $client_secret Client secret.
 	 *
 	 * @return array|void
 	 */
 	public static function login_paypal( $url, $client_id, $client_secret ) {
 		$url .= 'v1/oauth2/token';
 		try {
-			$ch = curl_init();
+			$ch = curl_init(); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_init -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
-			curl_setopt( $ch, CURLOPT_URL, $url );
-			curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true );
-			curl_setopt( $ch, CURLOPT_USERPWD, $client_id . ':' . $client_secret );
-			curl_setopt( $ch, CURLOPT_POSTFIELDS, 'grant_type=client_credentials' );
-			curl_setopt( $ch, CURLOPT_POST, true );
+			curl_setopt( $ch, CURLOPT_URL, $url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+			curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+			curl_setopt( $ch, CURLOPT_USERPWD, $client_id . ':' . $client_secret ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+			curl_setopt( $ch, CURLOPT_POSTFIELDS, 'grant_type=client_credentials' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+			curl_setopt( $ch, CURLOPT_POST, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
-			$response    = curl_exec( $ch );
+			$response    = curl_exec( $ch ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_exec -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 			$result      = json_decode( $response );
-			$status_code = curl_getinfo( $ch, CURLINFO_HTTP_CODE );
+			$status_code = curl_getinfo( $ch, CURLINFO_HTTP_CODE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_getinfo -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
-			curl_close( $ch );
+			curl_close( $ch ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_close -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
 			return array(
 				'access_token' => isset( $result->access_token ) ? $result->access_token : null,
@@ -1255,8 +1298,8 @@ class PaypalService {
 	/**
 	 * Cancel subscription
 	 *
-	 * @param $order
-	 * @param $subscription
+	 * @param mixed $order Order.
+	 * @param mixed $subscription Subscription.
 	 *
 	 * @return array|bool[]
 	 */
@@ -1290,35 +1333,35 @@ class PaypalService {
 		}
 		$url .= sprintf( 'v1/billing/subscriptions/%s/suspend', $subscription['subscription_id'] );
 
-		$bearerToken = $login_request['access_token']; // Replace with your actual Bearer token
+		$bearer_token = $login_request['access_token']; // Replace with your actual Bearer token.
 
 		$headers = array(
 			'Content-Type: application/json',
 			'Accept: application/json',
-			'Authorization: Bearer ' . $bearerToken,
+			'Authorization: Bearer ' . $bearer_token,
 		);
-		$data    = json_encode(
+		$data    = json_encode( // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 			array(
 				'reason' => 'User initiated cancellation',
 			)
 		);
 
-		$ch = curl_init();
-		curl_setopt( $ch, CURLOPT_URL, $url );
-		curl_setopt( $ch, CURLOPT_POST, true );
-		curl_setopt( $ch, CURLOPT_HTTPHEADER, $headers );
-		curl_setopt( $ch, CURLOPT_POSTFIELDS, $data );
-		curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true );
+		$ch = curl_init(); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_init -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+		curl_setopt( $ch, CURLOPT_URL, $url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+		curl_setopt( $ch, CURLOPT_POST, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+		curl_setopt( $ch, CURLOPT_HTTPHEADER, $headers ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+		curl_setopt( $ch, CURLOPT_POSTFIELDS, $data ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+		curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
-		$response = curl_exec( $ch );
+		$response = curl_exec( $ch ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_exec -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 		$result   = json_decode( $response );
 
-		$status_code = curl_getinfo( $ch, CURLINFO_HTTP_CODE );
+		$status_code = curl_getinfo( $ch, CURLINFO_HTTP_CODE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_getinfo -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
-		if ( curl_errno( $ch ) ) {
-			PaymentGatewayLogging::log_transaction_failure( 'paypal', 'cURL error: ' . curl_error( $ch ) );
+		if ( curl_errno( $ch ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_errno -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+			PaymentGatewayLogging::log_transaction_failure( 'paypal', 'cURL error: ' . curl_error( $ch ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_error -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 		}
-		curl_close( $ch );
+		curl_close( $ch ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_close -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
 		PaymentGatewayLogging::log_api_response(
 			'paypal',
@@ -1357,7 +1400,7 @@ class PaypalService {
 	/**
 	 * Reactivates already cancelled subscription.
 	 *
-	 * @param $subscription_id Subscription Id.
+	 * @param mixed $subscription_id Subscription Id.
 	 */
 	public function reactivate_subscription( $subscription_id ) {
 		$paypal_options['mode']          = get_option( 'user_registration_global_paypal_mode', 'test' ) == 'test' ? 'test' : 'live';
@@ -1379,34 +1422,34 @@ class PaypalService {
 		}
 		$url .= sprintf( 'v1/billing/subscriptions/%s/activate', $subscription_id );
 
-		$bearerToken = $login_request['access_token'];
+		$bearer_token = $login_request['access_token'];
 
 		$headers = array(
 			'Content-Type: application/json',
 			'Accept: application/json',
-			'Authorization: Bearer ' . $bearerToken,
+			'Authorization: Bearer ' . $bearer_token,
 		);
-		$data    = json_encode(
+		$data    = json_encode( // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 			array(
 				'reason' => 'User initiated reactivation',
 			)
 		);
-		$ch      = curl_init();
-		curl_setopt( $ch, CURLOPT_URL, $url );
-		curl_setopt( $ch, CURLOPT_POST, true );
-		curl_setopt( $ch, CURLOPT_HTTPHEADER, $headers );
-		curl_setopt( $ch, CURLOPT_POSTFIELDS, $data );
-		curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true );
+		$ch      = curl_init(); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_init -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+		curl_setopt( $ch, CURLOPT_URL, $url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+		curl_setopt( $ch, CURLOPT_POST, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+		curl_setopt( $ch, CURLOPT_HTTPHEADER, $headers ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+		curl_setopt( $ch, CURLOPT_POSTFIELDS, $data ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+		curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
-		$response = curl_exec( $ch );
+		$response = curl_exec( $ch ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_exec -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 		$result   = json_decode( $response );
 
-		$status_code = curl_getinfo( $ch, CURLINFO_HTTP_CODE );
+		$status_code = curl_getinfo( $ch, CURLINFO_HTTP_CODE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_getinfo -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
-		if ( curl_errno( $ch ) ) {
-			PaymentGatewayLogging::log_transaction_failure( 'paypal', 'cURL error: ' . curl_error( $ch ) );
+		if ( curl_errno( $ch ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_errno -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+			PaymentGatewayLogging::log_transaction_failure( 'paypal', 'cURL error: ' . curl_error( $ch ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_error -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 		}
-		curl_close( $ch );
+		curl_close( $ch ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_close -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
 		PaymentGatewayLogging::log_api_response(
 			'paypal',
@@ -1435,9 +1478,9 @@ class PaypalService {
 	}
 
 	/**
-	 * validate_ipn
+	 * Validate ipn.
 	 *
-	 * @param $payment_mode
+	 * @param mixed $payment_mode Payment mode.
 	 *
 	 * @return bool
 	 */
@@ -1487,6 +1530,11 @@ class PaypalService {
 		return false;
 	}
 
+	/**
+	 * Validate setup.
+	 *
+	 * @param mixed $membership_type Membership type.
+	 */
 	public function validate_setup( $membership_type ) {
 		$paypal_enabled        = get_option( 'user_registration_paypal_enabled', '' );
 		$paypal_toggle_default = ur_string_to_bool( get_option( 'urm_is_new_installation', false ) );
@@ -1512,13 +1560,18 @@ class PaypalService {
 		return ! $has_rest_credentials && empty( $email );
 	}
 
+	/**
+	 * Retry subscription.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function retry_subscription( $subscription ) {
 		$response = array(
 			'status'  => false,
 			'message' => '',
 		);
 
-		// Get PayPal configuration
+		// Get PayPal configuration.
 		$paypal_options['mode']          = get_option( 'user_registration_global_paypal_mode', 'test' );
 		$paypal_options['client_id']     = get_option( 'user_registration_global_paypal_client_id', '' );
 		$paypal_options['client_secret'] = get_option( 'user_registration_global_paypal_client_secret', '' );
@@ -1527,7 +1580,7 @@ class PaypalService {
 		$client_secret = $paypal_options['client_secret'];
 		$url           = ( 'production' === $paypal_options['mode'] ) ? 'https://api-m.paypal.com/' : 'https://api-m.sandbox.paypal.com/';
 
-		// Validate subscription ID
+		// Validate subscription ID.
 		if ( empty( $subscription['sub_id'] ) ) {
 			PaymentGatewayLogging::log_error(
 				'paypal',
@@ -1555,7 +1608,7 @@ class PaypalService {
 			)
 		);
 
-		// Login to PayPal
+		// Login to PayPal.
 		$login_request = self::login_paypal( $url, $client_id, $client_secret );
 		if ( 200 !== $login_request['status_code'] ) {
 			$message = esc_html__( 'Invalid response from PayPal, check Client ID or Secret.', 'user-registration' );
@@ -1577,7 +1630,7 @@ class PaypalService {
 		try {
 			$bearer_token = $login_request['access_token'];
 
-			// Get subscription details from PayPal
+			// Get subscription details from PayPal.
 			$subscription_url = $url . sprintf( 'v1/billing/subscriptions/%s', $subscription['sub_id'] );
 
 			$headers = array(
@@ -1586,20 +1639,20 @@ class PaypalService {
 				'Authorization: Bearer ' . $bearer_token,
 			);
 
-			$ch = curl_init();
-			curl_setopt( $ch, CURLOPT_URL, $subscription_url );
-			curl_setopt( $ch, CURLOPT_HTTPHEADER, $headers );
-			curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true );
+			$ch = curl_init(); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_init -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+			curl_setopt( $ch, CURLOPT_URL, $subscription_url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+			curl_setopt( $ch, CURLOPT_HTTPHEADER, $headers ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+			curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
-			$response_body = curl_exec( $ch );
-			$status_code   = curl_getinfo( $ch, CURLINFO_HTTP_CODE );
+			$response_body = curl_exec( $ch ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_exec -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+			$status_code   = curl_getinfo( $ch, CURLINFO_HTTP_CODE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_getinfo -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
-			if ( curl_errno( $ch ) ) {
+			if ( curl_errno( $ch ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_errno -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 				PaymentGatewayLogging::log_error(
 					'paypal',
 					'cURL error during subscription retry',
 					array(
-						'curl_error'      => curl_error( $ch ),
+						'curl_error'      => curl_error( $ch ), // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_error -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 						'subscription_id' => $subscription['sub_id'],
 					)
 				);
@@ -1620,7 +1673,7 @@ class PaypalService {
 				)
 			);
 
-			// Check if subscription exists and is in a state that needs retry
+			// Check if subscription exists and is in a state that needs retry.
 			if ( 200 !== $status_code ) {
 				PaymentGatewayLogging::log_error(
 					'paypal',
@@ -1637,7 +1690,7 @@ class PaypalService {
 				return $response;
 			}
 
-			// Check subscription status
+			// Check subscription status.
 			$paypal_status = $subscription_data['status'] ?? '';
 
 			if ( in_array( $paypal_status, array( 'SUSPENDED', 'CANCELLED' ) ) ) {
@@ -1654,28 +1707,28 @@ class PaypalService {
 				);
 
 				$reactivate_url = $url . sprintf( 'v1/billing/subscriptions/%s/activate', $subscription['sub_id'] );
-				$activate_data  = json_encode(
+				$activate_data  = json_encode( // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 					array(
 						'reason' => 'Payment retry - System initiated reactivation',
 					)
 				);
 
-				$ch = curl_init();
-				curl_setopt( $ch, CURLOPT_URL, $reactivate_url );
-				curl_setopt( $ch, CURLOPT_POST, true );
-				curl_setopt( $ch, CURLOPT_HTTPHEADER, $headers );
-				curl_setopt( $ch, CURLOPT_POSTFIELDS, $activate_data );
-				curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true );
+				$ch = curl_init(); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_init -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+				curl_setopt( $ch, CURLOPT_URL, $reactivate_url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+				curl_setopt( $ch, CURLOPT_POST, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+				curl_setopt( $ch, CURLOPT_HTTPHEADER, $headers ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+				curl_setopt( $ch, CURLOPT_POSTFIELDS, $activate_data ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+				curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
-				$activate_response = curl_exec( $ch );
-				$activate_status   = curl_getinfo( $ch, CURLINFO_HTTP_CODE );
+				$activate_response = curl_exec( $ch ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_exec -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
+				$activate_status   = curl_getinfo( $ch, CURLINFO_HTTP_CODE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_getinfo -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 
-				if ( curl_errno( $ch ) ) {
+				if ( curl_errno( $ch ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_errno -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 					PaymentGatewayLogging::log_error(
 						'paypal',
 						'cURL error during subscription reactivation',
 						array(
-							'curl_error'      => curl_error( $ch ),
+							'curl_error'      => curl_error( $ch ), // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_error -- The HTTP call is left unchanged because replacing cURL would change the Stripe or PayPal request.
 							'subscription_id' => $subscription['sub_id'],
 						)
 					);
@@ -1748,6 +1801,7 @@ class PaypalService {
 					)
 				);
 
+				/* translators: %s: subscription status returned by the gateway. */
 				$response['message'] = sprintf( __( 'Subscription status is %s and cannot be retried', 'user-registration' ), $paypal_status );
 
 				return $response;

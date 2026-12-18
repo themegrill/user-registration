@@ -1,9 +1,19 @@
 <?php
+/**
+ * UR Settings Membership Downgraded Free Admin Email.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Emails\Admin;
 
+/**
+ * UR_Settings_Membership_Downgraded_Free_Admin_Email class.
+ */
 class UR_Settings_Membership_Downgraded_Free_Admin_Email {
 	/**
+	 * Id.
+	 *
 	 * @var string
 	 */
 	public $id = '';
@@ -29,6 +39,9 @@ class UR_Settings_Membership_Downgraded_Free_Admin_Email {
 	 */
 	public $receiver = '';
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->id          = 'membership_downgraded_free_admin_email';
 		$this->title       = __( 'Membership Downgraded to Free Notification', 'user-registration' );
@@ -76,16 +89,16 @@ class UR_Settings_Membership_Downgraded_Free_Admin_Email {
 								'desc_tip' => true,
 							),
 							array(
-								'title'                             => __( 'Email Content', 'user-registration' ),
-								'desc'                              => __( 'Customize the content of the membership downgraded email to admin.', 'user-registration' ),
-								'id'                                => 'user_registration_membership_downgraded_free_admin_email',
-								'type'                              => 'tinymce',
-								'default'                           => $this->user_registration_get_membership_downgraded_free_admin_email(),
-								'css'                               => '',
-								'desc_tip'                          => true,
-								'show-ur-registration-form-button'  => false,
-								'show-smart-tags-button'            => true,
-								'show-reset-content-button'         => true,
+								'title'                  => __( 'Email Content', 'user-registration' ),
+								'desc'                   => __( 'Customize the content of the membership downgraded email to admin.', 'user-registration' ),
+								'id'                     => 'user_registration_membership_downgraded_free_admin_email',
+								'type'                   => 'tinymce',
+								'default'                => $this->user_registration_get_membership_downgraded_free_admin_email(),
+								'css'                    => '',
+								'desc_tip'               => true,
+								'show-ur-registration-form-button' => false,
+								'show-smart-tags-button' => true,
+								'show-reset-content-button' => true,
 							),
 						),
 					),

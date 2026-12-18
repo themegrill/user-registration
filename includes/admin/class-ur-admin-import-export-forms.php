@@ -180,11 +180,11 @@ class UR_Admin_Import_Export_Forms {
 							$forms = get_posts( $args );
 							foreach ( $forms as $key => $form_obj ) {
 								if ( $form_data->form_post->post_title === $form_obj->post_title ) {
-									$form_data->form_post->post_title = sanitize_text_field($form_data->form_post->post_title) . ' (Imported)';
+									$form_data->form_post->post_title = sanitize_text_field( $form_data->form_post->post_title ) . ' (Imported)';
 									break;
 								}
 							}
-							$form_data->form_post->post_title = sanitize_text_field($form_data->form_post->post_title);
+							$form_data->form_post->post_title = sanitize_text_field( $form_data->form_post->post_title );
 							// $wp_error = true so failures return WP_Error (a bare 0 would skip the check below).
 							$post_id = wp_insert_post( (array) $form_data->form_post, true );
 
@@ -265,7 +265,7 @@ class UR_Admin_Import_Export_Forms {
 	/**
 	 * Sanitize a form post meta value being imported.
 	 *
-	 * sanitize_text_field() returns an empty string for anything that isn't a
+	 * Sanitize_text_field() returns an empty string for anything that isn't a
 	 * scalar, so calling it directly on an unserialized meta value silently
 	 * wipes any array/object meta (field lists, condition rules, etc.) instead
 	 * of sanitizing it. Recurse into arrays/objects and only sanitize their

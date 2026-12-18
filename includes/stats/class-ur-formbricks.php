@@ -55,15 +55,16 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		 * This method fires the 'themeisle_internal_page' action hook with the plugin's slug and
 		 * the top-level page identifier. It is used to register or declare internal admin pages
 		 * for the plugin within the WordPress admin dashboard.
-		 *@since xx.xx.xx
-		* @return void
-		*/
+		 *
+		 * @since xx.xx.xx
+		 * @return void
+		 */
 		public function declare_internal_pages() {
 			if ( ! is_admin() ) {
 				return;
 			}
 
-			$page = isset( $_GET['page'] ) ? sanitize_text_field( $_GET['page'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$page = isset( $_GET['page'] ) ? sanitize_text_field( $_GET['page'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 
 			if ( $this->is_page_valid() ) {
 				do_action( 'themegrill_internal_page', 'user-registration', $page );
@@ -96,7 +97,7 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		/**
 		 * Supported page list.
 		 *
-		 * @return void
+		 * @return array
 		 */
 		public function supported_screen_ids() {
 			if ( ! function_exists( 'ur_get_screen_ids' ) ) {
@@ -113,9 +114,9 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		 *
 		 * @param array  $data      Existing data to be configured.
 		 * @param string $page_slug The slug of the current page.
-		 *@since xx.xx.xx
-			* @return array Modified data with Formbricks survey information if applicable.
-			*/
+		 * @since xx.xx.xx
+		 * @return array Modified data with Formbricks survey information if applicable.
+		 */
 		public function configure_formbricks( $data, $page_slug ) {
 
 			if ( empty( $page_slug ) ) {

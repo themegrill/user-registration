@@ -16,7 +16,6 @@ if ( ! class_exists( 'Admin' ) ) :
 
 	/**
 	 * Admin masteriyo integration Clas s
-	 *
 	 */
 	class Admin {
 
@@ -50,6 +49,11 @@ if ( ! class_exists( 'Admin' ) ) :
 			add_filter( 'urcr_content_type_options', array( $this, 'add_content_type_option' ) );
 		}
 
+		/**
+		 * Add content type option.
+		 *
+		 * @param mixed $options Options.
+		 */
 		public function add_content_type_option( $options ) {
 
 			$options[] = array(

@@ -2,7 +2,7 @@
 /**
  * Payment Edit View.
  *
- * @package
+ * @package UserRegistration
  */
 
 use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
@@ -23,11 +23,11 @@ $tax_data         = ! empty( $order_meta_data['meta_value'] ) ? json_decode( $or
 $tax_amount       = ! empty( $tax_data['tax_amount'] ) ? $tax_data['tax_amount'] : 0;
 
 if ( $is_form_payment ) {
-	$order['post_id']         = isset( $order['post_id'] ) ? $order['post_id'] : 0;
-	$order['subscription_id'] = isset( $order['subscription_id'] ) ? $order['subscription_id'] : 0;
-	$order['transaction_id']  = isset( $order['transaction_id'] ) ? $order['transaction_id'] : '';
-	$order['payment_method']  = isset( $order['payment_method'] ) ? $order['payment_method'] : '';
-	$order['notes']           = isset( $order['notes'] ) ? $order['notes'] : get_user_meta( $user_id, 'ur_payment_notes', true );
+	$order['post_id']         = isset( $order['post_id'] ) ? $order['post_id'] : 0; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
+	$order['subscription_id'] = isset( $order['subscription_id'] ) ? $order['subscription_id'] : 0; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
+	$order['transaction_id']  = isset( $order['transaction_id'] ) ? $order['transaction_id'] : ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
+	$order['payment_method']  = isset( $order['payment_method'] ) ? $order['payment_method'] : ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
+	$order['notes']           = isset( $order['notes'] ) ? $order['notes'] : get_user_meta( $user_id, 'ur_payment_notes', true ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
 	$trial_status             = 'off';
 }
 
@@ -141,11 +141,11 @@ $first_name      = get_user_meta( $user_id, 'first_name', true );
 $last_name       = get_user_meta( $user_id, 'last_name', true );
 
 $user_display_name = __( 'Unknown User', 'user-registration' );
-$user_email        = '';
+$user_email        = ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
 
 if ( $user ) {
 	$user_display_name = $user->user_login;
-	$user_email        = $user->user_email;
+	$user_email        = $user->user_email; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
 
 	if ( $first_name || $last_name ) {
 		$user_display_name = trim( $first_name . ' ' . $last_name );
@@ -195,7 +195,7 @@ $order_status = ! empty( $order['status'] ) ? $order['status'] : 'pending';
 		<form method="post" id="ur-payments-edit-form" class="ur-payments__form"
 			action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<?php wp_nonce_field( 'ur_membership_edit_order', 'ur_membership_edit_order_nonce' ); ?>
-			<input type="hidden" name="order_id" value="<?php echo esc_attr( $order_id ?: $user_id ); ?>">
+			<input type="hidden" name="order_id" value="<?php echo esc_attr( $order_id ? $order_id : $user_id ); ?>">
 			<input type="hidden" name="is_form_payment" value="<?php echo esc_attr( $is_form_payment ? 'true' : 'false' ); ?>">
 
 			<div class="ur-payments__form--left">
@@ -205,7 +205,7 @@ $order_status = ! empty( $order['status'] ) ? $order['status'] : 'pending';
 							<div class="ur-payments__section-header">
 								<h3 class="ur-payments__section-title">
 									<?php
-									$display_id = $is_form_payment ? $user_id : ( $order_id ?: $user_id );
+									$display_id = $is_form_payment ? $user_id : ( $order_id ? $order_id : $user_id );
 									printf(
 										/* translators: %d Order id */
 										esc_html__( 'Payment #%d', 'user-registration' ),
@@ -475,7 +475,7 @@ $order_status = ! empty( $order['status'] ) ? $order['status'] : 'pending';
 									</div>
 									<div class="ur-payments__section-id">
 										<?php
-										// TODO: point to subscription edit page
+										// TODO: point to subscription edit page.
 										$subscription_url = '#';
 										?>
 										<a href="<?php echo esc_url( $subscription_url ); ?>"

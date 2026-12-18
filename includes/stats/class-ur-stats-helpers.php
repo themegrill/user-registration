@@ -30,19 +30,19 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 				)
 			);
 
-			$total_rules      = 0;
-			$and_gates_count  = 0;
-			$or_gates_count   = 0;
-			$not_gates_count  = 0;
+			$total_rules     = 0;
+			$and_gates_count = 0;
+			$or_gates_count  = 0;
+			$not_gates_count = 0;
 
 			foreach ( $rules_query->posts as $rule_post ) {
 				$access_rule = json_decode( $rule_post->post_content, true );
 
-				if ( ! empty( $access_rule['enabled'] ) && $access_rule['enabled'] === true ) {
+				if ( ! empty( $access_rule['enabled'] ) && true === $access_rule['enabled'] ) {
 					$total_rules++;
 
 					if ( ! empty( $access_rule['logic_map'] ) && is_array( $access_rule['logic_map'] ) ) {
-						$stats = self::analyze_logic_map( $access_rule['logic_map'] );
+						$stats            = self::analyze_logic_map( $access_rule['logic_map'] );
 						$and_gates_count += $stats['and_count'];
 						$or_gates_count  += $stats['or_count'];
 						$not_gates_count += $stats['not_count'];
@@ -51,10 +51,10 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 			}
 
 			return array(
-				'total_rules'            => $total_rules,
-				'logic_gates_and_count'  => $and_gates_count,
-				'logic_gates_or_count'   => $or_gates_count,
-				'logic_gates_not_count'  => $not_gates_count,
+				'total_rules'           => $total_rules,
+				'logic_gates_and_count' => $and_gates_count,
+				'logic_gates_or_count'  => $or_gates_count,
+				'logic_gates_not_count' => $not_gates_count,
 			);
 		}
 
@@ -65,7 +65,7 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		 * @return bool True if it's the content-restriction plugin/module.
 		 */
 		public static function is_content_restriction_plugin( $plugin_slug_or_path ) {
-			// Extract slug from full path if needed
+			// Extract slug from full path if needed.
 			$slug = self::extract_plugin_slug( $plugin_slug_or_path );
 
 			return 'user-registration-content-restriction' === $slug;
@@ -78,7 +78,7 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		 * @return bool True if it's the email-templates plugin.
 		 */
 		public static function is_email_template_plugin( $plugin_slug_or_path ) {
-			// Extract slug from full path if needed
+			// Extract slug from full path if needed.
 			$slug = self::extract_plugin_slug( $plugin_slug_or_path );
 
 			return 'user-registration-email-templates' === $slug;
@@ -87,7 +87,7 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		/**
 		 * Extract plugin slug from plugin path.
 		 *
-		 * @param string $plugin_path
+		 * @param string $plugin_path Plugin path.
 		 * @return string Plugin slug.
 		 */
 		public static function extract_plugin_slug( $plugin_path ) {
@@ -108,7 +108,7 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		public static function maybe_add_content_restriction_stats( $addon_info, $plugin_slug_or_path ) {
 			if ( self::is_content_restriction_plugin( $plugin_slug_or_path ) ) {
 				$content_restriction_stats = self::get_content_restriction_stats();
-				$addon_info = array_merge( $addon_info, $content_restriction_stats );
+				$addon_info                = array_merge( $addon_info, $content_restriction_stats );
 			}
 			return $addon_info;
 		}
@@ -122,7 +122,7 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 		 */
 		public static function maybe_add_email_template_stats( $addon_info, $plugin_slug_or_path ) {
 			if ( self::is_email_template_plugin( $plugin_slug_or_path ) ) {
-				$email_template_count = self::get_email_template_stats();
+				$email_template_count                     = self::get_email_template_stats();
 				$addon_info['total_email_template_count'] = $email_template_count;
 			}
 			return $addon_info;
@@ -185,20 +185,20 @@ if ( ! class_exists( 'UR_Stats_Helpers' ) ) {
 				return $stats;
 			}
 
-			if ( isset( $logic_map['type'] ) && $logic_map['type'] === 'group' && ! empty( $logic_map['logic_gate'] ) ) {
+			if ( isset( $logic_map['type'] ) && 'group' === $logic_map['type'] && ! empty( $logic_map['logic_gate'] ) ) {
 				$gate = strtoupper( $logic_map['logic_gate'] );
-				if ( $gate === 'AND' ) {
+				if ( 'AND' === $gate ) {
 					$stats['and_count'] = 1;
-				} elseif ( $gate === 'OR' ) {
+				} elseif ( 'OR' === $gate ) {
 					$stats['or_count'] = 1;
-				} elseif ( $gate === 'NOT' ) {
+				} elseif ( 'NOT' === $gate ) {
 					$stats['not_count'] = 1;
 				}
 
-				// Recurse into conditions
+				// Recurse into conditions.
 				if ( ! empty( $logic_map['conditions'] ) && is_array( $logic_map['conditions'] ) ) {
 					foreach ( $logic_map['conditions'] as $condition ) {
-						$child_stats = self::analyze_logic_map( $condition );
+						$child_stats         = self::analyze_logic_map( $condition );
 						$stats['and_count'] += $child_stats['and_count'];
 						$stats['or_count']  += $child_stats['or_count'];
 						$stats['not_count'] += $child_stats['not_count'];

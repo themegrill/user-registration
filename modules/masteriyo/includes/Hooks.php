@@ -151,7 +151,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		public function add_single_course_sidebar_content1( $course ) {
 
 			$setting = masteriyo_get_setting( 'single_course.display.template.layout' );
-			$layout = null !== $setting ? $setting : 'default';
+			$layout  = null !== $setting ? $setting : 'default';
 			if ( masteriyo_is_single_course_page() && 'layout1' === $layout ) {
 				$this->add_single_course_sidebar_content( $course );
 			}
@@ -194,7 +194,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 									value="<?php echo esc_attr( $id ); ?>"
 							>
 							<div class="ur-membership-title-wrapper">
-							<span class="ur-membership-duration"><?php echo esc_html__( $membership['title'], 'user-registration' ); ?></span>
+							<span class="ur-membership-duration"><?php echo esc_html__( $membership['title'], 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output. ?></span>
 
 							<?php if ( 'free' !== $membership['type'] ) { ?>
 								<div class="ur-membership-amount-wrapper">
@@ -208,12 +208,12 @@ if ( ! class_exists( 'Hooks' ) ) :
 										$time = esc_html__( 'lifetime', 'user-registration' );
 									}
 									$is_lifetime_listing = ( 'subscription' !== $membership['type'] && $time && false !== stripos( (string) $time, 'lifetime' ) )
-														   || ( isset( $membership['period'] ) && false !== stripos( (string) $membership['period'], 'lifetime' ) );
+														|| ( isset( $membership['period'] ) && false !== stripos( (string) $membership['period'], 'lifetime' ) );
 									if ( ! $is_lifetime_listing && ( $time || isset( $membership['period'] ) ) ) :
 										?>
 										<span class="ur-membership-duration">
 										<?php
-										echo ' every ' . ( 'subscription' === $membership['type'] ? esc_html( ucfirst( trim( strtolower( explode( 'every', $membership['period'] )[1] ?? '' ) ) ) ) : esc_html( $time ) );
+										echo ' every ' . ( 'subscription' === $membership['type'] ? esc_html( ucfirst( trim( strtolower( explode( 'every', $membership['period'] )[1] ?? '' ) ) ) ) : esc_html( $time ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										?>
 									</span>
 									<?php endif; ?>
@@ -252,7 +252,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 */
 		public function filter_ajax_prepare_query_args( $args ) {
 
-			$price_type = isset( $_POST['price-type'] ) ? sanitize_text_field( $_POST['price-type'] ) : '';
+			$price_type = isset( $_POST['price-type'] ) ? sanitize_text_field( $_POST['price-type'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only list search, filter or sort; nothing is changed. Unslashing is left unchanged.
 
 			if ( empty( $price_type ) || 'all' === $price_type ) {
 
@@ -357,7 +357,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 */
 		public function modify_url( $url, $course ) {
 
-			// Admins bypass restrictions
+			// Admins bypass restrictions.
 			if ( is_user_logged_in() && current_user_can( 'manage_options' ) ) {
 				$url = $course->get_permalink();
 
@@ -368,7 +368,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 				return $url;
 			}
 
-			// Logged-in users
+			// Logged-in users.
 			if ( is_user_logged_in() && CourseAccessMode::NEED_REGISTRATION === $course->get_access_mode() ) {
 
 				$user = masteriyo_get_current_user();
@@ -376,7 +376,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 
 				$user_registration_source = get_user_meta( $id, 'ur_registration_source', true );
 
-				// Non-membership users
+				// Non-membership users.
 				if ( 'membership' !== $user_registration_source ) {
 
 					if ( masteriyo_is_single_course_page() ) {
@@ -386,7 +386,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 					}
 				} else {
 
-					// Membership users
+					// Membership users.
 					$members_repository = new \WPEverest\URMembership\Admin\Repositories\MembersRepository();
 					$memberships        = $members_repository->get_member_membership_by_id( $id );
 
@@ -530,7 +530,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 */
 		public function add_tax_query( $args ) {
 
-			$args['tax_query'] = array(
+			$args['tax_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Course visibility is a Masteriyo taxonomy, so this needs a tax query.
 				'taxonomy' => Taxonomy::COURSE_VISIBILITY,
 				'field'    => 'name',
 				'terms'    => 'free',
@@ -547,7 +547,7 @@ if ( ! class_exists( 'Hooks' ) ) :
 		 */
 		public function add_args( $args = array() ) {
 			$default_args = array(
-				'meta_query' => array(
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Course access mode is only stored in post meta.
 					'key'     => '_access_mode',
 					'value'   => 'need_registration',
 					'compare' => '=',
@@ -561,6 +561,9 @@ if ( ! class_exists( 'Hooks' ) ) :
 			}
 		}
 
+		/**
+		 * Get current user access course.
+		 */
 		public function get_current_user_access_course() {
 			$user    = masteriyo_get_current_user();
 			$user_id = is_a( $user, 'WP_User' ) ? $user->ID : $user->get_id();

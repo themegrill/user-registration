@@ -7,6 +7,7 @@
  * @package UserRegistration/Functions
  * @version 1.0.0
  */
+
 use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
 use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository;
 use WPEverest\URMembership\Admin\Services\MembershipService;
@@ -63,6 +64,8 @@ if ( ! function_exists( 'ur_utm_url' ) ) {
 	 *
 	 * @param string $base_url Base URL without UTM params (fragments preserved).
 	 * @param array  $args {
+	 *     Marketing URL arguments.
+	 *
 	 *     @type string $source   Required. Granular UI location (lowercase-hyphenated).
 	 *     @type string $medium   Required. One of ur_utm_allowed_mediums(); falls back to button.
 	 *     @type string $campaign Optional. Defaults to UR()->utm_campaign.
@@ -102,7 +105,7 @@ if ( ! function_exists( 'ur_utm_url' ) ) {
 			_doing_it_wrong(
 				__FUNCTION__,
 				esc_html__( 'Outbound marketing links must pass a non-empty content argument for utm_content attribution.', 'user-registration' ),
-				defined( 'UR_VERSION' ) ? UR_VERSION : ''
+				defined( 'UR_VERSION' ) ? esc_html( UR_VERSION ) : ''
 			);
 		}
 
@@ -718,6 +721,11 @@ function ur_help_tip( $tip, $allow_html = false, $classname = 'user-registration
 	return sprintf( '<span class="%s" data-tip="%s"></span>', esc_attr( $classname ), $tip );
 }
 
+/**
+ * Print the premium-feature gate markup once per template id.
+ *
+ * @param array $args Gate title, button text, template id, and upgrade URL.
+ */
 function ur_render_premium_feature_gate_template( $args = array() ) {
 	$args = wp_parse_args(
 		$args,
@@ -766,6 +774,11 @@ function ur_render_premium_feature_gate_template( $args = array() ) {
 	<?php
 }
 
+/**
+ * Print the premium-feature gate icon, and the template unless told not to.
+ *
+ * @param array $args Gate title, button text, template id, and whether to render the template.
+ */
 function ur_render_premium_feature_gate( $args = array() ) {
 	$args = wp_parse_args(
 		$args,
@@ -797,9 +810,8 @@ function ur_render_premium_feature_gate( $args = array() ) {
 		ur_render_premium_feature_gate_template( $args );
 	}
 
-	$gate_attrs = 'data-feature-gate="tooltip" data-gate-placement="right" data-gate-interactive="true" data-gate-content="' . esc_attr( $args['template_id'] ) . '"';
 	?>
-	<span class="ur-premium-pro" <?php echo $gate_attrs; ?>><img src="<?php echo esc_url( UR()->plugin_url() . '/assets/images/icons/ur-pro-icon.png' ); ?>" alt="" /></span>
+	<span class="ur-premium-pro" data-feature-gate="tooltip" data-gate-placement="right" data-gate-interactive="true" data-gate-content="<?php echo esc_attr( $args['template_id'] ); ?>"><img src="<?php echo esc_url( UR()->plugin_url() . '/assets/images/icons/ur-pro-icon.png' ); ?>" alt="" /></span>
 	<?php
 }
 
@@ -899,6 +911,7 @@ function ur_doing_it_wrong( $function, $message, $version ) {
  * @param string  $value Value of the cookie.
  * @param integer $expire Expiry of the cookie.
  * @param string  $secure Whether the cookie should be served only over https.
+ * @param bool    $httponly Whether the cookie is available only over HTTP.
  */
 function ur_setcookie( $name, $value, $expire = 0, $secure = null, $httponly = true ) {
 	if ( null === $secure ) {
@@ -3043,11 +3056,13 @@ function ur_delete_expired_transients() {
 
 	$rows = $wpdb->query(
 		$wpdb->prepare(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"DELETE a, b FROM $wpdb->options a, $wpdb->options b
 			WHERE a.option_name LIKE %s
 			AND a.option_name NOT LIKE %s
 			AND b.option_name = CONCAT( '_transient_timeout_', SUBSTRING( a.option_name, 12 ) )
 			AND b.option_value < %d",
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$wpdb->esc_like( '_transient_' ) . '%',
 			$wpdb->esc_like( '_transient_timeout_' ) . '%',
 			time()
@@ -3056,11 +3071,13 @@ function ur_delete_expired_transients() {
 
 	$rows2 = $wpdb->query(
 		$wpdb->prepare(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"DELETE a, b FROM $wpdb->options a, $wpdb->options b
 			WHERE a.option_name LIKE %s
 			AND a.option_name NOT LIKE %s
 			AND b.option_name = CONCAT( '_site_transient_timeout_', SUBSTRING( a.option_name, 17 ) )
 			AND b.option_value < %d",
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$wpdb->esc_like( '_site_transient_' ) . '%',
 			$wpdb->esc_like( '_site_transient_timeout_' ) . '%',
 			time()
@@ -4306,12 +4323,16 @@ if ( ! function_exists( 'ur_find_my_account_in_page' ) ) {
 		$post_meta_table = $wpdb->prefix . 'postmeta';
 
 		$matched = $wpdb->get_var(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$wpdb->prepare( "SELECT COUNT(*) FROM {$post_table} WHERE ID = '{$login_page_id}' AND ( post_content LIKE '%[user_registration_login%' OR post_content LIKE '%[user_registration_my_account%' OR post_content LIKE '%[woocommerce_my_account%' OR post_content LIKE '%<!-- wp:user-registration/myaccount%' OR post_content LIKE '%<!-- wp:user-registration/login%')" ) //phpcs:ignore.
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
 		if ( $matched <= 0 ) {
 			$matched = $wpdb->get_var(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				$wpdb->prepare( "SELECT COUNT(*) FROM {$post_meta_table} WHERE post_id = '{$login_page_id}' AND ( meta_value LIKE '%[user_registration_login%' OR meta_value LIKE '%[user_registration_my_account%' OR meta_value LIKE '%[woocommerce_my_account%' OR meta_value LIKE '%<!-- wp:user-registration/myaccount%' OR meta_value LIKE '%<!-- wp:user-registration/login%' )" ) //phpcs:ignore.
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			);
 		}
 		/**
@@ -4342,12 +4363,16 @@ if ( ! function_exists( 'ur_find_lost_password_in_page' ) ) {
 		$post_meta_table = $wpdb->prefix . 'postmeta';
 
 		$matched = $wpdb->get_var(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$wpdb->prepare( "SELECT COUNT(*) FROM {$post_table} WHERE ID = '{$lost_password_page_id}' AND ( post_content LIKE '%[user_registration_lost_password%' OR post_content LIKE '%<!-- wp:user-registration/lost_password%' OR post_content LIKE '%<!-- wp:user-registration/lost_password%')" ) //phpcs:ignore.
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
 		if ( $matched <= 0 ) {
 			$matched = $wpdb->get_var(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				$wpdb->prepare( "SELECT COUNT(*) FROM {$post_meta_table} WHERE post_id = '{$lost_password_page_id}' AND ( meta_value LIKE '%[user_registration_lost_password%' OR meta_value LIKE '%<!-- wp:user-registration/lost_password%' OR meta_value LIKE '%<!-- wp:user-registration/lost_password%' )" ) //phpcs:ignore.
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			);
 		}
 		/**
@@ -4378,6 +4403,7 @@ if ( ! function_exists( 'ur_find_reset_password_in_page' ) ) {
 		// Check in post_content.
 		$matched = (int) $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"
 			SELECT COUNT(*)
 			FROM {$wpdb->posts}
@@ -4387,6 +4413,7 @@ if ( ! function_exists( 'ur_find_reset_password_in_page' ) ) {
 				OR post_content LIKE %s
 			)
 			",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$reset_password_page_id,
 				$shortcode_like,
 				$block_like
@@ -4397,6 +4424,7 @@ if ( ! function_exists( 'ur_find_reset_password_in_page' ) ) {
 		if ( $matched <= 0 ) {
 			$matched = (int) $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"
 				SELECT COUNT(*)
 				FROM {$wpdb->postmeta}
@@ -4406,6 +4434,7 @@ if ( ! function_exists( 'ur_find_reset_password_in_page' ) ) {
 					OR meta_value LIKE %s
 				)
 				",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					$reset_password_page_id,
 					$shortcode_like,
 					$block_like
@@ -5049,6 +5078,9 @@ if ( ! function_exists( 'ur_check_captch_keys' ) ) {
 	/**
 	 * Check the site key and secret key for the selected captcha type, are valid or not.
 	 *
+	 * @param string $context           Where the captcha is used. register or login.
+	 * @param int    $form_id           Form id. Used when context is register.
+	 * @param bool   $form_save_action  True when the check runs while the form is being saved.
 	 * @return bool
 	 */
 	function ur_check_captch_keys( $context = 'register', $form_id = 0, $form_save_action = false ) {
@@ -5129,7 +5161,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Choose from 6 ready-made email templates',
 							'Customize layout, colors, and content',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/email-templates/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'email-templates' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/email-templates/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'email-templates',
+							)
+						),
 					),
 				),
 				'custom-email' => array(
@@ -5143,7 +5182,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Configure scheduled emails for members',
 							'Choose recipients and personalize email content',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/email-notifications/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'email-notifications' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/email-notifications/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'email-notifications',
+							)
+						),
 					),
 				),
 			),
@@ -5159,7 +5205,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Supports 5 major platforms, including Facebook and Google ',
 							'Configure each social platform individually',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/social-connect/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'social-connect' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/social-connect/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'social-connect',
+							)
+						),
 					),
 				),
 				'profile-connect' => array(
@@ -5173,7 +5226,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Select which forms or sources to import users from',
 							'Map fields to keep user data consistent',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/profile-connect/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'profile-connect' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/profile-connect/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'profile-connect',
+							)
+						),
 					),
 				),
 				'popup'           => array(
@@ -5201,7 +5261,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Create codes one by one or generate them in bulk with a prefix',
 							'Set an expiry date and user limit for each code',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/invite-codes/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'invite-codes' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/invite-codes/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'invite-codes',
+							)
+						),
 					),
 				),
 				'file-upload'     => array(
@@ -5216,7 +5283,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Support 10+ file types, including PDF and PNG',
 							'Set upload size limits for better control',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/file-upload/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'file-upload' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/file-upload/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'file-upload',
+							)
+						),
 					),
 				),
 			),
@@ -5233,7 +5307,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Add custom links and account sections',
 							'Style individual dashboard elements',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/customize-my-account/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'customize-my-account' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/customize-my-account/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'customize-my-account',
+							)
+						),
 					),
 				),
 			),
@@ -5252,7 +5333,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Automatically subscribe users to ActiveCampaign lists upon registration',
 									'Auto-update subscriber details when members edit their profiles',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/activecampaign/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'activecampaign' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/activecampaign/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'activecampaign',
+									)
+								),
 							),
 						),
 						'brevo'          => array(
@@ -5266,7 +5354,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Sync member data to Brevo contact lists automatically',
 									'Use conditional logic for targeted list segmentation',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/brevo/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'brevo' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/brevo/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'brevo',
+									)
+								),
 							),
 						),
 						'convertkit'     => array(
@@ -5280,7 +5375,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Map signup form fields to Kit custom fields',
 									'Subscribe users to specific Kit forms, tags, or sequences',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/integrations/#email-marketing', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'kit' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/integrations/#email-marketing',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'kit',
+									)
+								),
 							),
 						),
 						'klaviyo'        => array(
@@ -5294,7 +5396,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Auto-sync member details when profiles are updated',
 									'Automatically unsubscribe deleted users from Klaviyo',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/klaviyo/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'klaviyo' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/klaviyo/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'klaviyo',
+									)
+								),
 							),
 						),
 						'mailchimp'      => array(
@@ -5308,7 +5417,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Add custom tags to segment your membership lists',
 									'Map User Registration fields to Mailchimp merge tags',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/mailchimp/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'mailchimp' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/mailchimp/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'mailchimp',
+									)
+								),
 							),
 
 						),
@@ -5323,7 +5439,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Auto-sync member profile updates to MailerLite',
 									'Create multiple connections for different campaigns',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/mailerlite/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'mailerlite' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/mailerlite/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'mailerlite',
+									)
+								),
 							),
 						),
 						'mailpoet'       => array(
@@ -5337,7 +5460,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Use conditional logic for targeted list building',
 									'Perfect for WordPress-native email marketing',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/mailpoet/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'mailpoet' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/mailpoet/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'mailpoet',
+									)
+								),
 							),
 						),
 						'zapier'         => array(
@@ -5352,7 +5482,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Trigger actions on user signup, profile update, or deletion',
 									'Create automated workflows without coding ',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/zapier/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'zapier' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/zapier/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'zapier',
+									)
+								),
 							),
 						),
 					),
@@ -5370,7 +5507,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Automatically attach PDF files to admin and user emails on form submission',
 							'Customize PDF templates with header logos and branding',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/pdf-form-submission/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'pdf-form-submission' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/pdf-form-submission/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'pdf-form-submission',
+							)
+						),
 					),
 				),
 				'sms-integration' => array(
@@ -5384,7 +5528,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Connect with Twilio for SMS delivery',
 							'Enable OTP-based login and registration verification',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/security-and-compliance/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'sms-integration' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/security-and-compliance/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'sms-integration',
+							)
+						),
 					),
 				),
 				'google-sheets'   => array(
@@ -5398,7 +5549,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Map User Registration fields to Google Sheets columns',
 							'Use conditional logic to filter which submissions sync',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/google-sheets/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'google-sheets' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/google-sheets/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'google-sheets',
+							)
+						),
 					),
 				),
 				'salesforce'      => array(
@@ -5412,7 +5570,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Map registration form fields to Salesforce fields',
 							'Support for multiple Salesforce account connections',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/salesforce/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'salesforce' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/salesforce/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'salesforce',
+							)
+						),
 					),
 
 				),
@@ -5428,7 +5593,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Add Google Maps as address field in registration forms',
 							'Send geolocation data via smart tags in emails',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/geolocation/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'geolocation' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/geolocation/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'geolocation',
+							)
+						),
 					),
 				),
 				'woocommerce'     => array(
@@ -5442,7 +5614,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'View and edit WooCommerce-related details in one place',
 							'Let users view their order history right from their account page.',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/woocommerce-integration/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'woocommerce-integration' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/woocommerce-integration/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'woocommerce-integration',
+							)
+						),
 					),
 				),
 				'cloud-storage'   => array(
@@ -5459,7 +5638,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Connect signup forms to Dropbox or Google Drive',
 									'Keep your WordPress server clean by offloading storage',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/cloud-storage-integration/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'cloud-storage-integration' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/cloud-storage-integration/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'cloud-storage-integration',
+									)
+								),
 							),
 						),
 						'dropbox'      => array(
@@ -5473,7 +5659,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 									'Connect signup forms to Dropbox or Google Drive',
 									'Keep your WordPress server clean by offloading storage',
 								),
-								'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/cloud-storage-integration/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'cloud-storage-integration' ) ),
+								'feature_link' => ur_utm_url(
+									'https://wpuserregistration.com/features/cloud-storage-integration/',
+									array(
+										'source'  => 'settings',
+										'medium'  => 'button',
+										'content' => 'cloud-storage-integration',
+									)
+								),
 							),
 						),
 					),
@@ -5493,7 +5686,14 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 							'Send OTPs via email or SMS',
 							'Configure verification limits and rules',
 						),
-						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/two-factor-authentication/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'two-factor-authentication' ) ),
+						'feature_link' => ur_utm_url(
+							'https://wpuserregistration.com/features/two-factor-authentication/',
+							array(
+								'source'  => 'settings',
+								'medium'  => 'button',
+								'content' => 'two-factor-authentication',
+							)
+						),
 					),
 				),
 			),
@@ -5521,6 +5721,9 @@ if ( ! function_exists( 'ur_get_premium_settings_tab' ) ) {
 	 * Premium settings tabs.
 	 *
 	 * @since 5.0
+	 *
+	 * @param array $settings Settings to append the premium tabs to.
+	 * @return array
 	 */
 	function ur_get_premium_settings_tab( $settings ) {
 		global $current_tab;
@@ -5714,17 +5917,15 @@ if ( ! function_exists( 'ur_get_premium_settings_tab' ) ) {
 						} else {
 							$action = 'Install';
 						}
-						/* translators: %s: Addon Name. */
+						/* translators: %1$s: install or activate. %2$s: addon name. */
 						$description = sprintf( __( 'Please %1$s %2$s addon to use this feature.', 'user-registration' ), $action, ucwords( str_replace( '-', ' ', $detail['plugin'] ) ) );
 
-						/*
-						translators: %s: Action Name. */
-						// $button = '<a href="#" class="user-registration-settings-addon-' . strtolower( $action ) . '" data-slug="' . $detail['plugin'] . '" data-name="' . $plugin_name . '">' . sprintf( esc_html__( '%s Addon', 'user-registration' ), $action ) . '</a>';
 						$button_class = 'user-registration-settings-addon-' . strtolower( $action );
 						$button_attrs = array(
 							'data-slug' => $detail['plugin'],
 							'data-name' => $plugin_name,
 						);
+						/* translators: %s: install or activate. */
 						$button_title = sprintf( esc_html__( '%s Addon', 'user-registration' ), $action );
 
 						$settings['sections']['premium_setting_section']['before_desc'] = $description;
@@ -5790,6 +5991,7 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				'pending_approval'   => get_option( 'user_registration_message_pending_approval', null ),
 				'denied_access'      => get_option( 'user_registration_message_denied_account', null ),
 				'user_disabled'      => esc_html__( 'Sorry! You are disabled.Please Contact Your Administrator.', 'user-registration' ),
+				/* translators: %label%: username or email address. %email%: the submitted login. */
 				'incorrect_password' => get_option( 'user_registration_message_incorrect_password', esc_html__( 'The password you entered for the %label% %email% is incorrect.', 'user-registration' ) ),
 			);
 
@@ -5891,7 +6093,7 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 			if ( 'previous-page' === get_option( 'user_registration_login_options_redirect_after_login', 'no' ) ) {
 				if ( ! empty( $post['previous_page'] ) ) {
 					$referer = $post['previous_page'];
-					if ( $referer && false === strpos( $referer, 'wp-login.php' ) && $referer !== get_permalink() ) {
+					if ( $referer && false === strpos( $referer, 'wp-login.php' ) && get_permalink() !== $referer ) {
 						$post['redirect'] = $referer;
 					}
 				}
@@ -6021,6 +6223,8 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 			// Perform the login.
 			$user = wp_signon( $credentials, is_ssl() );
 
+			$is_disabled = ( ! is_wp_error( $user ) && isset( $user->ID ) ) ? get_user_meta( $user->ID, 'ur_disable_users', true ) : '';
+
 			if ( is_wp_error( $user ) ) {
 				if ( UR_Login_Rate_Limiter::is_excluded_error_code( $user->get_error_code() ) ) {
 					UR_Login_Rate_Limiter::refund_attempt( $rate_limit_identifier );
@@ -6064,7 +6268,7 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				$message = $user->get_error_message();
 				$message = str_replace( '<strong>' . esc_html( $login_data['user_login'] ) . '</strong>', '<strong>' . esc_html( $username ) . '</strong>', $message );
 				throw new Exception( $message );
-			} elseif ( isset( $user->ID ) && $is_disabled = get_user_meta( $user->ID, 'ur_disable_users', true ) ) {
+			} elseif ( $is_disabled ) {
 				UR_Login_Rate_Limiter::refund_attempt( $rate_limit_identifier );
 				wp_logout();
 				throw new Exception( '<strong>' . esc_html__( 'ERROR: ', 'user-registration' ) . '</strong>' . $messages['user_disabled'] );
@@ -6237,7 +6441,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 		 */
 		$logger = ur_get_logger();
 
-		$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0;
+		$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The nonce check is tracked in themegrill/user-registration-pro#2322.
 
 		$logger->notice(
 			sprintf( '[Form #%d] =============== ***USER REGISTRATION STARTED*** ===============', $form_id ),
@@ -6293,7 +6497,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 
 			$rate_limit_message = __( 'Too many registration attempts. Please try again later.', 'user-registration' );
 
-			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The nonce check is tracked in themegrill/user-registration-pro#2322.
 				wp_send_json_error( array( 'message' => $rate_limit_message ) );
 			}
 
@@ -6309,7 +6513,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 			)
 		);
 
-		$captcha_response = isset( $_POST['captchaResponse'] ) ? ur_clean( wp_unslash( $_POST['captchaResponse'] ) ) : ''; //phpcs:ignore
+		$captcha_response = isset( $_POST['captchaResponse'] ) ? ur_clean( wp_unslash( $_POST['captchaResponse'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The nonce check is tracked in themegrill/user-registration-pro#2322. Sanitization is left unchanged.
 
 		$recaptcha_enabled   = ur_string_to_bool( ur_get_form_setting_by_key( $form_id, 'user_registration_form_setting_enable_recaptcha_support', false ) );
 		$recaptcha_type      = get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
@@ -6510,8 +6714,8 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 			)
 		);
 
-		if ( isset( $_POST['form_data'] ) ) {
-			$form_data = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( isset( $_POST['form_data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The nonce check is tracked in themegrill/user-registration-pro#2322.
+			$form_data = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- The nonce check is tracked in themegrill/user-registration-pro#2322. Sanitization is left unchanged.
 		}
 
 		$loggable_form_data = array();
@@ -7042,7 +7246,7 @@ if ( ! function_exists( 'ur_wrap_email_body_content' ) ) {
 	 */
 	function ur_wrap_email_body_content( $body_content ) {
 		// Check if we're in editor context - exclude CSS when displaying editor on settings page.
-		$is_preview       = isset( $_GET['ur_email_preview'] );
+		$is_preview       = isset( $_GET['ur_email_preview'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only preview flag, no state change.
 		$current_screen   = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		$is_settings_page = $current_screen && 'user-registration_page_user-registration-settings' === $current_screen->id;
 		$is_email_action  = isset( $_REQUEST['action'] ) && ( // phpcs:ignore
@@ -7564,7 +7768,7 @@ if ( ! function_exists( 'ur_automatic_user_login' ) ) {
 		 */
 		$redirect = apply_filters( 'user_registration_login_redirect', ur_get_my_account_url(), $user );
 		if ( ! defined( 'DOING_AJAX' ) || ! DOING_AJAX ) {
-			wp_redirect( esc_url_raw( $redirect ) );
+			wp_redirect( esc_url_raw( $redirect ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The filtered login redirect may point to another host.
 			exit();
 		} else {
 			wp_send_json_success(
@@ -7630,8 +7834,8 @@ if ( ! function_exists( 'ur_merge_translations' ) ) {
 					touch( $destination_file_path );
 				}
 
-				$source_content = file_get_contents( $source_file_path );
-				file_put_contents( $destination_file_path, $source_content, FILE_APPEND );
+				$source_content = file_get_contents( $source_file_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a local language file, not a URL.
+				file_put_contents( $destination_file_path, $source_content, FILE_APPEND ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_file_put_contents -- Appends to a local file; WP_Filesystem has no append mode.
 			}
 		}
 	}
@@ -7955,7 +8159,7 @@ if ( ! function_exists( 'user_registration_edit_profile_row_template' ) ) {
 		$user_id = ! empty( $_REQUEST['user_id'] ) ? absint( $_REQUEST['user_id'] ) : get_current_user_id(); // phpcs:ignore
 		$form_id = ur_get_form_id_by_userid( $user_id );
 		$width   = floor( 100 / count( $data ) ) - count( $data );
-		$is_edit = isset( $_REQUEST['action'] ) && ( $_REQUEST['action'] === 'edit' || $_REQUEST['action'] === 'view' ) && $user_id !== get_current_user_id(); // phpcs:ignore
+		$is_edit = isset( $_REQUEST['action'] ) && ( 'edit' === $_REQUEST['action'] || 'view' === $_REQUEST['action'] ) && $user_id !== get_current_user_id(); // phpcs:ignore
 
 		foreach ( $data as $grid_key => $grid_data ) {
 			$found_field = false;
@@ -8454,7 +8658,7 @@ if ( ! file_exists( 'user_registration_sanitize_profile_update' ) ) {
 				if ( isset( $submitted_data[ $key . '_state' ] ) ) { // phpcs:ignore
 					$country_data['state'] = sanitize_text_field( wp_unslash( $submitted_data[ $key . '_state' ] ) ); // phpcs:ignore
 				}
-				$value = json_encode( $country_data );
+				$value = wp_json_encode( $country_data );
 				break;
 			default:
 				$value = isset( $submitted_data[ $key ] ) ? $submitted_data[ $key ] : ''; // phpcs:ignore
@@ -8479,7 +8683,7 @@ if ( ! function_exists( 'ur_get_coupon_details' ) ) {
 			array(
 				'post_type'  => 'ur_coupons',
 				'meta_key'   => 'ur_coupon_code',
-				'meta_query' => array(
+				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Coupon lookup; the code is only stored in post meta.
 					array(
 						'key'     => 'ur_coupon_code',
 						'value'   => $coupon,
@@ -8490,8 +8694,8 @@ if ( ! function_exists( 'ur_get_coupon_details' ) ) {
 		);
 
 		if ( $posts->post_count > 0 ) {
-			$posts_meta                 = get_post_meta( $posts->post->ID, 'ur_coupon_meta', true );
-			$coupon_data                = json_decode( $posts_meta, true );
+			$posts_meta  = get_post_meta( $posts->post->ID, 'ur_coupon_meta', true );
+			$coupon_data = json_decode( $posts_meta, true );
 
 			// The status is saved as 'true', 'false', '1' or '', so read it as a real bool for every caller.
 			if ( isset( $coupon_data['coupon_status'] ) ) {
@@ -8554,7 +8758,9 @@ if ( ! function_exists( 'ur_update_coupon_meta' ) ) {
 		$coupon_id = absint( $coupon_id );
 
 		for ( $attempt = 0; $attempt < 5; $attempt++ ) {
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$row = $wpdb->get_row( $wpdb->prepare( "SELECT meta_id, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s ORDER BY meta_id ASC LIMIT 1", $coupon_id, 'ur_coupon_meta' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- must read the uncached row for the compare-and-swap below.
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 			if ( ! $row ) {
 				return false;
@@ -8574,7 +8780,9 @@ if ( ! function_exists( 'ur_update_coupon_meta' ) ) {
 			}
 
 			// Written raw, not via update_post_meta(), whose wp_unslash() would break the nested JSON strings in this meta.
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$updated = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE meta_id = %d AND meta_value = %s", $meta_value, $row->meta_id, $row->meta_value ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- atomic conditional update; the meta cache is cleared right after.
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 			if ( 1 === $updated ) {
 				wp_cache_delete( $coupon_id, 'post_meta' );
@@ -8715,8 +8923,8 @@ if ( ! function_exists( 'ur_get_registration_field_value_by_field_name' ) ) {
 	function ur_get_registration_field_value_by_field_name( $field_name ) {
 		$field_value = '';
 
-		if ( isset( $_POST['form_data'] ) ) { // phpcs:ignore
-			$form_data = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore
+		if ( isset( $_POST['form_data'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- The nonce check is tracked in themegrill/user-registration-pro#2322.
+			$form_data = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- The nonce check is tracked in themegrill/user-registration-pro#2322. Sanitization is left unchanged.
 		}
 		if ( gettype( $form_data ) != 'array' && gettype( $form_data ) != 'object' ) {
 			$form_data = array();
@@ -8770,7 +8978,7 @@ if ( ! function_exists( 'ur_check_is_disabled' ) ) {
 	function ur_check_is_disabled() {
 		$is_auto_enable = get_user_meta( get_current_user_id(), 'ur_auto_enable_time', true );
 		if ( $is_auto_enable ) {
-			$current_time = current_time( 'timestamp' );
+			$current_time = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- Changing it would alter when a disabled user is re-enabled.
 			if ( $current_time >= $is_auto_enable ) {
 				delete_user_meta( get_current_user_id(), 'ur_auto_enable_time' );
 				delete_user_meta( get_current_user_id(), 'ur_disable_users' );
@@ -8950,7 +9158,6 @@ if ( ! function_exists( 'ur_check_akismet_installation' ) ) {
 			);
 		}
 	}
-
 }
 
 if ( ! function_exists( 'ur_is_akismet_configured' ) ) {
@@ -8979,8 +9186,6 @@ if ( ! function_exists( 'ur_is_akismet_configured' ) ) {
 
 		return false;
 	}
-
-
 }
 
 add_filter( 'user_registration_get_akismet_validate', 'ur_get_akismet_validate', 10, 2 );
@@ -9163,7 +9368,7 @@ if ( ! function_exists( 'ur_settings_text_format' ) ) {
 				}
 			}
 
-			if ( isset( $arg['desc_tip'] ) && ( $arg['desc_tip'] != 1 || $arg['desc_tip'] !== true ) ) { // phpcs:ignore
+			if ( isset( $arg['desc_tip'] ) && ( 1 != $arg['desc_tip'] || true !== $arg['desc_tip'] ) ) { // phpcs:ignore
 				$arg['desc_tip'] = ucwords( strtolower( $arg['desc_tip'] ) );
 			}
 
@@ -9205,7 +9410,7 @@ if ( ! function_exists( 'ur_format_sentence_case' ) ) {
 	function ur_format_sentence_case( $string ) {
 		$sentences = preg_split( '/(\.\s+)/', $string, - 1, PREG_SPLIT_DELIM_CAPTURE );
 		foreach ( $sentences as &$sentence ) {
-			if ( trim( $sentence ) !== '' && $sentence !== '.' && ! preg_match( '/^\.\s*$/', $sentence ) ) { // phpcs:ignore
+			if ( trim( $sentence ) !== '' && '.' !== $sentence && ! preg_match( '/^\.\s*$/', $sentence ) ) { // phpcs:ignore
 				$sentence = ucfirst( ltrim( $sentence ) );
 			}
 		}
@@ -9310,7 +9515,7 @@ if ( ! function_exists( 'ur_email_send_failed_handler' ) ) {
 					admin_url( 'admin.php?page=user-registration-settings&tab=tools&section=logs' )
 				)
 			);
-			$raw_notice    = '';
+			$raw_notice = '';
 		} else {
 			$error_message = $raw_error_message;
 			$raw_notice    = $raw_error_message;
@@ -9438,11 +9643,13 @@ if ( ! function_exists( 'user_registration_spam_users_detector' ) ) {
 
 				$results = $wpdb->get_results(
 					$wpdb->prepare(
+						// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 						"SELECT u.ID
 						FROM {$wpdb->users} u
 						LEFT JOIN {$wpdb->usermeta} um ON u.ID = um.user_id AND um.meta_key = 'ur_form_id'
 						WHERE um.user_id IS NULL
 						AND u.user_registered BETWEEN %s AND %s",
+						// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 						$previous_hour_time_gmt,
 						$current_hour_time_gmt
 					)
@@ -9530,7 +9737,7 @@ if ( ! function_exists( 'ur_spam_users_detected' ) ) {
 
 if ( ! function_exists( 'ur_non_deletable_fields' ) ) {
 	/**
-	 * user registration non deletable fields.
+	 * User registration non deletable fields.
 	 */
 	function ur_non_deletable_fields() {
 		return apply_filters(
@@ -9560,7 +9767,9 @@ if ( ! function_exists( 'ur_rsssl_anyone_can_register_conflict_resolver' ) ) {
 			$rsssl_options = maybe_unserialize( $rsssl_options );
 
 			if ( isset( $rsssl_options['disable_anyone_can_register'] ) && $rsssl_options['disable_anyone_can_register'] ) {
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				$value = $wpdb->get_var( "SELECT option_value FROM {$wpdb->prefix}options WHERE option_name = 'users_can_register';" ); // phpcs:ignore;
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 				if ( $value ) {
 					return true;
@@ -9595,7 +9804,8 @@ if ( ! function_exists( 'ur_prevent_default_login' ) ) {
 	/**
 	 * Handel error when default login screen is disabled but redirect login poage is not selected.
 	 *
-	 * @return @mixed
+	 * @param mixed $data Login redirect data passed through the filter.
+	 * @return mixed
 	 * @since 3.3.1
 	 */
 	function ur_prevent_default_login( $data ) {
@@ -9924,7 +10134,6 @@ if ( ! function_exists( 'ur_integration_addons' ) ) {
 
 		return $integration_list;
 	}
-
 }
 if ( ! function_exists( 'ur_list_top_integrations' ) ) {
 	/**
@@ -9993,7 +10202,7 @@ add_action(
 	1
 );
 
-// Hook the end setup wizard to admin_init
+// Hook the end setup wizard to admin_init.
 add_action(
 	'admin_init',
 	'ur_end_setup_wizard'
@@ -10092,8 +10301,6 @@ if ( ! function_exists( 'ur_check_url_is_image' ) ) {
 
 		return ! empty( $content_type ) && strpos( $content_type, 'image/' ) !== false;
 	}
-
-
 }
 
 if ( ! function_exists( 'ur_get_user_registered_source' ) ) {
@@ -10481,18 +10688,11 @@ if ( ! function_exists( 'get_login_form_settings' ) ) {
 								'css'      => '',
 								'default'  => 'no',
 							),
-							// array(
-							// 'title'    => __( 'Hide Field Labels', 'user-registration' ),
-							// 'id'       => 'user_registration_login_options_hide_labels',
-							// 'type'     => 'toggle',
-							// 'desc_tip' => __( 'Hide input labels for a cleaner, minimal login form.', 'user-registration' ),
-							// 'css'      => '',
-							// 'default'  => 'no',
-							// ),
 							array(
 								'title'    => __( 'Enable Captcha', 'user-registration' ),
 								'id'       => 'user_registration_login_options_enable_recaptcha',
 								'type'     => 'toggle',
+								/* translators: %1$s: opening anchor attributes. %2$s: anchor content. %3$s: closing anchor. */
 								'desc_tip' => sprintf( __( 'Enable %1$s %2$s Captcha %3$s support', 'user-registration' ), '<a title="', 'Please make sure the site key and secret are not empty in setting page." href="' . admin_url() . 'admin.php?page=user-registration-settings&tab=captcha" rel="noreferrer noopener" target="_blank" style="color: #9ef01a;text-decoration:none;">', '</a>' ),
 								//phpcs:ignore
 								'css'      => '',
@@ -10672,6 +10872,7 @@ if ( ! function_exists( 'ur_check_and_sync_login_page_redirect_options' ) ) {
 	/**
 	 * Check and sync login page and redirect URL options to ensure consistency and avoid conflicts.
 	 *
+	 * @param bool $run_migration Whether to write the synced values back to the saved options.
 	 * @return array{ hide: bool, show_notice: bool, login_page_id: int|string, login_redirect_url: int|string }
 	 */
 	function ur_check_and_sync_login_page_redirect_options( $run_migration = true ) {
@@ -10791,6 +10992,9 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 
 	/**
 	 * Render login option settings.
+	 *
+	 * @param array $section Login settings section.
+	 * @return void
 	 */
 	function render_login_option_settings( $section ) {
 		$settings                = '';
@@ -10808,8 +11012,8 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 			}
 		);
 		foreach ( $repositionable_settings as $setting ) {
-			[ $position, $setting_id ] = $setting['item_position'];
-			$offset                    = array_search( $setting_id, array_column( $section_settings, 'id' ) );
+			list( $position, $setting_id ) = $setting['item_position'];
+			$offset                        = array_search( $setting_id, array_column( $section_settings, 'id' ) );
 			if ( 'before' === $position ) {
 				array_splice( $section_settings, $offset, 0, array( $setting ) );
 			}
@@ -11125,7 +11329,7 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 						'class'                            => esc_attr( $value['class'] ),
 						'quicktags'                        => array( 'buttons' => 'em,strong,link' ),
 						'show-ur-registration-form-button' => false,
-						// Hide Add Registration button for login form settings
+						// Hide Add Registration button for login form settings.
 						'tinymce'                          => array(
 							'theme_advanced_buttons1' => 'bold,italic,strikethrough,separator,bullist,numlist,separator,blockquote,separator,justifyleft,justifycenter,justifyright,separator,link,unlink,separator,undo,redo,separator',
 							'theme_advanced_buttons2' => '',
@@ -11317,7 +11521,6 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 					 * Filter to retrieve default admin field for output
 					 *
 					 * @param string $settings Settings.
-					 * @param mixed $settings Field value.
 					 */
 					$settings = apply_filters( 'user_registration_admin_field_' . $value['type'], $settings, $value );
 					break;
@@ -11414,7 +11617,8 @@ if ( ! function_exists( 'ur_get_endpoint_translation' ) ) {
 	/**
 	 * Get the translated endpoint.
 	 *
-	 * @param string $endpoint Endpoint slug.
+	 * @param string      $endpoint Endpoint slug.
+	 * @param string|null $language Language code. Null uses the current language.
 	 *
 	 * @return string
 	 */
@@ -11464,7 +11668,9 @@ if ( ! function_exists( 'get_endpoint_translation' ) ) {
 	/**
 	 * Get the translated endpoint.
 	 *
-	 * @param string $endpoint Endpoint Slug.
+	 * @param string      $endpoint Endpoint slug.
+	 * @param string      $value    Endpoint value.
+	 * @param string|null $language Language code. Null uses the current language.
 	 *
 	 * @return string
 	 */
@@ -11490,6 +11696,9 @@ if ( ! function_exists( 'get_user_order_status' ) ) {
 
 	/**
 	 * Get user order status.
+	 *
+	 * @param int $user_id User id.
+	 * @return mixed
 	 */
 	function get_user_order_status( $user_id ) {
 		$member_order_repository = new MembersOrderRepository();
@@ -11687,8 +11896,8 @@ if ( ! function_exists( 'ur_save_settings_options' ) ) {
 	/**
 	 * Save settings options.
 	 *
-	 * @param mixed $option Option.
-	 * @param mixed $raw_value Raw Value.
+	 * @param array $section   Settings section being saved.
+	 * @param array $form_data Submitted form values.
 	 *
 	 * @return void
 	 */
@@ -12340,6 +12549,7 @@ if ( ! function_exists( 'ur_find_pages_with_login_functionality' ) ) {
 
 		$where_clause = implode( ' OR ', $pattern_conditions );
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$query = "
 			SELECT DISTINCT p.*
 			FROM {$wpdb->posts} p
@@ -12348,6 +12558,7 @@ if ( ! function_exists( 'ur_find_pages_with_login_functionality' ) ) {
 			AND ({$where_clause})
 			ORDER BY p.post_title ASC
 		";
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		$results = $wpdb->get_results( $query ); // phpcs:ignore
 
@@ -12530,7 +12741,7 @@ if ( ! function_exists( 'urm_process_profile_fields' ) ) {
 			}
 		}
 		if ( isset( $field['field_key'] ) && 'country' === $field['field_key'] && isset( $single_field[ $key ] ) ) {
-			$single_field[ $key ] = json_encode(
+			$single_field[ $key ] = wp_json_encode(
 				array(
 					'country' => sanitize_text_field( $single_field[ $key ] ),
 					'state'   => sanitize_text_field(
@@ -12842,11 +13053,11 @@ if ( ! function_exists( 'ur_pro_get_form_fields' ) ) {
 									if ( isset( $filtered_data_array['fields'] ) ) {
 										$fields = $filtered_data_array['fields'];
 									}
-								}// End if().
+								}
 							}
-						}// End foreach().
-					}// End foreach().
-				}// End foreach().
+						}
+					}
+				}
 			}
 		} else {
 			return new WP_Error( 'form-not-found', __( 'Form not found!', 'user-registration' ) );
@@ -12934,7 +13145,9 @@ if ( ! function_exists( 'ur_has_membership_plans' ) ) {
 
 		$has_plans = (bool) $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status = %s LIMIT 1",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				'ur_membership',
 				'publish'
 			)
@@ -13032,11 +13245,13 @@ if ( ! function_exists( 'ur_has_payment_entries' ) ) {
 				: $wpdb->prefix . 'ur_membership_orders';
 
 			if ( ur_membership_table_exists( $orders_table ) ) {
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				$orders_query = "SELECT o.ID
 					FROM {$orders_table} o
 					INNER JOIN {$wpdb->posts} p ON o.item_id = p.ID
 					INNER JOIN {$wpdb->users} u ON o.user_id = u.ID
 					LIMIT 1";
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 				$has_entries = (bool) $wpdb->get_var( $orders_query ); // phpcs:ignore
 			}
@@ -13046,7 +13261,9 @@ if ( ! function_exists( 'ur_has_payment_entries' ) ) {
 		if ( ! $has_entries ) {
 			$has_entries = (bool) $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT user_id FROM {$wpdb->usermeta} WHERE meta_key = %s LIMIT 1",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'ur_payment_status'
 				)
 			);
@@ -13080,7 +13297,9 @@ if ( ! function_exists( 'ur_has_subscription_entries' ) ) {
 			: $wpdb->prefix . 'ur_membership_subscriptions';
 
 		$has_entries = ur_membership_table_exists( $subscriptions_table )
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			&& (bool) $wpdb->get_var( "SELECT ID FROM {$subscriptions_table} LIMIT 1" ); // phpcs:ignore
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		return $has_entries;
 	}
@@ -13110,7 +13329,9 @@ if ( ! function_exists( 'ur_forms_have_payment_field' ) ) {
 		}
 
 		if ( ! empty( $conditions ) ) {
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$found = $wpdb->get_var( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'user_registration' AND {$status_clause} AND (" . implode( ' OR ', $conditions ) . ') LIMIT 1' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- Every clause prepared above.
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 			if ( $found ) {
 				return true;
@@ -13121,7 +13342,9 @@ if ( ! function_exists( 'ur_forms_have_payment_field' ) ) {
 			return false;
 		}
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$candidates = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'user_registration' AND {$status_clause} AND post_content LIKE %s", '%' . $wpdb->esc_like( 'enable_payment_slider' ) . '%' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- Status clause prepared above.
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		foreach ( $candidates as $form_id ) {
 			foreach ( (array) ur_get_form_fields( $form_id ) as $field ) {
@@ -13517,7 +13740,7 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 	/**
 	 * Get membership rules count.
 	 *
-	 * @return void
+	 * @return int
 	 */
 	function ur_get_membership_rules_count() {
 		// Check if membership module is active.
@@ -13532,7 +13755,7 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 					'post_type'      => 'urcr_access_rule',
 					'post_status'    => 'any',
 					'posts_per_page' => - 1,
-					'meta_query'     => array(
+					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The rule type is only stored in post meta.
 						array(
 							'key'   => 'urcr_rule_type',
 							'value' => 'membership',
@@ -13547,12 +13770,14 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 			global $wpdb;
 			$count = $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT COUNT(DISTINCT p.ID)
 					FROM {$wpdb->posts} p
 					INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
 					WHERE p.post_type = %s
 					AND pm.meta_key = %s
 					AND pm.meta_value = %s",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'urcr_access_rule',
 					'urcr_rule_type',
 					'membership'
@@ -13579,11 +13804,13 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 
 			$post_id = $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT ID
 				FROM {$wpdb->posts}
 				WHERE post_type = %s
 				AND post_content = %s
 				LIMIT 1",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'ur_coupons',
 					$coupon_code
 				)
@@ -13595,11 +13822,13 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 
 			$coupon_meta = $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT meta_value
 				FROM {$wpdb->postmeta}
 				WHERE post_id = %d
 				AND meta_key = %s
 				LIMIT 1",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					$post_id,
 					'ur_coupon_meta'
 				)
@@ -13629,11 +13858,13 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 
 			$post_id = $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT ID
 				FROM {$wpdb->posts}
 				WHERE post_type = %s
 				AND post_content = %s
 				LIMIT 1",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'ur_coupons',
 					$coupon_code
 				)
@@ -13645,11 +13876,13 @@ if ( ! function_exists( 'ur_get_membership_rules_count' ) ) {
 
 			$coupon_meta = $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT meta_value
 				FROM {$wpdb->postmeta}
 				WHERE post_id = %d
 				AND meta_key = %s
 				LIMIT 1",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					$post_id,
 					'ur_coupon_meta'
 				)
@@ -13781,9 +14014,9 @@ if ( ! function_exists( 'urm_array_key_exists_recursive' ) ) {
 	/**
 	 * Check key exists.
 	 *
-	 * @param string $needle Key to search.
-	 * @param array  $haystack Array.
-	 * @return void
+	 * @param string $needle   Key to search.
+	 * @param array  $haystack Array to search.
+	 * @return mixed The matched value, or false when the key is absent.
 	 */
 	function urm_array_key_exists_recursive( $needle, array $haystack ) {
 		foreach ( $haystack as $key => $value ) {
@@ -14098,7 +14331,6 @@ if ( ! function_exists( 'ur_get_currencies_with_symbols' ) ) {
 		 */
 		return apply_filters( 'ur_currencies_with_symbols', $currencies );
 	}
-
 }
 
 if ( ! function_exists( 'ur_get_currencies' ) ) {
@@ -14424,6 +14656,11 @@ if ( ! function_exists( 'user_registration_create_product_and_price_for_stripe' 
 
 if ( ! function_exists( 'ur_maybe_flush_rewrite_rules' ) ) {
 	// Flush only when one of the given account endpoints is missing from the saved rules.
+	/**
+	 * Maybe flush rewrite rules.
+	 *
+	 * @param mixed $endpoints Endpoints.
+	 */
 	function ur_maybe_flush_rewrite_rules( $endpoints ) {
 		if ( ! get_option( 'permalink_structure' ) ) {
 			return;

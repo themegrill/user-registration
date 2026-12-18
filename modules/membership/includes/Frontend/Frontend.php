@@ -4,8 +4,6 @@
  *
  * @class    Frontend
  * @package  URMembership/Frontend
- * @category Frontend
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Frontend;
@@ -58,6 +56,12 @@ class Frontend {
 	}
 
 	// UR-4710: Grant a deferred paid-membership role once the member logs in with an active subscription.
+	/**
+	 * Reconcile membership role.
+	 *
+	 * @param mixed $user_login User login.
+	 * @param mixed $user User.
+	 */
 	public function reconcile_membership_role( $user_login, $user ) {
 		if ( $user instanceof \WP_User ) {
 			( new \WPEverest\URMembership\Admin\Services\MembersService() )->maybe_grant_pending_role( $user->ID );
@@ -86,6 +90,8 @@ class Frontend {
 
 	/**
 	 * Membership tab content.
+	 *
+	 * @param mixed $membership_data Membership data.
 	 */
 	public function user_registration_membership_tab_endpoint_content( $membership_data ) {
 
@@ -95,10 +101,10 @@ class Frontend {
 
 		$current_page = 1;
 
-		if ( isset( $_GET['paged'] ) && intval( $_GET['paged'] ) > 0 ) {
-			$current_page = intval( $_GET['paged'] );
+		if ( isset( $_GET['paged'] ) && intval( $_GET['paged'] ) > 0 ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only pagination.
+			$current_page = intval( $_GET['paged'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only pagination.
 		} else {
-			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' );
+			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- parse_url() is left unchanged because wp_parse_url() can change the parsed URL. Input handling is left unchanged in this standards pass.
 			$segments     = explode( '/', $request_path );
 
 			$page_index = array_search( 'page', $segments );
@@ -174,7 +180,7 @@ class Frontend {
 
 		wp_register_script( 'user-registration-membership-frontend-script', UR()->plugin_url() . '/assets/js/modules/membership/frontend/user-registration-membership-frontend' . $suffix . '.js', array( 'jquery' ), UR_VERSION, true );
 		if ( $this->is_stripe_script_needed() ) {
-			wp_enqueue_script( 'user-registration-membership-stripe-v3', 'https://js.stripe.com/v3/', array() );
+			wp_enqueue_script( 'user-registration-membership-stripe-v3', 'https://js.stripe.com/v3/', array() ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.NotInFooter, WordPress.WP.EnqueuedResourceParameters.MissingVersion -- The script stays where it is because moving it would change when it loads. The Stripe script URL is left unchanged because a version argument would change the request.
 		}
 		wp_enqueue_script( 'user-registration-membership-frontend-script' );
 		// Enqueue frontend styles here.
@@ -249,7 +255,7 @@ class Frontend {
 				'membership_gateways'              => get_option( 'ur_membership_payment_gateways', array() ),
 				'urm_hide_stripe_card_postal_code' => apply_filters( 'user_registration_membership_disable_stripe_card_postal_code', false ),
 				'gateways_configured'              => urm_get_all_active_payment_gateways( 'paid' ),
-				'isEditor'                         => current_user_can( 'edit_post', get_the_ID() ) && isset( $_GET['action'] ) && 'edit' === $_GET['action'],
+				'isEditor'                         => current_user_can( 'edit_post', get_the_ID() ) && isset( $_GET['action'] ) && 'edit' === $_GET['action'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				'membership_selection_message'     => __( 'Please select at least one membership plan', 'user-registration' ),
 				'tax_calculation_method'           => ur_string_to_bool( $tax_calculation_method ),
 				'regions_list'                     => $regions,
@@ -301,7 +307,7 @@ class Frontend {
 			'i18n_close'                                   => __( 'Close', 'user-registration' ),
 			'i18n_cancel_membership_subtitle'              => __( 'Are you sure you want to cancel this membership permanently?', 'user-registration' ),
 			'i18n_sending_text'                            => __( 'Sending ...', 'user-registration' ),
-			// Payment processing overlay labels
+			// Payment processing overlay labels.
 			'i18n_payment_processing_title'                => __( 'Processing Payment', 'user-registration' ),
 			'i18n_payment_processing_message'              => __( 'Please wait while we securely process your payment. Do not close this page.', 'user-registration' ),
 			'i18n_payment_completing_title'                => __( 'Completing Payment', 'user-registration' ),
@@ -310,19 +316,23 @@ class Frontend {
 			'i18n_stripe_mode_error'                       => __( 'Card validation failed. Please try again.', 'user-registration' ),
 			'i18n_currency_not_supported_by'               => __( 'is not currently supported by', 'user-registration' ),
 			'i18n_choose_another_gateway_or_currency'      => __( 'Please choose another payment method or currency.', 'user-registration' ),
+			/* translators: %s: currency code. */
 			'i18n_no_gateway_available_for_currency'       => __( 'No payment gateway is currently available for %s. Please choose a different currency to continue.', 'user-registration' ),
 			'i18n_reactivate_error'                        => __( 'Could not reactivate your membership. Please try again or contact support.', 'user-registration' ),
 		);
 	}
 
+	/**
+	 * Set thank you transient.
+	 */
 	public function set_thank_you_transient() {
-		if ( ! isset( $_GET['urm_uuid'] ) || ! isset( $_GET['thank_you'] ) ) {
+		if ( ! isset( $_GET['urm_uuid'] ) || ! isset( $_GET['thank_you'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Return URL after payment: these values only store an on-site thank-you permalink.
 			return;
 		}
-		$uuid         = $_GET['urm_uuid'] ? sanitize_text_field( $_GET['urm_uuid'] ) : ur_get_random_number();
+		$uuid         = $_GET['urm_uuid'] ? sanitize_text_field( $_GET['urm_uuid'] ) : ur_get_random_number(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Return URL after payment: these values only store an on-site thank-you permalink. Input handling is left unchanged in this standards pass.
 		$transient_id = "uuid_{$uuid}_thank_you";
 		delete_transient( $transient_id );
-		$thank_you_page = get_permalink( absint( $_GET['thank_you'] ) );
+		$thank_you_page = get_permalink( absint( $_GET['thank_you'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Return URL after payment: these values only store an on-site thank-you permalink.
 		set_transient( $transient_id, $thank_you_page, 15 * MINUTE_IN_SECONDS );
 	}
 

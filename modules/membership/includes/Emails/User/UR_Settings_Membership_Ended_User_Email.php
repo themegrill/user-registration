@@ -1,4 +1,9 @@
 <?php
+/**
+ * UR Settings Membership Ended User Email.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Emails\User;
 
@@ -10,6 +15,8 @@ namespace WPEverest\URMembership\Emails\User;
  */
 class UR_Settings_Membership_Ended_User_Email {
 	/**
+	 * Id.
+	 *
 	 * @var string
 	 */
 	public $id = '';

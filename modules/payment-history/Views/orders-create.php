@@ -1,4 +1,10 @@
 <?php
+/**
+ * Orders create.
+ *
+ * @package UserRegistration
+ */
+
 $return_url = admin_url( 'admin.php?page=member-payment-history' );
 ?>
 <div class="ur-admin-page-topnav" id="ur-lists-page-topnav">
@@ -10,7 +16,7 @@ $return_url = admin_url( 'admin.php?page=member-payment-history' );
 			<div class="ur-page-title__wrapper--left-menu">
 				<div class="ur-page-title__wrapper--left-menu__items">
 					<p>
-						<?php echo isset( $_GET['post_id'] ) ? esc_html_e( 'Edit Payment', 'user-registration' ) : esc_html_e( 'Add New Payment', 'user-registration' ); ?>
+						<?php echo isset( $_GET['post_id'] ) ? esc_html_e( 'Edit Payment', 'user-registration' ) : esc_html_e( 'Add New Payment', 'user-registration' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only heading choice, no state change. ?>
 					</p>
 				</div>
 			</div>
@@ -24,8 +30,8 @@ $return_url = admin_url( 'admin.php?page=member-payment-history' );
 				<div class="user_registration-card__body">
 					<div class="ur-membership-main-fields">
 						<div style="font-size:12px;margin-bottom:32px;background-color: #f7fbff; border: 1px solid #475bb2; padding: 12px 16px; border-radius: 4px; line-height: 150%; display: flex; flex-direction: row; gap: 12px; align-items: start;">
-							<strong> <?php _e('Important Note:', 'user-registration' ) ?></strong>
-							<?php _e('This form is intended only to record missed payments for tracking purposes. Adding a payment here does not renew the next billing cycle or assign any new plan to the user.' , 'user-registration' ) ?>
+							<strong> <?php _e( 'Important Note:', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction -- Printing call is left unchanged in this standards pass. ?></strong>
+							<?php _e( 'This form is intended only to record missed payments for tracking purposes. Adding a payment here does not renew the next billing cycle or assign any new plan to the user.', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction -- Printing call is left unchanged in this standards pass. ?>
 						</div>
 
 						<!-- Member -->
@@ -50,11 +56,11 @@ $return_url = admin_url( 'admin.php?page=member-payment-history' );
 											foreach ( $users as $user ) :
 												?>
 												<option
-													data-membership-plan-id="<?php echo esc_attr( $user[ 'item_id' ] ) ?>"
-													value="<?php echo esc_attr( $user[ 'user_id' ] ) ?>">
-													<?php echo esc_html( $user[ 'user_login' ] ) ?> (<?php echo esc_html( $user[ 'user_email' ] ) ?>)
+													data-membership-plan-id="<?php echo esc_attr( $user['item_id'] ); ?>"
+													value="<?php echo esc_attr( $user['user_id'] ); ?>">
+													<?php echo esc_html( $user['user_login'] ); ?> (<?php echo esc_html( $user['user_email'] ); ?>)
 												</option>
-											<?php
+												<?php
 											endforeach;
 										}
 										?>
@@ -91,9 +97,10 @@ $return_url = admin_url( 'admin.php?page=member-payment-history' );
 											data-amount="<?php echo esc_attr( $plan['amount'] ); ?>">
 											<?php echo esc_html( $plan['title'] ); ?>
 										</option>
-									<?php
+										<?php
 									endforeach;
-								} ?>
+								}
+								?>
 							</select>
 						</div>
 
@@ -180,7 +187,7 @@ $return_url = admin_url( 'admin.php?page=member-payment-history' );
 										required>
 										<option value="" disabled selected><?php esc_html_e( 'Select status', 'user-registration' ); ?></option>
 										<?php
-										foreach ( array( 'completed', 'pending', 'failed', 'refunded' ) as $id => $status ) {
+										foreach ( array( 'completed', 'pending', 'failed', 'refunded' ) as $id => $status ) { // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Included inside a method, so this is a local variable.
 											?>
 											<option
 												value='<?php echo esc_attr( $status ); ?>' ><?php echo esc_html( ucfirst( $status ) ); ?></option>

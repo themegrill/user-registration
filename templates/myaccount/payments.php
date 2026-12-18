@@ -29,7 +29,7 @@ if ( empty( $orders ) || empty( $orders['items'] ) ) {
 $items       = $orders['items'];
 $current     = intval( $orders['page'] ?? 1 );
 $total_pages = intval( $orders['total_pages'] ?? 1 );
-$per_page    = intval( $orders['per_page'] ?? 10 );
+$per_page    = intval( $orders['per_page'] ?? 10 ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Loaded through ur_get_template(), so this is a local variable.
 
 $current_url       = get_permalink( get_option( 'user_registration_myaccount_page_id' ) ) . 'urm-payments/';
 $is_invoice_active = ur_check_module_activation( 'pdf-invoice' );
@@ -63,9 +63,9 @@ $is_invoice_active = ur_check_module_activation( 'pdf-invoice' );
 					foreach ( $items as $user_order ) :
 						if ( ! empty( $user_order['trial_status'] ) && 'on' === $user_order['trial_status'] ) {
 								$total_amount = number_format( 0, 2 );
-							} else {
-								$total_amount = $user_order['total_amount'] ? number_format( $user_order['total_amount'], 2 ) : '-';
-							}
+						} else {
+							$total_amount = $user_order['total_amount'] ? number_format( $user_order['total_amount'], 2 ) : '-';
+						}
 
 						$user_id    = get_current_user_id();
 						$currencies = ur_payment_integration_get_currencies();
@@ -76,7 +76,7 @@ $is_invoice_active = ur_check_module_activation( 'pdf-invoice' );
 						$local_currency   = $order_repository->get_order_meta_by_order_id_and_meta_key( $user_order['ID'] ?? 0, 'local_currency' );
 
 						$currency = ! empty( $local_currency['meta_value'] ) ? $local_currency['meta_value'] : $currency;
-						$symbol = ur_get_currency_symbol( $currency );
+						$symbol   = ur_get_currency_symbol( $currency );
 						if ( isset( $currencies[ $currency ]['symbol_pos'] ) && 'right' === $currencies[ $currency ]['symbol_pos'] ) {
 							$total_amount = $total_amount . '' . $symbol;
 						} else {
@@ -86,9 +86,10 @@ $is_invoice_active = ur_check_module_activation( 'pdf-invoice' );
 						?>
 						<tr class="ur-account-table__row">
 							<td class="ur-account-table__cell ur-account-table__cell--transaction-id"><?php echo esc_html( $user_order['transaction_id'] ?? '-' ); ?></td>
-							<td class="ur-account-table__cell ur-account-table__cell--payment"><?php
+							<td class="ur-account-table__cell ur-account-table__cell--payment"><?php // phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentBeforeOpen, Squiz.PHP.EmbeddedPhp.ContentAfterOpen -- Moving the tag would add whitespace to the output.
 								$method = $user_order['payment_method'] ?? '';
 								echo esc_html( ! empty( $method ) ? ur_get_payment_gateway_label( $method ) : '-' );
+							// phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentAfterEnd -- Moving the tag would add whitespace to the output.
 							?></td>
 							<td class="ur-account-table__cell ur-account-table__cell--amount"><?php echo esc_html( $total_amount ); ?></td>
 							<td class="ur-account-table__cell ur-account-table__cell--status"><span id="ur-membership-status" class="btn-<?php echo esc_attr( $user_order['status'] ?? '-' ); ?>"><?php echo esc_html( $user_order['status'] ?? '-' ); ?></span></td>
@@ -104,7 +105,7 @@ $is_invoice_active = ur_check_module_activation( 'pdf-invoice' );
 								?>
 							<td class="ur-account-table__cell ur-account-table__cell--action">
 								<?php
-								// Build download link safely using add_query_arg and wp_nonce_url
+								// Build download link safely using add_query_arg and wp_nonce_url.
 								$download_args = array(
 									'payment_action' => 'invoice_download',
 									'transaction_id' => $user_order['transaction_id'] ?? '',
@@ -136,7 +137,7 @@ $is_invoice_active = ur_check_module_activation( 'pdf-invoice' );
 			?>
 			<div class="ur-pagination">
 				<?php
-				echo paginate_links(
+				echo paginate_links( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					array(
 						'base'      => trailingslashit( $current_url ) . '%_%',
 						'format'    => 'page/%#%/',

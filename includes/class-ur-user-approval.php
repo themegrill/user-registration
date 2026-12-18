@@ -22,7 +22,7 @@ class UR_User_Approval {
 	public function __construct() {
 
 		// -------------------- ACTIONS & FILTERS --------------------
-		// Additional checks
+		// Additional checks.
 		add_action( 'after_setup_theme', array( $this, 'check_status_on_page' ) );
 
 		// Handle user Sign in.
@@ -233,17 +233,14 @@ class UR_User_Approval {
 			switch ( $status['user_status'] ) {
 				case UR_Admin_User_Manager::APPROVED:
 					return $user;
-					break;
 				case UR_Admin_User_Manager::PENDING:
 					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your account is still pending approval.', 'user-registration' );
 
 					return new WP_Error( 'pending_approval', $message );
-					break;
 				case UR_Admin_User_Manager::DENIED:
 					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your account has been denied.', 'user-registration' );
 
 					return new WP_Error( 'denied_access', $message );
-					break;
 			}
 		} elseif ( ( 'admin_approval_after_email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $status['login_option'] ) ) {
 			/**
@@ -260,7 +257,6 @@ class UR_User_Approval {
 			switch ( $status['user_status'] ) {
 				case UR_Admin_User_Manager::APPROVED:
 					return $user;
-					break;
 				case UR_Admin_User_Manager::PENDING:
 					$user_email_status = get_user_meta( $user->ID, 'ur_confirm_email', true );
 					if ( ur_string_to_bool( $user_email_status ) ) {
@@ -287,7 +283,6 @@ class UR_User_Approval {
 					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your account has been denied.', 'user-registration' );
 
 					return new WP_Error( 'denied_access', $message );
-					break;
 			}
 		} elseif ( 'email_confirmation' === $login_option || 'email_confirmation' === $status['login_option'] ) {
 			/**
@@ -400,24 +395,35 @@ class UR_User_Approval {
 		return $user;
 	}
 
+	/**
+	 * Check user membership.
+	 *
+	 * @param mixed $membership Membership.
+	 * @param mixed $user User.
+	 * @param mixed $last_order Last order.
+	 * @param mixed $login_option Login option.
+	 */
 	public function check_user_membership( $membership, $user, $last_order, $login_option ) {
 		$membership_status = count( $membership ) < 2 && ! empty( $membership ) ? $membership[0]['status'] : 'active';
 
 		switch ( $membership_status ) {
 			case 'pending':
-				if ( ( $last_order['payment_method'] === 'paypal' || $last_order['payment_method'] === 'mollie' ) && $last_order['status'] === 'pending' && 'payment' === $login_option ) {
+				if ( ( 'paypal' === $last_order['payment_method'] || 'mollie' === $last_order['payment_method'] ) && 'pending' === $last_order['status'] && 'payment' === $login_option ) {
 					break;
 				}
 				$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your subscription is not active. Please contact administrator.', 'user-registration' );
 
 				return new WP_Error( 'denied_access', $message );
-				break;
 			default:
 				return $user;
-				break;
 		}
 	}
 
+	/**
+	 * Check membership payment status.
+	 *
+	 * @param mixed $user User.
+	 */
 	public function check_membership_payment_status( $user ) {
 	}
 

@@ -1,4 +1,10 @@
 <?php
+/**
+ * RegistrationForm.
+ *
+ * @package UserRegistration
+ */
+
 namespace WPEverest\URM\DiviBuilder\Modules;
 
 use WPEverest\URM\DiviBuilder\BuilderAbstract;
@@ -103,7 +109,7 @@ class RegistrationForm extends BuilderAbstract {
 	 * Render content.
 	 *
 	 * @param array $props The attributes values.
-	 * @return void
+	 * @return mixed
 	 */
 	public static function render_module( $props = array() ) {
 		$form_id    = isset( $props['form_id'] ) ? absint( $props['form_id'] ) : 0;

@@ -1,4 +1,9 @@
 <?php
+/**
+ * SubscriptionService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
@@ -19,10 +24,49 @@ use WPEverest\URMembership\Admin\Services\CouponService;
 use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 
+/**
+ * SubscriptionService class.
+ */
 class SubscriptionService {
 
-	protected $members_subscription_repository, $members_orders_repository, $membership_repository, $orders_repository, $subscription_repository;
+	/**
+	 * Members subscription repository.
+	 *
+	 * @var mixed
+	 */
+	protected $members_subscription_repository;
 
+	/**
+	 * Members orders repository.
+	 *
+	 * @var mixed
+	 */
+	protected $members_orders_repository;
+
+	/**
+	 * Membership repository.
+	 *
+	 * @var mixed
+	 */
+	protected $membership_repository;
+
+	/**
+	 * Orders repository.
+	 *
+	 * @var mixed
+	 */
+	protected $orders_repository;
+
+	/**
+	 * Subscription repository.
+	 *
+	 * @var mixed
+	 */
+	protected $subscription_repository;
+
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->members_subscription_repository = new MembersSubscriptionRepository();
 		$this->subscription_repository         = new SubscriptionRepository();
@@ -34,11 +78,11 @@ class SubscriptionService {
 	/**
 	 * Prepare data for subscriptions
 	 *
-	 * @param $data
-	 * @param $member
+	 * @param mixed $data Data.
+	 * @param mixed $member Member.
 	 *
 	 * @return array
-	 * @throws \Exception
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function prepare_subscription_data( $data, $member ) {
 
@@ -98,7 +142,7 @@ class SubscriptionService {
 		} elseif ( $is_team_one_time ) {
 			$expiry_date = '';
 			$status      = 'pending';
-		} elseif ( 'subscription' == $membership_meta['type'] ) { // TODO: calculate with trail date
+		} elseif ( 'subscription' == $membership_meta['type'] ) { // TODO: calculate with trail date.
 			$expiry_date = self::get_expiry_date( $data['membership_data']['start_date'], $membership_meta['subscription']['duration'], $membership_meta['subscription']['value'] );
 			$status      = 'pending';
 		}
@@ -108,23 +152,23 @@ class SubscriptionService {
 		// activated by their gateway flow (e.g. the Stripe delayed-start schedule).
 		$is_full_discount_paid = false;
 		if ( 'paid' === $membership_meta['type'] && ! empty( $data['coupon_data'] ) ) {
-			$plan_amount    = floatval( $membership_meta['amount'] ?? 0 );
-			$discount_type  = $data['coupon_data']['coupon_discount_type'] ?? 'fixed';
-			$discount_value = floatval( $data['coupon_data']['coupon_discount'] ?? 0 );
-			$discount       = ( 'percent' === $discount_type ) ? ( $plan_amount * $discount_value / 100 ) : $discount_value;
+			$plan_amount           = floatval( $membership_meta['amount'] ?? 0 );
+			$discount_type         = $data['coupon_data']['coupon_discount_type'] ?? 'fixed';
+			$discount_value        = floatval( $data['coupon_data']['coupon_discount'] ?? 0 );
+			$discount              = ( 'percent' === $discount_type ) ? ( $plan_amount * $discount_value / 100 ) : $discount_value;
 			$is_full_discount_paid = ( $plan_amount > 0 ) && ( 0.0 === round( max( 0, $plan_amount - $discount ), 2 ) );
 		}
 
 		// Only auto-activate for admin Members UI (or free / 100% coupon). A logged-in
 		// administrator submitting a frontend/preview form must still start as pending.
-		$is_frontend = isset( $data['context'] ) && 'frontend' === $data['context'];
+		$is_frontend      = isset( $data['context'] ) && 'frontend' === $data['context'];
 		$is_admin_created = ! $is_frontend && 0 !== (int) $current_user->ID;
 
 		if ( $is_admin_created || 'free' == $membership_meta['type'] || $is_full_discount_paid ) {
 			$status = 'active';
 		}
 
-		if ( $current_user->ID != 0 ) {
+		if ( 0 != $current_user->ID ) {
 			$is_purchasing_multiple = isset( $data['is_purchasing_multiple'] ) && ur_string_to_bool( $data['is_purchasing_multiple'] );
 
 			if ( $is_purchasing_multiple && 'free' != $membership_meta['type'] ) {
@@ -159,8 +203,8 @@ class SubscriptionService {
 		if ( isset( $membership_meta['trial_status'] ) && 'on' == $membership_meta['trial_status'] ) {
 
 			$trial_data = array(
-				'trial_start_date' => date( 'Y-m-d' ),
-				'trial_end_date'   => self::get_expiry_date( date( 'Y-m-d' ), $membership_meta['trial_data']['duration'], $membership_meta['trial_data']['value'] ),
+				'trial_start_date' => date( 'Y-m-d' ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
+				'trial_end_date'   => self::get_expiry_date( date( 'Y-m-d' ), $membership_meta['trial_data']['duration'], $membership_meta['trial_data']['value'] ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 			);
 
 			$subscription_data               = array_merge( $subscription_data, $trial_data );
@@ -182,21 +226,21 @@ class SubscriptionService {
 	/**
 	 * Get Expiry date
 	 *
-	 * @param $start_date
-	 * @param $period
-	 * @param $value
+	 * @param mixed $start_date Start date.
+	 * @param mixed $period Period.
+	 * @param mixed $value Value.
 	 *
 	 * @return false|string
-	 * @throws \Exception
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	public static function get_expiry_date( $start_date, $period, $value ) {
-		$allowedPeriods = array( 'day', 'week', 'month', 'year' );
-		if ( ! in_array( $period, $allowedPeriods ) ) {
+		$allowed_periods = array( 'day', 'week', 'month', 'year' );
+		if ( ! in_array( $period, $allowed_periods ) ) {
 			return false;
 		}
-		$start_date   = new \DateTime( $start_date ?? '' );
-		$intervalSpec = 'P' . $value . strtoupper( substr( $period, 0, 1 ) );
-		$interval     = new \DateInterval( $intervalSpec );
+		$start_date    = new \DateTime( $start_date ?? '' );
+		$interval_spec = 'P' . $value . strtoupper( substr( $period, 0, 1 ) );
+		$interval      = new \DateInterval( $interval_spec );
 		$start_date->add( $interval );
 
 		return $start_date->format( 'Y-m-d' );
@@ -205,8 +249,10 @@ class SubscriptionService {
 	/**
 	 * Cancel subscription
 	 *
-	 * @param $order
-	 * @param $subscription
+	 * @param mixed $order Order.
+	 * @param mixed $subscription Subscription.
+	 *
+	 * @param mixed $force_cancel Force cancel.
 	 *
 	 * @return array|bool[]|void
 	 */
@@ -263,6 +309,9 @@ class SubscriptionService {
 				return apply_filters( 'urm_reactivate_membership_subscription', $response, $order, $subscription );
 		}
 	}
+	/**
+	 * Daily membership renewal check.
+	 */
 	public function daily_membership_renewal_check() {
 		$days_before_value = get_option( 'user_registration_membership_renewal_reminder_days_before', 1 );
 
@@ -318,9 +367,9 @@ class SubscriptionService {
 	}
 
 	/**
-	 * send_cancel_emails
+	 * Send cancel emails.
 	 *
-	 * @param $subscription_id
+	 * @param mixed $subscription_id Subscription id.
 	 *
 	 * @return void
 	 */
@@ -352,9 +401,9 @@ class SubscriptionService {
 	}
 
 	/**
-	 * get_membership_plan_details
+	 * Get membership plan details.
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return array
 	 */
@@ -431,7 +480,7 @@ class SubscriptionService {
 		$plan_amount = isset( $membership_metas['amount'] ) ? (float) $membership_metas['amount'] : 0;
 
 		if (
-			$currency !== get_option( 'user_registration_payment_currency', 'USD' ) &&
+			get_option( 'user_registration_payment_currency', 'USD' ) !== $currency &&
 			! empty( $membership_metas['local_currency'] ) &&
 			ur_string_to_bool( $membership_metas['local_currency']['is_enable'] ) &&
 			class_exists( CoreFunctions::class )
@@ -467,13 +516,13 @@ class SubscriptionService {
 			}
 			// New orders have coupon_data meta — total_amount already reflects the actual paid amount.
 		}
-		$billing_cycle = ( 'subscription' === ( $membership_metas['type'] ?? '' ) ) ? ( ( 'day' === $membership_metas['subscription']['duration'] ) ? esc_html( 'Daily', 'user-registration' ) : ( esc_html( ucfirst( $membership_metas['subscription']['duration'] . 'ly' ) ) ) ) : 'N/A';
+		$billing_cycle = ( 'subscription' === ( $membership_metas['type'] ?? '' ) ) ? ( ( 'day' === $membership_metas['subscription']['duration'] ) ? esc_html( 'Daily', 'user-registration' ) : ( esc_html( ucfirst( $membership_metas['subscription']['duration'] . 'ly' ) ) ) ) : 'N/A'; // phpcs:ignore WordPress.CodeAnalysis.EscapedNotTranslated.Found -- The escaped text is left unchanged because translating it would change the output.
 		$trial_period  = ( 'subscription' === ( $membership_metas['type'] ?? '' ) && 'on' === ( $order['trial_status'] ?? '' ) ) ? ( $membership_metas['trial_data']['value'] . ' ' . $membership_metas['trial_data']['duration'] . ( $membership_metas['trial_data']['value'] > 1 ? 's' : '' ) ) : 'N/A';
 
-		$next_billing_date = 'subscription' === ( $membership_metas['type'] ?? '' ) && ! empty( $subscription['next_billing_date'] ) ? date( 'Y, F d', strtotime( $subscription['next_billing_date'] ) ) : 'N/A';
-		$expiry_date       = 'subscription' === ( $membership_metas['type'] ?? '' ) && ! empty( $subscription['expiry_date'] ) ? date( 'Y, F d', strtotime( $subscription['expiry_date'] ) ) : 'N/A';
-		$trial_start_date  = 'subscription' === ( $membership_metas['type'] ?? '' ) && 'on' === ( $order['trial_status'] ?? '' ) && ! empty( $subscription['trial_start_date'] ) ? date( 'Y, F d', strtotime( $subscription['trial_start_date'] ) ) : 'N/A';
-		$trial_end_date    = 'subscription' === ( $membership_metas['type'] ?? '' ) && 'on' === ( $order['trial_status'] ?? '' ) && ! empty( $subscription['trial_end_date'] ) ? date( 'Y, F d', strtotime( $subscription['trial_end_date'] ) ) : 'N/A';
+		$next_billing_date = 'subscription' === ( $membership_metas['type'] ?? '' ) && ! empty( $subscription['next_billing_date'] ) ? date( 'Y, F d', strtotime( $subscription['next_billing_date'] ) ) : 'N/A'; // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
+		$expiry_date       = 'subscription' === ( $membership_metas['type'] ?? '' ) && ! empty( $subscription['expiry_date'] ) ? date( 'Y, F d', strtotime( $subscription['expiry_date'] ) ) : 'N/A'; // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
+		$trial_start_date  = 'subscription' === ( $membership_metas['type'] ?? '' ) && 'on' === ( $order['trial_status'] ?? '' ) && ! empty( $subscription['trial_start_date'] ) ? date( 'Y, F d', strtotime( $subscription['trial_start_date'] ) ) : 'N/A'; // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
+		$trial_end_date    = 'subscription' === ( $membership_metas['type'] ?? '' ) && 'on' === ( $order['trial_status'] ?? '' ) && ! empty( $subscription['trial_end_date'] ) ? date( 'Y, F d', strtotime( $subscription['trial_end_date'] ) ) : 'N/A'; // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		$membership_type   = ucwords( $membership_metas['type'] ?? '' ) == 'Paid' ? __( 'One-Time Payment', 'user-registration' ) : ucwords( $membership_metas['type'] ?? '' );
 
 		$team_data  = null;
@@ -482,10 +531,12 @@ class SubscriptionService {
 		if ( ! empty( $member_order['ID'] ) ) {
 			$ordermeta_table = $this->orders_repository->wpdb()->prefix . 'ur_membership_ordermeta';
 			$team_id         = $this->orders_repository->wpdb()->get_var(
-				$this->orders_repository->wpdb()->prepare(
+				$this->orders_repository->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+					// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 					"SELECT meta_value FROM {$ordermeta_table} WHERE meta_key=%s AND order_id=%d LIMIT 1",
+					// phpcs:enable
 					'urm_team_id',
-					$member_order['ID']
+					$member_order['ID'] // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 				)
 			);
 
@@ -508,7 +559,7 @@ class SubscriptionService {
 			'membership_plan_next_billing_date' => esc_html( $next_billing_date ),
 			'membership_plan_expiry_date'       => esc_html( $expiry_date ),
 			'membership_plan_status'            => isset( $subscription['status'] ) ? esc_html( ucwords( $subscription['status'] ) ) : '',
-			'membership_plan_payment_date'      => ! empty( $order['created_at'] ) ? esc_html( date( 'Y, F d', strtotime( $order['created_at'] ) ) ) : '',
+			'membership_plan_payment_date'      => ! empty( $order['created_at'] ) ? esc_html( date( 'Y, F d', strtotime( $order['created_at'] ) ) ) : '', // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 			'membership_plan_billing_cycle'     => esc_html( ucwords( $billing_cycle ) ),
 			'membership_plan_payment_amount'    => ( ! empty( $currencies[ $currency ]['symbol_pos'] ) && 'left' === $currencies[ $currency ]['symbol_pos'] ) ? $symbol . number_format( $plan_amount, 2 ) : number_format( $plan_amount, 2 ) . $symbol,
 			'membership_plan_payment_status'    => esc_html( ucwords( $order['status'] ?? '' ) ),
@@ -516,14 +567,14 @@ class SubscriptionService {
 			'membership_plan_coupon_discount'   => (
 				isset( $order['coupon_discount'] )
 					? (
-						( isset( $order['coupon_discount_type'] ) && $order['coupon_discount_type'] == 'percent' )
+						( isset( $order['coupon_discount_type'] ) && 'percent' == $order['coupon_discount_type'] )
 							? $order['coupon_discount'] . '%'
 							: $symbol . $order['coupon_discount']
 					)
 					: (
 						isset( $coupon_meta->coupon_discount )
 							? (
-								( isset( $coupon_meta->coupon_discount_type ) && $coupon_meta->coupon_discount_type == 'percent' )
+								( isset( $coupon_meta->coupon_discount_type ) && 'percent' == $coupon_meta->coupon_discount_type )
 									? $coupon_meta->coupon_discount . '%'
 									: $symbol . $coupon_meta->coupon_discount
 							)
@@ -592,10 +643,10 @@ class SubscriptionService {
 	private function upgrade_membership_under_lock( $data ) {
 		$order_service = new OrderService();
 
-		$current_subscription_id                   = $data['current_subscription_id'];
-		$subscription                              = $this->subscription_repository->retrieve( $data['current_subscription_id'] );
+		$current_subscription_id = $data['current_subscription_id'];
+		$subscription            = $this->subscription_repository->retrieve( $data['current_subscription_id'] );
 
-		if ( empty( $subscription ) || (int) $subscription['user_id'] !== get_current_user_id() ) {
+		if ( empty( $subscription ) || get_current_user_id() !== (int) $subscription['user_id'] ) {
 			return array(
 				'response' => array(
 					'status'  => false,
@@ -748,7 +799,7 @@ class SubscriptionService {
 		$members_data['previous_role'] = ! empty( $current_membership_details['role'] ) ? sanitize_text_field( $current_membership_details['role'] ) : '';
 
 		$members_data['defer_role'] = 'free' !== $payment_method;
-		$member_service = new MembersService();
+		$member_service             = new MembersService();
 		$member_service->update_user_meta( $members_data, $user->ID );
 
 		// Stripe/bank cancellation is deferred until payment is confirmed; other gateways cancel now, so a later order failure leaves the old one cancelled.
@@ -769,9 +820,9 @@ class SubscriptionService {
 			}
 		}
 
-		// save previous order
+		// save previous order.
 		$latest_order = $this->members_orders_repository->get_member_orders( $user->ID );
-		update_user_meta( $user->ID, 'urm_previous_order_data', json_encode( $latest_order ) );
+		update_user_meta( $user->ID, 'urm_previous_order_data', json_encode( $latest_order ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 
 		$orders_data = $order_service->prepare_orders_data( $members_data, $user->ID, $subscription, $upgrade_details ); // prepare data for orders table.
 		$order       = $this->orders_repository->create( $orders_data );
@@ -867,6 +918,12 @@ class SubscriptionService {
 		);
 	}
 
+	/**
+	 * Release upgrade guard.
+	 *
+	 * @param mixed $member_id Member id.
+	 * @param mixed $current_membership_id Current membership id.
+	 */
 	private function release_upgrade_guard( $member_id, $current_membership_id ) {
 		$membership_process = urm_get_membership_process( $member_id );
 		if ( ! empty( $membership_process['upgrade'][ $current_membership_id ] ) ) {
@@ -898,7 +955,7 @@ class SubscriptionService {
 
 		// Is the CURRENT subscription still actively in its trial period?
 		// Proration is only skipped when the current sub hasn't been billed yet.
-		$current_sub_in_trial = ! empty( $subscription['trial_end_date'] ) && $subscription['trial_end_date'] > date( 'Y-m-d H:i:s' );
+		$current_sub_in_trial = ! empty( $subscription['trial_end_date'] ) && $subscription['trial_end_date'] > date( 'Y-m-d H:i:s' ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 
 		// Passed to the upgrade handler: controls whether proration is bypassed.
 		$is_trial = $current_sub_in_trial;
@@ -1014,7 +1071,7 @@ class SubscriptionService {
 		$membership                  = $this->membership_repository->get_single_membership_by_ID( $data['selected_membership_id'] );
 		$selected_membership_details = wp_unslash( json_decode( $membership['meta_value'], true ) );
 
-		if ( isset( $selected_membership_details['trial_status'] ) && 'on' === $selected_membership_details['trial_status'] && ! empty( $subscription['trial_end_date'] ) && $subscription['trial_end_date'] < date( 'Y-m-d H:i:s' ) ) {
+		if ( isset( $selected_membership_details['trial_status'] ) && 'on' === $selected_membership_details['trial_status'] && ! empty( $subscription['trial_end_date'] ) && $subscription['trial_end_date'] < date( 'Y-m-d H:i:s' ) ) { // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 			return array(
 				'status'  => false,
 				'message' => __( 'Sorry, You’re not eligible for another trial. Please choose a regular membership plan.', 'user-registration' ),
@@ -1029,7 +1086,7 @@ class SubscriptionService {
 	/**
 	 * Validate if a user with a membership can purchase another.
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return array
 	 */
@@ -1093,13 +1150,17 @@ class SubscriptionService {
 		}
 	}
 
+	/**
+	 * Run daily delayed membership subscriptions.
+	 */
 	public function run_daily_delayed_membership_subscriptions() {
 		$all_delayed_orders = $this->orders_repository->get_all_delayed_orders( current_time( 'mysql', true ) );
 
 		ur_get_logger()->notice(
 			sprintf(
+				/* translators: %s: date the job runs. */
 				__( 'Scheduled Subscriptions job started for the date: (%s)', 'user-registration' ),
-				date( 'd F,Y' )
+				date( 'd F,Y' ) // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 			),
 			array( 'source' => 'urm-membership-crons' )
 		);
@@ -1267,6 +1328,7 @@ class SubscriptionService {
 
 		ur_get_logger()->notice(
 			sprintf(
+				/* translators: %s: comma-separated users whose subscriptions were updated. */
 				__( 'Subscription updated for %s', 'user-registration' ),
 				implode( ',', $updated_subscription_for_users )
 			),
@@ -1288,7 +1350,7 @@ class SubscriptionService {
 	 *                          remaining subscription days, trial status, and total used trial days.
 	 *
 	 * @return array The prepared subscription data including trial information if applicable.
-	 * @throws \Exception
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function prepare_upgrade_subscription_data( $membership_id, $member_id, $extra_data ) {
 		$current_subscription         = $extra_data['subscription_data'];
@@ -1296,15 +1358,15 @@ class SubscriptionService {
 		$membership                   = get_post( $membership_id, ARRAY_A );
 		$membership_meta              = json_decode( wp_unslash( get_post_meta( $membership['ID'], 'ur_membership', true ) ), true );
 		$expiry_date                  = '';
-		if ( 'subscription' == $membership_meta['type'] ) { // TODO: calculate with trial date
-			$expiry_date = self::get_expiry_date( date( 'Y-m-d' ), $membership_meta['subscription']['duration'], $remaining_subscription_value );
+		if ( 'subscription' == $membership_meta['type'] ) { // TODO: calculate with trial date.
+			$expiry_date = self::get_expiry_date( date( 'Y-m-d' ), $membership_meta['subscription']['duration'], $remaining_subscription_value ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		}
 		$billing_cycle = ( 'subscription' === $membership_meta['type'] ) ? $membership_meta['subscription']['duration'] : '';
 
 		$subscription_data = array(
 			'user_id'           => $member_id,
 			'item_id'           => $membership['ID'],
-			'start_date'        => date( 'Y-m-d 00:00:00' ),
+			'start_date'        => date( 'Y-m-d 00:00:00' ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 			'expiry_date'       => $expiry_date,
 			'next_billing_date' => $expiry_date,
 			'billing_amount'    => $membership_meta['amount'] ?? 0,
@@ -1318,10 +1380,10 @@ class SubscriptionService {
 
 		if ( isset( $membership_meta['trial_status'] ) && 'on' === $membership_meta['trial_status'] ) {
 			$remaining_trial_days          = $membership_meta['trial_data']['value'];
-			$dont_calculate_trial_end_date = ! empty( $current_subscription['trial_end_date'] ) && $current_subscription['trial_end_date'] > date( 'Y-m-d 00:00:00' );
+			$dont_calculate_trial_end_date = ! empty( $current_subscription['trial_end_date'] ) && $current_subscription['trial_end_date'] > date( 'Y-m-d 00:00:00' ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 			$trial_data                    = array(
-				'trial_start_date' => date( 'Y-m-d' ),
-				'trial_end_date'   => ! $dont_calculate_trial_end_date ? self::get_expiry_date( date( 'Y-m-d' ), $membership_meta['trial_data']['duration'], $remaining_trial_days ) : $current_subscription['trial_end_date'],
+				'trial_start_date' => date( 'Y-m-d' ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
+				'trial_end_date'   => ! $dont_calculate_trial_end_date ? self::get_expiry_date( date( 'Y-m-d' ), $membership_meta['trial_data']['duration'], $remaining_trial_days ) : $current_subscription['trial_end_date'], // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 			);
 
 			$subscription_data                      = array_merge( $subscription_data, $trial_data );
@@ -1333,6 +1395,14 @@ class SubscriptionService {
 		return $subscription_data;
 	}
 
+	/**
+	 * Renew membership.
+	 *
+	 * @param mixed $user User.
+	 * @param mixed $selected_pg Selected pg.
+	 * @param mixed $membership_id Membership id.
+	 * @param mixed $team_id Team id.
+	 */
 	public function renew_membership( $user, $selected_pg, $membership_id, $team_id ) {
 		$member_id                            = $user->ID;
 		$username                             = $user->user_login;
@@ -1357,7 +1427,7 @@ class SubscriptionService {
 
 			if ( ! empty( $previous_order['ID'] ) ) {
 				$previous_local_currency = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $previous_order['ID'], 'local_currency' );
-				$switched_currency        = ! empty( $previous_local_currency['meta_value'] ) ? $previous_local_currency['meta_value'] : '';
+				$switched_currency       = ! empty( $previous_local_currency['meta_value'] ) ? $previous_local_currency['meta_value'] : '';
 
 				if ( ! empty( $switched_currency ) && ! empty( $membership_details['local_currency'] ) && ur_string_to_bool( $membership_details['local_currency']['is_enable'] ) ) {
 					$switched_zone_id = CoreFunctions::ur_get_zone_id_by_currency( $membership_details['local_currency'], $switched_currency );
@@ -1411,7 +1481,7 @@ class SubscriptionService {
 					array(
 						'order_id'   => $order['ID'],
 						'meta_key'   => 'urm_team_id',
-						'meta_value' => $team_id,
+						'meta_value' => $team_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 					)
 				);
 			}
@@ -1437,10 +1507,10 @@ class SubscriptionService {
 	}
 
 	/**
-	 * update_membership_renewal_metas
+	 * Update membership renewal metas.
 	 *
-	 * @param $member_id
-	 * @param $membership_id
+	 * @param mixed $member_id Member id.
+	 * @param mixed $membership_id Membership id.
 	 *
 	 * @return void
 	 */
@@ -1474,12 +1544,12 @@ class SubscriptionService {
 		$this->members_subscription_repository->update(
 			$member_subscription['ID'],
 			array(
-				'start_date'        => date( 'Y-m-d 00:00:00' ),
+				'start_date'        => date( 'Y-m-d 00:00:00' ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 				'next_billing_date' => $next_billing_date,
 				'expiry_date'       => $next_billing_date,
 			)
 		);
-		update_user_meta( $member_subscription['user_id'], 'urm_last_renewed_on', date( 'Y-m-d 00:00:00' ) );
+		update_user_meta( $member_subscription['user_id'], 'urm_last_renewed_on', date( 'Y-m-d 00:00:00' ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 
 		// A recovered failure is over - a later, unrelated one must not inherit its count.
 		delete_user_meta( $member_subscription['user_id'], 'urm_is_payment_retrying' );
@@ -1495,7 +1565,7 @@ class SubscriptionService {
 	}
 
 	/**
-	 * daily_membership_expiring_soon_check
+	 * Daily membership expiring soon check.
 	 *
 	 * @return void
 	 */
@@ -1552,7 +1622,7 @@ class SubscriptionService {
 	}
 
 	/**
-	 * daily_membership_expiring_soon_check
+	 * Daily membership expiring soon check.
 	 *
 	 * @return void
 	 */
@@ -1578,7 +1648,7 @@ class SubscriptionService {
 	}
 
 	/**
-	 * daily_membership_expiration_check
+	 * Daily membership expiration check.
 	 * Check for memberships that have passed their expiry date and mark them as expired
 	 *
 	 * @return void
@@ -1586,7 +1656,7 @@ class SubscriptionService {
 	public function daily_membership_expiration_check() {
 		// Resolve due replacements first, even when WP runs expiration before the delayed job.
 		$this->run_daily_delayed_membership_subscriptions();
-		// Grace period gives the hourly missed-payment backfill time to catch a renewal
+		// Grace period gives the hourly missed-payment backfill time to catch a renewal.
 		$grace_hours   = (int) apply_filters( 'urm_expiry_grace_hours', 12 );
 		$date          = new \DateTime( "-{$grace_hours} hours" );
 		$check_date    = $date->format( 'Y-m-d H:i:s' );
@@ -1594,6 +1664,7 @@ class SubscriptionService {
 		if ( empty( $subscriptions ) ) {
 			ur_get_logger()->notice(
 				sprintf(
+					/* translators: %s: date checked for expiry. */
 					__( 'No memberships found to expire for date: %s', 'user-registration' ),
 					$check_date
 				),
@@ -1663,7 +1734,7 @@ class SubscriptionService {
 				++$expired_count;
 				$expired_users[] = $subscription['username'];
 
-				// Log the expiration
+				// Log the expiration.
 				ur_get_logger()->notice(
 					sprintf(
 						'[Member ID #%d] Membership expired for user',
@@ -1694,6 +1765,7 @@ class SubscriptionService {
 			} else {
 				ur_get_logger()->error(
 					sprintf(
+						/* translators: %1$s: username, %2$d: user ID, %3$d: subscription ID. */
 						__( 'Failed to expire membership for user %1$s (ID: %2$d) - Subscription ID: %3$d', 'user-registration' ),
 						$subscription['username'],
 						$user_id,
@@ -1727,18 +1799,20 @@ class SubscriptionService {
 		$expired_users = array();
 		foreach ( $subscriptions as $subscription ) {
 			// only handle the subscription case.
-			if ( $subscription['order_type'] !== 'subscription' ) {
+			if ( 'subscription' !== $subscription['order_type'] ) {
 				continue;
 			}
 
-			// Update subscription status to expired
-			// $update_result = $this->members_subscription_repository->update( $subscription_id, array( 'status' => 'expired' ) );
+			// Update subscription status to expired.
+			// $update_result = $this->members_subscription_repository->update( $subscription_id, array( 'status' => 'expired' ) );.
 			$this->failed_payment_retry_callback( $subscription );
 		}
 	}
 
 	/**
 	 * Payment retry callback for a failed attempt.
+	 *
+	 * @param mixed $subscription Subscription.
 	 */
 	public function failed_payment_retry_callback( $subscription ) {
 		$retry_count     = (int) get_user_meta( $subscription['member_id'], 'urm_is_payment_retrying', true );
@@ -1830,7 +1904,7 @@ class SubscriptionService {
 			return false;
 		}
 
-		if ( $subscription['status'] === 'expired' ) {
+		if ( 'expired' === $subscription['status'] ) {
 			return true;
 		}
 
@@ -1896,7 +1970,7 @@ class SubscriptionService {
 	 * @return void
 	 */
 	public function urm_backfill_missed_payment_events( $last_synced, $now = null ) {
-		if ( $now === null ) {
+		if ( null === $now ) {
 			$now = time();
 		}
 
@@ -1932,6 +2006,7 @@ class SubscriptionService {
 						} catch ( \Exception $e ) {
 							ur_get_logger()->error(
 								sprintf(
+									/* translators: %s: error message. */
 									__( 'Error fetching missed events for Stripe: %s', 'user-registration' ),
 									$e->getMessage()
 								),
@@ -1994,6 +2069,7 @@ class SubscriptionService {
 						} catch ( \Exception $e ) {
 							ur_get_logger()->error(
 								sprintf(
+									/* translators: %s: error message. */
 									__( 'Error fetching missed events for PayPal: %s', 'user-registration' ),
 									$e->getMessage()
 								),

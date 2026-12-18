@@ -1,16 +1,36 @@
 <?php
+/**
+ * OrderService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
 use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 
+/**
+ * OrderService class.
+ */
 class OrderService {
 	/**
-	 * @var OrdersRepository
+	 * Orders repository.
+	 *
+	 * @var mixed
 	 */
-	protected $orders_repository, $response;
+	protected $orders_repository;
 
+	/**
+	 * Response.
+	 *
+	 * @var mixed
+	 */
+	protected $response;
+
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->orders_repository = new OrdersRepository();
 		$this->response          = array(
@@ -18,6 +38,15 @@ class OrderService {
 		);
 	}
 
+	/**
+	 * Prepare orders data.
+	 *
+	 * @param mixed $data Data.
+	 * @param mixed $member_id Member id.
+	 * @param mixed $subscription Subscription.
+	 * @param mixed $upgrade_details Upgrade details.
+	 * @param mixed $is_renewal Is renewal.
+	 */
 	public function prepare_orders_data( $data, $member_id, $subscription, $upgrade_details = null, $is_renewal = false ) {
 
 		$current_user = wp_get_current_user();
@@ -53,11 +82,11 @@ class OrderService {
 				$team_seats    = isset( $data['team_seats'] ) ? absint( $data['team_seats'] ) : 0;
 
 				if ( 'per_seat' === $pricing_model ) {
-					// Per seat pricing: team_seats × per_seat_price
+					// Per seat pricing: team_seats × per_seat_price.
 					$per_seat_price = isset( $team_data['per_seat_price'] ) ? floatval( $team_data['per_seat_price'] ) : 0;
 					$total          = $team_seats * $per_seat_price;
 				} elseif ( 'tier' === $pricing_model ) {
-					// Tier pricing: team_seats × tier_per_seat_price (from selected tier)
+					// Tier pricing: team_seats × tier_per_seat_price (from selected tier).
 					if ( isset( $data['tier'] ) && isset( $data['tier']['tier_per_seat_price'] ) ) {
 						$tier_per_seat_price = floatval( $data['tier']['tier_per_seat_price'] );
 						$total               = $team_seats * $tier_per_seat_price;
@@ -104,7 +133,7 @@ class OrderService {
 				$local_currency_data = ! empty( $membership_meta['local_currency'] ) ? $membership_meta['local_currency'] : array();
 
 				if ( ! empty( $local_currency_data ) && ur_string_to_bool( $local_currency_data['is_enable'] ) ) {
-					$currency                        = $local_currency;
+					$currency = $local_currency;
 					// Pass $base_amount so manual pricing scales the flat price by the discount
 					// ratio (a 100% coupon converts 0 to 0, not back to the full local price).
 					$total                           = CoreFunctions::ur_get_amount_after_conversion( $total, $currency, $pricing_data, $local_currency_data, $ur_zone_id, $base_amount );
@@ -127,8 +156,10 @@ class OrderService {
 		$creator = $is_admin ? 'admin' : 'member';
 		$type    = $is_renewal ? 'Renewal' : ( ! empty( $upgrade_details ) ? 'Upgrade' : '' );
 		if ( ! empty( $type ) ) {
+			/* translators: %1$s: admin or member, %2$s: Renewal or Upgrade, %3$s: membership title. */
 			$note = sprintf( __( '%1$s created order for %2$s of %3$s', 'user-registration' ), $creator, $type, $membership['post_title'] );
 		} else {
+			/* translators: %1$s: admin or member, %2$s: membership title. */
 			$note = sprintf( __( '%1$s created order for %2$s', 'user-registration' ), $creator, $membership['post_title'] );
 		}
 
@@ -136,7 +167,7 @@ class OrderService {
 			'item_id'         => absint( $data['membership_data']['membership'] ),
 			'subscription_id' => absint( $subscription['ID'] ),
 			'user_id'         => absint( $member_id ),
-			'created_by'      => isset( $current_user ) && $current_user->ID != 0 ? $current_user->ID : absint( $member_id ),
+			'created_by'      => isset( $current_user ) && 0 != $current_user->ID ? $current_user->ID : absint( $member_id ),
 			'transaction_id'  => $transaction_id,
 			'payment_method'  => ( $data['membership_data']['payment_method'] ) ? sanitize_text_field( $data['membership_data']['payment_method'] ) : '',
 			'total_amount'    => number_format( $total, 2, '.', '' ),
@@ -151,28 +182,28 @@ class OrderService {
 		$orders_meta = array(
 			array(
 				'meta_key'   => 'is_admin_created',
-				'meta_value' => $is_admin,
+				'meta_value' => $is_admin, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			),
 		);
 
 		if ( ! empty( $tax_details ) ) {
 			$orders_meta[] = array(
 				'meta_key'   => 'tax_data',
-				'meta_value' => json_encode( $tax_details ),
+				'meta_value' => json_encode( $tax_details ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value, WordPress.WP.AlternativeFunctions.json_encode_json_encode -- The query is left unchanged because rewriting it would change the SQL. json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 			);
 		}
 
 		if ( $is_proration_upgrade_order ) {
 			$orders_meta[] = array(
 				'meta_key'   => 'is_proration_upgrade',
-				'meta_value' => '1',
+				'meta_value' => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			);
 		}
 
 		if ( ! empty( $data['coupon_data'] ) && $coupon_discount_amount > 0 ) {
 			$orders_meta[] = array(
 				'meta_key'   => 'coupon_data',
-				'meta_value' => json_encode(
+				'meta_value' => json_encode( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value, WordPress.WP.AlternativeFunctions.json_encode_json_encode -- The query is left unchanged because rewriting it would change the SQL. json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 					array(
 						'coupon_code'          => isset( $data['coupon_data']['coupon_code'] ) ? $data['coupon_data']['coupon_code'] : '',
 						'coupon_discount_type' => isset( $data['coupon_data']['coupon_discount_type'] ) ? $data['coupon_data']['coupon_discount_type'] : '',
@@ -186,14 +217,14 @@ class OrderService {
 		if ( ! empty( $currency ) ) {
 			$orders_meta[] = array(
 				'meta_key'   => 'local_currency',
-				'meta_value' => $currency,
+				'meta_value' => $currency, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			);
 		}
 
 		if ( ! empty( $local_currency_converted_amount ) ) {
 			$orders_meta[] = array(
 				'meta_key'   => 'local_currency_converted_amount',
-				'meta_value' => $local_currency_converted_amount,
+				'meta_value' => $local_currency_converted_amount, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 
 			);
 		}
@@ -201,7 +232,7 @@ class OrderService {
 		if ( ! empty( $upgrade_details ) && ! empty( $upgrade_details['delayed_until'] ) ) {
 			$orders_meta[] = array(
 				'meta_key'   => 'delayed_until',
-				'meta_value' => $upgrade_details['delayed_until'],
+				'meta_value' => $upgrade_details['delayed_until'], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			);
 		}
 

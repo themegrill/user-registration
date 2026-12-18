@@ -284,6 +284,7 @@ class UR_OXYGEN_WIDGET extends \OxyEl {
 	 * Submit button style.
 	 *
 	 * @since 3.3.5
+	 * @param mixed $selector Selector.
 	 */
 	public function submit_btn_style( $selector = '.ur-submit-button' ) {
 		$section_submit_btn = $this->addControlSection(

@@ -5,7 +5,9 @@
  * @var object $membership Membership post object
  * @var array $membership_content Membership content data
  * @var array $membership_details Membership details data
+ * @package UserRegistration
  */
+
 ?>
 <div class="user-registration-card__body">
 	<div id="ur-membership-main-fields">
@@ -107,7 +109,7 @@
 							<input data-key-name="Type" id="ur-membership-subscription-type" style="margin: 0"
 									type="radio" value="subscription" name="ur_membership_type"
 									class="ur_membership_paid_type"
-								<?php echo isset( $membership_details['type'] ) && $membership_details['type'] == 'subscription' ? 'checked' : ''; ?>
+								<?php echo isset( $membership_details['type'] ) && 'subscription' == $membership_details['type'] ? 'checked' : ''; ?>
 								<?php echo ! UR_PRO_ACTIVE ? 'disabled' : ''; ?>>
 							<label class="ur-p-2" for="ur-membership-subscription-type">
 								<b class="user-registration-image-label"><?php esc_html_e( 'Subscription Based', 'user-registration' ); ?></b>

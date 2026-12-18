@@ -1,3 +1,12 @@
+<?php
+/**
+ * Conditional logic sub group markup.
+ *
+ * @package UserRegistration
+ */
+
+// phpcs:disable WordPress.WhiteSpace.PrecisionAlignment.Found -- Whole file: this template's HTML indentation is part of its output.
+?>
 <!-- Wrapped with WP Widget UI -->
 <div class="urcr-settings-widget postbox urcr-conditional-logic-item user-registration-card" data-store-id="{{{ID}}}"
 	 data-type="group">
@@ -27,7 +36,7 @@
 						<option
 							value="access_period"><?php esc_html_e( 'Period after Registration', 'user-registration' ); ?></option>
 						<option value="user_state"><?php esc_html_e( 'User State', 'user-registration' ); ?></option>
-						<?php if ( (function_exists('ur_check_module_activation')) && ur_check_module_activation('membership') ): ?>
+						<?php if ( ( function_exists( 'ur_check_module_activation' ) ) && ur_check_module_activation( 'membership' ) ) : ?>
 							<option
 								value="membership"><?php esc_html_e( 'Membership', 'user-registration' ); ?></option>
 						<?php endif; ?>

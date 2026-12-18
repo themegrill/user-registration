@@ -141,7 +141,7 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 
 		// ── Style Tab ─────────────────────────────────────────────────────
 
-		// Button Colors
+		// Button Colors.
 		$this->start_controls_section(
 			'ur_membership_button_style',
 			array(
@@ -234,7 +234,7 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 
 		$this->end_controls_section();
 
-		// Radio / Selection Color (list type only)
+		// Radio / Selection Color (list type only).
 		$this->start_controls_section(
 			'ur_membership_radio_style',
 			array(
@@ -260,6 +260,9 @@ class UR_Elementor_Widget_Membership_Listing extends Widget_Base {
 		do_action( 'user_registration_elementor_membership_listing_style', $this );
 	}
 
+	/**
+	 * Get style depends.
+	 */
 	public function get_style_depends() {
 		return array( 'user-registration-general' );
 	}

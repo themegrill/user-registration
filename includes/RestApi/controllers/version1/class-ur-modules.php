@@ -337,7 +337,7 @@ class UR_Modules {
 			$enabled_features[] = 'user-registration-payment-history';
 		}
 
-		if ( $slug === 'user-registration-membership-groups' ) {
+		if ( 'user-registration-membership-groups' === $slug ) {
 			$group_installation_flag = get_option( 'urm_group_module_installation_flag', false );
 
 			if ( ! $group_installation_flag ) {
@@ -345,7 +345,7 @@ class UR_Modules {
 			}
 		}
 
-		if ( $slug === 'user-registration-content-restriction' ) {
+		if ( 'user-registration-content-restriction' === $slug ) {
 			update_option( 'user_registration_content_restriction_enable', true );
 		}
 
@@ -459,7 +459,7 @@ class UR_Modules {
 			}
 		}
 
-		if ( $slug === 'user-registration-content-restriction' ) {
+		if ( 'user-registration-content-restriction' === $slug ) {
 			update_option( 'user_registration_content_restriction_enable', false );
 		}
 
@@ -582,7 +582,7 @@ class UR_Modules {
 		foreach ( $feature_data as $slug => $name ) {
 			array_push( $enabled_features, $slug );
 
-			if ( $slug === 'user-registration-content-restriction' ) {
+			if ( 'user-registration-content-restriction' === $slug ) {
 				update_option( 'user_registration_content_restriction_enable', true );
 			}
 		}

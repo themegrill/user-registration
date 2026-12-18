@@ -56,13 +56,13 @@ class UR_Elementor {
 			ElementorPlugin::instance()->widgets_manager->register( new UR_Elementor_Widget_Edit_Profile() );
 			ElementorPlugin::instance()->widgets_manager->register( new UR_Elementor_Widget_Edit_Password() );
 
-			// include if membership module is active
+			// include if membership module is active.
 		if ( function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) ) {
 			require_once UR_ABSPATH . 'includes/3rd-party/elementor/widgets/class-ur-widgets-membership-listing.php';
 			ElementorPlugin::instance()->widgets_manager->register( new UR_Elementor_Widget_Membership_Listing() );
 		}
 
-			// include if pro version
+			// include if pro version.
 		if ( is_plugin_active( 'user-registration-pro/user-registration.php' ) ) {
 			require_once UR_ABSPATH . 'includes/3rd-party/elementor/widgets/class-ur-widgets-profile-details.php';
 			require_once UR_ABSPATH . 'includes/3rd-party/elementor/widgets/class-ur-widgets-popup.php';

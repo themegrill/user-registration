@@ -104,7 +104,9 @@ function ur_get_wpml_page_language( $page_id ) {
 	$original_page_id = $page_id;
 
 	$element_prepared = $wpdb->prepare(
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		"SELECT trid FROM {$wpdb->prefix}icl_translations WHERE element_id=%d AND element_type=%s",
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		array( $page_id, 'post_page' )
 	);
 	$trid = $wpdb->get_var( $element_prepared ); //phpcs:ignore.
@@ -114,7 +116,9 @@ function ur_get_wpml_page_language( $page_id ) {
 	}
 
 	$element_prepared = $wpdb->prepare(
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		"SELECT element_id FROM {$wpdb->prefix}icl_translations WHERE trid=%d AND element_type=%s AND language_code=%s",
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		array( $page_id, 'post_page', $current_language )
 	);
 	$element_id = $wpdb->get_var( $element_prepared ); //phpcs:ignore.
@@ -308,7 +312,7 @@ function ur_get_endpoint_url( $endpoint, $value = '', $permalink = '' ) {
 
 	if ( get_option( 'permalink_structure' ) ) {
 		if ( strstr( $permalink, '?' ) ) {
-			$query_string = '?' . parse_url( $permalink, PHP_URL_QUERY );
+			$query_string = '?' . parse_url( $permalink, PHP_URL_QUERY ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- parse_url() is left unchanged because wp_parse_url() can change the parsed URL.
 			$permalink    = current( explode( '?', $permalink ) );
 		} else {
 			$query_string = '';

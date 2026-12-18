@@ -1,8 +1,8 @@
 <?php
 /**
- * membership-admin-payments.php
+ * Membership-admin-payments.php
  *
- * membership-admin-payments.php
+ * Membership-admin-payments.php
  *
  * @package  URMembership
  * @date     9/5/2024 : 9:51 AM
@@ -12,9 +12,9 @@
 <!--								payment gateway container-->
 <div id="payment-gateway-container"
 	style="gap: 20px"
-	class="ur-payment-gateway-wrapper ur-d-flex ur-align-items-center ur-g-2 <?php echo isset( $membership_details['type'] ) && $membership_details['type'] !== 'free' ? '' : 'ur-d-none'; ?>">
+	class="ur-payment-gateway-wrapper ur-d-flex ur-align-items-center ur-g-2 <?php echo isset( $membership_details['type'] ) && 'free' !== $membership_details['type'] ? '' : 'ur-d-none'; ?>">
 	<div class="ur-label" style="width: 30%">
-		<label for="ur-membership-free-type"> <?php echo __( 'Payment Gateways', 'user-registration' ); ?> :</label>
+		<label for="ur-membership-free-type"> <?php echo __( 'Payment Gateways', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?> :</label>
 	</div>
 	<div class="ur-d-flex ur-justify-content-between "  style="gap: 20px; width: 100%">
 		<?php render_payment_gateways( $membership_details ); ?>
@@ -25,34 +25,34 @@
 
 <?php
 /**
- * render_payment_gateways
+ * Render payment gateways.
  *
- * @param $membership_details
+ * @param mixed $membership_details Membership details.
  *
  * @return void
  */
 function render_payment_gateways( $membership_details ) {
 	$enabled_features = get_option( 'user_registration_enabled_features', array() );
-	// render paypal settings
+	// render paypal settings.
 	render_paypal_settings( $membership_details );
 
-	// render bank settings
+	// render bank settings.
 	render_bank_settings( $membership_details );
 
-	// render stripe settings
+	// render stripe settings.
 	render_stripe_settings( $membership_details );
 	/**
 	 * Fires when payment gateway settings is rendered on the form settings.
 	 *
-	 * @param array $membership_details
+	 * @param array $membership_details Membership details.
 	 */
 	do_action( 'user_registration_membership_render_payment_gateway', $membership_details );
 }
 
 /**
- * render_paypal_settings
+ * Render paypal settings.
  *
- * @param $membership_details
+ * @param mixed $membership_details Membership details.
  *
  * @return void
  */
@@ -74,21 +74,21 @@ function render_paypal_settings( $membership_details ) {
 			class="ur-d-flex ur-payment-option-header"
 			style="gap: 20px; justify-content: space-between;"
 		>
-			<label><?php echo __( 'PayPal', 'user-registration' ); ?></label>
+			<label><?php echo __( 'PayPal', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></label>
 			<div class="ur-toggle-section m1-auto">
 				<span class="user-registration-toggle-form">
 					<input
 						data-key-name="Payment Gateway"
 						id="ur-membership-pg-paypal" type="checkbox"
 						class="user-registration-switch__control hide-show-check enabled pg-switch"
-						<?php echo isset( $membership_details['payment_gateways']['paypal'] ) && $membership_details['payment_gateways']['paypal']['status'] == 'on' && ! $is_incomplete ? 'checked' : ''; ?>
+						<?php echo isset( $membership_details['payment_gateways']['paypal'] ) && 'on' == $membership_details['payment_gateways']['paypal']['status'] && ! $is_incomplete ? 'checked' : ''; ?>
 						name="ur_membership_pg_paypal_status"
 					>
 				<span class="slider round"></span>
 				</span>
 			</div>
 		</div>
-		<?php if ( false ) : ?>
+		<?php if ( false ) : // phpcs:ignore Generic.CodeAnalysis.UnconditionalIfStatement.Found -- The condition is left unchanged because rewriting it would change which branch runs. ?>
 		<div class="payment-option-body"
 			data-target-id="ur-membership-paypal-toggle-container"
 			style="<?php echo $is_incomplete ? '' : 'display:none'; ?>">
@@ -97,7 +97,7 @@ function render_paypal_settings( $membership_details ) {
 			$settings_url = get_admin_url() . 'admin.php?page=user-registration-settings&tab=payment&method=paypal';
 			?>
 			<div id="settings-section" class="user-registration-payment__settings">
-				<p><?php echo "$message"; ?></p>
+				<p><?php echo "$message";  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></p>
 				<a href="<?php echo esc_url( $settings_url ); ?>"
 					target="_blank">
 					<?php echo esc_html__( 'Settings', 'user-registration' ); ?>
@@ -106,7 +106,7 @@ function render_paypal_settings( $membership_details ) {
 				</a>
 			</div>
 			<?php
-			if ( false ) :
+			if ( false ) : // phpcs:ignore Generic.CodeAnalysis.UnconditionalIfStatement.Found -- The condition is left unchanged because rewriting it would change which branch runs.
 				?>
 				<!--														paypal mode-->
 
@@ -126,7 +126,7 @@ function render_paypal_settings( $membership_details ) {
 									id="ur-input-type-paypal-mode"
 									name="ur_membership_paypal_mode"
 									style="width: 100%"
-									value="<?php echo $global_paypal_settings['paypal_mode']; ?>"
+									value="<?php echo $global_paypal_settings['paypal_mode'];  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 									required
 									readonly
 							>
@@ -151,7 +151,7 @@ function render_paypal_settings( $membership_details ) {
 									id="ur-input-type-paypal-email"
 									name="ur_membership_paypal_email"
 									style="width: 100%"
-									value="<?php echo $global_paypal_settings['paypal_email']; ?>"
+									value="<?php echo $global_paypal_settings['paypal_email'];  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 									required
 									readonly
 							>
@@ -168,7 +168,7 @@ function render_paypal_settings( $membership_details ) {
 						<label
 							for="ur-input-type-cancel-url"><?php esc_html_e( 'Cancel Url', 'user-registration' ); ?>
 							<span class="user-registration-help-tip tooltipstered"
-									data-tip="<?php echo __( 'Endpoint set for handling paypal cancel api.', 'user-registration' ); ?>"></span>
+									data-tip="<?php echo __( 'Endpoint set for handling paypal cancel api.', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"></span>
 						</label>
 					</div>
 
@@ -181,7 +181,7 @@ function render_paypal_settings( $membership_details ) {
 									id="ur-input-type-cancel-url"
 									name="ur_membership_cancel_url"
 									style="width: 100%"
-									value="<?php echo $global_paypal_settings['cancel_url']; ?>"
+									value="<?php echo $global_paypal_settings['cancel_url'];  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 									required
 									readonly
 							>
@@ -197,7 +197,7 @@ function render_paypal_settings( $membership_details ) {
 						<label
 							for="ur-input-type-return-url"><?php esc_html_e( 'Return Url', 'user-registration' ); ?>
 							<span class="user-registration-help-tip tooltipstered"
-									data-tip="<?php echo __( 'Redirect url after the payment process, also used as notify_url for PayPal IPN.', 'user-registration' ); ?>"></span>
+									data-tip="<?php echo __( 'Redirect url after the payment process, also used as notify_url for PayPal IPN.', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"></span>
 						</label>
 					</div>
 					<div
@@ -208,7 +208,7 @@ function render_paypal_settings( $membership_details ) {
 									id="ur-input-type-return-url"
 									name="ur_membership_return_url"
 									style="width: 100%"
-									value="<?php echo $global_paypal_settings['return_url']; ?>"
+									value="<?php echo $global_paypal_settings['return_url'];  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 									required
 									readonly>
 						</div>
@@ -216,7 +216,7 @@ function render_paypal_settings( $membership_details ) {
 
 				</div>
 				<div
-					class="ur-membership-subscription-field-container <?php echo isset( $membership_details['type'] ) && $membership_details['type'] == 'subscription' ? '' : 'ur-d-none'; ?>"
+					class="ur-membership-subscription-field-container <?php echo isset( $membership_details['type'] ) && 'subscription' == $membership_details['type'] ? '' : 'ur-d-none'; ?>"
 				>
 					<!--														client id-->
 					<div
@@ -237,7 +237,7 @@ function render_paypal_settings( $membership_details ) {
 										id="ur-input-type-client-id"
 										name="ur_membership_client_id"
 										style="width: 100%"
-										value="<?php echo $global_paypal_settings['client_id']; ?>"
+										value="<?php echo $global_paypal_settings['client_id'];  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 								>
 							</div>
 						</div>
@@ -263,7 +263,7 @@ function render_paypal_settings( $membership_details ) {
 										id="ur-input-type-client-secret"
 										name="ur_membership_client_secret"
 										style="width: 100%"
-										value="<?php echo $global_paypal_settings['client_secret']; ?>"
+										value="<?php echo $global_paypal_settings['client_secret'];  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 										readonly
 								>
 							</div>
@@ -281,9 +281,9 @@ function render_paypal_settings( $membership_details ) {
 }
 
 /**
- * render_bank_settings
+ * Render bank settings.
  *
- * @param $membership_details
+ * @param mixed $membership_details Membership details.
  *
  * @return void
  */
@@ -300,21 +300,21 @@ function render_bank_settings( $membership_details ) {
 			class="ur-d-flex ur-justify-content-between ur-payment-option-header"
 			style="gap: 20px; justify-content: space-between;"
 		>
-			<label><?php echo __( 'Bank Transfer', 'user-registration' ); ?></label>
+			<label><?php echo __( 'Bank Transfer', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></label>
 			<div class="ur-toggle-section m1-auto">
 				<span class="user-registration-toggle-form">
 					<input
 						data-key-name="Payment Gateway"
 						id="ur-membership-pg-bank" type="checkbox"
 						class="user-registration-switch__control hide-show-check ur-payment-option-header enabled pg-switch"
-						<?php echo isset( $bank_details['status'] ) && $bank_details['status'] == 'on' && ! empty( $global_bank_details ) ? 'checked' : ''; ?>
+						<?php echo isset( $bank_details['status'] ) && 'on' == $bank_details['status'] && ! empty( $global_bank_details ) ? 'checked' : ''; ?>
 						name="ur_membership_pg_bank_status"
 					>
 				<span class="slider round"></span>
 				</span>
 			</div>
 		</div>
-		<?php if ( false ) : ?>
+		<?php if ( false ) : // phpcs:ignore Generic.CodeAnalysis.UnconditionalIfStatement.Found -- The condition is left unchanged because rewriting it would change which branch runs. ?>
 		<div class="payment-option-body"
 			data-target-id="ur-membership-bank-toggle-container"
 			style="<?php echo empty( $global_bank_details ) ? '' : 'display:none'; ?>"
@@ -326,7 +326,7 @@ function render_bank_settings( $membership_details ) {
 				$message      = esc_html__( 'Your Bank Setup is incomplete, please complete your setup from the link below to continue (No need to refresh this page)', 'user-registration' );
 
 				?>
-				<p><?php echo "$message"; ?></p>
+				<p><?php echo "$message";  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></p>
 				<a href="<?php echo esc_url( $settings_url ); ?>"
 					target="_blank">
 					<?php echo esc_html__( 'Settings', 'user-registration' ); ?>
@@ -341,7 +341,9 @@ function render_bank_settings( $membership_details ) {
 }
 
 /**
- * render_stripe_settings
+ * Render stripe settings.
+ *
+ * @param mixed $membership_details Membership details.
  *
  * @return void
  */
@@ -357,21 +359,21 @@ function render_stripe_settings( $membership_details ) {
 			class="ur-d-flex ur-justify-content-between ur-payment-option-header"
 			style="gap: 20px; justify-content: space-between;"
 		>
-			<label><?php echo __( 'Stripe', 'user-registration' ); ?></label>
+			<label><?php echo __( 'Stripe', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></label>
 			<div class="ur-toggle-section m1-auto">
 				<span class="user-registration-toggle-form">
 					<input
 						data-key-name="Payment Gateway"
 						id="ur-membership-pg-stripe" type="checkbox"
 						class="user-registration-switch__control hide-show-check ur-payment-option-header enabled pg-switch"
-						<?php echo isset( $stripe_details['status'] ) && $stripe_details['status'] == 'on' && ! $setup_incomplete ? 'checked' : ''; ?>
+						<?php echo isset( $stripe_details['status'] ) && 'on' == $stripe_details['status'] && ! $setup_incomplete ? 'checked' : ''; ?>
 						name="ur_membership_pg_bank_status"
 					>
 				<span class="slider round"></span>
 				</span>
 			</div>
 		</div>
-		<?php if ( false ) : ?>
+		<?php if ( false ) : // phpcs:ignore Generic.CodeAnalysis.UnconditionalIfStatement.Found -- The condition is left unchanged because rewriting it would change which branch runs. ?>
 		<div class="payment-option-body"
 			data-target-id="ur-membership-stripe-toggle-container"
 			style="<?php echo $setup_incomplete ? '' : 'display:none'; ?>">
@@ -382,7 +384,7 @@ function render_stripe_settings( $membership_details ) {
 				$message      = esc_html__( 'Your Stripe Setup is incomplete, please complete your setup from the link below to continue (No need to refresh this page)', 'user-registration' );
 
 				?>
-				<p><?php echo "$message"; ?></p>
+				<p><?php echo "$message";  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></p>
 				<a href="<?php echo esc_url( $settings_url ); ?>"
 					target="_blank">
 					<?php echo esc_html__( 'Settings', 'user-registration' ); ?>
@@ -391,7 +393,7 @@ function render_stripe_settings( $membership_details ) {
 				</a>
 			</div>
 			<?php
-			if ( false ) :
+			if ( false ) : // phpcs:ignore Generic.CodeAnalysis.UnconditionalIfStatement.Found -- The condition is left unchanged because rewriting it would change which branch runs.
 				?>
 				<!--													stripe mode-->
 
@@ -412,7 +414,7 @@ function render_stripe_settings( $membership_details ) {
 									id="ur-input-type-stripe-mode"
 									name="ur_membership_stripe_mode"
 									style="width: 100%"
-									value="<?php echo esc_html__( ucfirst( $stripe_settings['mode'] ) ); ?>"
+									value="<?php echo esc_html__( ucfirst( $stripe_settings['mode'] ) ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>"
 									readonly
 							>
 						</div>
@@ -437,7 +439,7 @@ function render_stripe_settings( $membership_details ) {
 									id="ur-input-type-publishable-key"
 									name="ur_membership_publishable_key"
 									style="width: 100%"
-									value="<?php echo esc_html__( $stripe_settings['publishable_key'] ); ?>"
+									value="<?php echo esc_html__( $stripe_settings['publishable_key'] ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>"
 									readonly
 							>
 						</div>
@@ -462,7 +464,7 @@ function render_stripe_settings( $membership_details ) {
 									id="ur-input-type-secret-key"
 									name="ur_membership_secret_key"
 									style="width: 100%"
-									value="<?php echo esc_html__( $stripe_settings['secret_key'] ); ?>"
+									value="<?php echo esc_html__( $stripe_settings['secret_key'] ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>"
 									readonly
 							>
 						</div>

@@ -69,12 +69,10 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 			if ( ! empty( $form_fields ) ) {
 
 				foreach ( $form_fields as $key => $value ) {
-					if ( isset( $value['field_key'] ) && 'signature' === $value['field_key'] && isset( $_GET['user_id'] ) ) {
+					if ( isset( $value['field_key'] ) && 'signature' === $value['field_key'] && isset( $_GET['user_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: only checks whether another user's profile is being shown.
 						unset( $form_fields[ $key ] );
 					}
-					// if ( isset( $value['field_key'] ) && 'membership' === $value['field_key'] && isset( $_GET['user_id'] ) ) {
-					// unset( $form_fields[ $key ] );
-					// }
+					// Membership fields stay in the profile field list.
 				}
 
 				unset( $form_fields['user_registration_profile_pic_url'] );
@@ -392,7 +390,7 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 																	$default_date = isset( $profile[ $key ]['custom_attributes']['data-default-date'] ) ? absint( $profile[ $key ]['custom_attributes']['data-default-date'] ) : 1;
 
 																	if ( 1 === $default_date ) {
-																		$value = date( $date_format, time() );
+																		$value = gmdate( $date_format, time() );
 																	}
 																}
 															} else {
@@ -811,7 +809,7 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 									$fields[ $field_index ]['type'] = 'total_field';
 									break;
 							}
-						}// End switch().
+						}
 						$filter_data = array(
 							'fields'     => $fields,
 							'field'      => $field,
@@ -826,9 +824,9 @@ if ( ! class_exists( 'UR_Admin_Profile', false ) ) :
 						if ( isset( $filtered_data_array['fields'] ) ) {
 							$fields = $filtered_data_array['fields'];
 						}
-					}// End foreach().
-				}// End foreach().
-			}// End foreach().
+					}
+				}
+			}
 			return $fields;
 		}
 	}

@@ -26,11 +26,11 @@ if ( empty( $team ) ) {
 
 $team_id   = $team['ID'] ?? '';
 $team_name = $team['team_name'] ?? '';
-$members   = $team['meta']['urm_member_emails'] ?? [];
+$members   = $team['meta']['urm_member_emails'] ?? array();
 $leader_id = (int) ( $team['meta']['urm_team_leader_id'] ?? 0 );
 
 $leader_email = null;
-$other_emails = [];
+$other_emails = array();
 
 foreach ( $members as $email ) {
 	$user = get_user_by( 'email', $email );
@@ -49,7 +49,7 @@ foreach ( $members as $email ) {
 /**
  * Final ordered email list
  */
-$ordered_emails = [];
+$ordered_emails = array();
 
 if ( $leader_email ) {
 	$ordered_emails[] = $leader_email;
@@ -71,11 +71,11 @@ $ordered_emails = array_merge( $ordered_emails, $other_emails );
 			<div class="ur-form-row" style="display: block;">
 				<div class="ur-form-grid">
 					<?php wp_nonce_field( 'ur_edit_team_' . $team_id, 'ur_edit_team_nonce' ); ?>
-					<input type="hidden" name="team_id" value="<?php esc_attr_e( $team_id ); ?>" required>
+					<input type="hidden" name="team_id" value="<?php esc_attr_e( $team_id ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>" required>
 					<input type="hidden" name="invited_member_emails">
-					<input type="hidden" name="existing_member_emails" value="<?php esc_attr_e( implode( ',', $members ) ); ?>">
-					<input type="hidden" name="members_id" value="<?php esc_attr_e( implode( ',', $team['meta']['urm_member_ids'] ?? [] ) ); ?>">
-					<input type="hidden" name="max_seats" value="<?php esc_attr_e( $team['meta']['urm_team_seats'] ?? 0 ); ?>">
+					<input type="hidden" name="existing_member_emails" value="<?php esc_attr_e( implode( ',', $members ) ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>">
+					<input type="hidden" name="members_id" value="<?php esc_attr_e( implode( ',', $team['meta']['urm_member_ids'] ?? array() ) ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>">
+					<input type="hidden" name="max_seats" value="<?php esc_attr_e( $team['meta']['urm_team_seats'] ?? 0 ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>">
 
 					<div class="user-registration-form-row user-registration-form-row--wide form-row form-row-wide">
 						<label for="team_name" class="ur-label">
@@ -86,7 +86,7 @@ $ordered_emails = array_merge( $ordered_emails, $other_emails );
 							id="team_name"
 							name="team_name"
 							class="ur-form-input"
-							value="<?php esc_attr_e( $team_name ); ?>"
+							value="<?php esc_attr_e( $team_name ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>"
 							required
 							placeholder="<?php esc_attr_e( 'Enter team name', 'user-registration' ); ?>"
 						>
@@ -96,6 +96,7 @@ $ordered_emails = array_merge( $ordered_emails, $other_emails );
 						<label for="team_member_email" class="ur-label">
 							<?php
 								printf(
+									/* translators: %s: maximum number of seats. */
 									esc_html__( 'Members (Max: %s)', 'user-registration' ),
 									esc_html( $team['meta']['urm_team_seats'] ?? 0 )
 								);
@@ -129,8 +130,8 @@ $ordered_emails = array_merge( $ordered_emails, $other_emails );
 											$member_user = get_user_by( 'email', $member_email );
 											?>
 											<tr class="ur-account-table__row">
-												<td class="ur-account-table__cell ur-account-table__cell--email"><?php esc_html_e( $member_email ); ?></td>
-												<td class="ur-account-table__cell ur-account-table__cell--name"><?php echo isset( $member_user->display_name ) ? esc_html( $member_user->display_name ) : __( 'N/A', 'user-registration' ); ?></td>
+												<td class="ur-account-table__cell ur-account-table__cell--email"><?php esc_html_e( $member_email ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?></td>
+												<td class="ur-account-table__cell ur-account-table__cell--name"><?php echo isset( $member_user->display_name ) ? esc_html( $member_user->display_name ) : __( 'N/A', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></td>
 												<td class="ur-account-table__cell ur-account-table__cell--status">
 													<?php
 													if ( $team['team_leader']['email'] === $member_email ) {
@@ -142,7 +143,7 @@ $ordered_emails = array_merge( $ordered_emails, $other_emails );
 												</td>
 												<td class="ur-account-table__cell ur-account-table__cell--action">
 													<?php if ( ! isset( $member_user->ID ) || (int) $team['meta']['urm_team_leader_id'] !== $member_user->ID ) : ?>
-														<a class="ur-account-action-link remove-team-members-button" data-email="<?php esc_attr_e( $member_email ?? '' ); ?>" data-user-id="<?php echo isset( $member_user->ID ) ? esc_attr( $member_user->ID ) : ''; ?>">
+														<a class="ur-account-action-link remove-team-members-button" data-email="<?php esc_attr_e( $member_email ?? '' ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>" data-user-id="<?php echo isset( $member_user->ID ) ? esc_attr( $member_user->ID ) : ''; ?>">
 															<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x-icon lucide-x">
 																<path d="M18 6 6 18"/><path d="m6 6 12 12"/>
 															</svg>

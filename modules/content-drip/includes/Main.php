@@ -16,7 +16,6 @@ if ( ! class_exists( 'Main' ) ) :
 
 	/**
 	 * Main content drip integration Class
-	 *
 	 */
 	final class Main {
 

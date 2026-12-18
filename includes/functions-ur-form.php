@@ -12,6 +12,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Get form fields.
+ *
+ * @param mixed $form_id Form id.
+ */
 function ur_get_form_fields( $form_id ) {
 	$form_id = (int) $form_id;
 
@@ -19,7 +24,7 @@ function ur_get_form_fields( $form_id ) {
 
 	if ( ! empty( $form_id ) ) {
 		$post_content_array = ( $form_id ) ? UR()->form->get_form( $form_id, array( 'content_only' => true ) ) : array();
-		if( is_iterable( $post_content_array ) ) {
+		if ( is_iterable( $post_content_array ) ) {
 			foreach ( $post_content_array as $row_index => $row ) {
 				foreach ( $row as $grid_index => $grid ) {
 					foreach ( $grid as $field_index => $field ) {
@@ -37,6 +42,11 @@ function ur_get_form_fields( $form_id ) {
 	return $form_fields;
 }
 
+/**
+ * Get form field keys.
+ *
+ * @param mixed $form_id Form id.
+ */
 function ur_get_form_field_keys( $form_id ) {
 	$form_fields = ur_get_form_fields( $form_id );
 

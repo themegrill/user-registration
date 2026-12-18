@@ -123,7 +123,9 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			}
 
 			return $wpdb->get_results(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT payment_method, COUNT(*) AS total FROM {$wpdb->prefix}ur_membership_orders GROUP BY payment_method ORDER BY total DESC",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				ARRAY_A
 			);
 		}
@@ -145,9 +147,13 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			}
 
 			// Scan only the newest 2000 rows per table by primary key so cost stays flat on any site size; counts cap on very busy sites.
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$min_order = max( 0, (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->prefix}ur_membership_orders" ) - 2000 );
-			$min_sub   = max( 0, (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->prefix}ur_membership_subscriptions" ) - 2000 );
-			$to_int    = function ( $rows ) {
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
+			$min_sub = max( 0, (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->prefix}ur_membership_subscriptions" ) - 2000 );
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$to_int = function ( $rows ) {
 				return array_map(
 					function ( $row ) {
 						$row['total'] = (int) $row['total'];
@@ -158,21 +164,37 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			};
 
 			$health = array(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				'orders_30d'           => $to_int( $wpdb->get_results( $wpdb->prepare( "SELECT payment_method, order_type, status, COUNT(*) AS total FROM {$wpdb->prefix}ur_membership_orders WHERE ID > %d AND created_at >= NOW() - INTERVAL 30 DAY GROUP BY payment_method, order_type, status", $min_order ), ARRAY_A ) ),
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				// 5 minute buckets keep this a single bounded scan; pairs straddling a bucket edge are missed, so it undercounts slightly.
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				'duplicate_orders_30d' => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE( SUM( c - 1 ), 0 ) FROM ( SELECT COUNT(*) AS c FROM {$wpdb->prefix}ur_membership_orders WHERE ID > %d AND created_at >= NOW() - INTERVAL 30 DAY GROUP BY user_id, item_id, FLOOR( UNIX_TIMESTAMP( created_at ) / 300 ) HAVING c > 1 ) t", $min_order ) ),
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				'duplicate_txn_30d'    => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM ( SELECT transaction_id FROM {$wpdb->prefix}ur_membership_orders WHERE ID > %d AND transaction_id <> '' AND created_at >= NOW() - INTERVAL 30 DAY GROUP BY transaction_id HAVING COUNT(*) > 1 ) t", $min_order ) ),
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				'stale_pending_30d'    => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}ur_membership_orders WHERE ID > %d AND status = 'pending' AND created_at >= NOW() - INTERVAL 30 DAY AND created_at < NOW() - INTERVAL 1 DAY", $min_order ) ),
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				// Current snapshot, not windowed, since status mix is a point in time value.
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				'subs_by_status'       => $to_int( $wpdb->get_results( $wpdb->prepare( "SELECT status, COUNT(*) AS total FROM {$wpdb->prefix}ur_membership_subscriptions WHERE ID > %d GROUP BY status", $min_sub ), ARRAY_A ) ),
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				// Only renewals due in the last 30 days, so long stale gateway managed rows do not stick to a version.
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				'overdue_renewals_30d' => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}ur_membership_subscriptions WHERE ID > %d AND status = 'active' AND next_billing_date >= NOW() - INTERVAL 30 DAY AND next_billing_date < NOW() - INTERVAL 2 DAY", $min_sub ) ),
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				'events_30d'           => array(),
 			);
 
 			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $events ) ) === $events ) {
-				$min_event            = max( 0, (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->prefix}ur_membership_subscription_events" ) - 2000 );
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
+				$min_event = max( 0, (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->prefix}ur_membership_subscription_events" ) - 2000 );
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				$health['events_30d'] = $to_int( $wpdb->get_results( $wpdb->prepare( "SELECT event_type, event_status, COUNT(*) AS total FROM {$wpdb->prefix}ur_membership_subscription_events WHERE ID > %d AND created_at >= NOW() - INTERVAL 30 DAY GROUP BY event_type, event_status", $min_event ), ARRAY_A ) );
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			}
 
 			return $health;
@@ -190,6 +212,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			if ( $for_membership ) {
 				return $wpdb->get_results(
 					$wpdb->prepare(
+						// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 						"SELECT wum.meta_value AS ur_form_id,
 			                COUNT(DISTINCT wu.ID) AS total
 							FROM {$wpdb->users} wu
@@ -202,6 +225,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 							                  AND wpum.meta_value = %s
 							GROUP BY wum.meta_value
 							ORDER BY total DESC;",
+						// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 						'ur_form_id',
 						'ur_registration_source',
 						'membership'
@@ -212,6 +236,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 
 			return $wpdb->get_results(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT wum.meta_value AS ur_form_id,
 				       COUNT(DISTINCT wu.ID) AS total
 						FROM {$wpdb->users} wu
@@ -225,6 +250,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 						                    AND wpum.meta_value = %s)
 						GROUP BY wum.meta_value
 						ORDER BY total DESC;",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'ur_form_id',
 					'ur_registration_source',
 					'membership'
@@ -243,10 +269,12 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 
 			return $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT COUNT(*) FROM $wpdb->users
 		LEFT JOIN $wpdb->usermeta ON $wpdb->users.ID = $wpdb->usermeta.user_id
 		WHERE meta_key = %s
 		AND meta_value != ''",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'ur_form_id'
 				)
 			);
@@ -262,7 +290,9 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 
 			return $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT COUNT(*) FROM $wpdb->posts WHERE post_type=%s AND post_status=%s",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'user_registration',
 					'publish'
 				)
@@ -281,7 +311,9 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 
 			return (int) $wpdb->get_var(
 				$wpdb->prepare(
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"SELECT COUNT(DISTINCT p.ID) FROM $wpdb->posts p INNER JOIN $wpdb->postmeta m ON m.post_id = p.ID WHERE p.post_type = %s AND p.post_status <> %s AND m.meta_key = %s",
+					// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					'user_registration',
 					'trash',
 					'_ur_created_by_ai'

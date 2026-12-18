@@ -1,5 +1,4 @@
 <?php
-
 /**
  * UserRegistation Oxygen
  *
@@ -12,7 +11,6 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Oxygen class.
  */
-
 class UR_OXYGEN {
 
 	/**
@@ -22,7 +20,7 @@ class UR_OXYGEN {
 	 */
 	public function __construct() {
 
-		// $this->setup();
+		// Setup runs on wp_loaded instead of the constructor.
 		add_action( 'wp_loaded', array( $this, 'setup' ) );
 	}
 
@@ -67,9 +65,12 @@ class UR_OXYGEN {
 		wp_enqueue_style( 'user-registration-my-account' );
 	}
 
+	/**
+	 * Enqueue oxygen editor styles.
+	 */
 	public function enqueue_oxygen_editor_styles() {
-		if ( ! isset( $_GET['ct_builder'] ) ) {
-			return; // not Oxygen panel
+		if ( ! isset( $_GET['ct_builder'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+			return; // not Oxygen panel.
 		}
 		wp_register_style( 'user-registration-admin', UR()->plugin_url() . '/assets/css/admin.css', array(), UR()->version );
 		wp_enqueue_style( 'user-registration-admin' );
@@ -81,7 +82,7 @@ class UR_OXYGEN {
 	 * @since 3.3.5
 	 */
 	public function register_add_plus_subsections() {
-		do_action( 'oxygen_add_plus_user-registration_forms' );
+		do_action( 'oxygen_add_plus_user-registration_forms' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- Public hook name; renaming would detach existing callbacks.
 	}
 
 	/**
@@ -102,7 +103,7 @@ class UR_OXYGEN {
 		new UR_OXYGEN_WIDGET_EDITPROFILE();
 		new UR_OXYGEN_WIDGET_EDITPASSWORD();
 
-		// include if pro version
+		// include if pro version.
 		if ( is_plugin_active( 'user-registration-pro/user-registration.php' ) ) {
 			require_once UR_ABSPATH . 'includes/3rd-party/oxygen/widgets/class-ur-oxygen-widget-popup.php';
 			require_once UR_ABSPATH . 'includes/3rd-party/oxygen/widgets/class-ur-oxygen-widget-profile-details.php';

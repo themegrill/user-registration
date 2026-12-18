@@ -20,7 +20,6 @@ if ( ! class_exists( 'Helper' ) ) :
 
 	/**
 	 * Helper masteriyo integration Clas s
-	 *
 	 */
 	class Helper {
 
@@ -67,7 +66,7 @@ if ( ! class_exists( 'Helper' ) ) :
 					'post_type'      => 'mto-course',
 					's'              => $search,
 					'posts_per_page' => -1,
-					'meta_query'     => $meta_query,
+					'meta_query'     => $meta_query, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Course price and access mode are only stored in post meta.
 				)
 			);
 
@@ -183,12 +182,12 @@ if ( ! class_exists( 'Helper' ) ) :
 		 */
 		public static function urcr_get_rules_based_membership_type() {
 
-			// Find existing rule for this membership
+			// Find existing rule for this membership.
 			$existing_rules = get_posts(
 				array(
 					'post_type'   => 'urcr_access_rule',
 					'post_status' => 'publish',
-					'meta_query'  => array(
+					'meta_query'  => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The rule type is only stored in post meta.
 						array(
 							'key'   => 'urcr_rule_type',
 							'value' => 'membership',
@@ -209,13 +208,13 @@ if ( ! class_exists( 'Helper' ) ) :
 				}
 
 				$member_id = get_post_meta( $rule_post->ID, 'urcr_membership_id', true );
-				// Add rule ID and other metadata
+				// Add rule ID and other metadata.
 				$rule_content['id']              = $rule_post->ID;
 				$rule_content['title']           = $rule_post->post_title;
 				$rule_content['membership_id']   = $member_id;
 				$rule_content['membership_meta'] = get_post_meta( $member_id, 'ur_membership', true );
 
-				// Default to true if not set (matches default for new rules)
+				// Default to true if not set (matches default for new rules).
 				if ( ! isset( $rule_content['enabled'] ) ) {
 					$rule_content['enabled'] = true;
 				}

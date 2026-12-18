@@ -1,4 +1,10 @@
 <?php
+/**
+ * MembershipGroups.
+ *
+ * @package UserRegistration
+ */
+
 namespace WPEverest\URM\DiviBuilder\Modules;
 
 use WPEverest\URM\DiviBuilder\BuilderAbstract;
@@ -104,7 +110,7 @@ class MembershipGroups extends BuilderAbstract {
 	 * Render content.
 	 *
 	 * @param array $props The attributes values.
-	 * @return void
+	 * @return mixed
 	 */
 	public static function render_module( $props = array() ) {
 		$group_id    = isset( $props['group_id'] ) ? absint( $props['group_id'] ) : 0;

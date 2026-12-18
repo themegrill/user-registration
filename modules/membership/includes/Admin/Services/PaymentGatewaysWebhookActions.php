@@ -1,4 +1,9 @@
 <?php
+/**
+ * PaymentGatewaysWebhookActions.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
@@ -14,11 +19,15 @@ use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 class PaymentGatewaysWebhookActions {
 
 	/**
+	 * Paypal service.
+	 *
 	 * @var NewPaypalService
 	 */
 	protected $paypal_service;
 
 	/**
+	 * Legacy paypal service.
+	 *
 	 * @var PaypalService
 	 */
 	protected $legacy_paypal_service;
@@ -115,10 +124,10 @@ class PaymentGatewaysWebhookActions {
 	 * This is kept only for backward compatibility with old PayPal Standard/IPN flow.
 	 *
 	 * @return void
-	 * @throws \Exception
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function handle_membership_paypal_ipn() {
-		if ( ! isset( $_GET['ur-membership-listener'] ) || 'IPN' !== $_GET['ur-membership-listener'] ) {
+		if ( ! isset( $_GET['ur-membership-listener'] ) || 'IPN' !== $_GET['ur-membership-listener'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- PayPal sends IPN requests, so they carry no WordPress nonce.
 			return;
 		}
 
@@ -127,7 +136,7 @@ class PaymentGatewaysWebhookActions {
 			'PayPal IPN POST received at membership listener',
 			array(
 				'webhook_type' => 'ipn',
-				'raw_get'      => $_GET,
+				'raw_get'      => $_GET, // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- PayPal sends IPN requests, so they carry no WordPress nonce.
 			)
 		);
 

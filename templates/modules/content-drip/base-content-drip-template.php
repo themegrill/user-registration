@@ -10,6 +10,8 @@
  *     'days_after' => ['days' => int],
  *   ],
  * ]
+ *
+ * @package UserRegistration
  */
 
 use WPEverest\URM\ContentDrip\Helper;
@@ -199,6 +201,6 @@ $message = str_replace( '{{urm_drip_time}}', $meta, $message );
 </style>
 <div class="urcr-access-card">
 
-	<?php echo apply_filters( 'user_registration_process_smart_tags', $message ); ?>
+	<?php echo apply_filters( 'user_registration_process_smart_tags', $message );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 
 </div>

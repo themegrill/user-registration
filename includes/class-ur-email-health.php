@@ -1618,9 +1618,9 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 				var timeoutId = null;
 
 				function markUserScroll(event) {
-					if (event && event.type === "keydown") {
+					if (event && event.type === "keydown" ) {
 						var keys = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "];
-						if (keys.indexOf(event.key) === -1) {
+						if (keys.indexOf(event.key) === -1 ) {
 							return;
 						}
 					}
@@ -1661,7 +1661,7 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 					}
 					// Wait briefly for Chakra UI / React Query layout settling before scrolling.
 					setTimeout(function () {
-						if (!userScrolled && card && typeof card.scrollIntoView === "function") {
+						if (!userScrolled && card && typeof card.scrollIntoView === "function" ) {
 							card.scrollIntoView({ behavior: behavior, block: "center" });
 						}
 						cleanup();

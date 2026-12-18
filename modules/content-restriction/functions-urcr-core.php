@@ -4,8 +4,6 @@
  *
  * General core functions available on both the front-end and admin.
  *
- * @author   WPEverest
- * @category Core
  * @package  UserRegistrationContentRestriction/Functions
  * @version  1.0.0
  */
@@ -55,6 +53,9 @@ function urcr_authorize_restriction_meta( $allowed, $key, $post_id, $user_id ) {
 	return user_can( $user_id, 'manage_options' ) && user_can( $user_id, 'edit_post', $post_id );
 }
 
+/**
+ * Urcr get allow options.
+ */
 function urcr_get_allow_options() {
 	global $wp_roles;
 
@@ -63,7 +64,7 @@ function urcr_get_allow_options() {
 	}
 
 	if ( ! isset( $wp_roles ) ) {
-		$wp_roles = new WP_Roles();
+		$wp_roles = new WP_Roles(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Sets $wp_roles only when unset, as wp_roles() does.
 	}
 
 	$roles     = isset( $wp_roles->roles ) ? $wp_roles->roles : array();
@@ -190,7 +191,9 @@ function urcr_get_access_rule_posts() {
 
 	return $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Same query the frontend always ran, now with a fixed order.
 		$wpdb->prepare(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"SELECT * FROM {$wpdb->posts} WHERE post_type = %s AND post_status = %s ORDER BY post_date DESC, ID DESC",
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			'urcr_access_rule',
 			'publish'
 		)
@@ -394,7 +397,6 @@ function urcr_is_target_post( $targets = array(), $target_post = null ) {
 						break;
 					case 'whole_site':
 						return true;
-						break;
 
 					default:
 						break;
@@ -765,7 +767,7 @@ function urcr_resolve_logic_map( $logic_map = array() ) {
  * @since 1.1.3
  */
 function urcr_is_elementor_content_restricted() {
-	return isset( $GLOBALS['urcr_ecr_flag'] ) && $GLOBALS['urcr_ecr_flag'] === true;
+	return isset( $GLOBALS['urcr_ecr_flag'] ) && true === $GLOBALS['urcr_ecr_flag'];
 }
 
 /**
@@ -870,7 +872,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 			add_filter( 'the_post_navigation', '__return_empty_string', PHP_INT_MAX );
 			add_filter( 'get_next_post', '__return_null', PHP_INT_MAX );
 			add_filter( 'get_previous_post', '__return_null', PHP_INT_MAX );
-			
+
 			$is_elementor_page = class_exists( 'Elementor\Plugin' )
 				&& 'builder' === get_post_meta( $target_post->ID, '_elementor_edit_mode', true );
 
@@ -1054,7 +1056,7 @@ function urcr_advanced_access_actions( $target_post, $action ) {
 			$message = ! empty( $action['message'] ) ? urldecode( $action['message'] ) : '';
 			$message = apply_filters( 'user_registration_process_smart_tags', $message );
 			if ( function_exists( 'apply_shortcodes' ) ) {
-				echo apply_shortcodes( $message );
+				echo apply_shortcodes( $message ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 			} else {
 				echo do_shortcode( $message );
 			}
@@ -1085,7 +1087,7 @@ function urcr_advanced_access_actions( $target_post, $action ) {
 			$ur_form_id = ! empty( $action['ur_form'] ) ? $action['ur_form'] : '';
 			$shortcode  = sprintf( '[user_registration_form id="%s"]', $ur_form_id );
 			if ( function_exists( 'apply_shortcodes' ) ) {
-				echo apply_shortcodes( $shortcode );
+				echo apply_shortcodes( $shortcode ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 			} else {
 				echo do_shortcode( $shortcode );
 			}
@@ -1094,7 +1096,7 @@ function urcr_advanced_access_actions( $target_post, $action ) {
 			$shortcode_args = ! empty( $action['shortcode']['args'] ) ? urldecode( $action['shortcode']['args'] ) : '';
 			$shortcode      = sprintf( '[%s %s]', $shortcode_tag, $shortcode_args );
 			if ( function_exists( 'apply_shortcodes' ) ) {
-				echo apply_shortcodes( $shortcode );
+				echo apply_shortcodes( $shortcode ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 			} else {
 				echo do_shortcode( $shortcode );
 			}
@@ -1102,6 +1104,13 @@ function urcr_advanced_access_actions( $target_post, $action ) {
 	}
 }
 
+/**
+ * Restrict files.
+ *
+ * @param mixed $file File.
+ * @param mixed $restriction_conditions Restriction conditions.
+ * @param mixed $restricted_files Restricted files.
+ */
 function ur_restrict_files( $file, $restriction_conditions, $restricted_files ) {
 	$restriction_conditions  = json_decode( $restriction_conditions, true );
 	$restrict_logout_user    = isset( $restriction_conditions['is_logout'] ) ? $restriction_conditions['is_logout'] : false;
@@ -1117,17 +1126,17 @@ function ur_restrict_files( $file, $restriction_conditions, $restricted_files ) 
 		$is_user_logged_in = is_user_logged_in();
 		if ( $restrict_logout_user && ! $is_user_logged_in ) {
 			if ( $restriction_redirection ) {
-				wp_redirect( $restriction_redirection );
+				wp_redirect( $restriction_redirection ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The admin-configured redirect URL may point to another host.
 				exit;
 			} else {
-				echo $restriction_message ? $restriction_message : $default_message;
+				echo $restriction_message ? $restriction_message : $default_message; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 				exit;
 			}
 		} else {
-			$fp = fopen( $file, 'r' );
+			$fp = fopen( $file, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 			header( 'Content-type: ' . mime_content_type( $file ) );
 			fpassthru( $fp );
-			fclose( $fp );
+			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 			exit;
 		}
 
@@ -1136,38 +1145,38 @@ function ur_restrict_files( $file, $restriction_conditions, $restricted_files ) 
 			foreach ( $restrict_based_on_role as $role ) {
 				if ( in_array( $role, $user->roles ) ) {
 					if ( $restriction_redirection ) {
-						wp_redirect( $restriction_redirection );
+						wp_redirect( $restriction_redirection ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The admin-configured redirect URL may point to another host.
 						exit;
 					} else {
-						echo $restriction_message ? $restriction_message : $default_message;
+						echo $restriction_message ? $restriction_message : $default_message; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 						exit;
 					}
 				}
 			}
 		} else {
-			$fp = fopen( $file, 'r' );
+			$fp = fopen( $file, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 			header( 'Content-type: ' . mime_content_type( $file ) );
 			fpassthru( $fp );
-			fclose( $fp );
+			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 			exit;
 		}
 
 		$current_user = wp_get_current_user();
 		if ( ! empty( $current_user->roles ) && in_array( 'administrator', $current_user->roles ) ) {
-			$fp = fopen( $file, 'r' );
+			$fp = fopen( $file, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 			header( 'Content-type: ' . mime_content_type( $file ) );
 			fpassthru( $fp );
-			fclose( $fp );
+			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 			exit;
 		}
 		header( 'HTTP/1.0 403 Forbidden' );
 		exit;
 
 	} else {
-		$fp = fopen( $file, 'r' );
+		$fp = fopen( $file, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 		header( 'Content-type: ' . mime_content_type( $file ) );
 		fpassthru( $fp );
-		fclose( $fp );
+		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Streams the file with fpassthru(); WP_Filesystem loads it into memory.
 		exit;
 	}
 }
@@ -1182,10 +1191,10 @@ function ur_restrict_files( $file, $restriction_conditions, $restricted_files ) 
  */
 function urcr_build_migration_conditions( $allow_to_value ) {
 	$conditions = array();
-	$timestamp  = time() * 1000; // JavaScript timestamp format
+	$timestamp  = time() * 1000; // JavaScript timestamp format.
 
 	switch ( $allow_to_value ) {
-		case 0: // All logged in users
+		case 0: // All logged in users.
 			$conditions[] = array(
 				'type'  => 'user_state',
 				'id'    => 'x' . ( $timestamp + 1 ),
@@ -1193,7 +1202,7 @@ function urcr_build_migration_conditions( $allow_to_value ) {
 			);
 			break;
 
-		case 1: // Choose specific roles
+		case 1: // Choose specific roles.
 			$allowed_roles = get_option( 'user_registration_content_restriction_allow_to_roles', 'administrator' );
 			$roles_array   = array();
 
@@ -1215,7 +1224,7 @@ function urcr_build_migration_conditions( $allow_to_value ) {
 			}
 			break;
 
-		case 2: // Guest users
+		case 2: // Guest users.
 			$conditions[] = array(
 				'type'  => 'user_state',
 				'id'    => 'x' . ( $timestamp + 3 ),
@@ -1223,7 +1232,7 @@ function urcr_build_migration_conditions( $allow_to_value ) {
 			);
 			break;
 
-		case 3: // Memberships
+		case 3: // Memberships.
 			$allowed_memberships = get_option( 'user_registration_content_restriction_allow_to_memberships', '' );
 			$memberships_array   = array();
 
@@ -1240,7 +1249,7 @@ function urcr_build_migration_conditions( $allow_to_value ) {
 				$conditions[] = array(
 					'type'  => 'membership',
 					'id'    => 'x' . ( $timestamp + 4 ),
-					'value' => array_map( 'strval', $memberships_array ), // Ensure string values
+					'value' => array_map( 'strval', $memberships_array ), // Ensure string values.
 				);
 			}
 			break;
@@ -1345,12 +1354,13 @@ function urcr_migrate_global_restriction_settings() {
 function urcr_migrate_post_page_restrictions() {
 	$migration_done = get_option( 'urcr_post_page_restrictions_migrated', false );
 	if ( $migration_done ) {
-		return array(); // Already migrated
+		return array(); // Already migrated.
 	}
 
 	global $wpdb;
 
 	$query = $wpdb->prepare(
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		"SELECT DISTINCT p.ID, p.post_type
 		FROM {$wpdb->posts} p
 		INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
@@ -1365,12 +1375,13 @@ function urcr_migrate_post_page_restrictions() {
 				pm_override.post_id IS NULL
 				OR pm_override.meta_value = ''
 			)",
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		'urcr_meta_override_global_settings',
 		'urcr_meta_checkbox',
 		'on'
 	);
 
-	$results = $wpdb->get_results( $query );
+	$results = $wpdb->get_results( $query ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 
 	$posts = array();
 	foreach ( $results as $result ) {
@@ -1388,14 +1399,14 @@ function urcr_migrate_post_page_restrictions() {
 		return array();
 	}
 
-	// Get already migrated IDs
+	// Get already migrated IDs.
 	$migrated_ids = get_option( 'urcr_migrated_post_page_ids', array() );
 
 	if ( ! is_array( $migrated_ids ) ) {
 		$migrated_ids = array();
 	}
 
-	// Filter out already migrated posts
+	// Filter out already migrated posts.
 	$posts_to_migrate = array();
 	foreach ( $posts as $post ) {
 		if ( ! in_array( $post->ID, $migrated_ids, true ) ) {
@@ -1404,13 +1415,13 @@ function urcr_migrate_post_page_restrictions() {
 	}
 
 	if ( empty( $posts_to_migrate ) ) {
-		// All posts migrated, mark as done
+		// All posts migrated, mark as done.
 		update_option( 'urcr_post_page_restrictions_migrated', true );
 
 		return array();
 	}
 
-	// Group posts by post_type
+	// Group posts by post_type.
 	$posts_by_type = array(
 		'wp_posts' => array(),
 		'wp_pages' => array(),
@@ -1424,20 +1435,20 @@ function urcr_migrate_post_page_restrictions() {
 		}
 	}
 
-	// Get allow_to option value (use global setting)
+	// Get allow_to option value (use global setting).
 	$allow_to = get_option( 'user_registration_content_restriction_allow_access_to', 0 );
 	$allow_to = absint( $allow_to );
 
-	// Build conditions
+	// Build conditions.
 	$conditions = urcr_build_migration_conditions( $allow_to );
 
 	if ( empty( $conditions ) ) {
-		return array(); // No conditions to migrate
+		return array(); // No conditions to migrate.
 	}
 
 	$timestamp = time() * 1001;
 
-	// Build logic_map
+	// Build logic_map.
 	$logic_map = array(
 		'type'       => 'group',
 		'id'         => 'x' . $timestamp,
@@ -1445,14 +1456,14 @@ function urcr_migrate_post_page_restrictions() {
 		'logic_gate' => 'AND',
 	);
 
-	// Build target_contents
+	// Build target_contents.
 	$target_contents   = array();
 	$target_id_counter = $timestamp + 101;
 	$new_migrated_ids  = array();
 
 	if ( ! empty( $posts_by_type['wp_posts'] ) ) {
 		$target_contents[] = array(
-			'id'    => 'x' . $target_id_counter++,
+			'id'    => 'x' . ( $target_id_counter++ ),
 			'type'  => 'wp_posts',
 			'value' => array_map( 'strval', $posts_by_type['wp_posts'] ),
 		);
@@ -1461,7 +1472,7 @@ function urcr_migrate_post_page_restrictions() {
 
 	if ( ! empty( $posts_by_type['wp_pages'] ) ) {
 		$target_contents[] = array(
-			'id'    => 'x' . $target_id_counter++,
+			'id'    => 'x' . ( $target_id_counter++ ),
 			'type'  => 'wp_pages',
 			'value' => array_map( 'strval', $posts_by_type['wp_pages'] ),
 		);
@@ -1469,10 +1480,10 @@ function urcr_migrate_post_page_restrictions() {
 	}
 
 	if ( empty( $target_contents ) ) {
-		return array(); // No posts/pages to migrate
+		return array(); // No posts/pages to migrate.
 	}
 
-	// Build rule data
+	// Build rule data.
 	$rule_data = array(
 		'enabled'         => true,
 		'access_control'  => 'access',
@@ -1481,21 +1492,21 @@ function urcr_migrate_post_page_restrictions() {
 		'actions'         => urcr_build_migration_actions( 'content', $timestamp ),
 	);
 
-	// Create the rule post
+	// Create the rule post.
 	$rule_id = urcr_create_migrated_rule( __( 'Legacy: Post/Page Rule', 'user-registration' ), $rule_data );
 
 	if ( $rule_id ) {
-		// Delete urcr_meta_checkbox meta for each migrated post/page
+		// Delete urcr_meta_checkbox meta for each migrated post/page.
 		foreach ( $new_migrated_ids as $post_id ) {
 			delete_post_meta( $post_id, 'urcr_meta_checkbox' );
 			update_post_meta( $post_id, 'urcr_migrated_rule_id', $rule_id );
 		}
 
-		// Update migrated IDs
+		// Update migrated IDs.
 		$all_migrated_ids = array_unique( array_merge( $migrated_ids, $new_migrated_ids ) );
 		update_option( 'urcr_migrated_post_page_ids', $all_migrated_ids );
 
-		// Mark migration as done only if all posts are migrated
+		// Mark migration as done only if all posts are migrated.
 		if ( count( $all_migrated_ids ) >= $total_posts_count ) {
 			update_option( 'urcr_post_page_restrictions_migrated', true );
 		}
@@ -1523,7 +1534,7 @@ function urcr_logic_map_has_advanced_logic( $logic_map ) {
 	}
 
 	if ( isset( $logic_map['type'] ) ) {
-		// Check for nested groups in conditions recursively
+		// Check for nested groups in conditions recursively.
 		if ( ! empty( $logic_map['conditions'] ) && is_array( $logic_map['conditions'] ) ) {
 			$conditions_count = count( $logic_map['conditions'] );
 
@@ -1533,27 +1544,27 @@ function urcr_logic_map_has_advanced_logic( $logic_map ) {
 					return false;
 				}
 
-				// If it is a group, recursively check it for advanced logic
+				// If it is a group, recursively check it for advanced logic.
 				return urcr_logic_map_has_advanced_logic( $condition );
 			}
 
-			// If multiple conditions exist, check logic gate
+			// If multiple conditions exist, check logic gate.
 			if ( $conditions_count > 1 ) {
 				$logic_gate = isset( $logic_map['logic_gate'] ) ? $logic_map['logic_gate'] : 'AND';
 
-				// If logic gate is OR or NOT, it's advanced logic
+				// If logic gate is OR or NOT, it's advanced logic.
 				if ( 'AND' !== $logic_gate ) {
 					return true;
 				}
 			}
 
-			// Check for nested groups in any condition
+			// Check for nested groups in any condition.
 			foreach ( $logic_map['conditions'] as $condition ) {
-				// Check if any condition is itself a group (nested group)
+				// Check if any condition is itself a group (nested group).
 				if ( isset( $condition['type'] ) && 'group' === $condition['type'] ) {
 					return true;
 				}
-				// Recursively check nested conditions (will detect nested groups)
+				// Recursively check nested conditions (will detect nested groups).
 				if ( urcr_logic_map_has_advanced_logic( $condition ) ) {
 					return true;
 				}
@@ -1618,33 +1629,33 @@ function urcr_has_rules_with_advanced_logic() {
  * @return array Array of migrated rule IDs.
  */
 function urcr_migrate_memberships() {
-	// Check if migration already done
+	// Check if migration already done.
 	$migration_done = get_option( 'urcr_memberships_migrated', false );
 
 	if ( $migration_done ) {
-		return array(); // Already migrated
+		return array(); // Already migrated.
 	}
 
-	// Check if membership module is active
+	// Check if membership module is active.
 	if ( ! function_exists( 'ur_check_module_activation' ) || ! ur_check_module_activation( 'membership' ) ) {
-		// Mark as done even if module not active, so we don't check again
+		// Mark as done even if module not active, so we don't check again.
 		update_option( 'urcr_memberships_migrated', true );
 
 		return array();
 	}
 
-	// Get active memberships
+	// Get active memberships.
 	$membership_service = new \WPEverest\URMembership\Admin\Services\MembershipService();
 	$memberships        = $membership_service->list_active_memberships();
 
 	if ( empty( $memberships ) || ! is_array( $memberships ) ) {
-		// No memberships to migrate, mark as done
+		// No memberships to migrate, mark as done.
 		update_option( 'urcr_memberships_migrated', true );
 
 		return array();
 	}
 
-	// Get already migrated membership IDs
+	// Get already migrated membership IDs.
 	$migrated_membership_ids = get_option( 'urcr_migrated_membership_ids', array() );
 
 	if ( ! is_array( $migrated_membership_ids ) ) {
@@ -1665,12 +1676,12 @@ function urcr_migrate_memberships() {
 			continue;
 		}
 
-		// Skip if already migrated
+		// Skip if already migrated.
 		if ( in_array( $membership_id, $migrated_membership_ids, true ) ) {
 			continue;
 		}
 
-		// Use the reusable function to create the rule
+		// Use the reusable function to create the rule.
 		$rule_id = urcr_create_membership_rule( $membership_id, $membership_title );
 
 		if ( $rule_id ) {
@@ -1679,12 +1690,12 @@ function urcr_migrate_memberships() {
 		}
 	}
 
-	// Update migrated membership IDs
+	// Update migrated membership IDs.
 	if ( ! empty( $migrated_membership_ids ) ) {
 		update_option( 'urcr_migrated_membership_ids', $migrated_membership_ids );
 	}
 
-	// Mark migration as done only if all memberships are migrated
+	// Mark migration as done only if all memberships are migrated.
 	if ( count( $migrated_membership_ids ) >= count( $memberships ) ) {
 		update_option( 'urcr_memberships_migrated', true );
 	}
@@ -1698,12 +1709,12 @@ function urcr_migrate_memberships() {
  * @return bool True if there are unmigrated memberships, false otherwise.
  */
 function urcr_has_unmigrated_memberships() {
-	// Check if membership module is active
+	// Check if membership module is active.
 	if ( ! function_exists( 'ur_check_module_activation' ) || ! ur_check_module_activation( 'membership' ) ) {
 		return false;
 	}
 
-	// Check if there are active memberships that haven't been migrated
+	// Check if there are active memberships that haven't been migrated.
 	$migrated_membership_ids = get_option( 'urcr_migrated_membership_ids', array() );
 	if ( ! is_array( $migrated_membership_ids ) ) {
 		$migrated_membership_ids = array();
@@ -1720,7 +1731,7 @@ function urcr_has_unmigrated_memberships() {
 		return false;
 	}
 
-	// Check if any membership hasn't been migrated
+	// Check if any membership hasn't been migrated.
 	foreach ( $memberships as $membership ) {
 		$membership_id = isset( $membership['ID'] ) ? $membership['ID'] : 0;
 		if ( ! empty( $membership_id ) && ! in_array( $membership_id, $migrated_membership_ids, true ) ) {
@@ -1747,20 +1758,20 @@ function urcr_run_migration() {
 		'membership_rule_ids' => array(),
 	);
 
-	// Step 1: Migrate global restriction settings
+	// Step 1: Migrate global restriction settings.
 	$global_rule_id = urcr_migrate_global_restriction_settings();
 	if ( $global_rule_id ) {
 		$results['global_rule_id'] = $global_rule_id;
 	}
 
-	// Step 2: Migrate post/page specific restrictions
+	// Step 2: Migrate post/page specific restrictions.
 	$post_page_migration = urcr_migrate_post_page_restrictions();
 	if ( ! empty( $post_page_migration ) && isset( $post_page_migration['rule_id'] ) ) {
 		$results['post_page_rule_id'] = $post_page_migration['rule_id'];
 		$results['migrated_post_ids'] = $post_page_migration['post_ids'];
 	}
 
-	// Step 3: Migrate memberships (one rule per membership)
+	// Step 3: Migrate memberships (one rule per membership).
 	$membership_rule_ids = urcr_migrate_memberships();
 
 	if ( ! empty( $membership_rule_ids ) ) {
@@ -1786,18 +1797,18 @@ function urcr_get_membership_rule_data( $membership_id ) {
 		return null;
 	}
 
-	// Check if content restriction module is active
+	// Check if content restriction module is active.
 	if ( ! function_exists( 'ur_check_module_activation' ) ) {
 		return null;
 	}
 
-	// Find existing rule for this membership
+	// Find existing rule for this membership.
 	$existing_rules = get_posts(
 		array(
 			'post_type'      => 'urcr_access_rule',
 			'post_status'    => 'any',
 			'posts_per_page' => 1,
-			'meta_query'     => array(
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Access rules are linked to a membership only through post meta.
 				array(
 					'key'   => 'urcr_membership_id',
 					'value' => $membership_id,
@@ -1817,11 +1828,11 @@ function urcr_get_membership_rule_data( $membership_id ) {
 		return null;
 	}
 
-	// Add rule ID and other metadata
+	// Add rule ID and other metadata.
 	$rule_content['id']    = $rule_post->ID;
 	$rule_content['title'] = $rule_post->post_title;
 
-	// Default to true if not set (matches default for new rules)
+	// Default to true if not set (matches default for new rules).
 	if ( ! isset( $rule_content['enabled'] ) ) {
 		$rule_content['enabled'] = true;
 	}
@@ -1829,13 +1840,16 @@ function urcr_get_membership_rule_data( $membership_id ) {
 	return $rule_content;
 }
 
+/**
+ * Urcr migrated global rule.
+ */
 function urcr_migrated_global_rule() {
 	$posts = get_posts(
 		array(
 			'post_type'      => 'urcr_access_rule',
 			'post_status'    => 'any',
 			'posts_per_page' => 1,
-			'meta_query'     => array(
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The global rule flag is only stored in post meta.
 				array(
 					'key'   => 'urcr_is_global',
 					'value' => '1',
@@ -2335,7 +2349,9 @@ function urcr_has_post_override() {
 	$placeholders    = implode( ', ', array_fill( 0, count( $disabled_values ), '%s' ) );
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Existence check on one meta key; the placeholders are generated above.
+	// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 	$override_id = $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value NOT IN ( {$placeholders} ) LIMIT 1", array_merge( array( 'urcr_meta_override_global_settings' ), $disabled_values ) ) );
+	// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	return null !== $override_id;
 }

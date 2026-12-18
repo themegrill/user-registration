@@ -4,7 +4,6 @@
  *
  * @class    Frontend
  * @package  WPEverest\URM\Masteriyo\Frontend
- * @category Frontend
  */
 
 namespace WPEverest\URM\Masteriyo;
@@ -17,6 +16,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Frontend class.
+ */
 class Frontend {
 
 	/**
@@ -53,8 +55,11 @@ class Frontend {
 		);
 	}
 
+	/**
+	 * Single membership redirect intent.
+	 */
 	public function single_membership_redirect_intent() {
-		$membership_id = isset( $_POST['membership_id'] ) ? absint( $_POST['membership_id'] ) : 0;
+		$membership_id = isset( $_POST['membership_id'] ) ? absint( $_POST['membership_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read-only: only returns the signup URL for the requested membership.
 
 		if ( ! $membership_id ) {
 			wp_send_json_error( __( 'Invalid membership ID', 'user-registration' ) );
@@ -241,7 +246,7 @@ class Frontend {
 	 *
 	 * @param array  $items     Existing items.
 	 * @param array  $new_items New items to insert.
-	 * @param string $before    Key to insert before.
+	 * @param string $after    Key to insert before.
 	 * @return array
 	 */
 	public function insert_after_edit_profile( $items, $new_items, $after ) {
@@ -314,6 +319,9 @@ class Frontend {
 		ur_maybe_flush_rewrite_rules( array( 'urm-courses', 'urm-course-portal' ) );
 	}
 
+	/**
+	 * Get current user course.
+	 */
 	public function get_current_user_course() {
 		$user_id = get_current_user_id();
 

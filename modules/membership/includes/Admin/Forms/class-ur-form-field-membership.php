@@ -24,18 +24,18 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 	 *
 	 * @var [mixed]
 	 */
-	private static $_instance;
+	private static $instance;
 
 	/**
 	 * Get Instance of class.
 	 */
 	public static function get_instance() {
 		// If the single instance hasn't been set, set it now.
-		if ( is_null( self::$_instance ) ) {
-			self::$_instance = new self();
+		if ( is_null( self::$instance ) ) {
+			self::$instance = new self();
 		}
 
-		return self::$_instance;
+		return self::$instance;
 	}
 
 	/**
@@ -65,6 +65,12 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 		add_filter( 'user_registration_form_field_membership', array( $this, 'set_membership_field' ), 10, 5 );
 	}
 
+	/**
+	 * Settings override.
+	 *
+	 * @param mixed $settings Settings.
+	 * @param mixed $id Id.
+	 */
 	public function settings_override( $settings, $id ) {
 		if ( 'user_registration_membership' !== $id ) {
 			return $settings;
@@ -170,6 +176,13 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 	public function validation( $single_form_field, $form_data, $filter_hook, $form_id ) {
 	}
 
+	/**
+	 * Set args for membership.
+	 *
+	 * @param mixed $args Args.
+	 * @param mixed $key Key.
+	 * @param mixed $value Value.
+	 */
 	public function set_args_for_membership( $args, $key, $value ) {
 		if ( isset( $args['field_key'] ) && 'membership' == $args['field_key'] ) {
 			$args['type'] = 'membership'; // maybe update this in future to be dynamic.
@@ -202,13 +215,13 @@ class UR_Form_Field_Membership extends UR_Form_Field {
 	}
 
 	/**
-	 * set_membership_field
+	 * Set membership field.
 	 *
-	 * @param $field
-	 * @param $key
-	 * @param $args
-	 * @param $value
-	 * @param $current_row
+	 * @param mixed $field Field.
+	 * @param mixed $key Key.
+	 * @param mixed $args Args.
+	 * @param mixed $value Value.
+	 * @param mixed $current_row Current row.
 	 *
 	 * @return string
 	 */

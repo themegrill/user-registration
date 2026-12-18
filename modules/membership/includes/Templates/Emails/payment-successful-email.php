@@ -1,4 +1,9 @@
 <?php
+/**
+ * Payment successful email.
+ *
+ * @package UserRegistration
+ */
 
 use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 
@@ -9,8 +14,8 @@ $currency   = ! empty( $currency ) ? $currency : 'USD';
 $symbol     = $currencies[ $currency ]['symbol'] ?? '$';
 
 $trial_status = isset( $invoice_details['membership_plan_trial_status'] ) ? $invoice_details['membership_plan_trial_status'] : 'off';
-$trial_amount = $trial_status === 'On' ? ( isset( $invoice_details['membership_plan_trial_amount'] ) ? $invoice_details['membership_plan_trial_amount'] : 'N/A' ) : $symbol . '0.00';
-$total_amount = $trial_status === 'On' ? $symbol . '0.00' : ( isset( $invoice_details['membership_plan_total'] ) ? $invoice_details['membership_plan_total'] : 'N/A' );
+$trial_amount = 'On' === $trial_status ? ( isset( $invoice_details['membership_plan_trial_amount'] ) ? $invoice_details['membership_plan_trial_amount'] : 'N/A' ) : $symbol . '0.00';
+$total_amount = 'On' === $trial_status ? $symbol . '0.00' : ( isset( $invoice_details['membership_plan_total'] ) ? $invoice_details['membership_plan_total'] : 'N/A' );
 
 $team_data       = isset( $invoice_details['team'] ) && is_array( $invoice_details['team'] ) ? $invoice_details['team'] : null;
 $number_of_seats = 0;
@@ -48,15 +53,15 @@ $order_id = ! empty( $values['order']['order_id'] ) ? $values['order']['order_id
 
 $order_repository = new OrdersRepository();
 $order_meta_data  = $order_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'tax_data' );
-$tax_data 		  = ! empty( $order_meta_data['meta_value'] ) ? json_decode( $order_meta_data[ 'meta_value' ], true ) : array();
+$tax_data         = ! empty( $order_meta_data['meta_value'] ) ? json_decode( $order_meta_data['meta_value'], true ) : array();
 $tax_amount       = ! empty( $tax_data['tax_amount'] ) ? $symbol . $tax_data['tax_amount'] : 0;
 
 if ( $invoice_details['is_membership'] ) :
 
-	// Define label–key pairs for membership rows
-	$membership_fields = [
-		__( 'Membership Name', 'user-registration' )   => ucwords( $invoice_details['membership_plan_name'] ),
-	];
+	// Define label–key pairs for membership rows.
+	$membership_fields = array(
+		__( 'Membership Name', 'user-registration' ) => ucwords( $invoice_details['membership_plan_name'] ),
+	);
 
 	// Only show trial details when a trial is actually applicable.
 	if ( 'On' === $trial_status ) {
@@ -72,14 +77,14 @@ if ( $invoice_details['is_membership'] ) :
 		$membership_fields[ __( 'Next Billing Date', 'user-registration' ) ] = ! empty( $invoice_details['membership_plan_next_billing_date'] ) && 'N/A' !== $invoice_details['membership_plan_next_billing_date'] ? date_i18n( get_option( 'date_format' ), ur_membership_parse_display_date( $invoice_details['membership_plan_next_billing_date'] ) ) : __( 'N/A', 'user-registration' );
 	}
 
-	$membership_fields[ __( 'Payment Date', 'user-registration' ) ]      = date_i18n( get_option( 'date_format' ), ur_membership_parse_display_date( $invoice_details['membership_plan_payment_date'] ) );
+	$membership_fields[ __( 'Payment Date', 'user-registration' ) ] = date_i18n( get_option( 'date_format' ), ur_membership_parse_display_date( $invoice_details['membership_plan_payment_date'] ) );
 
 	if ( $is_subscription ) {
 		$membership_fields[ __( 'Billing Cycle', 'user-registration' ) ] = $invoice_details['membership_plan_billing_cycle'];
 	}
 
-	$membership_fields[ __( 'Payment Method', 'user-registration' ) ]    = $invoice_details['membership_plan_payment_method'];
-	$membership_fields[ __( 'Amount', 'user-registration' ) ]            = $payment_amount;
+	$membership_fields[ __( 'Payment Method', 'user-registration' ) ] = $invoice_details['membership_plan_payment_method'];
+	$membership_fields[ __( 'Amount', 'user-registration' ) ]         = $payment_amount;
 
 	if ( 'On' === $trial_status ) {
 		$membership_fields[ __( 'Trial Amount', 'user-registration' ) ] = $trial_amount;
@@ -90,13 +95,13 @@ if ( $invoice_details['is_membership'] ) :
 		$membership_fields[ __( 'Tax Amount', 'user-registration' ) ] = $tax_amount;
 	}
 
-	// Add coupon details if they exist
+	// Add coupon details if they exist.
 	if ( ! empty( $invoice_details['membership_plan_coupon'] ) ) {
 		$membership_fields[ __( 'Coupon', 'user-registration' ) ]          = $invoice_details['membership_plan_coupon'];
 		$membership_fields[ __( 'Coupon Discount', 'user-registration' ) ] = $invoice_details['membership_plan_coupon_discount'];
 	}
 
-		if ( ! empty( $team_data ) && is_array( $team_data ) ) {
+	if ( ! empty( $team_data ) && is_array( $team_data ) ) {
 		$per_seat_price = '';
 		$tier_range     = '';
 
@@ -123,6 +128,7 @@ if ( $invoice_details['is_membership'] ) :
 		if ( ! empty( $per_seat_price ) && 'variable' === $seat_model ) {
 			$per_seat_label = __( 'Per seat', 'user-registration' );
 			if ( 'tier' === $pricing_model && ! empty( $tier_range ) ) {
+				/* translators: %s: seat range of the pricing tier. */
 				$per_seat_label = sprintf( __( 'Per seat (tier %s)', 'user-registration' ), $tier_range );
 			} elseif ( 'tier' === $pricing_model ) {
 				$per_seat_label = __( 'Per seat (tier pricing)', 'user-registration' );
@@ -131,9 +137,9 @@ if ( $invoice_details['is_membership'] ) :
 		}
 	}
 
-	// Add total (after coupon logic)
+	// Add total (after coupon logic).
 	$membership_fields[ __( 'Total', 'user-registration' ) ] = $total_amount;
-	// Render table
+	// Render table.
 	?>
 	<table style="font-family: arial, sans-serif; border-collapse: collapse; width: 100%;">
 		<tr>
@@ -143,7 +149,7 @@ if ( $invoice_details['is_membership'] ) :
 		<?php
 		$index = 0;
 		foreach ( $membership_fields as $label => $value ) :
-			$bg_color = $index % 2 === 0 ? 'background-color: #dddddd;' : '';
+			$bg_color = 0 === $index % 2 ? 'background-color: #dddddd;' : '';
 			?>
 			<tr style="<?php echo esc_attr( $bg_color ); ?>">
 				<td style="border: 1px solid #dddddd; text-align: left; padding: 8px;"><?php echo esc_html( $label ); ?></td>
@@ -171,8 +177,8 @@ else :
 			</tr>
 			<?php
 			$count = 0;
-			foreach ( $invoice_details as $meta_key => $title ) :
-				$bg_color = $count % 2 === 0 ? 'background-color: #dddddd;' : '';
+			foreach ( $invoice_details as $meta_key => $title ) : // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
+				$bg_color = 0 === $count % 2 ? 'background-color: #dddddd;' : '';
 				$value    = get_user_meta( $user_id, $meta_key, true );
 				if ( 'ur_payment_total_amount' === $meta_key ) {
 					$value = $symbol . $value;

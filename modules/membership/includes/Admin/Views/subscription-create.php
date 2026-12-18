@@ -1,6 +1,8 @@
 <?php
 /**
+ * Subscription create.
  *
+ * @package UserRegistration
  */
 
 defined( 'ABSPATH' ) || exit;

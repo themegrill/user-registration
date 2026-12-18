@@ -11,12 +11,21 @@ namespace WPEverest\URMembership;
 use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 
+/**
+ * Crons class.
+ */
 class Crons {
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->init();
 	}
 
+	/**
+	 * Init.
+	 */
 	public function init() {
 		if ( ur_check_module_activation( 'membership' ) ) {
 			add_action( 'urm_run_delayed_subscription', array( $this, 'run_daily_delayed_membership_subscriptions' ) );
@@ -66,7 +75,7 @@ class Crons {
 	}
 
 	/**
-	 * membership_expiring_soon_check
+	 * Membership expiring soon check.
 	 *
 	 * @return void
 	 */
@@ -80,6 +89,9 @@ class Crons {
 		$subscription_service->daily_membership_expiring_soon_check();
 	}
 
+	/**
+	 * Membership ended check.
+	 */
 	public function membership_ended_check() {
 
 		if ( ! ur_option_checked( 'user_registration_membership_enable_membership_ended_user_email', true ) ) {
@@ -91,7 +103,7 @@ class Crons {
 	}
 
 	/**
-	 * membership_expiration_check
+	 * Membership expiration check.
 	 * Check for memberships that have passed their expiry date and mark them as expired
 	 *
 	 * @return void
@@ -102,7 +114,7 @@ class Crons {
 	}
 
 	/**
-	 * membership_missed_payment_check
+	 * Membership missed payment check.
 	 * Check for memberships that have missed payments and add related details.
 	 *
 	 * @return void

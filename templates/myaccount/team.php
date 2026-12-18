@@ -30,7 +30,7 @@ $current     = intval( $teams['page'] ?? 1 );
 $total_pages = intval( $teams['total_pages'] ?? 1 );
 
 
-// If only one team, display the edit page directly
+// If only one team, display the edit page directly.
 if ( 1 === $teams['total_items'] ) {
 	$team            = $teams['items'][0];
 	$team_repository = new TeamRepository();
@@ -68,7 +68,7 @@ if ( 1 === $teams['total_items'] ) {
 						$current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' ) ) . 'ur-membership/';
 						?>
 							<tr class="ur-account-table__row">
-								<td class="ur-account-table__cell ur-account-table__cell--team-name"><?php echo isset( $team['post_title'] ) && ! empty( $team['post_title'] ) ? esc_html( $team['post_title'] ) : __( 'N/A', 'user-registration' ); ?></td>
+								<td class="ur-account-table__cell ur-account-table__cell--team-name"><?php echo isset( $team['post_title'] ) && ! empty( $team['post_title'] ) ? esc_html( $team['post_title'] ) : __( 'N/A', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></td>
 								<td class="ur-account-table__cell ur-account-table__cell--team-members"><?php echo esc_html( $team['meta']['urm_used_seats'] ?? 1 ); ?></td>
 								<td class="ur-account-table__cell ur-account-table__cell--action">
 									<div class="team-row-btn-container">
@@ -93,7 +93,7 @@ if ( 1 === $teams['total_items'] ) {
 			?>
 			<div class="ur-pagination">
 				<?php
-				echo paginate_links(
+				echo paginate_links( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					array(
 						'base'      => trailingslashit( $current_url ) . '%_%',
 						'format'    => 'page/%#%/',

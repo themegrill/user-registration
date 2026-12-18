@@ -63,9 +63,9 @@ class UR_Smart_Tags {
 	 * @return array array of smart tags.
 	 */
 	public static function smart_tags_list() {
-		if ( isset( $_GET['page'] ) && $_GET['page'] === 'yith_wpv_panel' &&
-			isset( $_GET['tab'] ) && $_GET['tab'] === 'vendors' &&
-			isset( $_GET['sub_tab'] ) && $_GET['sub_tab'] === 'vendors-list' ) {
+		if ( isset( $_GET['page'] ) && 'yith_wpv_panel' === $_GET['page'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+			isset( $_GET['tab'] ) && 'vendors' === $_GET['tab'] && // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+			isset( $_GET['sub_tab'] ) && 'vendors-list' === $_GET['sub_tab'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			$smart_tags = array();
 		} else {
 			$smart_tags = array_merge( self::ur_unauthenticated_parsable_smart_tags_list(), self::ur_authenticated_parsable_smart_tags_list() );
@@ -87,31 +87,31 @@ class UR_Smart_Tags {
 	 */
 	public static function ur_unauthenticated_parsable_smart_tags_list() {
 		$smart_tags = array(
-			'{{blog_info}}'        => esc_html__( 'Blog Info', 'user-registration' ),
-			'{{home_url}}'         => esc_html__( 'Home URL', 'user-registration' ),
+			'{{blog_info}}'          => esc_html__( 'Blog Info', 'user-registration' ),
+			'{{home_url}}'           => esc_html__( 'Home URL', 'user-registration' ),
 			'{{ur_reset_pass_slug}}' => esc_html__( 'Reset Password Slug', 'user-registration' ),
-			'{{admin_email}}'      => esc_html__( 'Site Admin Email', 'user-registration' ),
-			'{{site_name}}'        => esc_html__( 'Site Name', 'user-registration' ),
-			'{{site_url}}'         => esc_html__( 'Site URL', 'user-registration' ),
-			'{{page_title}}'       => esc_html__( 'Page Title', 'user-registration' ),
-			'{{page_url}}'         => esc_html__( 'Page URL', 'user-registration' ),
-			'{{page_id}}'          => esc_html__( 'Page ID', 'user-registration' ),
-			'{{post_title}}'       => esc_html__( 'Post Title', 'user-registration' ),
-			'{{current_date}}'     => esc_html__( 'Current Date', 'user-registration' ),
-			'{{current_time}}'     => esc_html__( 'Current Time', 'user-registration' ),
-			'{{current_language}}' => esc_html__( 'Current Language', 'user-registration' ),
-			'{{email_token}}'      => esc_html__( 'Email Token', 'user-registration' ),
-			'{{key}}'              => esc_html__( 'Key', 'user-registration' ),
-			'{{user_ip_address}}'  => esc_html__( 'User IP Address', 'user-registration' ),
-			'{{referrer_url}}'     => esc_html__( 'Referrer URL', 'user-registration' ),
-			'{{form_id}}'          => esc_html__( 'Form ID', 'user-registration' ),
-			'{{form_name}}'        => esc_html__( 'Form Name', 'user-registration' ),
-			'{{author_email}}'     => esc_html__( 'Author Email', 'user-registration' ),
-			'{{author_name}}'      => esc_html__( 'Author Name', 'user-registration' ),
-			'{{unique_id}}'        => esc_html__( 'Unique ID', 'user-registration' ),
-			'{{sign_up}}'          => esc_html__( 'Sign Up', 'user-registration' ),
-			'{{log_in}}'           => esc_html__( 'Log In', 'user-registration' ),
-			'{{urm_bank_details}}' => esc_html__( 'Bank Details', 'user-registration' ),
+			'{{admin_email}}'        => esc_html__( 'Site Admin Email', 'user-registration' ),
+			'{{site_name}}'          => esc_html__( 'Site Name', 'user-registration' ),
+			'{{site_url}}'           => esc_html__( 'Site URL', 'user-registration' ),
+			'{{page_title}}'         => esc_html__( 'Page Title', 'user-registration' ),
+			'{{page_url}}'           => esc_html__( 'Page URL', 'user-registration' ),
+			'{{page_id}}'            => esc_html__( 'Page ID', 'user-registration' ),
+			'{{post_title}}'         => esc_html__( 'Post Title', 'user-registration' ),
+			'{{current_date}}'       => esc_html__( 'Current Date', 'user-registration' ),
+			'{{current_time}}'       => esc_html__( 'Current Time', 'user-registration' ),
+			'{{current_language}}'   => esc_html__( 'Current Language', 'user-registration' ),
+			'{{email_token}}'        => esc_html__( 'Email Token', 'user-registration' ),
+			'{{key}}'                => esc_html__( 'Key', 'user-registration' ),
+			'{{user_ip_address}}'    => esc_html__( 'User IP Address', 'user-registration' ),
+			'{{referrer_url}}'       => esc_html__( 'Referrer URL', 'user-registration' ),
+			'{{form_id}}'            => esc_html__( 'Form ID', 'user-registration' ),
+			'{{form_name}}'          => esc_html__( 'Form Name', 'user-registration' ),
+			'{{author_email}}'       => esc_html__( 'Author Email', 'user-registration' ),
+			'{{author_name}}'        => esc_html__( 'Author Name', 'user-registration' ),
+			'{{unique_id}}'          => esc_html__( 'Unique ID', 'user-registration' ),
+			'{{sign_up}}'            => esc_html__( 'Sign Up', 'user-registration' ),
+			'{{log_in}}'             => esc_html__( 'Log In', 'user-registration' ),
+			'{{urm_bank_details}}'   => esc_html__( 'Bank Details', 'user-registration' ),
 		);
 
 		/**
@@ -437,7 +437,7 @@ class UR_Smart_Tags {
 					case 'page_title':
 						$id = get_the_ID();
 						if ( empty( get_the_ID() ) && isset( $_SERVER['HTTP_REFERER'] ) ) {
-							$id = url_to_postid( $_SERVER['HTTP_REFERER'] );
+							$id = url_to_postid( $_SERVER['HTTP_REFERER'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 						}
 
 						$page_title = get_the_title( $id );
@@ -447,7 +447,7 @@ class UR_Smart_Tags {
 					case 'page_url':
 						$id = get_the_ID();
 						if ( empty( get_the_ID() ) && isset( $_SERVER['HTTP_REFERER'] ) ) {
-							$id       = url_to_postid( $_SERVER['HTTP_REFERER'] );
+							$id       = url_to_postid( $_SERVER['HTTP_REFERER'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 							$page_url = esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) );
 						} else {
 							$page_url = get_permalink( $id );
@@ -459,7 +459,7 @@ class UR_Smart_Tags {
 					case 'page_id':
 						$id = get_the_ID();
 						if ( empty( get_the_ID() ) && isset( $_SERVER['HTTP_REFERER'] ) ) {
-							$id = url_to_postid( $_SERVER['HTTP_REFERER'] );
+							$id = url_to_postid( $_SERVER['HTTP_REFERER'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 						}
 
 						$page_id = $id;
@@ -843,13 +843,13 @@ class UR_Smart_Tags {
 							$new_content = '<ul>';
 							foreach ( $details as $k => $value ) {
 								if ( is_array( $value ) ) {
-									$new_content .= sprintf( '<li style="margin-top: 10px;"><b>%s</b>:<ul>', esc_html__( $k, 'user-registration' ) );
+									$new_content .= sprintf( '<li style="margin-top: 10px;"><b>%s</b>:<ul>', esc_html__( $k, 'user-registration' ) ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 									foreach ( $value as $sub_key => $sub_value ) {
-										$new_content .= sprintf( '<li style="margin-top: 10px;"><b>%s</b> - %s</li>', esc_html__( $sub_key, 'user-registration' ), esc_html( $sub_value ) );
+										$new_content .= sprintf( '<li style="margin-top: 10px;"><b>%s</b> - %s</li>', esc_html__( $sub_key, 'user-registration' ), esc_html( $sub_value ) ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 									}
 									$new_content .= '</ul></li>';
 								} else {
-									$new_content .= sprintf( '<li style="margin-top: 10px;"><b>%s</b> - %s</li>', esc_html__( $k, 'user-registration' ), esc_html( $value ) );
+									$new_content .= sprintf( '<li style="margin-top: 10px;"><b>%s</b> - %s</li>', esc_html__( $k, 'user-registration' ), esc_html( $value ) ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 								}
 							}
 							$new_content .= '</ul>';
@@ -1431,12 +1431,20 @@ class UR_Smart_Tags {
 	}
 
 
+	/**
+	 * Handle invoices tags.
+	 *
+	 * @param mixed $tag Tag.
+	 * @param mixed $content Content.
+	 * @param mixed $values Values.
+	 * @param mixed $key Key.
+	 */
 	private function handle_invoices_tags( $tag, $content, $values, $key ) {
 		global $wpdb;
 		$detail        = '';
 		$tag_processed = false;
 
-		// List of invoice-related tags that this method handles
+		// List of invoice-related tags that this method handles.
 		$invoice_tags = array(
 			'business_name',
 			'business_address_line_1',
@@ -1455,19 +1463,21 @@ class UR_Smart_Tags {
 			'invoice_status',
 		);
 
-		// Only process if this is an invoice tag
+		// Only process if this is an invoice tag.
 		if ( ! in_array( $tag, $invoice_tags, true ) ) {
 			return $content;
 		}
 
 		$membership_enabled = get_user_meta( get_current_user_id(), 'ur_registration_source', true );
 		if ( $membership_enabled ) {
-			$transaction_id = $_GET['transaction_id']; // one time payment.
-			$order_detail   = $wpdb->get_row( $wpdb->prepare( "SELECT ID, item_id, updated_at, status  FROM {$wpdb->prefix}ur_membership_orders WHERE user_id=%d AND transaction_id=%s", get_current_user_id(), $transaction_id ), ARRAY_A );
-			$membership     = get_post( $order_detail['item_id'], ARRAY_A );
+			$transaction_id = $_GET['transaction_id']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks which record or view to show. One time payment. Input handling is left unchanged because sanitizing it here would change the submitted value.
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
+			$order_detail = $wpdb->get_row( $wpdb->prepare( "SELECT ID, item_id, updated_at, status  FROM {$wpdb->prefix}ur_membership_orders WHERE user_id=%d AND transaction_id=%s", get_current_user_id(), $transaction_id ), ARRAY_A );
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$membership = get_post( $order_detail['item_id'], ARRAY_A );
 		}
 		switch ( $tag ) {
-			// merchant details:
+			// merchant details:.
 			case 'business_name':
 			case 'business_address_line_1':
 			case 'business_address_line_2':
@@ -1503,7 +1513,7 @@ class UR_Smart_Tags {
 				$tag_processed = true;
 				break;
 		}
-		// Only remove invoice tags that weren't processed (shouldn't happen, but safety check)
+		// Only remove invoice tags that weren't processed (shouldn't happen, but safety check).
 		if ( ! $tag_processed ) {
 			$content = str_replace( '{{' . $tag . '}}', '', $content );
 		}

@@ -1,15 +1,36 @@
 <?php
+/**
+ * AnalyticsController.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URM\Analytics\Controllers\V1;
 
 use WPEverest\URM\Analytics\Services\AnalyticsDataService;
 
+/**
+ * AnalyticsController class.
+ */
 class AnalyticsController extends \WP_REST_Controller {
 
+	/**
+	 * Namespace.
+	 *
+	 * @var mixed
+	 */
 	protected $namespace = 'user-registration/v1';
 
+	/**
+	 * Rest base.
+	 *
+	 * @var mixed
+	 */
 	protected $rest_base = 'analytics';
 
+	/**
+	 * Register routes.
+	 */
 	public function register_routes() {
 		register_rest_route(
 			$this->namespace,
@@ -26,7 +47,9 @@ class AnalyticsController extends \WP_REST_Controller {
 	}
 
 	/**
-	 * @param \WP_REST_Request $request
+	 * Get overview.
+	 *
+	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_Error|\WP_REST_Response
 	 */
 	public function get_overview( $request ) {
@@ -40,7 +63,7 @@ class AnalyticsController extends \WP_REST_Controller {
 			return new \WP_Error(
 				'rest_invalid_param',
 				__( 'date_from and date_to are required parameters.', 'user-registration' ),
-				[ 'status' => 400 ]
+				array( 'status' => 400 )
 			);
 		}
 
@@ -51,15 +74,15 @@ class AnalyticsController extends \WP_REST_Controller {
 			return new \WP_Error(
 				'rest_invalid_param',
 				__( 'Invalid date format. Use YYYY-MM-DD format.', 'user-registration' ),
-				[ 'status' => 400 ]
+				array( 'status' => 400 )
 			);
 		}
 
-		if ( ! in_array( $scope, [ 'membership', 'others', 'all' ], true ) ) {
+		if ( ! in_array( $scope, array( 'membership', 'others', 'all' ), true ) ) {
 			return new \WP_Error(
 				'rest_invalid_param',
 				__( 'Invalid scope parameter. Allowed values are all, others, membership.', 'user-registration' ),
-				[ 'status' => 400 ]
+				array( 'status' => 400 )
 			);
 		}
 
@@ -67,7 +90,7 @@ class AnalyticsController extends \WP_REST_Controller {
 			return new \WP_Error(
 				'rest_invalid_param',
 				__( 'Valid membership ID is required when scope is membership.', 'user-registration' ),
-				[ 'status' => 400 ]
+				array( 'status' => 400 )
 			);
 		}
 
@@ -149,6 +172,11 @@ class AnalyticsController extends \WP_REST_Controller {
 		return rest_ensure_response( $response );
 	}
 
+	/**
+	 * Check permissions.
+	 *
+	 * @param mixed $request Request.
+	 */
 	public function check_permissions( $request ) {
 		if ( ! current_user_can( 'manage_user_registration' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown
 			return new \WP_Error(
@@ -161,40 +189,43 @@ class AnalyticsController extends \WP_REST_Controller {
 		return true;
 	}
 
+	/**
+	 * Get analytics args.
+	 */
 	protected function get_analytics_args() {
 		return array(
-			'date_from'  => [
+			'date_from'  => array(
 				'description' => __( 'Start date in YYYY-MM-DD format.', 'user-registration' ),
 				'type'        => 'string',
 				'required'    => false,
 				'default'     => gmdate( 'Y-m-d', strtotime( '-30 days' ) ),
-			],
-			'date_to'    => [
+			),
+			'date_to'    => array(
 				'description' => __( 'End date in YYYY-MM-DD format.', 'user-registration' ),
 				'type'        => 'string',
 				'required'    => false,
 				'default'     => gmdate( 'Y-m-d' ),
-			],
-			'unit'       => [
+			),
+			'unit'       => array(
 				'description' => __( 'Time unit for data aggregation (hour, day, week, month, year).', 'user-registration' ),
 				'type'        => 'string',
 				'required'    => false,
 				'default'     => 'day',
-				'enum'        => [ 'hour', 'day', 'week', 'month', 'year' ],
-			],
-			'scope'      => [
+				'enum'        => array( 'hour', 'day', 'week', 'month', 'year' ),
+			),
+			'scope'      => array(
 				'description' => __( 'Scope of the analytics data (all, others, membership).', 'user-registration' ),
 				'type'        => 'string',
 				'required'    => false,
 				'default'     => 'all',
-				'enum'        => [ 'all', 'others', 'membership' ],
-			],
-			'membership' => [
+				'enum'        => array( 'all', 'others', 'membership' ),
+			),
+			'membership' => array(
 				'description' => __( 'Membership ID for filtering data when scope is membership.', 'user-registration' ),
 				'type'        => 'string',
 				'required'    => false,
 				'default'     => null,
-			],
+			),
 		);
 	}
 }

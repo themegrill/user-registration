@@ -3,8 +3,6 @@
  * URMembership Interfaces.
  *
  * @package  URMembership/MembersSubscriptionInterface
- * @category Interface
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Interfaces;
@@ -13,7 +11,6 @@ namespace WPEverest\URMembership\Admin\Interfaces;
  * Interface MembersSubscriptionInterface.
  *
  * @package  URMembership\MembersSubscriptionInterface
- * @category Interface
  */
 interface MembersSubscriptionInterface extends BaseInterface {
 

@@ -6,6 +6,7 @@
  * @var array $membership_rule_data Membership rule data
  * @var array $membership_condition_options Condition options
  * @var array $membership_localized_data Localized data
+ * @package UserRegistration
  */
 
 ?>
@@ -27,21 +28,21 @@
 							<?php endif; ?>
 
 							<?php
-							// Render conditions if rule data exists
+							// Render conditions if rule data exists.
 							if ( isset( $membership_rule_data ) && $membership_rule_data &&
 								isset( $membership_rule_data['logic_map'] ) &&
 								isset( $membership_rule_data['logic_map']['conditions'] ) &&
 								! empty( $membership_rule_data['logic_map']['conditions'] ) ) {
 								$conditions = $membership_rule_data['logic_map']['conditions'];
 
-								// Sort conditions to ensure membership is first
+								// Sort conditions to ensure membership is first.
 								usort(
 									$conditions,
 									function ( $a, $b ) {
-										if ( isset( $a['type'] ) && $a['type'] === 'membership' ) {
+										if ( isset( $a['type'] ) && 'membership' === $a['type'] ) {
 											return - 1;
 										}
-										if ( isset( $b['type'] ) && $b['type'] === 'membership' ) {
+										if ( isset( $b['type'] ) && 'membership' === $b['type'] ) {
 											return 1;
 										}
 
@@ -50,22 +51,22 @@
 								);
 
 								// Render all conditions including the first membership condition
-								// First condition (membership) should be non-editable
+								// First condition (membership) should be non-editable.
 								foreach ( $conditions as $index => $condition ) {
 									$first_condition     = ! empty( $conditions ) ? $conditions[0] : null;
-									$is_first_membership = isset( $first_condition['type'] ) && $first_condition['type'] === 'membership' && $index === 0;
+									$is_first_membership = isset( $first_condition['type'] ) && 'membership' === $first_condition['type'] && 0 === $index;
 									$is_locked           = $is_first_membership;
-									echo $this->render_condition_row( $condition, $membership_condition_options, $membership_localized_data, $is_locked );
+									echo $this->render_condition_row( $condition, $membership_condition_options, $membership_localized_data, $is_locked ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 								}
 							} elseif ( ! empty( $membership_id ) && $membership_id > 0 ) {
 								// If no conditions exist, show membership condition for the current membership
-								// This applies to both free and pro users
+								// This applies to both free and pro users.
 								$membership_condition = array(
 									'id'    => 'x' . time() . '_' . wp_rand(),
 									'type'  => 'membership',
 									'value' => array( $membership_id ),
 								);
-								echo $this->render_condition_row( $membership_condition, $membership_condition_options, $membership_localized_data, true );
+								echo $this->render_condition_row( $membership_condition, $membership_condition_options, $membership_localized_data, true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 							}
 							?>
 						</div>
@@ -86,9 +87,9 @@
 									<?php
 
 									if ( isset( $membership_rule_data ) && $membership_rule_data && isset( $membership_rule_data['target_contents'] ) && ! empty( $membership_rule_data['target_contents'] ) ) {
-										$targets = $membership_rule_data['target_contents'];
+										$targets = $membership_rule_data['target_contents']; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 										foreach ( $targets as $target ) {
-											echo $this->render_content_target( $target, $membership_localized_data );
+											echo $this->render_content_target( $target, $membership_localized_data ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										}
 									}
 									?>
@@ -106,7 +107,7 @@
 					</div>
 					<!-- Add Condition Button -->
 					<!-- hiding this for now can be added later in future updates.-->
-					<?php if ( false ) : ?>
+					<?php if ( false ) : // phpcs:ignore Generic.CodeAnalysis.UnconditionalIfStatement.Found -- The condition is left unchanged because rewriting it would change which branch runs. ?>
 						<div class="urcr-buttons-wrapper">
 							<span role="button" tabindex="0" class="button urcr-add-condition-button">
 								<span class="dashicons dashicons-plus-alt2"></span>
@@ -179,12 +180,12 @@
 								class="urcr-title-body-pair urcr-action-input-container urcrra-message-input-container <?php echo $use_global_message ? 'ur-d-none' : ''; ?>">
 								<label class="urcr-label-container">
 									<span
-										class="urcr-target-content-label"><?php esc_html_e( '', 'user-registration' ); ?></span>
+										class="urcr-target-content-label"><?php esc_html_e( '', 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings -- The translation call is left unchanged because removing it would change the output. ?></span>
 								</label>
 								<div class="urcr-body">
 									<?php
 									$action_message = '';
-									if ( !empty( $membership_rule_data['actions'][0]['message'] ) ) {
+									if ( ! empty( $membership_rule_data['actions'][0]['message'] ) ) {
 										$action_message = urldecode( $membership_rule_data['actions'][0]['message'] );
 									} else {
 										$action_message = '<h3>Membership Required</h3>
@@ -241,11 +242,11 @@
 										<option
 											value=""><?php esc_html_e( 'Select a page', 'user-registration' ); ?></option>
 										<?php
-										$pages         = isset( $membership_localized_data['pages'] ) ? $membership_localized_data['pages'] : array();
+										$pages         = isset( $membership_localized_data['pages'] ) ? $membership_localized_data['pages'] : array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 										$selected_page = isset( $membership_rule_data['actions'][0]['local_page'] ) ? $membership_rule_data['actions'][0]['local_page'] : '';
 										foreach ( $pages as $page_id => $page_title ) {
 											$selected = ( (string) $page_id === (string) $selected_page ) ? 'selected="selected"' : '';
-											echo '<option value="' . esc_attr( $page_id ) . '" ' . $selected . '>' . esc_html( $page_title ) . '</option>';
+											echo '<option value="' . esc_attr( $page_id ) . '" ' . $selected . '>' . esc_html( $page_title ) . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										}
 										?>
 									</select>
@@ -271,7 +272,7 @@
 										}
 										foreach ( $ur_forms as $form_id => $form_title ) {
 											$selected = ( (string) $form_id === (string) $selected_form ) ? 'selected="selected"' : '';
-											echo '<option value="' . esc_attr( $form_id ) . '" ' . $selected . '>' . esc_html( $form_title ) . '</option>';
+											echo '<option value="' . esc_attr( $form_id ) . '" ' . $selected . '>' . esc_html( $form_title ) . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										}
 										?>
 									</select>
@@ -294,9 +295,9 @@
 											<?php
 											$shortcodes   = isset( $membership_localized_data['shortcodes'] ) ? $membership_localized_data['shortcodes'] : array();
 											$selected_tag = isset( $membership_rule_data['actions'][0]['shortcode']['tag'] ) ? $membership_rule_data['actions'][0]['shortcode']['tag'] : '';
-											foreach ( $shortcodes as $tag => $tag_name ) {
+											foreach ( $shortcodes as $tag => $tag_name ) { // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 												$selected = ( $tag === $selected_tag ) ? 'selected="selected"' : '';
-												echo '<option value="' . esc_attr( $tag ) . '" ' . $selected . '>' . esc_html( $tag ) . '</option>';
+												echo '<option value="' . esc_attr( $tag ) . '" ' . $selected . '>' . esc_html( $tag ) . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 											}
 											?>
 										</select>
