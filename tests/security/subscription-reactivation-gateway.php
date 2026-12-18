@@ -26,28 +26,40 @@ class SubscriptionService {
 }
 
 class OrdersDouble {
-	public $status = 'completed';
+	public $status  = 'completed';
+	public $item_id = 10;
 
 	public function get_order_by_subscription() {
 		return array(
 			'payment_method' => 'stripe',
 			'status'         => $this->status,
-		); }
+			'item_id'        => $this->item_id,
+		);
+	}
+
+	public function get_latest_completed_order_by_subscription_and_item( $subscription_id, $item_id ) {
+		if ( (int) $item_id !== (int) $this->item_id || 'completed' !== $this->status ) {
+			return array();
+		}
+
+		return $this->get_order_by_subscription();
+	}
 }
 
 eval(
 	'class RepositoryRunner { public $orders_repository; public $updates = array(); '
-	. 'public function retrieve() { return array( "status" => "canceled", "user_id" => 7 ); } '
+	. 'public function retrieve() { return array( "status" => "canceled", "user_id" => 7, "item_id" => 10 ); } '
 	. 'public function update( $id, $data ) { $this->updates[] = $data; return true; } public '
 	. security_function( 'modules/membership/includes/Admin/Repositories/SubscriptionRepository.php', 'reactivate_subscription_by_id' )
 	. ' }'
 );
 
-function run_reactivation( $gateway_result, $order_status ) {
-	$GLOBALS['gateway_result']         = $gateway_result;
-	$runner                            = new RepositoryRunner();
-	$runner->orders_repository         = new OrdersDouble();
-	$runner->orders_repository->status = $order_status;
+function run_reactivation( $gateway_result, $order_status, $order_item_id = 10 ) {
+	$GLOBALS['gateway_result']          = $gateway_result;
+	$runner                             = new RepositoryRunner();
+	$runner->orders_repository          = new OrdersDouble();
+	$runner->orders_repository->status  = $order_status;
+	$runner->orders_repository->item_id = $order_item_id;
 
 	return array( $runner->reactivate_subscription_by_id( 5 ), $runner->updates );
 }
@@ -85,3 +97,6 @@ security_assert( 'Failed to reactivate subscription with payment gateway.' === $
 
 list( $result, $updates ) = run_reactivation( new stdClass(), 'completed' );
 security_assert( false === $result['status'] && array() === $updates, 'A non-array gateway response is treated as a refusal' );
+
+list( $result, $updates ) = run_reactivation( array( 'status' => true ), 'completed', 99 );
+security_assert( false === $result['status'] && array() === $updates, 'A completed order for a different membership cannot reactivate the subscription' );

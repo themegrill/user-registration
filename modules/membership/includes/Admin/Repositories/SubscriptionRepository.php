@@ -210,7 +210,20 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 				);
 			}
 
-			$order  = $this->orders_repository->get_order_by_subscription( $subscription_id );
+			$order         = $this->orders_repository->get_order_by_subscription( $subscription_id );
+			$membership_id = absint( $subscription['item_id'] ?? 0 );
+
+			if ( empty( $order['item_id'] ) || absint( $order['item_id'] ) !== $membership_id ) {
+				$order = $this->orders_repository->get_latest_completed_order_by_subscription_and_item( $subscription_id, $membership_id );
+			}
+
+			if ( empty( $order['item_id'] ) || absint( $order['item_id'] ) !== $membership_id ) {
+				return array(
+					'status'  => false,
+					'message' => esc_html__( 'No matching order found for this membership.', 'user-registration' ),
+				);
+			}
+
 			$result = (array) ( new SubscriptionService() )->reactivate_subscription( $order, $subscription );
 
 			if ( empty( $result['status'] ) ) {
@@ -226,7 +239,20 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 		}
 
 		if ( 'expired' !== $subscription['status'] ) {
-			$order = $this->orders_repository->get_order_by_subscription( $subscription_id );
+			$order         = $this->orders_repository->get_order_by_subscription( $subscription_id );
+			$membership_id = absint( $subscription['item_id'] ?? 0 );
+
+			// Payment proof must belong to this membership; a completed lower-tier order must not activate an upgraded row.
+			if ( empty( $order['item_id'] ) || absint( $order['item_id'] ) !== $membership_id ) {
+				$order = $this->orders_repository->get_latest_completed_order_by_subscription_and_item( $subscription_id, $membership_id );
+			}
+
+			if ( empty( $order['item_id'] ) || absint( $order['item_id'] ) !== $membership_id ) {
+				return array(
+					'status'  => false,
+					'message' => esc_html__( 'No matching order found for this membership.', 'user-registration' ),
+				);
+			}
 
 			$subscription_service = new SubscriptionService();
 			$gateway_result       = (array) $subscription_service->reactivate_subscription( $order, $subscription );

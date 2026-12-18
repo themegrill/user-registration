@@ -1234,6 +1234,20 @@ class AJAX {
 		$order_repository                      = new OrdersRepository();
 		$order_associated_with_subscription_id = $order_repository->get_order_by_subscription( $subscription_id );
 
+		// A newer pending order for a different plan (e.g. an abandoned upgrade) must not block
+		// reactivation, and a completed lower-tier order must not activate a higher-tier row.
+		if ( empty( $order_associated_with_subscription_id['item_id'] ) || absint( $order_associated_with_subscription_id['item_id'] ) !== absint( $membership_id ) ) {
+			$order_associated_with_subscription_id = $order_repository->get_latest_completed_order_by_subscription_and_item( $subscription_id, $membership_id );
+		}
+
+		if ( empty( $order_associated_with_subscription_id['item_id'] ) || absint( $order_associated_with_subscription_id['item_id'] ) !== absint( $membership_id ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'Cannot reactivate this membership. Please contact site administrator.', 'user-registration' ),
+				)
+			);
+		}
+
 		if ( ! empty( $order_associated_with_subscription_id['order_type'] ) && $order_associated_with_subscription_id['order_type'] === $membership_details['type'] ) {
 			if ( isset( $membership_details['type'] ) && 'subscription' !== $membership_details['type'] ) {
 				$subscription_repository = new SubscriptionRepository();

@@ -94,7 +94,9 @@ class PaymentService {
 				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
 			} elseif ( 'paypal' === $this->payment_method || 'mollie' === $this->payment_method || 'stripe' === $this->payment_method ) {
 				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
-			} else {
+			} elseif ( in_array( $this->payment_method, array( 'free', 'authorize' ), true ) ) {
+				// Only immediate, known settlement paths may promote the row before a gateway return.
+				// A fabricated payment_method must not rewrite the subscription to the destination plan.
 				$subscription_repository->update( $response_data['subscription_id'], $subscription_data );
 			}
 			unset( $response_data['subscription_data'] );

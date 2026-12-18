@@ -834,6 +834,18 @@ class SubscriptionService {
 		} else {
 			$this->release_upgrade_guard( $user->ID, $data['current_membership_id'] );
 			$this->orders_repository->delete( $order['ID'] );
+
+			// Roll back a premature subscription/role write if build_response promoted the row before the gateway failed.
+			$previous = json_decode( (string) get_user_meta( $user->ID, 'urm_previous_subscription_data', true ), true );
+			if ( ! empty( $previous ) && is_array( $previous ) ) {
+				$restore_keys = array( 'item_id', 'status', 'billing_amount', 'billing_cycle', 'start_date', 'expiry_date', 'next_billing_date', 'trial_start_date', 'trial_end_date', 'coupon' );
+				$restore      = array_intersect_key( $previous, array_flip( $restore_keys ) );
+				if ( ! empty( $restore ) ) {
+					$this->subscription_repository->update( $subscription['ID'], $restore );
+				}
+				delete_user_meta( $user->ID, 'urm_previous_subscription_data' );
+				delete_user_meta( $user->ID, 'urm_pending_role' );
+			}
 		}
 
 		return array(
