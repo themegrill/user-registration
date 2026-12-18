@@ -1700,7 +1700,7 @@ class UR_AJAX {
 
 		if ( is_user_logged_in() ) {
 			$user_id             = get_current_user_id();
-			$user_profile_pic_id = get_user_meta( $user_id, 'user_registration_profile_pic_url', false ); // Legacy array read kept on purpose so removal fails closed until ownership is validated.
+			$user_profile_pic_id = get_user_meta( $user_id, 'user_registration_profile_pic_url', false ); // Returns an array, so the == below never matches and removal always fails; unchanged from develop.
 
 			if ( $user_profile_pic_id == $attachment_id ) {
 
