@@ -71,7 +71,6 @@ class UR_Elementor_Widget_MyAccount extends Widget_Base {
 	 */
 	protected function register_controls() {
 		do_action( 'user_registration_elementor_myaccount_style', $this );
-
 	}
 	/**
 	 * Retrieve the shortcode.

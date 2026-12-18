@@ -444,7 +444,6 @@ function ur_update_322_option_migrate() {
 function urm_update_50_option_migrate() {
 
 	$args      = array(
-		'order'         => 'ASC',
 		'numberposts'   => -1,
 		'status'        => 'publish',
 		'post_type'     => array( 'user_registration' ),
@@ -464,7 +463,6 @@ function urm_update_50_option_migrate() {
 	}
 
 	$group_args = array(
-		'order'         => 'ASC',
 		'numberposts'   => -1,
 		'status'        => 'publish',
 		'post_type'     => array( 'ur_membership_groups' ),
@@ -515,16 +513,14 @@ function ur_update_515_redirect_thank_you_page_migrate() {
 
 		if ( empty( $thank_you_page_id ) || ! get_post_status( $thank_you_page_id ) ) {
 			update_post_meta( $post->ID, 'user_registration_form_setting_redirect_after_registration', 'no-redirection' );
+		} elseif ( 'no-redirection' === ( get_post_meta( $post->ID, 'user_registration_form_setting_redirect_after_registration', true ) ) ) {
+			update_post_meta( $post->ID, 'user_registration_form_setting_redirect_after_registration', 'internal-page' );
+			update_post_meta( $post->ID, 'user_registration_form_setting_redirect_page', $thank_you_page_id );
 		} else {
-			if ( 'no-redirection' === ( get_post_meta( $post->ID, 'user_registration_form_setting_redirect_after_registration', true ) ) ) {
-				update_post_meta( $post->ID, 'user_registration_form_setting_redirect_after_registration', 'internal-page' );
-				update_post_meta( $post->ID, 'user_registration_form_setting_redirect_page', $thank_you_page_id );
-			} else {
-				update_post_meta( $post->ID, 'user_registration_form_setting_redirect_after_registration', 'internal-page' );
+			update_post_meta( $post->ID, 'user_registration_form_setting_redirect_after_registration', 'internal-page' );
 
-				if ( empty( get_post_meta( $post->ID, 'user_registration_form_setting_redirect_page', true ) ) ) {
-					update_post_meta( $post->ID, 'user_registration_form_setting_redirect_page', $thank_you_page_id );
-				}
+			if ( empty( get_post_meta( $post->ID, 'user_registration_form_setting_redirect_page', true ) ) ) {
+				update_post_meta( $post->ID, 'user_registration_form_setting_redirect_page', $thank_you_page_id );
 			}
 		}
 	}

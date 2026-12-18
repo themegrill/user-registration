@@ -597,7 +597,7 @@ class MembershipService {
 		$price_id   = '';
 
 		if ( ! empty( $membership_id ) ) {
-			$membership_meta = get_post_meta( $membership_id, 'ur_membership' );
+			$membership_meta = get_post_meta( $membership_id, 'ur_membership', false );
 			$membership_meta = json_decode( $membership_meta[0], true );
 
 			if ( isset( $membership_meta['payment_gateways']['stripe'] ) ) {
@@ -1510,7 +1510,7 @@ class MembershipService {
 				$selected_membership_details       = $this->get_membership_details( $membership['ID'] );
 				$selected_membership_details['ID'] = $membership['ID'];
 
-				$upgrade_details = $subscription_service->calculate_membership_upgrade_cost( $current_membership_details, $selected_membership_details, $subscription ); // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+				$upgrade_details = $subscription_service->calculate_membership_upgrade_cost( $current_membership_details, $selected_membership_details, $subscription );
 
 				$selected_membership_amount = $selected_membership_details['amount'];
 				$current_membership_amount  = $current_membership_details['amount'];
@@ -1526,8 +1526,8 @@ class MembershipService {
 					);
 				}
 
-				$remaining_subscription_value = isset( $selected_membership_details['subscription']['value'] ) ? $selected_membership_details['subscription']['value'] : ''; // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-				$delayed_until                = ''; // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+				$remaining_subscription_value = isset( $selected_membership_details['subscription']['value'] ) ? $selected_membership_details['subscription']['value'] : '';
+				$delayed_until                = '';
 
 				if ( $subscription_service->is_user_membership_expired( $current_user_id, $current_membership_id ) ) {
 					$chargeable_amount               = $upgrade_service->calculate_chargeable_amount(
@@ -1564,7 +1564,7 @@ class MembershipService {
 
 							if ( ! $overlap ) {
 								$multiple_allowed = true;
-							} else {
+							} else { // phpcs:ignore Universal.ControlStructures.DisallowLonelyIf.Found -- The only statement in this else is the membership-count check below. The branch that runs stays the same.
 
 								// Check if current user membership.
 								if ( count( $group_diff ) < $user_membership_ids ) {

@@ -506,4 +506,3 @@ class URCR_AJAX {
 }
 
 URCR_AJAX::init();
-

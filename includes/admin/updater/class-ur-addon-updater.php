@@ -88,7 +88,7 @@ class UR_AddOn_Updater {
 	public function __construct( $_api_url, $_plugin_file, $_api_data = null ) {
 		if ( function_exists( 'wp_get_current_user' ) ) {
 			if ( ! current_user_can( 'manage_options' ) ) {
-				return false;
+				return;
 			}
 		}
 

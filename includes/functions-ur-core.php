@@ -594,7 +594,7 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 		if ( ! is_array( $ur_template_args ) || ! array_key_exists( 'args', $ur_template_args ) ) {
 			$args = $ur_template_args; // Back-compat for template overrides copied before 5.2.0.
 		}
-		include $ur_template_file; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.UsingVariable
+		include $ur_template_file;
 	} )( $located, $args );
 
 	/**
@@ -2205,7 +2205,7 @@ function ur_login_option_with() {
  */
 function ur_get_single_post_meta( $post_id, $meta_key, $default = null ) {
 
-	$post_meta = get_post_meta( $post_id, $meta_key );
+	$post_meta = get_post_meta( $post_id, $meta_key, false );
 
 	if ( isset( $post_meta[0] ) ) {
 		if (
@@ -3134,7 +3134,7 @@ function ur_string_translation( $form_id, $field_id, $variable ) {
  * @return int $form_id Form ID.
  */
 function ur_get_form_id_by_userid( $user_id ) {
-	$form_id_array = get_user_meta( $user_id, 'ur_form_id' );
+	$form_id_array = get_user_meta( $user_id, 'ur_form_id', false );
 	$form_id       = 0;
 
 	if ( isset( $form_id_array[0] ) ) {
@@ -4091,7 +4091,7 @@ if ( ! function_exists( 'ur_delete_user_files_on_user_delete' ) ) {
 					$file_path = get_attached_file( $attachment_id );
 
 					if ( file_exists( $file_path ) ) {
-						unlink( $file_path );
+						unlink( $file_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Deletes one uploaded file for a removed user. The return value is not used.
 					}
 				}
 			}
@@ -4103,7 +4103,7 @@ if ( ! function_exists( 'ur_delete_user_files_on_user_delete' ) ) {
 		$pic_path = get_attached_file( $profile_pic_attachment_id );
 
 		if ( file_exists( $pic_path ) ) {
-			unlink( $pic_path );
+			unlink( $pic_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Deletes the profile picture file for a removed user. The return value is not used.
 		}
 	}
 }
@@ -4732,7 +4732,7 @@ if ( ! function_exists( 'ur_clean_tmp_files' ) ) {
 			}
 
 			if ( ( time() - $modified ) >= $lifespan ) {
-				@unlink( $file ); // phpcs:ignore.WordPress.PHP.NoSilencedErrors.Discouraged
+				@unlink( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.unlink_unlink -- Deletes an expired temporary file. The silence operator is left unchanged because removing it would change the error output.
 			}
 		}
 	}
@@ -4947,7 +4947,7 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 			$file_path   = $upload_path . sanitize_file_name( $file_name );
 			$filetype    = wp_check_filetype( basename( $file_name ), null );
 
-			if ( ! rename( $real_source_path, $file_path ) ) {
+			if ( ! rename( $real_source_path, $file_path ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Moves an uploaded profile picture into the upload directory. The return value decides the failure path.
 				$logger->warning( sprintf( 'Profile picture not saved for user %d: could not move the file into %s.', $user_id, $upload_path ), array( 'source' => 'user-registration' ) );
 				return false;
 			}
@@ -4966,7 +4966,7 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 			if ( is_wp_error( $attachment_id ) || empty( $attachment_id ) ) {
 				$logger->warning( sprintf( 'Profile picture not saved for user %d: the attachment could not be created.', $user_id ), array( 'source' => 'user-registration' ) );
 				// The file was already moved into the uploads directory; remove it so it isn't left orphaned.
-				unlink( $file_path );
+				unlink( $file_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Removes the moved profile picture when the attachment row cannot be created.
 				return false;
 			}
 
@@ -6174,7 +6174,7 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				}
 				$user_by_login            = get_user_by( 'login', $username );
 				$login_data['user_login'] = isset( $user_by_login->user_login ) ? $user_by_login->user_login : $username;
-			} else {
+			} else { // phpcs:ignore Universal.ControlStructures.DisallowLonelyIf.Found -- The only statement in this else is the if below. The branch that runs stays the same.
 				// Both username and email are allowed.
 				if ( is_email( $username ) && apply_filters( 'user_registration_get_username_from_email', true ) ) {
 					$user_by_email = get_user_by( 'email', $username );
@@ -7695,7 +7695,7 @@ if ( ! function_exists( 'ur_array_clone' ) ) {
 			$profile_pic_url = get_user_meta( $id, 'user_registration_profile_pic_url', true );
 			if ( ! empty( $profile_pic_url ) ) {
 
-				$profile_id = get_post_meta( $profile_pic_url, '_wp_attachment_metadata' );
+				$profile_id = get_post_meta( $profile_pic_url, '_wp_attachment_metadata', false );
 
 				// Unlink profile picture before removing users.
 				if ( is_array( $profile_id ) && ! empty( $profile_id ) ) {
@@ -7706,7 +7706,7 @@ if ( ! function_exists( 'ur_array_clone' ) ) {
 							$full_path = trailingslashit( $base_dir ) . $file;
 
 							if ( file_exists( $full_path ) ) {
-								unlink( $full_path );
+								unlink( $full_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Deletes one generated profile-picture size. The return value is not used.
 							}
 
 							// unlink different size thumbnails of profile picture.
@@ -7717,7 +7717,7 @@ if ( ! function_exists( 'ur_array_clone' ) ) {
 										$full_size_path = UR_UPLOAD_PATH . 'profile-pictures/' . $size_file;
 
 										if ( file_exists( $full_size_path ) ) {
-											unlink( $full_size_path );
+											unlink( $full_size_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Deletes the full-size profile picture file. The return value is not used.
 										}
 									}
 								}
@@ -7727,7 +7727,7 @@ if ( ! function_exists( 'ur_array_clone' ) ) {
 							if ( isset( $profile['original_image'] ) ) {
 								$original_file = UR_UPLOAD_PATH . 'profile-pictures/' . $profile['original_image'];
 								if ( file_exists( $original_file ) ) {
-									unlink( $original_file );
+									unlink( $original_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Deletes the original profile picture file. The return value is not used.
 								}
 							}
 						}
@@ -7831,11 +7831,11 @@ if ( ! function_exists( 'ur_merge_translations' ) ) {
 				$source_file_path      = $source_dir . '/' . $language_code . '.' . $file_extension; //phpcs:ignore
 				$destination_file_path = $destination_dir . '/' . $destination_language_code . '.' . $file_extension; //phpcs:ignore
 				if ( ! file_exists( $destination_file_path ) ) {
-					touch( $destination_file_path );
+					touch( $destination_file_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch -- Creates an empty translation file so the copy below can append to it.
 				}
 
 				$source_content = file_get_contents( $source_file_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a local language file, not a URL.
-				file_put_contents( $destination_file_path, $source_content, FILE_APPEND ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_file_put_contents -- Appends to a local file; WP_Filesystem has no append mode.
+				file_put_contents( $destination_file_path, $source_content, FILE_APPEND ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Appends to a local file; WP_Filesystem has no append mode.
 			}
 		}
 	}
@@ -12505,7 +12505,7 @@ if ( ! function_exists( 'ur_get_login_page_url' ) ) {
 				if ( $page_url ) {
 					return $page_url;
 				}
-			} else {
+			} else { // phpcs:ignore Universal.ControlStructures.DisallowLonelyIf.Found -- The only statement in this else is the if below. The branch that runs stays the same.
 				// If it's already a URL, validate and return it.
 				if ( ur_is_valid_url( $login_redirect_url ) ) {
 					return esc_url_raw( $login_redirect_url );

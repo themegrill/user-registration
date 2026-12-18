@@ -144,13 +144,13 @@ class UR_Admin_Status {
 		}
 
 		// We don't need to write to the file, so just open for reading.
-		$fp = fopen( $file, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Reads only the first 8 KiB of a local file; WP_Filesystem loads it whole.
+		$fp = fopen( $file, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Reads only the first 8 KiB of a local file; WP_Filesystem loads it whole.
 
 		// Pull only the first 8kiB of the file in.
-		$file_data = fread( $fp, 8192 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fread -- Reads only the first 8 KiB of a local file; WP_Filesystem loads it whole.
+		$file_data = fread( $fp, 8192 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Reads only the first 8 KiB of a local file; WP_Filesystem loads it whole.
 
 		// PHP will close file handle, but we are good citizens.
-		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Reads only the first 8 KiB of a local file; WP_Filesystem loads it whole.
+		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Reads only the first 8 KiB of a local file; WP_Filesystem loads it whole.
 
 		// Make sure we catch CR-only line endings.
 		$file_data = str_replace( "\r", "\n", $file_data );

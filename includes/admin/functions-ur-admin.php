@@ -1128,7 +1128,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 											'content' => 'free-vs-pro',
 										)
 									)
-																								 ); // phpcs:ignore PEAR.Functions.FunctionCallSignature.Indent, WordPress.WhiteSpace.PrecisionAlignment.Found -- Conflicts with ScopeIndent while the PHP tag shares a line with HTML.
+																								 ); // phpcs:ignore PEAR.Functions.FunctionCallSignature.Indent, Universal.WhiteSpace.PrecisionAlignment.Found -- Conflicts with ScopeIndent while the PHP tag shares a line with HTML.
 																									// phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentAfterEnd -- Moving the tag would add whitespace to the output.
 																									?>">
 								<?php esc_html_e( 'Free vs Pro', 'user-registration' ); ?>
@@ -1151,7 +1151,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 											'content' => 'header-upgrade-button',
 										)
 									)
-																							 ); // phpcs:ignore PEAR.Functions.FunctionCallSignature.Indent, WordPress.WhiteSpace.PrecisionAlignment.Found -- Conflicts with ScopeIndent while the PHP tag shares a line with HTML.
+																							 ); // phpcs:ignore PEAR.Functions.FunctionCallSignature.Indent, Universal.WhiteSpace.PrecisionAlignment.Found -- Conflicts with ScopeIndent while the PHP tag shares a line with HTML.
 																								// phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentAfterEnd -- Moving the tag would add whitespace to the output.
 																								?>">
 								<?php esc_html_e( 'Upgrade To Pro', 'user-registration' ); ?>

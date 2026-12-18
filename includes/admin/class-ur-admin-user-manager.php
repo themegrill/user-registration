@@ -473,7 +473,7 @@ class UR_Admin_User_Manager {
 	 * Save a flag to recognize if an user has ever logged in
 	 */
 	public function save_first_access_flag() {
-		if ( ! get_user_meta( $this->user->ID, 'ur_first_access' ) ) {
+		if ( ! get_user_meta( $this->user->ID, 'ur_first_access', false ) ) {
 			add_user_meta( $this->user->ID, 'ur_first_access', 1 );
 		}
 	}

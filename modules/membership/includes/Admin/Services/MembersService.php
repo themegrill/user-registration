@@ -197,21 +197,21 @@ class MembersService {
 		if ( isset( $data['team'] ) ) {
 			if ( ! isset( $membership_meta ) ) {
 				if ( ! isset( $data['membership'] ) ) {
-					throw new \Exception( __( 'Membership is required for team pricing.', 'user-registration' ) );
+					throw new \Exception( __( 'Membership is required for team pricing.', 'user-registration' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Exception message is returned in JSON/array responses, not rendered directly as HTML.
 				}
 				$membership_details = $this->membership_repository->get_single_membership_by_ID( absint( $data['membership'] ) );
 				$membership_meta    = json_decode( $membership_details['meta_value'], true );
 			}
 			$team_index = absint( $data['team'] );
 			if ( ! isset( $membership_meta['team_pricing'][ $team_index ] ) ) {
-				throw new \Exception( __( 'Invalid team pricing selection.', 'user-registration' ) );
+				throw new \Exception( __( 'Invalid team pricing selection.', 'user-registration' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Exception message is returned in JSON/array responses, not rendered directly as HTML.
 			}
 
 			$team = $membership_meta['team_pricing'][ $team_index ];
 			if ( isset( $data['tier'] ) ) {
 				$tier_index = absint( $data['tier'] );
 				if ( ! isset( $team['tiers'] ) || ! is_array( $team['tiers'] ) || ! isset( $team['tiers'][ $tier_index ] ) ) {
-					throw new \Exception( __( 'Invalid tier selection.', 'user-registration' ) );
+					throw new \Exception( __( 'Invalid tier selection.', 'user-registration' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Exception message is returned in JSON/array responses, not rendered directly as HTML.
 				}
 
 				$tier = $team['tiers'][ $tier_index ];
@@ -222,14 +222,16 @@ class MembersService {
 					$tier_to     = isset( $tier['tier_to'] ) ? absint( $tier['tier_to'] ) : 0;
 
 					if ( $no_of_seats < $tier_from || $no_of_seats > $tier_to ) {
+						// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Exception message is returned in JSON/array responses, not rendered directly as HTML.
 						throw new \Exception(
 							sprintf(
 								/* translators: %1$d: minimum seats, %2$d: maximum seats. */
 								__( 'Number of seats must be between %1$d and %2$d for the selected tier.', 'user-registration' ),
-								esc_html( $tier_from ),
-								esc_html( $tier_to )
+								$tier_from,
+								$tier_to
 							)
 						);
+						// phpcs:enable WordPress.Security.EscapeOutput.ExceptionNotEscaped
 					}
 				}
 			}
@@ -369,7 +371,7 @@ class MembersService {
 			if ( empty( $saved_hash ) ) {
 				return false;
 			}
-		} else {
+		} else { // phpcs:ignore Universal.ControlStructures.DisallowLonelyIf.Found -- The only statement in this else is the password check below. The branch that runs stays the same.
 
 			// Registration stores the slashed password hash, while callers pass the JSON-decoded plain password.
 			if ( ! wp_check_password( wp_slash( $password ), $user->user_pass, $user_id ) ) {

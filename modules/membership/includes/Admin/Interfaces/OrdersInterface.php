@@ -33,7 +33,7 @@ interface OrdersInterface extends BaseInterface {
 	 *
 	 * @return array|object The details of the order.
 	 */
-	public function get_order_detail( $order_id  );
+	public function get_order_detail( $order_id );
 
 	/**
 	 * Get order by subscription.

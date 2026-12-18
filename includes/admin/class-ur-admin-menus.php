@@ -1169,8 +1169,6 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 				'i18n_embed_new_page_description'      => esc_html__( 'What would you like to call the new page?', 'user-registration' ),
 
 				'i18n_settings_successfully_saved'     => _x( 'Settings successfully saved.', 'user registration admin', 'user-registration' ),
-				'i18n_success'                         => _x( 'Success', 'user registration admin', 'user-registration' ),
-				'i18n_error'                           => _x( 'Error', 'user registration admin', 'user-registration' ),
 
 			);
 

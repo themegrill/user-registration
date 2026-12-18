@@ -397,7 +397,7 @@ class UR_Login_Rate_Limiter {
 				return false;
 			}
 
-			$state['attempts']++;
+			++$state['attempts'];
 			set_transient( $key, $state, $attempt_window );
 
 			return true;
@@ -435,7 +435,7 @@ class UR_Login_Rate_Limiter {
 			}
 
 			if ( $state['attempts'] >= $max_limit ) {
-				$state['lockouts']++;
+				++$state['lockouts'];
 				$exponent              = min( 20, max( 0, $state['lockouts'] - 1 ) );
 				$locked_duration       = min( $max_lockout, (int) ( $base_lockout * pow( 2, $exponent ) ) );
 				$state['attempts']     = 0;
@@ -478,7 +478,7 @@ class UR_Login_Rate_Limiter {
 		try {
 			$state = self::get_bucket_state( $key, true );
 			if ( $state['attempts'] > 0 ) {
-				$state['attempts']--;
+				--$state['attempts'];
 				if ( 0 === $state['attempts'] && 0 === $state['lockouts'] && 0 === $state['locked_until'] ) {
 					delete_transient( $key );
 				} else {

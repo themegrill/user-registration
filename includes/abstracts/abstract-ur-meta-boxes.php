@@ -316,7 +316,4 @@ abstract class UR_Meta_Boxes {
 		echo '</div>';
 		echo '</div>';
 	}
-
-
-
 }

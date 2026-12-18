@@ -63,6 +63,4 @@ class EmailSettings {
 
 		return array_merge( $emails, $new_emails );
 	}
-
-
 }

@@ -856,7 +856,7 @@ class AJAX {
 					)
 				);
 			}
-		} else {
+		} else { // phpcs:ignore Universal.ControlStructures.DisallowLonelyIf.Found -- The only statement in this else is the pending-member check below. The branch that runs stays the same.
 			// Nopriv: bind to the registration session that created this pending member.
 			if ( ! self::verify_pending_member_session( $member_id ) ) {
 				wp_send_json_error(
@@ -1114,7 +1114,7 @@ class AJAX {
 					)
 				);
 			}
-		} else {
+		} else { // phpcs:ignore Universal.ControlStructures.DisallowLonelyIf.Found -- The only statement in this else is the pending-member check below. The branch that runs stays the same.
 			// Nopriv: bind to the registration session that created this pending member.
 			if ( ! self::verify_pending_member_session( $member_id ) ) {
 				wp_send_json_error(

@@ -65,7 +65,7 @@ abstract class UR_Field_Settings {
 	 *
 	 * @param array $field_data field Data.
 	 */
-	abstract public function output( $field_data = array());
+	abstract public function output( $field_data = array() );
 
 
 	/**

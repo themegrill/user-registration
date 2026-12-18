@@ -185,7 +185,7 @@ class UR_Emailer {
 			'form_id'     => $form_id,
 		);
 
-		$current_language = get_user_meta( $user_id, 'ur_registered_language' );
+		$current_language = get_user_meta( $user_id, 'ur_registered_language', false );
 		if ( empty( $current_language ) ) {
 			$current_language = ur_get_current_language();
 		}
@@ -451,7 +451,7 @@ class UR_Emailer {
 			'form_id'    => $form_id,
 		);
 
-		$current_language = get_user_meta( $user_id, 'ur_registered_language' );
+		$current_language = get_user_meta( $user_id, 'ur_registered_language', false );
 		if ( empty( $current_language ) ) {
 			$current_language = ur_get_current_language();
 		}
@@ -530,7 +530,7 @@ class UR_Emailer {
 			'form_id'    => $form_id,
 		);
 
-		$current_language = get_user_meta( $user_id, 'ur_registered_language' );
+		$current_language = get_user_meta( $user_id, 'ur_registered_language', false );
 		if ( empty( $current_language ) ) {
 			$current_language = ur_get_current_language();
 		}
@@ -743,7 +743,7 @@ class UR_Emailer {
 		$message  = get_option( 'user_registration_profile_details_changed_email', $message );
 		$form_id  = ur_get_form_id_by_userid( $user_id );
 
-		$current_language = get_user_meta( $user_id, 'ur_registered_language' );
+		$current_language = get_user_meta( $user_id, 'ur_registered_language', false );
 		if ( empty( $current_language ) ) {
 			$current_language = ur_get_current_language();
 		}
@@ -802,7 +802,7 @@ class UR_Emailer {
 			'form_id'    => $form_id,
 		);
 
-		$current_language = get_user_meta( $user_id, 'ur_registered_language' );
+		$current_language = get_user_meta( $user_id, 'ur_registered_language', false );
 		if ( empty( $current_language ) ) {
 			$current_language = ur_get_current_language();
 		}
@@ -845,7 +845,7 @@ class UR_Emailer {
 		$current_language = ur_get_current_language();
 
 		if ( $user ) {
-			$current_language = get_user_meta( $user->ID, 'ur_registered_language' );
+			$current_language = get_user_meta( $user->ID, 'ur_registered_language', false );
 		}
 
 		// Get selected email template id for specific form.
@@ -961,7 +961,7 @@ class UR_Emailer {
 			return false;
 		}
 
-		$current_language = get_user_meta( $user_id, 'ur_registered_language' );
+		$current_language = get_user_meta( $user_id, 'ur_registered_language', false );
 		if ( empty( $current_language ) ) {
 			$current_language = ur_get_current_language();
 		}
@@ -1110,7 +1110,7 @@ class UR_Emailer {
 			'form_id'    => $form_id,
 		);
 
-		$current_language = get_user_meta( $user_id, 'ur_registered_language' );
+		$current_language = get_user_meta( $user_id, 'ur_registered_language', false );
 		if ( empty( $current_language ) ) {
 			$current_language = ur_get_current_language();
 		}

@@ -1,4 +1,5 @@
 <?php //phpcs:ignore
+// phpcs:disable Universal.Files.SeparateFunctionsFromOO.Mixed -- The bootstrap file keeps the plugin class and the UR() helper together.
 
 /**
  * Plugin Name: User Registration & Membership
@@ -834,3 +835,5 @@ if ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ) {
 
 // Global for backwards compatibility.
 $GLOBALS['user-registration'] = UR();
+
+// phpcs:enable Universal.Files.SeparateFunctionsFromOO.Mixed
