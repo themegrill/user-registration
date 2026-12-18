@@ -71,7 +71,7 @@ if ( ! class_exists( 'UR_Settings_Security' ) ) {
 		 */
 		public function get_general_settings() {
 
-			$all_roles = ur_get_default_admin_roles();
+			$all_roles = ur_get_admin_role_options();
 
 			$all_roles_except_admin = $all_roles;
 

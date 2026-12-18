@@ -1565,6 +1565,118 @@ function ur_load_form_field_class( $class_key ) {
 }
 
 /**
+ * Append option keys to labels that share the same display text.
+ *
+ * Leaves unique labels unchanged so dropdowns stay uncluttered when there
+ * are no naming collisions. Non-scalar labels from filters are left alone.
+ *
+ * @param array $options Associative array of value => label.
+ * @return array
+ */
+function ur_disambiguate_duplicate_option_labels( $options ) {
+	if ( empty( $options ) || ! is_array( $options ) ) {
+		return $options;
+	}
+
+	$scalar_labels = array();
+
+	foreach ( $options as $key => $label ) {
+		if ( is_scalar( $label ) ) {
+			$scalar_labels[ $key ] = (string) $label;
+		}
+	}
+
+	if ( empty( $scalar_labels ) ) {
+		return $options;
+	}
+
+	$counts = array_count_values( $scalar_labels );
+
+	foreach ( $scalar_labels as $key => $label ) {
+		if ( isset( $counts[ $label ] ) && $counts[ $label ] > 1 ) {
+			/* translators: 1: option label, 2: option key/slug */
+			$options[ $key ] = sprintf( __( '%1$s (%2$s)', 'user-registration' ), $label, $key );
+		}
+	}
+
+	return $options;
+}
+
+/**
+ * Role list for admin select/multiselect UIs, with duplicate names disambiguated.
+ *
+ * Prefer this over ur_get_default_admin_roles() when building option labels.
+ * Auth and key checks should keep using ur_get_default_admin_roles().
+ *
+ * @return array
+ */
+function ur_get_admin_role_options() {
+	$roles = ur_get_default_admin_roles();
+
+	if ( ! is_array( $roles ) ) {
+		return array();
+	}
+
+	return ur_disambiguate_duplicate_option_labels( $roles );
+}
+
+/**
+ * Like wp_dropdown_pages(), but appends page IDs when titles collide.
+ *
+ * Scoped to this call via a temporary list_pages filter so WordPress core
+ * page dropdowns elsewhere are unaffected. Empty titles are already unique
+ * in the walker (#ID (no title)), so only non-empty colliding titles are
+ * marked here.
+ *
+ * @param array|string $args Arguments for wp_dropdown_pages().
+ * @return string HTML select markup.
+ */
+function ur_dropdown_pages( $args ) {
+	$args         = wp_parse_args( $args );
+	$args['echo'] = 0;
+
+	$pages            = get_pages( $args );
+	$duplicate_titles = array();
+
+	if ( ! empty( $pages ) ) {
+		$titles = array();
+
+		foreach ( $pages as $page ) {
+			if ( '' !== $page->post_title ) {
+				$titles[] = $page->post_title;
+			}
+		}
+
+		$counts = array_count_values( $titles );
+
+		foreach ( $counts as $title => $count ) {
+			if ( $count > 1 ) {
+				$duplicate_titles[ (string) $title ] = true;
+			}
+		}
+	}
+
+	$callback = function ( $title, $page ) use ( $duplicate_titles ) {
+		if ( isset( $duplicate_titles[ (string) $page->post_title ] ) ) {
+			/* translators: 1: page title, 2: page ID */
+			$title = sprintf( __( '%1$s (ID: %2$d)', 'user-registration' ), $title, $page->ID );
+		}
+
+		return $title;
+	};
+
+	add_filter( 'list_pages', $callback, 10, 2 );
+
+	try {
+		$output = wp_dropdown_pages( $args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML select markup; echo is forced off above.
+	} finally {
+		remove_filter( 'list_pages', $callback, 10 );
+	}
+
+	return $output;
+}
+
+/**
  * List of all roles
  *
  * @return array $all_roles
@@ -1670,7 +1782,7 @@ function ur_get_random_number() {
  */
 function ur_admin_form_settings_fields( $form_id ) {
 
-	$all_roles = ur_get_default_admin_roles();
+	$all_roles = ur_get_admin_role_options();
 
 	$ur_captchas         = ur_get_captcha_integrations();
 	$ur_enabled_captchas = array(
@@ -11107,7 +11219,7 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 					$settings .= '<div class="user-registration-login-form-global-settings single_select_page form-row" ' . ( ( isset( $value['display'] ) && 'none' === $value['display'] ) ? 'style="display:none"' : '' ) . ' data-field-key="' . esc_attr( $value['field-key'] ) . '">';
 					$settings .= '<label for="' . esc_attr( $value['id'] ) . '">' . esc_html( $value['title'] ) . ' ' . wp_kses_post( $tooltip_html ) . '</label>';
 					$settings .= '<div class="user-registration-login-form-global-settings--field">';
-					$settings .= str_replace( ' id=', " data-placeholder='" . esc_attr__( 'Select a page&hellip;', 'user-registration' ) . "' style='" . esc_attr( $value['css'] ) . "' class='" . esc_attr( $value['class'] ) . "' id=", wp_dropdown_pages( $args ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					$settings .= str_replace( ' id=', " data-placeholder='" . esc_attr__( 'Select a page&hellip;', 'user-registration' ) . "' style='" . esc_attr( $value['css'] ) . "' class='" . esc_attr( $value['class'] ) . "' id=", ur_dropdown_pages( $args ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					$settings .= wp_kses_post( $description );
 					$settings .= '</div>';
 					$settings .= '</div>';
