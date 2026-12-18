@@ -27,12 +27,6 @@ defined( 'ABSPATH' ) || exit;
 					min-height: 0;
 				}
 
-				.ur-email-preview-container {
-					display: block;
-					width: 100%;
-					box-sizing: border-box;
-				}
-
 				.ur-email-preview-container a {
 					pointer-events: none;
 					cursor: default;
