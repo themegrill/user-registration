@@ -82,7 +82,7 @@ class UR_AI_Setup_Notes {
 	 * @return string[]
 	 */
 	public static function allowed_types() {
-		return array( 'membership', 'payment', 'captcha', 'email_marketing', 'condition_trigger', 'conditional_logic', 'other' );
+		return array( 'membership', 'payment', 'captcha', 'email_marketing', 'condition_trigger', 'conditional_logic', 'content_restriction', 'other' );
 	}
 
 	/**
@@ -183,6 +183,15 @@ class UR_AI_Setup_Notes {
 					if ( $note ) {
 						$notes[] = $note;
 					}
+					break;
+				case 'content_restriction':
+					$notes[] = array(
+						'title'   => __( 'Turn on Content Restriction', 'user-registration' ),
+						'message' => __( 'Giving a membership access to content needs the Content Restriction module and the Membership module, and one of them is off on this site. Turn them on in Features, then ask for the access again.', 'user-registration' ),
+						'url'     => admin_url( 'admin.php?page=user-registration-dashboard#features' ),
+						'label'   => __( 'Open features', 'user-registration' ),
+						'docs'    => self::DOCS_URL,
+					);
 					break;
 				case 'payment':
 					$notes[] = array(

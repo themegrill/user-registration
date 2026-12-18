@@ -31,7 +31,7 @@ class UR_AI_Content_Access {
 	 * @return bool
 	 */
 	public static function available() {
-		return class_exists( 'URCR_Abilities' ) && function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' );
+		return class_exists( 'URCR_Abilities' ) && function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) && ur_check_module_activation( 'content-restriction' );
 	}
 
 	/**
@@ -43,7 +43,7 @@ class UR_AI_Content_Access {
 	 */
 	public static function catalog() {
 		if ( ! self::available() ) {
-			return array();
+			return array( 'unavailable' => true );
 		}
 
 		$taxonomies = array();

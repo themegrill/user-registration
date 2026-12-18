@@ -55,6 +55,20 @@ class UR_AI_Form_Builder {
 			array_merge( wp_list_pluck( $new_plans, 'name' ), array_values( UR_AI_Memberships::existing() ) )
 		);
 
+		// Content access cannot be made without the modules, and the answer must not say it was.
+		if ( ! empty( $data['membership_access'] ) && ! UR_AI_Content_Access::available() ) {
+			$needs[]         = array(
+				'type'   => 'content_restriction',
+				'detail' => '',
+			);
+			$data['summary'] = __( 'I could not give the membership access to content, because the Content Restriction module is not turned on. The rest of your request is done.', 'user-registration' );
+		}
+
+		// The AI may say it gave access to content this site does not have, so the answer must not claim it.
+		if ( ! $access['items'] && ! empty( $data['membership_access'] ) && $access['skipped'] ) {
+			$data['summary'] = implode( ' ', $access['skipped'] );
+		}
+
 		if ( $new_plans ) {
 			$needs = array_values(
 				array_filter(
