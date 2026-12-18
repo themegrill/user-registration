@@ -142,7 +142,8 @@ function is_product_taxonomy() {
 	return 'taxonomy' === $GLOBALS['view']; }
 function remove_all_actions( $hook ) {}
 function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
-	$GLOBALS['actions'][] = $hook; }
+	$GLOBALS['actions'][]                = $hook;
+	$GLOBALS['accepted_args'][ $hook ][] = array( $callback, $args ); }
 function do_shortcode( $content ) {
 	return $content; }
 eval( security_function( 'modules/functions-ur-modules.php', 'urwc_handle_shop_restriction' ) );
@@ -161,5 +162,15 @@ foreach ( array( 'shop', 'archive', 'taxonomy' ) as $view ) {
 	security_assert( true === $handled && 0 === $count, "The product loop is emptied on the {$view} view" );
 	security_assert( in_array( 'woocommerce_before_main_content', $actions, true ), "The rule message is queued on the {$view} view" );
 }
+// Astra passes an empty string to this hook, so ob_start must accept no arguments or it reads it as an output callback.
+shop_handler_run( 'shop' );
+foreach ( $GLOBALS['accepted_args']['woocommerce_no_products_found'] as $registered ) {
+	if ( 'ob_start' === $registered[0] ) {
+		security_assert( 0 === $registered[1], 'ob_start is registered with zero accepted arguments' );
+		$ob_start_registered = true;
+	}
+}
+security_assert( ! empty( $ob_start_registered ), 'ob_start is registered on woocommerce_no_products_found' );
+
 list( $handled, $count, $actions ) = shop_handler_run( 'other' );
 security_assert( false === $handled && 1 === $count && array() === $actions, 'Any other view is left alone by the shop handler' );
