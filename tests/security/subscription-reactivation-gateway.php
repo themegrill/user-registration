@@ -44,6 +44,15 @@ class OrdersDouble {
 
 		return $this->get_order_by_subscription();
 	}
+
+	public function get_order_for_subscription_membership( $subscription_id, $item_id ) {
+		$order = $this->get_order_by_subscription();
+		if ( ! empty( $order['item_id'] ) && (int) $order['item_id'] === (int) $item_id ) {
+			return $order;
+		}
+
+		return $this->get_latest_completed_order_by_subscription_and_item( $subscription_id, $item_id );
+	}
 }
 
 eval(

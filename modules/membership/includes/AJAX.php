@@ -1232,14 +1232,10 @@ class AJAX {
 		$membership_details = $membership_service->get_membership_details( $membership_id );
 
 		$order_repository                      = new OrdersRepository();
-		$order_associated_with_subscription_id = $order_repository->get_order_by_subscription( $subscription_id );
+		$order_associated_with_subscription_id = $order_repository->get_order_for_subscription_membership( $subscription_id, $membership_id );
 
-		// A newer pending order for a different plan (e.g. an abandoned upgrade) must not block
-		// reactivation, and a completed lower-tier order must not activate a higher-tier row.
-		if ( empty( $order_associated_with_subscription_id['item_id'] ) || absint( $order_associated_with_subscription_id['item_id'] ) !== absint( $membership_id ) ) {
-			$order_associated_with_subscription_id = $order_repository->get_latest_completed_order_by_subscription_and_item( $subscription_id, $membership_id );
-		}
-
+		// The order must belong to this membership. A completed lower-tier order must not activate
+		// a higher-tier row. Access still requires status completed (or gateway confirmation) below.
 		if ( empty( $order_associated_with_subscription_id['item_id'] ) || absint( $order_associated_with_subscription_id['item_id'] ) !== absint( $membership_id ) ) {
 			wp_send_json_error(
 				array(

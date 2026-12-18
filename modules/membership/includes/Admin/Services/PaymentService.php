@@ -92,11 +92,12 @@ class PaymentService {
 
 			if ( 'bank' === $this->payment_method || ! empty( $response_data['delayed_until'] ) ) {
 				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
-			} elseif ( 'paypal' === $this->payment_method || 'mollie' === $this->payment_method || 'stripe' === $this->payment_method ) {
+			} elseif ( in_array( $this->payment_method, array( 'paypal', 'mollie', 'stripe', 'authorize' ), true ) ) {
+				// Defer the row rewrite until the gateway confirms payment. Authorize is deferred too:
+				// process_authorize_payment may end the request on decline before any caller can roll back.
 				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
-			} elseif ( in_array( $this->payment_method, array( 'free', 'authorize' ), true ) ) {
-				// Only immediate, known settlement paths may promote the row before a gateway return.
-				// A fabricated payment_method must not rewrite the subscription to the destination plan.
+			} elseif ( 'free' === $this->payment_method ) {
+				// Free downgrades/zero-cost changes settle immediately. Unknown methods must not reach here.
 				$subscription_repository->update( $response_data['subscription_id'], $subscription_data );
 			}
 			unset( $response_data['subscription_data'] );
