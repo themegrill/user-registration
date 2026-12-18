@@ -230,7 +230,7 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 							'settings' => array(
 								array(
 									'title'    => __( 'Disable emails', 'user-registration' ),
-									'desc'     => __( 'Disable registration, approval, password reset, and membership emails.', 'user-registration' ),
+									'desc'     => __( 'Disable all notification emails.', 'user-registration' ),
 									'id'       => 'user_registration_email_setting_disable_email',
 									'default'  => 'no',
 									'type'     => 'toggle',
