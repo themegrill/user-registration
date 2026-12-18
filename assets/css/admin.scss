@@ -1857,9 +1857,7 @@ body {
 						border-radius: 4px;
 						transition: border-color 0.35s;
 
-						// Preview controls stay disabled so builders cannot type into them.
-						// Browsers do not fire click on disabled form controls, so selection
-						// never ran when the click landed on the input. Pass the hit through.
+						// Disabled controls swallow clicks, so let them reach .ur-selected-item.
 						input:disabled,
 						textarea:disabled,
 						select:disabled {
