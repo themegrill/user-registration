@@ -40,6 +40,7 @@
 	<!--	membership-->
 	<div id="urm-membership-list" class="ur_membership_frontend_input_container radio">
 
+		<?php if ( isset( $attributes['label'] ) && '' !== $attributes['label'] ) : // Hide Label unsets the label; skip it so the asterisk goes too. ?>
 		<label
 			class="ur-label ur_membership_input_label required"><?php echo esc_html( $attributes['label'] ); ?>
 			<abbr class="required" title="required">*</abbr>
@@ -51,6 +52,7 @@
 			endif;
 			?>
 		</label>
+		<?php endif; ?>
 		<span class="description">
 			<?php
 
