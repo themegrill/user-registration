@@ -510,9 +510,19 @@ class AJAX {
 		}
 		ur_membership_verify_nonce( 'ur_membership' );
 
-		$data                   = json_decode( wp_unslash( $_POST['membership_data'] ), true );
-		$post                   = get_post( $data['ID'] );
-		$post_content           = json_decode( wp_unslash( $post->post_content ), true );
+		$data         = json_decode( wp_unslash( $_POST['membership_data'] ), true );
+		$post         = get_post( $data['ID'] );
+		$post_content = json_decode( wp_unslash( $post->post_content ), true );
+
+		// Empty/malformed post_content previously wrote array-access-on-null and dropped type.
+		if ( ! is_array( $post_content ) ) {
+			$post_content = array();
+			$meta         = json_decode( wp_unslash( (string) get_post_meta( $post->ID, 'ur_membership', true ) ), true );
+			if ( is_array( $meta ) && ! empty( $meta['type'] ) ) {
+				$post_content['type'] = sanitize_text_field( $meta['type'] );
+			}
+		}
+
 		$post_content['status'] = $data['status'];
 		unset( $data['status'] );
 		$data['post_content'] = wp_json_encode( $post_content );

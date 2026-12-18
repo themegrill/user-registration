@@ -148,40 +148,100 @@ class ListTable extends \UR_List_Table {
 	}
 
 	/**
-	 * @param $membership
+	 * Decode list-table Status/Type fields from post_content, with meta fallback for type.
+	 *
+	 * Status lives only in post_content. Type is duplicated in ur_membership meta, which the
+	 * edit screen already trusts — so a malformed/empty post_content must not blank the Plan
+	 * column or silently show Status as off.
+	 *
+	 * @param object $membership Membership post object.
+	 * @return array{type:string,status:mixed,content_valid:bool}
+	 */
+	private function get_membership_list_fields( $membership ) {
+		$content       = json_decode( wp_unslash( (string) $membership->post_content ), true );
+		$content_valid = is_array( $content );
+		$type          = ( $content_valid && ! empty( $content['type'] ) ) ? (string) $content['type'] : '';
+		$status        = ( $content_valid && array_key_exists( 'status', $content ) ) ? $content['status'] : null;
+
+		if ( '' === $type ) {
+			$meta = json_decode( wp_unslash( (string) get_post_meta( $membership->ID, 'ur_membership', true ) ), true );
+			if ( is_array( $meta ) && ! empty( $meta['type'] ) ) {
+				$type = (string) $meta['type'];
+			}
+		}
+
+		return array(
+			'type'          => $type,
+			'status'        => $status,
+			'content_valid' => $content_valid,
+		);
+	}
+
+	/**
+	 * Explicit marker when post_content is not valid Status/Type JSON.
 	 *
 	 * @return string
 	 */
+	private function render_invalid_membership_data_indicator() {
+		return sprintf(
+			'<span class="user-registration-badge user-registration-badge--danger-subtle">%s</span>',
+			esc_html__( 'Invalid data', 'user-registration' )
+		);
+	}
+
+	/**
+	 * Render the Status column.
+	 *
+	 * @param object $membership Membership post object.
+	 * @return string
+	 */
 	public function column_status( $membership ) {
-		$membership_content = json_decode( $membership->post_content, true );
-		$enabled            = isset( $membership_content['status'] ) && 'true' == $membership_content['status'];
-		$actions            = '<div class="ur-status-toggle ur-d-flex ur-align-items-center visible" style="gap: 5px">';
-		$actions           .= '<div class="ur-toggle-section">';
-		$actions           .= '<span class="user-registration-toggle-form">';
-		$actions           .= '<input
+		$fields = $this->get_membership_list_fields( $membership );
+
+		if ( ! $fields['content_valid'] ) {
+			return $this->render_invalid_membership_data_indicator();
+		}
+
+		$enabled  = null !== $fields['status'] && ur_string_to_bool( $fields['status'] );
+		$actions  = '<div class="ur-status-toggle ur-d-flex ur-align-items-center visible" style="gap: 5px">';
+		$actions .= '<div class="ur-toggle-section">';
+		$actions .= '<span class="user-registration-toggle-form">';
+		$actions .= '<input
 						id="ur-membership-change-status"
 						class="ur-membership-change-status user-registration-switch__control hide-show-check enabled"
 						type="checkbox"
 						value="1"
 						' . esc_attr( checked( true, ur_string_to_bool( $enabled ), false ) ) . '
 						data-ur-membership-id="' . esc_attr( $membership->ID ) . '">';
-		$actions           .= '<span class="slider round"></span>';
-		$actions           .= '</span>';
-		$actions           .= '</div>';
-		$actions           .= '</div>';
+		$actions .= '<span class="slider round"></span>';
+		$actions .= '</span>';
+		$actions .= '</div>';
+		$actions .= '</div>';
 
 		return $actions;
 	}
 
 	/**
-	 * @param $membership
+	 * Render the Plan/Type column.
 	 *
+	 * @param object $membership Membership post object.
 	 * @return string
 	 */
 	public function column_membership_type( $membership ) {
-		$data         = json_decode( wp_unslash( $membership->post_content ), true );
-		$type         = isset( $data['type'] ) ? $data['type'] : '';
-		$status_class = ( 'free' == $type ? 'user-registration-badge user-registration-badge--success-subtle' : ( 'paid' == $type ? 'user-registration-badge user-registration-badge--secondary-subtle' : 'user-registration-badge user-registration-badge--danger-subtle' ) );
+		$fields = $this->get_membership_list_fields( $membership );
+		$type   = $fields['type'];
+
+		if ( '' === $type ) {
+			return $this->render_invalid_membership_data_indicator();
+		}
+
+		if ( 'free' === $type ) {
+			$status_class = 'user-registration-badge user-registration-badge--success-subtle';
+		} elseif ( 'paid' === $type ) {
+			$status_class = 'user-registration-badge user-registration-badge--secondary-subtle';
+		} else {
+			$status_class = 'user-registration-badge user-registration-badge--danger-subtle';
+		}
 
 		return sprintf( '<span class="%s">%s</span>', $status_class, esc_html( $type ) );
 	}
