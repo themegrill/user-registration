@@ -266,10 +266,14 @@ class UR_AI_Form_Builder {
 			'settings_skipped'     => array_merge( $skipped, $access['skipped'] ),
 			'membership_access'    => $access['items'],
 			'fields'               => $fields,
-			'summary'              => isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '',
+			'summary'              => trim( ( isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '' ) . ( $has_membership ? ' ' . UR_AI_Setup_Notes::payment_gateway_summary() : '' ) ),
 			'left_out'             => array_values( array_unique( $left_out ) ),
 			'needs'                => $needs,
-			'notes'                => UR_AI_Setup_Notes::build( $needs ),
+			// The question already covers the plans, so the "create a plan" note would say the same thing twice.
+			'notes'                => array_merge(
+				UR_AI_Setup_Notes::build( $has_membership && in_array( $source, array( 'ask', 'details', 'pick' ), true ) ? array_values( array_filter( $needs, array( __CLASS__, 'is_not_membership_need' ) ) ) : $needs ),
+				$has_membership ? UR_AI_Setup_Notes::payment_gateway_notes() : array()
+			),
 			'pro_link'             => UR_AI_Setup_Notes::get_pro_link(),
 		);
 	}
@@ -811,6 +815,8 @@ class UR_AI_Form_Builder {
 			$applied  = UR_AI_Content_Access::apply( $access['targets'], $plan_ids );
 
 			if ( is_wp_error( $applied ) ) {
+				self::undo_memberships( $made );
+
 				return $applied;
 			}
 		}
@@ -823,6 +829,8 @@ class UR_AI_Form_Builder {
 		$form_id = UR()->form->create( $title, 'blank' );
 
 		if ( ! $form_id || is_wp_error( $form_id ) ) {
+			self::undo_memberships( $made );
+
 			return new WP_Error( 'ur_ai_create_failed', __( 'Something went wrong, please try again later', 'user-registration' ) );
 		}
 
@@ -848,6 +856,7 @@ class UR_AI_Form_Builder {
 			);
 		} catch ( Exception $e ) {
 			wp_delete_post( $form_id, true );
+			self::undo_memberships( $made );
 
 			return new WP_Error( 'ur_ai_save_failed', wp_strip_all_tags( $e->getMessage() ) );
 		}
@@ -869,6 +878,27 @@ class UR_AI_Form_Builder {
 		update_post_meta( $form_id, UR_Abilities_Forms::AI_CREATED_META, gmdate( 'c' ) );
 
 		return $form_id;
+	}
+
+	/**
+	 * Whether a need is about something other than memberships.
+	 *
+	 * @param array $need Need with a type.
+	 * @return bool
+	 */
+	private static function is_not_membership_need( $need ) {
+		return 'membership' !== $need['type'];
+	}
+
+	/**
+	 * Delete the memberships made for a form that could not be finished.
+	 *
+	 * @param array $made Result of UR_AI_Memberships::create(), empty when none were made.
+	 */
+	private static function undo_memberships( $made ) {
+		if ( ! empty( $made['plan_ids'] ) ) {
+			UR_AI_Memberships::remove( $made['plan_ids'], isset( $made['group_id'] ) ? $made['group_id'] : 0 );
+		}
 	}
 
 	/**

@@ -82,7 +82,52 @@ class UR_AI_Setup_Notes {
 	 * @return string[]
 	 */
 	public static function allowed_types() {
-		return array( 'membership', 'payment', 'captcha', 'email_marketing', 'condition_trigger', 'other' );
+		return array( 'membership', 'payment', 'captcha', 'email_marketing', 'condition_trigger', 'conditional_logic', 'other' );
+	}
+
+	/**
+	 * Tell the admin whether people can pay when they join a membership on this form.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return array[] One note when no payment gateway is set up, otherwise none.
+	 */
+	public static function payment_gateway_notes() {
+		if ( ! function_exists( 'ur_check_module_activation' ) || ! ur_check_module_activation( 'membership' ) || ! function_exists( 'urm_get_all_active_payment_gateways' ) ) {
+			return array();
+		}
+
+		if ( urm_get_all_active_payment_gateways( 'paid' ) ) {
+			return array();
+		}
+
+		return array(
+			array(
+				'title'   => __( 'No payment gateway is set up', 'user-registration' ),
+				'message' => __( 'This site has not set up any payment gateway yet, so people cannot pay for a paid plan while they register. Set one up in the payment settings.', 'user-registration' ),
+				'url'     => admin_url( 'admin.php?page=user-registration-settings&tab=payment' ),
+				'label'   => __( 'Open payment settings', 'user-registration' ),
+				'docs'    => self::DOCS_URL,
+			),
+		);
+	}
+
+	/**
+	 * A line for the chat answer that lists the payments people can use at registration. Empty when none are set up.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @return string
+	 */
+	public static function payment_gateway_summary() {
+		if ( ! function_exists( 'ur_check_module_activation' ) || ! ur_check_module_activation( 'membership' ) || ! function_exists( 'urm_get_all_active_payment_gateways' ) ) {
+			return '';
+		}
+
+		$gateways = array_values( urm_get_all_active_payment_gateways( 'paid' ) );
+
+		/* translators: %s: payment gateways that are set up, for example Stripe, PayPal. */
+		return $gateways ? sprintf( __( 'These payments will be available to pay during registration: %s.', 'user-registration' ), implode( ', ', $gateways ) ) : '';
 	}
 
 	/**

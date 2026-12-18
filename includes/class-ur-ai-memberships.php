@@ -464,6 +464,13 @@ class UR_AI_Memberships {
 			$map[ strtolower( $plan['name'] ) ] = (int) $result['id'];
 		}
 
+		if ( count( $ids ) < count( $plans ) ) {
+			// Do not make a form that shows only some of the plans that were asked for.
+			self::remove( $ids, 0 );
+
+			return new WP_Error( 'ur_ai_memberships_failed', '' !== $message ? $message : __( 'The memberships could not be created.', 'user-registration' ) );
+		}
+
 		if ( ! $ids ) {
 			return new WP_Error( 'ur_ai_memberships_failed', '' !== $message ? $message : __( 'The memberships could not be created.', 'user-registration' ) );
 		}
@@ -478,6 +485,8 @@ class UR_AI_Memberships {
 		);
 
 		if ( is_wp_error( $group ) || empty( $group['id'] ) ) {
+			self::remove( $ids, 0 );
+
 			return new WP_Error( 'ur_ai_memberships_group_failed', is_wp_error( $group ) ? wp_strip_all_tags( $group->get_error_message() ) : __( 'The membership group could not be created.', 'user-registration' ) );
 		}
 
@@ -486,6 +495,39 @@ class UR_AI_Memberships {
 			'plan_ids' => $ids,
 			'plan_map' => $map,
 		);
+	}
+
+	/**
+	 * Delete plans made by create(), their group and their access rules, so a failed form leaves nothing behind.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param int[] $plan_ids Plan IDs.
+	 * @param int   $group_id Group ID, 0 when there is none.
+	 */
+	public static function remove( $plan_ids, $group_id ) {
+		foreach ( $plan_ids as $plan_id ) {
+			$rules = get_posts(
+				array(
+					'post_type'      => 'urcr_access_rule',
+					'post_status'    => 'any',
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+					'meta_key'       => 'urcr_membership_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'meta_value'     => (int) $plan_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				)
+			);
+
+			foreach ( $rules as $rule_id ) {
+				wp_delete_post( $rule_id, true );
+			}
+
+			wp_delete_post( (int) $plan_id, true );
+		}
+
+		if ( $group_id ) {
+			wp_delete_post( (int) $group_id, true );
+		}
 	}
 
 	/**
