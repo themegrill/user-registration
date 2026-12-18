@@ -9,13 +9,6 @@ staged=$(list --cached)
 command -v php >/dev/null 2>&1 || { echo "pre-commit: php is not on PATH." >&2; exit 1; }
 [ -f vendor/bin/phpcs ] || { echo "pre-commit: vendor/bin/phpcs is missing. Run: composer install" >&2; exit 1; }
 
-# WPCS 2.x throws Internal.Exception on PHP 8.1+, so PHPCS only runs below 8.1 until WPCS is upgraded.
-run_phpcs=1
-if php -r 'exit( PHP_VERSION_ID >= 80100 ? 0 : 1 );'; then
-	run_phpcs=0
-	echo "pre-commit: PHPCS skipped, WPCS 2.x does not run on PHP 8.1+. Use PHP 7.4 to lint." >&2
-fi
-
 # Every file is read from the index, never from disk, so working-copy line endings cannot change the result. A temp file is used because php reads a large piped stdin incorrectly on Windows.
 content=$(mktemp) || exit 1
 trap 'rm -f "$content"' EXIT
@@ -26,7 +19,7 @@ while IFS= read -r file; do
 	if ! lint=$(php -l <"$content" 2>&1); then
 		printf 'Syntax error in the staged version of %s\n%s\n' "$file" "$lint" >&2
 		status=1
-	elif [ "$run_phpcs" = 1 ]; then
+	else
 		php vendor/bin/phpcs -n -s -q --standard=phpcs.xml --stdin-path="$file" - <"$content" || status=1
 	fi
 done <<EOF
