@@ -834,6 +834,7 @@ class SubscriptionService {
 		} else {
 			$this->release_upgrade_guard( $user->ID, $data['current_membership_id'] );
 			$this->orders_repository->delete( $order['ID'] );
+			$this->clear_failed_upgrade_promotion( $user->ID, $subscription['ID'] );
 		}
 
 		return array(
@@ -873,6 +874,32 @@ class SubscriptionService {
 			unset( $membership_process['upgrade'][ $current_membership_id ] );
 			update_user_meta( $member_id, 'urm_membership_process', $membership_process );
 		}
+	}
+
+	/**
+	 * Undo a premature subscription/role promotion after an upgrade payment response fails.
+	 *
+	 * Restores the previous subscription columns when present, and always clears the upgrade
+	 * promotion usermeta bags so a deferred gateway snapshot cannot outlive a deleted order.
+	 *
+	 * @param int $user_id         Member user ID.
+	 * @param int $subscription_id Local subscription row ID.
+	 * @return void
+	 */
+	private function clear_failed_upgrade_promotion( $user_id, $subscription_id ) {
+		$previous = json_decode( (string) get_user_meta( $user_id, 'urm_previous_subscription_data', true ), true );
+		if ( ! empty( $previous ) && is_array( $previous ) ) {
+			$restore_keys = array( 'item_id', 'status', 'billing_amount', 'billing_cycle', 'start_date', 'expiry_date', 'next_billing_date', 'trial_start_date', 'trial_end_date', 'coupon' );
+			$restore      = array_intersect_key( $previous, array_flip( $restore_keys ) );
+			if ( ! empty( $restore ) ) {
+				$this->subscription_repository->update( $subscription_id, $restore );
+			}
+		}
+
+		delete_user_meta( $user_id, 'urm_previous_subscription_data' );
+		delete_user_meta( $user_id, 'urm_pending_role' );
+		delete_user_meta( $user_id, 'urm_next_subscription_data' );
+		delete_user_meta( $user_id, 'urm_previous_order_data' );
 	}
 
 	/**
