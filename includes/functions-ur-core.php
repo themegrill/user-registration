@@ -1568,7 +1568,7 @@ function ur_load_form_field_class( $class_key ) {
  * Append option keys to labels that share the same display text.
  *
  * Leaves unique labels unchanged so dropdowns stay uncluttered when there
- * are no naming collisions.
+ * are no naming collisions. Non-scalar labels from filters are left alone.
  *
  * @param array $options Associative array of value => label.
  * @return array
@@ -1578,11 +1578,22 @@ function ur_disambiguate_duplicate_option_labels( $options ) {
 		return $options;
 	}
 
-	$counts = array_count_values( array_map( 'strval', array_values( $options ) ) );
+	$scalar_labels = array();
 
 	foreach ( $options as $key => $label ) {
-		$label_key = (string) $label;
-		if ( isset( $counts[ $label_key ] ) && $counts[ $label_key ] > 1 ) {
+		if ( is_scalar( $label ) ) {
+			$scalar_labels[ $key ] = (string) $label;
+		}
+	}
+
+	if ( empty( $scalar_labels ) ) {
+		return $options;
+	}
+
+	$counts = array_count_values( $scalar_labels );
+
+	foreach ( $scalar_labels as $key => $label ) {
+		if ( isset( $counts[ $label ] ) && $counts[ $label ] > 1 ) {
 			/* translators: 1: option label, 2: option key/slug */
 			$options[ $key ] = sprintf( __( '%1$s (%2$s)', 'user-registration' ), $label, $key );
 		}
@@ -1592,10 +1603,30 @@ function ur_disambiguate_duplicate_option_labels( $options ) {
 }
 
 /**
+ * Role list for admin select/multiselect UIs, with duplicate names disambiguated.
+ *
+ * Prefer this over ur_get_default_admin_roles() when building option labels.
+ * Auth and key checks should keep using ur_get_default_admin_roles().
+ *
+ * @return array
+ */
+function ur_get_admin_role_options() {
+	$roles = ur_get_default_admin_roles();
+
+	if ( ! is_array( $roles ) ) {
+		return array();
+	}
+
+	return ur_disambiguate_duplicate_option_labels( $roles );
+}
+
+/**
  * Like wp_dropdown_pages(), but appends page IDs when titles collide.
  *
  * Scoped to this call via a temporary list_pages filter so WordPress core
- * page dropdowns elsewhere are unaffected.
+ * page dropdowns elsewhere are unaffected. Empty titles are already unique
+ * in the walker (#ID (no title)), so only non-empty colliding titles are
+ * marked here.
  *
  * @param array|string $args Arguments for wp_dropdown_pages().
  * @return string HTML select markup.
@@ -1604,33 +1635,29 @@ function ur_dropdown_pages( $args ) {
 	$args         = wp_parse_args( $args );
 	$args['echo'] = 0;
 
-	$duplicate_titles = array();
 	$pages            = get_pages( $args );
+	$duplicate_titles = array();
 
 	if ( ! empty( $pages ) ) {
-		$title_counts = array();
+		$titles = array();
 
 		foreach ( $pages as $page ) {
-			if ( '' === $page->post_title ) {
-				continue;
+			if ( '' !== $page->post_title ) {
+				$titles[] = $page->post_title;
 			}
-
-			if ( ! isset( $title_counts[ $page->post_title ] ) ) {
-				$title_counts[ $page->post_title ] = 0;
-			}
-
-			++$title_counts[ $page->post_title ];
 		}
 
-		foreach ( $title_counts as $title => $count ) {
+		$counts = array_count_values( $titles );
+
+		foreach ( $counts as $title => $count ) {
 			if ( $count > 1 ) {
-				$duplicate_titles[ $title ] = true;
+				$duplicate_titles[ (string) $title ] = true;
 			}
 		}
 	}
 
 	$callback = function ( $title, $page ) use ( $duplicate_titles ) {
-		if ( isset( $duplicate_titles[ $page->post_title ] ) ) {
+		if ( isset( $duplicate_titles[ (string) $page->post_title ] ) ) {
 			/* translators: 1: page title, 2: page ID */
 			$title = sprintf( __( '%1$s (ID: %2$d)', 'user-registration' ), $title, $page->ID );
 		}
@@ -1639,8 +1666,12 @@ function ur_dropdown_pages( $args ) {
 	};
 
 	add_filter( 'list_pages', $callback, 10, 2 );
-	$output = wp_dropdown_pages( $args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML select markup; echo is forced off above.
-	remove_filter( 'list_pages', $callback, 10 );
+
+	try {
+		$output = wp_dropdown_pages( $args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML select markup; echo is forced off above.
+	} finally {
+		remove_filter( 'list_pages', $callback, 10 );
+	}
 
 	return $output;
 }
@@ -1673,9 +1704,7 @@ function ur_get_default_admin_roles() {
 	 *
 	 * @param array $all_roles An array of all available user roles.
 	 */
-	$all_roles = apply_filters( 'user_registration_user_default_roles', $all_roles );
-
-	return ur_disambiguate_duplicate_option_labels( $all_roles );
+	return apply_filters( 'user_registration_user_default_roles', $all_roles );
 }
 
 if ( ! function_exists( 'ur_registration_role_is_privileged' ) ) {
@@ -1753,7 +1782,7 @@ function ur_get_random_number() {
  */
 function ur_admin_form_settings_fields( $form_id ) {
 
-	$all_roles = ur_get_default_admin_roles();
+	$all_roles = ur_get_admin_role_options();
 
 	$ur_captchas         = ur_get_captcha_integrations();
 	$ur_enabled_captchas = array(
