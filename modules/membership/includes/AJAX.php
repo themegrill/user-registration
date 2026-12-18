@@ -524,8 +524,8 @@ class AJAX {
 		$fields       = ur_membership_get_stored_fields( $post );
 		$post_content = $fields['content'];
 
-		// Malformed post_content: rebuild minimal JSON with the type recovered from ur_membership meta.
-		if ( ! $fields['content_valid'] ) {
+		// Unreadable or typeless post_content: rebuild it with the type recovered from ur_membership meta.
+		if ( empty( $post_content['type'] ) ) {
 			if ( '' === $fields['type'] ) {
 				wp_send_json_error(
 					array(
