@@ -7121,9 +7121,11 @@ if ( ! function_exists( 'ur_wrap_email_body_content' ) ) {
 		$is_preview  = isset( $_GET['ur_email_preview'] ) && 'email_template_option' === sanitize_text_field( wp_unslash( $_GET['ur_email_preview'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$email_width = $is_preview ? '600px' : 'unset';
 		$max_width   = '600px';
+		// Thickbox preview is short sample copy; 100px vertical padding left a huge empty frame.
+		$outer_pad   = $is_preview ? '24px 16px' : '100px 0';
 
 		return $responsive_styles . '
-	<div class="email-wrapper-outer" style="font-family: Arial, sans-serif; padding: 100px 0;">
+	<div class="email-wrapper-outer" style="font-family: Arial, sans-serif; padding: ' . esc_attr( $outer_pad ) . ';">
 	<div class="email-wrapper-inner" style="width: ' . esc_attr( $email_width ) . '; max-width: ' . esc_attr( $max_width ) . '; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);">
 	<div class="email-body" style="padding: 30px; background-color: #ffffff;">' . $body_content . '</div></div></div>';
 	}
