@@ -70,6 +70,12 @@ test("The country option handler ignores forged post markup and never writes opt
 				holder +
 				'<select id="forged"><option value="">Select</option></select>' +
 				"</div></div>" +
+				// Forged wrapper classes too, but no real <form>: still not the plugin form.
+				'<div class="ur-frontend-form"><div class="user-registration-EditProfileForm edit-profile">' +
+				'<div class="field-country">' +
+				holder +
+				'<select id="forged-wrapped"><option value="">Select</option></select>' +
+				"</div></div></div>" +
 				// Real plugin form: labels must still be treated as text.
 				'<div class="ur-frontend-form ur-edit-profile">' +
 				'<form class="user-registration-EditProfileForm edit-profile" data-form-id="12">' +
@@ -96,6 +102,9 @@ test("The country option handler ignores forged post markup and never writes opt
 				forgedAppended: !!document.querySelector(
 					"#forged option.ur-remove"
 				),
+				forgedWrappedAppended: !!document.querySelector(
+					"#forged-wrapped option.ur-remove"
+				),
 				pluginText: pluginOption ? pluginOption.textContent : "",
 				pluginHtml: pluginOption ? pluginOption.innerHTML : "",
 				safeText: safeOption ? safeOption.textContent : "",
@@ -115,6 +124,7 @@ test("The country option handler ignores forged post markup and never writes opt
 	expect(result.pwn).toBe(0);
 	expect(result.images).toBe(0);
 	expect(result.forgedAppended).toBe(false);
+	expect(result.forgedWrappedAppended).toBe(false);
 	expect(result.pluginText).toBe(HOSTILE_HTML);
 	expect(result.pluginHtml).not.toContain("<img");
 	expect(result.safeText).toBe("Nepal");
