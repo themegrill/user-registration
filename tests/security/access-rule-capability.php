@@ -58,3 +58,9 @@ security_assert( ! $response->success && empty( $GLOBALS['writes'] ), 'An author
 $GLOBALS['caps'] = array( 'manage_options' );
 $response        = security_response( array( 'URCR_AJAX', 'ajax_update_rule_status' ) );
 security_assert( $response->success && ! empty( $GLOBALS['writes'] ), 'A site manager can still change a rule' );
+
+eval( 'class SecurityRuleAdmin {' . security_function( 'modules/content-restriction/admin/class-urcr-admin.php', 'ajax_get_membership_rule' ) . '}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
+$_POST           = array( 'nonce' => 'valid' );
+$GLOBALS['caps'] = array( 'edit_posts' );
+$response        = security_response( array( new SecurityRuleAdmin(), 'ajax_get_membership_rule' ) );
+security_assert( 'Permission denied' === $response->data['message'], 'A contributor cannot read a membership rule' );

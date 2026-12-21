@@ -308,7 +308,7 @@ class URCR_Admin {
 	public function ajax_get_membership_rule() {
 		check_ajax_referer( 'urcr_manage_content_access_rule', 'nonce' );
 
-		if ( ! current_user_can( 'edit_posts' ) ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Permission denied', 'user-registration' ) ) );
 		}
 
