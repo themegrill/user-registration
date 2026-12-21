@@ -26,6 +26,31 @@ class URCR_Post_Types {
 	}
 
 	/**
+	 * Capabilities that restrict every native post operation on access rules to administrators.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string[] Post type capability map.
+	 */
+	public static function get_capabilities() {
+		$capabilities = array(
+			'edit_posts',
+			'edit_others_posts',
+			'edit_private_posts',
+			'edit_published_posts',
+			'delete_posts',
+			'delete_others_posts',
+			'delete_private_posts',
+			'delete_published_posts',
+			'publish_posts',
+			'read_private_posts',
+			'create_posts',
+		);
+
+		return array_fill_keys( $capabilities, 'manage_options' );
+	}
+
+	/**
 	 * Register post types.
 	 *
 	 * @since 4.0
@@ -69,6 +94,7 @@ class URCR_Post_Types {
 					'public'              => false,
 					'show_ui'             => true,
 					'capability_type'     => 'post',
+					'capabilities'        => self::get_capabilities(),
 					'map_meta_cap'        => true,
 					'publicly_queryable'  => false,
 					'exclude_from_search' => true,
