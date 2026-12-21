@@ -38,13 +38,13 @@ namespace { // phpcs:ignore Universal.Namespaces.DisallowDeclarationWithoutName.
 
 	eval( security_function( 'modules/content-restriction/functions-urcr-core.php', 'urcr_is_allow_access' ) );
 
-	function unpublished_plan_run( $user_id, $memberships, $plans ) {
+	function unpublished_plan_run( $user_id, $memberships, $plans, $gate = 'AND' ) {
 		$GLOBALS['user_id']     = $user_id;
 		$GLOBALS['memberships'] = $memberships;
 		return urcr_is_allow_access(
 			array(
 				'type'       => 'group',
-				'logic_gate' => 'AND',
+				'logic_gate' => $gate,
 				'conditions' => array(
 					array(
 						'type'  => 'membership',
@@ -67,4 +67,5 @@ namespace { // phpcs:ignore Universal.Namespaces.DisallowDeclarationWithoutName.
 	security_assert( false === unpublished_plan_run( 7, array(), array( '4688', '4693' ) ), 'A logged in non member is denied when every plan in the rule is unpublished' );
 	security_assert( true === unpublished_plan_run( 7, $held, array( '4688' ) ), 'A member who already holds the unpublished plan keeps access' );
 	security_assert( false === unpublished_plan_run( 0, array(), array() ), 'A membership condition with no plan selected denies a guest' );
+	security_assert( true === unpublished_plan_run( 0, array(), array( '4688' ), 'NOT' ), 'A NOT group treats a guest the same as for a published plan' );
 }
