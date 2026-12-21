@@ -431,7 +431,30 @@ class UR_Modules {
 	 * @return WP_Error|WP_REST_Response
 	 */
 	public static function ur_deactivate_addon( $slug ) {
-		deactivate_plugins( $slug );
+		if ( ! is_string( $slug ) || '' === trim( $slug ) ) {
+			return array( 'success' => false );
+		}
+
+		if ( ! function_exists( 'deactivate_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		$slug = plugin_basename( trim( $slug ) );
+		if ( ! current_user_can( 'deactivate_plugin', $slug ) ) {
+			return array( 'success' => false );
+		}
+
+		$network_wide = is_plugin_active_for_network( $slug );
+		if ( $network_wide && ! current_user_can( 'manage_network_plugins' ) ) {
+			return array( 'success' => false );
+		}
+
+		// Never let WordPress infer the network scope from a REST request.
+		deactivate_plugins( $slug, false, $network_wide );
+		if ( $network_wide ) {
+			return array( 'success' => ! is_plugin_active_for_network( $slug ) );
+		}
+
 		$active_plugins = get_option( 'active_plugins', array() );
 
 		return in_array( $slug, $active_plugins, true ) ? array( 'success' => false ) : array( 'success' => true );
@@ -662,12 +685,14 @@ class UR_Modules {
 	 * @param array $addon_slugs Slugs of the addons to deactivate.
 	 */
 	public static function ur_bulk_deactivate_addon( $addon_slugs ) {
-
-		deactivate_plugins( $addon_slugs );
-
-		$active_plugins = get_option( 'active_plugins', array() );
-
-		return array_diff( $addon_slugs, $active_plugins );
+		$deactivated = array();
+		foreach ( $addon_slugs as $key => $slug ) {
+			$status = self::ur_deactivate_addon( $slug );
+			if ( ! empty( $status['success'] ) ) {
+				$deactivated[ $key ] = $slug;
+			}
+		}
+		return $deactivated;
 	}
 
 	/**
