@@ -145,7 +145,7 @@ class URCR_Admin {
 			'user-registration',
 			__( 'Content Restriction - Content Rules', 'user-registration' ),
 			$menu_title,
-			'edit_posts',
+			'manage_options',
 			'user-registration-content-restriction',
 			array(
 				$this,
