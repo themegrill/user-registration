@@ -431,6 +431,11 @@ class URCR_Admin_Assets {
 		$allowed_tags    = array( '{{sign_up}}', '{{log_in}}' );
 		$smart_tags_list = array_intersect_key( $smart_tags_list, array_flip( $allowed_tags ) );
 
+		if ( urcr_paywall_social_available() ) {
+			$smart_tags_list['{{social_login}}'] = esc_html__( 'Social Login Buttons', 'user-registration' );
+		}
+		$smart_tags_list['{{locked_label}}'] = esc_html__( 'Locked Content Label', 'user-registration' );
+
 		/**
 		 * Filter smart tags list for content restriction editor.
 		 *
@@ -476,10 +481,7 @@ class URCR_Admin_Assets {
 			'show_smart_tags_button'                 => $show_smart_tags_button,
 			'smart_tags_dropdown_title'              => __( 'Smart Tags', 'user-registration' ),
 			'smart_tags_dropdown_search_placeholder' => __( 'Search Tags...', 'user-registration' ),
-			'membership_default_message'             => '<h3>' . __( 'Membership Required', 'user-registration' ) . '</h3>
-<p>' . __( 'This content is available to members only.', 'user-registration' ) . '</p>
-<p>' . __( 'Sign up to unlock access or log in if you already have an account.', 'user-registration' ) . '</p>
-<p>{{sign_up}} {{log_in}}</p>',
+			'membership_default_message'             => urcr_get_default_restriction_message(),
 			'labels'                                 => array(
 				'pages'                   => __( 'Pages', 'user-registration' ),
 				'posts'                   => __( 'Posts', 'user-registration' ),
@@ -528,10 +530,7 @@ class URCR_Admin_Assets {
 	 */
 	public static function get_default_message() {
 		$localized_data = self::get_localized_data();
-		return isset( $localized_data['membership_default_message'] ) ? $localized_data['membership_default_message'] : '<h3>' . __( 'Membership Required', 'user-registration' ) . '</h3>
-<p>' . __( 'This content is available to members only.', 'user-registration' ) . '</p>
-<p>' . __( 'Sign up to unlock access or log in if you already have an account.', 'user-registration' ) . '</p>
-<p>{{sign_up}} {{log_in}}</p>';
+		return isset( $localized_data['membership_default_message'] ) ? $localized_data['membership_default_message'] : urcr_get_default_restriction_message();
 	}
 }
 

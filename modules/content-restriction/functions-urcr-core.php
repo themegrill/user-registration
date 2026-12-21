@@ -804,8 +804,15 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 
 	if ( isset( $target_post->ID ) && $target_post->ID && ! empty( $action['type'] ) ) {
 		if ( 'message' === $action['type'] ) {
-			$message = ! empty( $action['message'] ) ? urldecode( $action['message'] ) : get_option( 'user_registration_content_restriction_message', '' );
-			$message = apply_filters( 'user_registration_process_smart_tags', $message );
+			$paywall = urcr_get_paywall_settings( $action );
+
+			if ( urcr_paywall_meter_allows( $paywall, $target_post->ID ) ) {
+				return false;
+			}
+
+			$message    = ! empty( $action['message'] ) ? urldecode( $action['message'] ) : get_option( 'user_registration_content_restriction_message', '' );
+			$label_args = urcr_get_locked_label_args( $message );
+			$message    = apply_filters( 'user_registration_process_smart_tags', $message );
 			if ( function_exists( 'apply_shortcodes' ) ) {
 				$message = apply_shortcodes( $message );
 			} else {
@@ -851,6 +858,27 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 				}
 			}
 
+			$preview = '';
+			if ( 'preview' === $paywall['style'] && ! $is_whole_site_restriction && $target_post->ID > 0 ) {
+				if ( ! urcr_is_main_singular( $target_post->ID ) ) {
+					ob_start();
+					urcr_get_template(
+						'paywall-list-teaser.php',
+						array(
+							'teaser'     => urcr_get_paywall_preview( $target_post, 1 ),
+							'permalink'  => get_permalink( $target_post ),
+							'label_args' => $label_args,
+						)
+					);
+					$target_post->post_content = ob_get_clean();
+					$target_post->post_excerpt = '';
+
+					return true;
+				}
+
+				$preview = urcr_get_paywall_preview( $target_post, $paywall['preview_paragraphs'] );
+			}
+
 			ob_start();
 			urcr_get_template(
 				'base-restriction-template.php',
@@ -858,6 +886,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 					'message'    => $message,
 					'login_url'  => $login_url,
 					'signup_url' => $signup_url,
+					'teaser'     => $preview,
 				)
 			);
 			$styled_content = ob_get_clean();
@@ -2293,6 +2322,332 @@ function urcr_is_content_drip_pending( $target_post ) {
 	}
 
 	return \WPEverest\URM\ContentDrip\Frontend::is_drip_pending( $target_post );
+}
+
+/**
+ * Read the paywall options saved on a "message" rule action.
+ *
+ * @param array $action Rule action.
+ *
+ * @return array
+ * @since x.x.x
+ */
+function urcr_get_paywall_settings( $action ) {
+	$paywall = isset( $action['paywall'] ) && is_array( $action['paywall'] ) ? $action['paywall'] : array();
+	$period  = isset( $paywall['meter_period'] ) ? $paywall['meter_period'] : 'month';
+
+	return array(
+		'style'              => isset( $paywall['style'] ) && 'preview' === $paywall['style'] ? 'preview' : 'card',
+		'preview_paragraphs' => isset( $paywall['preview_paragraphs'] ) ? min( 20, max( 1, absint( $paywall['preview_paragraphs'] ) ) ) : 3,
+		'meter_limit'        => isset( $paywall['meter_limit'] ) ? absint( $paywall['meter_limit'] ) : 0,
+		'meter_period'       => in_array( $period, array( 'day', 'week', 'month' ), true ) ? $period : 'month',
+		'meter_audience'     => isset( $paywall['meter_audience'] ) && 'everyone' === $paywall['meter_audience'] ? 'everyone' : 'members',
+	);
+}
+
+/**
+ * Whether the post is the one being viewed on its own page.
+ *
+ * @param int $post_id Post ID.
+ *
+ * @return bool
+ * @since x.x.x
+ */
+function urcr_is_main_singular( $post_id ) {
+	return is_singular() && (int) get_queried_object_id() === (int) $post_id;
+}
+
+/**
+ * Build the teaser shown above the paywall: the first few blocks or paragraphs of the post.
+ *
+ * Only the teaser is sent to the browser, never the hidden rest of the post. It stops at the first
+ * block that is not plain text or media, since a group, columns or dynamic block can hold the whole post.
+ *
+ * @param WP_Post $post       Restricted post.
+ * @param int     $paragraphs How many blocks or paragraphs to show.
+ *
+ * @return string
+ * @since x.x.x
+ */
+function urcr_get_paywall_preview( $post, $paragraphs ) {
+	$content = strip_shortcodes( $post->post_content );
+
+	if ( has_blocks( $content ) ) {
+		$safe_blocks = apply_filters(
+			'urcr_paywall_preview_blocks',
+			array( 'core/paragraph', 'core/heading', 'core/image', 'core/list', 'core/separator', 'core/spacer' )
+		);
+
+		$blocks = array();
+		foreach ( parse_blocks( $content ) as $block ) {
+			if ( empty( $block['blockName'] ) ) {
+				continue;
+			}
+			if ( ! in_array( $block['blockName'], $safe_blocks, true ) ) {
+				break;
+			}
+			$blocks[] = render_block( $block );
+			if ( count( $blocks ) >= $paragraphs ) {
+				break;
+			}
+		}
+		$html = implode( '', $blocks );
+	} else {
+		$parts = preg_split( '/\n\s*\n/', trim( $content ) );
+		$html  = wpautop( implode( "\n\n", array_slice( $parts, 0, $paragraphs ) ) );
+	}
+
+	return wp_kses_post( force_balance_tags( $html ) );
+}
+
+/**
+ * Metered paywall: let a visitor read a few restricted posts in full each period.
+ *
+ * Counts each post once. Members are tracked in user meta, guests in a cookie.
+ *
+ * @param array $paywall Paywall settings from urcr_get_paywall_settings().
+ * @param int   $post_id Restricted post ID.
+ *
+ * @return bool True when the visitor still has free reads left and gets the full post.
+ * @since x.x.x
+ */
+function urcr_paywall_meter_allows( $paywall, $post_id ) {
+	$limit = $paywall['meter_limit'];
+
+	if ( $limit < 1 || ! urcr_is_main_singular( $post_id ) ) {
+		return false;
+	}
+
+	// By default only logged-in users get free reads: a guest count lives in a cookie that scrapers simply never send.
+	if ( 'members' === $paywall['meter_audience'] && ! is_user_logged_in() ) {
+		return false;
+	}
+
+	// The page differs per visitor from here on, so page caches must not store one visitor's free read and serve it to everyone.
+	if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+		define( 'DONOTCACHEPAGE', true );
+	}
+	if ( ! headers_sent() ) {
+		nocache_headers();
+	}
+
+	$formats = array(
+		'day'   => 'Y-m-d',
+		'week'  => 'o-\WW',
+		'month' => 'Y-m',
+	);
+	$period  = gmdate( $formats[ $paywall['meter_period'] ] );
+	$user_id = get_current_user_id();
+
+	if ( $user_id ) {
+		$meter = get_user_meta( $user_id, 'urcr_paywall_meter', true );
+	} else {
+		$raw   = isset( $_COOKIE['urcr_paywall_meter'] ) ? sanitize_text_field( wp_unslash( $_COOKIE['urcr_paywall_meter'] ) ) : '';
+		$bits  = explode( '|', $raw, 2 );
+		$meter = array(
+			'period' => $bits[0],
+			'ids'    => isset( $bits[1] ) ? explode( ',', $bits[1] ) : array(),
+		);
+	}
+
+	$ids = is_array( $meter ) && isset( $meter['period'], $meter['ids'] ) && $period === $meter['period'] ? array_filter( array_map( 'absint', (array) $meter['ids'] ) ) : array();
+
+	if ( ! in_array( (int) $post_id, $ids, true ) ) {
+		if ( count( $ids ) >= $limit ) {
+			return false;
+		}
+
+		$ids[] = (int) $post_id;
+
+		if ( $user_id ) {
+			update_user_meta(
+				$user_id,
+				'urcr_paywall_meter',
+				array(
+					'period' => $period,
+					'ids'    => $ids,
+				)
+			);
+		} elseif ( ! headers_sent() ) {
+			setcookie( 'urcr_paywall_meter', $period . '|' . implode( ',', $ids ), time() + MONTH_IN_SECONDS, COOKIEPATH, COOKIE_DOMAIN, is_ssl(), true );
+		}
+	}
+
+	static $noticed = array();
+
+	if ( isset( $noticed[ $post_id ] ) ) {
+		return true;
+	}
+	$noticed[ $post_id ] = true;
+
+	$left = $limit - count( $ids );
+
+	add_filter(
+		'the_content',
+		function ( $content ) use ( $post_id, $left, $paywall ) {
+			if ( ! in_the_loop() || (int) get_the_ID() !== (int) $post_id ) {
+				return $content;
+			}
+
+			ob_start();
+			urcr_get_template(
+				'paywall-meter-notice.php',
+				array(
+					'left'   => $left,
+					'period' => $paywall['meter_period'],
+				)
+			);
+
+			return ob_get_clean() . $content;
+		},
+		PHP_INT_MAX
+	);
+
+	return true;
+}
+
+/**
+ * Style choices for the {{locked_label}} smart tag's style parameter.
+ *
+ * @return array
+ * @since x.x.x
+ */
+function urcr_get_locked_label_styles() {
+	return array(
+		'outline' => __( 'Outline pill', 'user-registration' ),
+		'filled'  => __( 'Filled pill', 'user-registration' ),
+		'plain'   => __( 'Plain text', 'user-registration' ),
+	);
+}
+
+/**
+ * Read the first {{locked_label}} tag in a restriction message.
+ *
+ * @param string $message Restriction message before smart tags are processed.
+ *
+ * @return array|null Text and style from the tag's parameters, or null when the message has no tag.
+ * @since x.x.x
+ */
+function urcr_get_locked_label_args( $message ) {
+	if ( ! preg_match( '/{{locked_label(\s[^}]*)?}}/', (string) $message, $tag ) ) {
+		return null;
+	}
+
+	$args = array();
+	foreach ( array( 'text', 'style' ) as $param ) {
+		if ( ! empty( $tag[1] ) && preg_match( '/' . $param . '\s*=\s*["\']([^"\']*)["\']/', $tag[1], $value ) ) {
+			$args[ $param ] = $value[1];
+		}
+	}
+
+	return $args;
+}
+
+/**
+ * Styles for the locked content label, printed once per page by the templates that show it.
+ *
+ * @return string Style element, or empty when already printed.
+ * @since x.x.x
+ */
+function urcr_get_locked_label_css() {
+	static $printed = false;
+
+	if ( $printed ) {
+		return '';
+	}
+	$printed = true;
+
+	return '<style>
+.urcr-locked-label{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;font-size:13px;font-weight:600;line-height:1.4;text-decoration:none;color:inherit;color:color-mix(in srgb,currentColor 75%,transparent)}
+.urcr-locked-label::before{content:"";width:13px;height:13px;flex:none;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z%27/%3E%3C/svg%3E") center/contain no-repeat}
+.urcr-locked-label--outline{padding:4px 12px;border:1px solid;border-color:color-mix(in srgb,currentColor 25%,transparent);border-radius:999px}
+.urcr-locked-label--filled{padding:4px 12px;border-radius:999px;background:var(--wp--preset--color--contrast,var(--ur-primary-color,#475bb2));color:var(--wp--preset--color--base,#ffffff)}
+.urcr-access-card .urcr-locked-label-row{margin:0 0 12px}
+.urcr-access-card .urcr-locked-label-row .urcr-locked-label{margin:0}
+</style>';
+}
+
+/**
+ * Locked content label ("Members only") for the {{locked_label}} smart tag and restricted posts in lists.
+ *
+ * Plain markup that survives wp_kses_post; the lock icon and look come from urcr_get_locked_label_css().
+ *
+ * @param array $args {
+ *     Optional. Label settings.
+ *
+ *     @type string $text      Label text. Default "Members only".
+ *     @type string $style     One of urcr_get_locked_label_styles(). Default outline.
+ *     @type string $permalink Link target; the label is a link in post lists.
+ * }
+ *
+ * @return string Escaped markup.
+ * @since x.x.x
+ */
+function urcr_get_locked_label( $args = array() ) {
+	$args  = wp_parse_args(
+		$args,
+		array(
+			'text'      => '',
+			'style'     => 'outline',
+			'permalink' => '',
+		)
+	);
+	$style = array_key_exists( $args['style'], urcr_get_locked_label_styles() ) ? $args['style'] : 'outline';
+	$text  = '' !== trim( $args['text'] ) ? trim( $args['text'] ) : __( 'Members only', 'user-registration' );
+	$class = 'urcr-locked-label urcr-locked-label--' . $style;
+
+	if ( $args['permalink'] ) {
+		return '<a class="' . esc_attr( $class ) . '" href="' . esc_url( $args['permalink'] ) . '">' . esc_html( $text ) . '</a>';
+	}
+
+	return '<span class="' . esc_attr( $class ) . '">' . esc_html( $text ) . '</span>';
+}
+
+/**
+ * Whether the Social Connect addon is active with social sign-in turned on.
+ *
+ * @return bool
+ * @since x.x.x
+ */
+function urcr_paywall_social_available() {
+	return defined( 'URSC_ABSPATH' ) && function_exists( 'URSC' ) && ur_string_to_bool( get_option( 'user_registration_social_setting_enable_social_registration', false ) );
+}
+
+/**
+ * Build the Social Connect sign-in buttons for the {{social_login}} smart tag.
+ *
+ * Uses the addon's own template, so button style and enabled providers follow its settings.
+ *
+ * @param array $providers Optional provider keys (google, facebook...) to keep. Empty keeps all enabled ones.
+ *
+ * @return string
+ * @since x.x.x
+ */
+function urcr_get_social_login_buttons( $providers = array() ) {
+	if ( ! urcr_paywall_social_available() ) {
+		return '';
+	}
+
+	wp_enqueue_style( 'user-registration-social-connect-style', URSC()->plugin_url() . '/assets/css/user-registration-social-connect-style.css', array(), URSC_VERSION );
+
+	$form_id = 0;
+	ob_start();
+	include URSC_ABSPATH . 'includes/views/social-login-template.php';
+
+	// Restriction messages go through the_content, whose auto-paragraphs break the template's multi-line markup.
+	$html = preg_replace( '/>\s+</', '><', preg_replace( '/\s+/', ' ', ob_get_clean() ) );
+
+	if ( $providers ) {
+		$html = preg_replace_callback(
+			'/<li class="ursc-login-media ursc-login-media--([a-z]+)">.*?<\/li>/',
+			function ( $item ) use ( $providers ) {
+				return in_array( $item[1], $providers, true ) ? $item[0] : '';
+			},
+			$html
+		);
+	}
+
+	return false === strpos( $html, '<li ' ) ? '' : $html;
 }
 
 /**

@@ -243,6 +243,11 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 					'{{sign_up}}' => esc_html__( 'Sign Up', 'user-registration' ),
 					'{{log_in}}'  => esc_html__( 'Log In', 'user-registration' ),
 				);
+
+				if ( function_exists( 'urcr_paywall_social_available' ) && urcr_paywall_social_available() ) {
+					$smart_tags_list['{{social_login}}'] = esc_html__( 'Social Login Buttons', 'user-registration' );
+				}
+				$smart_tags_list['{{locked_label}}'] = esc_html__( 'Locked Content Label', 'user-registration' );
 			} else {
 				$smart_tags_list = UR_Smart_Tags::smart_tags_list();
 			}
