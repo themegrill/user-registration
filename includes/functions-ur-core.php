@@ -4033,6 +4033,61 @@ if ( ! function_exists( 'ur_size_to_limit_length_migration_script' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_user_owns_profile_picture' ) ) {
+	/**
+	 * Check that an attachment is a profile picture owned by the given user.
+	 *
+	 * Pictures stored before this check existed were uploaded at registration with author 0, so an
+	 * author-less attachment inside the profile-pictures directory that no other user references also
+	 * counts, unless $strict is set (used where a value is first accepted from a request).
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed $attachment_id Attachment ID from user input or user meta.
+	 * @param int   $user_id       User ID.
+	 * @param bool  $strict        Only accept an attachment authored by the user.
+	 *
+	 * @return bool
+	 */
+	function ur_user_owns_profile_picture( $attachment_id, $user_id, $strict = false ) {
+		$attachment_id = is_numeric( $attachment_id ) ? absint( $attachment_id ) : 0;
+		$user_id       = absint( $user_id );
+
+		if ( ! $attachment_id || ! $user_id || 'attachment' !== get_post_type( $attachment_id ) ) {
+			return false;
+		}
+
+		$author = (int) get_post_field( 'post_author', $attachment_id );
+
+		if ( $author === $user_id ) {
+			return true;
+		}
+
+		if ( $strict || 0 !== $author ) {
+			return false;
+		}
+
+		$dir  = realpath( apply_filters( 'user_registration_profile_pic_upload_url', UR_UPLOAD_PATH . 'profile-pictures' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$file = realpath( (string) get_attached_file( $attachment_id ) );
+
+		if ( ! $dir || ! $file || 0 !== strpos( wp_normalize_path( $file ), trailingslashit( wp_normalize_path( $dir ) ) ) ) {
+			return false;
+		}
+
+		$other_owners = get_users(
+			array(
+				'meta_key'   => 'user_registration_profile_pic_url', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value' => $attachment_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'exclude'    => array( $user_id ),
+				'fields'     => 'ID',
+				'number'     => 1,
+			)
+		);
+
+		return empty( $other_owners );
+	}
+}
+
 add_action( 'delete_user', 'ur_delete_user_files_on_user_delete', 10, 3 );
 
 if ( ! function_exists( 'ur_delete_user_files_on_user_delete' ) ) {
@@ -4082,6 +4137,10 @@ if ( ! function_exists( 'ur_delete_user_files_on_user_delete' ) ) {
 
 		// Delete user uploaded profile image when user is deleted.
 		$profile_pic_attachment_id = get_user_meta( $user_id, 'user_registration_profile_pic_url', true );
+
+		if ( ! ur_user_owns_profile_picture( $profile_pic_attachment_id, $user_id ) ) {
+			return;
+		}
 
 		$pic_path = get_attached_file( $profile_pic_attachment_id );
 
@@ -4928,6 +4987,7 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 					'guid'           => $file_path,
 					'post_mime_type' => $filetype['type'],
 					'post_title'     => preg_replace( '/\.[^.]+$/', '', sanitize_file_name( $file_name ) ),
+					'post_author'    => $user_id,
 					'post_content'   => '',
 					'post_status'    => 'inherit',
 				),
@@ -4950,7 +5010,9 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 			// (the template pre-populates the hidden field with the stored attachment ID).
 			// Only allow it if the attachment actually belongs to this user; a bare numeric
 			// ID referencing another user's media must be rejected.
-			if ( (int) get_post_field( 'post_author', $upload_file ) !== (int) $user_id ) {
+			$is_stored_picture = (string) get_user_meta( $user_id, 'user_registration_profile_pic_url', true ) === (string) $upload_file;
+
+			if ( ! ur_user_owns_profile_picture( $upload_file, $user_id, ! $is_stored_picture ) ) {
 				return false;
 			}
 			$attachment_id = $upload_file;
@@ -7489,7 +7551,7 @@ if ( ! function_exists( 'ur_array_clone' ) ) {
 		 */
 		function ur_unlink_user_profile_pictures( $id ) {
 			$profile_pic_url = get_user_meta( $id, 'user_registration_profile_pic_url', true );
-			if ( ! empty( $profile_pic_url ) ) {
+			if ( ! empty( $profile_pic_url ) && ur_user_owns_profile_picture( $profile_pic_url, $id ) ) {
 
 				$profile_id = get_post_meta( $profile_pic_url, '_wp_attachment_metadata' );
 

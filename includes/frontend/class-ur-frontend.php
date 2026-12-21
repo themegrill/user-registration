@@ -113,7 +113,7 @@ class UR_Frontend {
 
 			if ( $remove_previous_attachment ) {
 				// Verify the attachment belongs to this user before deleting.
-				if ( (int) get_post_field( 'post_author', $previous_attachment_id[0] ) !== (int) $user_id ) {
+				if ( ! ur_user_owns_profile_picture( $previous_attachment_id[0], $user_id ) ) {
 					return $profile;
 				}
 			}

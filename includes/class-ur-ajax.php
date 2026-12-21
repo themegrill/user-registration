@@ -1686,11 +1686,11 @@ class UR_AJAX {
 
 		if ( is_user_logged_in() ) {
 			$user_id             = get_current_user_id();
-			$user_profile_pic_id = get_user_meta( $user_id, 'user_registration_profile_pic_url' );
+			$user_profile_pic_id = (int) get_user_meta( $user_id, 'user_registration_profile_pic_url', true );
 
-			if ( $user_profile_pic_id == $attachment_id ) {
+			if ( $attachment_id && $user_profile_pic_id === $attachment_id && ur_user_owns_profile_picture( $attachment_id, $user_id ) ) {
 
-				if ( file_exists( get_attached_file( $attachment_id ) ) && ! unlink( get_attached_file( $attachment_id ) ) ) {
+				if ( ! wp_delete_attachment( $attachment_id, true ) ) {
 					wp_send_json_error(
 						array(
 							'message' => esc_html__( 'File cannot be removed', 'user-registration' ),
