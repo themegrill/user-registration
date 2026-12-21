@@ -3,6 +3,7 @@ on:
     push:
         branches:
             - develop
+            - enhancement/paywall-restriction-preview
         workflow_dispatch:
 jobs:
     sync:
