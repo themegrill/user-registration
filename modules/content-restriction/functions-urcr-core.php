@@ -867,7 +867,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 						array(
 							'teaser'     => urcr_get_paywall_preview( $target_post, 1 ),
 							'permalink'  => get_permalink( $target_post ),
-							'label_args' => $label_args,
+							'label_args' => (array) $label_args,
 						)
 					);
 					$target_post->post_content = ob_get_clean();
