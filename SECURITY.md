@@ -1,5 +1,9 @@
 # Security Policy
 
+## Reporting a vulnerability
+
+Do not report security problems in a public issue or pull request. Report them through the Patchstack Vulnerability Disclosure Program, which validates, triages and handles security reports: [Report a security vulnerability](https://patchstack.com/database/vdp/user-registration).
+
 ## System and scope
 
 User Registration & Membership is a WordPress plugin. This policy covers registration and authentication, forms and account management, administrative and integration interfaces, file handling, content restriction, and the lifecycle of memberships, orders, and subscriptions. Review public, member, and administrator paths in the configurations that expose them, including legacy paths and scheduled jobs.
