@@ -271,9 +271,6 @@ if ( empty( $signup_url ) ) {
 <?php endif; ?>
 <div class="urcr-access-card">
 	<?php
-	if ( false !== strpos( $message, 'urcr-locked-label' ) ) {
-		echo urcr_get_locked_label_css(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
-	}
 	echo wp_kses_post( $message );
 	?>
 </div>

@@ -786,13 +786,6 @@ class UR_Smart_Tags {
 						$social_buttons = function_exists( 'urcr_get_social_login_buttons' ) ? urcr_get_social_login_buttons( $providers ) : '';
 						$content        = str_replace( '{{' . $tag . '}}', wp_kses_post( $social_buttons ), $content );
 						break;
-					case 'locked_label':
-						// A paragraph holding only the tag becomes a div with the same attributes, so it keeps the editor's alignment without the faded paragraph colour.
-						$content = preg_replace( '/<p(\s[^>]*)?>\s*' . preg_quote( '{{' . $tag . '}}', '/' ) . '\s*<\/p>/i', '<div class="urcr-locked-label-row"$1>{{' . $tag . '}}</div>', $content );
-
-						$locked_label = function_exists( 'urcr_get_locked_label' ) ? urcr_get_locked_label( (array) urcr_get_locked_label_args( '{{' . $tag . '}}' ) ) : '';
-						$content      = str_replace( '{{' . $tag . '}}', $locked_label, $content );
-						break;
 					case 'membership_plan_name':
 					case 'membership_plan_type':
 					case 'membership_plan_payment_method':

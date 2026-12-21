@@ -811,7 +811,6 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 			}
 
 			$message    = ! empty( $action['message'] ) ? urldecode( $action['message'] ) : get_option( 'user_registration_content_restriction_message', '' );
-			$label_args = urcr_get_locked_label_args( $message );
 			$message    = apply_filters( 'user_registration_process_smart_tags', $message );
 			if ( function_exists( 'apply_shortcodes' ) ) {
 				$message = apply_shortcodes( $message );
@@ -865,9 +864,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 					urcr_get_template(
 						'paywall-list-teaser.php',
 						array(
-							'teaser'     => urcr_get_paywall_preview( $target_post, 1 ),
-							'permalink'  => get_permalink( $target_post ),
-							'label_args' => (array) $label_args,
+							'teaser' => urcr_get_paywall_preview( $target_post, 1 ),
 						)
 					);
 					$target_post->post_content = ob_get_clean();
@@ -2543,101 +2540,43 @@ function urcr_paywall_meter_allows( $paywall, $post_id ) {
 }
 
 /**
- * Style choices for the {{locked_label}} smart tag's style parameter.
+ * Lock icon shown next to the date of a restricted post in a list.
  *
- * @return array
+ * Icon only, so it needs no translated text beyond its accessible name.
+ *
+ * @return string Escaped markup, with the styles printed once per page.
  * @since x.x.x
  */
-function urcr_get_locked_label_styles() {
-	return array(
-		'outline' => __( 'Outline pill', 'user-registration' ),
-		'filled'  => __( 'Filled pill', 'user-registration' ),
-		'plain'   => __( 'Plain text', 'user-registration' ),
-	);
-}
-
-/**
- * Read the first {{locked_label}} tag in a restriction message.
- *
- * @param string $message Restriction message before smart tags are processed.
- *
- * @return array|null Text and style from the tag's parameters, or null when the message has no tag.
- * @since x.x.x
- */
-function urcr_get_locked_label_args( $message ) {
-	if ( ! preg_match( '/{{locked_label(\s[^}]*)?}}/', (string) $message, $tag ) ) {
-		return null;
-	}
-
-	$args = array();
-	foreach ( array( 'text', 'style' ) as $param ) {
-		if ( ! empty( $tag[1] ) && preg_match( '/' . $param . '\s*=\s*["\']([^"\']*)["\']/', $tag[1], $value ) ) {
-			$args[ $param ] = $value[1];
-		}
-	}
-
-	return $args;
-}
-
-/**
- * Styles for the locked content label, printed once per page by the templates that show it.
- *
- * @return string Style element, or empty when already printed.
- * @since x.x.x
- */
-function urcr_get_locked_label_css() {
+function urcr_get_locked_icon() {
 	static $printed = false;
 
-	if ( $printed ) {
-		return '';
+	$css = '';
+	if ( ! $printed ) {
+		$printed = true;
+		$css     = '<style>.urcr-locked-icon{display:inline-block;width:1em;height:1em;margin-inline-start:.5em;vertical-align:-.125em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z%27/%3E%3C/svg%3E") center/contain no-repeat}</style>';
 	}
-	$printed = true;
 
-	return '<style>
-.urcr-locked-label{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;font-size:13px;font-weight:600;line-height:1.4;text-decoration:none;color:inherit;color:color-mix(in srgb,currentColor 75%,transparent)}
-.urcr-locked-label::before{content:"";width:13px;height:13px;flex:none;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z%27/%3E%3C/svg%3E") center/contain no-repeat}
-.urcr-locked-label--outline{padding:4px 12px;border:1px solid;border-color:color-mix(in srgb,currentColor 25%,transparent);border-radius:999px}
-.urcr-locked-label--filled{padding:4px 12px;border-radius:999px;background:var(--wp--preset--color--contrast,var(--ur-primary-color,#475bb2));color:var(--wp--preset--color--base,#ffffff)}
-.urcr-access-card .urcr-locked-label-row{margin:0 0 12px}
-.urcr-access-card .urcr-locked-label-row .urcr-locked-label{margin:0}
-</style>';
+	$label = esc_attr__( 'Members only', 'user-registration' );
+
+	return $css . '<span class="urcr-locked-icon" role="img" aria-label="' . $label . '" title="' . $label . '"></span>';
 }
 
 /**
- * Locked content label ("Members only") for the {{locked_label}} smart tag and restricted posts in lists.
+ * Add the lock icon after the date of a restricted post in a list (block themes).
  *
- * Plain markup that survives wp_kses_post; the lock icon and look come from urcr_get_locked_label_css().
+ * @param string        $content  Date block markup.
+ * @param array         $block    Parsed block.
+ * @param WP_Block|null $instance Block instance, which holds the post it renders.
  *
- * @param array $args {
- *     Optional. Label settings.
- *
- *     @type string $text      Label text. Default "Members only".
- *     @type string $style     One of urcr_get_locked_label_styles(). Default outline.
- *     @type string $permalink Link target; the label is a link in post lists.
- * }
- *
- * @return string Escaped markup.
+ * @return string
  * @since x.x.x
  */
-function urcr_get_locked_label( $args = array() ) {
-	$args  = wp_parse_args(
-		$args,
-		array(
-			'text'      => '',
-			'style'     => 'outline',
-			'permalink' => '',
-		)
-	);
-	$style = array_key_exists( $args['style'], urcr_get_locked_label_styles() ) ? $args['style'] : 'outline';
-	$text  = '' !== trim( $args['text'] ) ? trim( $args['text'] ) : __( 'Members only', 'user-registration' );
-	$class = 'urcr-locked-label urcr-locked-label--' . $style;
+function urcr_add_locked_icon_to_post_date( $content, $block = array(), $instance = null ) {
+	$post_id = $instance instanceof WP_Block && ! empty( $instance->context['postId'] ) ? $instance->context['postId'] : 0;
 
-	if ( $args['permalink'] ) {
-		return '<a class="' . esc_attr( $class ) . '" href="' . esc_url( $args['permalink'] ) . '">' . esc_html( $text ) . '</a>';
-	}
-
-	return '<span class="' . esc_attr( $class ) . '">' . esc_html( $text ) . '</span>';
+	return $post_id && urcr_is_paywall_teaser_visible( $post_id ) ? $content . urcr_get_locked_icon() : $content;
 }
+add_filter( 'render_block_core/post-date', 'urcr_add_locked_icon_to_post_date', 10, 3 );
 
 /**
  * Whether the Social Connect addon is active with social sign-in turned on.

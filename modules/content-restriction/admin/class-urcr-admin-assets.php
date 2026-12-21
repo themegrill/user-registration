@@ -434,7 +434,6 @@ class URCR_Admin_Assets {
 		if ( urcr_paywall_social_available() ) {
 			$smart_tags_list['{{social_login}}'] = esc_html__( 'Social Login Buttons', 'user-registration' );
 		}
-		$smart_tags_list['{{locked_label}}'] = esc_html__( 'Locked Content Label', 'user-registration' );
 
 		/**
 		 * Filter smart tags list for content restriction editor.

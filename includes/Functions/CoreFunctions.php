@@ -1060,8 +1060,7 @@ if ( ! function_exists( 'urcr_get_default_restriction_message' ) ) {
 	 * @return string Message HTML with smart tags.
 	 */
 	function urcr_get_default_restriction_message() {
-		return '<p style="text-align: center;">{{locked_label}}</p>
-<h3 style="text-align: center;">' . __( 'Membership Required', 'user-registration' ) . '</h3>
+		return '<h3 style="text-align: center;">' . __( 'Membership Required', 'user-registration' ) . '</h3>
 <p style="text-align: center;">{{sign_up}} {{log_in}}</p>
 <p style="text-align: center;">' . __( 'This content is available to members only.', 'user-registration' ) . '</p>
 <p style="text-align: center;">' . __( 'Sign up to unlock access or log in if you already have an account.', 'user-registration' ) . '</p>';
