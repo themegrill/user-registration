@@ -986,7 +986,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 				// 		'label' 	=> esc_html__( 'Groups', 'user-registration' )
 				// 	)
 				// ) : array(),
-				( ur_check_module_activation( 'content-restriction' ) || $membership_rules_count >= 2 ) ?
+				( current_user_can( 'manage_options' ) && ( ur_check_module_activation( 'content-restriction' ) || $membership_rules_count >= 2 ) ) ?
 				array(
 					'content-rules' => array(
 						'page_slug' => 'user-registration-content-restriction',
