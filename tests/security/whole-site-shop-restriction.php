@@ -146,13 +146,23 @@ function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
 	$GLOBALS['accepted_args'][ $hook ][] = array( $callback, $args ); }
 function do_shortcode( $content ) {
 	return $content; }
-eval( security_function( 'modules/functions-ur-modules.php', 'urwc_handle_shop_restriction' ) );
+/** Evaluate a fresh copy of the real handler, since it keeps a once-per-request static. */
+function load_shop_handler() {
+	static $copies = 0;
+	++$copies;
+	$name = "urwc_handle_shop_restriction_copy{$copies}";
+	eval( str_replace( 'function urwc_handle_shop_restriction(', "function {$name}(", security_function( 'modules/functions-ur-modules.php', 'urwc_handle_shop_restriction' ) ) );
+	return $name;
+}
 
-function shop_handler_run( $view ) {
+function shop_handler_run( $view, $calls = 1 ) {
 	$GLOBALS['view']     = $view;
 	$GLOBALS['actions']  = array();
 	$GLOBALS['wp_query'] = new WP_Query();
-	$handled             = urwc_handle_shop_restriction( false, array( 'actions' => array( array( 'type' => 'message' ) ) ), null );
+	$handler             = load_shop_handler();
+	for ( $i = 0; $i < $calls; $i++ ) {
+		$handled = $handler( false, array( 'actions' => array( array( 'type' => 'message' ) ) ), null );
+	}
 	return array( $handled, $GLOBALS['wp_query']->post_count, $GLOBALS['actions'] );
 }
 
@@ -174,3 +184,8 @@ security_assert( ! empty( $ob_start_registered ), 'ob_start is registered on woo
 
 list( $handled, $count, $actions ) = shop_handler_run( 'other' );
 security_assert( false === $handled && 1 === $count && array() === $actions, 'Any other view is left alone by the shop handler' );
+
+// Whole Site and Shop page rules can both reach the handler on one request: one message, and the second caller sees it handled.
+list( $handled, $count, $actions ) = shop_handler_run( 'shop', 2 );
+security_assert( true === $handled, 'A second call on the same request still reports the shop view as handled' );
+security_assert( 1 === count( array_keys( $actions, 'woocommerce_before_main_content', true ) ), 'The rule message is queued once per request, not once per caller' );

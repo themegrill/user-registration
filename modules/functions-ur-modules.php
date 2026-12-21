@@ -747,10 +747,17 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 	 * @return bool
 	 */
 	function urwc_handle_shop_restriction( $handled, $access_rule, $post ) {
+		static $applied = false;
 
 		if ( ! function_exists( 'is_shop' ) || ( ! is_shop() && ! is_post_type_archive( 'product' ) && ! is_product_taxonomy() ) ) {
 			return $handled;
 		}
+
+		// restrict_whole_site() and restrict_wc_shop_page() can both reach this on one request; queue the message once.
+		if ( $applied ) {
+			return true;
+		}
+		$applied = true;
 
 		$action_type = isset( $access_rule['actions'][0]['type'] ) ? $access_rule['actions'][0]['type'] : 'message';
 
