@@ -74,6 +74,9 @@ class NewPaypalService {
 	/** Currencies PayPal charges in whole units, so tax rounding can differ by up to one unit. */
 	const WHOLE_UNIT_CURRENCIES = array( 'HUF', 'JPY', 'TWD' );
 
+	/** User meta naming the PayPal order currently waiting for its first payment. */
+	const HELD_ORDER_META = 'urm_paypal_held_order';
+
 	const AWAITING_PAYMENT_META_PREFIX = 'urm_paypal_awaiting_payment_';
 
 	/** Lock name prefix for serializing subscription row writes across webhook, checkout, and cron. */
@@ -1243,11 +1246,34 @@ class NewPaypalService {
 	private function is_first_payment_due( $order ) {
 		return 'pending' === ( $order['status'] ?? '' )
 			&& 'on' !== ( $order['trial_status'] ?? '' )
-			&& (float) ( $order['total_amount'] ?? 0 ) > 0;
+			&& (float) ( $order['total_amount'] ?? 0 ) > 0
+			&& '' === $this->get_order_checkout_meta( $order['ID'], 'delayed_until' );
 	}
 
 	/**
-	 * Whether a PayPal payment covers the order's first charge; checkouts started before it was stored accept any amount.
+	 * Amount and currency PayPal must collect for an order's first charge.
+	 *
+	 * Falls back to the order's own server-computed total when the checkout never stored them (started before this check existed, or a failed write).
+	 *
+	 * @param array $order Local order.
+	 *
+	 * @return array Amount (float) and currency code.
+	 */
+	private function get_expected_first_charge( $order ) {
+		$amount   = (float) $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_order_amount' );
+		$currency = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_order_currency' );
+
+		if ( $amount > 0 && '' !== $currency ) {
+			return array( $amount, $currency );
+		}
+
+		$local_currency = $this->get_order_checkout_meta( $order['ID'], 'local_currency' );
+
+		return array( (float) ( $order['total_amount'] ?? 0 ), '' !== $local_currency ? $local_currency : (string) get_option( 'user_registration_payment_currency', 'USD' ) );
+	}
+
+	/**
+	 * Whether a PayPal payment covers the order's first charge.
 	 *
 	 * @param array  $order    Local order.
 	 * @param float  $amount   Paid amount.
@@ -1256,75 +1282,154 @@ class NewPaypalService {
 	 * @return bool
 	 */
 	private function covers_first_charge( $order, $amount, $currency ) {
-		$expected = (float) $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_order_amount' );
+		list( $expected, $expected_currency ) = $this->get_expected_first_charge( $order );
 
 		if ( $expected <= 0 ) {
-			return true;
+			return false;
 		}
 
 		$tolerance = in_array( strtoupper( $currency ), self::WHOLE_UNIT_CURRENCIES, true ) ? 1 : self::AMOUNT_TOLERANCE;
 
-		return $amount >= $expected - $tolerance && 0 === strcasecmp( $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_order_currency' ), $currency );
+		return $amount >= $expected - $tolerance && 0 === strcasecmp( $expected_currency, $currency );
 	}
 
 	/**
-	 * Leave a checkout unfulfilled until PayPal reports its first payment.
+	 * Leave a checkout unfulfilled until PayPal reports its first payment, under the subscription row lock.
 	 *
-	 * @param array  $order                  Local order.
-	 * @param array  $row                    Local subscription row.
+	 * @param int    $order_id               Local order ID.
 	 * @param string $paypal_subscription_id PayPal subscription ID.
 	 *
-	 * @return void
+	 * @return bool|null True when held, null when the order was settled meanwhile, false when the lock could not be taken.
 	 */
-	private function hold_checkout( $order, $row, $paypal_subscription_id ) {
-		update_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id, $order['ID'] );
-		$this->set_order_checkout_meta( $order['ID'], 'urm_paypal_first_payment_held', 1 );
+	private function hold_checkout( $order_id, $paypal_subscription_id ) {
+		$order = $this->members_orders_repository->retrieve( absint( $order_id ) );
+		if ( empty( $order ) ) {
+			return null;
+		}
 
-		// A new row needs the PayPal ID so it can be canceled while it waits; an upgrade keeps its current row untouched.
-		if ( ! empty( $row['ID'] ) && empty( $row['subscription_id'] ) && 'pending' === ( $row['status'] ?? '' ) ) {
-			$this->members_subscription_repository->update( $row['ID'], array( 'subscription_id' => $paypal_subscription_id ) );
+		$lock_name = self::SUBSCRIPTION_ROW_LOCK_PREFIX . $order['subscription_id'];
+		$lock      = $this->members_subscription_repository->acquire_lock( $lock_name, self::SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT );
+		if ( false === $lock ) {
+			return false;
+		}
+
+		try {
+			return $this->hold_checkout_locked( $order['ID'], $paypal_subscription_id );
+		} finally {
+			if ( true === $lock ) {
+				$this->members_subscription_repository->release_lock( $lock_name );
+			}
 		}
 	}
 
 	/**
-	 * ID of the completed PayPal transaction that pays an order's first charge.
+	 * Body of hold_checkout(), run while the subscription row lock is held.
+	 *
+	 * @param int    $order_id               Local order ID.
+	 * @param string $paypal_subscription_id PayPal subscription ID.
+	 *
+	 * @return bool|null True when held, null when the order is no longer waiting for a payment.
+	 */
+	private function hold_checkout_locked( $order_id, $paypal_subscription_id ) {
+		$order = $this->members_orders_repository->retrieve( absint( $order_id ) );
+		if ( empty( $order ) || ! $this->is_first_payment_due( $order ) ) {
+			return null;
+		}
+
+		$member_id = absint( $order['user_id'] );
+		update_user_meta( $member_id, self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id, $order['ID'] );
+		update_user_meta( $member_id, self::HELD_ORDER_META, $order['ID'] );
+
+		// A new row needs the PayPal ID so it can be canceled while it waits; an upgrade keeps its current row untouched.
+		$row = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
+		if ( ! empty( $row['ID'] ) && empty( $row['subscription_id'] ) && 'pending' === ( $row['status'] ?? '' ) ) {
+			$this->members_subscription_repository->update( $row['ID'], array( 'subscription_id' => $paypal_subscription_id ) );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Settle the first payment of a checkout when the buyer returns from PayPal.
+	 *
+	 * @param array  $order                  Local order.
+	 * @param array  $first_payment          Completed payment found at PayPal, empty when there is none.
+	 * @param string $paypal_subscription_id PayPal subscription ID.
+	 *
+	 * @return bool False when the return must stop without redirecting.
+	 */
+	private function settle_first_payment_on_return( $order, $first_payment, $paypal_subscription_id ) {
+		if ( empty( $first_payment ) ) {
+			return false !== $this->hold_checkout( $order['ID'], $paypal_subscription_id );
+		}
+
+		$result = $this->fulfill_awaited_checkout(
+			$paypal_subscription_id,
+			$first_payment['id'],
+			array(
+				'total'    => $first_payment['total'],
+				'currency' => $first_payment['currency'],
+			)
+		);
+
+		return null === $result || true === $result;
+	}
+	/**
+	 * The completed PayPal transaction that pays an order's first charge.
 	 *
 	 * @param array|WP_Error $response Subscription transactions response.
 	 * @param array          $order    Local order.
 	 *
-	 * @return string Empty when PayPal reports no such payment.
+	 * @return array Transaction `id`, `total` and `currency`; empty when PayPal reports no such payment.
 	 */
-	private function find_first_payment_id( $response, $order ) {
+	private function find_first_payment( $response, $order ) {
 		$transactions = ! is_wp_error( $response ) && ! empty( $response['transactions'] ) ? $response['transactions'] : array();
 
 		foreach ( $transactions as $transaction ) {
-			$gross = $transaction['amount_with_breakdown']['gross_amount'] ?? array();
+			$gross    = $transaction['amount_with_breakdown']['gross_amount'] ?? array();
+			$total    = (float) ( $gross['value'] ?? 0 );
+			$currency = (string) ( $gross['currency_code'] ?? '' );
+
 			if (
 				! empty( $transaction['id'] )
 				&& 'COMPLETED' === strtoupper( $transaction['status'] ?? '' )
-				&& $this->covers_first_charge( $order, (float) ( $gross['value'] ?? 0 ), (string) ( $gross['currency_code'] ?? '' ) )
+				&& $this->covers_first_charge( $order, $total, $currency )
 			) {
-				return sanitize_text_field( $transaction['id'] );
+				return array(
+					'id'       => sanitize_text_field( $transaction['id'] ),
+					'total'    => $total,
+					'currency' => $currency,
+				);
 			}
 		}
 
-		return '';
+		return array();
 	}
-
 	/**
 	 * Fulfill a checkout that was waiting for its first payment, now that PayPal reports the sale.
 	 *
 	 * @param string $paypal_subscription_id PayPal subscription ID.
 	 * @param string $transaction_id         PayPal sale ID.
 	 * @param array  $amount                 Sale amount, with `total` and `currency`.
+	 * @param bool   $verify_live            Whether to confirm the sale is still completed at PayPal first, for events replayed from history.
 	 *
-	 * @return bool|null|WP_Error Null when no checkout waits for this sale, false when a write failed, WP_Error when the sale does not cover the charge.
+	 * @return bool|null|WP_Error Null when no checkout waits for this sale, false when a write failed and the sale should be retried, WP_Error when the sale is final but cannot fulfill the checkout.
 	 */
-	private function fulfill_awaited_checkout( $paypal_subscription_id, $transaction_id, $amount ) {
+	private function fulfill_awaited_checkout( $paypal_subscription_id, $transaction_id, $amount, $verify_live = false ) {
 		$order_id = $this->orders_repository->get_order_id_by_meta( 'urm_paypal_subscription_paypal_id', $paypal_subscription_id );
 		$order    = $order_id ? $this->members_orders_repository->retrieve( $order_id ) : array();
 		if ( empty( $order ) || ! $this->is_first_payment_due( $order ) ) {
 			return null;
+		}
+
+		if ( $verify_live ) {
+			$sale = $this->get_paypal_sale_details( $transaction_id, $this->get_paypal_rest_credentials() );
+			if ( is_wp_error( $sale ) || ! isset( $sale['state'] ) ) {
+				return false;
+			}
+			if ( 'completed' !== $this->map_paypal_sale_state( $sale['state'] ) ) {
+				return new WP_Error( 'paypal_sale_not_completed' );
+			}
 		}
 
 		// Shared with the subscription webhook, so a hold cannot be written over a finished checkout.
@@ -1344,6 +1449,32 @@ class NewPaypalService {
 	}
 
 	/**
+	 * Whether a paid checkout still owns its subscription row, so its payment may change the row.
+	 *
+	 * @param array  $order                  Local order.
+	 * @param array  $row                    Subscription row the order belongs to.
+	 * @param string $paypal_subscription_id PayPal subscription ID of the checkout.
+	 * @param bool   $is_upgrade             Whether the checkout is the member's pending upgrade.
+	 *
+	 * @return bool
+	 */
+	private function checkout_owns_row( $order, $row, $paypal_subscription_id, $is_upgrade ) {
+		if ( empty( $row['ID'] ) || absint( $row['user_id'] ?? 0 ) !== absint( $order['user_id'] ) || 'paypal' !== ( $order['payment_method'] ?? '' ) || 'canceled' === ( $row['status'] ?? '' ) ) {
+			return false;
+		}
+
+		if ( $is_upgrade ) {
+			return true;
+		}
+
+		$process    = urm_get_membership_process( absint( $order['user_id'] ) );
+		$is_renewal = ! empty( $process['renew'] ) && in_array( $order['item_id'], $process['renew'], true );
+		$row_id     = (string) ( $row['subscription_id'] ?? '' );
+
+		return (int) $row['item_id'] === (int) $order['item_id'] && ( $is_renewal || '' === $row_id || $row_id === $paypal_subscription_id );
+	}
+
+	/**
 	 * Body of fulfill_awaited_checkout(), run while the subscription row lock is held.
 	 *
 	 * @param array  $order                  Local order, read under the lock.
@@ -1354,11 +1485,7 @@ class NewPaypalService {
 	 * @return bool|null|WP_Error Same as fulfill_awaited_checkout().
 	 */
 	private function fulfill_locked_checkout( $order, $paypal_subscription_id, $transaction_id, $amount ) {
-		// Scheduled downgrades carry neither mark and keep their own flow.
-		if (
-			! $this->is_first_payment_due( $order )
-			|| ( (float) $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_order_amount' ) <= 0 && ! $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_first_payment_held' ) )
-		) {
+		if ( empty( $order ) || ! $this->is_first_payment_due( $order ) ) {
 			return null;
 		}
 
@@ -1367,8 +1494,22 @@ class NewPaypalService {
 			return new WP_Error( 'paypal_first_payment_mismatch' );
 		}
 
-		$row = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
-		if ( empty( $row['ID'] ) || false === $this->members_subscription_repository->update(
+		$member_id  = absint( $order['user_id'] );
+		$row        = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
+		$upgrade    = array(
+			'current_membership_id' => $row['item_id'] ?? 0,
+			'membership'            => $order['item_id'],
+		);
+		$is_upgrade = ! empty( $row ) && $this->is_pending_upgrade( $member_id, $upgrade, $row );
+
+		// A paid sale that no longer matches the member's current plan is left for manual reconciliation.
+		if ( ! $this->checkout_owns_row( $order, $row, $paypal_subscription_id, $is_upgrade ) ) {
+			PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal sale %s paid order %d, but its checkout no longer owns the membership; nothing was changed. Reconcile manually.', $transaction_id, $order['ID'] ) );
+			return new WP_Error( 'paypal_stale_checkout' );
+		}
+
+		$previous_row = array_intersect_key( $row, array_flip( array( 'status', 'start_date', 'subscription_id' ) ) );
+		if ( false === $this->members_subscription_repository->update(
 			$row['ID'],
 			array(
 				'status'          => 'active',
@@ -1379,12 +1520,19 @@ class NewPaypalService {
 			return false;
 		}
 
-		// Completed last, so a failed write above leaves the order pending for the retry.
-		if ( ! $this->members_orders_repository->complete_pending_order( $order['ID'], $transaction_id ) ) {
+		// Snapshots stay until the switch succeeds, so a failure here is retried by the next delivery of the sale.
+		if ( $is_upgrade && ! $this->handle_upgrade_for_paypal( $member_id, $row['ID'] ) ) {
 			return false;
 		}
 
-		$member_id  = absint( $order['user_id'] );
+		// Completed last, so a failed write leaves the order pending for the retry; an applied upgrade cannot be undone, and the retry finishes it.
+		if ( ! $this->members_orders_repository->complete_pending_order( $order['ID'], $transaction_id ) ) {
+			if ( ! $is_upgrade ) {
+				$this->members_subscription_repository->update( $row['ID'], $previous_row );
+			}
+			return false;
+		}
+
 		$membership = $this->membership_repository->get_single_membership_by_ID( $order['item_id'] );
 		$metas      = json_decode( wp_unslash( $membership['meta_value'] ?? '' ), true );
 		$metas      = is_array( $metas ) ? $metas : array();
@@ -1396,19 +1544,29 @@ class NewPaypalService {
 			( new SubscriptionService() )->update_subscription_data_for_renewal( $this->members_subscription_repository->get_subscription_data_by_subscription_id( $row['ID'] ), $metas );
 		}
 
-		$upgrade = array(
-			'current_membership_id' => $row['item_id'],
-			'membership'            => $order['item_id'],
-		);
-		if ( $this->is_pending_upgrade( $member_id, $upgrade, $row ) ) {
-			$this->handle_upgrade_for_paypal( $member_id, $row['ID'] );
-		}
-
 		$this->send_payment_success_email( $order['ID'], $this->members_subscription_repository->get_subscription_data_by_subscription_id( $row['ID'] ), $metas, $member_id, $order['item_id'] );
 		( new MembersService() )->maybe_grant_pending_role( $member_id );
 		delete_user_meta( $member_id, self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id );
+		delete_user_meta( $member_id, self::HELD_ORDER_META );
 
 		return true;
+	}
+	/**
+	 * Whether an order may still be handled by the buyer's return from PayPal.
+	 *
+	 * @param array  $order                  Local order.
+	 * @param string $paypal_subscription_id PayPal subscription ID named by the return.
+	 *
+	 * @return bool True for a pending order, or a completed one that belongs to the returned PayPal subscription.
+	 */
+	private function is_returnable_order_status( $order, $paypal_subscription_id ) {
+		if ( 'pending' === $order['status'] ) {
+			return true;
+		}
+
+		$expected_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' );
+
+		return 'completed' === $order['status'] && '' !== $expected_id && hash_equals( $expected_id, (string) $paypal_subscription_id );
 	}
 
 	/**
@@ -1451,6 +1609,7 @@ class NewPaypalService {
 			return;
 		}
 
+		$paypal_subscription_id    = sanitize_text_field( isset( $_GET['subscription_id'] ) ? $_GET['subscription_id'] : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$supplied_hash             = isset( $url_params['hash'] ) ? $url_params['hash'] : '';
 		$paypal_verification_token = get_user_meta( $member_id, 'urm_paypal_verification_token', true );
 		$expected_hash             = wp_hash( $membership_id . ',' . $member_id . ',' . $local_order_id . ',' . $paypal_verification_token );
@@ -1481,7 +1640,7 @@ class NewPaypalService {
 			|| absint( $member_order['user_id'] ) !== $member_id
 			|| absint( $member_order['item_id'] ) !== $membership_id
 			|| 'paypal' !== $member_order['payment_method']
-			|| 'pending' !== $member_order['status']
+			|| ! $this->is_returnable_order_status( $member_order, $paypal_subscription_id )
 		) {
 			PaymentGatewayLogging::log_error(
 				'paypal',
@@ -1496,6 +1655,13 @@ class NewPaypalService {
 					JSON_PRETTY_PRINT
 				)
 			);
+			return;
+		}
+
+		// The sale webhook can finish the order before the buyer arrives; they still get logged in and sent on.
+		if ( 'completed' === $member_order['status'] ) {
+			$this->handle_auto_login_after_payment( $member_id );
+			ur_membership_redirect_to_thank_you_page( $member_id, $member_order );
 			return;
 		}
 
@@ -1540,18 +1706,17 @@ class NewPaypalService {
 			)
 		);
 
-		$order_token            = sanitize_text_field( isset( $_GET['token'] ) ? $_GET['token'] : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$paypal_subscription_id = sanitize_text_field( isset( $_GET['subscription_id'] ) ? $_GET['subscription_id'] : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$member_subscription    = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $member_order['subscription_id'] );
-		$is_renewing            = ! empty( $membership_process['renew'] ) && in_array( $member_order['item_id'], $membership_process['renew'], true );
-		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $url_params['current_membership_id'] ?? '' ] );
+		$order_token         = sanitize_text_field( isset( $_GET['token'] ) ? $_GET['token'] : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$member_subscription = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $member_order['subscription_id'] );
+		$is_renewing         = ! empty( $membership_process['renew'] ) && in_array( $member_order['item_id'], $membership_process['renew'], true );
+		$is_upgrading        = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $url_params['current_membership_id'] ?? '' ] );
 		// Also treat as one-time if PayPal returned a token with no subscription_id (proration upgrade).
 		$is_rest_one_time_payment = ( 'paid' === $member_order['order_type'] || 'one-time' === $membership_type )
 			|| ( ! empty( $order_token ) && empty( $paypal_subscription_id ) );
 
 		$payment_verified = false;
 		$is_deferred      = false;
-		$is_held          = false;
+		$is_settled       = false;
 
 		// if buyer already returned and internal order is completed, just redirect .
 		// if ( 'completed' === ( isset( $member_order['status'] ) ? $member_order['status'] : '' ) ) {
@@ -1749,16 +1914,9 @@ class NewPaypalService {
 				$this->get_paypal_rest_credentials()
 			);
 
-			// The sale webhook may have fulfilled the order while PayPal was being asked; running the steps again would repeat them.
-			if ( $this->is_local_order_completed( $member_order['ID'] ) ) {
-				$this->handle_auto_login_after_payment( $member_id );
-				ur_membership_redirect_to_thank_you_page( $member_id, $this->members_orders_repository->retrieve( $member_order['ID'] ) );
-				return;
-			}
-
-			$first_payment_id   = $this->find_first_payment_id( $txn_response, $member_order );
-			$transaction_id     = '' !== $first_payment_id ? $first_payment_id : $paypal_subscription_id;
-			$transaction_source = '' !== $first_payment_id ? 'subscription_transactions_api' : 'subscription_id_placeholder';
+			$first_payment      = $this->find_first_payment( $txn_response, $member_order );
+			$transaction_id     = ! empty( $first_payment ) ? $first_payment['id'] : $paypal_subscription_id;
+			$transaction_source = ! empty( $first_payment ) ? 'subscription_transactions_api' : 'subscription_id_placeholder';
 
 			PaymentGatewayLogging::log_general(
 				'paypal',
@@ -1781,48 +1939,47 @@ class NewPaypalService {
 			// Even a late approval must leave switching to cron, after outgoing billing is stopped.
 			$scheduled_id = ! empty( $member_subscription['ID'] ) ? get_user_meta( $member_id, self::SCHEDULED_SUBSCRIPTION_META_PREFIX . $member_subscription['ID'], true ) : '';
 			$is_downgrade = ! empty( $scheduled_id ) && $scheduled_id === $paypal_subscription_id;
-			$payment_key  = self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id;
+			$is_deferred  = false;
 
-			// ACTIVE at PayPal means approved, not paid.
 			if ( ! $is_downgrade && $this->is_first_payment_due( $member_order ) ) {
-				if ( '' === $first_payment_id ) {
-					$this->hold_checkout( $member_order, $member_subscription, $paypal_subscription_id );
-				} else {
-					delete_user_meta( $member_id, $payment_key );
-				}
-			}
-			$is_deferred = $is_downgrade || get_user_meta( $member_id, $payment_key, true );
-			$is_held     = $is_deferred && ! $is_downgrade && $this->is_first_payment_due( $member_order );
-
-			// Defer status update on scheduled downgrades; resolve trial or active status for immediate subscriptions.
-			$resolved_status = $is_deferred
-				? ( ! empty( $member_subscription['status'] ) ? $member_subscription['status'] : 'active' )
-				: ( 'on' === ( isset( $member_order['trial_status'] ) ? $member_order['trial_status'] : '' ) ? 'trial' : $new_status );
-
-			if ( ! $is_deferred ) {
-				if ( ! $this->members_orders_repository->complete_pending_order( $member_order['ID'], $transaction_id ) && ! $this->is_local_order_completed( $member_order['ID'] ) ) {
+				// ACTIVE at PayPal means approved, not paid: the locked finalizer settles it, or holds it until the sale arrives.
+				if ( ! $this->settle_first_payment_on_return( $member_order, $first_payment, $paypal_subscription_id ) ) {
 					return;
 				}
-
-				if ( ! empty( $member_subscription ) ) {
-					$row_update = array(
-						'status'          => $resolved_status,
-						'start_date'      => gmdate( 'Y-m-d 00:00:00' ),
-						'subscription_id' => sanitize_text_field( $paypal_subscription_id ),
-					);
-
-					$this->members_subscription_repository->update( $member_subscription['ID'], $row_update );
-				}
+				$is_settled      = true;
+				$resolved_status = ! empty( $first_payment ) ? 'active' : 'pending';
 			} else {
-				// Scheduled downgrade or unconfirmed first payment: the order stays pending until PayPal bills.
-				$this->members_orders_repository->update(
-					$member_order['ID'],
-					array(
-						'transaction_id' => $paypal_subscription_id,
-					)
-				);
-			}
+				$is_deferred = $is_downgrade || get_user_meta( $member_id, self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id, true );
 
+				// Defer status update on scheduled downgrades; resolve trial or active status for immediate subscriptions.
+				$resolved_status = $is_deferred
+					? ( ! empty( $member_subscription['status'] ) ? $member_subscription['status'] : 'active' )
+					: ( 'on' === ( isset( $member_order['trial_status'] ) ? $member_order['trial_status'] : '' ) ? 'trial' : $new_status );
+
+				if ( ! $is_deferred ) {
+					if ( ! $this->members_orders_repository->complete_pending_order( $member_order['ID'], $transaction_id ) && ! $this->is_local_order_completed( $member_order['ID'] ) ) {
+						return;
+					}
+
+					if ( ! empty( $member_subscription ) ) {
+						$row_update = array(
+							'status'          => $resolved_status,
+							'start_date'      => gmdate( 'Y-m-d 00:00:00' ),
+							'subscription_id' => sanitize_text_field( $paypal_subscription_id ),
+						);
+
+						$this->members_subscription_repository->update( $member_subscription['ID'], $row_update );
+					}
+				} else {
+					// Scheduled downgrade: the order stays pending until PayPal bills.
+					$this->members_orders_repository->update(
+						$member_order['ID'],
+						array(
+							'transaction_id' => $paypal_subscription_id,
+						)
+					);
+				}
+			}
 			PaymentGatewayLogging::log_transaction_success(
 				'paypal',
 				sprintf(
@@ -1857,13 +2014,13 @@ class NewPaypalService {
 		// Reload local subscription after any update.
 		$member_subscription = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $member_order['subscription_id'] );
 
-		if ( $is_renewing && ! $is_held && ! empty( $member_subscription ) ) {
+		if ( $is_renewing && ! $is_settled && ! empty( $member_subscription ) ) {
 			$subscription_service = new SubscriptionService();
 			$subscription_service->update_subscription_data_for_renewal( $member_subscription, $membership_metas );
 		}
 
 		// Deferred downgrades are unbilled until the switch-over date; send receipt only on real payment.
-		if ( ! $is_deferred ) {
+		if ( ! $is_deferred && ! $is_settled ) {
 			$this->send_payment_success_email( $member_order['ID'], $member_subscription, $membership_metas, $member_id, $membership_id );
 		}
 
@@ -1871,7 +2028,7 @@ class NewPaypalService {
 		// Redirect confirms payment here — grant it now instead of waiting for next login.
 		( new MembersService() )->maybe_grant_pending_role( $member_id );
 
-		if ( $is_upgrading && ! $is_held && ! empty( $member_subscription['ID'] ) ) {
+		if ( $is_upgrading && ! $is_settled && ! empty( $member_subscription['ID'] ) ) {
 			PaymentGatewayLogging::log_general(
 				'paypal',
 				sprintf(
@@ -2012,7 +2169,7 @@ class NewPaypalService {
 	 * @param int        $member_id
 	 * @param int|string $subscription_id
 	 *
-	 * @return void
+	 * @return bool False when the plan switch could not be saved; the stored upgrade data is kept so it can be retried.
 	 */
 	public function handle_upgrade_for_paypal( $member_id, $subscription_id ) {
 		$get_user_old_subscription = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
@@ -2057,10 +2214,6 @@ class NewPaypalService {
 						)
 					);
 				}
-
-				delete_user_meta( $member_id, 'urm_previous_order_data' );
-				delete_user_meta( $member_id, 'urm_previous_subscription_data' );
-				delete_user_meta( $member_id, 'urm_next_subscription_data' );
 			}
 
 			$subscription_data = $subscription_service->prepare_upgrade_subscription_data( $new_subscription_data['membership'], $new_subscription_data['member_id'], $new_subscription_data );
@@ -2068,10 +2221,19 @@ class NewPaypalService {
 			// A trial-plan upgrade is charged nothing, so it stays out of 'active' to preserve the trial state (order carries trial_status 'on', see OrderService).
 			$upgrade_order               = $this->orders_repository->get_order_by_subscription( $subscription_id );
 			$subscription_data['status'] = 'on' === ( isset( $upgrade_order['trial_status'] ) ? $upgrade_order['trial_status'] : '' ) ? 'trial' : 'active';
-			$this->subscription_repository->update( $subscription_id, $subscription_data );
+			if ( false === $this->subscription_repository->update( $subscription_id, $subscription_data ) ) {
+				PaymentGatewayLogging::log_error( 'paypal', sprintf( '[Member ID #%s] Upgrade could not be saved on subscription %s.', $member_id, $subscription_id ) );
+				return false;
+			}
+
+			if ( ! empty( $get_user_old_subscription['subscription_id'] ) ) {
+				delete_user_meta( $member_id, 'urm_previous_order_data' );
+				delete_user_meta( $member_id, 'urm_previous_subscription_data' );
+				delete_user_meta( $member_id, 'urm_next_subscription_data' );
+			}
 		} elseif ( ! empty( $new_subscription_data['delayed_until'] ) ) {
 			if ( ! $this->cancel_scheduled_subscription_on_approval( $member_id, $subscription_id ) ) {
-				return;
+				return false;
 			}
 		}
 
@@ -2096,6 +2258,8 @@ class NewPaypalService {
 				JSON_PRETTY_PRINT
 			)
 		);
+
+		return true;
 	}
 
 	/**
@@ -3098,17 +3262,27 @@ class NewPaypalService {
 			! empty( $checkout_order )
 			&& $this->is_first_payment_due( $checkout_order )
 			&& absint( $checkout_order['user_id'] ?? 0 ) === $member_id
-			&& (float) $this->get_order_checkout_meta( $checkout_order['ID'], 'urm_paypal_order_amount' ) > 0
 			&& $this->get_order_checkout_meta( $checkout_order['ID'], 'urm_paypal_subscription_paypal_id' ) === $paypal_subscription_id
-			&& '' === $this->find_first_payment_id( $this->get_paypal_subscription_transactions( $paypal_subscription_id, $this->get_paypal_rest_credentials() ), $checkout_order )
 		) {
-			// Re-read: the redirect completes orders without this lock.
-			if ( ! $this->is_local_order_completed( $checkout_order['ID'] ) ) {
-				$this->hold_checkout( $checkout_order, $member_subscription, $paypal_subscription_id );
+			// ACTIVE is approval, not payment; this handler already holds the row lock.
+			$payment = $this->find_first_payment( $this->get_paypal_subscription_transactions( $paypal_subscription_id, $this->get_paypal_rest_credentials() ), $checkout_order );
+			if ( empty( $payment ) ) {
+				$this->hold_checkout_locked( $checkout_order['ID'], $paypal_subscription_id );
 				return true;
 			}
-		}
 
+			$result = $this->fulfill_locked_checkout(
+				$this->members_orders_repository->retrieve( $checkout_order['ID'] ),
+				$paypal_subscription_id,
+				$payment['id'],
+				array(
+					'total'    => $payment['total'],
+					'currency' => $payment['currency'],
+				)
+			);
+
+			return false !== $result;
+		}
 		if ( 'active' === $new_status && get_user_meta( $member_id, self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id, true ) ) {
 			return true; // Only a recorded sale can activate this scheduled replacement.
 		}
@@ -5652,7 +5826,7 @@ class NewPaypalService {
 				continue;
 			}
 
-			$fulfilled = $this->fulfill_awaited_checkout( $paypal_subscription_id, $transaction_id, $resource['amount'] ?? array() );
+			$fulfilled = $this->fulfill_awaited_checkout( $paypal_subscription_id, $transaction_id, $resource['amount'] ?? array(), true );
 			if ( true === $fulfilled ) {
 				$subscriptions_to_sync[ $paypal_subscription_id ] = true;
 				++$count_updated;

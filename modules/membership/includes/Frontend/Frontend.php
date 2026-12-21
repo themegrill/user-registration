@@ -12,7 +12,9 @@ namespace WPEverest\URMembership\Frontend;
 
 use WPEverest\URMembership\Admin\Services\MembershipService;
 use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
+use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository;
 use WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository;
+use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService;
 use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
 use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 
@@ -355,6 +357,13 @@ class Frontend {
 		}
 
 		if ( empty( $next_subscription_data['delayed_until'] ) && 'paypal' === $next_subscription_data['payment_method'] ) {
+
+			// An approved upgrade still waiting for its first payment is not abandoned; its sale finishes it.
+			$held_order_id = absint( get_user_meta( $user_id, NewPaypalService::HELD_ORDER_META, true ) );
+			$held_order    = $held_order_id ? ( new MembersOrderRepository() )->retrieve( $held_order_id ) : array();
+			if ( ! empty( $held_order ) && 'pending' === $held_order['status'] ) {
+				return;
+			}
 
 			if ( isset( $prev_subscription_data['status'] ) && 'active' === $prev_subscription_data['status'] ) {
 				$membership_process = urm_get_membership_process( $user_id );

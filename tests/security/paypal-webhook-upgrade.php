@@ -1,7 +1,7 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Multiple WordPress test doubles share this fixture.
 /**
  * Isolated regression: a PayPal REST upgrade finishes from the subscription webhook when the buyer never returns to the site,
- * and no paid checkout is fulfilled before PayPal reports its first payment.
+ * and no paid checkout is fulfilled before PayPal reports a matching first payment.
  *
  * Runs the real subscription webhook handler; no live site, database or PayPal account is used.
  *
@@ -9,7 +9,7 @@
  */
 
 // Test doubles and hostile fixture inputs intentionally bypass production-only conventions.
-// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.FunctionComment.MissingParamTag, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Files.FileName.InvalidClassFileName, WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.WP.AlternativeFunctions.json_encode_json_encode, WordPress.DB.SlowDBQuery.slow_db_query_meta_value, Generic.Files.OneObjectStructurePerFile.MultipleFound, Generic.Classes.OpeningBraceSameLine.BraceOnNewLine, PEAR.NamingConventions.ValidClassName.Invalid, WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
+// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.FunctionComment.MissingParamTag, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Files.FileName.InvalidClassFileName, WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.WP.AlternativeFunctions.json_encode_json_encode, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.DB.SlowDBQuery.slow_db_query_meta_value, Generic.Files.OneObjectStructurePerFile.MultipleFound, Generic.Classes.OpeningBraceSameLine.BraceOnNewLine, PEAR.NamingConventions.ValidClassName.Invalid, WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
 
 namespace WPEverest\URMembership\Admin\Services {
 	class PaymentGatewayLogging {
@@ -29,6 +29,12 @@ namespace {
 		return json_encode( $value ); }
 	function get_user_meta( $user_id, $key ) {
 		return $GLOBALS['user_meta'][ $key ] ?? ''; }
+	function wp_doing_ajax() {
+		return false; }
+	function wp_doing_cron() {
+		return false; }
+	function get_current_user_id() {
+		return 9; }
 	function urm_get_membership_process() {
 		return $GLOBALS['process']; }
 	function update_user_meta( $user_id, $key, $value ) {
@@ -38,13 +44,20 @@ namespace {
 	function is_wp_error( $value ) {
 		return $value instanceof WP_Error; }
 	class WP_Error {
-		public function __construct( $code = '' ) {} }
+		public function __construct( $code = '' ) {}
+	}
+
+	// The constant comes from the real service so this stub cannot drift.
+	preg_match( "/const HELD_ORDER_META = '([^']+)'/", file_get_contents( dirname( __DIR__, 2 ) . '/modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php' ), $held_meta );
+	eval( 'namespace WPEverest\URMembership\Admin\Services\Paypal; class NewPaypalService { const HELD_ORDER_META = "' . $held_meta[1] . '"; }' );
 
 	class SubscriptionRows {
 		public function acquire_lock() {
 			return true; }
 		public function release_lock() {}
 		public function get_subscription_data_by_subscription_id() {
+			return $GLOBALS['row']; }
+		public function get_member_subscription() {
 			return $GLOBALS['row']; }
 		public function update( $id, $data ) {
 			if ( ! empty( $GLOBALS['row_write_fails'] ) ) {
@@ -67,7 +80,7 @@ namespace {
 		public function get_order_meta_by_order_id_and_meta_key( $order_id, $key ) {
 			return array( 'meta_value' => $GLOBALS['checkout_meta'][ $key ] ?? '' ); }
 		public function complete_pending_order( $order_id, $transaction_id ) {
-			if ( 'pending' !== $GLOBALS['order']['status'] ) {
+			if ( 'pending' !== $GLOBALS['order']['status'] || ! empty( $GLOBALS['order_complete_fails'] ) ) {
 				return false; }
 			$GLOBALS['order'] = array_merge(
 				$GLOBALS['order'],
@@ -81,22 +94,28 @@ namespace {
 			$GLOBALS['order'] = array_merge( $GLOBALS['order'], $data );
 			return 1; }
 	}
+	class_alias( 'OrderRows', 'WPEverest\URMembership\Admin\Repositories\MembersOrderRepository' );
+	class_alias( 'SubscriptionRows', 'WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository' );
 
 	$source = 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php';
 	eval(
 		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\MembersService; use WPEverest\URMembership\Admin\Services\SubscriptionService; use WP_Error; class WebhookHarness { public $members_subscription_repository, $members_orders_repository, $orders_repository, $membership_repository;'
-		. 'const SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT = 10; const AMOUNT_TOLERANCE = 0.01; const WHOLE_UNIT_CURRENCIES = array( "JPY" ); const TERMINAL_STATUSES = array( "canceled", "expired" ); const SCHEDULED_SUBSCRIPTION_META_PREFIX = "urm_scheduled_paypal_subscription_"; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; const SUBSCRIPTION_ROW_LOCK_PREFIX = "urm_paypal_subscription_webhook_";'
-		. 'public function handle_upgrade_for_paypal( $member_id, $row_id ) { $GLOBALS["upgraded"][] = array( $member_id, $row_id ); $GLOBALS["row"]["item_id"] = 8; $GLOBALS["process"] = array( "upgrade" => array() ); }'
+		. 'const SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT = 10; const AMOUNT_TOLERANCE = 0.01; const WHOLE_UNIT_CURRENCIES = array( "JPY" ); const TERMINAL_STATUSES = array( "canceled", "expired" ); const SCHEDULED_SUBSCRIPTION_META_PREFIX = "urm_scheduled_paypal_subscription_"; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; const HELD_ORDER_META = "urm_paypal_held_order"; const SUBSCRIPTION_ROW_LOCK_PREFIX = "urm_paypal_subscription_webhook_";'
+		. 'public function handle_upgrade_for_paypal( $member_id, $row_id ) { if ( ! empty( $GLOBALS["upgrade_fails"] ) ) { return false; } $GLOBALS["upgraded"][] = array( $member_id, $row_id ); $GLOBALS["row"]["item_id"] = 8; $GLOBALS["process"] = array( "upgrade" => array() ); return true; }'
 		. 'private function get_paypal_rest_credentials() { return array(); }'
 		. 'private function get_paypal_subscription_transactions() { return $GLOBALS["transactions"]; }'
 		. 'private function send_payment_success_email() { $GLOBALS["emails"][] = true; }'
-		. 'private function set_order_checkout_meta( $order_id, $key, $value ) { $GLOBALS["checkout_meta"][ $key ] = $value; }'
+		. 'private function get_paypal_sale_details() { return $GLOBALS["sale"]; }'
 		. security_function( $source, 'is_first_payment_due' )
 		. security_function( $source, 'hold_checkout' )
+		. security_function( $source, 'hold_checkout_locked' )
+		. security_function( $source, 'checkout_owns_row' )
+		. security_function( $source, 'get_expected_first_charge' )
+		. security_function( $source, 'map_paypal_sale_state' )
 		. security_function( $source, 'fulfill_locked_checkout' )
 		. security_function( $source, 'is_local_order_completed' )
 		. security_function( $source, 'covers_first_charge' )
-		. security_function( $source, 'find_first_payment_id' )
+		. security_function( $source, 'find_first_payment' )
 		. security_function( $source, 'fulfill_awaited_checkout' )
 		. security_function( $source, 'handle_subscription_webhook_event' )
 		. security_function( $source, 'process_subscription_webhook_event' )
@@ -115,9 +134,11 @@ namespace {
 	 * @param array $override State overrides.
 	 */
 	function upgrade_state( $override = array() ) {
+		unset( $GLOBALS['upgrade_fails'], $GLOBALS['order_complete_fails'], $GLOBALS['row_write_fails'] );
 		$GLOBALS['upgraded']      = array();
 		$GLOBALS['granted']       = array();
 		$GLOBALS['emails']        = array();
+		$GLOBALS['sale']          = array( 'state' => 'completed' );
 		$GLOBALS['transactions']  = array( 'transactions' => $override['transactions'] ?? array() );
 		$GLOBALS['row']           = array(
 			'ID'              => 3,
@@ -267,26 +288,118 @@ namespace {
 		upgrade_state( $paid + array( 'transactions' => $transactions ) );
 		security_assert( true === activated(), "Activation with {$label} is acknowledged" );
 		security_assert( 'pending' === $GLOBALS['order']['status'] && 'I-OLD' === $GLOBALS['row']['subscription_id'] && array() === $GLOBALS['upgraded'], "Activation with {$label} fulfills nothing" );
+		security_assert( 6 === ( $GLOBALS['user_meta']['urm_paypal_held_order'] ?? 0 ), "Activation with {$label} holds the checkout" );
 	}
 
+	upgrade_state( $paid );
 	security_assert( is_wp_error( sale( '1.00' ) ) && 'pending' === $GLOBALS['order']['status'], 'A short sale does not fulfill the waiting checkout' );
 	$GLOBALS['row_write_fails'] = true;
 	security_assert( false === sale( '20.00' ) && 'pending' === $GLOBALS['order']['status'], 'A failed write leaves the order pending so the sale is retried' );
 	$GLOBALS['row_write_fails'] = false;
+	$GLOBALS['upgrade_fails']   = true;
+	security_assert( false === sale( '20.00' ) && 'pending' === $GLOBALS['order']['status'] && array() === $GLOBALS['upgraded'], 'A failed plan switch leaves the order pending so the sale is retried' );
+	$GLOBALS['upgrade_fails'] = false;
 	security_assert( true === sale( '20.00' ), 'The first sale fulfills the waiting checkout' );
 	security_assert( 'completed' === $GLOBALS['order']['status'] && 'SALE1' === $GLOBALS['order']['transaction_id'], 'The order records the sale' );
 	security_assert( 'active' === $GLOBALS['row']['status'] && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'The paid upgrade is applied' );
-	security_assert( array( 9 ) === $GLOBALS['granted'] && 1 === count( $GLOBALS['emails'] ) && ! isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'The role and receipt follow the payment' );
+	security_assert( array( 9 ) === $GLOBALS['granted'] && 1 === count( $GLOBALS['emails'] ) && ! isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'], $GLOBALS['user_meta']['urm_paypal_held_order'] ), 'The role and receipt follow the payment' );
 	security_assert( null === sale( '20.00' ), 'A fulfilled checkout is not fulfilled twice' );
 
 	upgrade_state( $paid + array( 'transactions' => $txn( 'COMPLETED', '20.00' ) ) );
 	activated();
-	security_assert( 'completed' === $GLOBALS['order']['status'] && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'A completed first payment fulfills the checkout on activation' );
+	security_assert( 'completed' === $GLOBALS['order']['status'] && 'SALE1' === $GLOBALS['order']['transaction_id'] && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'A completed first payment found on activation fulfills the checkout with its real sale ID' );
+	security_assert( array( 9 ) === $GLOBALS['granted'] && 1 === count( $GLOBALS['emails'] ), 'Activation with a payment grants the role and sends the receipt' );
 
-	upgrade_state( array( 'order' => array( 'total_amount' => '20.00' ) ) );
-	$GLOBALS['checkout_meta']['urm_paypal_first_payment_held'] = 1;
-	security_assert( true === sale( '20.00' ), 'A held checkout that predates the stored amount is still fulfilled' );
+	// A new signup: the order write fails after the row was activated, so the row goes back.
+	$signup = $paid + array( 'process' => array() );
+	upgrade_state( $signup );
+	$GLOBALS['row']                  = array_merge(
+		$GLOBALS['row'],
+		array(
+			'status'          => 'pending',
+			'subscription_id' => '',
+			'item_id'         => 8,
+		)
+	);
+	$GLOBALS['order_complete_fails'] = true;
+	security_assert( false === sale( '20.00' ) && 'pending' === $GLOBALS['row']['status'] && '' === $GLOBALS['row']['subscription_id'], 'A failed order write puts the membership back to pending' );
 
+	// A late sale of a superseded checkout never changes the membership of a newer one.
+	$stale = array(
+		'a canceled membership'        => array(
+			'status'          => 'canceled',
+			'subscription_id' => 'I-NEW',
+			'item_id'         => 8,
+		),
+		'a newer PayPal subscription'  => array(
+			'subscription_id' => 'I-DIFFERENT',
+			'item_id'         => 10,
+		),
+		'a membership of another plan' => array( 'item_id' => 10 ),
+	);
+	foreach ( $stale as $label => $change ) {
+		upgrade_state( $paid + array( 'process' => array() ) );
+		$GLOBALS['row'] = array_merge( $GLOBALS['row'], $change );
+		$before         = $GLOBALS['row'];
+		security_assert( is_wp_error( sale( '20.00' ) ) && $before === $GLOBALS['row'] && 'pending' === $GLOBALS['order']['status'], "A late sale for {$label} changes nothing" );
+	}
+
+	// A checkout that never stored its amount is held to the order's own total.
 	upgrade_state( array( 'order' => array( 'total_amount' => '20.00' ) ) );
-	security_assert( null === sale( '20.00' ), 'A checkout that charges later, such as a scheduled downgrade, is left to its own flow' );
+	security_assert( is_wp_error( sale( '1.00' ) ) && 'pending' === $GLOBALS['order']['status'], 'A short sale for a checkout without a stored amount is refused' );
+	security_assert( true === sale( '20.00' ), 'A full sale for a checkout without a stored amount is accepted' );
+
+	// Scheduled downgrades are billed later and keep their own flow.
+	upgrade_state( array( 'order' => array( 'total_amount' => '20.00' ) ) );
+	$GLOBALS['checkout_meta']['delayed_until'] = '2027-01-01 00:00:00';
+	security_assert( null === sale( '20.00' ), 'A scheduled downgrade is left to its own flow' );
+
+	// A sale replayed from history is confirmed with PayPal first.
+	upgrade_state( $paid );
+	$GLOBALS['sale'] = array( 'state' => 'refunded' );
+	$harness         = harness();
+	$method          = new ReflectionMethod( $harness, 'fulfill_awaited_checkout' );
+	$method->setAccessible( true );
+	$replay = array(
+		'total'    => '20.00',
+		'currency' => 'USD',
+	);
+	security_assert( is_wp_error( $method->invoke( $harness, 'I-NEW', 'SALE1', $replay, true ) ) && 'pending' === $GLOBALS['order']['status'], 'A refunded sale replayed from history does not fulfill the checkout' );
+	$GLOBALS['sale'] = array( 'state' => 'completed' );
+	security_assert( true === $method->invoke( $harness, 'I-NEW', 'SALE1', $replay, true ) && 'completed' === $GLOBALS['order']['status'], 'A still completed sale replayed from history fulfills the checkout' );
+
+	// A hold never overwrites a checkout the sale already finished.
+	upgrade_state(
+		array(
+			'order'  => array(
+				'total_amount' => '20.00',
+				'status'       => 'completed',
+			),
+			'amount' => '20.00',
+		)
+	);
+	$harness = harness();
+	$method  = new ReflectionMethod( $harness, 'hold_checkout' );
+	$method->setAccessible( true );
+	security_assert( null === $method->invoke( $harness, 6, 'I-NEW' ) && ! isset( $GLOBALS['user_meta']['urm_paypal_held_order'] ), 'A hold does not land on a completed order' );
+
+	// The frontend cleanup keeps an upgrade that is only waiting for its payment.
+	eval( 'namespace WPEverest\URMembership\Frontend; use WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository; use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository; use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService; class FrontendProbe {' . security_function( 'modules/membership/includes/Frontend/Frontend.php', 'clear_upgrade_data' ) . '}' );
+	foreach ( array( true, false ) as $waiting ) {
+		upgrade_state( $paid );
+		$GLOBALS['user_meta']['urm_next_subscription_data']     = json_encode( array( 'payment_method' => 'paypal' ) );
+		$GLOBALS['user_meta']['urm_previous_subscription_data'] = json_encode(
+			array(
+				'status'  => 'active',
+				'item_id' => 7,
+			)
+		);
+		if ( $waiting ) {
+			$GLOBALS['user_meta']['urm_paypal_held_order'] = 6;
+		}
+		unset( $GLOBALS['user_meta']['urm_membership_process'] );
+		( new WPEverest\URMembership\Frontend\FrontendProbe() )->clear_upgrade_data();
+		$kept = ! isset( $GLOBALS['user_meta']['urm_membership_process'] );
+		security_assert( $waiting ? $kept : ( ! $kept && ! isset( $GLOBALS['user_meta']['urm_membership_process']['upgrade'][7] ) ), $waiting ? 'The upgrade waiting for payment is kept' : 'An abandoned upgrade is still cleared' );
+	}
 }
