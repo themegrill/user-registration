@@ -404,6 +404,9 @@ class UR_Install {
 			'5.1.5' => array(
 				'ur_update_515_redirect_thank_you_page_migrate',
 			),
+			'5.3.5' => array(
+				'ur_update_535_strip_membership_registration_password',
+			),
 		);
 
 		if ( defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE ) {
@@ -418,6 +421,9 @@ class UR_Install {
 				),
 				'6.0'   => array(
 					'urm_update_50_option_migrate',
+				),
+				'6.3.5' => array(
+					'ur_update_535_strip_membership_registration_password',
 				),
 			);
 		}

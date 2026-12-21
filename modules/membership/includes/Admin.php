@@ -571,6 +571,23 @@ if ( ! class_exists( 'Admin' ) ) :
 			return $data;
 		}
 
+		/**
+		 * Drop secrets that must not be written to user meta.
+		 *
+		 * The account already exists by the time paid registration is stored for later payment,
+		 * so the deferred welcome emails do not need the plaintext password.
+		 *
+		 * @since 5.3.5
+		 *
+		 * @param array $data Registration data decoded from the client `members_data`.
+		 * @return array Data without password fields.
+		 */
+		private function strip_registration_secrets( $data ) {
+			unset( $data['password'], $data['confirm_password'], $data['user_pass'] );
+
+			return $data;
+		}
+
 		public function process_membership_after_registration( $success_params, $valid_form_data, $form_id, $user_id ) {
 
 			// module active
@@ -884,7 +901,7 @@ if ( ! class_exists( 'Admin' ) ) :
 					// (payment_process=true), so the core login-gate setters never run before payment. Seed the gate
 					// now; the emails follow on completion via maybe_fire_deferred_after_register(). UR-4681.
 					$this->set_login_gate_for_pending_member( $member_id );
-					update_user_meta( $member_id, 'ur_membership_registration_data', $data );
+					update_user_meta( $member_id, 'ur_membership_registration_data', $this->strip_registration_secrets( $data ) );
 				}
 
 				$response_data = apply_filters(

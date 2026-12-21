@@ -482,6 +482,48 @@ function urm_update_50_option_migrate() {
  *
  * @return void
  */
+/**
+ * Remove plaintext passwords from stored membership registration payloads.
+ *
+ * @since 5.3.5
+ *
+ * @return void
+ */
+function ur_update_535_strip_membership_registration_password() {
+	global $wpdb;
+
+	$rows = $wpdb->get_results( "SELECT umeta_id, meta_value FROM {$wpdb->usermeta} WHERE meta_key = 'ur_membership_registration_data'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+
+	if ( empty( $rows ) ) {
+		return;
+	}
+
+	foreach ( $rows as $row ) {
+		$data = maybe_unserialize( $row->meta_value );
+		if ( ! is_array( $data ) ) {
+			continue;
+		}
+
+		$changed = false;
+		foreach ( array( 'password', 'confirm_password', 'user_pass' ) as $secret_key ) {
+			if ( array_key_exists( $secret_key, $data ) ) {
+				unset( $data[ $secret_key ] );
+				$changed = true;
+			}
+		}
+
+		if ( $changed ) {
+			$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$wpdb->usermeta,
+				array( 'meta_value' => maybe_serialize( $data ) ),
+				array( 'umeta_id' => (int) $row->umeta_id ),
+				array( '%s' ),
+				array( '%d' )
+			);
+		}
+	}
+}
+
 function ur_update_515_redirect_thank_you_page_migrate() {
 
 	if ( ! function_exists( 'ur_check_module_activation' ) || ! ur_check_module_activation( 'membership' ) ) {
