@@ -83,11 +83,14 @@ class PaymentGatewaysWebhookActions {
 	 * @return void
 	 */
 	public function handle_paypal_redirect_response() {
-		if ( ! isset( $_GET['ur-membership-return'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		// Some hosts block the old key, so new checkouts use urm_paypal_return; the old key still works for checkouts started before the update.
+		$return_key = isset( $_GET['urm_paypal_return'] ) ? 'urm_paypal_return' : 'ur-membership-return'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+		if ( ! isset( $_GET[ $return_key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return;
 		}
 
-		$get_params = base64_decode( sanitize_text_field( wp_unslash( $_GET['ur-membership-return'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$get_params = base64_decode( sanitize_text_field( wp_unslash( $_GET[ $return_key ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$payer_id   = isset( $_GET['PayerID'] ) ? sanitize_text_field( wp_unslash( $_GET['PayerID'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 		PaymentGatewayLogging::log_webhook_received(

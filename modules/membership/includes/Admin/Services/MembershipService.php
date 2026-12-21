@@ -99,6 +99,223 @@ class MembershipService {
 	}
 
 	/**
+	 * Whether a membership can be selected from the front end.
+	 *
+	 * Reuses the same active list the plan listings are built from, so a plan a site has hidden
+	 * through build_membership_list_frontend cannot be purchased either.
+	 *
+	 * @since 5.2.8
+	 *
+	 * @param int $membership_id Membership post ID.
+	 * @return bool True when the membership is published and active.
+	 */
+	public function is_membership_purchasable( $membership_id ) {
+		$membership_id = absint( $membership_id );
+
+		if ( ! $membership_id ) {
+			return false;
+		}
+
+		foreach ( $this->list_active_memberships() as $membership ) {
+			$id = isset( $membership['ID'] ) ? (int) $membership['ID'] : ( isset( $membership['id'] ) ? (int) $membership['id'] : 0 );
+
+			if ( $id === $membership_id ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Resolve the configured Free membership for Social Connect fallback assignment.
+	 *
+	 * Prefers the plan selected in Membership settings. Falls back to the first active
+	 * Free plan when the setting is empty or no longer valid.
+	 *
+	 * @since 5.3.0
+	 *
+	 * @return int Free membership post ID, or 0 when none is available.
+	 */
+	public function get_default_free_membership_id_for_social_connect() {
+		$configured_id = absint( get_option( 'user_registration_membership_social_connect_default_plan', 0 ) );
+		$free_ids      = array();
+
+		foreach ( $this->list_active_memberships() as $membership ) {
+			$type = isset( $membership['type'] ) ? $membership['type'] : '';
+			if ( 'free' !== $type ) {
+				continue;
+			}
+
+			$id = isset( $membership['ID'] ) ? absint( $membership['ID'] ) : 0;
+			if ( $id ) {
+				$free_ids[] = $id;
+			}
+		}
+
+		if ( empty( $free_ids ) ) {
+			return 0;
+		}
+
+		if ( $configured_id && in_array( $configured_id, $free_ids, true ) ) {
+			return $configured_id;
+		}
+
+		return (int) $free_ids[0];
+	}
+
+	/**
+	 * Assign the default Free membership to a Social Connect registrant who has no plan.
+	 *
+	 * Reuses create_membership_order_and_subscription so role, subscription and order
+	 * records match a normal Free registration.
+	 *
+	 * @since 5.3.0
+	 *
+	 * @param int $user_id Newly registered user ID.
+	 * @return array|false Assignment result array on success, false when skipped or failed.
+	 */
+	public function assign_default_free_membership_for_social_connect( $user_id ) {
+		$user_id = absint( $user_id );
+		$user    = get_userdata( $user_id );
+
+		if ( ! $user ) {
+			return false;
+		}
+
+		$members_subscription_repository = new MembersSubscriptionRepository();
+		$existing_subscriptions          = $members_subscription_repository->get_member_subscriptions( $user_id );
+
+		if ( ! empty( $existing_subscriptions ) ) {
+			return false;
+		}
+
+		$membership_id = $this->get_default_free_membership_id_for_social_connect();
+		if ( ! $membership_id ) {
+			$this->logger->error(
+				sprintf(
+					'Assign Free Membership is enabled for Social Connect but no active Free plan is available for user #%d.',
+					$user_id
+				),
+				array( 'source' => 'urm-social-connect-membership' )
+			);
+			return false;
+		}
+
+		$data = array(
+			'username'                => $user->user_login,
+			'email'                   => $user->user_email,
+			'membership'              => $membership_id,
+			'payment_method'          => 'free',
+			'start_date'              => gmdate( 'Y-m-d' ),
+			'is_initial_registration' => true,
+		);
+
+		$result = $this->create_membership_order_and_subscription( $data );
+
+		if ( empty( $result['status'] ) ) {
+			$this->logger->error(
+				sprintf(
+					'Failed to assign default Free membership (%1$d) to Social Connect user #%2$d: %3$s',
+					$membership_id,
+					$user_id,
+					isset( $result['message'] ) ? $result['message'] : 'unknown error'
+				),
+				array( 'source' => 'urm-social-connect-membership' )
+			);
+			return false;
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Whether a payment method is one the membership actually accepts.
+	 *
+	 * Shared by the registration, additional-purchase and upgrade paths so the three cannot drift.
+	 *
+	 * @since 5.2.8
+	 *
+	 * @param array  $membership_meta Decoded plan meta.
+	 * @param string $payment_method  Submitted payment method.
+	 * @param array  $data            Submitted purchase data, used for the full-discount check.
+	 * @return bool True when the payment method is valid for this plan.
+	 */
+	public function is_valid_payment_method_for_membership( $membership_meta, $payment_method, $data = array() ) {
+		$membership_type = isset( $membership_meta['type'] ) ? $membership_meta['type'] : 'unknown';
+
+		if ( 'free' === $membership_type ) {
+			// A free plan has no gateway, so only an empty or 'free' method is legitimate. Rejecting a
+			// forged gateway value keeps a free plan off the paid, deferred-role order path.
+			return '' === $payment_method || 'free' === $payment_method;
+		}
+
+		// UR-4386: 'free' on a paid plan is only valid when a 100% coupon zeroes a one-time plan.
+		if ( 'free' === $payment_method ) {
+			return $this->is_full_discount_free_order( $membership_type, $membership_meta, $data );
+		}
+
+		$configured_gateways = array();
+
+		if ( ! empty( $membership_meta['payment_gateways'] ) && is_array( $membership_meta['payment_gateways'] ) ) {
+			foreach ( $membership_meta['payment_gateways'] as $gateway_key => $gateway_data ) {
+				if ( isset( $gateway_data['status'] ) && 'on' === $gateway_data['status'] ) {
+					$configured_gateways[] = $gateway_key;
+				}
+			}
+		}
+
+		// Gateways enabled site-wide under Settings > Payments count as configured too.
+		$global_gateways     = array_keys( urm_get_all_active_payment_gateways( $membership_type ) );
+		$configured_gateways = array_unique( array_merge( $configured_gateways, $global_gateways ) );
+
+		return empty( $configured_gateways ) || in_array( $payment_method, $configured_gateways, true );
+	}
+
+	/**
+	 * Whether a 100% coupon has zeroed a one-time paid plan, making a free order legitimate.
+	 *
+	 * @since 5.2.8
+	 *
+	 * @param string $membership_type Membership type (free|paid|subscription).
+	 * @param array  $membership_meta Decoded plan meta.
+	 * @param array  $data            Submitted purchase data.
+	 * @return bool True when the order genuinely totals zero.
+	 */
+	private function is_full_discount_free_order( $membership_type, $membership_meta, $data ) {
+		if ( 'paid' !== $membership_type || empty( $data['coupon'] ) || ! ur_check_module_activation( 'coupon' ) ) {
+			return false;
+		}
+
+		// The coupon must be valid for this exact plan: active, in date, within its usage limit and mapped to the plan.
+		$plan_id  = absint( $data['membership'] ?? ( $data['selected_membership_id'] ?? 0 ) );
+		$response = ( new CouponService() )->validate(
+			array(
+				'coupon'        => sanitize_text_field( $data['coupon'] ),
+				'membership_id' => $plan_id,
+			)
+		);
+
+		if ( empty( $response['status'] ) ) {
+			return false;
+		}
+
+		$coupon_details = ur_get_coupon_details( sanitize_text_field( $data['coupon'] ) );
+
+		// This check guards an unpaid role grant, so a coupon record with no active flag does not count.
+		if ( empty( $coupon_details ) || empty( $coupon_details['coupon_status'] ) ) {
+			return false;
+		}
+
+		$plan_amount    = floatval( $membership_meta['amount'] ?? 0 );
+		$discount_type  = $coupon_details['coupon_discount_type'] ?? 'fixed';
+		$discount_value = floatval( $coupon_details['coupon_discount'] ?? 0 );
+		$discount       = ( 'percent' === $discount_type ) ? ( $plan_amount * $discount_value / 100 ) : $discount_value;
+
+		return ( $plan_amount > 0 ) && ( 0.0 === round( max( 0, $plan_amount - $discount ), 2 ) );
+	}
+
+	/**
 	 * Replace the old membership form shortcode with new registration form shortcode.
 	 *
 	 * @param int $form_id The form ID of the membership form which needs to be updated.
@@ -132,8 +349,9 @@ class MembershipService {
 			$members_data = $this->members_service->prepare_members_data( $data, 'frontend' );
 			$member       = get_user_by( 'login', $data['username'] );
 
-			// Update user source and add membership_role.
-			$members_data['defer_role'] = ! empty( $members_data['membership_data']['payment_method'] ) && 'free' !== $members_data['membership_data']['payment_method'];
+			// Update user source and add membership_role; a free plan always grants immediately.
+			$members_data['defer_role'] = 'free' !== ( $members_data['membership_data']['type'] ?? 'unknown' )
+				&& 'free' !== ( $members_data['membership_data']['payment_method'] ?? '' );
 			$this->members_service->update_user_meta( $members_data, $member->ID );
 
 			$subscription_service = new SubscriptionService();
@@ -435,6 +653,20 @@ class MembershipService {
 	}
 
 	/**
+	 * Whether this site's edition allows a plan type. Recurring (subscription) plans need Pro.
+	 *
+	 * Shared by the plan editor and the AI abilities, so the lock is the same everywhere.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param string $type Plan type: free, paid or subscription.
+	 * @return bool
+	 */
+	public static function is_plan_type_available( $type ) {
+		return 'subscription' !== $type || UR_PRO_ACTIVE;
+	}
+
+	/**
 	 * Validate Membership Data.
 	 *
 	 * @param array $data Membership data.
@@ -446,9 +678,26 @@ class MembershipService {
 			'status' => true,
 		);
 
-		if ( isset( $data['post_meta_data']['type'] ) && 'subscription' === $data['post_meta_data']['type'] && ! UR_PRO_ACTIVE ) {
+		if ( isset( $data['post_meta_data']['type'] ) && ! self::is_plan_type_available( $data['post_meta_data']['type'] ) ) {
 			$result['status']  = false;
 			$result['message'] = esc_html__( 'Subscription type is a paid feature.', 'user-registration' );
+
+			return $result;
+		}
+
+		$role = isset( $data['post_meta_data']['role'] ) ? sanitize_key( $data['post_meta_data']['role'] ) : '';
+
+		if ( ! empty( $role ) && ! wp_roles()->is_role( $role ) ) {
+			$result['status']  = false;
+			$result['message'] = esc_html__( 'The selected membership role does not exist.', 'user-registration' );
+
+			return $result;
+		}
+
+		// A plan's role is granted automatically on purchase, so only someone who may assign roles can attach a privileged one.
+		if ( ! empty( $role ) && ur_membership_is_privileged_role( $role ) && ! current_user_can( 'promote_users' ) ) {
+			$result['status']  = false;
+			$result['message'] = esc_html__( 'Sorry, you are not allowed to assign that role to a membership.', 'user-registration' );
 
 			return $result;
 		}
@@ -755,6 +1004,260 @@ class MembershipService {
 	}
 
 	/**
+	 * Subscription statuses that stop a plan from being deleted.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @return array
+	 */
+	public function get_delete_blocking_statuses() {
+		return apply_filters(
+			'urm_valid_membership_statuses',
+			array(
+				__( 'active', 'user-registration' ),
+				__( 'pending', 'user-registration' ),
+				__( 'trial', 'user-registration' ),
+			)
+		);
+	}
+
+	/**
+	 * Create a membership plan from the data the plan editor posts.
+	 *
+	 * Shared by the plan editor and the AI abilities, so a plan made either way is checked, saved and
+	 * synced to Stripe by the same code.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param array      $data      Plan data: post_data and post_meta_data, as the plan editor posts them.
+	 * @param array|null $rule_data Content access rule data, when the editor sends it.
+	 * @return array status (bool), and membership_id on success or message on failure.
+	 */
+	public function create_membership_plan( $data, $rule_data = null ) {
+		$is_stripe_enabled = urm_is_payment_gateway_configured( 'stripe' );
+		$data              = $this->prepare_membership_post_data( $data );
+
+		if ( isset( $data['status'] ) && ! $data['status'] ) {
+			return array(
+				'status'  => false,
+				'message' => $data['message'],
+			);
+		}
+
+		$data = apply_filters( 'ur_membership_after_create_membership_data_prepare', $data );
+
+		$new_membership_id = wp_insert_post( $data['post_data'] );
+
+		if ( ! $new_membership_id ) {
+			return array(
+				'status'  => false,
+				'message' => esc_html__( 'Sorry! There was an unexpected error while saving the membership data . ', 'user-registration' ),
+			);
+		}
+
+		if ( ! empty( $data['post_meta_data'] ) ) {
+			foreach ( $data['post_meta_data'] as $datum ) {
+				add_post_meta( $new_membership_id, $datum['meta_key'], $datum['meta_value'] );
+			}
+		}
+		$meta_data = json_decode( $data['post_meta_data']['ur_membership']['meta_value'], true );
+
+		if ( $is_stripe_enabled && 'free' !== $meta_data['type'] ) {
+			$stripe_service        = new StripeService();
+			$data['membership_id'] = $new_membership_id;
+			$membership_repository = new MembershipRepository();
+			$membership            = $membership_repository->get_single_membership_by_ID( $new_membership_id );
+			try {
+				$stripe_service->sync_product_and_price_in_stripe( $membership );
+			} catch ( \Exception $e ) {
+				wp_delete_post( $new_membership_id, true );
+
+				return array(
+					'status'  => false,
+					'message' => $e->getMessage(),
+				);
+			}
+		}
+
+		// Create or update content access rule if rule data provided.
+		if ( $rule_data && function_exists( 'urcr_create_or_update_membership_rule' ) ) {
+			$_POST['urcr_membership_access_rule_data'] = wp_unslash( wp_json_encode( $rule_data ) );
+			urcr_create_or_update_membership_rule( $new_membership_id, $rule_data );
+		}
+
+		return array(
+			'status'        => true,
+			'membership_id' => $new_membership_id,
+		);
+	}
+
+	/**
+	 * Update a membership plan from the data the plan editor posts.
+	 *
+	 * Shared by the plan editor and the AI abilities.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param array      $data      Plan data: post_data (with the ID) and post_meta_data.
+	 * @param array|null $rule_data Content access rule data, when the editor sends it.
+	 * @return array status (bool), and membership_id on success or message on failure.
+	 */
+	public function update_membership_plan( $data, $rule_data = null ) {
+		$is_stripe_enabled = urm_is_payment_gateway_configured( 'stripe' );
+		$data              = $this->prepare_membership_post_data( $data );
+
+		if ( isset( $data['status'] ) && ! $data['status'] ) {
+			return array(
+				'status'  => false,
+				'message' => $data['message'],
+			);
+		}
+
+		$data = apply_filters( 'ur_membership_after_create_membership_data_prepare', $data );
+
+		if ( $is_stripe_enabled ) {
+			$meta_data_check = json_decode( $data['post_meta_data']['ur_membership']['meta_value'], true );
+			if (
+				'free' !== $meta_data_check['type'] &&
+				isset( $meta_data_check['subscription']['duration'], $meta_data_check['subscription']['value'] ) &&
+				'year' === $meta_data_check['subscription']['duration'] &&
+				(int) $meta_data_check['subscription']['value'] > 3
+			) {
+				return array(
+					'status'  => false,
+					'message' => __( 'Stripe does not support yearly subscription periods greater than 3 years.', 'user-registration' ),
+				);
+			}
+		}
+
+		// Remember the plan as it is now, so a failed Stripe sync can put it back.
+		$before = $this->snapshot_plan( $data );
+
+		$updated_id = wp_insert_post( $data['post_data'] );
+
+		if ( ! $updated_id ) {
+			return array(
+				'status'  => false,
+				'message' => esc_html__( 'Sorry! There was an unexpected error while saving the membership data . ', 'user-registration' ),
+			);
+		}
+
+		if ( ! empty( $data['post_meta_data'] ) ) {
+			foreach ( $data['post_meta_data'] as $datum ) {
+				update_post_meta( $updated_id, $datum['meta_key'], $datum['meta_value'] );
+			}
+		}
+
+		$meta_data = json_decode( $data['post_meta_data']['ur_membership']['meta_value'], true );
+
+		if ( $is_stripe_enabled && 'free' !== $meta_data['type'] ) {
+			$stripe_service = new StripeService();
+			try {
+				$stripe_result = $stripe_service->sync_product_and_price_in_stripe(
+					array(
+						'ID'         => $updated_id,
+						'post_title' => $data['post_data']['post_title'],
+						'meta_value' => $meta_data,
+					)
+				);
+
+				if ( empty( $stripe_result['success'] ) ) {
+					$this->restore_plan( $before );
+
+					return array(
+						'status'  => false,
+						'message' => $stripe_result['message'] ?? __( 'Could not update product/price in Stripe.', 'user-registration' ),
+					);
+				}
+			} catch ( \Exception $e ) {
+				$this->restore_plan( $before );
+
+				return array(
+					'status'  => false,
+					'message' => $e->getMessage(),
+				);
+			}
+		}
+
+		// Create or update content access rule if rule data provided.
+		if ( $rule_data && function_exists( 'urcr_create_or_update_membership_rule' ) ) {
+			urcr_create_or_update_membership_rule( $updated_id, $rule_data );
+		}
+
+		return array(
+			'status'        => true,
+			'membership_id' => $updated_id,
+		);
+	}
+
+	/**
+	 * Remember a plan and the meta an update is about to change.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param array $data Plan data: post_data (with the ID) and post_meta_data.
+	 * @return array The post, and each meta value with whether it existed.
+	 */
+	private function snapshot_plan( $data ) {
+		$id     = isset( $data['post_data']['ID'] ) ? absint( $data['post_data']['ID'] ) : 0;
+		$before = array(
+			'post' => $id ? get_post( $id, ARRAY_A ) : null,
+			'meta' => array(),
+		);
+
+		foreach ( (array) ( $data['post_meta_data'] ?? array() ) as $datum ) {
+			$before['meta'][ $datum['meta_key'] ] = array(
+				'exists' => $id && metadata_exists( 'post', $id, $datum['meta_key'] ),
+				'value'  => $id ? get_post_meta( $id, $datum['meta_key'], true ) : '',
+			);
+		}
+
+		return $before;
+	}
+
+	/**
+	 * Put a plan back as it was before a failed update, so it matches Stripe again.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param array $before Result of snapshot_plan().
+	 */
+	private function restore_plan( $before ) {
+		if ( empty( $before['post']['ID'] ) ) {
+			return;
+		}
+
+		$id = (int) $before['post']['ID'];
+
+		wp_update_post( wp_slash( $before['post'] ) );
+
+		foreach ( $before['meta'] as $key => $old ) {
+			if ( $old['exists'] ) {
+				// wp_slash() offsets the wp_unslash() in update_post_meta(), which would break nested JSON strings.
+				update_post_meta( $id, $key, wp_slash( $old['value'] ) );
+			} else {
+				delete_post_meta( $id, $key );
+			}
+		}
+	}
+
+	/**
+	 * Count the members whose subscription stops the plan from being deleted.
+	 *
+	 * Shared by the plan delete and the AI abilities, so they agree.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param int $membership_id Membership ID.
+	 * @return int
+	 */
+	public function count_delete_blocking_members( $membership_id ) {
+		$result = $this->membership_repository->check_deletable_membership( $membership_id, $this->get_delete_blocking_statuses() );
+
+		return (int) ( $result['total'] ?? 0 );
+	}
+
+	/**
 	 * Delete membership if allowed.
 	 *
 	 * @param int $membership_id Membership ID.
@@ -766,18 +1269,9 @@ class MembershipService {
 			'status' => true,
 		);
 
-		$valid_membership_statuses = apply_filters(
-			'urm_valid_membership_statuses',
-			array(
-				__( 'active', 'user-registration' ),
-				__( 'pending', 'user-registration' ),
-				__( 'trial', 'user-registration' ),
-			)
-		);
+		$valid_membership_statuses = $this->get_delete_blocking_statuses();
 
-		$active_members = $this->membership_repository->check_deletable_membership( $membership_id, $valid_membership_statuses );
-
-		if ( $active_members['total'] > 0 ) {
+		if ( $this->count_delete_blocking_members( $membership_id ) > 0 ) {
 			$html  = '<p>' . __( 'You cannot delete a membership plan if it has active users assigned to it with any of the following statuses:', 'user-registration' ) . '</p>';
 			$html .= '<ul>';
 			foreach ( $valid_membership_statuses as $status ) {

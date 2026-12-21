@@ -11,7 +11,10 @@
 namespace WPEverest\URMembership\Frontend;
 
 use WPEverest\URMembership\Admin\Services\MembershipService;
+use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 use WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository;
+use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
+use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -21,6 +24,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Frontend Class
  */
 class Frontend {
+
+	/**
+	 * Membership type stored for plans that need no payment.
+	 */
+	private const FREE_MEMBERSHIP_TYPE = 'free';
+
+	/**
+	 * Seconds an upgrade guard counts as in flight, matching the retry window in SubscriptionService.
+	 */
+	private const UPGRADE_IN_PROGRESS_TTL = 15 * MINUTE_IN_SECONDS;
 
 	/**
 	 * Hook in tabs.
@@ -128,6 +141,27 @@ class Frontend {
 	}
 
 	/**
+	 * Whether Stripe's script is needed: Stripe is enabled with a publishable key and at least one active paid or subscription plan can be bought.
+	 *
+	 * @return bool
+	 */
+	private function is_stripe_script_needed() {
+		$stripe_settings = StripeService::get_stripe_settings();
+
+		if ( ! ur_string_to_bool( $stripe_settings['is_stipe_enabled'] ) || empty( $stripe_settings['publishable_key'] ) ) {
+			return false;
+		}
+
+		foreach ( ( new MembershipRepository() )->get_all_membership() as $membership ) {
+			if ( ! empty( $membership['meta_value']['type'] ) && self::FREE_MEMBERSHIP_TYPE !== $membership['meta_value']['type'] ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Enqueue scripts
 	 *
 	 * @since 1.0.0
@@ -139,7 +173,9 @@ class Frontend {
 		wp_enqueue_script( 'sweetalert2' );
 
 		wp_register_script( 'user-registration-membership-frontend-script', UR()->plugin_url() . '/assets/js/modules/membership/frontend/user-registration-membership-frontend' . $suffix . '.js', array( 'jquery' ), UR_VERSION, true );
-		wp_enqueue_script( 'user-registration-membership-stripe-v3', 'https://js.stripe.com/v3/', array() );
+		if ( $this->is_stripe_script_needed() ) {
+			wp_enqueue_script( 'user-registration-membership-stripe-v3', 'https://js.stripe.com/v3/', array() );
+		}
 		wp_enqueue_script( 'user-registration-membership-frontend-script' );
 		// Enqueue frontend styles here.
 		wp_register_style( 'user-registration-membership-frontend-style', UR()->plugin_url() . '/assets/css/modules/membership/user-registration-membership-frontend.css', array(), UR_VERSION );
@@ -251,6 +287,7 @@ class Frontend {
 			'i18n_coupon_invalid_error'                    => __( 'Coupon is Invalid.', 'user-registration' ),
 			'i18n_coupon_discount_message'                 => __( 'discount on membership has been applied.', 'user-registration' ),
 			'i18n_coupon_empty_error'                      => __( 'Coupon Field is empty.', 'user-registration' ),
+			'i18n_dismiss'                                 => __( 'Dismiss', 'user-registration' ),
 			'i18n_coupon_free_membership_error'            => __( 'Invalid membership type (Free).', 'user-registration' ),
 			'i18n_incomplete_stripe_setup_error'           => __( 'Stripe Payment stopped. Incomplete Stripe setup.', 'user-registration' ),
 			'i18n_bank_details_title'                      => __( 'Bank Details.', 'user-registration' ),
@@ -274,6 +311,7 @@ class Frontend {
 			'i18n_currency_not_supported_by'               => __( 'is not currently supported by', 'user-registration' ),
 			'i18n_choose_another_gateway_or_currency'      => __( 'Please choose another payment method or currency.', 'user-registration' ),
 			'i18n_no_gateway_available_for_currency'       => __( 'No payment gateway is currently available for %s. Please choose a different currency to continue.', 'user-registration' ),
+			'i18n_reactivate_error'                        => __( 'Could not reactivate your membership. Please try again or contact support.', 'user-registration' ),
 		);
 	}
 
@@ -289,13 +327,21 @@ class Frontend {
 	}
 
 	/**
-	 * clear_upgrade_data
-	 * If Paypal payment fails then clear meta's so user can try again
+	 * Clear stale upgrade state when an unconfirmed PayPal or Stripe upgrade is abandoned.
 	 *
 	 * @return void
 	 */
 	public function clear_upgrade_data() {
-		$user_id              = get_current_user_id();
+		// Never clear in-flight upgrade meta during AJAX, REST, or cron requests.
+		if ( wp_doing_ajax() || wp_doing_cron() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return;
+		}
+
+		$user_id = get_current_user_id();
+		if ( ! $user_id ) {
+			return;
+		}
+
 		$subscription_service = new MembersSubscriptionRepository();
 		$user_subscription    = $subscription_service->get_member_subscription( $user_id );
 		if ( empty( $user_subscription ) ) {
@@ -304,9 +350,13 @@ class Frontend {
 		$next_subscription_data = json_decode( get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );
 		$prev_subscription_data = json_decode( get_user_meta( $user_id, 'urm_previous_subscription_data', true ), true );
 
-		if ( ! empty( $next_subscription_data ) && empty( $next_subscription_data['delayed_until'] ) && ! empty( $next_subscription_data['payment_method'] ) && ( 'paypal' === $next_subscription_data['payment_method'] ) ) {
+		if ( empty( $next_subscription_data ) || empty( $next_subscription_data['payment_method'] ) ) {
+			return;
+		}
 
-			if ( $prev_subscription_data['status'] === 'active' ) {
+		if ( empty( $next_subscription_data['delayed_until'] ) && 'paypal' === $next_subscription_data['payment_method'] ) {
+
+			if ( isset( $prev_subscription_data['status'] ) && 'active' === $prev_subscription_data['status'] ) {
 				$membership_process = urm_get_membership_process( $user_id );
 
 				if ( ! empty( $membership_process ) && isset( $membership_process['upgrade'][ $prev_subscription_data['item_id'] ] ) ) {
@@ -314,6 +364,62 @@ class Frontend {
 					update_user_meta( $user_id, 'urm_membership_process', $membership_process );
 				}
 			}
+			return;
+		}
+
+		if ( 'stripe' !== $next_subscription_data['payment_method'] ) {
+			return;
+		}
+
+		$membership_process = urm_get_membership_process( $user_id );
+		$old_item_id        = absint( $prev_subscription_data['item_id'] ?? 0 );
+		$started_at         = (int) ( $membership_process['upgrade'][ $old_item_id ]['started_at'] ?? 0 );
+
+		// A checkout opened in another tab is still in flight; only a stale upgrade guard means it was abandoned.
+		if ( ( time() - $started_at ) < self::UPGRADE_IN_PROGRESS_TTL ) {
+			return;
+		}
+
+		$order_id          = absint( $next_subscription_data['order_id'] ?? 0 );
+		$orders_repository = new OrdersRepository();
+		$order             = $order_id ? $orders_repository->retrieve( $order_id ) : array();
+
+		if ( ! empty( $order ) && 'pending' === ( $order['status'] ?? '' ) ) {
+			$pending_sub = $orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'urm_pending_stripe_subscription_id' );
+			$has_pi      = ! empty( $order['transaction_id'] ) && 0 === strpos( (string) $order['transaction_id'], 'pi_' );
+
+			if ( ! empty( $pending_sub['meta_value'] ) || $has_pi ) {
+				( new StripeService() )->revert_subscription( $user_id );
+				return;
+			}
+
+			$orders_repository->settle_coupon_claim( $order_id, 'failed' );
+			$orders_repository->delete( $order_id );
+			$this->release_stripe_upgrade_state( $user_id, $old_item_id );
+		} elseif ( empty( $order ) || 'failed' === ( $order['status'] ?? '' ) ) {
+			$this->release_stripe_upgrade_state( $user_id, $old_item_id );
+		}
+	}
+
+	/**
+	 * Drop the stored upgrade snapshots and release the upgrade guard for a member.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param int $user_id     Member user ID.
+	 * @param int $old_item_id Membership ID the member is upgrading from.
+	 * @return void
+	 */
+	private function release_stripe_upgrade_state( $user_id, $old_item_id ) {
+		delete_user_meta( $user_id, 'urm_next_subscription_data' );
+		delete_user_meta( $user_id, 'urm_previous_subscription_data' );
+		delete_user_meta( $user_id, 'urm_previous_order_data' );
+		delete_user_meta( $user_id, 'urm_pending_role' );
+
+		$membership_process = urm_get_membership_process( $user_id );
+		if ( ! empty( $membership_process ) && isset( $membership_process['upgrade'][ $old_item_id ] ) ) {
+			unset( $membership_process['upgrade'][ $old_item_id ] );
+			update_user_meta( $user_id, 'urm_membership_process', $membership_process );
 		}
 	}
 

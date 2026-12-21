@@ -422,20 +422,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 
 							$userids = array_diff( $userids, array( get_current_user_id() ) );
 
-							/**
-							 * Check whether the user to be deleted has additional content in the site.
-							 *
-							 * @since 4.1
-							 */
-							$users_have_content = (bool) apply_filters( 'user_registration_users_have_additional_content', false, $userids );
-
-							if ( $userids && ! $users_have_content ) {
-								if ( $wpdb->get_var( "SELECT ID FROM {$wpdb->posts} WHERE post_author IN( " . implode( ',', $userids ) . ' ) LIMIT 1' ) ) {
-									$users_have_content = true;
-								} elseif ( $wpdb->get_var( "SELECT link_id FROM {$wpdb->links} WHERE link_owner IN( " . implode( ',', $userids ) . ' ) LIMIT 1' ) ) {
-									$users_have_content = true;
-								}
-							}
+							$users_have_content = UR_Admin_User_Manager::users_have_content( $userids );
 
 							if ( $users_have_content ) {
 								$redirect_url = add_query_arg(
@@ -455,23 +442,17 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 							$delete_count = 0;
 
 							foreach ( $userids as $id ) {
-								if ( ! current_user_can( 'delete_user', $id ) ) {
-									$user = get_userdata( $id );
-
-									$this->errors[] = new WP_Error(
-										'edit_users',
-										sprintf(
-										/* translators: %s: Username */
-											esc_html__( 'Sorry, you are not allowed to delete the user %s.', 'user-registration' ),
-											esc_html( $user->user_login )
-										)
-									);
+								try {
+									$deleted = ( new UR_Admin_User_Manager( $id ) )->delete();
+								} catch ( Exception $e ) {
+									$this->errors[] = new WP_Error( 'edit_users', $e->getMessage() );
 									continue;
 								}
 
-								// remove user profile picture and profile picture related information.
-								do_action( 'ur_remove_profile_pictures_and_metadata', $id );
-								wp_delete_user( $id );
+								if ( is_wp_error( $deleted ) ) {
+									$this->errors[] = $deleted;
+									continue;
+								}
 
 								++$delete_count;
 							}
@@ -610,18 +591,8 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 							foreach ( $userids as $user_id ) {
 								try {
 									$user_manager = new UR_Admin_User_Manager( $user_id );
-									$form_id      = ur_get_form_id_by_userid( $user_id );
-									$login_option = ur_get_single_post_meta( $form_id, 'user_registration_form_setting_login_options', get_option( 'user_registration_general_setting_login_options', 'default' ) );
 
-									$user_manager->approve();
-
-									if ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) {
-										update_user_meta( $user_id, 'ur_confirm_email', '1' );
-										delete_user_meta( $user_id, 'ur_confirm_email_token' );
-										if ( 'admin_approval_after_email_confirmation' === $login_option ) {
-											update_user_meta( $user_id, 'ur_admin_approval_after_email_confirmation', 'true' );
-										}
-									}
+									$user_manager->set_approval( true );
 
 									++$approval_count;
 								} catch ( Exception $e ) {
@@ -749,22 +720,12 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 							foreach ( $userids as $user_id ) {
 								try {
 									$user_manager = new UR_Admin_User_Manager( $user_id );
-									$form_id      = ur_get_form_id_by_userid( $user_id );
-									$login_option = ur_get_single_post_meta( $form_id, 'user_registration_form_setting_login_options', get_option( 'user_registration_general_setting_login_options', 'default' ) );
 
 									if ( current_user_can( 'manage_options' ) && $user_id === get_current_user_id() ) {
 										$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, Admin cannot deny themselves.', 'user_registration' ) );
 										continue;
 									}
-									$user_manager->deny();
-
-									if ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) {
-										update_user_meta( $user_id, 'ur_confirm_email', '0' );
-										delete_user_meta( $user_id, 'ur_confirm_email_token' );
-										if ( 'admin_approval_after_email_confirmation' === $login_option ) {
-											update_user_meta( $user_id, 'ur_admin_approval_after_email_confirmation', 'denied' );
-										}
-									}
+									$user_manager->set_approval( false );
 
 									++$denial_count;
 								} catch ( Exception $e ) {
@@ -1407,7 +1368,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				);
 
 				$actions['delete'] = sprintf(
-					'<a class="urm-deny" href="%s" rel="noreferrer noopener" target="_blank" data-wp-delete-url="%s">%s<span>%s</span></a>',
+					'<a class="urm-deny" href="%s" data-wp-delete-url="%s">%s<span>%s</span></a>',
 					esc_url( $delete_link ),
 					esc_url_raw( $wp_delete_url ),
 					'<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -1997,9 +1958,11 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				$meta_value = get_user_meta( $user_id, 'ur_payment_invoices', true );
 
 				if ( 'membership' !== $user_source && ! empty( $meta_value ) && is_array( $meta_value ) ) {
-					foreach ( $meta_value as $values ) {
+					// The View link needs each invoice's position in the stored list, so the keys are kept.
+					foreach ( ur_get_valid_payment_invoices( $meta_value, true ) as $invoice_index => $values ) {
 						$total_items[] = array(
 							'user_id'        => $user_id,
+							'invoice_index'  => $invoice_index,
 							'transaction_id' => $values['invoice_no'] ?? '',
 							'post_title'     => $values['invoice_plan'] ?? '',
 							'status'         => get_user_meta( $user_id, 'ur_payment_status', true ),
@@ -2046,7 +2009,21 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 									$currency   = isset( $payment['currency'] ) && '' !== $payment['currency'] ? $payment['currency'] : 'USD';
 
 									$symbol = $currencies[ $currency ]['symbol'];
-									$amount = ( ! empty( $currencies[ $currency ]['symbol_pos'] ) && 'left' === $currencies[ $currency ]['symbol_pos'] ) ? $symbol . number_format( $amount, 2 ) : number_format( $amount, 2 ) . $symbol;
+									$amount = ( ! empty( $currencies[ $currency ]['symbol_pos'] ) && 'left' === $currencies[ $currency ]['symbol_pos'] ) ? $symbol . number_format( (float) $amount, 2 ) : number_format( (float) $amount, 2 ) . $symbol;
+
+									// Form payments have no order row — payment history edit expects user_id + type=form.
+									$order_id  = absint( $payment['order_id'] ?? $payment['ID'] ?? $payment['id'] ?? 0 );
+									$edit_id   = $order_id ? $order_id : absint( $payment['user_id'] ?? $user_id );
+									$edit_type = $order_id ? 'order' : 'form';
+									$edit_args = array(
+										'page'   => 'member-payment-history',
+										'action' => 'edit',
+										'id'     => $edit_id,
+										'type'   => $edit_type,
+									);
+									if ( ! $order_id && isset( $payment['invoice_index'] ) ) {
+										$edit_args['invoice'] = absint( $payment['invoice_index'] );
+									}
 
 									?>
 									<tr>
@@ -2055,7 +2032,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 										<td><?php echo esc_html( $payment['payment_method'] ); ?></td>
 										<td class="status-<?php echo esc_attr( $payment['status'] ); ?>"><?php echo esc_html( ucfirst( $payment['status'] ) ); ?></td>
 										<td><?php echo ! empty( $payment['created_at'] ) ? esc_html( date_i18n( 'Y-m-d', strtotime( $payment['created_at'] ) ) ) : __( 'N/A', 'user-registration' ); ?></td>
-										<td><a href="<?php echo esc_url( admin_url( 'admin.php?page=member-payment-history&action=edit&id=' . ( $payment['ID'] ?? 0 ) ) ); ?>"><?php esc_html_e( 'View', 'user-registration' ); ?></a></td>
+										<td><a href="<?php echo esc_url( add_query_arg( $edit_args, admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'View', 'user-registration' ); ?></a></td>
 									</tr>
 									<?php
 								}

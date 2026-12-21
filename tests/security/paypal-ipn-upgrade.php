@@ -1,0 +1,213 @@
+<?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Multiple WordPress test doubles share this fixture.
+/**
+ * Isolated regression: legacy PayPal Standard upgrade IPNs complete the upgrade, and only for the upgrade the site started.
+ *
+ * Runs the real `handle_membership_paypal_ipn()`; no live site, database or PayPal account is used.
+ *
+ * @package UserRegistration/Tests
+ */
+
+// Test doubles and hostile fixture inputs intentionally bypass production-only conventions.
+// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.FunctionComment.MissingParamTag, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Files.FileName.InvalidClassFileName, WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.WP.AlternativeFunctions.json_encode_json_encode, WordPress.DateTime.RestrictedFunctions.date_date, Generic.Files.OneObjectStructurePerFile.MultipleFound, Generic.Classes.OpeningBraceSameLine.BraceOnNewLine, PEAR.NamingConventions.ValidClassName.Invalid, WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
+
+namespace WPEverest\URMembership\Admin\Services {
+	class PaymentGatewayLogging {
+		public static function __callStatic( $name, $args ) {
+			$GLOBALS['log_codes'][] = $args[2]['error_code'] ?? $name; }
+	}
+	class EmailService {
+		public function __call( $name, $args ) {}
+	}
+}
+
+namespace {
+	require __DIR__ . '/bootstrap.php';
+
+	const MERCHANT = 'shop@example.com';
+
+	function is_email( $value ) {
+		return false !== strpos( (string) $value, '@' ); }
+	function home_url() {
+		return 'https://site.test'; }
+	function wp_login_url() {
+		return 'https://site.test/login'; }
+	function esc_html__( $s ) {
+		return $s; }
+	function get_user_meta() {
+		return ''; }
+	function update_user_meta() {}
+	function delete_transient() {}
+	function do_action() {}
+	function urm_get_membership_process() {
+		return $GLOBALS['process']; }
+
+	$GLOBALS['options'] = array( 'user_registration_global_paypal_test_email_address' => MERCHANT );
+
+	class DoubleRepo {
+		public function __call( $name, $args ) {
+			if ( 'update' === $name ) {
+				$GLOBALS['updates'][] = $args;
+				return 1; }
+			return $GLOBALS['repo'][ $name ] ?? array();
+		}
+	}
+
+	eval(
+		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; class IpnHarness { public $members_orders_repository, $members_subscription_repository, $membership_repository, $orders_repository;'
+		. 'public function validate_ipn( $mode ) { return true; }'
+		. 'public function handle_upgrade_for_paypal( $member_id, $subscription_id ) { $GLOBALS["upgraded"][] = array( $member_id, $subscription_id ); }'
+		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'handle_membership_paypal_ipn' )
+		. '}'
+	);
+
+	/**
+	 * Member 9 upgrades row 3 from plan 7 to plan 8 through upgrade order 6; deliver one verified IPN for it.
+	 *
+	 * @param array $fields   IPN fields.
+	 * @param array $override Order, process and plan overrides.
+	 */
+	function deliver_ipn( $fields, $override = array() ) {
+		$order                                    = array_merge(
+			array(
+				'ID'              => 6,
+				'status'          => 'pending',
+				'user_id'         => 9,
+				'subscription_id' => 3,
+				'item_id'         => 8,
+				'total_amount'    => '15',
+			),
+			$override['order'] ?? array()
+		);
+		$GLOBALS['updates']                       = array();
+		$GLOBALS['upgraded']                      = array();
+		$GLOBALS['log_codes']                     = array();
+		$GLOBALS['process']                       = $override['process'] ?? array(
+			'upgrade' => array(
+				7 => array(
+					'from'            => 7,
+					'to'              => 8,
+					'subscription_id' => 3,
+				),
+			),
+		);
+		$GLOBALS['repo']                          = array(
+			'retrieve'                                 => $order,
+			'get_member_orders'                        => $order,
+			'complete_pending_order'                   => true,
+			'get_single_membership_by_ID'              => array(
+				'meta_value' => json_encode(
+					array(
+						'type'             => $override['type'] ?? 'subscription',
+						'amount'           => '20',
+						'payment_gateways' => array( 'paypal' => array( 'email' => MERCHANT ) ),
+					)
+				),
+				'post_title' => 'Gold',
+			),
+			'get_subscription_data_by_subscription_id' => array(
+				'ID'              => 3,
+				'item_id'         => $override['row_item'] ?? 7,
+				'status'          => 'active',
+				'subscription_id' => 'I-OLD',
+			),
+		);
+		$harness                                  = new WPEverest\URMembership\Admin\Services\Paypal\IpnHarness();
+		$harness->members_orders_repository       = new DoubleRepo();
+		$harness->members_subscription_repository = new DoubleRepo();
+		$harness->membership_repository           = new DoubleRepo();
+		$harness->orders_repository               = new DoubleRepo();
+		$harness->handle_membership_paypal_ipn( array_merge( array( 'custom' => $override['custom'] ?? '8-9-7-3-6' ), $fields ) );
+		return $GLOBALS['updates'];
+	}
+
+	// PayPal stamps IPNs in Pacific time; this is noon UTC today.
+	$today   = ( new DateTime( gmdate( 'Y-m-d 12:00:00' ), new DateTimeZone( 'UTC' ) ) )->setTimezone( new DateTimeZone( 'America/Los_Angeles' ) )->format( 'H:i:s M d, Y T' );
+	$signup  = array(
+		'txn_type'  => 'subscr_signup',
+		'business'  => MERCHANT,
+		'subscr_id' => 'I-NEW',
+	);
+	$payment = array(
+		'txn_type'       => 'subscr_payment',
+		'business'       => MERCHANT,
+		'subscr_id'      => 'I-NEW',
+		'txn_id'         => 'TX1',
+		'payment_status' => 'Completed',
+		'payment_date'   => $today,
+		'mc_gross'       => '15.00',
+		'mc_currency'    => 'USD',
+	);
+
+	$writes = deliver_ipn( $signup );
+	security_assert( ! in_array( 'IPN_CUSTOM_MISMATCH', $GLOBALS['log_codes'], true ), 'The signup IPN of an upgrade the site started is accepted' );
+	$stored = array(
+		'subscription_id' => 'I-NEW',
+		'start_date'      => date( 'Y-m-d 00:00:00' ),
+	);
+	security_assert( in_array( array( '3', $stored ), $writes, true ), 'The upgrade signup IPN stores the new PayPal subscription ID' );
+	security_assert( array() === $GLOBALS['upgraded'], 'The upgrade signup IPN does not switch the plan before a payment' );
+
+	// The signup IPN completed the order already; the payment IPN must still be accepted.
+	$writes    = deliver_ipn( $payment, array( 'order' => array( 'status' => 'completed' ) ) );
+	$completed = array(
+		'status'         => 'completed',
+		'transaction_id' => 'TX1',
+	);
+	security_assert( in_array( array( 6, $completed ), $writes, true ), 'The upgrade payment IPN completes the upgrade order' );
+	security_assert( array( array( '9', '3' ) ) === $GLOBALS['upgraded'], 'The upgrade payment IPN moves the member to the new plan' );
+
+	$writes = deliver_ipn( $payment );
+	security_assert( array( array( '9', '3' ) ) === $GLOBALS['upgraded'], 'An upgrade payment IPN that arrives before the signup IPN also moves the plan' );
+
+	$web_accept = array_merge( $payment, array( 'txn_type' => 'web_accept' ) );
+	deliver_ipn( $web_accept, array( 'type' => 'paid' ) );
+	security_assert( array( array( '9', '3' ) ) === $GLOBALS['upgraded'], 'A one-time upgrade paid in full moves the member to the new plan' );
+
+	// Anything the site did not start as this upgrade stays rejected.
+	$rejected = array(
+		'no upgrade started'         => array( 'process' => array( 'upgrade' => array() ) ),
+		'upgrade to another plan'    => array(
+			'process' => array(
+				'upgrade' => array(
+					7 => array(
+						'from'            => 7,
+						'to'              => 10,
+						'subscription_id' => 3,
+					),
+				),
+			),
+		),
+		'upgrade of another row'     => array(
+			'process' => array(
+				'upgrade' => array(
+					7 => array(
+						'from'            => 7,
+						'to'              => 8,
+						'subscription_id' => 4,
+					),
+				),
+			),
+		),
+		'order for another plan'     => array( 'order' => array( 'item_id' => 7 ) ),
+		'order of another member'    => array( 'order' => array( 'user_id' => 10 ) ),
+		'row not on the from plan'   => array( 'row_item' => 5 ),
+		'custom names another start' => array( 'custom' => '8-9-5-3-6' ),
+	);
+	foreach ( $rejected as $label => $override ) {
+		foreach ( array( $signup, $payment ) as $fields ) {
+			$writes = deliver_ipn( $fields, $override );
+			security_assert( array() === $writes && array() === $GLOBALS['upgraded'] && in_array( 'IPN_CUSTOM_MISMATCH', $GLOBALS['log_codes'], true ), "Rejected ({$label}): {$fields['txn_type']}" );
+		}
+	}
+
+	// An ordinary first payment on the plan the row already carries does not run the upgrade.
+	deliver_ipn(
+		$payment,
+		array(
+			'custom'  => '7-9-0-3-6',
+			'order'   => array( 'item_id' => 7 ),
+			'process' => array( 'upgrade' => array() ),
+		)
+	);
+	security_assert( ! in_array( 'IPN_CUSTOM_MISMATCH', $GLOBALS['log_codes'], true ) && array() === $GLOBALS['upgraded'], 'A first payment that is not an upgrade does not switch the plan' );
+}

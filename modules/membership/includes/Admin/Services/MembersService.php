@@ -147,7 +147,8 @@ class MembersService {
 		$response['user_data'] = array(
 			'user_login'    => ! empty( $data['username'] ) ? sanitize_text_field( $data['username'] ) : '',
 			'user_email'    => ! empty( $data['email'] ) ? sanitize_email( $data['email'] ) : '',
-			'user_pass'     => ! empty( $data['password'] ) ? $data['password'] : '',
+			// Core's login and reset flows hash the slashed password, so slash it here to match.
+			'user_pass'     => ! empty( $data['password'] ) ? wp_slash( $data['password'] ) : '',
 			'user_nicename' => ( ! empty( $data['firstname'] ) && ! empty( $data['lastname'] ) ) ? sanitize_text_field( $data['firstname'] ) . ' ' . sanitize_text_field( $data['lastname'] ) : '',
 			'display_name'  => ! empty( $data['username'] ) ? sanitize_text_field( $data['username'] ) : '',
 			'first_name'    => ! empty( $data['firstname'] ) ? sanitize_text_field( $data['firstname'] ) : '',
@@ -163,6 +164,7 @@ class MembersService {
 				'membership'     => absint( $data['membership'] ),
 				'start_date'     => date( 'Y-m-d', strtotime( $data['start_date'] ) ),
 				'payment_method' => sanitize_text_field( $data['payment_method'] ?? '' ),
+				'type'           => isset( $membership_meta['type'] ) ? sanitize_text_field( $membership_meta['type'] ) : 'unknown',
 			);
 
 			if ( isset( $data['is_purchasing_multiple'] ) ) {
@@ -236,10 +238,14 @@ class MembersService {
 		$user = new \WP_User( $new_user_id );
 		update_user_meta( $new_user_id, 'ur_registration_source', 'membership' );
 
+		$membership_id = ! empty( $data['membership_data']['membership'] ) ? absint( $data['membership_data']['membership'] ) : ( ! empty( $data['membership_data']['ID'] ) ? absint( $data['membership_data']['ID'] ) : 0 );
+
+		// Backstop: a plan authored by a role that cannot assign roles must not grant a privileged one.
+		$data['role'] = ur_membership_get_safe_role( isset( $data['role'] ) ? $data['role'] : '', $membership_id );
+
 		// UR-4573: Role handling on membership assignment.
 		// UR-4710: Paid memberships are still pending here — defer the role until payment is confirmed (maybe_grant_pending_role()).
 		if ( ! empty( $data['defer_role'] ) ) {
-			$membership_id = ! empty( $data['membership_data']['membership'] ) ? absint( $data['membership_data']['membership'] ) : ( ! empty( $data['membership_data']['ID'] ) ? absint( $data['membership_data']['ID'] ) : 0 );
 			update_user_meta(
 				$new_user_id,
 				'urm_pending_role',
@@ -278,6 +284,9 @@ class MembersService {
 			return;
 		}
 
+		// Re-check on read: the pending role may have been stored before this backstop existed.
+		$pending['role'] = ur_membership_get_safe_role( $pending['role'], $pending['membership_id'] );
+
 		$subscription_repository = new \WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository();
 		$subscription            = $subscription_repository->get_subscription_data_by_member_and_membership_id( $user_id, $pending['membership_id'] );
 
@@ -315,6 +324,11 @@ class MembersService {
 			return false;
 		}
 
+		// A member still waiting for admin approval, or disabled, must not be logged in here.
+		if ( ! ( new \UR_Admin_User_Manager( $user ) )->is_approved() || get_user_meta( $user_id, 'ur_disable_users', true ) ) {
+			return false;
+		}
+
 		$saved_hash = '';
 		if ( $check_just_created ) {
 			$saved_hash = get_transient( 'urm_pending_login_' . $user_id );
@@ -325,24 +339,16 @@ class MembersService {
 			if ( empty( $saved_hash ) ) {
 				return false;
 			}
-
-			$expected_hash = hash_hmac(
-				'sha256',
-				(string) $user_id,
-				wp_salt( 'auth' )
-			);
-
-			if ( ! hash_equals( $expected_hash, $saved_hash ) ) {
-				return false;
-			}
 		} else {
 
-			if ( ! wp_check_password( $password, $user->user_pass, $user_id ) ) {
+			// Registration stores the slashed password hash, while callers pass the JSON-decoded plain password.
+			if ( ! wp_check_password( wp_slash( $password ), $user->user_pass, $user_id ) ) {
 				return false;
 			}
 		}
 
 		delete_transient( 'urm_pending_login_' . $user_id );
+		ur_clear_pending_member_session( $user_id );
 		wp_clear_auth_cookie();
 		$remember = apply_filters( 'user_registration_autologin_remember_user', false );
 		wp_set_auth_cookie( $user_id, $remember );

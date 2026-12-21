@@ -204,7 +204,8 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 							</div>
 						</div>
 						<?php
-						$upgrade_style = ( ! isset( $membership_group['mode'] ) || ( isset( $membership_group['mode'] ) && ( empty( $membership_group['mode'] ) || 'upgrade' === $membership_group['mode'] ) ) ) ? '' : 'display:none;';
+						// The Upgrade action only waits for the Allow multiple memberships switch to be off. A group saved as single, or with no mode, shows it.
+						$upgrade_style = ( isset( $membership_group['mode'] ) && 'multiple' === $membership_group['mode'] ) ? 'display:none;' : '';
 						?>
 						<div class="ur-membership-enable-upgrade-container" style="<?php echo esc_attr( $upgrade_style ); ?>">
 							<div class="ur-membership-input-container ur-d-flex ur-p-1 ur-mt-3  <?php echo ( ! UR_PRO_ACTIVE || ! urm_check_if_plus_and_above_plan() ) ? 'upgradable-type' : ''; ?>" style="gap:20px">
@@ -325,16 +326,20 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 										<div class="ur-input-type-select ur-admin-template" style="width: 100%" >
 											<p class="ur-membership-upgrade-paths-info"  >
 												<?php
-												esc_html_e( 'Arrange memberships from lowest to highest tier. Users can upgrade from any membership to higher tiers in this sequence.', 'user-registration' );
+												esc_html_e( 'Drag to arrange memberships, highest tier at the top and lowest tier at the bottom. Users can upgrade from any membership to higher tiers in this sequence.', 'user-registration' );
 												?>
 												</p>
 											<div class="ur-field ur-d-flex" style="flex-wrap:nowrap;">
-												<div class="ur-sortable-box" style="flex:50%;" >
-													<ul class="ur-sortable-list">
-														<?php
-														echo $upgrade_order_html;
-														?>
-													</ul>
+												<div style="flex:50%;">
+													<span class="ur-upgrade-path-anchor"><?php esc_html_e( '↑ Highest tier', 'user-registration' ); ?></span>
+													<div class="ur-sortable-box">
+														<ul class="ur-sortable-list">
+															<?php
+															echo $upgrade_order_html;
+															?>
+														</ul>
+													</div>
+													<span class="ur-upgrade-path-anchor"><?php esc_html_e( '↓ Lowest tier', 'user-registration' ); ?></span>
 												</div>
 											</div>
 										</div>

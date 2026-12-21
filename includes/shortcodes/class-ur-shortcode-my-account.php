@@ -57,6 +57,7 @@ class UR_Shortcode_My_Account {
 	public static function output( $atts ) {
 
 		global $wp, $post;
+
 		wp_enqueue_script( 'tooltipster' );
 		wp_enqueue_script( 'user-registration' );
 		wp_enqueue_script( 'ur-common' );
@@ -407,8 +408,10 @@ class UR_Shortcode_My_Account {
 				$error_message = '';
 
 				if ( isset( $_GET['message'] ) && is_scalar( $_GET['message'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-					$error_message = sanitize_text_field(
-						rawurldecode( wp_unslash( $_GET['message'] ) )
+					$error_message = ur_escape_shortcodes(
+						sanitize_text_field(
+							rawurldecode( wp_unslash( $_GET['message'] ) )
+						)
 					);
 				}
 

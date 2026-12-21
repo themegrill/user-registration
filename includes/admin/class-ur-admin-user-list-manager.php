@@ -145,31 +145,9 @@ class UR_Admin_User_List_Manager {
 			$status       = $action;
 			$user_id      = isset( $_GET['user'] ) ? absint( $_GET['user'] ) : 0;
 			$user_manager = new UR_Admin_User_Manager( $user_id );
-			$login_option = ur_get_user_login_option( $user_id );
 
-			if ( 'approve' === $status ) {
-
-				$user_manager->approve();
-				$redirect = add_query_arg( array( 'approved' => 1 ), $redirect );
-				if ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) {
-					update_user_meta( $user_id, 'ur_confirm_email', '1' );
-					delete_user_meta( $user_id, 'ur_confirm_email_token' );
-					if ( 'admin_approval_after_email_confirmation' === $login_option ) {
-						update_user_meta( $user_id, 'ur_admin_approval_after_email_confirmation', 'true' );
-					}
-				}
-			} else {
-
-				$user_manager->deny();
-				$redirect = add_query_arg( array( 'denied' => 1 ), $redirect );
-				if ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) {
-					update_user_meta( $user_id, 'ur_confirm_email', '0' );
-					delete_user_meta( $user_id, 'ur_confirm_email_token' );
-					if ( 'admin_approval_after_email_confirmation' === $login_option ) {
-						update_user_meta( $user_id, 'ur_admin_approval_after_email_confirmation', 'denied' );
-					}
-				}
-			}
+			$user_manager->set_approval( 'approve' === $status );
+			$redirect = add_query_arg( array( 'approve' === $status ? 'approved' : 'denied' => 1 ), $redirect );
 
 			/**
 			 * Filter to modify redirect url
@@ -253,7 +231,14 @@ class UR_Admin_User_List_Manager {
 		$existing_non_urm_users = $users ? $users : 0;
 		if ( $existing_non_urm_users >= 5 && in_array( $current_screen->id, $ur_pages ) ) {
 			$utm_url = esc_url(
-				'https://wpuserregistration.com/features/profile-connect/?utm_source=admin-notices&utm_medium=profile-connect-addon-link&utm_campaign=' . UR()->utm_campaign
+				ur_utm_url(
+					'https://wpuserregistration.com/features/profile-connect/',
+					array(
+						'source'  => 'admin-notices',
+						'medium'  => 'button',
+						'content' => 'profile-connect',
+					)
+				)
 			);
 
 			?>
@@ -635,6 +620,8 @@ class UR_Admin_User_List_Manager {
 		if ( 'approve' !== $action && 'deny' !== $action && 'await_confirmation' !== $action ) {
 			return;
 		}
+
+		check_admin_referer( 'bulk-users' );
 
 		// Check if the current user has permissions to change approvation statuses.
 		if ( ! UR_Admin_User_Manager::is_user_allowed_to_change_status() ) {

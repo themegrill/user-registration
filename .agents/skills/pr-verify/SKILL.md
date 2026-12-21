@@ -1,0 +1,64 @@
+---
+name: pr-verify
+description: Mandatory cold, multi-file verification before creating a pull request, finishing a GitHub issue or bug fix, or reviewing a User Registration PR. Checks security invariants, Pro/addon contracts, migrations, PHP 7.4, and the changed behavior, then runs phpcs, JS or CSS checks when those files changed, and matching security regressions.
+---
+
+# PR verify
+
+Use this when creating or reviewing a PR. Form your own view from the code. Ignore the author's explanation of why the change is correct. When running `pr-verify` right after writing code in the same session, delegate it to a **fresh read-only subagent** (if your tool supports subagents) so it reviews cold without inheriting your reasoning.
+
+Do not inspect only added diff lines. Read each changed function in full, then search callers and callees.
+
+## 1. List the change
+
+From the plugin root:
+
+```sh
+git fetch origin develop
+git diff --name-only origin/develop...HEAD
+git status --porcelain
+```
+
+Include uncommitted files. Then read those files. For a security-sensitive path, also read the functions they call.
+
+## 2. Load the matching security notes
+
+Read `.agents/skills/ur-security/SKILL.md`. Then open only the references that match:
+
+| Changed paths | Also read |
+| --- | --- |
+| `modules/membership/`, `modules/stripe/`, `modules/paypal/`, `modules/payment-history/` | `.agents/skills/ur-security/references/membership-payments.md` |
+| `modules/content-restriction/`, `modules/content-drip/` | `.agents/skills/ur-security/references/content-restriction.md` |
+| Hooks, options, meta, tables, AJAX, REST, shortcodes, templates, `includes/class-ur-install.php`, `uninstall.php` | `.agents/skills/ur-security/references/contracts-and-ecosystem.md` |
+
+## 3. Check invariants
+
+In this order:
+
+- **Security.** Who can reach the code (logged out, which capability)? Input sanitized, output escaped late, `$wpdb->prepare()`, object ownership, `hash_equals()`, webhook verification before state changes, server-side price and plan, fail closed on gateway refusal. Match the change against the Patchstack catalog in the security skill.
+- **Contracts.** Renamed, removed, or re-signed hook, function, option, meta key, table, route, AJAX action, shortcode, or template `$args`. Dynamic hook names are in the contracts reference. Pro and add-ons are not in this checkout. Say so instead of guessing.
+- **Migrations.** A stored-value change without a versioned callback in `includes/class-ur-install.php`. A migration that is not idempotent.
+- **PHP 7.4 / WordPress 5.5.** Follow the compatibility floor in `AGENTS.md`.
+- **Generated files.** A hand-edit of `vendor/`, `*.min.js`, compiled CSS that has a sibling `.scss`, or `languages/*.pot`.
+- **Security test discipline.** Only ask for a new regression when the PR changes a trust boundary (see `.agents/skills/security-test/SKILL.md` anti-bloat rules); prefer adding assertions to an existing `tests/security/` file for that surface over creating a new file.
+
+## 4. Run the checks that match
+
+- **Behavior.** Reproduce the reported bug, or exercise the changed behavior, before calling the work done. Record what you ran and what you saw.
+- Changed `src/**/*.{js,jsx,ts,tsx}` or any `*.scss`: `pnpm exec prettier --check` on those files (`pnpm prettier` checks the same set). Changed `*.ts` or `*.tsx`: `pnpm typecheck`.
+- Changed `assets/**/*.js`: `pnpm exec grunt js`. Changed an `.scss` file that has a sibling `.css`: `pnpm exec grunt css`. Commit the `.css` and `-rtl.css` files grunt writes next to the SCSS. Do not commit `*.min.js` or `*.min.css`; release builds regenerate them. Never hand-edit generated files.
+- `php vendor/bin/phpcs -s -p` on changed PHP files only (if `vendor/bin/phpcs` is missing, run `composer install` first). Do not run `phpcbf` across a whole legacy file. Pre-existing violations on untouched lines are not part of this review; say so.
+- For each changed handler, `git grep -l <symbol> -- tests/security tests/e2e/specs` and run every matching case: `php tests/security/<case>.php`.
+- **A check that could not run means the gate is not passed.** Do not report "clean" if `phpcs`, a matching security test, prettier, typecheck, or a grunt rebuild was skipped or missing. If an existing `tests/security/` case already crashes on `origin/develop` from an outdated test double (pre-existing test rot, not caused by this PR), verify it fails identically on `origin/develop`, record it under **Not checked**, and do not mistake it for a PR regression.
+- Do not run the full Playwright suite unless asked. A spec that only wraps an isolated PHP case is `pnpm exec playwright test tests/e2e/specs/<file>`.
+
+## 5. Report
+
+Findings first, most severe first. For each: `file:line`, whether it is **confirmed** (you traced it) or **suspected** (say what you could not finish), and a concrete scenario (who does what, what happens).
+
+End with:
+
+- **Checked** — files, commands, and results you actually produced.
+- **Not checked** — Pro and add-on consumers, live e2e, or anything you did not run.
+
+If you find nothing, say so and still give both lists. An unrelated vulnerability goes in its own section. Do not fold it into the change.

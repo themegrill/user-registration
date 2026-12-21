@@ -103,7 +103,17 @@ if ( ! class_exists( 'UR_Settings_General' ) ) {
 									'desc_tip'  => true,
 									'field-key' => 'lost-password',
 								),
-								array(
+								ur_check_module_activation( 'membership' ) && ! get_option( 'user_registration_membership_pricing_page_id' ) && 'none' === UR_Settings_Membership::get_instance()->get_membership_plan_state() ? array(
+									'title'    => __( 'Membership Pricing Page', 'user-registration' ),
+									'desc'     => sprintf(
+										/* translators: %s - Admin URL to create a new membership plan */
+										__( '<strong>No membership plans yet.</strong> Create a membership plan to choose a pricing page. <a href="%s">Create a membership &rarr;</a>', 'user-registration' ),
+										esc_url( admin_url( 'admin.php?page=user-registration-membership&action=add_new_membership' ) )
+									),
+									'id'       => 'user_registration_membership_pricing_page_notice',
+									'type'     => 'link',
+									'desc_tip' => false,
+								) : array(
 									'title'    => __( 'Membership Pricing Page', 'user-registration' ),
 									'desc'     => sprintf( __( 'Displays all available membership plans and pricing options. Users can view and select which membership to purchase. Add the Membership Pricing block or [%s] shortcode to this page.', 'user-registration' ), apply_filters( 'user_registration_membership_pricing_shortcode_tag', 'user_registration_membership_pricing' ) ),
 									//phpcs:ignore

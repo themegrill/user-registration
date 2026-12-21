@@ -2262,6 +2262,14 @@
 												response.success === true
 											) {
 												type = "message";
+												$this
+													.find(".profile-pic-remove")
+													.hide();
+												$this
+													.find(
+														".user_registration_profile_picture_upload"
+													)
+													.show();
 												if (
 													typeof response.data
 														.profile_pic_id !==
@@ -2297,11 +2305,14 @@
 															.find(
 																".profile-pic-remove"
 															)
-															.data(
-																"attachment-id",
-																response.data
-																	.profile_pic_id
-															);
+															.data({
+																"attachment-id":
+																	response.data
+																		.profile_pic_id,
+																"saved-attachment-id":
+																	response.data
+																		.profile_pic_id
+															});
 													}
 												}
 											}
@@ -2606,7 +2617,7 @@
 							'<div class="user-registration-membership-notice__container">' +
 								'<div class="ur-toaster user-registration-membership-notice__red">' +
 									'<span class="user-registration-membership-notice__message"></span>' +
-									'<span class="user-registration-membership__close_notice">&times;</span>' +
+									'<button type="button" class="user-registration-membership__close_notice" aria-label="' + (user_registration_params.ursL10n.dismiss || "Dismiss") + '">&times;</button>' +
 								"</div>" +
 							"</div>"
 						);
@@ -2656,10 +2667,15 @@
 							$(this).closest("form")[0].submit();
 						}
 					});
-				if ($(".ur-flatpickr-field").length) {
+				if ($("input.ur-flatpickr-field").length) {
 					// create an array to store the flatpickr instances.
 					var flatpickrInstances = [];
-					$(".ur-flatpickr-field").each(function () {
+					// Static arrows: flatpickr would otherwise read these from data attributes and write them via innerHTML.
+					var flatpickrPrevArrow =
+						"<svg version='1.1' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 17 17'><g></g><path d='M5.207 8.471l7.146 7.147-0.707 0.707-7.853-7.854 7.854-7.853 0.707 0.707-7.147 7.146z' /></svg>";
+					var flatpickrNextArrow =
+						"<svg version='1.1' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 17 17'><g></g><path d='M13.207 8.472l-7.854 7.854-0.707-0.707 7.146-7.146-7.146-7.148 0.707-0.707 7.854 7.854z' /></svg>";
+					$("input.ur-flatpickr-field").each(function () {
 						var field = $(this);
 						// check if flatpickr has already been initialized for the field.
 						var instance = flatpickrInstances.find(function (i) {
@@ -2716,6 +2732,8 @@
 							// flatpickr has not been initialized for the field, so create a new instance.
 							instance = field.flatpickr({
 								disableMobile: true,
+								prevArrow: flatpickrPrevArrow,
+								nextArrow: flatpickrNextArrow,
 								onChange: function (
 									selectedDates,
 									dateString,
@@ -3215,6 +3233,8 @@
 	 * @since 5.0.0
 	 */
 	function calculate_total(membershipData, taxRate) {
+		taxRate = Number(taxRate);
+		taxRate = Number.isFinite(taxRate) && taxRate >= 0 && taxRate <= 100 ? taxRate : 0;
 		var total_input = $("#ur-membership-total");
 
 		let membershipPrice = parseFloat(membershipData.total);
@@ -3265,19 +3285,14 @@
 
 		$("#ur-tax-details").remove();
 
-		var taxDetailsInput =
-			'<input type="hidden" ' +
-			'id="ur-tax-details" ' +
-			'name="ur_tax_details" ' +
-			'data-tax-rate="' +
-			taxRate +
-			'" ' +
-			'data-tax-calculation-method="' +
-			user_registration_params.tax_calculation_method +
-			'" ' +
-			'data-total="' +
-			total +
-			'">';
+		var taxDetailsInput = $("<input>", {
+			type: "hidden",
+			id: "ur-tax-details",
+			name: "ur_tax_details",
+			"data-tax-rate": taxRate,
+			"data-tax-calculation-method": user_registration_params.tax_calculation_method,
+			"data-total": total,
+		});
 
 		total_input.after(taxDetailsInput);
 	}
@@ -3433,7 +3448,7 @@ jQuery(document).ready(function ($) {
 		return;
 	}
 
-	$(document).on("focus", ".ur-flatpickr-field", function () {
+	$(document).on("focus", "input.ur-flatpickr-field", function () {
 		var $input = $(this);
 
 		setTimeout(function () {
@@ -3459,3 +3474,4 @@ jQuery(document).ready(function ($) {
 function convert_to_array($object) {
 	return Object.values($object).reverse().slice(2).reverse();
 }
+
