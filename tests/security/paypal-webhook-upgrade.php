@@ -47,6 +47,8 @@ namespace {
 		public function get_subscription_data_by_subscription_id() {
 			return $GLOBALS['row']; }
 		public function update( $id, $data ) {
+			if ( ! empty( $GLOBALS['row_write_fails'] ) ) {
+				return false; }
 			$GLOBALS['row'] = array_merge( $GLOBALS['row'], $data );
 			return 1; }
 	}
@@ -83,12 +85,16 @@ namespace {
 	$source = 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php';
 	eval(
 		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\MembersService; use WPEverest\URMembership\Admin\Services\SubscriptionService; use WP_Error; class WebhookHarness { public $members_subscription_repository, $members_orders_repository, $orders_repository, $membership_repository;'
-		. 'const SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT = 10; const TERMINAL_STATUSES = array( "canceled", "expired" ); const SCHEDULED_SUBSCRIPTION_META_PREFIX = "urm_scheduled_paypal_subscription_"; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; const SUBSCRIPTION_ROW_LOCK_PREFIX = "urm_paypal_subscription_webhook_";'
+		. 'const SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT = 10; const AMOUNT_TOLERANCE = 0.01; const WHOLE_UNIT_CURRENCIES = array( "JPY" ); const TERMINAL_STATUSES = array( "canceled", "expired" ); const SCHEDULED_SUBSCRIPTION_META_PREFIX = "urm_scheduled_paypal_subscription_"; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; const SUBSCRIPTION_ROW_LOCK_PREFIX = "urm_paypal_subscription_webhook_";'
 		. 'public function handle_upgrade_for_paypal( $member_id, $row_id ) { $GLOBALS["upgraded"][] = array( $member_id, $row_id ); $GLOBALS["row"]["item_id"] = 8; $GLOBALS["process"] = array( "upgrade" => array() ); }'
 		. 'private function get_paypal_rest_credentials() { return array(); }'
 		. 'private function get_paypal_subscription_transactions() { return $GLOBALS["transactions"]; }'
 		. 'private function send_payment_success_email() { $GLOBALS["emails"][] = true; }'
+		. 'private function set_order_checkout_meta( $order_id, $key, $value ) { $GLOBALS["checkout_meta"][ $key ] = $value; }'
 		. security_function( $source, 'is_first_payment_due' )
+		. security_function( $source, 'hold_checkout' )
+		. security_function( $source, 'fulfill_locked_checkout' )
+		. security_function( $source, 'is_local_order_completed' )
 		. security_function( $source, 'covers_first_charge' )
 		. security_function( $source, 'find_first_payment_id' )
 		. security_function( $source, 'fulfill_awaited_checkout' )
@@ -151,6 +157,7 @@ namespace {
 		);
 	}
 
+	/** Real handlers over the in-memory rows. */
 	function harness() {
 		$harness                                  = new WPEverest\URMembership\Admin\Services\Paypal\WebhookHarness();
 		$harness->members_subscription_repository = new SubscriptionRows();
@@ -161,6 +168,7 @@ namespace {
 		return $harness;
 	}
 
+	/** Deliver the first sale of I-NEW for the given amount. */
 	function sale( $total, $currency = 'USD' ) {
 		$harness = harness();
 		$method  = new ReflectionMethod( $harness, 'fulfill_awaited_checkout' );
@@ -262,6 +270,9 @@ namespace {
 	}
 
 	security_assert( is_wp_error( sale( '1.00' ) ) && 'pending' === $GLOBALS['order']['status'], 'A short sale does not fulfill the waiting checkout' );
+	$GLOBALS['row_write_fails'] = true;
+	security_assert( false === sale( '20.00' ) && 'pending' === $GLOBALS['order']['status'], 'A failed write leaves the order pending so the sale is retried' );
+	$GLOBALS['row_write_fails'] = false;
 	security_assert( true === sale( '20.00' ), 'The first sale fulfills the waiting checkout' );
 	security_assert( 'completed' === $GLOBALS['order']['status'] && 'SALE1' === $GLOBALS['order']['transaction_id'], 'The order records the sale' );
 	security_assert( 'active' === $GLOBALS['row']['status'] && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'The paid upgrade is applied' );
@@ -271,6 +282,10 @@ namespace {
 	upgrade_state( $paid + array( 'transactions' => $txn( 'COMPLETED', '20.00' ) ) );
 	activated();
 	security_assert( 'completed' === $GLOBALS['order']['status'] && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'A completed first payment fulfills the checkout on activation' );
+
+	upgrade_state( array( 'order' => array( 'total_amount' => '20.00' ) ) );
+	$GLOBALS['checkout_meta']['urm_paypal_first_payment_held'] = 1;
+	security_assert( true === sale( '20.00' ), 'A held checkout that predates the stored amount is still fulfilled' );
 
 	upgrade_state( array( 'order' => array( 'total_amount' => '20.00' ) ) );
 	security_assert( null === sale( '20.00' ), 'A checkout that charges later, such as a scheduled downgrade, is left to its own flow' );
