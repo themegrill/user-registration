@@ -209,6 +209,10 @@ class URCR_Syndication_Restriction {
 			return $excerpt;
 		}
 
+		if ( urcr_is_paywall_teaser_visible( $post->ID ) ) {
+			return $excerpt;
+		}
+
 		return self::is_access_granted( $post ) ? $excerpt : '';
 	}
 
@@ -243,7 +247,7 @@ class URCR_Syndication_Restriction {
 			return $content;
 		}
 
-		if ( self::is_access_granted( $post ) ) {
+		if ( self::is_access_granted( $post ) || urcr_is_paywall_teaser_visible( $post->ID ) ) {
 			return $content;
 		}
 

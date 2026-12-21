@@ -872,6 +872,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 					);
 					$target_post->post_content = ob_get_clean();
 					$target_post->post_excerpt = '';
+					urcr_paywall_teaser_posts( $target_post->ID );
 
 					return true;
 				}
@@ -2343,6 +2344,41 @@ function urcr_get_paywall_settings( $action ) {
 		'meter_period'       => in_array( $period, array( 'day', 'week', 'month' ), true ) ? $period : 'month',
 		'meter_audience'     => isset( $paywall['meter_audience'] ) && 'everyone' === $paywall['meter_audience'] ? 'everyone' : 'members',
 	);
+}
+
+/**
+ * Remember the posts whose body was replaced by a list teaser, and ask whether one of them may be shown as is.
+ *
+ * The teaser is only the first paragraph and the label, meant for blog and archive lists. Feeds and REST
+ * responses never get it, so the syndication restriction keeps blanking those.
+ *
+ * @param int $post_id Post ID to remember. Leave empty to only read.
+ *
+ * @return array Post IDs holding a teaser.
+ * @since x.x.x
+ */
+function urcr_paywall_teaser_posts( $post_id = 0 ) {
+	static $ids = array();
+
+	if ( $post_id ) {
+		$ids[ absint( $post_id ) ] = true;
+	}
+
+	return $ids;
+}
+
+/**
+ * Whether a restricted post should show its paywall teaser in the current page.
+ *
+ * @param int $post_id Post ID.
+ *
+ * @return bool
+ * @since x.x.x
+ */
+function urcr_is_paywall_teaser_visible( $post_id ) {
+	$teasers = urcr_paywall_teaser_posts();
+
+	return isset( $teasers[ absint( $post_id ) ] ) && ! is_feed() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST );
 }
 
 /**
