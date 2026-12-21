@@ -2562,7 +2562,7 @@ function urcr_get_locked_icon() {
 }
 
 /**
- * Add the lock icon after the date of a restricted post in a list (block themes).
+ * Add the lock icon at the end of the date of a restricted post in a list (block themes).
  *
  * @param string        $content  Date block markup.
  * @param array         $block    Parsed block.
@@ -2574,7 +2574,14 @@ function urcr_get_locked_icon() {
 function urcr_add_locked_icon_to_post_date( $content, $block = array(), $instance = null ) {
 	$post_id = $instance instanceof WP_Block && ! empty( $instance->context['postId'] ) ? $instance->context['postId'] : 0;
 
-	return $post_id && urcr_is_paywall_teaser_visible( $post_id ) ? $content . urcr_get_locked_icon() : $content;
+	if ( ! $post_id || ! urcr_is_paywall_teaser_visible( $post_id ) ) {
+		return $content;
+	}
+
+	// Inside the date block, so the icon sits on the date line and not as a block of its own.
+	$end = strrpos( $content, '</div>' );
+
+	return false === $end ? $content . urcr_get_locked_icon() : substr_replace( $content, urcr_get_locked_icon(), $end, 0 );
 }
 add_filter( 'render_block_core/post-date', 'urcr_add_locked_icon_to_post_date', 10, 3 );
 
