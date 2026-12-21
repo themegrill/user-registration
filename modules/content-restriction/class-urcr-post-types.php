@@ -32,7 +32,7 @@ class URCR_Post_Types {
 	 *
 	 * @return string[] Post type capability map.
 	 */
-	public static function get_capabilities() {
+	private static function get_capabilities() {
 		$capabilities = array(
 			'edit_posts',
 			'edit_others_posts',
