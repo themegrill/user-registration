@@ -736,7 +736,7 @@ add_filter( 'urcr_restrict_page', 'urwc_handle_shop_restriction', 10, 3 );
 
 if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 	/**
-	 * Handle WooCommerce shop page content restriction.
+	 * Handle WooCommerce shop page and product archive content restriction.
 	 *
 	 * @since x.x.x
 	 *
@@ -752,12 +752,6 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 		if ( ! function_exists( 'is_shop' ) || ( ! is_shop() && ! is_post_type_archive( 'product' ) && ! is_product_taxonomy() ) ) {
 			return $handled;
 		}
-
-		// restrict_whole_site() and restrict_wc_shop_page() can both reach this on one request; queue the message once.
-		if ( $applied ) {
-			return true;
-		}
-		$applied = true;
 
 		$action_type = isset( $access_rule['actions'][0]['type'] ) ? $access_rule['actions'][0]['type'] : 'message';
 
@@ -795,6 +789,12 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 				exit;
 			}
 		}
+
+		// A redirect exits above, so it still wins; Whole Site and Shop page message rules can both land here, queue it once.
+		if ( $applied ) {
+			return true;
+		}
+		$applied = true;
 
 		global $wp_query;
 		if ( $wp_query instanceof WP_Query ) {
