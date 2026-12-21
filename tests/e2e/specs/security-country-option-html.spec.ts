@@ -86,16 +86,27 @@ test("The country option handler ignores forged post markup and never writes opt
 				'<div class="field-country">' +
 				hostile.safeHolder +
 				'<select id="safe"><option value="US">United States (US)</option></select>' +
+				"</div>" +
+				// Existing option whose value holds selector characters: must be detected, not duplicated.
+				'<div class="field-country">' +
+				hostile.quotedHolder +
+				'<select id="quoted"><option value="Q\'&quot;]x">Q</option></select>' +
 				"</div></form></div>";
 			// eslint-disable-next-line no-eval
 			(0, eval)(init);
 			await new Promise((r) => setTimeout(r, 300));
+			const quotedCount =
+				document.querySelectorAll("#quoted option").length;
 			const pluginOption = document.querySelector(
 				"#plugin option.ur-remove"
 			) as HTMLOptionElement | null;
 			const safeOption = document.querySelector(
 				"#safe option.ur-remove"
 			) as HTMLOptionElement | null;
+			(document.querySelector("#safe") as HTMLElement).click();
+			const removedOnClick = !document.querySelector(
+				"#safe option.ur-remove"
+			);
 			return {
 				pwn: (window as unknown as { __pwn?: number }).__pwn ?? 0,
 				images: document.querySelectorAll("img").length,
@@ -108,14 +119,17 @@ test("The country option handler ignores forged post markup and never writes opt
 				pluginText: pluginOption ? pluginOption.textContent : "",
 				pluginHtml: pluginOption ? pluginOption.innerHTML : "",
 				safeText: safeOption ? safeOption.textContent : "",
-				safeValue: safeOption ? safeOption.value : ""
+				safeValue: safeOption ? safeOption.value : "",
+				quotedCount,
+				removedOnClick
 			};
 		},
 		{
 			init: countryOptionInitSource(),
 			hostile: {
 				pluginHolder: hostileHolder("XX", HOSTILE_HTML),
-				safeHolder: hostileHolder("NP", "Nepal")
+				safeHolder: hostileHolder("NP", "Nepal"),
+				quotedHolder: hostileHolder("Q'\"]x", "Q")
 			},
 			holder: hostileHolder("XX", HOSTILE_HTML)
 		}
@@ -129,4 +143,6 @@ test("The country option handler ignores forged post markup and never writes opt
 	expect(result.pluginHtml).not.toContain("<img");
 	expect(result.safeText).toBe("Nepal");
 	expect(result.safeValue).toBe("NP");
+	expect(result.quotedCount).toBe(1);
+	expect(result.removedOnClick).toBe(true);
 });

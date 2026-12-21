@@ -2891,7 +2891,7 @@
 
 				if (option_value && option_html && $select.length) {
 					$select.find("option").each(function () {
-						if (this.value === String(option_value)) {
+						if (this.value === option_value) {
 							has_option = true;
 							return false;
 						}
