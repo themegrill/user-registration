@@ -117,6 +117,7 @@ test("The country option handler ignores forged post markup and never writes opt
 					"#forged-wrapped option.ur-remove"
 				),
 				pluginText: pluginOption ? pluginOption.textContent : "",
+				pluginValue: pluginOption ? pluginOption.value : "",
 				pluginHtml: pluginOption ? pluginOption.innerHTML : "",
 				safeText: safeOption ? safeOption.textContent : "",
 				safeValue: safeOption ? safeOption.value : "",
@@ -127,7 +128,10 @@ test("The country option handler ignores forged post markup and never writes opt
 		{
 			init: countryOptionInitSource(),
 			hostile: {
-				pluginHolder: hostileHolder("XX", HOSTILE_HTML),
+				pluginHolder: hostileHolder(
+					"XX'>" + HOSTILE_HTML,
+					HOSTILE_HTML
+				),
 				safeHolder: hostileHolder("NP", "Nepal"),
 				quotedHolder: hostileHolder("Q'\"]x", "Q")
 			},
@@ -141,6 +145,7 @@ test("The country option handler ignores forged post markup and never writes opt
 	expect(result.forgedWrappedAppended).toBe(false);
 	expect(result.pluginText).toBe(HOSTILE_HTML);
 	expect(result.pluginHtml).not.toContain("<img");
+	expect(result.pluginValue).toBe("XX'>" + HOSTILE_HTML);
 	expect(result.safeText).toBe("Nepal");
 	expect(result.safeValue).toBe("NP");
 	expect(result.quotedCount).toBe(1);
