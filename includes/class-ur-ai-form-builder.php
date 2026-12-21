@@ -280,7 +280,7 @@ class UR_AI_Form_Builder {
 			'settings_skipped'     => array_merge( $skipped, $access['skipped'] ),
 			'membership_access'    => $access['items'],
 			'fields'               => $fields,
-			'summary'              => trim( ( isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '' ) . ( $has_membership ? ' ' . UR_AI_Setup_Notes::payment_gateway_summary() : '' ) ),
+			'summary'              => self::with_payment_line( isset( $data['summary'] ) && is_string( $data['summary'] ) ? mb_substr( sanitize_text_field( $data['summary'] ), 0, 200 ) : '', $has_membership ),
 			'left_out'             => array_values( array_unique( $left_out ) ),
 			'needs'                => $needs,
 			// The question already covers the plans, so the "create a plan" note would say the same thing twice.
@@ -895,6 +895,41 @@ class UR_AI_Form_Builder {
 	}
 
 	/**
+	 * Whether a field comes from a Pro addon and this site has no active licence for it.
+	 *
+	 * @param string $type Field type.
+	 * @return bool
+	 */
+	private static function needs_license( $type ) {
+		$licensed = function_exists( 'ur_get_license_plan' ) && ur_get_license_plan();
+
+		foreach ( UR_AI_Addons::field_types() as $types ) {
+			if ( in_array( $type, $types, true ) ) {
+				return ! $licensed;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Add the line about payments at registration to an answer once, even when the AI repeated an earlier answer.
+	 *
+	 * @param string $summary        Answer from the AI.
+	 * @param bool   $has_membership Whether the form has a membership field.
+	 * @return string
+	 */
+	private static function with_payment_line( $summary, $has_membership ) {
+		$line = UR_AI_Setup_Notes::payment_gateway_summary();
+
+		if ( '' !== $line ) {
+			$summary = trim( str_replace( $line, '', $summary ) );
+		}
+
+		return $has_membership && '' !== $summary ? trim( $summary . ' ' . $line ) : $summary;
+	}
+
+	/**
 	 * Whether a need is about something other than memberships.
 	 *
 	 * @param array $need Need with a type.
@@ -950,7 +985,7 @@ class UR_AI_Form_Builder {
 				continue;
 			}
 
-			$known = in_array( $type, ur_get_registered_form_fields(), true ) || ( 'membership' === $type && function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) );
+			$known = ( in_array( $type, ur_get_registered_form_fields(), true ) && ! self::needs_license( $type ) ) || ( 'membership' === $type && function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) );
 			$field = $known ? UR_Abilities_Forms::new_field( $type, $taken ) : null;
 
 			if ( ! $field || is_wp_error( $field ) ) {

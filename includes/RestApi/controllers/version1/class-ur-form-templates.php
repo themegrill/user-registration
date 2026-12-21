@@ -139,7 +139,7 @@ class UR_Form_Templates {
 				return new WP_Error( 'invalid_form', __( 'There is no form to change.', 'user-registration' ), array( 'status' => 400 ) );
 			}
 
-			unset( $current['notes'], $current['editor'] );
+			unset( $current['notes'], $current['editor'], $current['summary'] );
 		}
 
 		$resume_key = 'ur_ai_resume_' . get_current_user_id();
