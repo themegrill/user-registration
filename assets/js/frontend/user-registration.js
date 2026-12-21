@@ -2879,39 +2879,38 @@
 		 * Append a country option and Remove it on click, if the country is not allowed.
 		 */
 		$(function () {
-			if (
-				$(
-					".user-registration-EditProfileForm.edit-profile .field-country"
-				).length > 0
-			) {
-				$(".field-country").each(function () {
-					var option_value = $(this)
-						.find(".ur-data-holder")
-						.data("option-value");
-					var option_html = $(this)
-						.find(".ur-data-holder")
-						.data("option-html");
-					var $select = $(this).find("select");
+			$(
+				".ur-frontend-form form.user-registration-EditProfileForm.edit-profile .field-country"
+			).each(function () {
+				var $field = $(this);
+				var $holder = $field.find(".ur-data-holder");
+				var option_value = $holder.attr("data-option-value");
+				var option_html = $holder.attr("data-option-html");
+				var $select = $field.find("select");
+				var has_option = false;
 
-					if (option_value && option_html) {
-						if (
-							$select.find('option[value="' + option_value + '"]')
-								.length === 0
-						) {
-							$select.append(
-								"<option class='ur-remove' selected='selected' value='" +
-									option_value +
-									"'>" +
-									option_html +
-									"</option>"
-							);
+				if (option_value && option_html && $select.length) {
+					$select.find("option").each(function () {
+						if (this.value === String(option_value)) {
+							has_option = true;
+							return false;
 						}
-						$(this).on("click", function () {
-							$(this).find(".ur-remove").remove();
-						});
+					});
+					if (!has_option) {
+						$select.append(
+							$("<option>", {
+								class: "ur-remove",
+								selected: true
+							})
+								.val(option_value)
+								.text(option_html)
+						);
 					}
-				});
-			}
+					$field.on("click", function () {
+						$field.find(".ur-remove").remove();
+					});
+				}
+			});
 		});
 
 		$(document).on("urm_show_action_message", function (e, data) {
