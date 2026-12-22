@@ -1849,7 +1849,9 @@ class UR_AJAX {
 
 		check_ajax_referer( 'updates' );
 
-		if ( empty( $_POST['slug'] ) ) {
+		$slug = isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '';
+
+		if ( '' === $slug ) {
 			wp_send_json_error(
 				array(
 					'slug'         => '',
@@ -1859,11 +1861,10 @@ class UR_AJAX {
 			);
 		}
 
-		$slug   = sanitize_key( wp_unslash( $_POST['slug'] ) );
 		$plugin = plugin_basename( 'user-registration-pro' === $slug ? $slug . '/user-registration.php' : $slug . '/' . $slug . '.php' );
 		$status = array(
 			'install' => 'plugin',
-			'slug'    => sanitize_key( wp_unslash( $_POST['slug'] ) ),
+			'slug'    => $slug,
 		);
 
 		if ( ! current_user_can( 'install_plugins' ) ) {
