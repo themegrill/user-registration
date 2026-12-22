@@ -7,9 +7,13 @@
  * @package UserRegistration/Tests
  */
 
-// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.NamingConventions.PrefixAllGlobals, WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput, WordPress.WP.GlobalVariablesOverride.Prohibited, Generic.CodeAnalysis.UnusedFunctionParameter
+// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.NamingConventions.PrefixAllGlobals, WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput, WordPress.WP.GlobalVariablesOverride.Prohibited, Generic.CodeAnalysis.UnusedFunctionParameter, Universal.Files.SeparateFunctionsFromOO
 
 require __DIR__ . '/bootstrap.php';
+
+class UR_Admin_User_Manager {
+	const DENIED = -1;
+}
 
 define( 'HOUR_IN_SECONDS', 3600 );
 define( 'MINUTE_IN_SECONDS', 60 );
@@ -91,6 +95,11 @@ $pending( 7 );
 $GLOBALS['usermeta'][7]['ur_confirm_email'] = '1';
 security_assert( array( 'custom_resend_email_token_error_message', 0 ) === open_resend_link( 7, 10 ), 'Verified user is left alone' );
 security_assert( '1' === $GLOBALS['usermeta'][7]['ur_confirm_email'], 'Verified flag is untouched' );
+
+// A denied user is not put back to pending by a fresh link.
+$pending( 11 );
+$GLOBALS['usermeta'][11]['ur_user_status'] = -1;
+security_assert( array( 'custom_resend_email_token_error_message', 0 ) === open_resend_link( 11, 10 ), 'Denied user is left alone' );
 
 // A user whose form does not use email confirmation is rejected, as are malformed blobs.
 $pending( 8, 'default' );

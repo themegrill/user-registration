@@ -18,16 +18,22 @@ class UR_Email_Confirmation {
 
 	/**
 	 * Seconds a Resend Verification Link stays valid after the login error that carried it.
+	 *
+	 * @since x.x.x
 	 */
 	const RESEND_LINK_LIFETIME = HOUR_IN_SECONDS;
 
 	/**
 	 * Seconds a user must wait between two resend-link verification emails.
+	 *
+	 * @since x.x.x
 	 */
 	const RESEND_COOLDOWN = MINUTE_IN_SECONDS;
 
 	/**
 	 * Transient key prefix for the per-user resend cooldown.
+	 *
+	 * @since x.x.x
 	 */
 	const RESEND_COOLDOWN_KEY_PREFIX = 'ur_resend_verification_';
 
@@ -178,13 +184,19 @@ class UR_Email_Confirmation {
 
 	/**
 	 * Resend verification email throttled message.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string Notice markup.
 	 */
 	public function custom_resend_email_token_throttled_message() {
-		return ur_print_notice( esc_html__( 'A verification email was sent recently. Please wait a minute before requesting another.', 'user-registration' ), 'error' );
+		return ur_print_notice( esc_html__( 'A verification email was sent recently. Please wait a little before requesting another.', 'user-registration' ), 'error' );
 	}
 
 	/**
 	 * Show a notice on the login screen and the login form for the resend request.
+	 *
+	 * @since x.x.x
 	 *
 	 * @param string $callback Name of the message method on this class.
 	 */
@@ -221,8 +233,13 @@ class UR_Email_Confirmation {
 			return null;
 		}
 
+		if ( UR_Admin_User_Manager::DENIED === (int) get_user_meta( $user_id, 'ur_user_status', true ) ) {
+			return null;
+		}
+
 		return '0' === (string) get_user_meta( $user_id, 'ur_confirm_email', true ) ? $user : null;
 	}
+
 	/**
 	 * Compare user token with token in url
 	 *
