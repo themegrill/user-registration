@@ -452,9 +452,9 @@ class UR_Modules {
 		// Never let WordPress infer the network scope from a REST request.
 		deactivate_plugins( $slug, false, $network_wide );
 
-		// A network-scoped call leaves this site's own activation entry behind.
+		// A network-scoped call leaves this site's own entry; clear it silently, hooks already fired.
 		if ( $network_wide && in_array( $slug, get_option( 'active_plugins', array() ), true ) ) {
-			deactivate_plugins( $slug, false, false );
+			deactivate_plugins( $slug, true, false );
 		}
 
 		$still_active = is_plugin_active_for_network( $slug ) || in_array( $slug, get_option( 'active_plugins', array() ), true );
