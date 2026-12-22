@@ -183,6 +183,17 @@ class UR_Email_Confirmation {
 	}
 
 	/**
+	 * Resend verification email invalid or expired link message.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string Notice markup.
+	 */
+	public function custom_resend_email_token_invalid_link_message() {
+		return ur_print_notice( esc_html__( 'This verification link has expired or is no longer needed. Log in again to get a new one.', 'user-registration' ), 'error' );
+	}
+
+	/**
 	 * Resend verification email throttled message.
 	 *
 	 * @since x.x.x
@@ -206,6 +217,28 @@ class UR_Email_Confirmation {
 	}
 
 	/**
+	 * Reset the user's confirmation state and email them a fresh verification link.
+	 *
+	 * Runs on this instance because `ur_resend_verification_email()` builds a new one, which registers every hook of this class a second time mid-request.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param WP_User $user The pending user.
+	 */
+	private function send_resend_email( $user ) {
+		$form_id = ur_get_form_id_by_userid( $user->ID );
+
+		$this->set_email_status( array(), $form_id, $user->ID );
+
+		/** This filter is documented in includes/functions-ur-core.php */
+		$attachments = apply_filters( 'user_registration_email_attachment_resending_token', array() );
+		$name_value  = ur_get_user_extra_fields( $user->ID );
+		$template_id = ur_get_single_post_meta( $form_id, 'user_registration_select_email_template' );
+
+		UR_Emailer::send_mail_to_user( $user->user_email, $user->user_login, $user->ID, '', $name_value, $attachments, $template_id );
+	}
+
+	/**
 	 * Resolve a Resend Verification Link blob to a user that is still waiting for email confirmation.
 	 *
 	 * The blob is `crypt_the_string( {user_id}_{timestamp} )`; it is rejected when malformed, older
@@ -221,7 +254,13 @@ class UR_Email_Confirmation {
 		$output = crypt_the_string( $blob, 'd' );
 		$parts  = is_string( $output ) ? explode( '_', $output ) : array();
 
-		if ( 2 !== count( $parts ) || ! ctype_digit( $parts[1] ) || time() - (int) $parts[1] > self::RESEND_LINK_LIFETIME ) {
+		if ( 2 !== count( $parts ) || ! ctype_digit( $parts[0] ) || ! ctype_digit( $parts[1] ) ) {
+			return null;
+		}
+
+		$age = time() - (int) $parts[1];
+
+		if ( $age < 0 || $age > self::RESEND_LINK_LIFETIME ) {
 			return null;
 		}
 
@@ -233,7 +272,9 @@ class UR_Email_Confirmation {
 			return null;
 		}
 
-		if ( UR_Admin_User_Manager::DENIED === (int) get_user_meta( $user_id, 'ur_user_status', true ) ) {
+		$status = ( new UR_Admin_User_Manager( $user ) )->get_user_status();
+
+		if ( UR_Admin_User_Manager::DENIED === (int) ( is_array( $status ) ? $status['user_status'] : $status ) ) {
 			return null;
 		}
 
@@ -260,13 +301,14 @@ class UR_Email_Confirmation {
 			$user = $this->get_pending_user_from_resend_blob( sanitize_text_field( wp_unslash( $_GET['ur_resend_id'] ) ) );
 
 			if ( ! $user ) {
-				$this->show_resend_notice( 'custom_resend_email_token_error_message' );
+				$this->show_resend_notice( 'custom_resend_email_token_invalid_link_message' );
 			} elseif ( get_transient( self::RESEND_COOLDOWN_KEY_PREFIX . $user->ID ) ) {
 				$this->show_resend_notice( 'custom_resend_email_token_throttled_message' );
 			} else {
+				// The cooldown is claimed before sending; get/set is not atomic, so a same-instant burst can still send twice.
 				set_transient( self::RESEND_COOLDOWN_KEY_PREFIX . $user->ID, 1, self::RESEND_COOLDOWN );
 
-				ur_resend_verification_email( $user->ID );
+				$this->send_resend_email( $user );
 
 				$this->show_resend_notice( 'custom_resend_email_token_message' );
 			}
