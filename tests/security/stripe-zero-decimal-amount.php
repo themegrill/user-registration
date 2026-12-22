@@ -1,6 +1,6 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Multiple WordPress test doubles share this fixture.
 /**
- * Regression: Stripe amounts for KRW, VND, CLP and IDR must stay in major units, matching JPY.
+ * Regression: Stripe amounts for KRW, VND and CLP must stay in major units, matching JPY. IDR is two-decimal on Stripe.
  * A 15-unit upgrade coupon in KRW must become 15, not 1500.
  *
  * Runs the real `StripeService::calculate_stripe_amount()` and checks the conversion call sites.
@@ -42,6 +42,12 @@ $wired = array(
 	'sync_coupon'                              => 'sync_coupon converts a fixed discount through calculate_stripe_amount',
 	'create_stripe_price_for_existing_product' => 'create_stripe_price_for_existing_product converts the plan amount through calculate_stripe_amount',
 );
+
+$subscription_source = security_function( $stripe_service, 'create_subscription' );
+$coupon_offset       = strpos( $subscription_source, "'amount_off' => \$amount" );
+$coupon_window       = false === $coupon_offset ? '' : substr( $subscription_source, max( 0, $coupon_offset - 600 ), 600 );
+security_assert( false !== strpos( $coupon_window, '$amount = $this->calculate_stripe_amount( $amount, $currency );' ), 'the upgrade coupon amount_off is built through calculate_stripe_amount' );
+security_assert( false === strpos( $coupon_window, '* 100' ), 'the upgrade coupon block does not multiply by 100 itself' );
 
 foreach ( $wired as $function => $message ) {
 	security_assert(
