@@ -76,7 +76,7 @@ class UR_Admin_Notices
 	public static function user_registration_install_pages_notice()
 	{
 		// admin_init also fires for admin-ajax.php requests from low-privilege users.
-		if (! current_user_can('manage_options')) {
+		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 
@@ -915,6 +915,10 @@ class UR_Admin_Notices
 	 */
 	public static function same_membership_in_group()
 	{
+		// admin_init also fires for admin-ajax.php requests from low-privilege users.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
 
 		if (! ur_check_module_activation('membership')) {
 			return;

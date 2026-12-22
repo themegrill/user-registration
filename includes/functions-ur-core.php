@@ -10010,14 +10010,16 @@ if ( ! function_exists( 'ur_end_setup_wizard' ) ) {
 			return;
 		}
 
-		if ( ! current_user_can( 'manage_options' ) || ! isset( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'ur_end_setup_wizard' ) ) {
+		$nonce = isset( $_REQUEST['_wpnonce'] ) && is_string( $_REQUEST['_wpnonce'] ) ? sanitize_key( wp_unslash( $_REQUEST['_wpnonce'] ) ) : '';
+
+		if ( ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( $nonce, 'ur_end_setup_wizard' ) ) {
 			return;
 		}
 
 		update_option( 'user_registration_first_time_activation_flag', false );
 		update_option( 'user_registration_onboarding_skipped', true );
 
-		if ( isset( $_REQUEST['activeStep'] ) ) {
+		if ( isset( $_REQUEST['activeStep'] ) && is_string( $_REQUEST['activeStep'] ) ) {
 			update_option( 'user_registration_onboarding_skipped_step', sanitize_key( wp_unslash( $_REQUEST['activeStep'] ) ) );
 		} else {
 			delete_option( 'user_registration_onboarding_skipped_step' );

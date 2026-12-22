@@ -6,7 +6,7 @@
  */
 
 // Test doubles and hostile fixture inputs intentionally bypass production-only conventions.
-// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Files.FileName.InvalidClassFileName, WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.InputNotValidated
+// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter.Found, Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Files.FileName.InvalidClassFileName, WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.InputNotValidated
 
 require __DIR__ . '/bootstrap.php';
 
@@ -17,6 +17,16 @@ function delete_option( $key ) {
 eval(
 	'class SecurityNotices { public static function add_notice( $n ) { throw new RuntimeException( "Handler touched notices" ); } public static function remove_notice( $n ) { throw new RuntimeException( "Handler touched notices" ); } '
 	. str_replace( 'UR_Admin_Notices', 'SecurityNotices', security_function( 'includes/admin/notifications/class-ur-admin-notices.php', 'user_registration_install_pages_notice' ) ) . '}'
+);
+function ur_check_module_activation( $module ) {
+	return true;
+}
+function get_posts( $args ) {
+	throw new RuntimeException( 'Handler queried groups' );
+}
+eval(
+	'class SecurityGroupNotice { '
+	. str_replace( 'UR_Admin_Notices', 'SecurityGroupNotice', security_function( 'includes/admin/notifications/class-ur-admin-notices.php', 'same_membership_in_group' ) ) . '}'
 );
 eval( security_function( 'includes/functions-ur-core.php', 'ur_end_setup_wizard' ) );
 
@@ -30,6 +40,7 @@ $cases = array(
 	'guest'               => array( array(), $request ),
 	'subscriber'          => array( array( 'read' ), $request ),
 	'admin without nonce' => array( array( 'manage_options' ), array_diff_key( $request, array( '_wpnonce' => 1 ) ) ),
+	'admin, array nonce'  => array( array( 'manage_options' ), array_merge( $request, array( '_wpnonce' => array( 'valid' ) ) ) ),
 	'admin, forged nonce' => array( array( 'manage_options' ), array_merge( $request, array( '_wpnonce' => 'bad' ) ) ),
 );
 foreach ( $cases as $label => $case ) {
@@ -54,5 +65,12 @@ $GLOBALS['options'] = array(
 foreach ( array( array( 'read' ), array( 'edit_posts' ), array() ) as $caps ) {
 	$GLOBALS['caps'] = $caps;
 	( new SecurityNotices() )->user_registration_install_pages_notice();
-	security_assert( true, 'Install notice handler leaves notices alone below manage_options' );
+	( new SecurityGroupNotice() )->same_membership_in_group();
+	security_assert( true, 'Notice handlers do nothing below manage_options' );
 }
+
+$GLOBALS['caps']   = array( 'manage_options' );
+$_REQUEST          = array_merge( $request, array( 'activeStep' => array( 'x' ) ) );
+$GLOBALS['writes'] = array();
+ur_end_setup_wizard();
+security_assert( ! isset( $GLOBALS['writes']['user_registration_onboarding_skipped_step'] ) || null === $GLOBALS['writes']['user_registration_onboarding_skipped_step'], 'Array activeStep is never stored' );
