@@ -38,6 +38,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				e.preventDefault();
 				var data = {
 					action: "user_registration_php_notice_dismiss",
+					security: "<?php echo esc_js( wp_create_nonce( 'user_registration_php_notice_dismiss' ) ); ?>",
 				};
 
 				$.post(ur_notice_params.ajax_url, data, function (response) {
