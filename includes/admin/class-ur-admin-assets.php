@@ -477,7 +477,7 @@ class UR_Admin_Assets {
 						'cancel_url'        => get_option( 'user_registration_global_paypal_cancel_url', home_url() ),
 						'return_url'        => get_option( 'user_registration_global_paypal_return_url', wp_login_url() ),
 						'client_id'         => get_option( 'user_registration_global_paypal_client_id', '' ),
-						'client_secret_set' => '' !== get_option( 'user_registration_global_paypal_client_secret', '' ),
+						'client_secret_set' => ! empty( get_option( 'user_registration_global_paypal_client_secret', '' ) ),
 					),
 					'form'   => array(
 						'paypal_mode'  => ur_get_single_post_meta( $form_id, 'user_registration_paypal_mode', 'test' ),
