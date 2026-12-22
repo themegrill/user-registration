@@ -1,6 +1,6 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Multiple WordPress test doubles share this fixture.
 /**
- * The users CSV export must never include the password hash column.
+ * The users CSV export excludes the password hash column by default.
  *
  * @package UserRegistration/Tests
  */
