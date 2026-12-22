@@ -18,7 +18,7 @@ function get_pages( $args ) {
 	return array(
 		(object) array(
 			'ID'           => 7,
-			'post_title'   => 'Contact',
+			'post_title'   => 'Contact <b>',
 			'post_content' => 'private body',
 		),
 	); }
@@ -62,7 +62,7 @@ $denied          = security_response( 'embed_page_list' );
 security_assert( false === $denied->success, 'embed_page_list rejects a user without a plugin capability' );
 $GLOBALS['caps'] = array( 'manage_options' );
 $allowed         = security_response( 'embed_page_list' );
-security_assert( array( array( 'ID' => 7, 'post_title' => 'Contact' ) ) === $allowed->data, 'embed_page_list returns only ID and title' ); // phpcs:ignore
+security_assert( array( array( 'ID' => 7, 'post_title' => 'Contact &lt;b&gt;' ) ) === $allowed->data, 'embed_page_list returns only ID and an escaped title' ); // phpcs:ignore
 security_assert( false === $GLOBALS['pages_args']['has_password'], 'embed_page_list skips password-protected pages' );
 
 // update_state_field escapes the state key.

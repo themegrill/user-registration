@@ -1363,7 +1363,7 @@ class UR_AJAX {
 		foreach ( get_pages( $args ) as $page ) {
 			$pages[] = array(
 				'ID'         => $page->ID,
-				'post_title' => $page->post_title,
+				'post_title' => esc_html( $page->post_title ),
 			);
 		}
 
