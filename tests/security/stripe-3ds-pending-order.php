@@ -325,6 +325,10 @@ namespace {
 
 	$stripe_file = 'modules/membership/includes/Admin/Services/Stripe/StripeService.php';
 	$ajax_file   = 'modules/membership/includes/AJAX.php';
+	function ur_check_module_activation( $module ) {
+		return false;
+	}
+	eval( security_function( 'modules/functions-ur-modules.php', 'urm_get_order_team_id' ) );
 
 	$methods = 'public static ' . security_function( $stripe_file, 'get_handled_webhook_events' );
 	foreach ( array( 'handle_webhook', 'handle_succeeded_invoice', 'handle_failed_invoice', 'handle_failed_payment_intent', 'run_missed_payment_backfill', 'get_invoice_payment_intent_id', 'get_invoice_period', 'extract_stripe_id', 'is_renewing_membership', 'has_backfill_failure' ) as $method ) {
@@ -394,6 +398,7 @@ namespace {
 				return ! empty( $GLOBALS["valid_pending_session"] );
 			}
 			private static ' . security_function( $ajax_file, 'should_auto_login_after_payment' ) . '
+			private static ' . security_function( $ajax_file, 'get_verified_team_id' ) . '
 			public static ' . security_function( $ajax_file, 'confirm_payment' ) . '
 		}'
 	);

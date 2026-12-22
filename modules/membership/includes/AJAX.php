@@ -816,9 +816,10 @@ class AJAX {
 		$member_latest_order = $orders_repository->get_member_orders( $member_id );
 		$has_pending_order   = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
 		$membership_process  = urm_get_membership_process( $member_id );
+		$team_id                = self::get_verified_team_id( $member_latest_order );
 		$selected_membership_id = isset( $_POST['selected_membership_id'] ) && '' !== $_POST['selected_membership_id'] ? absint( $_POST['selected_membership_id'] ) : 0;
 		$current_membership_id  = isset( $_POST['current_membership_id'] ) && '' !== $_POST['current_membership_id'] ? absint( $_POST['current_membership_id'] ) : 0;
-		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( absint( $_POST['team_id'] ) );
+		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( $team_id );
 		$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $selected_membership_id, $membership_process['multiple'] );
 		$is_renewing            = absint( $member_latest_order['item_id'] ?? 0 ) === $current_membership_id && ! empty( $membership_process['renew'] ) && in_array( $current_membership_id, $membership_process['renew'] );
 
@@ -867,7 +868,7 @@ class AJAX {
 		}
 		$stripe_service = new StripeService();
 
-		$update_stripe_order = $stripe_service->update_order( $_POST );
+		$update_stripe_order = $stripe_service->update_order( array_merge( $_POST, array( 'team_id' => $team_id ) ) );
 
 		if ( $update_stripe_order['status'] ) {
 
@@ -1078,6 +1079,60 @@ class AJAX {
 		}
 	}
 
+	/**
+	 * Get the team ID that belongs to the order, and reject a request that names a different one.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array|false $order Member order row.
+	 * @return int Team ID stored on the order, 0 when it has none or the Team module is off.
+	 */
+	private static function get_verified_team_id( $order ) {
+		$team_id           = urm_get_order_team_id( $order );
+		$requested_team_id = isset( $_POST['team_id'] ) ? absint( wp_unslash( $_POST['team_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+		if ( $requested_team_id && $requested_team_id !== $team_id ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'Invalid Request.', 'user-registration' ),
+				)
+			);
+		}
+
+		return $team_id;
+	}
+
+	/**
+	 * Get the requested team ID for a renewal, only when the current member leads that team for this membership.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $member_id     Current member ID.
+	 * @param int $membership_id Membership being renewed.
+	 * @return int Team ID, 0 when none was requested.
+	 */
+	private static function get_renewable_team_id( $member_id, $membership_id ) {
+		$requested_team_id = isset( $_POST['team_id'] ) ? absint( wp_unslash( $_POST['team_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+		if ( ! $requested_team_id ) {
+			return 0;
+		}
+
+		$is_own_team = ur_check_module_activation( 'team' )
+			&& 'ur_membership_team' === get_post_type( $requested_team_id )
+			&& absint( get_post_meta( $requested_team_id, 'urm_team_leader_id', true ) ) === absint( $member_id )
+			&& absint( get_post_meta( $requested_team_id, 'urm_membership_id', true ) ) === absint( $membership_id );
+
+		if ( ! $is_own_team ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'Invalid Request.', 'user-registration' ),
+				)
+			);
+		}
+
+		return $requested_team_id;
+	}
 	public static function create_stripe_subscription() {
 		ur_membership_verify_nonce( 'urm_confirm_payment' );
 		$customer_id       = isset( $_POST['customer_id'] ) ? $_POST['customer_id'] : '';
@@ -1088,12 +1143,12 @@ class AJAX {
 		$has_pending_order   = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
 
 		$membership_process     = urm_get_membership_process( $member_id );
+		$team_id                = self::get_verified_team_id( $member_latest_order );
 		$selected_membership_id = isset( $_POST['selected_membership_id'] ) && '' !== $_POST['selected_membership_id'] ? absint( $_POST['selected_membership_id'] ) : 0;
 		$current_membership_id  = isset( $_POST['current_membership_id'] ) && '' !== $_POST['current_membership_id'] ? absint( $_POST['current_membership_id'] ) : 0;
 		$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $selected_membership_id, $membership_process['multiple'] );
-		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( absint( $_POST['team_id'] ) );
+		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( $team_id );
 		$is_renewing            = $has_pending_order && absint( $member_latest_order['item_id'] ?? 0 ) === $current_membership_id && ! empty( $membership_process['renew'] ) && in_array( $current_membership_id, $membership_process['renew'] );
-		$team_id                = ! empty( $_POST['team_id'] ) ? absint( $_POST['team_id'] ) : 0;
 
 		if ( ! $has_pending_order && ! $is_upgrading && ! $is_renewing && ! $is_purchasing_multiple ) {
 			wp_send_json_error(
@@ -2269,7 +2324,7 @@ class AJAX {
 		$subscription_service = new SubscriptionService();
 		$selected_pg          = sanitize_text_field( $_POST['selected_pg'] );
 		$membership_id        = absint( $_POST['membership_id'] );
-		$team_id              = ! empty( $_POST['team_id'] ) ? absint( $_POST['team_id'] ) : 0;
+		$team_id              = self::get_renewable_team_id( $member_id, $membership_id );
 
 		// Get membership type for logging
 		$members_subscription_repo = new MembersSubscriptionRepository();
