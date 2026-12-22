@@ -10,12 +10,14 @@
 
 require __DIR__ . '/bootstrap.php';
 
-$GLOBALS['meta']   = array();
-$GLOBALS['resets'] = array();
-$GLOBALS['mails']  = 0;
+$GLOBALS['meta']    = array();
+$GLOBALS['resets']  = array();
+$GLOBALS['mails']   = 0;
+$GLOBALS['filters'] = array();
 
 function add_action() {}
-function add_filter() {}
+function add_filter( $tag, $cb ) {
+	$GLOBALS['filters'][] = $cb[1]; }
 function apply_filters( $tag, $value ) {
 	return $value; }
 function ur_string_to_bool( $v ) {
@@ -47,21 +49,24 @@ $file = 'includes/class-ur-email-confirmation.php';
 eval( 'class ResendUnderTest { public function ur_enqueue_script() {} public function set_email_status( $d, $f, $id ) { $GLOBALS["resets"][] = $id; } ' . security_function( $file, 'check_token_before_authenticate' ) . '}' );
 
 $replay = function ( $confirm_meta ) {
-	$GLOBALS['meta']   = array( 7 => array( 'ur_confirm_email' => $confirm_meta ) );
-	$GLOBALS['resets'] = array();
-	$GLOBALS['mails']  = 0;
-	$_GET              = array(
+	$GLOBALS['meta']    = array( 7 => array( 'ur_confirm_email' => $confirm_meta ) );
+	$GLOBALS['resets']  = array();
+	$GLOBALS['mails']   = 0;
+	$GLOBALS['filters'] = array();
+	$_GET               = array(
 		'ur_resend_id'    => '7_1',
 		'ur_resend_token' => 'true',
 	);
-	$_REQUEST          = array( '_wpnonce' => 'valid' );
+	$_REQUEST           = array( '_wpnonce' => 'valid' );
 	( new ResendUnderTest() )->check_token_before_authenticate();
 };
 
 $replay( '1' );
 security_assert( array() === $GLOBALS['resets'], 'Confirmed user is not reset by a resend link' );
 security_assert( 0 === $GLOBALS['mails'], 'Confirmed user gets no resend email' );
+security_assert( in_array( 'custom_resend_email_already_confirmed_message', $GLOBALS['filters'], true ), 'Confirmed user sees the already-verified notice' );
 
 $replay( '0' );
 security_assert( array( 7 ) === $GLOBALS['resets'], 'Unconfirmed user can still request a resend' );
 security_assert( 1 === $GLOBALS['mails'], 'Unconfirmed user receives the resend email' );
+security_assert( in_array( 'custom_resend_email_token_message', $GLOBALS['filters'], true ), 'Unconfirmed user sees the sent notice' );

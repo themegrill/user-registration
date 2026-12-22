@@ -155,6 +155,15 @@ class UR_Email_Confirmation {
 	}
 
 	/**
+	 * Resend verification email message for a user whose email is already confirmed.
+	 *
+	 * @since x.x.x
+	 */
+	public function custom_resend_email_already_confirmed_message() {
+		return ur_print_notice( esc_html__( 'Your email is already verified. Please log in.', 'user-registration' ), 'error' );
+	}
+
+	/**
 	 * Resend verification email error message.
 	 */
 	public function custom_resend_email_token_error_message() {
@@ -188,9 +197,10 @@ class UR_Email_Confirmation {
 			$login_option = ur_get_user_login_option( $user_id );
 
 			// A confirmed user must never be reset to unconfirmed by a replayed resend link.
-			$is_unconfirmed = $user && '0' === (string) get_user_meta( $user_id, 'ur_confirm_email', true );
+			$is_email_flow = $user && ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option );
+			$is_confirmed  = $is_email_flow && '0' !== (string) get_user_meta( $user_id, 'ur_confirm_email', true );
 
-			if ( $is_unconfirmed && ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) ) {
+			if ( $is_email_flow && ! $is_confirmed ) {
 				$this->set_email_status( array(), '', $user_id );
 
 				/**
@@ -207,9 +217,10 @@ class UR_Email_Confirmation {
 				add_filter( 'login_message', array( $this, 'custom_resend_email_token_message' ) );
 				add_filter( 'user_registration_login_form_before_notice', array( $this, 'custom_resend_email_token_message' ) );
 			} else {
+				$error_callback = $is_confirmed ? 'custom_resend_email_already_confirmed_message' : 'custom_resend_email_token_error_message';
 
-				add_filter( 'login_message', array( $this, 'custom_resend_email_token_error_message' ) );
-				add_filter( 'user_registration_login_form_before_notice', array( $this, 'custom_resend_email_token_error_message' ) );
+				add_filter( 'login_message', array( $this, $error_callback ) );
+				add_filter( 'user_registration_login_form_before_notice', array( $this, $error_callback ) );
 			}
 		}
 
