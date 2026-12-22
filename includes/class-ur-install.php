@@ -59,6 +59,10 @@ class UR_Install {
 			'ur_update_529_legacy_payment_fields_flag',
 			'ur_update_529_db_version',
 		),
+		'5.3.5'   => array(
+			'ur_update_535_clear_registration_data_secrets',
+			'ur_update_535_db_version',
+		),
 	);
 
 	/**

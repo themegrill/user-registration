@@ -884,7 +884,7 @@ if ( ! class_exists( 'Admin' ) ) :
 					// (payment_process=true), so the core login-gate setters never run before payment. Seed the gate
 					// now; the emails follow on completion via maybe_fire_deferred_after_register(). UR-4681.
 					$this->set_login_gate_for_pending_member( $member_id );
-					update_user_meta( $member_id, 'ur_membership_registration_data', $data );
+					update_user_meta( $member_id, 'ur_membership_registration_data', ur_membership_strip_registration_secrets( $data ) );
 				}
 
 				$response_data = apply_filters(

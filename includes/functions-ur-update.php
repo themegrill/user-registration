@@ -521,3 +521,41 @@ function ur_update_515_redirect_thank_you_page_migrate() {
 		}
 	}
 }
+
+/**
+ * Remove the stored plaintext password and card fields from membership registration payloads saved before they were dropped.
+ *
+ * @since x.x.x
+ *
+ * @return void
+ */
+function ur_update_535_clear_registration_data_secrets() {
+	$member_ids = get_users(
+		array(
+			'meta_key' => 'ur_membership_registration_data', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			'fields'   => 'ID',
+			'number'   => -1,
+		)
+	);
+
+	foreach ( $member_ids as $member_id ) {
+		$data = get_user_meta( $member_id, 'ur_membership_registration_data', true );
+		if ( ! is_array( $data ) ) {
+			continue;
+		}
+
+		$clean = ur_membership_strip_registration_secrets( $data );
+		if ( $clean !== $data ) {
+			update_user_meta( $member_id, 'ur_membership_registration_data', $clean );
+		}
+	}
+}
+
+/**
+ * Update DB Version.
+ *
+ * @since x.x.x
+ */
+function ur_update_535_db_version() {
+	UR_Install::update_db_version( '5.3.5' );
+}

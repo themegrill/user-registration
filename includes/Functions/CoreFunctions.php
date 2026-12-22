@@ -1364,3 +1364,20 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 		}
 	}
 }
+
+if ( ! function_exists( 'ur_membership_strip_registration_secrets' ) ) {
+	/**
+	 * Drop the credentials from a membership registration payload before it is stored.
+	 *
+	 * The payload is kept in user meta only to replay the registration emails once a deferred payment
+	 * completes, and those never read the password or the card details the Authorize.Net field posts.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $data Registration payload built for the member.
+	 * @return array Payload without `password` and `ur_authorize_net`.
+	 */
+	function ur_membership_strip_registration_secrets( $data ) {
+		return array_diff_key( (array) $data, array_flip( array( 'password', 'ur_authorize_net' ) ) );
+	}
+}
