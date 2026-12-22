@@ -1354,13 +1354,16 @@ class UR_AJAX {
 		}
 
 		$args  = array(
-			'post_status'  => 'publish',
-			'post_type'    => 'page',
-			'has_password' => false,
+			'post_status' => 'publish',
+			'post_type'   => 'page',
 		);
 		$pages = array();
 
 		foreach ( get_pages( $args ) as $page ) {
+			if ( ! empty( $page->post_password ) ) {
+				continue;
+			}
+
 			$pages[] = array(
 				'ID'         => $page->ID,
 				'post_title' => esc_html( $page->post_title ),

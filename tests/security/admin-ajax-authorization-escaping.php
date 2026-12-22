@@ -14,8 +14,12 @@ define( 'WP_PLUGIN_DIR', __DIR__ . '/missing-plugins' );
 function esc_html__( $s ) {
 	return $s; }
 function get_pages( $args ) {
-	$GLOBALS['pages_args'] = $args;
 	return array(
+		(object) array(
+			'ID'            => 8,
+			'post_title'    => 'Locked',
+			'post_password' => 'secret',
+		),
 		(object) array(
 			'ID'           => 7,
 			'post_title'   => 'Contact <b>',
@@ -62,8 +66,7 @@ $denied          = security_response( 'embed_page_list' );
 security_assert( false === $denied->success, 'embed_page_list rejects a user without a plugin capability' );
 $GLOBALS['caps'] = array( 'manage_options' );
 $allowed         = security_response( 'embed_page_list' );
-security_assert( array( array( 'ID' => 7, 'post_title' => 'Contact &lt;b&gt;' ) ) === $allowed->data, 'embed_page_list returns only ID and an escaped title' ); // phpcs:ignore
-security_assert( false === $GLOBALS['pages_args']['has_password'], 'embed_page_list skips password-protected pages' );
+security_assert( array( array( 'ID' => 7, 'post_title' => 'Contact &lt;b&gt;' ) ) === $allowed->data, 'embed_page_list returns only ID and an escaped title, without password-protected pages' ); // phpcs:ignore
 
 // update_state_field escapes the state key.
 $_POST['country'] = 'US';
