@@ -1058,7 +1058,6 @@ class StripeService {
 
 		$latest_order = $this->orders_repository->get_order_by_transaction_id( $intent->id );
 		$latest_order = is_array( $latest_order ) ? $latest_order : ( $latest_order ? (array) $latest_order : array() );
-		$team_id      = urm_get_order_team_id( $latest_order );
 
 		if ( empty( $latest_order ) || (int) $member_id !== (int) $latest_order['user_id'] ) {
 			return $this->update_order_error(
@@ -1071,6 +1070,8 @@ class StripeService {
 				)
 			);
 		}
+
+		$team_id = urm_get_order_team_id( $latest_order );
 
 		if ( ! empty( $latest_order ) && 'stripe' !== $latest_order['payment_method'] ) {
 			return $this->update_order_error(
