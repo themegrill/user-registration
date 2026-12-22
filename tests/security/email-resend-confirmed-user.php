@@ -41,6 +41,9 @@ function ur_get_single_post_meta() {
 	return 0; }
 function get_user_meta( $id, $key ) {
 	return $GLOBALS['meta'][ $id ][ $key ] ?? ''; }
+class UR_Admin_User_Manager {
+	const APPROVED = 1;
+}
 class UR_Emailer {
 	public static function send_mail_to_user() {
 		++$GLOBALS['mails']; }
@@ -82,3 +85,22 @@ security_assert( array( 7 ) === $GLOBALS['resets'], 'Admin-approval mode resends
 $replay( '1', 'admin_approval_after_email_confirmation' );
 security_assert( array() === $GLOBALS['resets'], 'Confirmed admin-approval user is not reset' );
 security_assert( in_array( 'custom_email_confirmed_admin_await_message', $GLOBALS['filters'], true ), 'Confirmed admin-approval user is told to wait for approval' );
+
+( function () {
+	$GLOBALS['login_option'] = 'admin_approval_after_email_confirmation';
+	$GLOBALS['meta']         = array(
+		7 => array(
+			'ur_confirm_email' => '1',
+			'ur_user_status'   => 1,
+		),
+	);
+	$GLOBALS['resets']       = array();
+	$GLOBALS['filters']      = array();
+	$_GET                    = array(
+		'ur_resend_id'    => '7_1',
+		'ur_resend_token' => 'true',
+	);
+	( new ResendUnderTest() )->check_token_before_authenticate();
+} )();
+security_assert( array() === $GLOBALS['resets'], 'Approved user is not reset' );
+security_assert( in_array( 'custom_resend_email_already_confirmed_message', $GLOBALS['filters'], true ), 'Approved user is told to log in' );

@@ -223,7 +223,8 @@ class UR_Email_Confirmation {
 				$error_callback = 'custom_resend_email_token_error_message';
 
 				if ( $is_confirmed ) {
-					$error_callback = $is_admin_flow ? 'custom_email_confirmed_admin_await_message' : 'custom_resend_email_already_confirmed_message';
+					$is_awaiting_approval = $is_admin_flow && UR_Admin_User_Manager::APPROVED !== (int) get_user_meta( $user_id, 'ur_user_status', true );
+					$error_callback       = $is_awaiting_approval ? 'custom_email_confirmed_admin_await_message' : 'custom_resend_email_already_confirmed_message';
 				}
 
 				add_filter( 'login_message', array( $this, $error_callback ) );
