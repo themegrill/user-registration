@@ -1890,7 +1890,9 @@ class AJAX {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by ur_membership_verify_nonce() in every calling handler.
 		$posted_form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0;
 
-		return ( $posted_form_id && check_membership_field_in_form( $posted_form_id ) ) ? $posted_form_id : 0;
+		$is_published_form = 'user_registration' === get_post_type( $posted_form_id ) && 'publish' === get_post_status( $posted_form_id );
+
+		return ( $posted_form_id && $is_published_form && check_membership_field_in_form( $posted_form_id ) ) ? $posted_form_id : 0;
 	}
 
 	/**
