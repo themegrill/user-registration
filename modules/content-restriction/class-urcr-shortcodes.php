@@ -104,16 +104,12 @@ class URCR_Shortcodes {
 				$members_subscription = new \WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository();
 				$subscription         = $members_subscription->get_member_subscription( wp_get_current_user()->ID );
 
-				$current_user_membership   = array();
-				$is_user_membership_active = false;
+				$current_user_membership = array();
 
 				if ( ! empty( $subscription ) && is_array( $subscription ) ) {
 					foreach ( $subscription as $sub ) {
-						if ( ! empty( $sub['item_id'] ) ) {
+						if ( ! empty( $sub['item_id'] ) && ! empty( $sub['status'] ) && in_array( $sub['status'], array( 'active', 'trial' ), true ) ) {
 							$current_user_membership[] = $sub['item_id'];
-						}
-						if ( ! empty( $sub['status'] ) && in_array( $sub['status'], array( 'active', 'trial' ), true ) ) {
-							$is_user_membership_active = true;
 						}
 					}
 				}
@@ -215,7 +211,7 @@ class URCR_Shortcodes {
 						break;
 
 					case 'memberships':
-						if ( ! empty( $memberships_roles ) && is_array( $current_user_membership ) && $is_user_membership_active ) {
+						if ( ! empty( $memberships_roles ) && is_array( $current_user_membership ) ) {
 							$common = array_intersect( $current_user_membership, $memberships_roles );
 							if ( ! empty( $common ) ) {
 								$matched = true;
