@@ -717,6 +717,10 @@ class UR_Modules {
 			$status['pluginName'] = $plugin_data['Name'];
 
 			if ( is_plugin_inactive( $plugin ) ) {
+				if ( ! current_user_can( 'activate_plugin', $plugin ) ) {
+					return self::get_plugin_permission_error( $status );
+				}
+
 				$enabled_features = get_option( 'user_registration_enabled_features', array() );
 
 				$result = activate_plugin( $plugin );
@@ -736,6 +740,10 @@ class UR_Modules {
 				$status['message'] = __( 'Addons activated successfully', 'user-registration' );
 				return $status;
 			}
+		}
+
+		if ( ! current_user_can( 'install_plugins' ) || ! current_user_can( 'activate_plugin', $plugin ) ) {
+			return self::get_plugin_permission_error( $status );
 		}
 
 		$api = json_decode(
@@ -812,6 +820,23 @@ class UR_Modules {
 
 		$status['success'] = true;
 		$status['message'] = __( 'Addon installed Successfully', 'user-registration' );
+		return $status;
+	}
+
+	/**
+	 * Build the failed status returned when the current user may not install or activate a plugin.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $status Status array to track addon installation status.
+	 *
+	 * @return array
+	 */
+	private static function get_plugin_permission_error( $status ) {
+		$status['success']      = false;
+		$status['errorCode']    = 'plugin_permission_denied';
+		$status['errorMessage'] = __( 'You are not allowed to install or activate plugins on this site.', 'user-registration' );
+
 		return $status;
 	}
 
