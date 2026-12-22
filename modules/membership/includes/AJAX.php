@@ -1634,7 +1634,7 @@ class AJAX {
 			$single_field = array();
 			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) );
 			$user_id      = get_current_user_id();
-			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
+			$form_id      = self::get_checkout_form_id( $user_id );
 			$profile      = user_registration_form_data( $user_id, $form_id );
 
 			foreach ( $form_data as $data ) {
@@ -1870,6 +1870,30 @@ class AJAX {
 	}
 
 	/**
+	 * Resolve the registration form that governs profile fields saved at a membership checkout step.
+	 *
+	 * The account's stored form always wins. A submitted `form_id` is honoured only for an account with
+	 * no stored form, and only when it is a form carrying a membership field.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $user_id Current member's user ID.
+	 * @return int Form ID, or 0 when none applies.
+	 */
+	private static function get_checkout_form_id( $user_id ) {
+		$stored_form_id = absint( ur_get_form_id_by_userid( $user_id ) );
+
+		if ( $stored_form_id ) {
+			return $stored_form_id;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by ur_membership_verify_nonce() in every calling handler.
+		$posted_form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0;
+
+		return ( $posted_form_id && check_membership_field_in_form( $posted_form_id ) ) ? $posted_form_id : 0;
+	}
+
+	/**
 	 * Add multiple membership ajax request
 	 *
 	 * @return void
@@ -1900,7 +1924,7 @@ class AJAX {
 			$single_field = array();
 			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) );
 			$user_id      = get_current_user_id();
-			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
+			$form_id      = self::get_checkout_form_id( $user_id );
 
 			if ( isset( $_POST['type'] ) && 'register' === sanitize_text_field( $_POST['type'] ) ) {
 				update_user_meta( $user_id, 'ur_form_id', $form_id );
@@ -2288,7 +2312,7 @@ class AJAX {
 			$single_field = array();
 			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) );
 			$user_id      = get_current_user_id();
-			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
+			$form_id      = self::get_checkout_form_id( $user_id );
 			$profile      = user_registration_form_data( $user_id, $form_id );
 
 			foreach ( $form_data as $data ) {
