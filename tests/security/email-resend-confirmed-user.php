@@ -10,10 +10,11 @@
 
 require __DIR__ . '/bootstrap.php';
 
-$GLOBALS['meta']    = array();
-$GLOBALS['resets']  = array();
-$GLOBALS['mails']   = 0;
-$GLOBALS['filters'] = array();
+$GLOBALS['meta']         = array();
+$GLOBALS['resets']       = array();
+$GLOBALS['mails']        = 0;
+$GLOBALS['filters']      = array();
+$GLOBALS['login_option'] = 'email_confirmation';
 
 function add_action() {}
 function add_filter( $tag, $cb ) {
@@ -21,7 +22,7 @@ function add_filter( $tag, $cb ) {
 function apply_filters( $tag, $value ) {
 	return $value; }
 function ur_string_to_bool( $v ) {
-	return 'true' === $v; }
+	return in_array( $v, array( 'true', '1', 1, true ), true ); }
 function crypt_the_string( $v ) {
 	return $v; }
 function get_user_by( $field, $id ) {
@@ -33,7 +34,7 @@ function get_user_by( $field, $id ) {
 function ur_get_form_id_by_userid() {
 	return 1; }
 function ur_get_user_login_option() {
-	return 'email_confirmation'; }
+	return $GLOBALS['login_option']; }
 function ur_get_user_extra_fields() {
 	return array(); }
 function ur_get_single_post_meta() {
@@ -48,16 +49,17 @@ class UR_Emailer {
 $file = 'includes/class-ur-email-confirmation.php';
 eval( 'class ResendUnderTest { public function ur_enqueue_script() {} public function set_email_status( $d, $f, $id ) { $GLOBALS["resets"][] = $id; } ' . security_function( $file, 'check_token_before_authenticate' ) . '}' );
 
-$replay = function ( $confirm_meta ) {
-	$GLOBALS['meta']    = array( 7 => array( 'ur_confirm_email' => $confirm_meta ) );
-	$GLOBALS['resets']  = array();
-	$GLOBALS['mails']   = 0;
-	$GLOBALS['filters'] = array();
-	$_GET               = array(
+$replay = function ( $confirm_meta, $login_option = 'email_confirmation' ) {
+	$GLOBALS['login_option'] = $login_option;
+	$GLOBALS['meta']         = array( 7 => array( 'ur_confirm_email' => $confirm_meta ) );
+	$GLOBALS['resets']       = array();
+	$GLOBALS['mails']        = 0;
+	$GLOBALS['filters']      = array();
+	$_GET                    = array(
 		'ur_resend_id'    => '7_1',
 		'ur_resend_token' => 'true',
 	);
-	$_REQUEST           = array( '_wpnonce' => 'valid' );
+	$_REQUEST                = array( '_wpnonce' => 'valid' );
 	( new ResendUnderTest() )->check_token_before_authenticate();
 };
 
@@ -70,3 +72,13 @@ $replay( '0' );
 security_assert( array( 7 ) === $GLOBALS['resets'], 'Unconfirmed user can still request a resend' );
 security_assert( 1 === $GLOBALS['mails'], 'Unconfirmed user receives the resend email' );
 security_assert( in_array( 'custom_resend_email_token_message', $GLOBALS['filters'], true ), 'Unconfirmed user sees the sent notice' );
+
+$replay( '' );
+security_assert( array() === $GLOBALS['resets'], 'Email-confirmation mode treats missing meta as confirmed, like its login check' );
+
+$replay( '', 'admin_approval_after_email_confirmation' );
+security_assert( array( 7 ) === $GLOBALS['resets'], 'Admin-approval mode resends when meta is missing, like its login check' );
+
+$replay( '1', 'admin_approval_after_email_confirmation' );
+security_assert( array() === $GLOBALS['resets'], 'Confirmed admin-approval user is not reset' );
+security_assert( in_array( 'custom_email_confirmed_admin_await_message', $GLOBALS['filters'], true ), 'Confirmed admin-approval user is told to wait for approval' );
