@@ -56,7 +56,7 @@ eval( str_replace( array( 'class URCR_AJAX', 'URCR_AJAX::init();' ), array( 'cla
 
 $_POST['security'] = 'valid';
 
-// 2. embed_page_list: capability gate, and only ID and title leave the server.
+// embed_page_list: capability gate, and only ID and title leave the server.
 $GLOBALS['caps'] = array( 'edit_posts', 'edit_pages' );
 $denied          = security_response( 'embed_page_list' );
 security_assert( false === $denied->success, 'embed_page_list rejects a user without a plugin capability' );
@@ -65,12 +65,12 @@ $allowed         = security_response( 'embed_page_list' );
 security_assert( array( array( 'ID' => 7, 'post_title' => 'Contact' ) ) === $allowed->data, 'embed_page_list returns only ID and title' ); // phpcs:ignore
 security_assert( false === $GLOBALS['pages_args']['has_password'], 'embed_page_list skips password-protected pages' );
 
-// 4b. update_state_field escapes the state key.
+// update_state_field escapes the state key.
 $_POST['country'] = 'US';
 $states           = security_response( 'update_state_field' );
 security_assert( false === strpos( $states->data['state'], '"><script>' ), 'State option value is attribute-escaped' );
 
-// 4a. template_licence_check: capability gate and escaped addon markup.
+// template_licence_check: capability gate and escaped addon markup.
 $_POST['plan'] = 'pro';
 $_POST['slug'] = 'tpl';
 $GLOBALS['caps'] = array( 'edit_posts' );
@@ -79,7 +79,7 @@ $GLOBALS['caps'] = array( 'manage_options' );
 $html            = security_response( 'template_licence_check' )->data['html'];
 security_assert( false === strpos( $html, '<script>' ) && false === strpos( $html, '<img' ), 'Addon name and slug are escaped' );
 
-// 1. Content rule handlers: contributor denied, only access rules can be overwritten.
+// Content rule handlers: contributor denied, only access rules can be overwritten.
 $GLOBALS['posts'] = array(
 	5 => (object) array( 'post_type' => 'page' ),
 	9 => (object) array( 'post_type' => 'urcr_access_rule' ),
@@ -99,3 +99,7 @@ $GLOBALS['caps'] = array( 'manage_options' );
 security_assert( false === security_response( array( 'URCR_AJAX_Real', 'ajax_enable_disable_access_rule_handler' ) )->success, 'Toggling a non-rule post is rejected' );
 $_POST['rule_id'] = '404';
 security_assert( false === security_response( array( 'URCR_AJAX_Real', 'ajax_enable_disable_access_rule_handler' ) )->success, 'Toggling a missing post is rejected, not a fatal' );
+foreach ( array( 'ajax_create_content_access_rule_handler', 'ajax_save_access_rule_handler', 'ajax_save_access_rule_as_draft_handler' ) as $handler ) {
+	$GLOBALS['caps'] = array( 'edit_posts', 'publish_posts' );
+	security_assert( false === security_response( array( 'URCR_AJAX_Real', $handler ) )->success, "Contributor cannot reach {$handler}" );
+}
