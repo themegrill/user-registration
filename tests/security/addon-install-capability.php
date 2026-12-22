@@ -6,7 +6,7 @@
  */
 
 // Test doubles bypass production-only conventions.
-// phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.ClassComment.Missing, Squiz.PHP.Eval.Discouraged, Universal.Files.SeparateFunctionsFromOO.Mixed, WordPress.Files.FileName.InvalidClassFileName, WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+// phpcs:disable WordPress.Files.FileName.InvalidClassFileName, Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.ClassComment.Missing, Squiz.PHP.Eval.Discouraged, Universal.Files.SeparateFunctionsFromOO.Mixed, WordPress.Files.FileName.InvalidClassFileName, WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 
 require __DIR__ . '/bootstrap.php';
 
@@ -16,6 +16,12 @@ if ( ! is_dir( $plugin_dir ) ) {
 	mkdir( $plugin_dir, 0777, true );
 }
 file_put_contents( $plugin_dir . '/harmless-test.php', '<?php // test plugin' );
+register_shutdown_function(
+	function () use ( $plugin_dir ) {
+		unlink( $plugin_dir . '/harmless-test.php' );
+		rmdir( $plugin_dir );
+	}
+);
 
 $GLOBALS['caps']      = array();
 $GLOBALS['activated'] = array();
@@ -39,7 +45,7 @@ class UR_Updater_Key_API {
 
 $source = security_function( 'includes/RestApi/controllers/version1/class-ur-modules.php', 'ur_install_individual_addon' );
 $source = preg_replace( '/^\s*(require_once|include_once) ABSPATH[^\n]*\n/m', '', $source );
-eval( 'class UR_Modules { public static ' . $source . ' ' . 'private static ' . security_function( 'includes/RestApi/controllers/version1/class-ur-modules.php', 'get_plugin_permission_error' ) . ' }' );
+eval( 'class UR_Modules { public static ' . $source . ' private static ' . security_function( 'includes/RestApi/controllers/version1/class-ur-modules.php', 'get_plugin_permission_error' ) . ' }' );
 
 $run = function ( $plugin, $caps ) {
 	$GLOBALS['caps']      = $caps;

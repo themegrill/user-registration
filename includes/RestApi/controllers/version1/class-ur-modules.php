@@ -712,15 +712,15 @@ class UR_Modules {
 		include_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 
 		if ( file_exists( WP_PLUGIN_DIR . '/' . $plugin ) ) {
+			if ( is_plugin_inactive( $plugin ) && ! current_user_can( 'activate_plugin', $plugin ) ) {
+				return self::get_plugin_permission_error( $status );
+			}
+
 			$plugin_data          = get_plugin_data( WP_PLUGIN_DIR . '/' . $plugin );
 			$status['plugin']     = $plugin;
 			$status['pluginName'] = $plugin_data['Name'];
 
 			if ( is_plugin_inactive( $plugin ) ) {
-				if ( ! current_user_can( 'activate_plugin', $plugin ) ) {
-					return self::get_plugin_permission_error( $status );
-				}
-
 				$enabled_features = get_option( 'user_registration_enabled_features', array() );
 
 				$result = activate_plugin( $plugin );
