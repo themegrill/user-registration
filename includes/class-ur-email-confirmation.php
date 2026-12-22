@@ -17,6 +17,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 class UR_Email_Confirmation {
 
 	/**
+	 * Seconds a Resend Verification Link stays valid after the login error that carried it.
+	 */
+	const RESEND_LINK_LIFETIME = HOUR_IN_SECONDS;
+
+	/**
+	 * Seconds a user must wait between two resend-link verification emails.
+	 */
+	const RESEND_COOLDOWN = MINUTE_IN_SECONDS;
+
+	/**
+	 * Transient key prefix for the per-user resend cooldown.
+	 */
+	const RESEND_COOLDOWN_KEY_PREFIX = 'ur_resend_verification_';
+
+	/**
 	 * UR_Email_Confirmation Constructor.
 	 */
 	public function __construct() {
@@ -162,6 +177,53 @@ class UR_Email_Confirmation {
 	}
 
 	/**
+	 * Resend verification email throttled message.
+	 */
+	public function custom_resend_email_token_throttled_message() {
+		return ur_print_notice( esc_html__( 'A verification email was sent recently. Please wait a minute before requesting another.', 'user-registration' ), 'error' );
+	}
+
+	/**
+	 * Show a notice on the login screen and the login form for the resend request.
+	 *
+	 * @param string $callback Name of the message method on this class.
+	 */
+	private function show_resend_notice( $callback ) {
+		add_filter( 'login_message', array( $this, $callback ) );
+		add_filter( 'user_registration_login_form_before_notice', array( $this, $callback ) );
+	}
+
+	/**
+	 * Resolve a Resend Verification Link blob to a user that is still waiting for email confirmation.
+	 *
+	 * The blob is `crypt_the_string( {user_id}_{timestamp} )`; it is rejected when malformed, older
+	 * than RESEND_LINK_LIFETIME, or when the account is no longer unverified.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $blob Encrypted blob from the `ur_resend_id` query argument.
+	 *
+	 * @return WP_User|null The pending user, or null when the link must not act.
+	 */
+	private function get_pending_user_from_resend_blob( $blob ) {
+		$output = crypt_the_string( $blob, 'd' );
+		$parts  = is_string( $output ) ? explode( '_', $output ) : array();
+
+		if ( 2 !== count( $parts ) || ! ctype_digit( $parts[1] ) || time() - (int) $parts[1] > self::RESEND_LINK_LIFETIME ) {
+			return null;
+		}
+
+		$user_id      = absint( $parts[0] );
+		$user         = get_user_by( 'id', $user_id );
+		$login_option = ur_get_user_login_option( $user_id );
+
+		if ( ! $user || ! in_array( $login_option, array( 'email_confirmation', 'admin_approval_after_email_confirmation' ), true ) ) {
+			return null;
+		}
+
+		return '0' === (string) get_user_meta( $user_id, 'ur_confirm_email', true ) ? $user : null;
+	}
+	/**
 	 * Compare user token with token in url
 	 *
 	 * @return void
@@ -178,35 +240,18 @@ class UR_Email_Confirmation {
 				die( esc_html__( 'Action failed. Please refresh the page and retry.', 'user-registration' ) );
 			}
 
-			$output  = crypt_the_string( sanitize_text_field( wp_unslash( $_GET['ur_resend_id'] ) ), 'd' );
-			$output  = is_string( $output ) ? explode( '_', $output ) : array();
-			$user_id = isset( $output[0] ) ? absint( $output[0] ) : 0;
-			$user    = get_user_by( 'id', $user_id );
+			$user = $this->get_pending_user_from_resend_blob( sanitize_text_field( wp_unslash( $_GET['ur_resend_id'] ) ) );
 
-			$form_id = ur_get_form_id_by_userid( $user_id );
-
-			$login_option = ur_get_user_login_option( $user_id );
-
-			if ( $user && ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) ) {
-				$this->set_email_status( array(), '', $user_id );
-
-				/**
-				 * Filter hook to modify the email attachment resending token.
-				 * Default value is empty array.
-				 */
-				$attachments = apply_filters( 'user_registration_email_attachment_resending_token', array() );
-				$name_value  = ur_get_user_extra_fields( $user_id );
-				// Get selected email template id for specific form.
-				$template_id = ur_get_single_post_meta( $form_id, 'user_registration_select_email_template' );
-
-				UR_Emailer::send_mail_to_user( $user->user_email, $user->user_login, $user_id, '', $name_value, $attachments, $template_id );
-
-				add_filter( 'login_message', array( $this, 'custom_resend_email_token_message' ) );
-				add_filter( 'user_registration_login_form_before_notice', array( $this, 'custom_resend_email_token_message' ) );
+			if ( ! $user ) {
+				$this->show_resend_notice( 'custom_resend_email_token_error_message' );
+			} elseif ( get_transient( self::RESEND_COOLDOWN_KEY_PREFIX . $user->ID ) ) {
+				$this->show_resend_notice( 'custom_resend_email_token_throttled_message' );
 			} else {
+				set_transient( self::RESEND_COOLDOWN_KEY_PREFIX . $user->ID, 1, self::RESEND_COOLDOWN );
 
-				add_filter( 'login_message', array( $this, 'custom_resend_email_token_error_message' ) );
-				add_filter( 'user_registration_login_form_before_notice', array( $this, 'custom_resend_email_token_error_message' ) );
+				ur_resend_verification_email( $user->ID );
+
+				$this->show_resend_notice( 'custom_resend_email_token_message' );
 			}
 		}
 
