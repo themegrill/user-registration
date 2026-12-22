@@ -1,4 +1,4 @@
-<?php
+<?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Test double class shares this fixture.
 /**
  * Regression for themegrill/user-registration-pro#2366: addon install and activation honor the caller's plugin capabilities.
  *
