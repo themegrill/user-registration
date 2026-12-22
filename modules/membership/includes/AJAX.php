@@ -1926,7 +1926,7 @@ class AJAX {
 			$user_id      = get_current_user_id();
 			$form_id      = self::get_checkout_form_id( $user_id );
 
-			if ( isset( $_POST['type'] ) && 'register' === sanitize_text_field( $_POST['type'] ) ) {
+			if ( $form_id && isset( $_POST['type'] ) && 'register' === sanitize_text_field( $_POST['type'] ) ) {
 				update_user_meta( $user_id, 'ur_form_id', $form_id );
 			}
 
