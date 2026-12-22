@@ -922,7 +922,6 @@ class StripeService {
 		$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $selected_membership_id, $membership_process['multiple'], true );
 		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] );
 		$transaction_id         = $data['payment_result']['paymentIntent']['id'] ?? '';
-		$team_id                = absint( $data['team_id'] ?? 0 );
 		$order_id               = $data['order_id'] ?? '';
 
 		if ( empty( $transaction_id ) || preg_match( '/^sub_/', $transaction_id ) ) {
@@ -1059,6 +1058,7 @@ class StripeService {
 
 		$latest_order = $this->orders_repository->get_order_by_transaction_id( $intent->id );
 		$latest_order = is_array( $latest_order ) ? $latest_order : ( $latest_order ? (array) $latest_order : array() );
+		$team_id      = urm_get_order_team_id( $latest_order );
 
 		if ( empty( $latest_order ) || (int) $member_id !== (int) $latest_order['user_id'] ) {
 			return $this->update_order_error(

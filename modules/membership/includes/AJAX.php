@@ -816,7 +816,7 @@ class AJAX {
 		$member_latest_order = $orders_repository->get_member_orders( $member_id );
 		$has_pending_order   = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
 		$membership_process  = urm_get_membership_process( $member_id );
-		$team_id                = self::get_verified_team_id( $member_latest_order );
+		$team_id                = urm_get_order_team_id( $member_latest_order );
 		$selected_membership_id = isset( $_POST['selected_membership_id'] ) && '' !== $_POST['selected_membership_id'] ? absint( $_POST['selected_membership_id'] ) : 0;
 		$current_membership_id  = isset( $_POST['current_membership_id'] ) && '' !== $_POST['current_membership_id'] ? absint( $_POST['current_membership_id'] ) : 0;
 		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( $team_id );
@@ -866,9 +866,10 @@ class AJAX {
 				);
 			}
 		}
+		self::get_verified_team_id( $member_latest_order );
 		$stripe_service = new StripeService();
 
-		$update_stripe_order = $stripe_service->update_order( array_merge( $_POST, array( 'team_id' => $team_id ) ) );
+		$update_stripe_order = $stripe_service->update_order( $_POST );
 
 		if ( $update_stripe_order['status'] ) {
 
@@ -1120,6 +1121,7 @@ class AJAX {
 
 		$is_own_team = ur_check_module_activation( 'team' )
 			&& 'ur_membership_team' === get_post_type( $requested_team_id )
+			&& 'publish' === get_post_status( $requested_team_id )
 			&& absint( get_post_meta( $requested_team_id, 'urm_team_leader_id', true ) ) === absint( $member_id )
 			&& absint( get_post_meta( $requested_team_id, 'urm_membership_id', true ) ) === absint( $membership_id );
 
@@ -1133,6 +1135,7 @@ class AJAX {
 
 		return $requested_team_id;
 	}
+
 	public static function create_stripe_subscription() {
 		ur_membership_verify_nonce( 'urm_confirm_payment' );
 		$customer_id       = isset( $_POST['customer_id'] ) ? $_POST['customer_id'] : '';
@@ -1143,7 +1146,7 @@ class AJAX {
 		$has_pending_order   = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
 
 		$membership_process     = urm_get_membership_process( $member_id );
-		$team_id                = self::get_verified_team_id( $member_latest_order );
+		$team_id                = urm_get_order_team_id( $member_latest_order );
 		$selected_membership_id = isset( $_POST['selected_membership_id'] ) && '' !== $_POST['selected_membership_id'] ? absint( $_POST['selected_membership_id'] ) : 0;
 		$current_membership_id  = isset( $_POST['current_membership_id'] ) && '' !== $_POST['current_membership_id'] ? absint( $_POST['current_membership_id'] ) : 0;
 		$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $selected_membership_id, $membership_process['multiple'] );
@@ -1175,6 +1178,7 @@ class AJAX {
 				);
 			}
 		}
+		self::get_verified_team_id( $member_latest_order );
 		$stripe_service      = new StripeService();
 		$form_response       = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array();
 		$stripe_subscription = $stripe_service->create_subscription( $customer_id, $payment_method_id, $member_id, $is_upgrading, $team_id );
