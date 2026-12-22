@@ -70,9 +70,9 @@ namespace {
 		'enable_content_restriction' => 'true',
 		'access_control'             => 'access',
 	);
-	$show                         = function ( $rows ) use ( $shortcode, $atts ) {
+	$show                         = function ( $rows, $overrides = array() ) use ( $shortcode, $atts ) {
 		$GLOBALS['subscriptions'] = $rows;
-		return 'SECRET' === $shortcode->urcr_restrict_shortcode( $atts, 'SECRET' );
+		return 'SECRET' === $shortcode->urcr_restrict_shortcode( array_merge( $atts, $overrides ), 'SECRET' );
 	};
 	$row                          = function ( $item, $status ) {
 		return array(
@@ -87,6 +87,11 @@ namespace {
 	security_assert( ! $show( array( $row( 4688, 'expired' ), $row( 4684, 'expired' ) ) ), 'all expired must not unlock' );
 	security_assert( $show( array( $row( 4684, 'expired' ), $row( 4688, 'active' ) ) ), 'required plan active must unlock' );
 	security_assert( $show( array( $row( 4688, 'trial' ) ) ), 'required plan trial must unlock' );
+
+	security_assert( $show( array( $row( 4684, 'active' ), $row( 4688, 'expired' ) ), array( 'access_control' => 'restrict' ) ), 'restrict mode must show content to a user whose required plan is not active' );
+	security_assert( ! $show( array( $row( 4688, 'active' ) ), array( 'access_control' => 'restrict' ) ), 'restrict mode must hide content from an active required plan' );
+	security_assert( $show( array( $row( 4688, 'active' ) ), array( 'access_membership_role' => '4684, 4688' ) ), 'comma separated required plans must unlock on any active one' );
+	security_assert( ! $show( array( $row( 4684, 'expired' ), $row( 4688, 'pending' ) ), array( 'access_membership_role' => '4684, 4688' ) ), 'comma separated required plans must not unlock when none is active' );
 
 	$GLOBALS['membership_module'] = false;
 	security_assert( ! $show( array( $row( 4688, 'active' ) ) ), 'membership module off must not unlock and must not warn' );

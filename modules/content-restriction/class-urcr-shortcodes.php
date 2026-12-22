@@ -105,7 +105,6 @@ class URCR_Shortcodes {
 				$members_subscription = new \WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository();
 				$subscription         = $members_subscription->get_member_subscription( wp_get_current_user()->ID );
 
-
 				if ( ! empty( $subscription ) && is_array( $subscription ) ) {
 					foreach ( $subscription as $sub ) {
 						if ( ! empty( $sub['item_id'] ) && ! empty( $sub['status'] ) && in_array( $sub['status'], array( 'active', 'trial' ), true ) ) {
