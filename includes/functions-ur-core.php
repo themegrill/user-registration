@@ -10002,19 +10002,26 @@ add_action(
 if ( ! function_exists( 'ur_end_setup_wizard' ) ) {
 	/**
 	 * End to setup wizard.
+	 *
+	 * Runs on admin_init, which fires for guests through admin-ajax.php, so it needs a capability and a nonce.
 	 */
 	function ur_end_setup_wizard() {
-		// End setup wizard when skipped to list table.
-		if ( ! empty( $_REQUEST['end-setup-wizard'] ) && sanitize_text_field( wp_unslash( $_REQUEST['end-setup-wizard'] ) ) ) { //phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			update_option( 'user_registration_first_time_activation_flag', false );
-			update_option( 'user_registration_onboarding_skipped', true );
+		if ( empty( $_REQUEST['end-setup-wizard'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
 
-			if ( isset( $_REQUEST['activeStep'] ) ) { // phpcs:ignore
-				update_option( 'user_registration_onboarding_skipped_step', sanitize_text_field( wp_unslash( $_REQUEST['activeStep'] ) ) ); // phpcs:ignore
-			} else {
-				delete_option( 'user_registration_onboarding_skipped_step' );
-				update_option( 'user_registration_onboarding_skipped', false );
-			}
+		if ( ! current_user_can( 'manage_options' ) || ! isset( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'ur_end_setup_wizard' ) ) {
+			return;
+		}
+
+		update_option( 'user_registration_first_time_activation_flag', false );
+		update_option( 'user_registration_onboarding_skipped', true );
+
+		if ( isset( $_REQUEST['activeStep'] ) ) {
+			update_option( 'user_registration_onboarding_skipped_step', sanitize_key( wp_unslash( $_REQUEST['activeStep'] ) ) );
+		} else {
+			delete_option( 'user_registration_onboarding_skipped_step' );
+			update_option( 'user_registration_onboarding_skipped', false );
 		}
 	}
 }

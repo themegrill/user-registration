@@ -75,6 +75,10 @@ class UR_Admin_Notices
 	 */
 	public static function user_registration_install_pages_notice()
 	{
+		// admin_init also fires for admin-ajax.php requests from low-privilege users.
+		if (! current_user_can('manage_options')) {
+			return;
+		}
 
 		if (isset($_POST['user_registration_myaccount_page_id'])) { //phpcs:ignore.
 			$my_account_page = $_POST['user_registration_myaccount_page_id']; //phpcs:ignore.
