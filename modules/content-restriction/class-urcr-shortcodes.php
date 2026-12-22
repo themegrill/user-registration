@@ -98,13 +98,13 @@ class URCR_Shortcodes {
 				$roles = trim( $atts['access_all_roles'] );
 			}
 
-			$is_membership_active = ur_check_module_activation( 'membership' );
+			$current_user_membership = array();
+			$is_membership_active    = ur_check_module_activation( 'membership' );
 
 			if ( $is_membership_active ) {
 				$members_subscription = new \WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository();
 				$subscription         = $members_subscription->get_member_subscription( wp_get_current_user()->ID );
 
-				$current_user_membership = array();
 
 				if ( ! empty( $subscription ) && is_array( $subscription ) ) {
 					foreach ( $subscription as $sub ) {
