@@ -187,7 +187,10 @@ class UR_Email_Confirmation {
 
 			$login_option = ur_get_user_login_option( $user_id );
 
-			if ( $user && ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) ) {
+			// A confirmed user must never be reset to unconfirmed by a replayed resend link.
+			$is_unconfirmed = $user && '0' === (string) get_user_meta( $user_id, 'ur_confirm_email', true );
+
+			if ( $is_unconfirmed && ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) ) {
 				$this->set_email_status( array(), '', $user_id );
 
 				/**
