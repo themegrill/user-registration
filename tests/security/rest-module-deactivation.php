@@ -126,3 +126,16 @@ reset_plugin_state( $network_caps );
 $response = UR_Modules::ur_bulk_deactivate_modules( $bulk );
 security_assert( $response->data['success'] && ! is_plugin_active_for_network( $network_basename ), 'Authorized bulk network deactivation succeeds.' );
 security_assert( array( array( $network_basename, true ) ) === $GLOBALS['deactivations'], 'Bulk network deactivation uses explicit network scope.' );
+
+reset_plugin_state( $network_caps );
+$GLOBALS['options']['active_plugins'][] = $network_basename;
+$result                                 = UR_Modules::ur_deactivate_addon( $network_basename );
+security_assert( $result['success'] && ! is_plugin_active_for_network( $network_basename ), 'Dual-activated plugin is removed from the network.' );
+security_assert( array( $local_plugin ) === array_values( get_option( 'active_plugins' ) ), 'Dual-activated plugin is also removed from this site.' );
+security_assert( array( array( $network_basename, true ), array( $network_basename, false ) ) === $GLOBALS['deactivations'], 'Dual-activated plugin is deactivated with explicit network then site scope.' );
+
+reset_plugin_state( $network_caps );
+foreach ( array( '', '   ', array( 'x' ), null ) as $bad_slug ) {
+	security_assert( ! UR_Modules::ur_deactivate_addon( $bad_slug )['success'], 'Empty or non-string slug is rejected.' );
+}
+security_assert( empty( $GLOBALS['deactivations'] ), 'Rejected slugs must not invoke deactivation.' );

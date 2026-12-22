@@ -451,13 +451,15 @@ class UR_Modules {
 
 		// Never let WordPress infer the network scope from a REST request.
 		deactivate_plugins( $slug, false, $network_wide );
-		if ( $network_wide ) {
-			return array( 'success' => ! is_plugin_active_for_network( $slug ) );
+
+		// A network-scoped call leaves this site's own activation entry behind.
+		if ( $network_wide && in_array( $slug, get_option( 'active_plugins', array() ), true ) ) {
+			deactivate_plugins( $slug, false, false );
 		}
 
-		$active_plugins = get_option( 'active_plugins', array() );
+		$still_active = is_plugin_active_for_network( $slug ) || in_array( $slug, get_option( 'active_plugins', array() ), true );
 
-		return in_array( $slug, $active_plugins, true ) ? array( 'success' => false ) : array( 'success' => true );
+		return array( 'success' => ! $still_active );
 	}
 
 	/**
