@@ -1873,7 +1873,7 @@ class AJAX {
 	 * Resolve the registration form that governs profile fields saved at a membership checkout step.
 	 *
 	 * The account's stored form always wins. A submitted `form_id` is honoured only for an account with
-	 * no stored form, and only when it is a form carrying a membership field.
+	 * no stored form, and only when it is a published registration form carrying a membership field.
 	 *
 	 * @since x.x.x
 	 *
@@ -1890,9 +1890,13 @@ class AJAX {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by ur_membership_verify_nonce() in every calling handler.
 		$posted_form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0;
 
+		if ( ! $posted_form_id ) {
+			return 0;
+		}
+
 		$is_published_form = 'user_registration' === get_post_type( $posted_form_id ) && 'publish' === get_post_status( $posted_form_id );
 
-		return ( $posted_form_id && $is_published_form && check_membership_field_in_form( $posted_form_id ) ) ? $posted_form_id : 0;
+		return ( $is_published_form && check_membership_field_in_form( $posted_form_id ) ) ? $posted_form_id : 0;
 	}
 
 	/**
