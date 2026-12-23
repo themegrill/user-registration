@@ -804,8 +804,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 				),
 				'registered_on'   => array(
 					'title' => __( 'Date', 'user-registration' ),
-					'value'         => $user->user_registered,
-					'display_value' => date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $user->user_registered ) ),
+					'value' => $user->user_registered,
 					'icon'  => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
 									<path fill="#000" fill-rule="evenodd" d="M17 2a1 1 0 1 0-2 0v1H9V2a1 1 0 0 0-2 0v1H5a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3h-2V2Zm3 7V6a1 1 0 0 0-1-1h-2v1a1 1 0 1 1-2 0V5H9v1a1 1 0 0 1-2 0V5H5a1 1 0 0 0-1 1v3h16ZM4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9Zm3 3a1 1 0 0 1 1-1h.01a1 1 0 1 1 0 2H8a1 1 0 0 1-1-1Zm5-1a1 1 0 1 0 0 2h.01a1 1 0 1 0 0-2H12Zm3 1a1 1 0 0 1 1-1h.01a1 1 0 1 1 0 2H16a1 1 0 0 1-1-1Zm-7 3a1 1 0 1 0 0 2h.01a1 1 0 1 0 0-2H8Zm3 1a1 1 0 0 1 1-1h.01a1 1 0 1 1 0 2H12a1 1 0 0 1-1-1Zm5-1a1 1 0 1 0 0 2h.01a1 1 0 1 0 0-2H16Z" clip-rule="evenodd"/>
 								</svg>',
@@ -847,13 +846,14 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 					<ul>
 						<?php
 						foreach ( $extra_details as $id => $data ) {
+							$display_value = ( 'registered_on' === $id && false !== strtotime( $data['value'] ) ) ? date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $data['value'] ) ) : $data['value'];
 							printf(
 								'<li id="%s">%s<p><span>%s:&nbsp;</span><span class="%s">%s</span></p></li>',
 								esc_attr( 'user-registration-user-extra-detail-' . $id ),
 								wp_kses( isset( $data['icon'] ) ? $data['icon'] : '', $allowed_svg ),
 								esc_html( $data['title'] ),
 								isset( $data['class'] ) ? esc_attr( $data['class'] ) : '',
-								esc_html( isset( $data['display_value'] ) ? $data['display_value'] : $data['value'] )
+								esc_html( $display_value )
 							);
 						}
 						?>
