@@ -397,11 +397,17 @@
 								}
 							},
 							failure: function (xhr, statusText) {
+								var server_message =
+									xhr.responseJSON &&
+									xhr.responseJSON.data &&
+									xhr.responseJSON.data.message;
+
 								ur_membership_members_utils.show_failure_message(
-									ur_member_data.labels.network_error +
-										"(" +
-										statusText +
-										")"
+									server_message ||
+										ur_member_data.labels.network_error +
+											"(" +
+											statusText +
+											")"
 								);
 							},
 							complete: function () {

@@ -35,27 +35,43 @@ function wp_delete_user( $id ) {
 
 function ur_membership_verify_nonce( $nonce ) {
 	check_ajax_referer( $nonce, 'security' ); }
-eval( 'class MembersRepository {' . security_function( 'modules/membership/includes/Admin/Repositories/MembersRepository.php', 'delete_multiple' ) . security_function( 'modules/membership/includes/Admin/Repositories/MembersRepository.php', 'delete' ) . '}' );
-eval( 'class SecurityMembersAjax { public static ' . security_function( 'modules/membership/includes/AJAX.php', 'delete_members' ) . '}' );
+
+// A namespaced current_user_can() lets the real handler's per-user capability check see which ID it was asked about.
+eval(
+	'namespace SecurityMembers; function current_user_can( $cap, $id = null ) { return "delete_user" === $cap ? in_array( $id, $GLOBALS["can_delete"], true ) : \current_user_can( $cap ); }'
+	. ' class MembersRepository {' . security_function( 'modules/membership/includes/Admin/Repositories/MembersRepository.php', 'delete_multiple' ) . security_function( 'modules/membership/includes/Admin/Repositories/MembersRepository.php', 'delete' ) . '}'
+	. ' class AjaxUnderTest { public static ' . security_function( 'modules/membership/includes/AJAX.php', 'delete_members' ) . '}'
+);
 
 /**
- * Run the real handler with a posted ID list.
+ * Run the real handler with a posted members_ids value.
  *
- * @param array|null $ids   Member IDs, or null to omit the field.
- * @param string     $nonce Nonce value sent as `security`.
+ * @param mixed  $posted Raw `members_ids` value, or null to omit the field.
+ * @param string $nonce  Nonce value sent as `security`.
  */
-function security_delete_members( $ids, $nonce = 'valid' ) {
+function security_post_members( $posted, $nonce = 'valid' ) {
 	$GLOBALS['deleted'] = array();
 	$_POST              = array( 'security' => $nonce );
-	if ( null !== $ids ) {
-		$_POST['members_ids'] = json_encode( $ids ); }
-	return security_response( array( 'SecurityMembersAjax', 'delete_members' ) );
+	if ( null !== $posted ) {
+		$_POST['members_ids'] = $posted; }
+	return security_response( array( '\SecurityMembers\AjaxUnderTest', 'delete_members' ) );
+}
+
+/**
+ * Run the real handler with a JSON encoded ID list.
+ *
+ * @param array  $ids   Member IDs.
+ * @param string $nonce Nonce value sent as `security`.
+ */
+function security_delete_members( $ids, $nonce = 'valid' ) {
+	return security_post_members( json_encode( $ids ), $nonce );
 }
 
 $GLOBALS['undeletable'] = array();
 $GLOBALS['has_content'] = false;
 $GLOBALS['actions']     = array();
-$GLOBALS['caps']        = array( 'delete_users', 'delete_user' );
+$GLOBALS['caps']        = array( 'delete_users' );
+$GLOBALS['can_delete']  = array( 7, 8 );
 
 $response = security_delete_members( array( 7, 8 ) );
 security_assert( $response->success, 'Authorized bulk delete succeeds' );
@@ -68,27 +84,42 @@ security_assert( $response->success && array( 7 ) === $GLOBALS['deleted'], 'A re
 $response = security_delete_members( array( 7, 8 ), 'forged' );
 security_assert( ! $response->success && array() === $GLOBALS['deleted'], 'Forged nonce deletes nothing' );
 
-$GLOBALS['caps'] = array( 'delete_users' );
-$response        = security_delete_members( array( 7, 8 ) );
-security_assert( ! $response->success && 403 === $response->status, 'Missing per-user delete_user capability is rejected' );
-security_assert( array() === $GLOBALS['deleted'], 'Nothing is deleted when the per-user capability is missing' );
+$GLOBALS['can_delete'] = array( 7 );
+$response              = security_delete_members( array( 7, 8 ) );
+security_assert( ! $response->success && 403 === $response->status, 'One member without delete_user rejects the whole selection' );
+security_assert( array() === $GLOBALS['deleted'], 'Nothing is deleted when any member fails the per-user capability' );
+$GLOBALS['can_delete'] = array( 7, 8 );
 
-$GLOBALS['caps'] = array( 'delete_users', 'delete_user' );
-$response        = security_delete_members( array( 7, SECURITY_ADMIN_ID, 8 ) );
+$GLOBALS['caps'] = array();
+$response        = security_delete_members( array( 7, 8 ) );
+security_assert( ! $response->success && 403 === $response->status && array() === $GLOBALS['deleted'], 'Callers without delete_users are rejected' );
+$GLOBALS['caps'] = array( 'delete_users' );
+
+$GLOBALS['can_delete'] = array( 7, SECURITY_ADMIN_ID, 8 );
+$response              = security_delete_members( array( 7, SECURITY_ADMIN_ID, 8 ) );
 security_assert( ! $response->success && 403 === $response->status, 'Selecting your own row is rejected' );
 security_assert( array() === $GLOBALS['deleted'], 'No member is deleted when your own row is in the selection' );
+$GLOBALS['can_delete'] = array( 7, 8 );
 
 $response = security_delete_members( array( 0, 'abc' ) );
 security_assert( ! $response->success && 422 === $response->status && array() === $GLOBALS['deleted'], 'Non-numeric IDs are rejected as missing' );
+
+$response = security_post_members( array( '7' ) );
+security_assert( ! $response->success && 422 === $response->status, 'An array posted as members_ids is rejected, not decoded' );
 
 $GLOBALS['has_content'] = true;
 $response               = security_delete_members( array( 7, 8 ) );
 security_assert( ! $response->success && 409 === $response->status && array() === $GLOBALS['deleted'], 'Members who own content are not deleted here' );
 $GLOBALS['has_content'] = false;
 
-$response = security_delete_members( null );
+$response = security_post_members( null );
 security_assert( ! $response->success && 422 === $response->status, 'Missing members_ids is rejected' );
 
 $GLOBALS['undeletable'] = array( 8 );
 $response               = security_delete_members( array( 7, 8 ) );
-security_assert( ! $response->success, 'A failed delete is not reported as success' );
+security_assert( ! $response->success && 1 === count( $GLOBALS['deleted'] ), 'A failed delete is not reported as success' );
+security_assert( false !== strpos( $response->data['message'], '1 of 2' ), 'A partial delete says how many members were deleted' );
+$GLOBALS['undeletable'] = array();
+
+$GLOBALS['actions'] = array();
+security_assert( false === ( new \SecurityMembers\MembersRepository() )->delete( 0 ) && array() === $GLOBALS['actions'], 'Deleting ID 0 does nothing' );

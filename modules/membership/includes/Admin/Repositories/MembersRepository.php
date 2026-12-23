@@ -287,6 +287,10 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 
 		$id = absint( $id );
 
+		if ( ! $id ) {
+			return false;
+		}
+
 		// Same cleanup the single-user delete runs before the user is gone.
 		do_action( 'ur_remove_profile_pictures_and_metadata', $id );
 

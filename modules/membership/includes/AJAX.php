@@ -467,16 +467,8 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'ur_members' );
-		if ( empty( $_POST['members_ids'] ) ) {
-			wp_send_json_error(
-				array(
-					'message' => __( 'Field members_ids is required.', 'user-registration' ),
-				),
-				422
-			);
-		}
-		$members_ids = wp_unslash( $_POST['members_ids'] );
-		$members_ids = array_unique( array_filter( array_map( 'absint', (array) json_decode( $members_ids, true ) ) ) );
+		$members_ids = isset( $_POST['members_ids'] ) && is_string( $_POST['members_ids'] ) ? json_decode( wp_unslash( $_POST['members_ids'] ), true ) : null;
+		$members_ids = array_unique( array_filter( array_map( 'absint', (array) $members_ids ) ) );
 
 		if ( empty( $members_ids ) ) {
 			wp_send_json_error(
@@ -514,6 +506,18 @@ class AJAX {
 			wp_send_json_success(
 				array(
 					'message' => esc_html__( 'Members deleted successfully.', 'user-registration' ),
+				)
+			);
+		}
+		if ( $deleted ) {
+			wp_send_json_error(
+				array(
+					'message' => sprintf(
+						/* translators: 1: number of members deleted, 2: number of members selected */
+						esc_html__( '%1$d of %2$d selected members were deleted. Reload the page to see the current list.', 'user-registration' ),
+						$deleted,
+						count( $members_ids )
+					),
 				)
 			);
 		}
