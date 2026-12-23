@@ -1307,6 +1307,7 @@ if ( ! class_exists( 'Admin' ) ) :
 
 			if ( version_compare( $installed_version, '1.0.1', '<' ) ) {
 				self::on_activation();
+				$tables_exist = Database::tables_exist();
 				update_option( 'ur_membership_db_version', '1.0.1' );
 			}
 
