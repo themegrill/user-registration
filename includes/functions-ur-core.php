@@ -5124,10 +5124,10 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 					'plan'   => array( 'personal', 'plus', 'professional', 'themegrill agency' ),
 					'name'   => esc_html__( 'User Registration Email Templates', 'user-registration' ),
 					'upsell' => array(
-						'excerpt'      => 'Create emails branded that look professional and consistent.',
+						'excerpt'      => 'Welcome emails, password resets, payment receipts, renewal reminders — make every email look professional and match your brand.',
 						'description'  => array(
-							'Choose from 6 ready-made email templates',
-							'Customize layout, colors, and content',
+							'Start from one of 6 ready-made designs',
+							'Add your logo, colors, and content — with live preview',
 						),
 						'feature_link' => ur_utm_url( 'https://wpuserregistration.com/features/email-templates/', array( 'source' => 'settings', 'medium' => 'button', 'content' => 'email-templates' ) ),
 					),
