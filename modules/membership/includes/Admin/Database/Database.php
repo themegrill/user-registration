@@ -15,6 +15,34 @@ use WPEverest\URMembership\TableList;
 class Database {
 
 	/**
+	 * Transient holding the cached result of the table existence check.
+	 */
+	const TABLES_EXIST_TRANSIENT = 'urm_membership_tables_exist';
+
+	/**
+	 * Seconds the cached table existence result stays valid.
+	 */
+	const TABLES_EXIST_TTL = 5 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Cheap, cached form of tables_exist() for front-end requests, which never repair tables.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return bool
+	 */
+	public static function tables_available() {
+		$cached = get_transient( self::TABLES_EXIST_TRANSIENT );
+
+		if ( false === $cached ) {
+			$cached = self::tables_exist() ? 'yes' : 'no';
+			set_transient( self::TABLES_EXIST_TRANSIENT, $cached, self::TABLES_EXIST_TTL );
+		}
+
+		return 'yes' === $cached;
+	}
+
+	/**
 	 * Checks whether all required membership tables exist in the database.
 	 *
 	 * @return bool
@@ -169,6 +197,8 @@ class Database {
 		foreach ( $sqls as $sql ) {
 			$wpdb->query( $sql );
 		}
+
+		delete_transient( self::TABLES_EXIST_TRANSIENT );
 	}
 
 	/**
@@ -185,5 +215,7 @@ class Database {
 		foreach ( self::get_tables() as $table ) {
 			$wpdb->query( "DROP TABLE {$table}" ); // phpcs:ignore
 		}
+
+		delete_transient( self::TABLES_EXIST_TRANSIENT );
 	}
 }

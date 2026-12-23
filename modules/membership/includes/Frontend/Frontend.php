@@ -10,6 +10,7 @@
 
 namespace WPEverest\URMembership\Frontend;
 
+use WPEverest\URMembership\Admin\Database\Database;
 use WPEverest\URMembership\Admin\Services\MembershipService;
 use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 use WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository;
@@ -338,7 +339,7 @@ class Frontend {
 		}
 
 		$user_id = get_current_user_id();
-		if ( ! $user_id ) {
+		if ( ! $user_id || ! Database::tables_available() ) {
 			return;
 		}
 
