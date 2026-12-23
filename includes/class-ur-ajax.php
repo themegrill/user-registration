@@ -1809,7 +1809,7 @@ class UR_AJAX {
 				'captcha_setup_error_msg' => sprintf(
 				/* translators: %s - Integration tab url */
 					__( 'Seems like you haven\'t added the reCAPTCHA Keys. <a href="%s" >Add Now.</a>', 'user-registration' ),
-					esc_url( admin_url( 'admin.php?page=user-registration-settings&tab=captcha' ) )
+					esc_url( admin_url( 'admin.php?page=user-registration-settings&tab=registration_login&section=captcha' ) )
 				),
 			)
 		);

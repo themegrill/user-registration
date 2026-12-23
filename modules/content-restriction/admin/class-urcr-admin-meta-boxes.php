@@ -195,7 +195,7 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 					'type'  => 'Checkbox',
 				)
 			);
-			echo '<p  style="margin: -10px 0 0 0;">' . sprintf( __( 'When enabled, the settings below will restrict access to this page. When disabled, only Content Rules will apply.', 'user-registration' ), admin_url( 'admin.php?page=user-registration-settings&tab=content_restriction' ) ) . '</p>';
+			echo '<p  style="margin: -10px 0 0 0;">' . sprintf( __( 'When enabled, the settings below will restrict access to this page. When disabled, only Content Rules will apply.', 'user-registration' ), admin_url( 'admin.php?page=user-registration-settings&tab=membership&section=content-rules' ) ) . '</p>';
 
 			$this->ur_metabox_select(
 				array(
