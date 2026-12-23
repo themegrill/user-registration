@@ -3225,30 +3225,6 @@
 	}
 
 	/**
-	 * Format an amount with the configured currency's symbol, decimals and separators.
-	 *
-	 * @param {number} amount Amount to format.
-	 * @return {string}
-	 */
-	function format_price(amount) {
-		var format = user_registration_params.currency_format;
-		var value = parseFloat(amount) || 0;
-		var parts = Math.abs(value).toFixed(format.decimals).split(".");
-
-		parts[0] = parts[0].replace(
-			/\B(?=(\d{3})+(?!\d))/g,
-			format.thousands_separator
-		);
-
-		var number = parts.join(format.decimal_separator);
-		var sign = value < 0 ? "-" : "";
-
-		return "right" === format.symbol_pos
-			? sign + number + format.symbol
-			: sign + format.symbol + number;
-	}
-
-	/**
 	 * Calculate total with tax
 	 *
 	 * @param membershipData
@@ -3298,6 +3274,38 @@
 
 		total_input.after(taxDetailsInput);
 	}
+
+	/**
+	 * Format an amount with the configured currency's symbol, decimals and separators.
+	 *
+	 * @param {number} amount Amount to format.
+	 * @return {string}
+	 */
+	function format_price(amount) {
+		// Cached pages may still hold the older localized data without `currency_format`.
+		var format = user_registration_params.currency_format || {
+			symbol: user_registration_params.currency_symbol,
+			symbol_pos: user_registration_params.currency_pos,
+			decimals: 2,
+			thousands_separator: "",
+			decimal_separator: ".",
+		};
+		var value = parseFloat(amount) || 0;
+		var parts = Math.abs(value).toFixed(format.decimals).split(".");
+
+		parts[0] = parts[0].replace(
+			/\B(?=(\d{3})+(?!\d))/g,
+			format.thousands_separator
+		);
+
+		var number = parts.join(format.decimal_separator);
+		var sign = value < 0 ? "-" : "";
+
+		return "right" === format.symbol_pos
+			? sign + number + format.symbol
+			: sign + format.symbol + number;
+	}
+
 })(jQuery);
 
 function ur_includes(arr, item) {

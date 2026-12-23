@@ -354,8 +354,8 @@ if ( ! function_exists( 'ur_get_currency_format' ) ) {
 			)
 		);
 
-		$symbol = ur_get_currency_symbol( $currency );
-		$symbol = '' !== $symbol ? $symbol : $format['symbol'];
+		// The table symbol already passes `user_registration_payments_currencies`; `ur_currency_symbol` still gets the last word.
+		$symbol = apply_filters( 'ur_currency_symbol', $format['symbol'], $currency );
 
 		return array(
 			'symbol'              => $decode_symbol ? html_entity_decode( $symbol ) : $symbol,

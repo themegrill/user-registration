@@ -13,9 +13,16 @@
 	 * @return {string}
 	 */
 	function format_price(amount, currencyCode) {
-		var format =
-			urmf_data.currency_formats[currencyCode] ||
-			urmf_data.currency_formats[urmf_data.currency];
+		// Cached pages may still hold the older localized data without `currency_formats`.
+		var formats = urmf_data.currency_formats || {};
+		var format = formats[currencyCode] ||
+			formats[urmf_data.currency] || {
+				symbol: urmf_data.currency_symbol,
+				symbol_pos: urmf_data.curreny_pos,
+				decimals: 2,
+				thousands_separator: "",
+				decimal_separator: ".",
+			};
 		var value = parseFloat(amount) || 0;
 		var parts = Math.abs(value).toFixed(format.decimals).split(".");
 
