@@ -31,6 +31,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<div class="ur-message-content">
 			<?php
 			$custom_message  = trim( (string) get_option( 'user_registration_lost_password_confirmation_message', '' ) );
+			$custom_message  = '' !== $custom_message ? ur_string_translation( 0, 'user_registration_lost_password_confirmation_message', $custom_message ) : '';
 			$default_message = __( 'A password reset email has been sent to the email address on file for your account, but may take several minutes to show up in your inbox. Please wait at least 10 minutes before attempting another reset.', 'user-registration' );
 
 			/**
