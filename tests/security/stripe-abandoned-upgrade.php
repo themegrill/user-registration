@@ -46,8 +46,18 @@ namespace Stripe\Exception {
 	class ApiErrorException extends \Exception {}
 }
 
+namespace WPEverest\URMembership\Admin\Database {
+	class Database {
+		public static function tables_available() {
+			return $GLOBALS['tables_available'] ?? true;
+		}
+	}
+}
+
 namespace {
 	require __DIR__ . '/bootstrap.php';
+
+	class_alias( 'WPEverest\URMembership\Admin\Database\Database', 'Database' );
 
 	class PaymentGatewayLogging {
 		public static function log_error( $gateway, $message, $context = array() ) {}
@@ -259,6 +269,10 @@ namespace {
 	security_assert( array() === $GLOBALS['deleted_orders'], 'clear_upgrade_data() does not run during AJAX requests' );
 
 	$GLOBALS['doing_ajax'] = false;
+	$GLOBALS['tables_available'] = false;
+	$frontend->clear_upgrade_data();
+	security_assert( array() === $GLOBALS['deleted_orders'], 'clear_upgrade_data() skips cleanup while the membership tables are missing' );
+	$GLOBALS['tables_available'] = true;
 	$frontend->clear_upgrade_data();
 	security_assert( array( 55 ) === $GLOBALS['deleted_orders'], 'Abandoned pre-payment Stripe pending order is deleted on frontend return' );
 	security_assert( array( array( 55, 'failed' ) ) === $GLOBALS['settled_claims'], 'Coupon claim on abandoned upgrade order is released' );

@@ -25,7 +25,12 @@ class Database {
 	const TABLES_EXIST_TTL = 5 * MINUTE_IN_SECONDS;
 
 	/**
-	 * Cheap, cached form of tables_exist() for front-end requests, which never repair tables.
+	 * Keys from get_tables() that front-end pages read; the events table is only written to, so its absence is not checked here.
+	 */
+	const FRONTEND_TABLE_KEYS = array( 'subscriptions_table', 'orders_table', 'orders_meta_table' );
+
+	/**
+	 * Cheap, cached check that the tables front-end pages read exist, for requests that never repair tables.
 	 *
 	 * @since x.x.x
 	 *
@@ -35,11 +40,27 @@ class Database {
 		$cached = get_transient( self::TABLES_EXIST_TRANSIENT );
 
 		if ( false === $cached ) {
-			$cached = self::tables_exist() ? 'yes' : 'no';
+			$cached = self::front_end_tables_exist() ? 'yes' : 'no';
 			set_transient( self::TABLES_EXIST_TRANSIENT, $cached, self::TABLES_EXIST_TTL );
 		}
 
 		return 'yes' === $cached;
+	}
+
+	/**
+	 * Checks whether the tables listed in FRONTEND_TABLE_KEYS exist in the database.
+	 *
+	 * @return bool
+	 */
+	private static function front_end_tables_exist() {
+		global $wpdb;
+		$tables = self::get_tables();
+		foreach ( self::FRONTEND_TABLE_KEYS as $key ) {
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tables[ $key ] ) ) !== $tables[ $key ] ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
