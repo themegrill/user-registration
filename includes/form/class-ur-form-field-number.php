@@ -17,9 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 class UR_Form_Field_Number extends UR_Form_Field {
 
 	/**
-	 * Float tolerance, in steps, when checking a value against the step grid.
+	 * Relative float tolerance when checking a value against the step grid.
 	 */
-	const STEP_TOLERANCE = 1e-9;
+	const STEP_TOLERANCE = 1e-12;
 
 	/**
 	 * Instance Variable.
@@ -82,7 +82,7 @@ class UR_Form_Field_Number extends UR_Form_Field {
 			$max_value = $single_form_field->advance_setting->max;
 			if ( floatval( $value ) > floatval( $max_value ) ) {
 				$message = array(
-					/* translators: %s - validation message */
+					/* translators: %s - maximum value */
 					$label       => sprintf( __( 'Please enter a value less than or equal to %s.', 'user-registration' ), $max_value ),
 					'individual' => true,
 				);
@@ -102,7 +102,7 @@ class UR_Form_Field_Number extends UR_Form_Field {
 
 			if ( floatval( $value ) < floatval( $min_value ) ) {
 				$message = array(
-					/* translators: %s - validation message */
+					/* translators: %s - minimum value */
 					$label       => sprintf( __( 'Please enter a value greater than or equal to %s.', 'user-registration' ), $min_value ),
 					'individual' => true,
 				);
@@ -152,7 +152,7 @@ class UR_Form_Field_Number extends UR_Form_Field {
 	public static function is_valid_step( $value, $base, $step ) {
 		$steps = ( $value - $base ) / $step;
 
-		return abs( $steps - round( $steps ) ) < self::STEP_TOLERANCE;
+		return abs( $steps - round( $steps ) ) < self::STEP_TOLERANCE * max( 1.0, abs( $steps ) );
 	}
 }
 

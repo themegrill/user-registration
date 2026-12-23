@@ -24,7 +24,7 @@ function apply_filters( $hook, $value ) {
 
 eval(
 	'class NumberFieldRunner {
-		const STEP_TOLERANCE = 1e-9;
+		const STEP_TOLERANCE = 1e-12;
 		public static ' . security_function( 'includes/form/class-ur-form-field-number.php', 'is_valid_step' ) . '
 		public ' . security_function( 'includes/form/class-ur-form-field-number.php', 'validation' ) . '
 	}'
@@ -48,6 +48,8 @@ foreach ( array( '1.5', '2', '0.5', '3', '4', '5' ) as $value ) {
 security_assert( array() !== number_field_errors( '0.3', array( 'step' => '0.5' ) ), 'Step 0.5 rejects 0.3' );
 security_assert( array() === number_field_errors( '0.3', array( 'step' => '0.1' ) ), 'Step 0.1 accepts 0.3 despite float error' );
 security_assert( array() === number_field_errors( '100.07', array( 'step' => '0.01' ) ), 'Step 0.01 accepts 100.07' );
+security_assert( array() === number_field_errors( '100000000.07', array( 'step' => '0.01' ) ), 'Step 0.01 accepts a large value despite float error' );
+security_assert( array() !== number_field_errors( '100000000.075', array( 'step' => '0.01' ) ), 'Step 0.01 rejects a large off-grid value' );
 security_assert( array() !== number_field_errors( '5.5', array( 'step' => '1' ) ), 'Step 1 rejects 5.5 instead of rounding it to 5' );
 security_assert(
 	array() === number_field_errors(
