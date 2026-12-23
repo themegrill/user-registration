@@ -467,7 +467,7 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'ur_members' );
-		if ( ! isset( $_POST ) && ! isset( $_POST['members_ids'] ) && ! empty( $_POST['members_ids'] ) ) {
+		if ( empty( $_POST['members_ids'] ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field members_ids is required.', 'user-registration' ),
@@ -475,12 +475,23 @@ class AJAX {
 				422
 			);
 		}
-		$members_ids        = wp_unslash( $_POST['members_ids'] );
-		$members_ids        = array_map( 'absint', (array) json_decode( $members_ids, true ) );
-		$members_ids        = implode( ',', $members_ids );
+		$members_ids = wp_unslash( $_POST['members_ids'] );
+		$members_ids = array_filter( array_map( 'absint', (array) json_decode( $members_ids, true ) ) );
+
+		foreach ( $members_ids as $member_id ) {
+			if ( get_current_user_id() === $member_id || ! current_user_can( 'delete_user', $member_id ) ) {
+				wp_send_json_error(
+					array(
+						'message' => __( 'Permission not allowed.', 'user-registration' ),
+					),
+					403
+				);
+			}
+		}
+
 		$members_repository = new MembersRepository();
-		$deleted            = $members_repository->delete_multiple( $members_ids );
-		if ( $deleted ) {
+		$deleted            = $members_repository->delete_multiple( implode( ',', $members_ids ) );
+		if ( count( $members_ids ) === $deleted ) {
 			wp_send_json_success(
 				array(
 					'message' => esc_html__( 'Members deleted successfully.', 'user-registration' ),
