@@ -1249,7 +1249,10 @@
 				if (everyIndex !== -1) {
 					durationPart = oldText.substring(everyIndex).trim();
 				} else {
-					durationPart = oldText.replace(/^[^\s]+\s*/, "").trim();
+					// Legacy slash format: "$200.00 / 2 Weeks". The amount may contain spaces (e.g. "1 000,00₽").
+					var slashIndex = oldText.indexOf("/");
+					durationPart =
+						slashIndex !== -1 ? oldText.substring(slashIndex) : "";
 				}
 
 				if (localCurrencyDetails[currency]) {
