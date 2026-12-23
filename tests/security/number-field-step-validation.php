@@ -98,7 +98,7 @@ security_assert( 1 === count( $found ) && 'Please enter a value greater than or 
 
 security_assert( array() !== number_field_errors( '10000000000.005', array( 'step' => '0.01' ) ), 'A huge step count does not make every value pass' );
 $found = number_field_errors(
-	'1',
+	'2.3',
 	array(
 		'step' => '0.5<img src=x>',
 		'min'  => '2',
