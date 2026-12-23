@@ -12,6 +12,49 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * Register legacy restriction metadata on every request, including core AJAX.
+ */
+function urcr_register_restriction_meta() {
+	foreach ( array( 'urcr_meta_content', 'urcr_meta_override_global_settings' ) as $key ) {
+		register_meta(
+			'post',
+			$key,
+			array(
+				'type'              => 'string',
+				'single'            => true,
+				'show_in_rest'      => false,
+				'sanitize_callback' => 'urcr_meta_content' === $key ? 'wp_kses_post' : 'urcr_sanitize_override_meta',
+				'auth_callback'     => 'urcr_authorize_restriction_meta',
+			)
+		);
+	}
+}
+add_action( 'init', 'urcr_register_restriction_meta' );
+
+/**
+ * Normalize the legacy per-post override toggle.
+ *
+ * @param mixed $value Submitted value.
+ * @return string
+ */
+function urcr_sanitize_override_meta( $value ) {
+	return is_scalar( $value ) && ur_string_to_bool( $value ) ? 'on' : '';
+}
+
+/**
+ * Restriction writes require the settings capability and access to the post.
+ *
+ * @param bool   $allowed Default authorization.
+ * @param string $key Meta key.
+ * @param int    $post_id Post ID.
+ * @param int    $user_id Acting user ID.
+ * @return bool
+ */
+function urcr_authorize_restriction_meta( $allowed, $key, $post_id, $user_id ) {
+	return user_can( $user_id, 'manage_options' ) && user_can( $user_id, 'edit_post', $post_id );
+}
+
 function urcr_get_allow_options() {
 	global $wp_roles;
 
@@ -133,6 +176,78 @@ function urcr_is_page_excluded( $page_id ) {
 	$excluded_page_ids = urcr_get_excluded_page_ids();
 
 	return in_array( absint( $page_id ), $excluded_page_ids, true );
+}
+
+/**
+ * Get the published content access rules, newest first, the order of the Content Access Rules list.
+ *
+ * @since 5.3.4
+ *
+ * @return array Rule posts.
+ */
+function urcr_get_access_rule_posts() {
+	global $wpdb;
+
+	return $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Same query the frontend always ran, now with a fixed order.
+		$wpdb->prepare(
+			"SELECT * FROM {$wpdb->posts} WHERE post_type = %s AND post_status = %s ORDER BY post_date DESC, ID DESC",
+			'urcr_access_rule',
+			'publish'
+		)
+	);
+}
+
+/**
+ * Work out which content access rule decides whether the current user sees a post.
+ *
+ * A matching rule that lets the user in always wins. Otherwise the newest matching rule that keeps them out decides
+ * what they see, the same rule that is on top in the Content Access Rules list.
+ *
+ * Shared by the frontend and the AI abilities, so an explanation matches what visitors really get.
+ *
+ * @since 5.3.4
+ *
+ * @param array   $access_rule_posts Rule posts from urcr_get_access_rule_posts().
+ * @param WP_Post $post              Post being viewed.
+ * @return array `access_granted`, `granting_rule_id`, `restriction_rule` (the rule data or null) and `restriction_rule_id`.
+ */
+function urcr_find_deciding_rule( $access_rule_posts, $post ) {
+	$result = array(
+		'access_granted'      => false,
+		'granting_rule_id'    => 0,
+		'restriction_rule'    => null,
+		'restriction_rule_id' => 0,
+	);
+
+	foreach ( $access_rule_posts as $access_rule_post ) {
+		$access_rule = json_decode( $access_rule_post->post_content, true );
+
+		// Skip rules without the parts a rule needs.
+		if ( empty( $access_rule['logic_map'] ) || empty( $access_rule['target_contents'] ) || empty( $access_rule['actions'] ) || ! is_array( $access_rule['logic_map'] ) || empty( $access_rule['logic_map']['conditions'] ) ) {
+			continue;
+		}
+
+		if ( ! urcr_is_access_rule_enabled( $access_rule ) || ! urcr_is_action_specified( $access_rule ) || true !== urcr_is_target_post( $access_rule['target_contents'], $post ) ) {
+			continue;
+		}
+
+		$should_allow_access = urcr_is_allow_access( $access_rule['logic_map'], $post );
+		$access_control      = ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
+
+		if ( ( true === $should_allow_access && 'access' === $access_control ) || ( false == $should_allow_access && 'restrict' === $access_control ) ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- Same check as before; the logic can return a falsy non-boolean.
+			$result['access_granted'] = true;
+
+			if ( ! $result['granting_rule_id'] ) {
+				$result['granting_rule_id'] = (int) $access_rule_post->ID;
+			}
+		} elseif ( null === $result['restriction_rule'] && ( ( true === $should_allow_access && 'restrict' === $access_control ) || ( false == $should_allow_access && 'access' === $access_control ) ) ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- Same check as before.
+			// Rules come newest first, so the first one that keeps the user out decides the action.
+			$result['restriction_rule']    = $access_rule;
+			$result['restriction_rule_id'] = (int) $access_rule_post->ID;
+		}
+	}
+
+	return $result;
 }
 
 /**
@@ -502,13 +617,15 @@ function urcr_is_allow_access( $logic_map = array(), $target_post = null ) {
 					break;
 
 				case 'profile_completeness':
-					$completeness_level = get_user_meta( $user->ID, 'user_registration_profile_completeness_completed_profile_percentage', true );
-					$completeness_level = ! empty( $completeness_level ) ? (int) $completeness_level : 100;
+					if ( $user->ID ) {
+						// A missing value means the profile was never scored, so it counts as 0.
+						$completeness_level = (int) get_user_meta( $user->ID, 'user_registration_profile_completeness_completed_profile_percentage', true );
 
-					$threshold = ! empty( $logic_map['value'] ) ? (int) $logic_map['value'] : 0;
+						$threshold = ! empty( $logic_map['value'] ) ? (int) $logic_map['value'] : 0;
 
-					if ( $completeness_level > $threshold ) {
-						return true;
+						if ( $completeness_level > $threshold ) {
+							return true;
+						}
 					}
 
 					break;
@@ -1728,4 +1845,510 @@ function urcr_migrated_global_rule() {
 	);
 
 	return ! empty( $posts ) ? json_decode( $posts[0]->post_content, true ) : array();
+}
+
+/**
+ * Get every published access rule.
+ *
+ * @return array List of access rule posts.
+ * @since 5.2.8
+ */
+function urcr_get_published_access_rules() {
+	static $access_rules = null;
+
+	if ( null === $access_rules ) {
+		// Same rules, in the same newest first order, as URCR_Frontend; cached for the rest of the request.
+		$access_rules = urcr_get_access_rule_posts();
+	}
+
+	return $access_rules;
+}
+
+/**
+ * See if the given access rule holds the minimum data required to be evaluated.
+ *
+ * @param mixed $access_rule Decoded access rule.
+ *
+ * @return bool
+ * @since 5.2.8
+ */
+function urcr_is_access_rule_evaluable( $access_rule ) {
+	if ( ! is_array( $access_rule ) ) {
+		return false;
+	}
+
+	if ( empty( $access_rule['logic_map'] ) || empty( $access_rule['target_contents'] ) || empty( $access_rule['actions'] ) ) {
+		return false;
+	}
+
+	if ( ! is_array( $access_rule['logic_map'] ) || empty( $access_rule['logic_map']['conditions'] ) ) {
+		return false;
+	}
+
+	return urcr_is_access_rule_enabled( $access_rule ) && urcr_is_action_specified( $access_rule );
+}
+
+/**
+ * See if any published access rule targets the whole site.
+ *
+ * @return bool
+ * @since 5.2.8
+ */
+function urcr_has_whole_site_access_rule() {
+	static $has_whole_site_rule = null;
+
+	if ( null !== $has_whole_site_rule ) {
+		return $has_whole_site_rule;
+	}
+
+	$has_whole_site_rule = false;
+
+	foreach ( urcr_get_published_access_rules() as $access_rule_post ) {
+		$access_rule = json_decode( $access_rule_post->post_content, true );
+
+		if ( ! is_array( $access_rule ) || empty( $access_rule['enabled'] ) || empty( $access_rule['target_contents'] ) ) {
+			continue;
+		}
+
+		if ( ! ur_string_to_bool( $access_rule['enabled'] ) || ! is_array( $access_rule['target_contents'] ) ) {
+			continue;
+		}
+
+		if ( in_array( 'whole_site', wp_list_pluck( $access_rule['target_contents'], 'type' ), true ) ) {
+			$has_whole_site_rule = true;
+			break;
+		}
+	}
+
+	return $has_whole_site_rule;
+}
+
+/**
+ * Resolve the access rules that apply to the given post.
+ *
+ * Whole site rules and post targeted rules are resolved as two independent passes,
+ * because the front end enforces them through two independent hooks:
+ * URCR_Frontend::advanced_restriction_with_access_rules() only ever sees post targeted
+ * rules, while URCR_Frontend::restrict_whole_site() handles the whole site ones. A
+ * restriction from either pass wins, so a grant in one pass must never cancel a
+ * restriction found by the other. Nothing is applied here, this only decides.
+ *
+ * @param object $target_post Post to check against.
+ *
+ * @return array {
+ *     Resolution of each pass, keyed 'whole_site' and 'post'.
+ *
+ *     @type array $... {
+ *         @type bool       $granted Whether a rule in this pass explicitly granted access.
+ *         @type array|null $rule    The rule that restricts access, when one matched.
+ *         @type bool       $matched Whether any rule in this pass targeted the post at all.
+ *         @type int        $rule_id          ID of the newest rule that restricts access, 0 when none.
+ *         @type int        $granting_rule_id ID of the newest rule that grants access, 0 when none.
+ *     }
+ * }
+ * @since 5.2.8
+ */
+function urcr_resolve_access_rules( $target_post ) {
+	$resolved = array(
+		'whole_site' => array(
+			'granted'          => false,
+			'rule'             => null,
+			'matched'          => false,
+			'rule_id'          => 0,
+			'granting_rule_id' => 0,
+		),
+		'post'       => array(
+			'granted'          => false,
+			'rule'             => null,
+			'matched'          => false,
+			'rule_id'          => 0,
+			'granting_rule_id' => 0,
+		),
+	);
+
+	foreach ( urcr_get_published_access_rules() as $access_rule_post ) {
+		$access_rule = json_decode( $access_rule_post->post_content, true );
+
+		if ( ! urcr_is_access_rule_evaluable( $access_rule ) ) {
+			continue;
+		}
+
+		/*
+		 * Whole site targets are matched by type, exactly as
+		 * URCR_Frontend::restrict_whole_site() does. urcr_is_target_post() skips any target
+		 * without a non-empty 'value', and both the legacy migration and the membership rule
+		 * save path build whole site targets with no 'value' at all.
+		 */
+		if ( in_array( 'whole_site', wp_list_pluck( $access_rule['target_contents'], 'type' ), true ) ) {
+			$pass = 'whole_site';
+		} elseif ( true === urcr_is_target_post( $access_rule['target_contents'], $target_post ) ) {
+			$pass = 'post';
+		} else {
+			continue;
+		}
+
+		$resolved[ $pass ]['matched'] = true;
+
+		$should_allow_access = urcr_is_allow_access( $access_rule['logic_map'], $target_post );
+		$access_control      = ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
+
+		if ( ( $should_allow_access && 'access' === $access_control ) || ( ! $should_allow_access && 'restrict' === $access_control ) ) {
+			$resolved[ $pass ]['granted'] = true;
+
+			if ( ! $resolved[ $pass ]['granting_rule_id'] ) {
+				$resolved[ $pass ]['granting_rule_id'] = (int) $access_rule_post->ID;
+			}
+		} elseif ( null === $resolved[ $pass ]['rule'] ) {
+			// Rules come newest first, so the newest restricting rule decides, as on the front end.
+			$resolved[ $pass ]['rule']    = $access_rule;
+			$resolved[ $pass ]['rule_id'] = (int) $access_rule_post->ID;
+		}
+	}
+
+	return $resolved;
+}
+
+/**
+ * See if the current user satisfies a basic restriction mode.
+ *
+ * @param string $allow_access_to      Allow access mode. 0: logged in users, 1: roles, 2: guests, 3: memberships.
+ * @param array  $allowed_roles        Roles allowed by the mode.
+ * @param array  $allowed_memberships  Memberships allowed by the mode.
+ *
+ * @return bool
+ * @since 5.2.8
+ */
+function urcr_is_basic_access_granted( $allow_access_to, $allowed_roles, $allowed_memberships ) {
+	$current_user_roles = ( is_user_logged_in() && ! empty( wp_get_current_user()->roles ) ) ? (array) wp_get_current_user()->roles : array();
+
+	switch ( (string) $allow_access_to ) {
+		case '0':
+			return is_user_logged_in();
+
+		case '1':
+			if ( ! is_array( $allowed_roles ) ) {
+				return false;
+			}
+
+			return ! empty( array_intersect( $current_user_roles, $allowed_roles ) );
+
+		case '2':
+			return ! is_user_logged_in();
+
+		case '3':
+			if ( ! ur_check_module_activation( 'membership' ) || ! is_array( $allowed_memberships ) ) {
+				return false;
+			}
+
+			return urm_check_user_membership_has_access( $allowed_memberships );
+	}
+
+	return true;
+}
+
+/**
+ * See if the current user is allowed to read the given post.
+ *
+ * Authorization gate for the WordPress core REST API. It mirrors the decisions taken by
+ * the template based restriction flow, which still evaluates access inline in
+ * URCR_Frontend, and it only decides, it never applies a restriction. Keep both in step
+ * until the template flow is consolidated onto this function. Anything that can make this
+ * return false must also be reported by urcr_has_restriction_source(), which lets the REST
+ * API skip checking every post on a site where nothing can restrict content.
+ *
+ * @param int|object $target_post Post ID or post object to check against.
+ *
+ * @return bool True when the content may be read, false when it is restricted.
+ * @since 5.2.8
+ */
+function urcr_is_content_access_granted( $target_post ) {
+	if ( ! ur_string_to_bool( get_option( 'user_registration_content_restriction_enable', true ) ) ) {
+		return true;
+	}
+
+	$target_post = is_object( $target_post ) ? $target_post : get_post( $target_post );
+
+	if ( ! $target_post instanceof WP_Post ) {
+		return true;
+	}
+
+	$post_id = absint( $target_post->ID );
+
+	if ( ! $post_id || is_super_admin() || current_user_can( 'edit_post', $post_id ) ) {
+		return true;
+	}
+
+	if ( urcr_is_page_excluded( $post_id ) ) {
+		return true;
+	}
+
+	$override_global_settings = get_post_meta( $post_id, 'urcr_meta_override_global_settings', true );
+
+	// Per post restriction replaces the global settings entirely.
+	if ( ur_string_to_bool( $override_global_settings ) ) {
+		$allow_to = get_post_meta( $post_id, 'urcr_allow_to', true );
+
+		// A role restriction without any selected role never restricts on the front end.
+		if ( '1' === (string) $allow_to && empty( get_post_meta( $post_id, 'urcr_meta_roles', true ) ) ) {
+			return true;
+		}
+
+		return urcr_is_basic_access_granted(
+			$allow_to,
+			get_post_meta( $post_id, 'urcr_meta_roles', true ),
+			get_post_meta( $post_id, 'urcr_meta_memberships', true )
+		);
+	}
+
+	$resolved_rules = urcr_resolve_access_rules( $target_post );
+	$whole_site     = $resolved_rules['whole_site'];
+	$post_targeted  = $resolved_rules['post'];
+
+	/*
+	 * Post targeted rules, as enforced by
+	 * URCR_Frontend::advanced_restriction_with_access_rules(). Within this pass a granting
+	 * rule wins over a restricting one, but a whole site grant does not reach it.
+	 */
+	if ( ! $post_targeted['granted'] && null !== $post_targeted['rule'] ) {
+		return false;
+	}
+
+	/*
+	 * Whole site rules, as enforced separately by URCR_Frontend::restrict_whole_site().
+	 * That method returns early for a whole site grant and then, before applying the
+	 * restriction, walks the post targeted rules once more and bails out on a grant there
+	 * too, so either grant lifts a whole site restriction.
+	 */
+	if ( ! $whole_site['granted'] && ! $post_targeted['granted'] && null !== $whole_site['rule'] ) {
+		return false;
+	}
+
+	$rules_granted_access = $whole_site['granted'] || $post_targeted['granted'];
+
+	// Whole site members only, applied when no access rule covers the whole site.
+	if ( ! $rules_granted_access
+		&& ur_string_to_bool( get_option( 'user_registration_content_restriction_whole_site_access', false ) )
+		&& ! urcr_has_whole_site_access_rule() ) {
+
+		$basic_access_granted = urcr_is_basic_access_granted(
+			get_option( 'user_registration_content_restriction_allow_access_to', '0' ),
+			get_option( 'user_registration_content_restriction_allow_to_roles', 'administrator' ),
+			get_option( 'user_registration_content_restriction_allow_to_memberships' )
+		);
+
+		if ( ! $basic_access_granted ) {
+			return false;
+		}
+	}
+
+	// Content drip delays content that no rule has restricted outright.
+	if ( urcr_is_content_drip_pending( $target_post ) ) {
+		return false;
+	}
+
+	return true;
+}
+
+/**
+ * See if any Elementor element in the given tree is switched to "Restrict This Section".
+ *
+ * @param array $elements Decoded Elementor elements, as stored in the _elementor_data meta.
+ *
+ * @return bool
+ * @since 5.3.4
+ */
+function urcr_elementor_has_restricted_section( $elements ) {
+	foreach ( (array) $elements as $element ) {
+		if ( ! is_array( $element ) ) {
+			continue;
+		}
+
+		if ( ! empty( $element['settings']['urcr_restrict_section'] ) && ur_string_to_bool( $element['settings']['urcr_restrict_section'] ) ) {
+			return true;
+		}
+
+		if ( ! empty( $element['elements'] ) && urcr_elementor_has_restricted_section( $element['elements'] ) ) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Drop every Elementor element switched to "Restrict This Section", with everything inside it.
+ *
+ * @param array $elements Decoded Elementor elements, as stored in the _elementor_data meta.
+ *
+ * @return array Elements without the restricted ones.
+ * @since 5.3.4
+ */
+function urcr_elementor_without_restricted_sections( $elements ) {
+	$kept = array();
+
+	foreach ( (array) $elements as $element ) {
+		if ( is_array( $element ) && ! empty( $element['settings']['urcr_restrict_section'] ) && ur_string_to_bool( $element['settings']['urcr_restrict_section'] ) ) {
+			continue;
+		}
+
+		if ( is_array( $element ) && ! empty( $element['elements'] ) ) {
+			$element['elements'] = urcr_elementor_without_restricted_sections( $element['elements'] );
+		}
+
+		$kept[] = $element;
+	}
+
+	return $kept;
+}
+
+/**
+ * See if the current visitor is denied a restricted Elementor section of the given post.
+ *
+ * Elementor also stores a plain copy of every section in post_content, which the render time
+ * section restriction never touches, so anything derived from post_content needs this check.
+ *
+ * @param int|WP_Post $post Post ID or object.
+ *
+ * @return bool True when the post has a restricted section the visitor cannot read.
+ * @since 5.3.4
+ */
+function urcr_is_elementor_section_denied( $post ) {
+	static $denials  = array();
+	static $checking = false;
+
+	$post = get_post( $post );
+
+	if ( ! $post instanceof WP_Post ) {
+		return false;
+	}
+
+	$data = get_post_meta( $post->ID, '_elementor_data', true );
+	// Most posts never use the setting, so skip decoding their large builder data.
+	$elements = is_string( $data ) && false !== strpos( $data, 'urcr_restrict_section' ) ? json_decode( $data, true ) : $data;
+
+	if ( ! is_array( $elements ) || ! urcr_elementor_has_restricted_section( $elements ) ) {
+		return false;
+	}
+
+	// Without a per post override the shortcode decides from global settings alone, so one answer serves every such post.
+	$scope = 'on' === get_post_meta( $post->ID, 'urcr_meta_override_global_settings', true ) ? $post->ID : 'global';
+	$key   = get_current_blog_id() . ':' . get_current_user_id() . ':' . $scope;
+
+	if ( isset( $denials[ $key ] ) ) {
+		return $denials[ $key ];
+	}
+
+	// A denial message that asks for an excerpt mid-check must neither recurse nor have its guess cached.
+	if ( $checking ) {
+		return true;
+	}
+
+	$checking = true;
+
+	try {
+		$denials[ $key ] = urcr_is_restrict_shortcode_denied( $post );
+	} finally {
+		$checking = false;
+	}
+
+	return $denials[ $key ];
+}
+
+/**
+ * Ask the [urcr_restrict] shortcode, as a restricted Elementor section does, whether it hides its content.
+ *
+ * @param WP_Post $post Post the section belongs to; the shortcode reads it from the global.
+ *
+ * @return bool
+ * @since 5.3.4
+ */
+function urcr_is_restrict_shortcode_denied( $post ) {
+	$previous_post   = isset( $GLOBALS['post'] ) ? $GLOBALS['post'] : null;
+	$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restored below.
+
+	try {
+		$rendered = do_shortcode( '[urcr_restrict]granted[/urcr_restrict]' );
+	} finally {
+		$GLOBALS['post'] = $previous_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restores the caller's post.
+	}
+
+	return 'granted' !== $rendered;
+}
+
+/**
+ * See if the given post is still waiting for its content drip to release.
+ *
+ * @param object $target_post Post to check against.
+ *
+ * @return bool
+ * @since 5.2.8
+ */
+function urcr_is_content_drip_pending( $target_post ) {
+	if ( ! urcr_is_content_drip_enabled() ) {
+		return false;
+	}
+
+	if ( ! class_exists( '\WPEverest\URM\ContentDrip\Frontend' ) ) {
+		return false;
+	}
+
+	return \WPEverest\URM\ContentDrip\Frontend::is_drip_pending( $target_post );
+}
+
+/**
+ * See if the content drip module is running.
+ *
+ * @return bool
+ * @since 5.3.4
+ */
+function urcr_is_content_drip_enabled() {
+	return defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE && ur_check_module_activation( 'content-drip' );
+}
+
+/**
+ * See if any published access rule can be evaluated.
+ *
+ * @return bool
+ * @since 5.3.4
+ */
+function urcr_has_evaluable_access_rule() {
+	foreach ( urcr_get_published_access_rules() as $access_rule_post ) {
+		if ( urcr_is_access_rule_evaluable( json_decode( $access_rule_post->post_content, true ) ) ) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * See if any post replaces the global restriction settings with its own.
+ *
+ * @return bool
+ * @since 5.3.4
+ */
+function urcr_has_post_override() {
+	global $wpdb;
+
+	// Only values that are clearly off are ignored, so an unfamiliar value errs towards checking the posts.
+	$disabled_values = array( '', '0', 'no', 'off', 'false' );
+	$placeholders    = implode( ', ', array_fill( 0, count( $disabled_values ), '%s' ) );
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Existence check on one meta key; the placeholders are generated above.
+	$override_id = $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value NOT IN ( {$placeholders} ) LIMIT 1", array_merge( array( 'urcr_meta_override_global_settings' ), $disabled_values ) ) );
+
+	return null !== $override_id;
+}
+
+/**
+ * See if anything on this site can restrict a post, so callers can skip per post access checks.
+ *
+ * @return bool
+ * @since 5.3.4
+ */
+function urcr_has_restriction_source() {
+	return ur_string_to_bool( get_option( 'user_registration_content_restriction_whole_site_access', false ) )
+		|| urcr_is_content_drip_enabled()
+		|| urcr_has_evaluable_access_rule()
+		|| urcr_has_post_override();
 }

@@ -32,6 +32,7 @@ import { __, sprintf } from "@wordpress/i18n";
 import { IoPlayOutline } from "react-icons/io5";
 import { FaRegHeart } from "react-icons/fa";
 import { MdOutlineRemoveRedEye } from "react-icons/md";
+import { urUtmUrl } from "../../utils/utm";
 
 const { security, siteURL } = ur_templates_script;
 
@@ -110,6 +111,8 @@ const TemplateList = ({ selectedCategory, templates }) => {
 	}, []);
 
 	const handleTemplateClick = async (template) => {
+		// Set first so the upgrade/plugin modals attribute the clicked template.
+		setSelectedTemplateSlug(template.slug);
 		const requiredPlugins = template.addons
 			? Object.keys(template.addons)
 			: [];
@@ -170,7 +173,6 @@ const TemplateList = ({ selectedCategory, templates }) => {
 				return;
 			}
 
-			setSelectedTemplateSlug(template.slug);
 			setPreviewTemplate(template);
 			setFormTemplateName(template.title);
 			openModal();
@@ -673,7 +675,16 @@ const TemplateList = ({ selectedCategory, templates }) => {
 							{__("OK", "user-registration")}
 						</Button>
 						<a
-							href="https://wpuserregistration.com/upgrade/?utm_source=form-template&utm_medium=premium-form-templates-popup&utm_campaign=lite-version"
+							href={urUtmUrl(
+								"https://wpuserregistration.com/upgrade/",
+								{
+									source: "form-template",
+									medium: "popup",
+									content:
+										selectedTemplateSlug ||
+										"premium-template"
+								}
+							)}
 							target="_blank"
 							rel="noopener noreferrer"
 							style={{

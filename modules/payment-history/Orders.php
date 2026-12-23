@@ -34,6 +34,7 @@ class Orders {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_styles' ) );
 		add_action( 'init', array( $this, 'add_payment_gateway_options' ) );
+		add_filter( 'user_registration_ability_areas', array( Abilities::class, 'add_abilities' ) );
 		add_action( 'admin_post_ur_admin_download_invoice', array( $this, 'handle_admin_invoice_download' ) );
 		$this->includes();
 	}
@@ -168,7 +169,8 @@ class Orders {
 
 				if ( 'form' === $type ) {
 					$order_service            = new \WPEverest\URMembership\Payment\Admin\OrderService();
-					$order                    = $order_service->get_user_form_order_detail( $id );
+					$invoice_index            = isset( $_GET['invoice'] ) ? absint( $_GET['invoice'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view index, no state change.
+					$order                    = $order_service->get_user_form_order_detail( $id, $invoice_index );
 					$order['order_id']        = 0;
 					$order['is_form_payment'] = true;
 				} else {
@@ -329,11 +331,65 @@ class Orders {
 	}
 
 	/**
+	 * Read the payments made through registration forms, one row for each user who paid.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param array $args WP_User_Query arguments, such as a meta_query to filter by.
+	 * @return array Payment rows.
+	 */
+	public static function get_form_payments( $args ) {
+		$args['meta_key']               = 'ur_payment_status';
+		$args['meta_compare']           = 'EXISTS';
+		$args['meta_query']['relation'] = 'AND';
+
+		// Membership payments are listed from the orders table; the Authorize.Net add-on also stamps ur_payment_status on those users.
+		$args['meta_query'][] = array(
+			'relation' => 'OR',
+			array(
+				'key'     => 'ur_registration_source',
+				'compare' => 'NOT EXISTS',
+			),
+			array(
+				'key'     => 'ur_registration_source',
+				'value'   => 'membership',
+				'compare' => '!=',
+			),
+		);
+
+		$user_query = new \WP_User_Query( $args );
+		$users      = $user_query->get_results();
+
+		$total_items = array();
+		if ( ! empty( $users ) ) {
+			foreach ( $users as $user ) {
+				$meta_value    = get_user_meta( $user->ID, 'ur_payment_invoices', true );
+				$total_items[] = array(
+					'user_id'        => $user->ID,
+					'display_name'   => $user->user_login,
+					'user_email'     => $user->user_email,
+					'transaction_id' => $meta_value[0]['invoice_no'] ?? '',
+					'post_title'     => $meta_value[0]['invoice_plan'] ?? '',
+					'status'         => get_user_meta( $user->ID, 'ur_payment_status', true ),
+					'created_at'     => $meta_value[0]['invoice_date'] ?? '',
+					'type'           => get_user_meta( $user->ID, 'ur_payment_type', true ),
+					'payment_method' => str_replace( '_', ' ', get_user_meta( $user->ID, 'ur_payment_method', true ) ),
+					'total_amount'   => $meta_value[0]['invoice_amount'] ?? 0,
+					'currency'       => $meta_value[0]['invoice_currency'] ?? '',
+				);
+			}
+		}
+
+		return $total_items;
+	}
+
+	/**
 	 * includes
 	 *
 	 * @return void
 	 */
 	public function includes() {
+		include_once __DIR__ . '/Abilities.php';
 		new AJAX();
 	}
 
@@ -400,14 +456,14 @@ class Orders {
 	 *
 	 * This function adds the payment gateways for the membership plugin to the
 	 * WordPress options table. The payment gateways are stored in the 'ur_payment_gateways'
-	 * option and are an array containing the strings 'Paypal', 'Stripe', and 'Bank'.
+	 * option and are an array containing the strings 'PayPal', 'Stripe', and 'Bank'.
 	 *
 	 * @return void
 	 */
 	public function add_payment_gateway_options() {
 
 		$payment_gateways = array(
-			'paypal'      => __( 'Paypal', 'user-registration' ),
+			'paypal'      => __( 'PayPal', 'user-registration' ),
 			'stripe'      => __( 'Stripe', 'user-registration' ),
 			'credit_card' => __( 'Stripe (Credit Card)', 'user-registration' ),
 			'bank'        => __( 'Bank', 'user-registration' ),

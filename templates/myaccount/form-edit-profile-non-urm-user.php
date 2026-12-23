@@ -57,7 +57,7 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 					<p class="existing-users">
 					<strong>Existing users:</strong> Your site has <span class="highlight"><?php echo $existing_non_urm_user; ?> users</span> registered before this plugin.
 					Want them to enjoy the new profile features too? Use the
-					<a class="addon-link" href="https://wpuserregistration.com/features/profile-connect/?utm_source=my-account&utm_medium=profile-connect-addon-link&utm_campaign=<?php echo UR()->utm_campaign; ?>" rel="noreferrer noopener" target="_blank">Profile Connect addon</a> to link these existing users to your new registration form.
+					<a class="addon-link" href="<?php echo esc_url( ur_utm_url( 'https://wpuserregistration.com/features/profile-connect/', array( 'source' => 'my-account', 'medium' => 'button', 'content' => 'profile-connect' ) ) ); ?>" rel="noreferrer noopener" target="_blank">Profile Connect addon</a> to link these existing users to your new registration form.
 					</p>
 				<?php endif; ?>
 			</div>
@@ -151,6 +151,7 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 												<input type="hidden" name="profile-pic-url" id="profile_pic_url" value="<?php echo esc_attr( get_user_meta( get_current_user_id(), 'user_registration_profile_pic_url', true ) ); ?>" />
 												<input type="hidden" name="profile-default-image" value="<?php echo esc_url( $gravatar_image ); ?>" />
 												<input type="file" id="ur-profile-pic" name="profile-pic" class="profile-pic-upload" accept="image/jpeg,image/gif,image/png" style="display:none" />
+												<button type="button" class="button profile-pic-remove" data-attachment-id="" style="display:none"><svg xmlns="http://www.w3.org/2000/svg" width="18px" height="18px" viewBox="0 0 24 24" fill="none" stroke="#475bb2" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4.5 4.5l15 15M19.5 4.5l-15 15"/></svg><?php esc_html_e( 'Remove', 'user-registration' ); ?></button>
 												<?php
 											}
 											?>

@@ -170,34 +170,7 @@ class OrdersListTable extends \UR_List_Table {
 	 * @return array
 	 */
 	private function get_user_payments( $args ) {
-		$args['meta_key']               = 'ur_payment_status';
-		$args['meta_compare']           = 'EXISTS';
-		$args['meta_query']['relation'] = 'AND';
-
-		$user_query = new \WP_User_Query( $args );
-		$users      = $user_query->get_results();
-
-		$total_items = array();
-		if ( ! empty( $users ) ) {
-			foreach ( $users as $user ) {
-				$meta_value    = get_user_meta( $user->ID, 'ur_payment_invoices', true );
-				$total_items[] = array(
-					'user_id'        => $user->ID,
-					'display_name'   => $user->user_login,
-					'user_email'     => $user->user_email,
-					'transaction_id' => $meta_value[0]['invoice_no'] ?? '',
-					'post_title'     => $meta_value[0]['invoice_plan'] ?? '',
-					'status'         => get_user_meta( $user->ID, 'ur_payment_status', true ),
-					'created_at'     => $meta_value[0]['invoice_date'] ?? '',
-					'type'           => get_user_meta( $user->ID, 'ur_payment_type', true ),
-					'payment_method' => str_replace( '_', ' ', get_user_meta( $user->ID, 'ur_payment_method', true ) ),
-					'total_amount'   => $meta_value[0]['invoice_amount'] ?? 0,
-					'currency'       => $meta_value[0]['invoice_currency'] ?? '',
-				);
-			}
-		}
-
-		return $total_items;
+		return \WPEverest\URMembership\Payment\Orders::get_form_payments( $args );
 	}
 
 	public function column_default( $item, $column_name ) {
@@ -213,8 +186,9 @@ class OrdersListTable extends \UR_List_Table {
 			case 'created_at':
 				return date_i18n( get_option( 'date_format' ), strtotime( $item[ $column_name ] ) );
 			case 'post_title':
-			case 'payment_method':
 				return esc_html( ucfirst( $item[ $column_name ] ) );
+			case 'payment_method':
+				return esc_html( ur_get_payment_gateway_label( $item[ $column_name ] ?? '' ) );
 			case 'payer_email':
 				return esc_html( $item['user_email'] );
 			default:

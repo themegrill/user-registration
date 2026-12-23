@@ -27,24 +27,28 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return function.
  */
 
-// Check for error message stored in URL parameter and transient
-if ( isset( $_GET['urm_error'] ) ) {
-	$error_key     = sanitize_text_field( $_GET['urm_error'] );
-	$error_message = get_transient( $error_key );
+// Check for error message stored in URL parameter and transient.
+if ( isset( $_GET['urm_error'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$error_key = is_string( $_GET['urm_error'] ) ? sanitize_text_field( wp_unslash( $_GET['urm_error'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-	if ( $error_message ) {
-		ur_add_notice( $error_message, 'error' );
-		delete_transient( $error_key );
-	} else {
+	// Restrict transient lookups to plugin-owned login error keys so arbitrary transients cannot be read or deleted.
+	if ( ur_is_valid_login_error_key( $error_key ) ) {
+		$error_message = get_transient( $error_key );
 
-		// filter to add your custom message if the message is not found.
-		$urm_error_not_found_message = apply_filters(
-			'user_registration_login_errors_not_found_message',
-			''
-		);
+		if ( is_string( $error_message ) && '' !== $error_message ) {
+			ur_add_notice( $error_message, 'error' );
+			delete_transient( $error_key );
+		} else {
 
-		if ( '' !== $urm_error_not_found_message ) {
-			ur_add_notice( $urm_error_not_found_message, 'error' );
+			// Filter to add a custom message if the error transient is not found.
+			$urm_error_not_found_message = apply_filters(
+				'user_registration_login_errors_not_found_message',
+				''
+			);
+
+			if ( '' !== $urm_error_not_found_message ) {
+				ur_add_notice( $urm_error_not_found_message, 'error' );
+			}
 		}
 	}
 } else {
@@ -115,10 +119,11 @@ if ( ! $is_passwordless_enabled || $is_passwordless_login_default_login_area_ena
 }
 apply_filters( 'user_registration_login_form_before_notice', ur_print_notices() );
 
-$admin_class = '';
+$admin_class      = '';
+$is_login_preview = class_exists( 'UR_Preview' ) && UR_Preview::is_login_preview();
 if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ) {
 	$admin_class = 'clickable-login-fields ';
-} elseif ( isset( $_GET['ur_login_preview'] ) ) {
+} elseif ( $is_login_preview ) {
 	$admin_class = 'form-login-preview';
 }
 ?>
@@ -191,10 +196,11 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 					<span class="input-wrapper">
 						<input placeholder="<?php echo esc_attr( $placeholders['username'] ); ?>" type="text"
 								class="user-registration-Input user-registration-Input--text input-text" name="username"
-								id="username"
+								id="username" autocomplete="username"
 							   value="<?php echo ( ! empty( $_POST['username'] ) ) ? esc_attr( wp_unslash( sanitize_text_field( $_POST['username'] ) ) ) : ''; // phpcs:ignore ?>"
 								style="<?php echo ( $enable_field_icon || $is_login_settings && is_plugin_active( 'user-registration-pro/user-registration.php' ) ) ? 'padding-left: 32px !important' : ''; ?>"
 								<?php echo $is_login_settings ? 'disabled' : ''; ?>
+								required
 						/>
 						<?php if ( $enable_field_icon || $is_login_settings && is_plugin_active( 'user-registration-pro/user-registration.php' ) ) { ?>
 							<span class="ur-icon ur-icon-user">
@@ -217,9 +223,10 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						<input
 							placeholder="<?php echo esc_attr( $placeholders['password'] ); ?>"
 							class="user-registration-Input user-registration-Input--text input-text" type="password"
-							name="password" id="password"
+							name="password" id="password" autocomplete="current-password"
 							style="<?php echo ( $enable_field_icon || $is_login_settings && is_plugin_active( 'user-registration-pro/user-registration.php' ) ) ? 'padding-left: 32px !important' : ''; ?>"
 							<?php echo $is_login_settings ? 'disabled' : ''; ?>
+							required
 						/>
 
 						<?php
@@ -308,13 +315,13 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 					?>
 					<?php if ( $enable_ajax ) { ?>
 						<button type="submit"
-								class="user-registration-Button button ur-submit-button <?php echo ( $is_login_settings || ( isset( $_GET['ur_login_preview'] ) && $_GET['ur_login_preview'] ) ) ? 'ur-disabled-btn' : ''; ?>"
+								class="user-registration-Button button ur-submit-button <?php echo ( $is_login_settings || $is_login_preview ) ? 'ur-disabled-btn' : ''; ?>"
 								id="user_registration_ajax_login_submit" name="login"
 								value="<?php echo esc_html( $labels['login'] ); ?>"><?php echo esc_html( $labels['login'] ); ?>
 							<span></span></button>
 					<?php } else { ?>
 						<button type="submit"
-								class="user-registration-Button button ur-submit-button <?php echo ( $is_login_settings || ( isset( $_GET['ur_login_preview'] ) && $_GET['ur_login_preview'] ) ) ? 'ur-disabled-btn' : ''; ?> "
+								class="user-registration-Button button ur-submit-button <?php echo ( $is_login_settings || $is_login_preview ) ? 'ur-disabled-btn' : ''; ?> "
 								name="login"
 								value="<?php echo esc_html( $labels['login'] ); ?>"><?php echo esc_html( $labels['login'] ); ?></button>
 					<?php } ?>

@@ -117,19 +117,10 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 		}
 		$duplicate_nonce = wp_create_nonce( 'ur_duplicate_post_' . $row->ID );
 		if ( current_user_can( $post_type_object->cap->edit_post, $row->ID ) ) {
-			$preview_link = add_query_arg(
-				array(
-					'ur_preview' => 'true',
-					'form_id'    => absint( $row->ID ),
-
-				),
-				home_url()
-			);
-
 			$duplicate_link = admin_url( 'admin.php?page=user-registration&action=duplicate&nonce=' . $duplicate_nonce . '&post-id=' . $row->ID );
 
-			if ( 'trash' !== $post_status ) {
-				$actions['view'] = '<a href="' . esc_url( $preview_link ) . '" rel="bookmark" rel="noreferrer noopener" target="_blank">' . esc_html__( 'Preview', 'user-registration' ) . '</a>';
+			if ( 'trash' !== $post_status && current_user_can( 'manage_user_registration' ) ) {
+				$actions['view'] = '<a href="' . esc_url( UR_Preview::get_form_preview_url( $row->ID ) ) . '" rel="bookmark" rel="noreferrer noopener" target="_blank">' . esc_html__( 'Preview', 'user-registration' ) . '</a>';
 			}
 
 			if ( 'publish' === $post_status ) {

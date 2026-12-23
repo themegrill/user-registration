@@ -179,8 +179,8 @@ class UR_Email_Confirmation {
 			}
 
 			$output  = crypt_the_string( sanitize_text_field( wp_unslash( $_GET['ur_resend_id'] ) ), 'd' );
-			$output  = explode( '_', $output );
-			$user_id = absint( $output[0] );
+			$output  = is_string( $output ) ? explode( '_', $output ) : array();
+			$user_id = isset( $output[0] ) ? absint( $output[0] ) : 0;
 			$user    = get_user_by( 'id', $user_id );
 
 			$form_id = ur_get_form_id_by_userid( $user_id );
@@ -213,14 +213,27 @@ class UR_Email_Confirmation {
 		if ( ! isset( $_GET['ur_token'] ) || empty( $_GET['ur_token'] ) ) {
 			return;
 		} else {
-			$ur_token     = str_split( sanitize_text_field( wp_unslash( $_GET['ur_token'] ) ), 50 );
+			$ur_token_raw = sanitize_text_field( wp_unslash( $_GET['ur_token'] ) );
+			$ur_token     = str_split( $ur_token_raw, 50 );
+
+			// A token of 50 characters or fewer has no second chunk, so there is nothing to decrypt.
+			if ( count( $ur_token ) < 2 ) {
+				return;
+			}
+
 			$token_string = $ur_token[1];
 
 			if ( 2 < count( $ur_token ) ) {
 				unset( $ur_token[0] );
 				$token_string = join( '', $ur_token );
 			}
-			$output     = crypt_the_string( $token_string, 'd' );
+			// Stored confirmation tokens are independently verified via hash_equals() against user meta.
+			$output = crypt_the_string( $token_string, 'd', true );
+
+			if ( ! is_string( $output ) || '' === $output ) {
+				return;
+			}
+
 			$output     = explode( '_', $output );
 			$user_id    = absint( $output[0] );
 			$user_token = get_user_meta( $user_id, 'ur_confirm_email_token', true );
@@ -234,7 +247,7 @@ class UR_Email_Confirmation {
 			// Check if the token matches the token value stored in db.
 			$login_option = ur_get_user_login_option( $user_id );
 
-			if ( $user_token === $_GET['ur_token'] && ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) ) {
+			if ( hash_equals( (string) $user_token, $ur_token_raw ) && ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) ) {
 				$token_expiration_duration = 24 * 60 * 60;
 				/**
 				 * Filter hook to modify the token expiration duration.
@@ -275,7 +288,7 @@ class UR_Email_Confirmation {
 						$toast_content         = '<div class="user-registration-membership-notice__container">
 									<div class="ur-toaster user-registration-membership-notice__red">
 										<span class="user-registration-membership-notice__message"></span>
-										<span class="user-registration-membership__close_notice">&times;</span>
+										<button type="button" class="user-registration-membership__close_notice" aria-label="' . esc_attr__( 'Dismiss', 'user-registration' ) . '">&times;</button>
 									</div>
 								</div>';
 
@@ -378,7 +391,13 @@ class UR_Email_Confirmation {
 			$token .= $code_alphabet[ random_int( 0, $max - 1 ) ];
 		}
 
-		$token .= crypt_the_string( $user_id . '_' . time(), 'e' );
+		$encrypted = crypt_the_string( $user_id . '_' . time(), 'e' );
+
+		if ( false === $encrypted ) {
+			return '';
+		}
+
+		$token .= $encrypted;
 
 		return $token;
 
@@ -399,7 +418,13 @@ class UR_Email_Confirmation {
 		if ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) {
 			$token = $this->get_token( $user_id );
 			update_user_meta( $user_id, 'ur_confirm_email', 0 );
-			update_user_meta( $user_id, 'ur_confirm_email_token', $token );
+
+			if ( '' === $token ) {
+				ur_get_logger()->error( sprintf( 'Email confirmation token could not be generated for user %d.', $user_id ), array( 'source' => 'user-registration' ) );
+				delete_user_meta( $user_id, 'ur_confirm_email_token' );
+			} else {
+				update_user_meta( $user_id, 'ur_confirm_email_token', $token );
+			}
 
 			if ( 'admin_approval_after_email_confirmation' === $login_option ) {
 				update_user_meta( $user_id, 'ur_admin_approval_after_email_confirmation', 'false' );
