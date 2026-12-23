@@ -1494,7 +1494,8 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 					'value' => $form_title,
 				),
 				'registered_on'   => array(
-					'value' => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $user->user_registered . ' UTC' ) ),
+					'value'         => $user->user_registered,
+					'display_value' => date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $user->user_registered ) ),
 				),
 			);
 
@@ -1531,7 +1532,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 									<?php
 									foreach ( $extra_details as $id => $data ) {
 										?>
-										<td class="<?php echo isset( $data['class'] ) ? esc_attr( $data['class'] ) : ''; ?>"><?php echo esc_html( $data['value'] ); ?></td>
+										<td class="<?php echo isset( $data['class'] ) ? esc_attr( $data['class'] ) : ''; ?>"><?php echo esc_html( isset( $data['display_value'] ) ? $data['display_value'] : $data['value'] ); ?></td>
 										<?php
 									}
 									?>

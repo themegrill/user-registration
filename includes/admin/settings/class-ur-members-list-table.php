@@ -772,7 +772,7 @@ if ( ! class_exists( 'User_Registration_Members_ListTable' ) ) {
 
 							break;
 						case 'user_registered':
-							$row .= esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $new_user_object->user_registered . ' UTC' ) ) );
+							$row .= esc_html( date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $new_user_object->user_registered ) ) );
 							break;
 						case 'membership':
 							if ( count( $new_user_object->subscriptions ) > 1 ) {
