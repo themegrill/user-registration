@@ -2,15 +2,13 @@
 
 use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 
-$user_id    = absint( ! empty( $invoice_details['user_id'] ) ? $invoice_details['user_id'] : get_current_user_id() );
-$currencies = ur_payment_integration_get_currencies();
-$currency   = get_user_meta( $user_id, 'ur_payment_currency', true );
-$currency   = ! empty( $currency ) ? $currency : 'USD';
-$symbol     = $currencies[ $currency ]['symbol'] ?? '$';
+$user_id  = absint( ! empty( $invoice_details['user_id'] ) ? $invoice_details['user_id'] : get_current_user_id() );
+$currency = get_user_meta( $user_id, 'ur_payment_currency', true );
+$currency = ! empty( $currency ) ? $currency : 'USD';
 
 $trial_status = isset( $invoice_details['membership_plan_trial_status'] ) ? $invoice_details['membership_plan_trial_status'] : 'off';
-$trial_amount = $trial_status === 'On' ? ( isset( $invoice_details['membership_plan_trial_amount'] ) ? $invoice_details['membership_plan_trial_amount'] : 'N/A' ) : $symbol . '0.00';
-$total_amount = $trial_status === 'On' ? $symbol . '0.00' : ( isset( $invoice_details['membership_plan_total'] ) ? $invoice_details['membership_plan_total'] : 'N/A' );
+$trial_amount = $trial_status === 'On' ? ( isset( $invoice_details['membership_plan_trial_amount'] ) ? $invoice_details['membership_plan_trial_amount'] : 'N/A' ) : ur_format_price( 0, $currency );
+$total_amount = $trial_status === 'On' ? ur_format_price( 0, $currency ) : ( isset( $invoice_details['membership_plan_total'] ) ? $invoice_details['membership_plan_total'] : 'N/A' );
 
 $team_data       = isset( $invoice_details['team'] ) && is_array( $invoice_details['team'] ) ? $invoice_details['team'] : null;
 $number_of_seats = 0;
@@ -25,21 +23,21 @@ $tier_info     = isset( $invoice_details['tier'] ) && is_array( $invoice_details
 $payment_amount = isset( $invoice_details['membership_plan_payment_amount'] ) ? $invoice_details['membership_plan_payment_amount'] : '';
 if ( ! empty( $team_data ) ) {
 	if ( isset( $team_data['team_price'] ) && ! empty( $team_data['team_price'] ) ) {
-		$payment_amount = $symbol . number_format( (float) $team_data['team_price'], 2 );
+		$payment_amount = ur_format_price( (float) $team_data['team_price'], $currency );
 		if ( 'On' !== $trial_status ) {
-			$total_amount = $symbol . number_format( (float) $team_data['team_price'], 2 );
+			$total_amount = ur_format_price( (float) $team_data['team_price'], $currency );
 		}
 	} elseif ( isset( $team_data['per_seat_price'] ) && ! empty( $team_data['per_seat_price'] ) && $number_of_seats > 0 ) {
 		$calculated_total = (float) $team_data['per_seat_price'] * $number_of_seats;
-		$payment_amount   = $symbol . number_format( $calculated_total, 2 );
+		$payment_amount   = ur_format_price( $calculated_total, $currency );
 		if ( 'On' !== $trial_status ) {
-			$total_amount = $symbol . number_format( $calculated_total, 2 );
+			$total_amount = ur_format_price( $calculated_total, $currency );
 		}
 	} elseif ( 'tier' === $pricing_model && ! empty( $tier_info ) && isset( $tier_info['tier_per_seat_price'] ) && $number_of_seats > 0 ) {
 		$calculated_total = (float) $tier_info['tier_per_seat_price'] * $number_of_seats;
-		$payment_amount   = $symbol . number_format( $calculated_total, 2 );
+		$payment_amount   = ur_format_price( $calculated_total, $currency );
 		if ( 'On' !== $trial_status ) {
-			$total_amount = $symbol . number_format( $calculated_total, 2 );
+			$total_amount = ur_format_price( $calculated_total, $currency );
 		}
 	}
 }
@@ -49,7 +47,7 @@ $order_id = ! empty( $values['order']['order_id'] ) ? $values['order']['order_id
 $order_repository = new OrdersRepository();
 $order_meta_data  = $order_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'tax_data' );
 $tax_data 		  = ! empty( $order_meta_data['meta_value'] ) ? json_decode( $order_meta_data[ 'meta_value' ], true ) : array();
-$tax_amount       = ! empty( $tax_data['tax_amount'] ) ? $symbol . $tax_data['tax_amount'] : 0;
+$tax_amount       = ! empty( $tax_data['tax_amount'] ) ? ur_format_price( $tax_data['tax_amount'], $currency ) : 0;
 
 if ( $invoice_details['is_membership'] ) :
 
@@ -127,7 +125,7 @@ if ( $invoice_details['is_membership'] ) :
 			} elseif ( 'tier' === $pricing_model ) {
 				$per_seat_label = __( 'Per seat (tier pricing)', 'user-registration' );
 			}
-			$membership_fields[ $per_seat_label ] = $symbol . number_format( (float) $per_seat_price, 2 );
+			$membership_fields[ $per_seat_label ] = ur_format_price( (float) $per_seat_price, $currency );
 		}
 	}
 
@@ -175,7 +173,7 @@ else :
 				$bg_color = $count % 2 === 0 ? 'background-color: #dddddd;' : '';
 				$value    = get_user_meta( $user_id, $meta_key, true );
 				if ( 'ur_payment_total_amount' === $meta_key ) {
-					$value = $symbol . $value;
+					$value = ur_format_price( $value, $currency );
 				}
 				?>
 				<tr style="<?php echo esc_attr( $bg_color ); ?>">

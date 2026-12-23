@@ -337,11 +337,7 @@ class UpgradeMembershipService {
 			$membership_meta = isset( $membership_details['meta_value'] ) ? $membership_details['meta_value'] : array();
 			$target_amount   = isset( $membership_meta['amount'] ) ? (float) $membership_meta['amount'] : 0.0;
 
-			$currencies = ur_payment_integration_get_currencies();
-			$currency   = get_option( 'user_registration_payment_currency', 'USD' );
-
-			$symbol = $currencies[ $currency ]['symbol'];
-			$amount = ( ! empty( $currencies[ $currency ]['symbol_pos'] ) && 'left' === $currencies[ $currency ]['symbol_pos'] ) ? $symbol . number_format( $target_amount, 2 ) : number_format( $target_amount, 2 ) . $symbol;
+			$amount = ur_format_price( $target_amount );
 
 			$current_term = '';
 

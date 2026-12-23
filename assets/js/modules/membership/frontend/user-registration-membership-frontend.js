@@ -5,6 +5,32 @@
 	var validated_stripe_pm_id = null;
 	var stripe_card_state = { complete: false, error: null };
 	var stripe_validation_in_progress = false;
+	/**
+	 * Format an amount with a currency's symbol, decimals and separators.
+	 *
+	 * @param {number|string} amount Amount to format.
+	 * @param {string} currencyCode Currency code; the configured currency when empty.
+	 * @return {string}
+	 */
+	function format_price(amount, currencyCode) {
+		var format =
+			urmf_data.currency_formats[currencyCode] ||
+			urmf_data.currency_formats[urmf_data.currency];
+		var value = parseFloat(amount) || 0;
+		var parts = Math.abs(value).toFixed(format.decimals).split(".");
+
+		parts[0] = parts[0].replace(
+			/\B(?=(\d{3})+(?!\d))/g,
+			format.thousands_separator
+		);
+
+		var number = parts.join(format.decimal_separator);
+		var sign = value < 0 ? "-" : "";
+
+		return "right" === format.symbol_pos
+			? sign + number + format.symbol
+			: sign + format.symbol + number;
+	}
 	var ur_membership_frontend_utils = {
 		/**
 		 * Appends a spinner element to the specified element.
@@ -979,16 +1005,12 @@
 			var couponInput = $("#ur-membership-coupons");
 			var proratedDiscountInput = $("#ur-membership-proration-discount");
 			var localCurrency = "";
-			var currency = urmf_data.currency_symbol;
 
 			// .data() returns "299.00" as a string, and convert_currency_and_calculate_tax() calls .toFixed() on it.
 			subTotal = parseFloat(urm_calculated_total);
 
 			if ($this.data("local-currency")) {
 				localCurrency = $this.data("local-currency");
-				currency = register_events.decodeHtmlEntity(
-					urmf_data.local_currencies_symbol[localCurrency] || currency
-				);
 			}
 
 			var total_input = $("#ur-membership-total"),
@@ -1030,85 +1052,31 @@
 				);
 
 			total = parseFloat(total).toFixed(2);
-			if ("left" === urmf_data.curreny_pos) {
-				total_input.text(
-					currency + parseFloat(totalDetails.total).toFixed(2)
-				);
-				subTotalInput.text(
-					currency + parseFloat(totalDetails.subTotal).toFixed(2)
-				);
-				if (parseFloat(totalDetails.taxAmount) > 0) {
-					taxInput.closest(".urm-membership-tax-value").show();
-					taxInput.text(
-						"+" +
-							currency +
-							parseFloat(totalDetails.taxAmount).toFixed(2)
-					);
-				} else {
-					taxInput.closest(".urm-membership-tax-value").hide();
-				}
-				if (totalDetails.discountAmount > 0) {
-					couponInput.closest(".urm-membership-coupons-value").show();
-
-					couponInput.text(
-						"-" +
-							currency +
-							parseFloat(totalDetails.discountAmount).toFixed(2)
-					);
-				} else {
-					couponInput.closest(".urm-membership-coupons-value").hide();
-				}
-				proratedDiscountInput.text(
-					"-" + currency + parseFloat(proratedDiscount).toFixed(2)
+			var currencyCode = localCurrency || urmf_data.currency;
+			total_input.text(format_price(totalDetails.total, currencyCode));
+			subTotalInput.text(
+				format_price(totalDetails.subTotal, currencyCode)
+			);
+			if (parseFloat(totalDetails.taxAmount) > 0) {
+				taxInput.closest(".urm-membership-tax-value").show();
+				taxInput.text(
+					"+" + format_price(totalDetails.taxAmount, currencyCode)
 				);
 			} else {
-				total_input.text(
-					parseFloat(totalDetails.total).toFixed(2) + currency
-				);
-				subTotalInput.text(
-					parseFloat(totalDetails.subTotal).toFixed(2) + currency
-				);
-				if (parseFloat(totalDetails.taxAmount) > 0) {
-					taxInput.closest(".urm-membership-tax-value").show();
-					taxInput.text(
-						"+" +
-							parseFloat(totalDetails.taxAmount).toFixed(2) +
-							currency
-					);
-				} else {
-					taxInput.closest(".urm-membership-tax-value").hide();
-				}
-
-				if (totalDetails.discountAmount > 0) {
-					couponInput.closest(".urm-membership-coupons-value").show();
-
-					couponInput.text(
-						"-" +
-							parseFloat(totalDetails.discountAmount).toFixed(2) +
-							currency
-					);
-				} else {
-					couponInput.closest(".urm-membership-coupons-value").hide();
-				}
-				proratedDiscountInput.text(
-					"-" + parseFloat(proratedDiscount).toFixed(2) + currency
-				);
-
-				if (totalDetails.discountAmount > 0) {
-					couponInput.closest(".urm-membership-coupons-value").show();
-
-					couponInput.text(
-						"-" +
-							parseFloat(totalDetails.discountAmount).toFixed(2) +
-							currency
-					);
-				} else {
-					couponInput.closest(".urm-membership-coupons-value").hide();
-				}
-				proratedDiscountInput.text(
-					"-" + parseFloat(proratedDiscount).toFixed(2) + currency
-				);
+				taxInput.closest(".urm-membership-tax-value").hide();
 			}
+			if (totalDetails.discountAmount > 0) {
+				couponInput.closest(".urm-membership-coupons-value").show();
+				couponInput.text(
+					"-" +
+						format_price(totalDetails.discountAmount, currencyCode)
+				);
+			} else {
+				couponInput.closest(".urm-membership-coupons-value").hide();
+			}
+			proratedDiscountInput.text(
+				"-" + format_price(proratedDiscount, currencyCode)
+			);
 
 			var hasDiscount =
 				totalDetails.discountAmount > 0 || proratedDiscount > 0;
@@ -1240,11 +1208,6 @@
 				taxAmount = 0,
 				$localCurrencyEl = $("#ur-local-currency-switch-currency"),
 				currency = $localCurrencyEl.val(),
-				currencySymbols =
-					ur_membership_frontend_localized_data.local_currencies_symbol,
-				symbol = register_events.decodeHtmlEntity(
-					currencySymbols[currency] || ""
-				),
 				discount_amount =
 					typeof discount_amount !== "undefined"
 						? parseFloat(discount_amount)
@@ -1315,35 +1278,9 @@
 						newDiscount = fullManualPrice - newCalculatedValue;
 					}
 
-					if (urmf_data.curreny_pos === "left") {
-						$periodText.length
-							? $periodText.text(
-									symbol +
-										newSubTotal.toFixed(2) +
-										" " +
-										durationPart
-								)
-							: $span.text(
-									symbol +
-										newSubTotal.toFixed(2) +
-										" " +
-										durationPart
-								);
-					} else {
-						$periodText.length
-							? $periodText.text(
-									newSubTotal.toFixed(2) +
-										symbol +
-										" " +
-										durationPart
-								)
-							: $span.text(
-									newSubTotal.toFixed(2) +
-										symbol +
-										" " +
-										durationPart
-								);
-					}
+					($periodText.length ? $periodText : $span).text(
+						format_price(newSubTotal, currency) + " " + durationPart
+					);
 
 					$membershipRadio.data(
 						"urm-converted-amount",
@@ -1367,89 +1304,25 @@
 					}
 				} else {
 					$membershipRadio.data("urm-converted-amount", 0);
-					if (urmf_data.curreny_pos === "left") {
-						if (upgradeType) {
-							$periodText.length
-								? $periodText.text(
-										urmf_data.currency_symbol +
-											membershipAmount.toFixed(2) +
-											" " +
-											durationPart
-									)
-								: $span.text(
-										urmf_data.currency_symbol +
-											membershipAmount.toFixed(2) +
-											" " +
-											durationPart
-									);
-						} else if (subTotal) {
-							$periodText.length
-								? $periodText.text(
-										urmf_data.currency_symbol +
-											subTotal.toFixed(2) +
-											" " +
-											durationPart
-									)
-								: $span.text(
-										urmf_data.currency_symbol +
-											subTotal.toFixed(2) +
-											" " +
-											durationPart
-									);
-						}
-						if ($membershipRadio.is(":checked")) {
-							taxAmount =
-								ur_membership_ajax_utils.calculate_tax_amount(
-									total
-								);
-
-							totalDetails.total =
-								parseFloat(total) + parseFloat(taxAmount);
-
-							totalDetails.taxAmount = taxAmount;
-							totalDetails.subTotal = total;
-						}
-					} else {
-						if (upgradeType) {
-							$periodText.length
-								? $periodText.text(
-										membershipAmount.toFixed(2) +
-											urmf_data.currency_symbol +
-											" " +
-											durationPart
-									)
-								: $span.text(
-										membershipAmount.toFixed(2) +
-											urmf_data.currency_symbol +
-											" " +
-											durationPart
-									);
-						} else if (subTotal) {
-							$periodText.length
-								? $periodText.text(
-										subTotal.toFixed(2) +
-											urmf_data.currency_symbol +
-											" " +
-											durationPart
-									)
-								: $span.text(
-										subTotal.toFixed(2) +
-											urmf_data.currency_symbol +
-											" " +
-											durationPart
-									);
-						}
-						if ($membershipRadio.is(":checked")) {
-							taxAmount =
-								ur_membership_ajax_utils.calculate_tax_amount(
-									total
-								);
-							totalDetails.total =
-								parseFloat(total) + parseFloat(taxAmount);
-
-							totalDetails.taxAmount = taxAmount;
-							totalDetails.subTotal = total;
-						}
+					if (upgradeType || subTotal) {
+						($periodText.length ? $periodText : $span).text(
+							format_price(
+								upgradeType ? membershipAmount : subTotal,
+								urmf_data.currency
+							) +
+								" " +
+								durationPart
+						);
+					}
+					if ($membershipRadio.is(":checked")) {
+						taxAmount =
+							ur_membership_ajax_utils.calculate_tax_amount(
+								total
+							);
+						totalDetails.total =
+							parseFloat(total) + parseFloat(taxAmount);
+						totalDetails.taxAmount = taxAmount;
+						totalDetails.subTotal = total;
 					}
 				}
 			}
@@ -4008,12 +3881,7 @@
 
 					var $el = $(this),
 						currency = $el.val(),
-						urmMembership = $('input[name="urm_membership"]'),
-						currencySymbols =
-							ur_membership_frontend_localized_data.local_currencies_symbol,
-						symbol = register_events.decodeHtmlEntity(
-							currencySymbols[currency] || ""
-						);
+						urmMembership = $('input[name="urm_membership"]');
 
 					urmMembership.each(function () {
 						var $membershipRadio = $(this),
@@ -4107,35 +3975,11 @@
 									).toFixed(2);
 								}
 
-								if (urmf_data.curreny_pos === "left") {
-									$periodText.length
-										? $periodText.text(
-												symbol +
-													newCalculatedValue +
-													" " +
-													durationPart
-											)
-										: $span.text(
-												symbol +
-													newCalculatedValue +
-													" " +
-													durationPart
-											);
-								} else {
-									$periodText.length
-										? $periodText.text(
-												newCalculatedValue +
-													symbol +
-													" " +
-													durationPart
-											)
-										: $span.text(
-												newCalculatedValue +
-													symbol +
-													" " +
-													durationPart
-											);
-								}
+								($periodText.length ? $periodText : $span).text(
+									format_price(newCalculatedValue, currency) +
+										" " +
+										durationPart
+								);
 
 								$membershipRadio.data(
 									"urm-converted-amount",
@@ -4155,44 +3999,15 @@
 									0
 								);
 								total = total.toFixed(2);
-								if (urmf_data.curreny_pos === "left") {
-									$periodText.length
-										? $periodText.text(
-												urmf_data.currency_symbol +
-													total +
-													" " +
-													durationPart
-											)
-										: $span.text(
-												urmf_data.currency_symbol +
-													total +
-													" " +
-													durationPart
-											);
-									if ($membershipRadio.is(":checked")) {
-										ur_membership_ajax_utils.calculate_total(
-											$membershipRadio
-										);
-									}
-								} else {
-									$periodText.length
-										? $periodText.text(
-												total +
-													urmf_data.currency_symbol +
-													" " +
-													durationPart
-											)
-										: $span.text(
-												total +
-													urmf_data.currency_symbol +
-													" " +
-													durationPart
-											);
-									if ($membershipRadio.is(":checked")) {
-										ur_membership_ajax_utils.calculate_total(
-											$membershipRadio
-										);
-									}
+								($periodText.length ? $periodText : $span).text(
+									format_price(total, urmf_data.currency) +
+										" " +
+										durationPart
+								);
+								if ($membershipRadio.is(":checked")) {
+									ur_membership_ajax_utils.calculate_total(
+										$membershipRadio
+									);
 								}
 							}
 						}
@@ -4445,11 +4260,6 @@
 
 			var firstVisible = $select.find("option:visible:first").val();
 			$select.val(firstVisible).trigger("change");
-		},
-		decodeHtmlEntity: function (str) {
-			var txt = document.createElement("textarea");
-			txt.innerHTML = str;
-			return txt.value;
 		}
 	};
 	register_events.init();

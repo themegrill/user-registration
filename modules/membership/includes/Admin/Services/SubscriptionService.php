@@ -359,9 +359,7 @@ class SubscriptionService {
 	 * @return array
 	 */
 	public function get_membership_plan_details( $data ) {
-		$currencies = ur_payment_integration_get_currencies();
-		$currency   = get_option( 'user_registration_payment_currency', 'USD' );
-		$symbol     = $currencies[ $currency ]['symbol'];
+		$currency = get_option( 'user_registration_payment_currency', 'USD' );
 
 		$subscription_id = '';
 		$member_order    = null;
@@ -425,9 +423,8 @@ class SubscriptionService {
 		$local_currency   = ! empty( $order['order_id'] ) ? $order_repository->get_order_meta_by_order_id_and_meta_key( $order['order_id'], 'local_currency' ) : array();
 
 		$currency = ! empty( $local_currency['meta_value'] ) ? $local_currency['meta_value'] : $currency;
-		$symbol   = ur_get_currency_symbol( $currency );
 
-		// Convert the plan's base price into $currency so it matches $symbol/$total above.
+		// Convert the plan's base price into $currency so it matches $total above.
 		$plan_amount = isset( $membership_metas['amount'] ) ? (float) $membership_metas['amount'] : 0;
 
 		if (
@@ -510,28 +507,28 @@ class SubscriptionService {
 			'membership_plan_status'            => isset( $subscription['status'] ) ? esc_html( ucwords( $subscription['status'] ) ) : '',
 			'membership_plan_payment_date'      => ! empty( $order['created_at'] ) ? esc_html( date( 'Y, F d', strtotime( $order['created_at'] ) ) ) : '',
 			'membership_plan_billing_cycle'     => esc_html( ucwords( $billing_cycle ) ),
-			'membership_plan_payment_amount'    => ( ! empty( $currencies[ $currency ]['symbol_pos'] ) && 'left' === $currencies[ $currency ]['symbol_pos'] ) ? $symbol . number_format( $plan_amount, 2 ) : number_format( $plan_amount, 2 ) . $symbol,
+			'membership_plan_payment_amount'    => ur_format_price( $plan_amount, $currency ),
 			'membership_plan_payment_status'    => esc_html( ucwords( $order['status'] ?? '' ) ),
-			'membership_plan_trial_amount'      => ( ! empty( $currencies[ $currency ]['symbol_pos'] ) && 'left' === $currencies[ $currency ]['symbol_pos'] ) ? $symbol . number_format( ( 'on' === ( $order['trial_status'] ?? '' ) ) ? ( $order['total_amount'] ?? 0 ) : 0, 2 ) : number_format( ( 'on' === ( $order['trial_status'] ?? '' ) ) ? ( $order['total_amount'] ?? 0 ) : 0, 2 ) . $symbol,
+			'membership_plan_trial_amount'      => ur_format_price( ( 'on' === ( $order['trial_status'] ?? '' ) ) ? ( $order['total_amount'] ?? 0 ) : 0, $currency ),
 			'membership_plan_coupon_discount'   => (
 				isset( $order['coupon_discount'] )
 					? (
 						( isset( $order['coupon_discount_type'] ) && $order['coupon_discount_type'] == 'percent' )
 							? $order['coupon_discount'] . '%'
-							: $symbol . $order['coupon_discount']
+							: ur_format_price( $order['coupon_discount'], $currency )
 					)
 					: (
 						isset( $coupon_meta->coupon_discount )
 							? (
 								( isset( $coupon_meta->coupon_discount_type ) && $coupon_meta->coupon_discount_type == 'percent' )
 									? $coupon_meta->coupon_discount . '%'
-									: $symbol . $coupon_meta->coupon_discount
+									: ur_format_price( $coupon_meta->coupon_discount, $currency )
 							)
 							: ''
 					)
 			),
 			'membership_plan_coupon'            => esc_html( $order['coupon'] ?? '' ),
-			'membership_plan_total'             => ( ! empty( $currencies[ $currency ]['symbol_pos'] ) && 'left' === $currencies[ $currency ]['symbol_pos'] ) ? $symbol . number_format( $total, 2 ) : number_format( $total, 2 ) . $symbol,
+			'membership_plan_total'             => ur_format_price( $total, $currency ),
 			'membership_renewal_link'           => "<a href=$membership_tab_url>" . __( 'Renew Now', 'user-registration' ) . '</a>',
 			'membership_plan_transaction_id'    => ! empty( $data['transaction_id'] ) ? $data['transaction_id'] : '',
 			// Raw date for the {{payment_date}} smart tag, so it resolves to this subscription-scoped order instead of falling back to the member's most recent order.

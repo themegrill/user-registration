@@ -3225,6 +3225,30 @@
 	}
 
 	/**
+	 * Format an amount with the configured currency's symbol, decimals and separators.
+	 *
+	 * @param {number} amount Amount to format.
+	 * @return {string}
+	 */
+	function format_price(amount) {
+		var format = user_registration_params.currency_format;
+		var value = parseFloat(amount) || 0;
+		var parts = Math.abs(value).toFixed(format.decimals).split(".");
+
+		parts[0] = parts[0].replace(
+			/\B(?=(\d{3})+(?!\d))/g,
+			format.thousands_separator
+		);
+
+		var number = parts.join(format.decimal_separator);
+		var sign = value < 0 ? "-" : "";
+
+		return "right" === format.symbol_pos
+			? sign + number + format.symbol
+			: sign + format.symbol + number;
+	}
+
+	/**
 	 * Calculate total with tax
 	 *
 	 * @param membershipData
@@ -3252,31 +3276,9 @@
 		var taxInput = $("#ur-membership-tax");
 
 		if (total_input.length) {
-			if ("left" === user_registration_params.currency_pos) {
-				total_input.text(
-					user_registration_params.currency_symbol + total
-				);
-				subTotalInput.text(
-					user_registration_params.currency_symbol +
-						membershipPrice.toFixed(2)
-				);
-				taxInput.text(
-					user_registration_params.currency_symbol +
-						taxAmount.toFixed(2)
-				);
-			} else {
-				total_input.text(
-					total + user_registration_params.currency_symbol
-				);
-				subTotalInput.text(
-					membershipPrice.toFixed(2) +
-						user_registration_params.currency_symbol
-				);
-				taxInput.text(
-					taxAmount.toFixed(2) +
-						user_registration_params.currency_symbol
-				);
-			}
+			total_input.text(format_price(totalPrice));
+			subTotalInput.text(format_price(membershipPrice));
+			taxInput.text(format_price(taxAmount));
 		} else {
 			total_input = $(".ur-total-amount[type='hidden']");
 			total_input.val(total);

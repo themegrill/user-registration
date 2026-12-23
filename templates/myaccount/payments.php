@@ -61,26 +61,18 @@ $is_invoice_active = ur_check_module_activation( 'pdf-invoice' );
 
 					<?php
 					foreach ( $items as $user_order ) :
-						if ( ! empty( $user_order['trial_status'] ) && 'on' === $user_order['trial_status'] ) {
-								$total_amount = number_format( 0, 2 );
-							} else {
-								$total_amount = $user_order['total_amount'] ? number_format( $user_order['total_amount'], 2 ) : '-';
-							}
-
-						$user_id    = get_current_user_id();
-						$currencies = ur_payment_integration_get_currencies();
-						$currency   = get_user_meta( $user_id, 'ur_payment_currency', true );
-						$currency   = empty( $currency ) ? get_option( 'user_registration_payment_currency', 'USD' ) : $currency;
+						$user_id  = get_current_user_id();
+						$currency = get_user_meta( $user_id, 'ur_payment_currency', true );
+						$currency = empty( $currency ) ? get_option( 'user_registration_payment_currency', 'USD' ) : $currency;
 
 						$order_repository = new OrdersRepository();
 						$local_currency   = $order_repository->get_order_meta_by_order_id_and_meta_key( $user_order['ID'] ?? 0, 'local_currency' );
 
 						$currency = ! empty( $local_currency['meta_value'] ) ? $local_currency['meta_value'] : $currency;
-						$symbol = ur_get_currency_symbol( $currency );
-						if ( isset( $currencies[ $currency ]['symbol_pos'] ) && 'right' === $currencies[ $currency ]['symbol_pos'] ) {
-							$total_amount = $total_amount . '' . $symbol;
+						if ( ! empty( $user_order['trial_status'] ) && 'on' === $user_order['trial_status'] ) {
+							$total_amount = ur_format_price( 0, $currency );
 						} else {
-							$total_amount = $symbol . '' . $total_amount;
+							$total_amount = $user_order['total_amount'] ? ur_format_price( $user_order['total_amount'], $currency ) : '-';
 						}
 
 						?>

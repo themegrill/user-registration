@@ -716,9 +716,8 @@ class UR_Frontend {
 						}
 					}
 
-					$currencies = ur_payment_integration_get_currencies();
-					$currency   = get_user_meta( $user_id, 'ur_payment_currency', true );
-					$currency   = empty( $currency ) ? get_option( 'user_registration_payment_currency', 'USD' ) : $currency;
+					$currency = get_user_meta( $user_id, 'ur_payment_currency', true );
+					$currency = empty( $currency ) ? get_option( 'user_registration_payment_currency', 'USD' ) : $currency;
 
 					$amount = $membership['billing_amount'] ?? '';
 					if ( isset( $membership['post_content']['type'] ) && 'subscription' === $membership['post_content']['type'] && isset( $membership['post_content']['amount'] ) ) {
@@ -735,8 +734,6 @@ class UR_Frontend {
 								$amount += round( $amount * $tax_rate / 100, 2 );
 							}
 						}
-
-						$amount = number_format( $amount, 2, '.', '' );
 					}
 
 					if ( isset( $membership['post_content']['type'] ) && 'subscription' === $membership['post_content']['type'] ) {
@@ -756,15 +753,9 @@ class UR_Frontend {
 								$amount += round( $amount * $tax_rate / 100, 2 );
 							}
 						}
-
-						$amount = number_format( $amount, 2, '.', '' );
 					}
 
-					if ( isset( $currencies[ $currency ]['symbol_pos'] ) && 'right' === $currencies[ $currency ]['symbol_pos'] ) {
-						$amount = $amount . '' . $currencies[ $currency ]['symbol'];
-					} else {
-						$amount = $currencies[ $currency ]['symbol'] . '' . $amount;
-					}
+					$amount = ur_format_price( $amount, $currency );
 
 					$duration = $membership_details['subscription']['value'] ?? '';
 					if ( ! empty( $duration ) && ! empty( $membership['billing_cycle'] ) ) {
@@ -798,8 +789,7 @@ class UR_Frontend {
 									$recurring_amount += round( $recurring_amount * (float) $tax_data['tax_rate'] / 100, 2 );
 								}
 
-								$order_symbol         = ur_get_currency_symbol( $local_currency_meta['meta_value'] );
-								$order_amount_display = $order_symbol . number_format( $recurring_amount, 2 );
+								$order_amount_display = ur_format_price( $recurring_amount, $local_currency_meta['meta_value'] );
 
 								$duration_suffix = '';
 								$every_pos       = strpos( $data['period'], ' every ' );
@@ -873,15 +863,8 @@ class UR_Frontend {
 			$payment_details['membership']['currency'] = get_user_meta( $user_id, 'ur_payment_currency', true );
 
 			$payment_details['renewal_behaviour'] = get_option( 'user_registration_renewal_type', 'automatic' );
-			$currencies                           = ur_payment_integration_get_currencies();
 			$currency                             = get_user_meta( $user_id, 'ur_payment_currency', true );
-			$amount                               = $payment_details['membership']['billing_amount'];
-
-			if ( isset( $currencies[ $currency ]['symbol_pos'] ) && 'right' === $currencies[ $currency ]['symbol_pos'] ) {
-				$amount = $amount . '' . $currencies[ $currency ]['symbol'];
-			} else {
-				$amount = $currencies[ $currency ]['symbol'] . '' . $amount;
-			}
+			$amount                               = ur_format_price( $payment_details['membership']['billing_amount'], $currency );
 
 			$payment_details['period'] = $amount . ' every ' . str_replace( '1 ', '', $payment_details['membership']['billing_cycle'] );
 			$buttons                   = array();

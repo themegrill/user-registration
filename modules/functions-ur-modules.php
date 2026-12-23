@@ -327,6 +327,65 @@ if ( ! function_exists( 'ur_payment_integration_get_currencies' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_get_currency_format' ) ) {
+	/**
+	 * Get how a currency is displayed: symbol, symbol position, decimals and separators.
+	 *
+	 * The symbol is returned as stored (it may be an HTML entity such as `&yen;`), so escape it like any other symbol.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $currency      Currency code. Defaults to the configured payment currency.
+	 * @param bool   $decode_symbol Decode the symbol to plain text, for data handed to JavaScript.
+	 *
+	 * @return array{symbol: string, symbol_pos: string, thousands_separator: string, decimal_separator: string, decimals: int}
+	 */
+	function ur_get_currency_format( $currency = '', $decode_symbol = false ) {
+		$currency   = strtoupper( '' !== (string) $currency ? $currency : get_option( 'user_registration_payment_currency', 'USD' ) );
+		$currencies = ur_payment_integration_get_currencies();
+		$format     = wp_parse_args(
+			isset( $currencies[ $currency ] ) ? $currencies[ $currency ] : array(),
+			array(
+				'symbol'              => $currency,
+				'symbol_pos'          => 'left',
+				'thousands_separator' => ',',
+				'decimal_separator'   => '.',
+				'decimals'            => 2,
+			)
+		);
+
+		$symbol = ur_get_currency_symbol( $currency );
+		$symbol = '' !== $symbol ? $symbol : $format['symbol'];
+
+		return array(
+			'symbol'              => $decode_symbol ? html_entity_decode( $symbol ) : $symbol,
+			'symbol_pos'          => $format['symbol_pos'],
+			'thousands_separator' => $format['thousands_separator'],
+			'decimal_separator'   => $format['decimal_separator'],
+			'decimals'            => (int) $format['decimals'],
+		);
+	}
+}
+
+if ( ! function_exists( 'ur_format_price' ) ) {
+	/**
+	 * Format an amount for display using the decimals, separators and symbol position of its currency.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param float|string $amount   Amount to format.
+	 * @param string       $currency Currency code. Defaults to the configured payment currency.
+	 *
+	 * @return string Formatted amount with the currency symbol, which may be an HTML entity.
+	 */
+	function ur_format_price( $amount, $currency = '' ) {
+		$format    = ur_get_currency_format( $currency );
+		$formatted = number_format( (float) $amount, $format['decimals'], $format['decimal_separator'], $format['thousands_separator'] );
+
+		return 'right' === $format['symbol_pos'] ? $formatted . $format['symbol'] : $format['symbol'] . $formatted;
+	}
+}
+
 if ( ! function_exists( 'paypal_supported_currencies_list' ) ) {
 	/**
 	 * Paypal Supported Currencies list.
