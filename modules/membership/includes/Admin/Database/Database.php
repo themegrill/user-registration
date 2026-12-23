@@ -59,7 +59,7 @@ class Database {
 		$tables  = self::get_tables();
 		$missing = array();
 		foreach ( self::FRONTEND_TABLE_KEYS as $key ) {
-			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tables[ $key ] ) ) !== $tables[ $key ] ) {
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $tables[ $key ] ) ) ) !== $tables[ $key ] ) {
 				$missing[] = $key;
 			}
 		}
