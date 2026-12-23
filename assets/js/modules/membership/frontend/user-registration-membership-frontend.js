@@ -15,14 +15,21 @@
 	function format_price(amount, currencyCode) {
 		// Cached pages may still hold the older localized data without `currency_formats`.
 		var formats = urmf_data.currency_formats || {};
-		var format = formats[currencyCode] ||
-			formats[urmf_data.currency] || {
-				symbol: urmf_data.currency_symbol,
-				symbol_pos: urmf_data.curreny_pos,
-				decimals: 2,
-				thousands_separator: "",
-				decimal_separator: ".",
-			};
+		var isBase = !currencyCode || currencyCode === urmf_data.currency;
+		var format = formats[currencyCode || urmf_data.currency] || {
+			symbol: isBase
+				? urmf_data.currency_symbol
+				: $("<textarea>")
+						.html(
+							(urmf_data.local_currencies_symbol || {})[currencyCode] ||
+								currencyCode
+						)
+						.text(),
+			symbol_pos: isBase ? urmf_data.curreny_pos : "left",
+			decimals: 2,
+			thousands_separator: "",
+			decimal_separator: ".",
+		};
 		var value = parseFloat(amount) || 0;
 		var parts = Math.abs(value).toFixed(format.decimals).split(".");
 

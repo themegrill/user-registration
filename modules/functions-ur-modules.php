@@ -354,8 +354,14 @@ if ( ! function_exists( 'ur_get_currency_format' ) ) {
 			)
 		);
 
-		// The table symbol already passes `user_registration_payments_currencies`; `ur_currency_symbol` still gets the last word.
-		$symbol = apply_filters( 'ur_currency_symbol', $format['symbol'], $currency );
+		// Symbol precedence: a currency outside the table, or any `ur_currency_symbols` customisation, uses the symbol map; otherwise the table symbol. `ur_currency_symbol` always applies last.
+		$symbol = $format['symbol'];
+		if ( ! isset( $currencies[ $currency ] ) || has_filter( 'ur_currency_symbols' ) ) {
+			$mapped = ur_get_currency_symbol( $currency );
+			$symbol = '' !== $mapped ? $mapped : $symbol;
+		} else {
+			$symbol = apply_filters( 'ur_currency_symbol', $symbol, $currency );
+		}
 
 		return array(
 			'symbol'              => $decode_symbol ? html_entity_decode( $symbol ) : $symbol,

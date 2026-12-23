@@ -199,7 +199,7 @@ class Frontend {
 		$currency             = get_option( 'user_registration_payment_currency', 'USD' );
 		$currencies           = ur_payment_integration_get_currencies();
 		$symbol               = $currencies[ $currency ]['symbol'];
-		$format_codes         = array_unique( array_merge( array_keys( $currencies ), array( $currency ) ) );
+		$format_codes         = array_unique( array_merge( array_keys( $currencies ), array_keys( ur_get_currencies() ), array( $currency ) ) );
 		$registration_page_id = get_option( 'user_registration_member_registration_page_id' );
 
 		$regions                = get_option( 'user_registration_tax_regions_and_rates', array() );
