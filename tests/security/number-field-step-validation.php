@@ -102,3 +102,15 @@ $found = number_field_errors(
 	)
 );
 security_assert( false === strpos( $found[0]['Qty'], '<img' ), 'A markup-bearing setting is escaped in the message' );
+
+security_assert( array() !== number_field_errors( '1000000000.0005', array( 'step' => '1' ) ), 'A near-grid value at a large step count is still rejected' );
+$found = number_field_errors(
+	'4',
+	array(
+		'min'  => '1',
+		'step' => '2',
+	)
+);
+security_assert( 'Please enter a multiple of 2, counting from 1.' === $found[0]['Qty'], 'A Minimum-based step error names the number the steps count from' );
+$found = number_field_errors( '3', array( 'step' => '2' ) );
+security_assert( 'Please enter a multiple of 2.' === $found[0]['Qty'], 'Without a Minimum the step error keeps the plain wording' );

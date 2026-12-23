@@ -17,9 +17,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 class UR_Form_Field_Number extends UR_Form_Field {
 
 	/**
-	 * Relative float tolerance when checking a value against the step grid.
+	 * Absolute float tolerance, in steps, when checking a value against the step grid.
 	 */
 	const STEP_TOLERANCE = 1e-12;
+
+	/**
+	 * Float error grows with the step count, so the tolerance scales with it by this factor.
+	 */
+	const STEP_RELATIVE_TOLERANCE = 1e-14;
 
 	/**
 	 * Upper bound for the scaled tolerance, so huge step counts cannot make every value pass.
@@ -127,9 +132,13 @@ class UR_Form_Field_Number extends UR_Form_Field {
 			$base = isset( $single_form_field->advance_setting->min ) && is_numeric( $single_form_field->advance_setting->min ) ? floatval( $single_form_field->advance_setting->min ) : 0.0;
 
 			if ( $step > 0 && '' !== $value && ! self::is_valid_step( floatval( $value ), $base, $step ) ) {
-				$message = array(
-					/* translators: %s - step value */
-					$label       => sprintf( __( 'Please enter a multiple of %s.', 'user-registration' ), esc_html( $single_form_field->advance_setting->step ) ),
+				$step_label = esc_html( $single_form_field->advance_setting->step );
+				$message    = array(
+					$label       => 0.0 === $base
+						/* translators: %s - step value */
+						? sprintf( __( 'Please enter a multiple of %s.', 'user-registration' ), $step_label )
+						/* translators: 1: step value, 2: minimum value the steps start from */
+						: sprintf( __( 'Please enter a multiple of %1$s, counting from %2$s.', 'user-registration' ), $step_label, esc_html( $single_form_field->advance_setting->min ) ),
 					'individual' => true,
 				);
 				add_filter(
@@ -157,7 +166,7 @@ class UR_Form_Field_Number extends UR_Form_Field {
 	public static function is_valid_step( $value, $base, $step ) {
 		$steps = ( $value - $base ) / $step;
 
-		return abs( $steps - round( $steps ) ) < min( self::STEP_MAX_TOLERANCE, self::STEP_TOLERANCE * max( 1.0, abs( $steps ) ) );
+		return abs( $steps - round( $steps ) ) < min( self::STEP_MAX_TOLERANCE, max( self::STEP_TOLERANCE, self::STEP_RELATIVE_TOLERANCE * abs( $steps ) ) );
 	}
 }
 
