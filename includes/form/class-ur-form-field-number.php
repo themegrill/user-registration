@@ -17,6 +17,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 class UR_Form_Field_Number extends UR_Form_Field {
 
 	/**
+	 * Float tolerance, in steps, when checking a value against the step grid.
+	 */
+	const STEP_TOLERANCE = 1e-9;
+
+	/**
 	 * Instance Variable.
 	 *
 	 * @var [mixed]
@@ -78,7 +83,7 @@ class UR_Form_Field_Number extends UR_Form_Field {
 			if ( floatval( $value ) > floatval( $max_value ) ) {
 				$message = array(
 					/* translators: %s - validation message */
-					$label       => sprintf( __( 'Please enter a value less than %d', 'user-registration' ), $max_value ),
+					$label       => sprintf( __( 'Please enter a value less than or equal to %s.', 'user-registration' ), $max_value ),
 					'individual' => true,
 				);
 
@@ -98,7 +103,7 @@ class UR_Form_Field_Number extends UR_Form_Field {
 			if ( floatval( $value ) < floatval( $min_value ) ) {
 				$message = array(
 					/* translators: %s - validation message */
-					$label       => sprintf( __( 'Please enter a value greater than %d', 'user-registration' ), $min_value ),
+					$label       => sprintf( __( 'Please enter a value greater than or equal to %s.', 'user-registration' ), $min_value ),
 					'individual' => true,
 				);
 
@@ -113,24 +118,41 @@ class UR_Form_Field_Number extends UR_Form_Field {
 		}
 
 		if ( isset( $single_form_field->advance_setting->step ) && '' !== $single_form_field->advance_setting->step ) {
-			$step = $single_form_field->advance_setting->step;
-			if ( $step ) {
-				if ( floatval( $value ) % floatval( $step ) != 0 ) {
-					$message = array(
-						/* translators: %s - validation message */
-						$label       => sprintf( __( 'Please enter multiple of %d', 'user-registration' ), $step ),
-						'individual' => true,
-					);
-					add_filter(
-						$filter_hook,
-						function ( $msg ) use ( $message, $form_data ) {
-							$message = apply_filters( 'user_registration_modify_field_validation_response', $message, $form_data );
-							return $message;
-						}
-					);
-				}
+			$step = floatval( $single_form_field->advance_setting->step );
+			$base = isset( $single_form_field->advance_setting->min ) && is_numeric( $single_form_field->advance_setting->min ) ? floatval( $single_form_field->advance_setting->min ) : 0.0;
+
+			if ( $step > 0 && '' !== $value && ! self::is_valid_step( floatval( $value ), $base, $step ) ) {
+				$message = array(
+					/* translators: %s - step value */
+					$label       => sprintf( __( 'Please enter a multiple of %s.', 'user-registration' ), $single_form_field->advance_setting->step ),
+					'individual' => true,
+				);
+				add_filter(
+					$filter_hook,
+					function ( $msg ) use ( $message, $form_data ) {
+						$message = apply_filters( 'user_registration_modify_field_validation_response', $message, $form_data );
+						return $message;
+					}
+				);
 			}
 		}
+	}
+
+	/**
+	 * Check that a value sits on the step grid starting at the base, like the browser does.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param float $value Submitted value.
+	 * @param float $base  Grid origin (the field minimum, or 0).
+	 * @param float $step  Step size, greater than zero.
+	 *
+	 * @return bool
+	 */
+	public static function is_valid_step( $value, $base, $step ) {
+		$steps = ( $value - $base ) / $step;
+
+		return abs( $steps - round( $steps ) ) < self::STEP_TOLERANCE;
 	}
 }
 
