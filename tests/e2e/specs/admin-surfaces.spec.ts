@@ -51,7 +51,6 @@ test.describe("admin surfaces @fresh", () => {
 
     await gotoAdminPage(page, "user-registration-analytics", "&unit=week&scope=all");
     await expect(current).toHaveText("Analytics");
-
   });
 
   /**
