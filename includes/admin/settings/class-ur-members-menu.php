@@ -1494,7 +1494,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 					'value' => $form_title,
 				),
 				'registered_on'   => array(
-					'value' => $user->user_registered,
+					'value' => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $user->user_registered . ' UTC' ) ),
 				),
 			);
 
