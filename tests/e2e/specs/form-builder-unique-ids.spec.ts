@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { ensureFirstRun, firstFormId } from "../support/urm";
 import { gotoAdminPage, loginAsAdmin } from "../support/wp";
 
 /**
@@ -7,15 +8,23 @@ import { gotoAdminPage, loginAsAdmin } from "../support/wp";
  * field lists), which is invalid HTML.
  */
 test.describe("form builder unique ids @fresh", () => {
-	test("no id repeats on the Add New form screen @fresh @admin", async ({
-		page
-	}) => {
+	test.beforeEach(async ({ page }) => {
 		await loginAsAdmin(page);
-		await gotoAdminPage(page, "add-new-registration");
+		await ensureFirstRun(page);
+		const formId = await firstFormId(page);
+		await gotoAdminPage(
+			page,
+			"add-new-registration",
+			`&edit-registration=${formId}`
+		);
 		await page
 			.locator("#ur-field-all-settings")
 			.waitFor({ state: "attached" });
+	});
 
+	test("no id repeats on the form builder screen @fresh @admin", async ({
+		page
+	}) => {
 		const duplicates = await page.evaluate(() => {
 			const counts: Record<string, number> = {};
 			document.querySelectorAll("[id]").forEach((el) => {
@@ -26,14 +35,10 @@ test.describe("form builder unique ids @fresh", () => {
 
 		expect(duplicates).toEqual([]);
 	});
-});
 
-test.describe("form builder settings tabs @fresh", () => {
 	test("integrations tab still lists integrations and back returns to General @fresh @admin", async ({
 		page
 	}) => {
-		await loginAsAdmin(page);
-		await gotoAdminPage(page, "add-new-registration");
 		await page
 			.locator(
 				'.ur-tab-lists li[aria-controls="ur-tab-field-settings"] a'
