@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ensureFirstRun, firstFormId } from "../support/urm";
+import { ensureMembershipEnabled, firstFormId } from "../support/urm";
 import { loginAsAdmin } from "../support/wp";
 
 const ROLE_SELECT = "#user_registration_form_setting_default_user_role";
@@ -76,7 +76,7 @@ async function raiseFieldEvent(
 test.describe("form role setting with a Membership field @fresh", () => {
 	test.beforeEach(async ({ page }) => {
 		await loginAsAdmin(page);
-		await ensureFirstRun(page);
+		await ensureMembershipEnabled(page);
 	});
 
 	test("notice follows the Membership field and the dropdown stays editable @fresh @membership", async ({
