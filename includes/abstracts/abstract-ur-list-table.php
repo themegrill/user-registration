@@ -389,7 +389,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	protected function duplicate_post_meta( $post_id, $new_post_id ) {
 		global $wpdb;
 
-		$post_meta_infos = $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s", $post_id, $wpdb->esc_like( 'user_registration_' ) . '%' ) );
+		$post_meta_infos = $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE BINARY %s", $post_id, $wpdb->esc_like( 'user_registration_' ) . '%' ) );
 
 		foreach ( $post_meta_infos as $meta_info ) {
 			// The meta API unslashes its input, so slash it to keep backslashes intact.
