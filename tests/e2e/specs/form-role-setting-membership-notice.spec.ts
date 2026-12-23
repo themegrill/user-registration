@@ -5,6 +5,7 @@ import { loginAsAdmin } from "../support/wp";
 const ROLE_SELECT = "#user_registration_form_setting_default_user_role";
 const ROLE_NOTICE = ".ur-role-membership-notice";
 const NON_DEFAULT_ROLE = "editor";
+const FORM_SAVE_ACTION = "user_registration_form_save_action";
 
 /** The slice of jQuery the builder events need. */
 type BuilderJQuery = {
@@ -24,6 +25,17 @@ async function openBuilder(page: Page, formId: number) {
 		.locator('.ur-tab-lists a[href="#ur-tab-field-settings"]')
 		.click();
 	await page.locator(ROLE_SELECT).waitFor({ state: "visible" });
+}
+
+/** Click Save and wait for the builder's own form-save request to finish. */
+async function saveForm(page: Page) {
+	const saved = page.waitForResponse(
+		(r) =>
+			r.url().includes("admin-ajax.php") &&
+			(r.request().postData() ?? "").includes(FORM_SAVE_ACTION)
+	);
+	await page.locator(".ur_save_form_action_button").first().click();
+	await saved;
 }
 
 /** Fire the events the builder raises when a field is added to or removed from the form. */
@@ -92,12 +104,7 @@ test.describe("form role setting with a Membership field @fresh", () => {
 
 		const original = await page.locator(ROLE_SELECT).inputValue();
 		await page.locator(ROLE_SELECT).selectOption(NON_DEFAULT_ROLE);
-		await page.locator(".ur_save_form_action_button").first().click();
-		await page.waitForResponse(
-			(r) =>
-				r.url().includes("admin-ajax.php") &&
-				r.request().method() === "POST"
-		);
+		await saveForm(page);
 
 		try {
 			await openBuilder(page, formId);
@@ -106,12 +113,7 @@ test.describe("form role setting with a Membership field @fresh", () => {
 			);
 		} finally {
 			await page.locator(ROLE_SELECT).selectOption(original);
-			await page.locator(".ur_save_form_action_button").first().click();
-			await page.waitForResponse(
-				(r) =>
-					r.url().includes("admin-ajax.php") &&
-					r.request().method() === "POST"
-			);
+			await saveForm(page);
 		}
 	});
 });
