@@ -476,7 +476,16 @@ class AJAX {
 			);
 		}
 		$members_ids = wp_unslash( $_POST['members_ids'] );
-		$members_ids = array_filter( array_map( 'absint', (array) json_decode( $members_ids, true ) ) );
+		$members_ids = array_unique( array_filter( array_map( 'absint', (array) json_decode( $members_ids, true ) ) ) );
+
+		if ( empty( $members_ids ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'Field members_ids is required.', 'user-registration' ),
+				),
+				422
+			);
+		}
 
 		foreach ( $members_ids as $member_id ) {
 			if ( get_current_user_id() === $member_id || ! current_user_can( 'delete_user', $member_id ) ) {
@@ -487,6 +496,16 @@ class AJAX {
 					403
 				);
 			}
+		}
+
+		// Deleting a user also deletes their posts and links, so leave that choice to the Users screen.
+		if ( \UR_Admin_User_Manager::users_have_content( $members_ids ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'One or more selected members own posts or links. Delete them from the Users screen to choose what happens to that content.', 'user-registration' ),
+				),
+				409
+			);
 		}
 
 		$members_repository = new MembersRepository();

@@ -285,6 +285,11 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 			require_once ABSPATH . 'wp-admin/includes/user.php';
 		}
 
-		return wp_delete_user( absint( $id ) );
+		$id = absint( $id );
+
+		// Same cleanup the single-user delete runs before the user is gone.
+		do_action( 'ur_remove_profile_pictures_and_metadata', $id );
+
+		return wp_delete_user( $id );
 	}
 }
