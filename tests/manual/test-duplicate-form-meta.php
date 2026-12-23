@@ -1,13 +1,13 @@
 <?php
 // phpcs:ignoreFile -- Standalone integration regression runner.
-/** Real WordPress DB. Run: wp eval-file <this file> --skip-plugins --skip-themes. */
+/** Real WordPress DB, plugin active. Run: wp eval-file <this file>. */
 if ( 'cli' !== PHP_SAPI ) { exit; }
 if ( ! defined( 'ABSPATH' ) ) {
 	define( 'WP_USE_THEMES', false );
 	require_once dirname( __DIR__, 5 ) . '/wp-load.php';
 }
 require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
-require_once dirname( __DIR__, 2 ) . '/includes/abstracts/abstract-ur-list-table.php';
+class_exists( 'UR_List_Table' ) || require_once dirname( __DIR__, 2 ) . '/includes/abstracts/abstract-ur-list-table.php';
 
 global $wpdb;
 $wpdb->query( 'START TRANSACTION' );

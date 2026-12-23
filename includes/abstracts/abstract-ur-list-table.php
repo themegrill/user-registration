@@ -378,7 +378,7 @@ abstract class UR_List_Table extends WP_List_Table {
 	/**
 	 * Copy the `user_registration_` post meta of a post to its duplicate.
 	 *
-	 * Values are read raw from the database, so they are unserialized before saving;
+	 * Values are read raw from the database, so they are unserialized (without instantiating classes) before saving;
 	 * otherwise WordPress serializes the already-serialized string a second time.
 	 *
 	 * @since x.x.x
@@ -393,7 +393,7 @@ abstract class UR_List_Table extends WP_List_Table {
 
 		foreach ( $post_meta_infos as $meta_info ) {
 			// The meta API unslashes its input, so slash it to keep backslashes intact.
-			update_post_meta( $new_post_id, $meta_info->meta_key, wp_slash( maybe_unserialize( $meta_info->meta_value ) ) );
+			update_post_meta( $new_post_id, $meta_info->meta_key, wp_slash( ur_maybe_unserialize( $meta_info->meta_value ) ) );
 		}
 	}
 
