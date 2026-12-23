@@ -1670,7 +1670,8 @@ function ur_get_random_number() {
  */
 function ur_admin_form_settings_fields( $form_id ) {
 
-	$all_roles = ur_get_default_admin_roles();
+	$all_roles                 = ur_get_default_admin_roles();
+	$form_has_membership_field = check_membership_field_in_form( $form_id );
 
 	$ur_captchas         = ur_get_captcha_integrations();
 	$ur_enabled_captchas = array(
@@ -1794,13 +1795,13 @@ function ur_admin_form_settings_fields( $form_id ) {
 			array(
 				'type'              => 'select',
 				'label'             => __( 'User Role After Registration', 'user-registration' ),
-				'description'       => '',
+				'description'       => '<div class="ur-role-membership-notice"' . ( $form_has_membership_field ? '' : ' style="display:none"' ) . '>' . esc_html__( 'Role is assigned by the selected membership. Change it under Memberships → Advanced → Role.', 'user-registration' ) . '</div>',
 				'required'          => false,
 				'id'                => 'user_registration_form_setting_default_user_role',
 				'class'             => array( 'ur-enhanced-select' ),
 				'input_class'       => array(),
 				'options'           => $all_roles,
-				'custom_attributes' => array(),
+				'custom_attributes' => $form_has_membership_field ? array( 'disabled' => 'disabled' ) : array(),
 				'default'           => ur_get_single_post_meta( $form_id, 'user_registration_form_setting_default_user_role', get_option( 'user_registration_form_setting_default_user_role', 'subscriber' ) ),
 				'tip'               => __( 'Pick what role new users will have after they sign up.', 'user-registration' ),
 				'default_value'     => get_option( 'user_registration_form_setting_default_user_role', 'subscriber' ),

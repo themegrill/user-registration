@@ -33,6 +33,7 @@
 								<option <?php echo esc_attr( $selected ); ?> value="<?php echo esc_attr( $k ); ?>"><?php echo esc_html( $role ); ?></option>
 							<?php endforeach; ?>
 						</select>
+						<p class="description"><?php esc_html_e( 'Overrides the registration form\'s role setting.', 'user-registration' ); ?></p>
 					</div>
 				</div>
 			</div>
