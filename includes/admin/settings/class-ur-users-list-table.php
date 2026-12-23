@@ -606,7 +606,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 							$row .= ur_get_user_registered_source( $user_object->ID );
 							break;
 						case 'user_registered':
-							$row .= $user_object->user_registered;
+							$row .= esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $user_object->user_registered . ' UTC' ) ) );
 							break;
 						case 'actions':
 							$row .= $this->row_actions( $actions, true );

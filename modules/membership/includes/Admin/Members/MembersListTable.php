@@ -247,7 +247,7 @@ if ( ! class_exists( 'MembersListTable' ) ) {
 							}
 							break;
 						case 'user_registered':
-							$row .= date_i18n( 'F j, Y h:i A', strtotime( $user_object['user_registered'] ) );
+							$row .= esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $user_object['user_registered'] . ' UTC' ) ) );
 
 							break;
 						case 'actions':
