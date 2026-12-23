@@ -37,7 +37,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				 * @param string message content for user registration lost password.
 				 * @return string message content of user registration lost password.
 				 */
-				apply_filters( 'user_registration_lost_password_message', esc_html__( 'A password reset email has been sent to the email address on file for your account, but may take several minutes to show up in your inbox. Please wait at least 10 minutes before attempting another reset.', 'user-registration' ) )
+				apply_filters( 'user_registration_lost_password_message', get_option( 'user_registration_lost_password_confirmation_message' ) ? get_option( 'user_registration_lost_password_confirmation_message' ) : esc_html__( 'A password reset email has been sent to the email address on file for your account, but may take several minutes to show up in your inbox. Please wait at least 10 minutes before attempting another reset.', 'user-registration' ) )
 			);
 			?>
 	</div>
