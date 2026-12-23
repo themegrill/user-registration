@@ -8805,7 +8805,7 @@ if ( ! function_exists( 'ur_check_is_inactive' ) ) {
 	 */
 	function ur_check_is_inactive() {
 		if ( ! ur_check_module_activation( 'membership' ) ||
-			! \WPEverest\URMembership\Admin\Database\Database::tables_available() ||
+			! \WPEverest\URMembership\Admin\Database\Database::tables_available( array( 'subscriptions_table' ) ) ||
 			current_user_can( 'manage_options' ) ||
 			// phpcs:ignore
 			( ! empty( $_POST['action'] ) && in_array(

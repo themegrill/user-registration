@@ -1330,7 +1330,7 @@ if ( ! class_exists( 'Admin' ) ) :
 
 			printf(
 				'<div class="notice notice-error"><p>%s</p></div>',
-				esc_html__( 'The membership database tables are missing and could not be recreated. Members will see their membership details as unavailable until this is resolved. Please check your database permissions or contact support.', 'user-registration' )
+				esc_html__( 'The membership database tables are missing and could not be recreated, so membership features may not work correctly. Please check your database permissions or contact support.', 'user-registration' )
 			);
 		}
 

@@ -30,37 +30,40 @@ class Database {
 	const FRONTEND_TABLE_KEYS = array( 'subscriptions_table', 'orders_table', 'orders_meta_table' );
 
 	/**
-	 * Cheap, cached check that the tables front-end pages read exist, for requests that never repair tables.
+	 * Cheap, cached check that the front-end tables exist, for requests that never repair tables.
 	 *
 	 * @since x.x.x
 	 *
-	 * @return bool
-	 */
-	public static function tables_available() {
-		$cached = get_transient( self::TABLES_EXIST_TRANSIENT );
-
-		if ( false === $cached ) {
-			$cached = self::front_end_tables_exist() ? 'yes' : 'no';
-			set_transient( self::TABLES_EXIST_TRANSIENT, $cached, self::TABLES_EXIST_TTL );
-		}
-
-		return 'yes' === $cached;
-	}
-
-	/**
-	 * Checks whether the tables listed in FRONTEND_TABLE_KEYS exist in the database.
+	 * @param string[] $keys Keys from get_tables() the caller needs; defaults to every front-end table.
 	 *
 	 * @return bool
 	 */
-	private static function front_end_tables_exist() {
+	public static function tables_available( array $keys = self::FRONTEND_TABLE_KEYS ) {
+		$missing = get_transient( self::TABLES_EXIST_TRANSIENT );
+
+		if ( ! is_array( $missing ) ) {
+			$missing = self::missing_front_end_tables();
+			set_transient( self::TABLES_EXIST_TRANSIENT, $missing, self::TABLES_EXIST_TTL );
+		}
+
+		return empty( array_intersect( $keys, $missing ) );
+	}
+
+	/**
+	 * Lists the keys from FRONTEND_TABLE_KEYS whose table does not exist in the database.
+	 *
+	 * @return string[]
+	 */
+	private static function missing_front_end_tables() {
 		global $wpdb;
-		$tables = self::get_tables();
+		$tables  = self::get_tables();
+		$missing = array();
 		foreach ( self::FRONTEND_TABLE_KEYS as $key ) {
 			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tables[ $key ] ) ) !== $tables[ $key ] ) {
-				return false;
+				$missing[] = $key;
 			}
 		}
-		return true;
+		return $missing;
 	}
 
 	/**
