@@ -33,7 +33,7 @@ $check    = function ( $condition, $label ) use ( &$failures ) {
 $check( $source > 0 && $copy > 0, 'fixture posts created' );
 foreach ( $meta as $key => $value ) {
 	update_post_meta( $source, $key, wp_slash( $fixtures()[ $key ] ) );
-	$check( get_post_meta( $source, $key, true ) == $fixtures()[ $key ], "source stored: $key" );
+	$check( get_post_meta( $source, $key, true ) === $fixtures()[ $key ], "source stored: $key" );
 }
 
 $list_table = new class() extends UR_List_Table {
@@ -48,6 +48,6 @@ $list_table->copy_meta( $source, $copy );
 
 foreach ( $meta as $key => $value ) {
 	$copied = 0 === strpos( $key, 'user_registration_' );
-	$check( $copied ? get_post_meta( $copy, $key, true ) == $fixtures()[ $key ] : ! metadata_exists( 'post', $copy, $key ), ( $copied ? 'copied: ' : 'not copied: ' ) . $key );
+	$check( $copied ? get_post_meta( $copy, $key, true ) === $fixtures()[ $key ] : ! metadata_exists( 'post', $copy, $key ), ( $copied ? 'copied: ' : 'not copied: ' ) . $key );
 }
 exit( $failures ? 1 : 0 );
