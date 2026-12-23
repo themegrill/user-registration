@@ -359,17 +359,6 @@
 						")"
 				).serializeArray();
 
-				// A disabled select is skipped by serializeArray(), and a missing setting is saved as empty.
-				var $form_role_setting = $(
-					"#user_registration_form_setting_default_user_role:disabled"
-				);
-				if ($form_role_setting.length) {
-					form_setting_data.push({
-						name: $form_role_setting.attr("name"),
-						value: $form_role_setting.val(),
-					});
-				}
-
 				var conditional_roles_settings_data =
 					URFormBuilder.get_form_conditional_role_data();
 				var conditional_submit_settings_data =
