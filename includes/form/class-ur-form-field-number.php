@@ -22,6 +22,11 @@ class UR_Form_Field_Number extends UR_Form_Field {
 	const STEP_TOLERANCE = 1e-12;
 
 	/**
+	 * Upper bound for the scaled tolerance, so huge step counts cannot make every value pass.
+	 */
+	const STEP_MAX_TOLERANCE = 1e-3;
+
+	/**
 	 * Instance Variable.
 	 *
 	 * @var [mixed]
@@ -83,7 +88,7 @@ class UR_Form_Field_Number extends UR_Form_Field {
 			if ( floatval( $value ) > floatval( $max_value ) ) {
 				$message = array(
 					/* translators: %s - maximum value */
-					$label       => sprintf( __( 'Please enter a value less than or equal to %s.', 'user-registration' ), $max_value ),
+					$label       => sprintf( __( 'Please enter a value less than or equal to %s.', 'user-registration' ), esc_html( $max_value ) ),
 					'individual' => true,
 				);
 
@@ -103,7 +108,7 @@ class UR_Form_Field_Number extends UR_Form_Field {
 			if ( floatval( $value ) < floatval( $min_value ) ) {
 				$message = array(
 					/* translators: %s - minimum value */
-					$label       => sprintf( __( 'Please enter a value greater than or equal to %s.', 'user-registration' ), $min_value ),
+					$label       => sprintf( __( 'Please enter a value greater than or equal to %s.', 'user-registration' ), esc_html( $min_value ) ),
 					'individual' => true,
 				);
 
@@ -124,7 +129,7 @@ class UR_Form_Field_Number extends UR_Form_Field {
 			if ( $step > 0 && '' !== $value && ! self::is_valid_step( floatval( $value ), $base, $step ) ) {
 				$message = array(
 					/* translators: %s - step value */
-					$label       => sprintf( __( 'Please enter a multiple of %s.', 'user-registration' ), $single_form_field->advance_setting->step ),
+					$label       => sprintf( __( 'Please enter a multiple of %s.', 'user-registration' ), esc_html( $single_form_field->advance_setting->step ) ),
 					'individual' => true,
 				);
 				add_filter(
@@ -152,7 +157,7 @@ class UR_Form_Field_Number extends UR_Form_Field {
 	public static function is_valid_step( $value, $base, $step ) {
 		$steps = ( $value - $base ) / $step;
 
-		return abs( $steps - round( $steps ) ) < self::STEP_TOLERANCE * max( 1.0, abs( $steps ) );
+		return abs( $steps - round( $steps ) ) < min( self::STEP_MAX_TOLERANCE, self::STEP_TOLERANCE * max( 1.0, abs( $steps ) ) );
 	}
 }
 

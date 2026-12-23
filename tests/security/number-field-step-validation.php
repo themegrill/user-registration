@@ -22,13 +22,23 @@ function apply_filters( $hook, $value ) {
 	return $value;
 }
 
+function security_constants( $relative ) {
+	preg_match_all( '/^\s*const \w+ = [^;]+;/m', file_get_contents( dirname( __DIR__, 2 ) . '/' . $relative ), $m );
+
+	return implode( ' ', $m[0] );
+}
+
 eval(
 	'class NumberFieldRunner {
-		const STEP_TOLERANCE = 1e-12;
+		' . security_constants( 'includes/form/class-ur-form-field-number.php' ) . '
 		public static ' . security_function( 'includes/form/class-ur-form-field-number.php', 'is_valid_step' ) . '
 		public ' . security_function( 'includes/form/class-ur-form-field-number.php', 'validation' ) . '
 	}'
 );
+
+function wp_json_encode_stub( $v ) {
+	return json_encode( $v );
+}
 
 function number_field_errors( $value, $advance_setting ) {
 	$GLOBALS['number_field_errors'] = array();
@@ -85,3 +95,13 @@ $found = number_field_errors(
 security_assert( 1 === count( $found ) && 'Please enter a value less than or equal to 10.5.' === $found[0]['Qty'], 'A fractional maximum is shown in full with inclusive wording' );
 $found = number_field_errors( '1', array( 'min' => '1.5' ) );
 security_assert( 1 === count( $found ) && 'Please enter a value greater than or equal to 1.5.' === $found[0]['Qty'], 'A fractional minimum is shown in full with inclusive wording' );
+
+security_assert( array() !== number_field_errors( '10000000000.005', array( 'step' => '0.01' ) ), 'A huge step count does not make every value pass' );
+$found = number_field_errors(
+	'1',
+	array(
+		'step' => '0.5<img src=x>',
+		'min'  => '2',
+	)
+);
+security_assert( false === strpos( wp_json_encode_stub( $found ), '<img' ), 'A markup-bearing setting is escaped in the message' );
