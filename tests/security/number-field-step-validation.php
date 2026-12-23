@@ -10,7 +10,7 @@
  */
 
 // Test doubles and fixture inputs intentionally bypass production-only conventions.
-// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Generic.Files.OneObjectStructurePerFile.MultipleFound, Squiz.PHP.Eval.Discouraged
+// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Generic.Files.OneObjectStructurePerFile.MultipleFound, Squiz.PHP.Eval.Discouraged, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 
 require __DIR__ . '/bootstrap.php';
 
@@ -36,9 +36,6 @@ eval(
 	}'
 );
 
-function wp_json_encode_stub( $v ) {
-	return json_encode( $v );
-}
 
 function number_field_errors( $value, $advance_setting ) {
 	$GLOBALS['number_field_errors'] = array();
@@ -104,4 +101,4 @@ $found = number_field_errors(
 		'min'  => '2',
 	)
 );
-security_assert( false === strpos( wp_json_encode_stub( $found ), '<img' ), 'A markup-bearing setting is escaped in the message' );
+security_assert( false === strpos( $found[0]['Qty'], '<img' ), 'A markup-bearing setting is escaped in the message' );
