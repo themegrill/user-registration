@@ -6,7 +6,7 @@
  */
 
 // Test doubles and hostile fixture inputs intentionally bypass production-only conventions.
-// phpcs:disable Universal.Files.SeparateFunctionsFromOO.Mixed, Generic.CodeAnalysis.UnusedFunctionParameter.Found, Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Files.FileName.InvalidClassFileName, WordPress.Security.NonceVerification.Recommended, WordPress.WP.AlternativeFunctions.json_encode_json_encode, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.WP.GlobalVariablesOverride.Prohibited
+// phpcs:disable Generic.Files.OneObjectStructurePerFile.MultipleFound, Universal.Files.SeparateFunctionsFromOO.Mixed, Generic.CodeAnalysis.UnusedFunctionParameter.Found, Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Files.FileName.InvalidClassFileName, WordPress.Security.NonceVerification.Recommended, WordPress.WP.AlternativeFunctions.json_encode_json_encode, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.WP.GlobalVariablesOverride.Prohibited
 
 require __DIR__ . '/bootstrap.php';
 
@@ -36,10 +36,21 @@ function wp_delete_user( $id ) {
 function ur_membership_verify_nonce( $nonce ) {
 	check_ajax_referer( $nonce, 'security' ); }
 
+/** Records the order lookup so the test can see which creator IDs were checked. */
+class SecurityWpdb {
+	public $lookups = array();
+	public function prepare( $sql, $args ) {
+		$this->lookups[] = $args;
+		return $sql; }
+	public function get_var( $sql ) {
+		return $GLOBALS['orders_block'] ? 1 : null; }
+}
+$GLOBALS['wpdb_double'] = new SecurityWpdb();
+
 // A namespaced current_user_can() lets the real handler's per-user capability check see which ID it was asked about.
 eval(
 	'namespace SecurityMembers; function current_user_can( $cap, $id = null ) { return "delete_user" === $cap ? in_array( $id, $GLOBALS["can_delete"], true ) : \current_user_can( $cap ); }'
-	. ' class MembersRepository {' . security_function( 'modules/membership/includes/Admin/Repositories/MembersRepository.php', 'delete_multiple' ) . security_function( 'modules/membership/includes/Admin/Repositories/MembersRepository.php', 'delete' ) . '}'
+	. ' class MembersRepository { protected $orders_table = "orders"; public function wpdb() { return $GLOBALS["wpdb_double"]; } ' . security_function( 'modules/membership/includes/Admin/Repositories/MembersRepository.php', 'delete_multiple' ) . security_function( 'modules/membership/includes/Admin/Repositories/MembersRepository.php', 'delete' ) . security_function( 'modules/membership/includes/Admin/Repositories/MembersRepository.php', 'has_orders_created_for_others' ) . '}'
 	. ' class AjaxUnderTest { public static ' . security_function( 'modules/membership/includes/AJAX.php', 'delete_members' ) . '}'
 );
 
@@ -67,11 +78,12 @@ function security_delete_members( $ids, $nonce = 'valid' ) {
 	return security_post_members( json_encode( $ids ), $nonce );
 }
 
-$GLOBALS['undeletable'] = array();
-$GLOBALS['has_content'] = false;
-$GLOBALS['actions']     = array();
-$GLOBALS['caps']        = array( 'delete_users' );
-$GLOBALS['can_delete']  = array( 7, 8 );
+$GLOBALS['undeletable']  = array();
+$GLOBALS['has_content']  = false;
+$GLOBALS['orders_block'] = false;
+$GLOBALS['actions']      = array();
+$GLOBALS['caps']         = array( 'delete_users' );
+$GLOBALS['can_delete']   = array( 7, 8 );
 
 $response = security_delete_members( array( 7, 8 ) );
 security_assert( $response->success, 'Authorized bulk delete succeeds' );
@@ -123,3 +135,20 @@ $GLOBALS['undeletable'] = array();
 
 $GLOBALS['actions'] = array();
 security_assert( false === ( new \SecurityMembers\MembersRepository() )->delete( 0 ) && array() === $GLOBALS['actions'], 'Deleting ID 0 does nothing' );
+
+// An order created for another member blocks the user row after wp_delete_user() has already wiped their meta, so refuse up front.
+$GLOBALS['orders_block']         = true;
+$GLOBALS['wpdb_double']->lookups = array();
+$response                        = security_delete_members( array( 7, 8 ) );
+security_assert( ! $response->success && 409 === $response->status && array() === $GLOBALS['deleted'], 'Members who created orders for others are not deleted' );
+security_assert( array( array( 7, 8 ) ) === $GLOBALS['wpdb_double']->lookups, 'The order lookup covers every selected member' );
+
+// Other callers of the repository get the same protection as the AJAX handler.
+$GLOBALS['actions'] = array();
+$repository         = new \SecurityMembers\MembersRepository();
+security_assert( false === $repository->delete( 7 ) && array() === $GLOBALS['deleted'] && array() === $GLOBALS['actions'], 'The repository refuses a member who created orders for others' );
+$GLOBALS['orders_block'] = false;
+$GLOBALS['has_content']  = true;
+security_assert( false === $repository->delete( 7 ) && array() === $GLOBALS['deleted'] && array() === $GLOBALS['actions'], 'The repository refuses a member who owns content' );
+$GLOBALS['has_content'] = false;
+security_assert( true === $repository->delete( 7 ) && array( 7 ) === $GLOBALS['deleted'], 'The repository still deletes an ordinary member' );
