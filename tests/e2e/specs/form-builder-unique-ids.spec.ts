@@ -52,9 +52,7 @@ test.describe("form builder settings tabs @fresh", () => {
 
 		await page.locator("#integration_settings_back").click();
 		await expect(
-			page.locator(
-				"#general-settings.form-settings-tab, #ur-settings-nav-general-settings"
-			)
+			page.locator("#ur-settings-nav-general-settings")
 		).toHaveClass(/active/);
 		await expect(
 			page.locator("form#ur-field-settings #general-settings")

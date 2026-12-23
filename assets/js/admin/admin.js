@@ -559,7 +559,7 @@ jQuery(function ($) {
 
 							if ("undefined" != typeof appending_ids) {
 								$("#ur-tab-field-settings")
-									.find("#integration-settings")
+									.find("#" + nav_id_prefix + "integration-settings")
 									.append(
 										'<div id="' +
 											nav_id_prefix +
