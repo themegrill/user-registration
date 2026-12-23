@@ -356,28 +356,8 @@ abstract class UR_List_Table extends WP_List_Table {
 			 */
 			$new_post_id = wp_insert_post( $args );
 
-			/*
-			 * Duplicate all post meta just in two SQL queries.
-			 */
-			global $wpdb;
-			$post_meta_infos = $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d", $post_id ) );
+			$this->duplicate_post_meta( $post_id, $new_post_id );
 
-			if ( count( $post_meta_infos ) ) {
-				foreach ( $post_meta_infos as $meta_info ) {
-					$meta_key = $meta_info->meta_key;
-
-					if ( '_wp_old_slug' === $meta_key ) {
-						continue;
-					}
-					if ( substr( $meta_key, 0, 18 ) === 'user_registration_' ) {
-
-						$meta_value = addslashes( $meta_info->meta_value );
-						if ( ! add_post_meta( $new_post_id, $meta_key, $meta_value, true ) ) {
-							update_post_meta( $new_post_id, $meta_key, $meta_value );
-						}
-					}
-				}
-			}
 			/**
 			 * Action to add content after form duplication.
 			 *
@@ -392,6 +372,28 @@ abstract class UR_List_Table extends WP_List_Table {
 			$duplicate_link = $this->get_duplicate_link( $new_post_id );
 			wp_redirect( $duplicate_link );
 			exit;
+		}
+	}
+
+	/**
+	 * Copy the `user_registration_` post meta of a post to its duplicate.
+	 *
+	 * Values are read raw from the database, so they are unserialized before saving;
+	 * otherwise WordPress serializes the already-serialized string a second time.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $post_id     Source post ID.
+	 * @param int $new_post_id Duplicate post ID.
+	 */
+	protected function duplicate_post_meta( $post_id, $new_post_id ) {
+		global $wpdb;
+
+		$post_meta_infos = $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s", $post_id, $wpdb->esc_like( 'user_registration_' ) . '%' ) );
+
+		foreach ( $post_meta_infos as $meta_info ) {
+			// The meta API unslashes its input, so slash it to keep backslashes intact.
+			update_post_meta( $new_post_id, $meta_info->meta_key, wp_slash( maybe_unserialize( $meta_info->meta_value ) ) );
 		}
 	}
 
