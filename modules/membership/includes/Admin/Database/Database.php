@@ -34,7 +34,7 @@ class Database {
 	 *
 	 * @since x.x.x
 	 *
-	 * @param string[] $keys Keys from get_tables() the caller needs; defaults to every front-end table.
+	 * @param string[] $keys Keys from FRONTEND_TABLE_KEYS the caller needs; defaults to all of them. Other table keys are never reported missing.
 	 *
 	 * @return bool
 	 */
