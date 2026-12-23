@@ -1640,9 +1640,6 @@
 				{
 					success: function (response) {
 						if (response.success) {
-							ur_membership_frontend_utils.show_success_message(
-								response.data.message
-							);
 							var prepare_members_data = {
 								payment_method: selected_pg,
 								username: response.data.username
