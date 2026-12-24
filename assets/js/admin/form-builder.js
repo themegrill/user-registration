@@ -4483,6 +4483,34 @@
 				$(document.body).trigger("init_field_options_toggle");
 			},
 			/**
+			 * Give each single-input general setting an id and point its label at it.
+			 *
+			 * Runs on the panel's clone only, because every field on the canvas holds its own copy of these inputs.
+			 *
+			 * @param Object general_setting Cloned general settings block.
+			 */
+			link_general_setting_labels: function (general_setting) {
+				general_setting
+					.find(".ur-general-setting")
+					.children(".ur-general-setting-field:not([type='hidden'])")
+					.each(function () {
+						var $input = $(this);
+
+						if (!$input.attr("id")) {
+							$input.attr(
+								"id",
+								"ur-general-setting-" +
+									$input.attr("data-field") +
+									"-input"
+							);
+						}
+						$input
+							.siblings("label")
+							.first()
+							.attr("for", $input.attr("id"));
+					});
+			},
+			/**
 			 * Render the advance setting for selected field.
 			 *
 			 * @param Object selected_obj Selected field in the form builder area.
@@ -4494,6 +4522,7 @@
 				var general_setting = selected_obj
 					.find(".ur-general-setting-block")
 					.clone();
+				URFormBuilder.link_general_setting_labels(general_setting);
 				var form = $("<form id='ur-setting-form'/>");
 				$("#ur-tab-field-options").html("");
 				form.append(general_setting);

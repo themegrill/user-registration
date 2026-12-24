@@ -1590,6 +1590,17 @@
 .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#membership-list .tablenav.top {
   display: none;
 }
+@media (min-width: 783px) {
+  .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#user-registration-members-list-form .wp-list-table th.column-username {
+    width: 22%;
+  }
+  .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#user-registration-members-list-form .wp-list-table th.column-email {
+    width: 26%;
+  }
+  .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#user-registration-members-list-form .wp-list-table th.column-user_registered {
+    width: 17.5%;
+  }
+}
 .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#user-registration-members-list-form .tablenav {
   display: flex;
   justify-content: flex-end;

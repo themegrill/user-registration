@@ -1573,6 +1573,22 @@
 			}
 
 			&#user-registration-members-list-form {
+				// Below this width WordPress stacks the columns.
+				@media (min-width: 783px) {
+					.wp-list-table th {
+						&.column-username {
+							width: 22%;
+						}
+
+						&.column-email {
+							width: 26%;
+						}
+
+						&.column-user_registered {
+							width: 17.5%;
+						}
+					}
+				}
 
 				.tablenav {
 					display: flex;

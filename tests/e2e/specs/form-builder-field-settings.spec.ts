@@ -50,4 +50,31 @@ test.describe("form builder @fresh", () => {
     const compatMode = await page.evaluate(() => document.compatMode);
     expect(compatMode, "the form preview page rendered in Quirks Mode").toBe("CSS1Compat");
   });
+
+  /**
+   * @area    registration
+   * @tier    fresh
+   * @guards  themegrill/user-registration-pro#1666
+   * @why     The builder inputs had no programmatic label, so assistive
+   *          technology had only the placeholder to go on.
+   */
+  test("builder search box and field options are tied to their labels @fresh @registration", async ({ page }) => {
+    const formId = await firstFormId(page);
+    await page.goto(`/wp-admin/admin.php?page=add-new-registration&edit-registration=${formId}`);
+    await expect(page.locator("#ur-search-fields")).toHaveAccessibleName("Search Fields");
+
+    const fields = page.locator(".ur-selected-item");
+    for (const index of [0, 1]) {
+      await fields.nth(index).click({ position: { x: 10, y: 10 } });
+      await expect(fields.nth(index)).toHaveClass(/ur-item-active/);
+
+      for (const setting of ["label", "description", "placeholder"]) {
+        const input = page.locator(`#ur-setting-form [data-field="${setting}"]`);
+        const id = await input.getAttribute("id");
+        expect(id, `the ${setting} input has no id`).toBeTruthy();
+        await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
+        await expect(page.locator(`#ur-setting-form label[for="${id}"]`)).toHaveCount(1);
+      }
+    }
+  });
 });
