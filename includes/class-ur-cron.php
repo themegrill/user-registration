@@ -95,6 +95,11 @@ class UR_Cron {
 			wp_schedule_event( time(), 'hourly', 'urm_missed_payment_events_check' );
 		}
 
+		// Not limited to Pro: a paid PayPal checkout must also finish on a free site that PayPal's webhook does not reach.
+		if ( ! wp_next_scheduled( 'urm_paypal_held_checkout_check' ) && ur_check_module_activation( 'membership' ) ) {
+			wp_schedule_event( time(), 'hourly', 'urm_paypal_held_checkout_check' );
+		}
+
 	}
 
 }

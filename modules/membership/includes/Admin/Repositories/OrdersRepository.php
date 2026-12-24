@@ -756,6 +756,42 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	}
 
 	/**
+	 * Get pending orders that belong to a PayPal subscription checkout.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $since Oldest creation time to include, `Y-m-d H:i:s`.
+	 *
+	 * @return array
+	 */
+	public function get_pending_paypal_subscription_orders( $since ) {
+		$meta_table = TableList::order_meta_table();
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- Internal table names; the only variable value uses a placeholder.
+		$result = $this->wpdb()->get_results(
+			$this->wpdb()->prepare(
+				"SELECT o.*
+				 FROM {$this->table} o
+				 WHERE o.payment_method = 'paypal'
+				 AND o.status = 'pending'
+				 AND o.created_at >= %s
+				 AND EXISTS (
+				     SELECT 1 FROM {$meta_table} m
+				     WHERE m.order_id = o.ID
+				     AND m.meta_key = 'urm_paypal_subscription_paypal_id'
+				     AND m.meta_value <> ''
+				 )
+				 ORDER BY o.ID",
+				$since
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+
+		return $result ? $result : array();
+	}
+
+	/**
 	 * Get completed PayPal one-time orders whose linked subscription is still pending.
 	 * Used by the backfill to activate subscriptions when the order completed but
 	 * the subscription activation step was missed.

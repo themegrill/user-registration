@@ -1183,6 +1183,12 @@ class SubscriptionService {
 					$decoded_data['subscription_data'] = $previous_subscription;
 					$subscription_data                 = $this->prepare_upgrade_subscription_data( $decoded_data['membership'], $decoded_data['member_id'], $decoded_data );
 					$subscription_data['status']       = 'active';
+					$payment_service                   = new PaymentService( '', $decoded_data['membership'] ?? 0, $user->user_email );
+					$is_paid_to_free                   = ! empty( $decoded_data['current_membership_id'] ) && $payment_service->is_paid_to_free_change( $decoded_data['current_membership_id'], $decoded_data['membership'] ?? 0 );
+					// After a failed cancel the ID stays, as the only link to a subscription that may still bill.
+					if ( $is_paid_to_free && ! empty( $cancel_subscription['status'] ) ) {
+						$subscription_data['subscription_id'] = '';
+					}
 					if ( ! empty( $new_paypal_subscription_id ) ) {
 						$subscription_data['subscription_id'] = $new_paypal_subscription_id;
 						$remote                               = $paypal_service->get_scheduled_subscription_details( $new_paypal_subscription_id );
@@ -1228,8 +1234,7 @@ class SubscriptionService {
 
 					$updated_subscription_for_users[] = $user->user_login;
 
-					$payment_service = new PaymentService( '', $decoded_data['membership'] ?? 0, $user->user_email );
-					if ( ! empty( $decoded_data['current_membership_id'] ) && $payment_service->is_paid_to_free_change( $decoded_data['current_membership_id'], $decoded_data['membership'] ?? 0 ) ) {
+					if ( $is_paid_to_free ) {
 						$email_service = new EmailService();
 						$email_service->send_email( $decoded_data, 'membership_downgraded_free_user' );
 						$email_service->send_email( $decoded_data, 'membership_downgraded_free_admin' );
@@ -1487,7 +1492,7 @@ class SubscriptionService {
 		$membership_process = urm_get_membership_process( $member_subscription['user_id'] );
 
 		if ( ! empty( $membership_process ) && in_array( $member_subscription['item_id'], $membership_process['renew'] ) ) {
-			unset( $membership_process['renew'][ array_search( $member_subscription['item_id'], $membership_process['renew'], true ) ] );
+			unset( $membership_process['renew'][ array_search( absint( $member_subscription['item_id'] ), array_map( 'absint', $membership_process['renew'] ), true ) ] );
 			update_user_meta( $member_subscription['user_id'], 'urm_membership_process', $membership_process );
 
 			do_action( 'user_registration_membership_renewed', $member_subscription['user_id'], $member_subscription['item_id'] );

@@ -359,7 +359,10 @@ class UR_User_Approval {
 
 				$payment_method = $is_member ? $membership_payment_method : get_user_meta( $user->ID, 'ur_payment_method', true );
 
-				if ( 'paypal_standard' === $payment_method || 'paypal' === $payment_method || 'mollie' === $payment_method ) {
+				if ( $is_member && 'paypal' === $payment_method && ( new \WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService() )->is_checkout_approved( $last_order ) ) {
+					// A new link would start a second PayPal subscription next to the one that is about to be charged.
+					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your payment is still being processed by PayPal. You can log in once it is confirmed.', 'user-registration' );
+				} elseif ( 'paypal_standard' === $payment_method || 'paypal' === $payment_method || 'mollie' === $payment_method ) {
 
 					$user_id      = $user->ID;
 					$redirect_url = paypal_generate_redirect_url( $user_id );
@@ -370,10 +373,10 @@ class UR_User_Approval {
 							'membership'      => $membership_id,
 							'subscription_id' => $membership[0]['subscription_id'],
 							'member_id'       => $user_id,
+							'order_id'        => $last_order['ID'],
 						);
-						$is_upgrading    = get_user_meta( $user_id, 'urm_is_user_upgraded', true );
-						if ( $is_upgrading ) {
-							$next_sub_data = json_decode( get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );
+						$next_sub_data   = json_decode( (string) get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );
+						if ( absint( $next_sub_data['order_id'] ?? 0 ) === absint( $last_order['ID'] ) ) {
 							$response_data = $next_sub_data;
 						}
 						$response     = $payment_service->build_response( $response_data );

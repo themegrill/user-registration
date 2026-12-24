@@ -8,6 +8,7 @@
 
 namespace WPEverest\URMembership;
 
+use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService;
 use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 
@@ -29,6 +30,7 @@ class Crons {
 			add_action( 'urm_daily_payment_retry_check', array( $this, 'payment_retry_check' ), 10, 1 );
 			add_action( 'urm_missed_payment_events_check', array( $this, 'membership_missed_payment_check' ), 10, 1 );
 			add_action( 'urm_missed_payment_events_check', array( $this, 'retry_upgrade_cancellations' ), 20, 0 );
+			add_action( NewPaypalService::HELD_CHECKOUT_HOOK, array( $this, 'settle_held_paypal_checkouts' ), 10, 0 );
 
 		}
 	}
@@ -121,5 +123,16 @@ class Crons {
 	 */
 	public function retry_upgrade_cancellations() {
 		( new StripeService() )->retry_pending_upgrade_cancellations();
+	}
+
+	/**
+	 * Finish PayPal checkouts whose first payment was completed after the buyer returned.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return void
+	 */
+	public function settle_held_paypal_checkouts() {
+		( new NewPaypalService() )->settle_held_checkouts();
 	}
 }

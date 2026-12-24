@@ -358,11 +358,9 @@ class Frontend {
 
 		if ( empty( $next_subscription_data['delayed_until'] ) && 'paypal' === $next_subscription_data['payment_method'] ) {
 
-			// An upgrade whose first payment is still expected is not abandoned; its sale finishes it.
-			$held_order_id = absint( get_user_meta( $user_id, NewPaypalService::HELD_ORDER_META, true ) );
-			$held_order    = $held_order_id ? ( new MembersOrderRepository() )->retrieve( $held_order_id ) : array();
-			$started_at    = strtotime( ( $held_order['created_at'] ?? '' ) . ' UTC' );
-			if ( ! empty( $held_order ) && 'pending' === $held_order['status'] && ( ! $started_at || time() - $started_at < NewPaypalService::PENDING_CHECKOUT_WINDOW ) ) {
+			// An approved upgrade is kept while its payment clears; any other is released, and a late payment can still finish it.
+			$upgrade_order = ( new MembersOrderRepository() )->retrieve( absint( $next_subscription_data['order_id'] ?? 0 ) );
+			if ( ! empty( $upgrade_order ) && ( new NewPaypalService() )->is_checkout_approved( $upgrade_order ) ) {
 				return;
 			}
 
