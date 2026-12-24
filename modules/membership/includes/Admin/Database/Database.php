@@ -55,11 +55,10 @@ class Database {
 	 * @return string[]
 	 */
 	private static function missing_front_end_tables() {
-		global $wpdb;
 		$tables  = self::get_tables();
 		$missing = array();
 		foreach ( self::FRONTEND_TABLE_KEYS as $key ) {
-			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $tables[ $key ] ) ) ) !== $tables[ $key ] ) {
+			if ( ! self::table_exists( $tables[ $key ] ) ) {
 				$missing[] = $key;
 			}
 		}
@@ -72,13 +71,30 @@ class Database {
 	 * @return bool
 	 */
 	public static function tables_exist() {
-		global $wpdb;
 		foreach ( self::get_tables() as $table ) {
-			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+			if ( ! self::table_exists( $table ) ) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Checks one table by its exact name, ignoring the case that MySQL reports it in.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $table Full table name, including the prefix.
+	 *
+	 * @return bool
+	 */
+	private static function table_exists( $table ) {
+		global $wpdb;
+
+		// MySQL with lower_case_table_names=1 returns lowercase names even when the prefix has capitals.
+		$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+
+		return 0 === strcasecmp( (string) $found, $table );
 	}
 
 	/**
