@@ -130,6 +130,32 @@
 				return this.optional(element) || pattern.test(value);
 			};
 
+			// Replaces the library rule, which counts from 0: same rule and limits as UR_Form_Field_Number::is_valid_step().
+			$.validator.methods.step = function (value, element, param) {
+				var STEP_TOLERANCE = 1e-12,
+					STEP_RELATIVE_TOLERANCE = 1e-14,
+					STEP_MAX_TOLERANCE = 1e-3,
+					step = Number(param),
+					base = Number(element.getAttribute("min")) || 0,
+					steps = (Number(value) - base) / step,
+					magnitude =
+						Math.max(Math.abs(Number(value)), Math.abs(base)) /
+						step,
+					tolerance = Math.min(
+						STEP_MAX_TOLERANCE,
+						Math.max(
+							STEP_TOLERANCE,
+							STEP_RELATIVE_TOLERANCE * magnitude
+						)
+					);
+
+				return (
+					this.optional(element) ||
+					!(step > 0) ||
+					Math.abs(steps - Math.round(steps)) <= tolerance
+				);
+			};
+
 			//required field
 			$.validator.methods.required = function (value, element, param) {
 				// Check if dependency is met
@@ -722,10 +748,16 @@
 				);
 			};
 			$.validator.messages.step = function (params, element) {
-				return user_registration_params.message_confirm_number_field_step.replace(
-					"%qty%",
-					element.step
-				);
+				var min = element.getAttribute("min"),
+					// The fallback covers cached pages that do not carry the newer string yet.
+					message =
+						(Number(min) &&
+							user_registration_params.message_confirm_number_field_step_from) ||
+						user_registration_params.message_confirm_number_field_step;
+
+				return message
+					.replace("%qty%", element.step)
+					.replace("%min%", min);
 			};
 
 			$.validator.messages.minlength = function (params, element) {

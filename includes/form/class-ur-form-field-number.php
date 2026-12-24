@@ -22,12 +22,12 @@ class UR_Form_Field_Number extends UR_Form_Field {
 	const STEP_TOLERANCE = 1e-12;
 
 	/**
-	 * Float error grows with the step count, so the tolerance scales with it by this factor.
+	 * Float error grows with the size of the numbers, so the tolerance scales with it by this factor.
 	 */
 	const STEP_RELATIVE_TOLERANCE = 1e-14;
 
 	/**
-	 * Upper bound for the scaled tolerance, so huge step counts cannot make every value pass.
+	 * Upper bound for the scaled tolerance, so huge numbers cannot make every value pass.
 	 */
 	const STEP_MAX_TOLERANCE = 1e-3;
 
@@ -128,10 +128,11 @@ class UR_Form_Field_Number extends UR_Form_Field {
 		}
 
 		if ( isset( $single_form_field->advance_setting->step ) && '' !== $single_form_field->advance_setting->step ) {
-			$step = floatval( $single_form_field->advance_setting->step );
-			$base = isset( $single_form_field->advance_setting->min ) && is_numeric( $single_form_field->advance_setting->min ) ? floatval( $single_form_field->advance_setting->min ) : 0.0;
+			$step     = floatval( $single_form_field->advance_setting->step );
+			$base     = isset( $single_form_field->advance_setting->min ) && is_numeric( $single_form_field->advance_setting->min ) ? floatval( $single_form_field->advance_setting->min ) : 0.0;
+			$is_empty = '' === $value || ! empty( $form_data->extra_params['is_empty'] );
 
-			if ( $step > 0 && '' !== $value && ! self::is_valid_step( floatval( $value ), $base, $step ) ) {
+			if ( $step > 0 && ! $is_empty && ! self::is_valid_step( floatval( $value ), $base, $step ) ) {
 				$step_label = esc_html( $single_form_field->advance_setting->step );
 				$message    = array(
 					$label       => 0.0 === $base
@@ -153,7 +154,9 @@ class UR_Form_Field_Number extends UR_Form_Field {
 	}
 
 	/**
-	 * Check that a value sits on the step grid starting at the base, like the browser does.
+	 * Check that a value sits on the step grid starting at the base.
+	 *
+	 * The form validator scripts (frontend and admin) use the same rule; change all three together.
 	 *
 	 * @since x.x.x
 	 *
@@ -165,8 +168,11 @@ class UR_Form_Field_Number extends UR_Form_Field {
 	 */
 	public static function is_valid_step( $value, $base, $step ) {
 		$steps = ( $value - $base ) / $step;
+		// Rounding error comes from the size of the numbers, not from how many steps apart they are.
+		$magnitude = max( abs( $value ), abs( $base ) ) / $step;
+		$tolerance = min( self::STEP_MAX_TOLERANCE, max( self::STEP_TOLERANCE, self::STEP_RELATIVE_TOLERANCE * $magnitude ) );
 
-		return abs( $steps - round( $steps ) ) < min( self::STEP_MAX_TOLERANCE, max( self::STEP_TOLERANCE, self::STEP_RELATIVE_TOLERANCE * abs( $steps ) ) );
+		return abs( $steps - round( $steps ) ) <= $tolerance;
 	}
 }
 
