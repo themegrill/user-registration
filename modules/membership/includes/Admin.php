@@ -528,7 +528,7 @@ if ( ! class_exists( 'Admin' ) ) :
 				$user_id,
 				'ur_deferred_after_register_args',
 				array(
-					'form_data' => $valid_form_data,
+					'form_data' => ur_membership_strip_registration_secrets( $valid_form_data ),
 					'form_id'   => $form_id,
 				)
 			);

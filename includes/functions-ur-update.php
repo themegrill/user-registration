@@ -523,39 +523,45 @@ function ur_update_515_redirect_thank_you_page_migrate() {
 }
 
 /**
- * Remove the stored plaintext password and card fields from membership registration payloads saved before they were dropped.
+ * Remove credentials from the membership registration data saved before they were left out of it.
+ *
+ * Reads the rows in batches and is safe to run again, so an interrupted run is simply restarted by the updater.
  *
  * @since x.x.x
  *
  * @return void
  */
-function ur_update_535_clear_registration_data_secrets() {
-	$member_ids = get_users(
-		array(
-			'meta_key' => 'ur_membership_registration_data', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-			'fields'   => 'ID',
-			'number'   => -1,
-		)
-	);
+function ur_update_clear_stored_registration_secrets() {
+	global $wpdb;
 
-	foreach ( $member_ids as $member_id ) {
-		$data = get_user_meta( $member_id, 'ur_membership_registration_data', true );
-		if ( ! is_array( $data ) ) {
-			continue;
+	$batch_size = 200;
+	$last_id    = 0;
+
+	do {
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT umeta_id, meta_value FROM {$wpdb->usermeta} WHERE meta_key IN ( 'ur_membership_registration_data', 'ur_deferred_after_register_args' ) AND umeta_id > %d ORDER BY umeta_id ASC LIMIT %d",
+				$last_id,
+				$batch_size
+			)
+		);
+
+		foreach ( $rows as $row ) {
+			$last_id = (int) $row->umeta_id;
+			$stored  = maybe_unserialize( $row->meta_value );
+			if ( ! is_array( $stored ) ) {
+				continue;
+			}
+
+			$clean = ur_membership_strip_registration_secrets( $stored );
+			if ( isset( $clean['form_data'] ) && is_array( $clean['form_data'] ) ) {
+				$clean['form_data'] = ur_membership_strip_registration_secrets( $clean['form_data'] );
+			}
+
+			if ( $clean !== $stored ) {
+				// By row ID: update_user_meta() would unslash the other fields and bring back a row deleted meanwhile.
+				update_metadata_by_mid( 'user', $last_id, $clean );
+			}
 		}
-
-		$clean = ur_membership_strip_registration_secrets( $data );
-		if ( $clean !== $data ) {
-			update_user_meta( $member_id, 'ur_membership_registration_data', $clean );
-		}
-	}
-}
-
-/**
- * Update DB Version.
- *
- * @since x.x.x
- */
-function ur_update_535_db_version() {
-	UR_Install::update_db_version( '5.3.5' );
+	} while ( ! empty( $rows ) );
 }

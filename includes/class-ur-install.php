@@ -59,10 +59,6 @@ class UR_Install {
 			'ur_update_529_legacy_payment_fields_flag',
 			'ur_update_529_db_version',
 		),
-		'5.3.5'   => array(
-			'ur_update_535_clear_registration_data_secrets',
-			'ur_update_535_db_version',
-		),
 	);
 
 	/**
@@ -265,6 +261,28 @@ class UR_Install {
 	}
 
 	/**
+	 * Queue the one-time cleanup of credentials saved with earlier membership registrations.
+	 *
+	 * Free and Pro version numbers differ and share one stored version, so this runs once per site from a flag
+	 * rather than from `$db_updates`.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return void
+	 */
+	private static function maybe_queue_registration_secrets_cleanup() {
+		if ( null !== get_option( 'user_registration_secrets_cleanup_queued', null ) ) {
+			return;
+		}
+
+		// A fresh updater, so callbacks already saved by update() in this request are not queued twice.
+		self::init_background_updater();
+		self::$background_updater->push_to_queue( 'ur_update_clear_stored_registration_secrets' )->save()->dispatch();
+
+		add_option( 'user_registration_secrets_cleanup_queued', 1 );
+	}
+
+	/**
 	 * See if we need the wizard or not.
 	 */
 	private static function maybe_enable_setup_wizard() {
@@ -393,6 +411,8 @@ class UR_Install {
 
 		// Finish any leftover ≤1.6.2 background callbacks / stuck DB version first.
 		self::sync_legacy_db_updates();
+
+		self::maybe_queue_registration_secrets_cleanup();
 
 		// Migrations for User Registration ( Free ).
 		$migration_updates = array(
