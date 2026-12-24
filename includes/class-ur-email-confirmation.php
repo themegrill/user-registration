@@ -265,13 +265,12 @@ class UR_Email_Confirmation {
 	private function resolve_resend_link( $blob ) {
 		$invalid = 'custom_resend_email_token_invalid_link_message';
 		$output  = crypt_the_string( $blob, 'd' );
-		$parts   = is_string( $output ) ? explode( '_', $output ) : array();
 
-		if ( 2 !== count( $parts ) || ! ctype_digit( $parts[0] ) || ! ctype_digit( $parts[1] ) ) {
+		if ( ! is_string( $output ) || ! preg_match( '/^(\d+)_(\d+)$/D', $output, $parts ) ) {
 			return $invalid;
 		}
 
-		$user_id      = absint( $parts[0] );
+		$user_id      = absint( $parts[1] );
 		$user         = get_user_by( 'id', $user_id );
 		$login_option = ur_get_user_login_option( $user_id );
 
@@ -297,7 +296,7 @@ class UR_Email_Confirmation {
 			return 'custom_email_confirmed_admin_await_message';
 		}
 
-		$age = time() - (int) $parts[1];
+		$age = time() - (int) $parts[2];
 
 		return '0' === (string) $email_status && $age >= 0 && $age <= self::RESEND_LINK_LIFETIME ? $user : $invalid;
 	}
