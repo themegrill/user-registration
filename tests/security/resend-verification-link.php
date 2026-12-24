@@ -7,7 +7,7 @@
  * @package UserRegistration/Tests
  */
 
-// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.NamingConventions.PrefixAllGlobals, WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput, WordPress.WP.GlobalVariablesOverride.Prohibited, Generic.CodeAnalysis.UnusedFunctionParameter, Universal.Files.SeparateFunctionsFromOO, Generic.Files.OneObjectStructurePerFile.MultipleFound, Squiz.Commenting.VariableComment.Missing
+// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.NamingConventions.PrefixAllGlobals, WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput, WordPress.WP.GlobalVariablesOverride.Prohibited, Generic.CodeAnalysis.UnusedFunctionParameter, Universal.Files.SeparateFunctionsFromOO, Generic.Files.OneObjectStructurePerFile.MultipleFound, Squiz.Commenting.VariableComment.Missing, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 
 require __DIR__ . '/bootstrap.php';
 
@@ -47,6 +47,7 @@ function get_transient( $key ) {
 	return $GLOBALS['transients'][ $key ] ?? false; }
 function set_transient( $key, $value, $ttl ) {
 	$GLOBALS['transients'][ $key ] = $value;
+	$GLOBALS['ttl'][ $key ]        = $ttl;
 	return true; }
 function ur_resend_verification_email( $id ) {
 	throw new RuntimeException( 'The handler must not build a second UR_Email_Confirmation instance' ); }
@@ -71,8 +72,10 @@ eval(
 	. security_function( $manager, 'save_status' )
 	. security_function( $manager, 'get_user_status' ) . '}'
 );
+// The real constants, so a changed lifetime or cooldown fails here.
+preg_match_all( '/^\tconst RESEND_\w+ = [^;]+;/m', file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-email-confirmation.php' ), $constants );
 eval(
-	'class ResendRunner { const RESEND_LINK_LIFETIME = HOUR_IN_SECONDS; const RESEND_COOLDOWN = MINUTE_IN_SECONDS; const RESEND_COOLDOWN_KEY_PREFIX = "ur_resend_verification_"; '
+	'class ResendRunner { ' . implode( ' ', $constants[0] )
 	. security_function( 'includes/class-ur-email-confirmation.php', 'check_token_before_authenticate' )
 	. security_function( 'includes/class-ur-email-confirmation.php', 'resolve_resend_link' )
 	. security_function( 'includes/class-ur-email-confirmation.php', 'show_resend_notice' )
@@ -86,15 +89,16 @@ eval(
  * @param int    $age     Seconds since the link was issued.
  * @param string $method  Request method.
  * @param array  $query   Extra query arguments.
+ * @param string $nonce   Nonce on the link.
  */
-function open_resend_link( $user_id, $age, $method = 'GET', $query = array() ) {
+function open_resend_link( $user_id, $age, $method = 'GET', $query = array(), $nonce = 'valid' ) {
 	$GLOBALS['filters']   = array();
 	$GLOBALS['sent']      = array();
 	$_GET                 = array(
 		'ur_resend_id'    => $user_id . '_' . ( time() - $age ),
 		'ur_resend_token' => 'true',
 	);
-	$_REQUEST             = array( '_wpnonce' => 'valid' );
+	$_REQUEST             = array( '_wpnonce' => $nonce );
 	$_GET['ur_resend_id'] = 'enc:' . $_GET['ur_resend_id'];
 	$_GET                += $query;
 
@@ -122,6 +126,7 @@ $verified = array( 'custom_resend_email_already_confirmed_message', 0 );
 // A fresh link for a pending user sends one email.
 $pending( 5 );
 security_assert( array( 'custom_resend_email_token_message', 1 ) === open_resend_link( 5, 10 ), 'Fresh link for a pending user sends the email' );
+security_assert( MINUTE_IN_SECONDS === $GLOBALS['ttl']['ur_resend_verification_5'], 'The cooldown lasts a minute' );
 
 // Replaying it straight away is throttled and sends nothing.
 security_assert( array( 'custom_resend_email_token_throttled_message', 0 ) === open_resend_link( 5, 20 ), 'Replay inside the cooldown is throttled' );
@@ -186,6 +191,9 @@ security_assert( open_resend_link( 16, 10, 'GET', array( 'urm_error' => 'ur_logi
 $GLOBALS['logged_in'] = true;
 security_assert( open_resend_link( 16, 10 ) === $silent, 'A signed-in visitor is left on the page' );
 $GLOBALS['logged_in'] = false;
+
+// WordPress nonces run out after a day, long after the link does.
+security_assert( open_resend_link( 16, 10, 'GET', array(), 'stale' ) === $invalid, 'A link with an expired nonce gets the expired-link notice' );
 
 // Only the users that were really pending had their confirmation state reset.
 security_assert( array( 5, 10 ) === $GLOBALS['reset'], 'Verified, approved, denied and expired accounts were never reset' );
