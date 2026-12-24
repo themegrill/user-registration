@@ -261,25 +261,53 @@ class UR_Install {
 	}
 
 	/**
-	 * Queue the one-time cleanup of credentials saved with earlier membership registrations.
+	 * Remove credentials from the membership registration data saved by earlier versions.
 	 *
 	 * Free and Pro version numbers differ and share one stored version, so this runs once per site from a flag
-	 * rather than from `$db_updates`.
+	 * rather than from a version check. The flag is saved last, so a run that was cut short starts again.
 	 *
 	 * @since x.x.x
 	 *
 	 * @return void
 	 */
-	private static function maybe_queue_registration_secrets_cleanup() {
-		if ( null !== get_option( 'user_registration_secrets_cleanup_queued', null ) ) {
+	private static function maybe_clear_stored_registration_secrets() {
+		if ( get_option( 'user_registration_stored_secrets_cleared' ) ) {
 			return;
 		}
 
-		// A fresh updater, so callbacks already saved by update() in this request are not queued twice.
-		self::init_background_updater();
-		self::$background_updater->push_to_queue( 'ur_update_clear_stored_registration_secrets' )->save()->dispatch();
+		global $wpdb;
+		$batch_size = 500;
+		$last_id    = 0;
 
-		add_option( 'user_registration_secrets_cleanup_queued', 1 );
+		do {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT umeta_id, meta_value FROM {$wpdb->usermeta} WHERE meta_key IN ( 'ur_membership_registration_data', 'ur_deferred_after_register_args' ) AND umeta_id > %d ORDER BY umeta_id ASC LIMIT %d",
+					$last_id,
+					$batch_size
+				)
+			);
+
+			foreach ( $rows as $row ) {
+				$last_id = (int) $row->umeta_id;
+				$stored  = maybe_unserialize( $row->meta_value );
+				if ( ! is_array( $stored ) ) {
+					continue;
+				}
+
+				$clean = ur_membership_strip_registration_secrets( $stored );
+				if ( isset( $clean['form_data'] ) && is_array( $clean['form_data'] ) ) {
+					$clean['form_data'] = ur_membership_strip_registration_secrets( $clean['form_data'] );
+				}
+
+				if ( $clean !== $stored ) {
+					// By row ID: update_user_meta() would unslash the other fields and bring back a row deleted meanwhile.
+					update_metadata_by_mid( 'user', $last_id, $clean );
+				}
+			}
+		} while ( ! empty( $rows ) );
+
+		add_option( 'user_registration_stored_secrets_cleared', 1 );
 	}
 
 	/**
@@ -412,7 +440,7 @@ class UR_Install {
 		// Finish any leftover ≤1.6.2 background callbacks / stuck DB version first.
 		self::sync_legacy_db_updates();
 
-		self::maybe_queue_registration_secrets_cleanup();
+		self::maybe_clear_stored_registration_secrets();
 
 		// Migrations for User Registration ( Free ).
 		$migration_updates = array(
