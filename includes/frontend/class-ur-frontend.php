@@ -76,6 +76,9 @@ class UR_Frontend {
 		$valid_form_data        = array();
 		$previous_attachment_id = get_user_meta( $user_id, 'user_registration_profile_pic_url' );
 
+		// The caller saves whatever stays in $profile as submitted, so the picture is only ever saved below.
+		unset( $profile['user_registration_profile_pic_url'] );
+
 		$disable_profile_pic = ur_option_checked( 'user_registration_disable_profile_picture', false );
 
 		if ( $disable_profile_pic ) {
@@ -111,21 +114,13 @@ class UR_Frontend {
 
 			$remove_previous_attachment = ! empty( $previous_attachment_id ) && ! empty( $removed_attachment_id ) && ! empty( $previous_attachment_id[0] ) && in_array( $previous_attachment_id[0], $removed_attachment_id );
 
-			if ( $remove_previous_attachment ) {
-				// Verify the attachment belongs to this user before deleting.
-				if ( ! ur_user_owns_profile_picture( $previous_attachment_id[0], $user_id ) ) {
-					return $profile;
-				}
-			}
+			// A picture the user does not own can be replaced on their profile, but is never deleted.
+			$remove_previous_attachment = $remove_previous_attachment && ur_user_owns_profile_picture( $previous_attachment_id[0], $user_id );
 
 			// Only delete the previous picture once the new one is confirmed saved, so a failed upload never leaves the meta pointing at a deleted file.
 			if ( ur_upload_profile_pic( $valid_form_data, $user_id ) && $remove_previous_attachment ) {
-				unlink( get_attached_file( $previous_attachment_id[0] ) );
-				wp_delete_attachment( $previous_attachment_id[0], true );
+				ur_delete_attachment_with_files( $previous_attachment_id[0] );
 			}
-		}
-		if ( isset( $profile['user_registration_profile_pic_url'] ) ) {
-			unset( $profile['user_registration_profile_pic_url'] );
 		}
 		return $profile;
 

@@ -4033,13 +4033,163 @@ if ( ! function_exists( 'ur_size_to_limit_length_migration_script' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_is_unattributed_member_upload' ) ) {
+	/**
+	 * Check that an attachment is a member upload whose author does not say which member it belongs to.
+	 *
+	 * Uploads made at registration have no author, and uploads made for a member by a user manager carry
+	 * the manager as author. The latter only count in the plugin's own directory, because a custom one
+	 * may also hold the manager's own media. Both directories are checked, as older uploads stay in the
+	 * plugin's own one after a site switches to a custom one. A custom one that contains the plugin's own
+	 * directory is the site's general uploads folder, so nothing in it is known to be a member's.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $dir           Directory the uploads are stored in.
+	 * @param string $default_dir   Directory they are stored in when no filter changes it.
+	 *
+	 * @return bool
+	 */
+	function ur_is_unattributed_member_upload( $attachment_id, $dir, $default_dir ) {
+		$author = (int) get_post_field( 'post_author', $attachment_id );
+
+		// A file that is already gone has no real path; its stored path is used unless it climbs.
+		$resolve = function ( $path ) {
+			$real_path = realpath( $path );
+
+			if ( false === $real_path ) {
+				$real_path = false === strpos( $path, '..' ) ? $path : '';
+			}
+
+			return untrailingslashit( wp_normalize_path( $real_path ) );
+		};
+
+		$file        = $resolve( (string) get_attached_file( $attachment_id ) );
+		$dir         = $resolve( (string) $dir );
+		$default_dir = $resolve( $default_dir );
+
+		if ( '' === $file || '' === $dir || '' === $default_dir ) {
+			return false;
+		}
+
+		if ( 0 === strpos( $file, $default_dir . '/' ) ) {
+			return 0 === $author || user_can( $author, 'edit_users' );
+		}
+
+		return 0 === $author && 0 === strpos( $file, $dir . '/' ) && 0 !== strpos( $default_dir, $dir . '/' );
+	}
+}
+
+if ( ! function_exists( 'ur_is_upload_used_by_other_user' ) ) {
+	/**
+	 * Check whether another user references an attachment as their profile picture or in a File Upload field.
+	 *
+	 * The same number in a field that every form defines as another type is a coincidence. A field that no
+	 * form defines any more may have held an upload, so it counts, and so does a failed lookup. Read from
+	 * the table because user queries are filtered to hide unapproved members. IDs are matched in a comma
+	 * separated list and in a serialized one.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @param int $user_id       User ID to leave out.
+	 *
+	 * @return bool
+	 */
+	function ur_is_upload_used_by_other_user( $attachment_id, $user_id ) {
+		global $wpdb;
+
+		$prefix    = 'user_registration_';
+		$meta_keys = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT DISTINCT meta_key FROM {$wpdb->usermeta} WHERE user_id <> %d AND meta_key LIKE %s AND ( CONCAT( ',', REPLACE( meta_value, ' ', '' ), ',' ) LIKE %s OR meta_value LIKE %s OR meta_value LIKE %s )",
+				$user_id,
+				$wpdb->esc_like( $prefix ) . '%',
+				'%,' . absint( $attachment_id ) . ',%',
+				'%"' . absint( $attachment_id ) . '"%',
+				'%i:' . absint( $attachment_id ) . ';%'
+			)
+		);
+
+		if ( '' !== $wpdb->last_error ) {
+			return true;
+		}
+
+		if ( empty( $meta_keys ) ) {
+			return false;
+		}
+
+		$forms       = get_posts(
+			array(
+				'post_type'   => 'user_registration',
+				'post_status' => array_keys( get_post_stati() ),
+				'numberposts' => -1,
+			)
+		);
+		$field_types = array();
+
+		foreach ( $forms as $form ) {
+			$rows = json_decode( $form->post_content );
+
+			foreach ( is_array( $rows ) ? ur_get_form_data_by_key( $rows ) : array() as $field_name => $field ) {
+				$field_types[ $prefix . $field_name ][ $field->field_key ] = true;
+			}
+		}
+
+		foreach ( $meta_keys as $meta_key ) {
+			if ( ! isset( $field_types[ $meta_key ] ) || isset( $field_types[ $meta_key ]['file'] ) || isset( $field_types[ $meta_key ]['profile_picture'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+}
+
+if ( ! function_exists( 'ur_user_owns_uploaded_file' ) ) {
+	/**
+	 * Check that an attachment listed in a user's File Upload field belongs to that user.
+	 *
+	 * The user must be its author, or it must be an unattributed upload that no other user lists.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed $attachment_id Attachment ID from user meta.
+	 * @param int   $user_id       User ID.
+	 *
+	 * @return bool
+	 */
+	function ur_user_owns_uploaded_file( $attachment_id, $user_id ) {
+		$attachment_id = is_numeric( $attachment_id ) ? absint( $attachment_id ) : 0;
+		$user_id       = absint( $user_id );
+
+		if ( ! $attachment_id || ! $user_id || 'attachment' !== get_post_type( $attachment_id ) ) {
+			return false;
+		}
+
+		if ( (int) get_post_field( 'post_author', $attachment_id ) === $user_id ) {
+			return true;
+		}
+
+		$default_dir = UR_UPLOAD_PATH . 'file-uploads';
+
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Existing File Upload add-on filter.
+		if ( ! ur_is_unattributed_member_upload( $attachment_id, apply_filters( 'user_registration_file_upload_url', $default_dir ), $default_dir ) ) {
+			return false;
+		}
+
+		return ! ur_is_upload_used_by_other_user( $attachment_id, $user_id );
+	}
+}
+
 if ( ! function_exists( 'ur_user_owns_profile_picture' ) ) {
 	/**
 	 * Check that an attachment is a profile picture owned by the given user.
 	 *
-	 * Pictures stored before this check existed were uploaded at registration with author 0, so an
-	 * author-less attachment inside the profile-pictures directory that no other user references also
-	 * counts, unless $strict is set (used where a value is first accepted from a request).
+	 * Pictures stored before this check existed may not name the member as author, so an unattributed
+	 * upload inside the profile-pictures directory that no other user references also counts, unless
+	 * $strict is set (used where a value is first accepted from a request).
 	 *
 	 * @since x.x.x
 	 *
@@ -4057,34 +4207,63 @@ if ( ! function_exists( 'ur_user_owns_profile_picture' ) ) {
 			return false;
 		}
 
-		$author = (int) get_post_field( 'post_author', $attachment_id );
-
-		if ( $author === $user_id ) {
+		if ( (int) get_post_field( 'post_author', $attachment_id ) === $user_id ) {
 			return true;
 		}
 
-		if ( $strict || 0 !== $author ) {
+		$default_dir = UR_UPLOAD_PATH . 'profile-pictures';
+
+		if ( $strict || ! ur_is_unattributed_member_upload( $attachment_id, apply_filters( 'user_registration_profile_pic_upload_url', $default_dir ), $default_dir ) ) {
 			return false;
 		}
 
-		$dir  = realpath( apply_filters( 'user_registration_profile_pic_upload_url', UR_UPLOAD_PATH . 'profile-pictures' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		$file = realpath( (string) get_attached_file( $attachment_id ) );
+		return ! ur_is_upload_used_by_other_user( $attachment_id, $user_id );
+	}
+}
 
-		if ( ! $dir || ! $file || 0 !== strpos( wp_normalize_path( $file ), trailingslashit( wp_normalize_path( $dir ) ) ) ) {
-			return false;
+if ( ! function_exists( 'ur_delete_attachment_with_files' ) ) {
+	/**
+	 * Delete an attachment with its file, smaller sizes and original image.
+	 *
+	 * The files are removed here because WordPress keeps a file stored outside the uploads directory,
+	 * and on Windows the smaller sizes too. The media entry stays if a file cannot be removed, so that
+	 * the file can still be found and removed later.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $attachment_id Attachment ID. The caller checks who owns it.
+	 *
+	 * @return bool Whether the attachment and all of its files are gone.
+	 */
+	function ur_delete_attachment_with_files( $attachment_id ) {
+		$main_file = get_attached_file( $attachment_id );
+
+		if ( $main_file ) {
+			$metadata = get_post_meta( $attachment_id, '_wp_attachment_metadata', true );
+			$metadata = is_array( $metadata ) ? $metadata : array();
+			$files    = isset( $metadata['sizes'] ) && is_array( $metadata['sizes'] ) ? array_column( $metadata['sizes'], 'file' ) : array();
+			$files[]  = basename( $main_file );
+
+			if ( ! empty( $metadata['original_image'] ) ) {
+				$files[] = $metadata['original_image'];
+			}
+
+			foreach ( array_unique( $files ) as $file ) {
+				$file_path = trailingslashit( dirname( $main_file ) ) . basename( $file );
+
+				if ( file_exists( $file_path ) ) {
+					wp_delete_file( $file_path );
+					clearstatcache( true, $file_path );
+				}
+
+				if ( file_exists( $file_path ) ) {
+					ur_get_logger()->warning( sprintf( 'Attachment %d was kept: could not remove %s.', $attachment_id, $file_path ), array( 'source' => 'user-registration' ) );
+					return false;
+				}
+			}
 		}
 
-		$other_owners = get_users(
-			array(
-				'meta_key'   => 'user_registration_profile_pic_url', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_value' => $attachment_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-				'exclude'    => array( $user_id ),
-				'fields'     => 'ID',
-				'number'     => 1,
-			)
-		);
-
-		return empty( $other_owners );
+		return (bool) wp_delete_attachment( $attachment_id, true );
 	}
 }
 
@@ -4119,34 +4298,22 @@ if ( ! function_exists( 'ur_delete_user_files_on_user_delete' ) ) {
 
 				$meta_key = isset( $field['key'] ) ? $field['key'] : '';
 
-				$attachment_ids = get_user_meta( $user->ID, 'user_registration_' . $meta_key, true );
+				$attachment_ids = get_user_meta( $user_id, 'user_registration_' . $meta_key, true );
 
 				if ( is_string( $attachment_ids ) ) {
 					$attachment_ids = explode( ',', $attachment_ids );
 				}
 
 				foreach ( $attachment_ids as $attachment_id ) {
-					$file_path = get_attached_file( $attachment_id );
-
-					if ( file_exists( $file_path ) ) {
-						unlink( $file_path );
+					if ( ur_user_owns_uploaded_file( $attachment_id, $user_id ) ) {
+						ur_delete_attachment_with_files( $attachment_id );
 					}
 				}
 			}
 		}
 
 		// Delete user uploaded profile image when user is deleted.
-		$profile_pic_attachment_id = get_user_meta( $user_id, 'user_registration_profile_pic_url', true );
-
-		if ( ! ur_user_owns_profile_picture( $profile_pic_attachment_id, $user_id ) ) {
-			return;
-		}
-
-		$pic_path = get_attached_file( $profile_pic_attachment_id );
-
-		if ( file_exists( $pic_path ) ) {
-			unlink( $pic_path );
-		}
+		ur_unlink_user_profile_pictures( $user_id );
 	}
 }
 
@@ -7552,51 +7719,7 @@ if ( ! function_exists( 'ur_array_clone' ) ) {
 		function ur_unlink_user_profile_pictures( $id ) {
 			$profile_pic_url = get_user_meta( $id, 'user_registration_profile_pic_url', true );
 			if ( ! empty( $profile_pic_url ) && ur_user_owns_profile_picture( $profile_pic_url, $id ) ) {
-
-				$profile_id = get_post_meta( $profile_pic_url, '_wp_attachment_metadata' );
-
-				// Unlink profile picture before removing users.
-				if ( is_array( $profile_id ) && ! empty( $profile_id ) ) {
-					foreach ( $profile_id as $profile ) {
-						if ( is_array( $profile ) && isset( $profile['file'] ) ) {
-							$base_dir  = wp_upload_dir()['basedir'];
-							$file      = $profile['file'];
-							$full_path = trailingslashit( $base_dir ) . $file;
-
-							if ( file_exists( $full_path ) ) {
-								unlink( $full_path );
-							}
-
-							// unlink different size thumbnails of profile picture.
-							if ( isset( $profile['sizes'] ) && is_array( $profile['sizes'] ) ) {
-								foreach ( $profile['sizes'] as $size ) {
-									if ( is_array( $size ) && isset( $size['file'] ) ) {
-										$size_file      = $size['file'];
-										$full_size_path = UR_UPLOAD_PATH . 'profile-pictures/' . $size_file;
-
-										if ( file_exists( $full_size_path ) ) {
-											unlink( $full_size_path );
-										}
-									}
-								}
-							}
-
-							// Unlink original uploaded image.
-							if ( isset( $profile['original_image'] ) ) {
-								$original_file = UR_UPLOAD_PATH . 'profile-pictures/' . $profile['original_image'];
-								if ( file_exists( $original_file ) ) {
-									unlink( $original_file );
-								}
-							}
-						}
-					}
-				}
-				// Remove profile pictures related metadata from DB.
-				delete_post_meta( $profile_pic_url, '_wp_attachment_metadata' );
-				delete_post_meta( $profile_pic_url, '_wp_attached_file' );
-
-				// Remove attachments form media library.
-				wp_delete_attachment( $profile_pic_url, true );
+				ur_delete_attachment_with_files( $profile_pic_url );
 			}
 		}
 	}
