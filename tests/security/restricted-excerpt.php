@@ -46,6 +46,8 @@ function get_post( $post = null ) {
 function urcr_is_content_access_granted( $post ) {
 	$id = $post instanceof WP_Post ? $post->ID : (int) $post;
 	return ! in_array( $id, $GLOBALS['restricted'][ $GLOBALS['blog_id'] ] ?? array(), true ); }
+function urcr_is_paywall_teaser_visible( $post_id ) {
+	return false; }
 function get_current_blog_id() {
 	return $GLOBALS['blog_id']; }
 function get_current_user_id() {

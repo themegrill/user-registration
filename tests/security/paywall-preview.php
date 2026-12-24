@@ -20,7 +20,14 @@ if ( ! is_file( $wp_includes . 'formatting.php' ) ) {
 error_reporting( E_ALL );
 define( 'ABSPATH', $wp_includes );
 require $wp_includes . 'compat.php';
+require $wp_includes . 'plugin.php';
 require $wp_includes . 'formatting.php';
+// WordPress 6.9 and later parse blocks with a separate class.
+if ( is_file( $wp_includes . 'class-wp-block-processor.php' ) ) {
+	require $wp_includes . 'html-api/class-wp-html-span.php';
+	require $wp_includes . 'class-wp-block-processor.php';
+}
+require $wp_includes . 'class-wp-block-parser.php';
 
 $checks = 0;
 function security_assert( $condition, $message ) {
@@ -30,13 +37,27 @@ function security_assert( $condition, $message ) {
 }
 function strip_shortcodes( $content ) {
 	return $content; }
-function has_blocks() {
-	return false; }
+function has_blocks( $content ) {
+	return false !== strpos( $content, '<!-- wp:' ); }
+function parse_blocks( $content ) {
+	return ( new WP_Block_Parser() )->parse( $content ); }
+function render_block( $block ) {
+	$inner = $block['innerBlocks'];
+	$html  = '';
+	foreach ( $block['innerContent'] as $chunk ) {
+		$html .= is_string( $chunk ) ? $chunk : render_block( array_shift( $inner ) );
+	}
+	return $html;
+}
+function __( $text ) {
+	return $text; }
+function wp_get_word_count_type() {
+	return 'words'; }
 function wp_kses_post( $html ) {
 	return $html; }
 
 $source = str_replace( "\r\n", "\n", file_get_contents( dirname( __DIR__, 2 ) . '/modules/content-restriction/functions-urcr-core.php' ) );
-foreach ( array( 'urcr_get_paywall_preview', 'urcr_split_preview_paragraphs' ) as $name ) {
+foreach ( array( 'urcr_get_paywall_preview', 'urcr_split_preview_paragraphs', 'urcr_preview_part_has_content', 'urcr_shorten_preview_part' ) as $name ) {
 	if ( preg_match( '/^function ' . $name . '\(.*?^}/ms', $source, $code ) ) {
 		eval( $code[0] );
 	}
@@ -82,5 +103,37 @@ foreach ( $unsafe as $name => $content ) {
 $three = preview( '<p>One</p><ul><li>Two</li></ul><p>Three</p><p>PAID</p>', 3 );
 security_assert( false !== strpos( $three, 'One' ) && false !== strpos( $three, 'Two' ) && false !== strpos( $three, 'Three' ), 'a three paragraph preview is incomplete' );
 security_assert( false === strpos( $three, 'PAID' ), 'a three paragraph preview has a fourth paragraph' );
+
+// phpcs:ignore Squiz.Commenting.FunctionComment
+function block_markup( $text, $name = 'paragraph' ) {
+	return "<!-- wp:$name -->\n<p>$text</p>\n<!-- /wp:$name -->\n\n"; }
+
+// The preview is never the whole post, even when the post is shorter than the preview.
+$words = 'one two three four five six seven eight nine PAID';
+$short = array(
+	'as many paragraphs as the preview' => array( '<p>Public intro.</p><p>Second</p><p>PAID</p>', 'Second' ),
+	'fewer paragraphs'                  => array( '<p>Public intro.</p><p>PAID</p>', 'Public intro.' ),
+	'empty paragraph at the end'        => array( '<p>Public intro.</p><p>PAID</p><p>&nbsp;</p>', 'Public intro.' ),
+	'one paragraph'                     => array( "<p>$words</p>", 'four five' ),
+	'plain text without breaks'         => array( $words, 'four five' ),
+	'one list'                          => array( '<ul><li>one two</li><li>three PAID</li></ul>', 'one two' ),
+	'as many blocks as the preview'     => array( block_markup( 'Public intro.' ) . block_markup( 'Second' ) . block_markup( 'PAID' ), 'Second' ),
+	'one block'                         => array( block_markup( $words ), 'four five' ),
+	'one block and a spacer'            => array( block_markup( $words ) . block_markup( '', 'spacer' ), 'four five' ),
+);
+foreach ( $short as $name => $case ) {
+	$html = preview( $case[0], 3 );
+	security_assert( false !== strpos( $html, $case[1] ), "$name: the preview is missing text" );
+	security_assert( false === strpos( $html, 'PAID' ), "$name: the whole post is in the preview" );
+}
+security_assert( '' === preview( '<p>PAID</p>' ), 'a one word post is in the preview' );
+security_assert( '' === preview( '<p><img src="paid.jpg"></p>' ), 'the only image of a post is in the preview' );
+security_assert( 55 === substr_count( preview( '<p>' . str_repeat( 'word ', 500 ) . '</p>' ), 'word' ), 'a long single paragraph is not cut at 55 words' );
+
+// Something else stays hidden, so the text before it does not need cutting.
+security_assert( false !== strpos( preview( block_markup( 'Free intro text.' ) . block_markup( 'PAID', 'video' ), 3 ), 'Free intro text.' ), 'the intro of a video post is cut' );
+security_assert( false !== strpos( preview( '<p>Free intro text.</p><iframe src="paid"></iframe>', 3 ), 'Free intro text.' ), 'the intro of an embed post is cut' );
+security_assert( false === strpos( preview( block_markup( 'One' ) . block_markup( 'Two' ) . block_markup( 'Three' ) . block_markup( 'PAID' ), 3 ), 'PAID' ), 'a fourth block is in the preview' );
+security_assert( false !== strpos( preview( block_markup( 'One' ) . block_markup( 'Two' ) . block_markup( 'Three' ) . block_markup( 'PAID' ), 3 ), 'Three' ), 'a longer post lost its third block' );
 
 echo (int) $checks . " assertions completed\n";

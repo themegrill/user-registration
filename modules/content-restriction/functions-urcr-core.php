@@ -2395,6 +2395,7 @@ function urcr_is_main_singular( $post_id ) {
  *
  * Only the teaser is sent to the browser, never the hidden rest of the post. It stops at the first
  * block that is not plain text or media, since a group, columns or dynamic block can hold the whole post.
+ * A post that fits inside the preview keeps its last part hidden, so the teaser is never the whole post.
  *
  * @param WP_Post $post       Restricted post.
  * @param int     $paragraphs How many blocks or paragraphs to show.
@@ -2411,23 +2412,38 @@ function urcr_get_paywall_preview( $post, $paragraphs ) {
 			array( 'core/paragraph', 'core/heading', 'core/image', 'core/list', 'core/separator', 'core/spacer' )
 		);
 
-		$blocks = array();
+		$parts = array();
 		foreach ( parse_blocks( $content ) as $block ) {
 			if ( empty( $block['blockName'] ) ) {
 				continue;
 			}
 			if ( ! in_array( $block['blockName'], $safe_blocks, true ) ) {
+				$parts[] = false;
 				break;
 			}
-			$blocks[] = render_block( $block );
-			if ( count( $blocks ) >= $paragraphs ) {
+			$part    = render_block( $block );
+			$parts[] = $part;
+			if ( count( $parts ) > $paragraphs && urcr_preview_part_has_content( $part ) ) {
 				break;
 			}
 		}
-		$html = implode( '', $blocks );
 	} else {
-		$html = implode( '', array_slice( urcr_split_preview_paragraphs( $content ), 0, $paragraphs ) );
+		$parts = urcr_split_preview_paragraphs( $content );
 	}
+
+	$shown = array_filter( array_slice( $parts, 0, $paragraphs ) );
+
+	if ( ! in_array( false, $parts, true ) && ! array_filter( array_slice( $parts, $paragraphs ), 'urcr_preview_part_has_content' ) ) {
+		do {
+			$last = array_pop( $shown );
+		} while ( null !== $last && ! urcr_preview_part_has_content( $last ) );
+
+		if ( ! array_filter( $shown, 'urcr_preview_part_has_content' ) ) {
+			$shown = array( urcr_shorten_preview_part( (string) $last ) );
+		}
+	}
+
+	$html = implode( '', $shown );
 
 	return wp_kses_post( force_balance_tags( $html ) );
 }
@@ -2439,7 +2455,7 @@ function urcr_get_paywall_preview( $post, $paragraphs ) {
  *
  * @param string $content Post content without shortcodes.
  *
- * @return string[]
+ * @return array Markup of each piece. Ends with false when the post goes on with something a preview cannot show.
  * @since x.x.x
  */
 function urcr_split_preview_paragraphs( $content ) {
@@ -2451,15 +2467,50 @@ function urcr_split_preview_paragraphs( $content ) {
 	preg_match_all( '#\G\s*(<(p|h[1-6]|ul|ol|figure)(?=[\s>])[^>]*>.*?</\2\s*>|<(?:img|hr)(?=[\s>/])[^>]*>)#is', $html, $matches );
 
 	$parts = array();
+	$rest  = $html;
 	foreach ( (array) $matches[1] as $part ) {
 		// A block inside another one means a missing closing tag, which can pull in the rest of the post.
 		if ( preg_match( '#<(?:p|h[1-6]|blockquote|table|pre|script|style)(?=[\s>/])#i', substr( $part, 1 ) ) ) {
 			break;
 		}
 		$parts[] = $part;
+		$rest    = substr( ltrim( $rest ), strlen( $part ) );
+	}
+
+	if ( urcr_preview_part_has_content( $rest ) ) {
+		$parts[] = false;
 	}
 
 	return $parts;
+}
+
+/**
+ * Whether a piece of a post holds text or media, so empty paragraphs and spacers do not count.
+ *
+ * @param string|false $part Markup, or false for something a preview cannot show.
+ *
+ * @return bool
+ * @since x.x.x
+ */
+function urcr_preview_part_has_content( $part ) {
+	$text = strip_tags( (string) $part, '<img><video><audio><iframe><embed><object>' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- media tags must stay.
+
+	return false === $part || '' !== trim( str_replace( array( '&nbsp;', '&#160;', "\xC2\xA0" ), ' ', $text ) );
+}
+
+/**
+ * Shorten the only piece of a post to its first words: 55 at most, and never more than half.
+ *
+ * @param string $part Markup.
+ *
+ * @return string Empty when there is not enough text to hold some back.
+ * @since x.x.x
+ */
+function urcr_shorten_preview_part( $part ) {
+	$text  = trim( wp_strip_all_tags( str_replace( '<', ' <', $part ) ) );
+	$words = min( 55, (int) floor( count( preg_split( '/[\n\r\t ]+/', $text ) ) / 2 ) );
+
+	return $words > 0 ? '<p>' . wp_trim_words( $text, $words ) . '</p>' : '';
 }
 
 /**
