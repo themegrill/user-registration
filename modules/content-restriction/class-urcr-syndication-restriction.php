@@ -209,8 +209,10 @@ class URCR_Syndication_Restriction {
 			return $excerpt;
 		}
 
-		if ( urcr_is_paywall_teaser_visible( $post->ID ) ) {
-			return $excerpt;
+		$teaser = urcr_get_paywall_teaser( $post->ID );
+
+		if ( null !== $teaser ) {
+			return urcr_get_paywall_teaser_excerpt( $teaser );
 		}
 
 		return self::is_access_granted( $post ) ? $excerpt : '';
@@ -247,7 +249,13 @@ class URCR_Syndication_Restriction {
 			return $content;
 		}
 
-		if ( self::is_access_granted( $post ) || urcr_is_paywall_teaser_visible( $post->ID ) ) {
+		$teaser = urcr_get_paywall_teaser( $post->ID );
+
+		if ( null !== $teaser ) {
+			return $teaser;
+		}
+
+		if ( self::is_access_granted( $post ) ) {
 			return $content;
 		}
 

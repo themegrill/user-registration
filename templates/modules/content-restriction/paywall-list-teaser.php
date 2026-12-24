@@ -12,8 +12,6 @@ defined( 'ABSPATH' ) || exit;
 
 $teaser = isset( $teaser ) ? $teaser : '';
 
-if ( ! wp_is_block_theme() ) {
-	echo urcr_get_locked_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside.
-}
+$teaser = wp_kses_post( $teaser );
 
-echo wp_kses_post( $teaser );
+echo wp_is_block_theme() ? $teaser : urcr_prepend_locked_icon( $teaser ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above, the icon is escaped inside.

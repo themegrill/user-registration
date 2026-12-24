@@ -810,8 +810,8 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 				return false;
 			}
 
-			$message    = ! empty( $action['message'] ) ? urldecode( $action['message'] ) : get_option( 'user_registration_content_restriction_message', '' );
-			$message    = apply_filters( 'user_registration_process_smart_tags', $message );
+			$message = ! empty( $action['message'] ) ? urldecode( $action['message'] ) : get_option( 'user_registration_content_restriction_message', '' );
+			$message = apply_filters( 'user_registration_process_smart_tags', $message );
 			if ( function_exists( 'apply_shortcodes' ) ) {
 				$message = apply_shortcodes( $message );
 			} else {
@@ -847,7 +847,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 
 				foreach ( $access_rule_posts as $access_rule_post ) {
 					$access_rule = json_decode( $access_rule_post->post_content, true );
-					if ( ! empty( $access_rule['target_contents'] ) && is_array( $access_rule['target_contents'] ) ) {
+					if ( urcr_is_access_rule_enabled( $access_rule ) && ! empty( $access_rule['target_contents'] ) && is_array( $access_rule['target_contents'] ) ) {
 						$types = wp_list_pluck( $access_rule['target_contents'], 'type' );
 						if ( in_array( 'whole_site', $types, true ) ) {
 							$is_whole_site_restriction = true;
@@ -869,7 +869,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 					);
 					$target_post->post_content = ob_get_clean();
 					$target_post->post_excerpt = '';
-					urcr_paywall_teaser_posts( $target_post->ID );
+					urcr_paywall_teaser_posts( $target_post->ID, $target_post->post_content );
 
 					return true;
 				}
@@ -2344,38 +2344,59 @@ function urcr_get_paywall_settings( $action ) {
 }
 
 /**
- * Remember the posts whose body was replaced by a list teaser, and ask whether one of them may be shown as is.
+ * Remember the list teaser of a restricted post, or read the teasers kept so far in this request.
  *
- * The teaser is only the first paragraph and the label, meant for blog and archive lists. Feeds and REST
- * responses never get it, so the syndication restriction keeps blanking those.
+ * Another block or loop on the same page can load its own copy of the post with the full text, so lists must
+ * output the teaser kept here and never the text they were given.
  *
- * @param int $post_id Post ID to remember. Leave empty to only read.
+ * @param int    $post_id Post ID to remember. Leave empty to only read.
+ * @param string $teaser  Teaser markup.
  *
- * @return array Post IDs holding a teaser.
+ * @return array Teasers, keyed by blog and post ID.
  * @since x.x.x
  */
-function urcr_paywall_teaser_posts( $post_id = 0 ) {
-	static $ids = array();
+function urcr_paywall_teaser_posts( $post_id = 0, $teaser = '' ) {
+	static $teasers = array();
 
 	if ( $post_id ) {
-		$ids[ absint( $post_id ) ] = true;
+		$teasers[ get_current_blog_id() . ':' . absint( $post_id ) ] = $teaser;
 	}
 
-	return $ids;
+	return $teasers;
 }
 
 /**
- * Whether a restricted post should show its paywall teaser in the current page.
+ * Get the list teaser of a restricted post.
+ *
+ * Feeds and REST responses never get it, so the syndication restriction keeps blanking those.
  *
  * @param int $post_id Post ID.
  *
- * @return bool
+ * @return string|null Teaser markup, or null when the post has none in this page.
  * @since x.x.x
  */
-function urcr_is_paywall_teaser_visible( $post_id ) {
+function urcr_get_paywall_teaser( $post_id ) {
 	$teasers = urcr_paywall_teaser_posts();
+	$key     = get_current_blog_id() . ':' . absint( $post_id );
 
-	return isset( $teasers[ absint( $post_id ) ] ) && ! is_feed() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST );
+	return isset( $teasers[ $key ] ) && ! is_feed() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ? $teasers[ $key ] : null;
+}
+
+/**
+ * Turn a list teaser into a plain text excerpt, as long as the theme wants excerpts to be.
+ *
+ * @param string $teaser Teaser markup.
+ *
+ * @return string
+ * @since x.x.x
+ */
+function urcr_get_paywall_teaser_excerpt( $teaser ) {
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core filters, so theme settings apply.
+	$length = (int) apply_filters( 'excerpt_length', 55 );
+	$more   = apply_filters( 'excerpt_more', ' [&hellip;]' );
+	// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+
+	return wp_trim_words( str_replace( '<', ' <', $teaser ), $length, $more );
 }
 
 /**
@@ -2412,13 +2433,17 @@ function urcr_get_paywall_preview( $post, $paragraphs ) {
 			array( 'core/paragraph', 'core/heading', 'core/image', 'core/list', 'core/separator', 'core/spacer' )
 		);
 
-		$parts = array();
-		foreach ( parse_blocks( $content ) as $block ) {
+		$parts      = array();
+		$all_blocks = parse_blocks( $content );
+		foreach ( $all_blocks as $index => $block ) {
 			if ( empty( $block['blockName'] ) ) {
 				continue;
 			}
 			if ( ! in_array( $block['blockName'], $safe_blocks, true ) ) {
-				$parts[] = false;
+				// Dynamic blocks save no text of their own, and a button or script hides nothing worth paying for.
+				if ( urcr_preview_part_has_content( serialize_blocks( array_slice( $all_blocks, $index ) ) ) ) {
+					$parts[] = false;
+				}
 				break;
 			}
 			$part    = render_block( $block );
@@ -2485,7 +2510,7 @@ function urcr_split_preview_paragraphs( $content ) {
 }
 
 /**
- * Whether a piece of a post holds text or media, so empty paragraphs and spacers do not count.
+ * Whether a piece of a post holds text or media. Empty paragraphs, spacers, buttons and scripts do not count.
  *
  * @param string|false $part Markup, or false for something a preview cannot show.
  *
@@ -2493,7 +2518,15 @@ function urcr_split_preview_paragraphs( $content ) {
  * @since x.x.x
  */
 function urcr_preview_part_has_content( $part ) {
-	$text = strip_tags( (string) $part, '<img><video><audio><iframe><embed><object>' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- media tags must stay.
+	$html = preg_replace(
+		array(
+			'#<(script|style|noscript|button)(?=[\s>])[^>]*>.*?</\1\s*>#is',
+			'#<a\s[^>]*class=["\'][^"\']*(?:button|btn)[^>]*>.*?</a\s*>#is',
+		),
+		'',
+		(string) $part
+	);
+	$text = strip_tags( (string) $html, '<img><video><audio><iframe><embed><object>' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- media tags must stay.
 
 	return false === $part || '' !== trim( str_replace( array( '&nbsp;', '&#160;', "\xC2\xA0" ), ' ', $text ) );
 }
@@ -2549,40 +2582,44 @@ function urcr_paywall_meter_allows( $paywall, $post_id ) {
 		'week'  => 'o-\WW',
 		'month' => 'Y-m',
 	);
-	$period  = gmdate( $formats[ $paywall['meter_period'] ] );
+	$current = array_map( 'gmdate', $formats );
+	$period  = $current[ $paywall['meter_period'] ];
 	$user_id = get_current_user_id();
+	$meter   = array();
 
 	if ( $user_id ) {
-		$meter = get_user_meta( $user_id, 'urcr_paywall_meter', true );
-	} else {
-		$raw   = isset( $_COOKIE['urcr_paywall_meter'] ) ? sanitize_text_field( wp_unslash( $_COOKIE['urcr_paywall_meter'] ) ) : '';
-		$bits  = explode( '|', $raw, 2 );
-		$meter = array(
-			'period' => $bits[0],
-			'ids'    => isset( $bits[1] ) ? explode( ',', $bits[1] ) : array(),
-		);
+		$meter = (array) get_user_meta( $user_id, 'urcr_paywall_meter', true );
+	} elseif ( isset( $_COOKIE['urcr_paywall_meter'] ) ) {
+		foreach ( explode( '|', sanitize_text_field( wp_unslash( $_COOKIE['urcr_paywall_meter'] ) ) ) as $count ) {
+			$bits              = explode( ':', $count, 2 );
+			$meter[ $bits[0] ] = isset( $bits[1] ) ? explode( ',', $bits[1] ) : array();
+		}
 	}
 
-	$ids = is_array( $meter ) && isset( $meter['period'], $meter['ids'] ) && $period === $meter['period'] ? array_filter( array_map( 'absint', (array) $meter['ids'] ) ) : array();
+	// Rules can use different periods, so each period keeps its own count. Past periods are dropped.
+	$meter = array_intersect_key( $meter, array_flip( $current ) );
+	foreach ( $meter as $key => $counted ) {
+		$meter[ $key ] = array_values( array_filter( array_map( 'absint', (array) $counted ) ) );
+	}
+
+	$ids = isset( $meter[ $period ] ) ? $meter[ $period ] : array();
 
 	if ( ! in_array( (int) $post_id, $ids, true ) ) {
 		if ( count( $ids ) >= $limit ) {
 			return false;
 		}
 
-		$ids[] = (int) $post_id;
+		$ids[]            = (int) $post_id;
+		$meter[ $period ] = $ids;
 
 		if ( $user_id ) {
-			update_user_meta(
-				$user_id,
-				'urcr_paywall_meter',
-				array(
-					'period' => $period,
-					'ids'    => $ids,
-				)
-			);
+			update_user_meta( $user_id, 'urcr_paywall_meter', $meter );
 		} elseif ( ! headers_sent() ) {
-			setcookie( 'urcr_paywall_meter', $period . '|' . implode( ',', $ids ), time() + MONTH_IN_SECONDS, COOKIEPATH, COOKIE_DOMAIN, is_ssl(), true );
+			$counts = array();
+			foreach ( $meter as $key => $counted ) {
+				$counts[] = $key . ':' . implode( ',', $counted );
+			}
+			setcookie( 'urcr_paywall_meter', implode( '|', $counts ), time() + MONTH_IN_SECONDS, COOKIEPATH, COOKIE_DOMAIN, is_ssl(), true );
 		}
 	}
 
@@ -2628,18 +2665,46 @@ function urcr_paywall_meter_allows( $paywall, $post_id ) {
  * @since x.x.x
  */
 function urcr_get_locked_icon() {
-	static $printed = false;
-
-	$css = '';
-	if ( ! $printed ) {
-		$printed = true;
-		$css     = '<style>.urcr-locked-icon{display:inline-block;width:1em;height:1em;margin-inline-start:.5em;vertical-align:-.125em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z%27/%3E%3C/svg%3E") center/contain no-repeat}</style>';
+	// The markup can be built for a place the theme never prints, so the styles are not part of it.
+	if ( ! wp_style_is( 'urcr-locked-icon', 'enqueued' ) ) {
+		wp_register_style( 'urcr-locked-icon', false, array(), UR_VERSION );
+		wp_enqueue_style( 'urcr-locked-icon' );
+		wp_add_inline_style( 'urcr-locked-icon', '.urcr-locked-icon{display:inline-block;width:1em;height:1em;margin-inline-start:.5em;vertical-align:-.125em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z%27/%3E%3C/svg%3E") center/contain no-repeat}p>.urcr-locked-icon:first-child{margin-inline:0 .5em}' );
 	}
 
 	$label = esc_attr__( 'Members only', 'user-registration' );
 
-	return $css . '<span class="urcr-locked-icon" role="img" aria-label="' . $label . '" title="' . $label . '"></span>';
+	return '<span class="urcr-locked-icon" role="img" aria-label="' . $label . '" title="' . $label . '"></span>';
 }
+
+/**
+ * Put the lock icon at the start of a teaser, inside its first paragraph when it has one.
+ *
+ * @param string $html Teaser or excerpt markup.
+ *
+ * @return string
+ * @since x.x.x
+ */
+function urcr_prepend_locked_icon( $html ) {
+	return preg_replace( '/^(\s*<p(?:\s[^>]*)?>)?/i', '$1' . urcr_get_locked_icon(), $html, 1 );
+}
+
+/**
+ * Show the lock icon in themes that list posts by excerpt. Block themes get it next to the post date.
+ *
+ * @param string $excerpt Excerpt about to be printed.
+ *
+ * @return string
+ * @since x.x.x
+ */
+function urcr_add_locked_icon_to_excerpt( $excerpt ) {
+	if ( wp_is_block_theme() || null === urcr_get_paywall_teaser( get_the_ID() ) ) {
+		return $excerpt;
+	}
+
+	return urcr_prepend_locked_icon( $excerpt );
+}
+add_filter( 'the_excerpt', 'urcr_add_locked_icon_to_excerpt', 20 );
 
 /**
  * Add the lock icon at the end of the date of a restricted post in a list (block themes).
@@ -2654,7 +2719,7 @@ function urcr_get_locked_icon() {
 function urcr_add_locked_icon_to_post_date( $content, $block = array(), $instance = null ) {
 	$post_id = $instance instanceof WP_Block && ! empty( $instance->context['postId'] ) ? $instance->context['postId'] : 0;
 
-	if ( ! $post_id || ! urcr_is_paywall_teaser_visible( $post_id ) ) {
+	if ( ! $post_id || null === urcr_get_paywall_teaser( $post_id ) ) {
 		return $content;
 	}
 

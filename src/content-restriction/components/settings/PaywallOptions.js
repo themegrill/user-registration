@@ -38,7 +38,9 @@ const RadioGroup = ({ name, options, value, onChange }) => (
 					onChange={() => onChange(option.value)}
 					className="urcr-checkbox-radio-input"
 				/>
-				<span className="urcr-checkbox-radio-label">{option.label}</span>
+				<span className="urcr-checkbox-radio-label">
+					{option.label}
+				</span>
 			</label>
 		))}
 	</div>
@@ -46,7 +48,8 @@ const RadioGroup = ({ name, options, value, onChange }) => (
 
 const PaywallOptions = ({ rule, paywall, onPaywallChange }) => {
 	const wrapRef = useRef(null);
-	const update = (key, value) => onPaywallChange({ ...paywall, [key]: value });
+	const update = (key, value) =>
+		onPaywallChange({ ...paywall, [key]: value });
 
 	// Rows appear and disappear with the display style, so tooltips are set up again each time.
 	useEffect(() => {
@@ -68,7 +71,10 @@ const PaywallOptions = ({ rule, paywall, onPaywallChange }) => {
 
 	const styles = [
 		{ value: "card", label: __("Message card only", "user-registration") },
-		{ value: "preview", label: __("Preview with fade", "user-registration") }
+		{
+			value: "preview",
+			label: __("Preview with fade", "user-registration")
+		}
 	];
 
 	const audiences = [
@@ -117,7 +123,10 @@ const PaywallOptions = ({ rule, paywall, onPaywallChange }) => {
 								onChange={(e) =>
 									update(
 										"preview_paragraphs",
-										Math.max(1, parseInt(e.target.value, 10) || 1)
+										Math.max(
+											1,
+											parseInt(e.target.value, 10) || 1
+										)
 									)
 								}
 							/>
@@ -148,7 +157,10 @@ const PaywallOptions = ({ rule, paywall, onPaywallChange }) => {
 							onChange={(e) =>
 								update(
 									"meter_limit",
-									Math.max(0, parseInt(e.target.value, 10) || 0)
+									Math.max(
+										0,
+										parseInt(e.target.value, 10) || 0
+									)
 								)
 							}
 						/>
@@ -159,10 +171,16 @@ const PaywallOptions = ({ rule, paywall, onPaywallChange }) => {
 							className="urcr-period-select"
 							style={selectStyle}
 							value={paywall.meter_period}
-							onChange={(e) => update("meter_period", e.target.value)}
+							onChange={(e) =>
+								update("meter_period", e.target.value)
+							}
 						>
-							<option value="day">{__("day", "user-registration")}</option>
-							<option value="week">{__("week", "user-registration")}</option>
+							<option value="day">
+								{__("day", "user-registration")}
+							</option>
+							<option value="week">
+								{__("week", "user-registration")}
+							</option>
 							<option value="month">
 								{__("month", "user-registration")}
 							</option>
@@ -185,7 +203,9 @@ const PaywallOptions = ({ rule, paywall, onPaywallChange }) => {
 							name={`paywall-audience-${rule.id}`}
 							options={audiences}
 							value={paywall.meter_audience}
-							onChange={(value) => update("meter_audience", value)}
+							onChange={(value) =>
+								update("meter_audience", value)
+							}
 						/>
 					</div>
 				</div>
