@@ -205,6 +205,24 @@ Ask in the WordPress.org support forum or visit our [help page](https://wpuserre
 = How can I report security bugs? =
 Report them through the Patchstack Vulnerability Disclosure Program, which validates, triages and handles security reports. [Report a security vulnerability.](https://patchstack.com/database/vdp/user-registration)
 
+== External services ==
+
+The "Build a form with AI" feature uses the ThemeGrill AI Cloud service at https://ai.themegrill.com to write forms and field choices. Nothing is sent until an administrator uses the feature.
+
+The first time it is used, your site sends its domain, its WordPress version and a one-time code to register.
+
+Each time you ask the AI for something, your site sends:
+
+* The text you typed, your earlier requests in the same chat and the form being changed.
+* The label and current choices of a field, when you ask for choices.
+* The field types and form settings your site supports.
+* The names of your membership plans, and the names of pages, posts, categories and other content that a plan can give access to.
+* The names of your connected email marketing accounts and lists. API keys are not sent.
+* Your User Registration license key, if you have one, to apply your daily limit.
+
+Terms: https://themegrill.com/terms-conditions/
+Privacy policy: https://themegrill.com/privacy-policy/
+
 == Screenshots ==
 
 1. Membership Creation

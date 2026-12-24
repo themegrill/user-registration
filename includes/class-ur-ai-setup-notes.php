@@ -82,7 +82,7 @@ class UR_AI_Setup_Notes {
 	 * @return string[]
 	 */
 	public static function allowed_types() {
-		return array( 'membership', 'payment', 'captcha', 'email_marketing', 'condition_trigger', 'conditional_logic', 'content_restriction', 'other' );
+		return array( 'membership', 'payment', 'captcha', 'email_marketing', 'condition_trigger', 'conditional_logic', 'content_restriction', 'addon_failed', 'other' );
 	}
 
 	/**
@@ -183,6 +183,15 @@ class UR_AI_Setup_Notes {
 					if ( $note ) {
 						$notes[] = $note;
 					}
+					break;
+				case 'addon_failed':
+					$notes[] = array(
+						'title'   => __( 'An addon could not be turned on', 'user-registration' ),
+						'message' => $detail,
+						'url'     => admin_url( 'admin.php?page=user-registration-dashboard#features' ),
+						'label'   => __( 'Open features', 'user-registration' ),
+						'docs'    => self::DOCS_URL,
+					);
 					break;
 				case 'content_restriction':
 					$notes[] = array(

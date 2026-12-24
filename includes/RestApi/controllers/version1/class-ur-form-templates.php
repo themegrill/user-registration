@@ -153,7 +153,18 @@ class UR_Form_Templates {
 
 			if ( ! empty( $saved['awaiting'] ) ) {
 				if ( 'enable' === $choice ) {
-					$enabled = UR_AI_Addons::enable( $saved['missing'] );
+					$failed  = array();
+					$enabled = UR_AI_Addons::enable( $saved['missing'], $failed );
+
+					// Keep the reason, so the admin knows why an addon is still off.
+					foreach ( $failed as $reason ) {
+						$saved['data']['form']['needs'][] = array(
+							'type'   => 'addon_failed',
+							'detail' => $reason,
+						);
+					}
+
+					$data = $saved['data'];
 				}
 
 				if ( $enabled ) {

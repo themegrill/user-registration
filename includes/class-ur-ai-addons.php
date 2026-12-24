@@ -209,9 +209,10 @@ class UR_AI_Addons {
 	 * @since 5.3.5
 	 *
 	 * @param string[] $slugs Addon slugs.
-	 * @return string[] Names of the addons that are now on.
+	 * @param string[] $failed Filled with the addons that could not be installed, each with the reason.
+    * @return string[] Names of the addons that are now on.
 	 */
-	public static function enable( $slugs ) {
+	public static function enable( $slugs, &$failed = array() ) {
 		$names   = self::names();
 		$enabled = array();
 
@@ -223,6 +224,7 @@ class UR_AI_Addons {
 			try {
 				ur_install_extensions( $names[ $slug ], $slug );
 			} catch ( Exception $e ) {
+				$failed[] = $names[ $slug ] . ': ' . wp_strip_all_tags( $e->getMessage() );
 				continue;
 			}
 

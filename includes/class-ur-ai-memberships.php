@@ -16,6 +16,13 @@ class UR_AI_Memberships {
 	const MAX_PLANS = 5;
 
 	/**
+	 * Price given to a paid plan when the request names none.
+	 *
+	 * @var int
+	 */
+	const DEFAULT_PRICE = 10;
+
+	/**
 	 * Plan types this site can create. Recurring plans, and so free trials, need Pro.
 	 *
 	 * @since 5.3.5
@@ -253,7 +260,8 @@ class UR_AI_Memberships {
 			$item    = array(
 				'name'             => $name,
 				'type'             => $plan['type'],
-				'amount'           => 'free' === $plan['type'] ? 0 : ( $amount > 0 ? $amount : 10 ),
+				'amount'           => 'free' === $plan['type'] ? 0 : ( $amount > 0 ? $amount : self::DEFAULT_PRICE ),
+				'assumed_price'    => 'free' !== $plan['type'] && ( $amount <= 0 || ! empty( $plan['assumed_price'] ) ),
 				'billing_interval' => null,
 				'billing_period'   => null,
 				'trial_interval'   => null,
@@ -392,6 +400,10 @@ class UR_AI_Memberships {
 					/* translators: 1: number, 2: day, week, month or year. */
 					$text .= ', ' . sprintf( __( '%1$s %2$s free trial', 'user-registration' ), $plan['trial_interval'], $plan['trial_period'] );
 				}
+			}
+
+			if ( ! empty( $plan['assumed_price'] ) ) {
+				$text .= ', ' . __( 'example price, change it if needed', 'user-registration' );
 			}
 
 			$parts[] = $plan['name'] . ' (' . $text . ')';
