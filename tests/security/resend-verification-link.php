@@ -2,7 +2,7 @@
 /**
  * Isolated regression: a Resend Verification Link expires, only acts on an unverified account, and is throttled per user.
  *
- * Runs the real `check_token_before_authenticate()` and its helpers; no site or database is loaded.
+ * Runs the real `check_token_before_authenticate()`, its helpers and the real approval status methods; no site or database is loaded.
  *
  * @package UserRegistration/Tests
  */
@@ -11,15 +11,6 @@
 
 require __DIR__ . '/bootstrap.php';
 
-class UR_Admin_User_Manager {
-	const DENIED = -1;
-	private $id;
-	public function __construct( $user ) {
-		$this->id = $user->ID; }
-	public function get_user_status() {
-		$meta = $GLOBALS['usermeta'][ $this->id ];
-		return array( 'user_status' => 'denied' === ( $meta['ur_admin_approval_after_email_confirmation'] ?? '' ) ? self::DENIED : (int) ( $meta['ur_user_status'] ?? 0 ) ); }
-}
 class UR_Emailer {
 	public static function send_mail_to_user( $email, $login, $id ) {
 		$GLOBALS['sent'][] = $id; }
@@ -44,8 +35,12 @@ function get_user_by( $field, $id ) {
 	) : false; }
 function ur_get_user_login_option( $id ) {
 	return $GLOBALS['options_by_user'][ $id ] ?? 'default'; }
-function get_user_meta( $id, $key, $single ) {
+function get_user_meta( $id, $key, $single = false ) {
 	return $GLOBALS['usermeta'][ $id ][ $key ] ?? ''; }
+function update_user_meta( $id, $key, $value ) {
+	$GLOBALS['usermeta'][ $id ][ $key ] = (string) $value;
+	return true; }
+function do_action( $hook ) {}
 function get_transient( $key ) {
 	return $GLOBALS['transients'][ $key ] ?? false; }
 function set_transient( $key, $value, $ttl ) {
@@ -61,18 +56,23 @@ function ur_get_single_post_meta( $form_id, $key ) {
 	return ''; }
 function apply_filters( $hook, $value ) {
 	return $value; }
-function ur_string_to_bool( $v ) {
-	return 'true' === $v; }
 function add_action( $hook, $cb, $prio = 10 ) {}
 function add_filter( $hook, $cb ) {
 	$GLOBALS['filters'][ $hook ][] = $cb[1]; }
 function esc_html__( $s, $d = null ) {
 	return $s; }
 
+$manager = 'includes/admin/class-ur-admin-user-manager.php';
+eval( security_function( 'includes/functions-ur-core.php', 'ur_string_to_bool' ) );
+eval(
+	'class UR_Admin_User_Manager { const APPROVED = 1; const PENDING = 0; const DENIED = -1; private $user; private $user_status = null; public function __construct( $user ) { $this->user = $user; } '
+	. security_function( $manager, 'save_status' )
+	. security_function( $manager, 'get_user_status' ) . '}'
+);
 eval(
 	'class ResendRunner { const RESEND_LINK_LIFETIME = HOUR_IN_SECONDS; const RESEND_COOLDOWN = MINUTE_IN_SECONDS; const RESEND_COOLDOWN_KEY_PREFIX = "ur_resend_verification_"; '
 	. security_function( 'includes/class-ur-email-confirmation.php', 'check_token_before_authenticate' )
-	. security_function( 'includes/class-ur-email-confirmation.php', 'get_pending_user_from_resend_blob' )
+	. security_function( 'includes/class-ur-email-confirmation.php', 'resolve_resend_link' )
 	. security_function( 'includes/class-ur-email-confirmation.php', 'show_resend_notice' )
 	. security_function( 'includes/class-ur-email-confirmation.php', 'send_resend_email' ) . ' public function set_email_status( $a, $b, $id ) { $GLOBALS["reset"][] = $id; } }'
 );
@@ -96,11 +96,21 @@ function open_resend_link( $user_id, $age ) {
 	return array( $GLOBALS['filters']['login_message'][0] ?? '', count( $GLOBALS['sent'] ) );
 }
 
+/** The meta a new, still unconfirmed account holds for each login option. */
 $pending = function ( $id, $option = 'admin_approval_after_email_confirmation' ) {
 	$GLOBALS['options_by_user'][ $id ] = $option;
 	$GLOBALS['usermeta'][ $id ]        = array( 'ur_confirm_email' => '0' );
+	if ( 'admin_approval_after_email_confirmation' === $option ) {
+		$GLOBALS['usermeta'][ $id ] += array(
+			'ur_admin_approval_after_email_confirmation' => 'false',
+			'ur_user_status'                             => '0',
+		);
+	}
 	unset( $GLOBALS['transients'][ 'ur_resend_verification_' . $id ] );
 };
+
+$invalid  = array( 'custom_resend_email_token_invalid_link_message', 0 );
+$verified = array( 'custom_resend_email_already_confirmed_message', 0 );
 
 // A fresh link for a pending user sends one email.
 $pending( 5 );
@@ -111,31 +121,41 @@ security_assert( array( 'custom_resend_email_token_throttled_message', 0 ) === o
 
 // A link older than the lifetime does nothing, even for a pending user.
 $pending( 6 );
-security_assert( array( 'custom_resend_email_token_invalid_link_message', 0 ) === open_resend_link( 6, HOUR_IN_SECONDS + 1 ), 'Expired link is rejected' );
+security_assert( open_resend_link( 6, HOUR_IN_SECONDS + 1 ) === $invalid, 'Expired link is rejected' );
 
-// A verified or approved user is not reset to pending by a fresh link.
-$pending( 7 );
+// A verified user is told to log in, however old the link is.
+$pending( 7, 'email_confirmation' );
 $GLOBALS['usermeta'][7]['ur_confirm_email'] = '1';
-security_assert( array( 'custom_resend_email_token_invalid_link_message', 0 ) === open_resend_link( 7, 10 ), 'Verified user is left alone' );
-security_assert( '1' === $GLOBALS['usermeta'][7]['ur_confirm_email'], 'Verified flag is untouched' );
+security_assert( open_resend_link( 7, 10 ) === $verified, 'Verified user is left alone' );
+security_assert( open_resend_link( 7, HOUR_IN_SECONDS + 1 ) === $verified, 'Verified user with an old link is told to log in' );
+
+// Approving from the Users screen leaves ur_confirm_email at 0; the account must still count as approved.
+$pending( 14 );
+( new UR_Admin_User_Manager( (object) array( 'ID' => 14 ) ) )->save_status( UR_Admin_User_Manager::APPROVED );
+security_assert( '0' === $GLOBALS['usermeta'][14]['ur_confirm_email'], 'Users screen approval does not touch the confirmed flag' );
+security_assert( open_resend_link( 14, 10 ) === $verified, 'Approved user is left alone' );
+
+// A confirmed user still waiting for approval is told to wait, not to log in.
+$pending( 15 );
+$GLOBALS['usermeta'][15]['ur_confirm_email'] = '1';
+security_assert( array( 'custom_email_confirmed_admin_await_message', 0 ) === open_resend_link( 15, 10 ), 'Confirmed user awaiting approval is told to wait' );
 
 // A denied user is not put back to pending by a fresh link.
-$pending( 11 );
-$GLOBALS['usermeta'][11]['ur_user_status'] = -1;
-security_assert( array( 'custom_resend_email_token_invalid_link_message', 0 ) === open_resend_link( 11, 10 ), 'Denied user is left alone' );
+$pending( 11, 'email_confirmation' );
+$GLOBALS['usermeta'][11]['ur_user_status'] = '-1';
+security_assert( open_resend_link( 11, 10 ) === $invalid, 'Denied user is left alone' );
 
-// A user denied through the approval-after-confirmation flag is left alone too.
 $pending( 12 );
-$GLOBALS['usermeta'][12]['ur_admin_approval_after_email_confirmation'] = 'denied';
-security_assert( array( 'custom_resend_email_token_invalid_link_message', 0 ) === open_resend_link( 12, 10 ), 'User denied by the approval flag is left alone' );
+( new UR_Admin_User_Manager( (object) array( 'ID' => 12 ) ) )->save_status( UR_Admin_User_Manager::DENIED );
+security_assert( open_resend_link( 12, 10 ) === $invalid, 'User denied from the Users screen is left alone' );
 
 // A link stamped in the future is rejected.
 $pending( 13 );
-security_assert( array( 'custom_resend_email_token_invalid_link_message', 0 ) === open_resend_link( 13, -600 ), 'Future-dated link is rejected' );
+security_assert( open_resend_link( 13, -600 ) === $invalid, 'Future-dated link is rejected' );
 
 // A user whose form does not use email confirmation is rejected, as are malformed blobs.
 $pending( 8, 'default' );
-security_assert( array( 'custom_resend_email_token_invalid_link_message', 0 ) === open_resend_link( 8, 10 ), 'Non-confirmation login option is rejected' );
+security_assert( open_resend_link( 8, 10 ) === $invalid, 'Non-confirmation login option is rejected' );
 $pending( 9 );
 $_GET               = array(
 	'ur_resend_id'    => 'enc:9',
@@ -150,4 +170,4 @@ $pending( 10, 'email_confirmation' );
 security_assert( array( 'custom_resend_email_token_message', 1 ) === open_resend_link( 10, 10 ), 'Plain email confirmation still resends' );
 
 // Only the users that were really pending had their confirmation state reset.
-security_assert( array( 5, 10 ) === $GLOBALS['reset'], 'Verified, denied and expired accounts were never reset' );
+security_assert( array( 5, 10 ) === $GLOBALS['reset'], 'Verified, approved, denied and expired accounts were never reset' );
