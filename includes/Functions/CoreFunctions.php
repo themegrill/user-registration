@@ -1269,12 +1269,8 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 				$rule_title = isset( $rule_data['title'] ) && ! empty( $rule_data['title'] ) ? $rule_data['title'] : __( 'Membership Access Rule', 'user-registration' );
 			}
 
-			if ( $membership_post && ! empty( $membership_post->post_content ) ) {
-				$membership_content = json_decode( $membership_post->post_content, true );
-				if ( isset( $membership_content['status'] ) ) {
-					$access_rule_data['enabled'] = ur_string_to_bool( $membership_content['status'] );
-				}
-			}
+			// Never copy the plan's status here: a turned off plan must keep its content rule on.
+			$access_rule_data['enabled'] = isset( $access_rule_data['enabled'] ) ? ur_string_to_bool( $access_rule_data['enabled'] ) : true;
 
 			$access_rule_data = wp_unslash( $access_rule_data );
 			$rule_content     = wp_json_encode( $access_rule_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
