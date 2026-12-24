@@ -2426,11 +2426,40 @@ function urcr_get_paywall_preview( $post, $paragraphs ) {
 		}
 		$html = implode( '', $blocks );
 	} else {
-		$parts = preg_split( '/\n\s*\n/', trim( $content ) );
-		$html  = wpautop( implode( "\n\n", array_slice( $parts, 0, $paragraphs ) ) );
+		$html = implode( '', array_slice( urcr_split_preview_paragraphs( $content ), 0, $paragraphs ) );
 	}
 
 	return wp_kses_post( force_balance_tags( $html ) );
+}
+
+/**
+ * Split classic editor content into the paragraphs, headings, lists and images a preview may show.
+ *
+ * Stops at the first piece it cannot split safely, so a preview shows too little instead of paid text.
+ *
+ * @param string $content Post content without shortcodes.
+ *
+ * @return string[]
+ * @since x.x.x
+ */
+function urcr_split_preview_paragraphs( $content ) {
+	$html = (string) preg_replace( '/<!--.*?(?:-->|$)/s', '', $content );
+	// Page wrappers would hide the paragraphs inside them, so each wrapper tag becomes a paragraph break.
+	$html = (string) preg_replace( '#</?(?:div|section|article|main)(?=[\s>/])[^>]*>#i', "\n\n", $html );
+	$html = wpautop( $html );
+
+	preg_match_all( '#\G\s*(<(p|h[1-6]|ul|ol|figure)(?=[\s>])[^>]*>.*?</\2\s*>|<(?:img|hr)(?=[\s>/])[^>]*>)#is', $html, $matches );
+
+	$parts = array();
+	foreach ( (array) $matches[1] as $part ) {
+		// A block inside another one means a missing closing tag, which can pull in the rest of the post.
+		if ( preg_match( '#<(?:p|h[1-6]|blockquote|table|pre|script|style)(?=[\s>/])#i', substr( $part, 1 ) ) ) {
+			break;
+		}
+		$parts[] = $part;
+	}
+
+	return $parts;
 }
 
 /**
