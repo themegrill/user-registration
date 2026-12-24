@@ -2709,7 +2709,47 @@ function urcr_get_social_login_buttons( $providers = array() ) {
 		);
 	}
 
-	return false === strpos( $html, '<li ' ) ? '' : $html;
+	return false === strpos( $html, '<li ' ) ? '' : urcr_send_social_buttons_to_login_page( $html );
+}
+
+/**
+ * Point the Social Connect buttons at the login page, with the current page as the place to return to.
+ *
+ * Networks only accept return addresses the site owner registered. The buttons use the page they are on,
+ * so on a restricted post every post would need registering.
+ *
+ * @param string $html Social Connect buttons.
+ *
+ * @return string Unchanged when the site has no login or account page.
+ * @since x.x.x
+ */
+function urcr_send_social_buttons_to_login_page( $html ) {
+	$page_id   = absint( get_option( 'user_registration_login_page_id' ) );
+	$page_id   = $page_id ? $page_id : (int) ur_get_page_id( 'myaccount' );
+	$login_url = $page_id > 0 ? get_permalink( $page_id ) : '';
+
+	if ( ! $login_url ) {
+		return $html;
+	}
+
+	return preg_replace_callback(
+		'/href=(["\'])([^"\']*user_registration_social_login=([a-z]+)[^"\']*)\1/',
+		function ( $link ) use ( $login_url ) {
+			$return_to = is_singular() ? get_permalink( get_queried_object_id() ) : strtok( $link[2], '?' );
+
+			return 'href="' . esc_url(
+				add_query_arg(
+					array(
+						'user_registration_social_login' => $link[3],
+						'ursc_action'                    => 'login',
+						'ursc_redirect_to'               => rawurlencode( $return_to ),
+					),
+					$login_url
+				)
+			) . '"';
+		},
+		$html
+	);
 }
 
 /**

@@ -37,4 +37,5 @@ themegrill/user-registration-pro@explore/paywall-restriction-message:
     - tests/security/abilities-tabs.php
     - tests/security/abilities-write-actions.php
     - tests/security/paywall-preview.php
+    - tests/security/paywall-social-links.php
     - playwright.config.ts
