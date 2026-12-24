@@ -92,8 +92,8 @@ class UR_Form_Field_Number extends UR_Form_Field {
 			$max_value = $single_form_field->advance_setting->max;
 			if ( floatval( $value ) > floatval( $max_value ) ) {
 				$message = array(
-					/* translators: %s - maximum value */
-					$label       => sprintf( __( 'Please enter a value less than or equal to %s.', 'user-registration' ), esc_html( $max_value ) ),
+					/* translators: %s - validation message */
+					$label       => sprintf( __( 'Please enter a value less than %d', 'user-registration' ), $max_value ),
 					'individual' => true,
 				);
 
@@ -112,8 +112,8 @@ class UR_Form_Field_Number extends UR_Form_Field {
 
 			if ( floatval( $value ) < floatval( $min_value ) ) {
 				$message = array(
-					/* translators: %s - minimum value */
-					$label       => sprintf( __( 'Please enter a value greater than or equal to %s.', 'user-registration' ), esc_html( $min_value ) ),
+					/* translators: %s - validation message */
+					$label       => sprintf( __( 'Please enter a value greater than %d', 'user-registration' ), $min_value ),
 					'individual' => true,
 				);
 
@@ -128,18 +128,12 @@ class UR_Form_Field_Number extends UR_Form_Field {
 		}
 
 		if ( isset( $single_form_field->advance_setting->step ) && '' !== $single_form_field->advance_setting->step ) {
-			$step     = floatval( $single_form_field->advance_setting->step );
-			$base     = isset( $single_form_field->advance_setting->min ) && is_numeric( $single_form_field->advance_setting->min ) ? floatval( $single_form_field->advance_setting->min ) : 0.0;
-			$is_empty = '' === $value || ! empty( $form_data->extra_params['is_empty'] );
+			$step = floatval( $single_form_field->advance_setting->step );
 
-			if ( $step > 0 && ! $is_empty && ! self::is_valid_step( floatval( $value ), $base, $step ) ) {
-				$step_label = esc_html( $single_form_field->advance_setting->step );
-				$message    = array(
-					$label       => 0.0 === $base
-						/* translators: %s - step value */
-						? sprintf( __( 'Please enter a multiple of %s.', 'user-registration' ), $step_label )
-						/* translators: 1: step value, 2: minimum value the steps start from */
-						: sprintf( __( 'Please enter a multiple of %1$s, counting from %2$s.', 'user-registration' ), $step_label, esc_html( $single_form_field->advance_setting->min ) ),
+			if ( 0.0 !== $step && ! self::is_valid_step( floatval( $value ), $step ) ) {
+				$message = array(
+					/* translators: %s - step value */
+					$label       => sprintf( __( 'Please enter a multiple of %s.', 'user-registration' ), esc_html( $single_form_field->advance_setting->step ) ),
 					'individual' => true,
 				);
 				add_filter(
@@ -154,23 +148,19 @@ class UR_Form_Field_Number extends UR_Form_Field {
 	}
 
 	/**
-	 * Check that a value sits on the step grid starting at the base.
-	 *
-	 * The form validator scripts (frontend and admin) use the same rule; change all three together.
+	 * Check that a value is a whole number of steps, counted from 0 as the form validator scripts do.
 	 *
 	 * @since x.x.x
 	 *
 	 * @param float $value Submitted value.
-	 * @param float $base  Grid origin (the field minimum, or 0).
-	 * @param float $step  Step size, greater than zero.
+	 * @param float $step  Step size, not zero.
 	 *
 	 * @return bool
 	 */
-	public static function is_valid_step( $value, $base, $step ) {
-		$steps = ( $value - $base ) / $step;
-		// Rounding error comes from the size of the numbers, not from how many steps apart they are.
-		$magnitude = max( abs( $value ), abs( $base ) ) / $step;
-		$tolerance = min( self::STEP_MAX_TOLERANCE, max( self::STEP_TOLERANCE, self::STEP_RELATIVE_TOLERANCE * $magnitude ) );
+	public static function is_valid_step( $value, $step ) {
+		$steps = $value / $step;
+		// Float error grows with the number of steps, so the tolerance does too.
+		$tolerance = min( self::STEP_MAX_TOLERANCE, max( self::STEP_TOLERANCE, self::STEP_RELATIVE_TOLERANCE * abs( $steps ) ) );
 
 		return abs( $steps - round( $steps ) ) <= $tolerance;
 	}

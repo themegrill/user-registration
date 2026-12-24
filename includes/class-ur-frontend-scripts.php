@@ -582,8 +582,6 @@ class UR_Frontend_Scripts {
 					'message_confirm_number_field_max'     => esc_html__( 'Please enter a value less than or equal to %qty%.', 'user-registration' ),
 					'message_confirm_number_field_min'     => esc_html__( 'Please enter a value greater than or equal to %qty%.', 'user-registration' ),
 					'message_confirm_number_field_step'    => esc_html__( 'Please enter a multiple of %qty%.', 'user-registration' ),
-					/* translators: 1: step value, 2: minimum value the steps start from */
-					'message_confirm_number_field_step_from' => esc_html( sprintf( __( 'Please enter a multiple of %1$s, counting from %2$s.', 'user-registration' ), '%qty%', '%min%' ) ),
 					'message_min_length_fields'            => esc_html__( 'Please enter at least %qty% characters.', 'user-registration' ),
 					'message_max_length_fields'            => esc_html__( 'Please enter no more than %qty% characters.', 'user-registration' ),
 					'ursL10n'                              => array(

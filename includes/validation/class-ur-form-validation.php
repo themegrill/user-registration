@@ -301,10 +301,6 @@ class UR_Form_Validation extends UR_Validation {
 					$form_data->value = sanitize_textarea_field( $form_data->value );
 					break;
 				case 'number':
-					// An empty field becomes 0 here, so tell the field's validation() it was empty.
-					if ( '' === $form_data->value ) {
-						$form_data->extra_params['is_empty'] = true;
-					}
 					$form_data->value = floatval( $form_data->value );
 					break;
 				case 'nickname':

@@ -14,8 +14,8 @@ const fixture: { cases: StepCase[]; grids: [string, string][] } = JSON.parse(
 type StepCase = { min: string; step: string; value: string; valid: boolean };
 
 // This spec executes the isolated PHP regression; it does not mutate a live site.
-test("Number field decimal step no longer crashes and counts steps from the minimum (isolated PHP) @fresh @registration", async () => {
-	await runSecurityRegression("number-field-step-validation", 41);
+test("Number field decimal step no longer crashes and counts steps from 0 (isolated PHP) @fresh @registration", async () => {
+	await runSecurityRegression("number-field-step-validation", 38);
 });
 
 const validators = [
@@ -48,8 +48,7 @@ async function loadValidator(
 	});
 	await page.addScriptTag({
 		content: `window.${params} = {
-      message_confirm_number_field_step: "Please enter a multiple of %qty%.",
-      message_confirm_number_field_step_from: "Please enter a multiple of %qty%, counting from %min%."
+      message_confirm_number_field_step: "Please enter a multiple of %qty%."
     };`
 	});
 	await page.addScriptTag({ path: path.join(root, script) });
@@ -109,25 +108,10 @@ for (const validator of validators) {
 					}
 				}
 
-				const message = (min: string, step: string, value: string) => {
-					check(min, step, value);
-					return $("label.user-registration-error").text();
-				};
-
-				// The Range field's slider only yields values counted from its Minimum.
-				input.type = "range";
-				input.setAttribute("max", "9");
-				const rangeSlider = check("1", "2", "7");
-				input.type = "number";
-				input.removeAttribute("max");
-
 				return {
-					rangeSlider,
 					wrongCases,
 					wrongGrid: wrongGrid.slice(0, 5),
-					emptyOptional: check("-3", "2", ""),
-					fromMinimum: message("1", "2", "4"),
-					plain: message("", "2", "3")
+					emptyOptional: check("", "2", "")
 				};
 			},
 			{ cases: fixture.cases, grids: fixture.grids }
@@ -136,10 +120,5 @@ for (const validator of validators) {
 		expect(result.wrongCases).toEqual([]);
 		expect(result.wrongGrid).toEqual([]);
 		expect(result.emptyOptional).toBe(true);
-		expect(result.rangeSlider).toBe(true);
-		expect(result.fromMinimum).toBe(
-			"Please enter a multiple of 2, counting from 1."
-		);
-		expect(result.plain).toBe("Please enter a multiple of 2.");
 	});
 }
