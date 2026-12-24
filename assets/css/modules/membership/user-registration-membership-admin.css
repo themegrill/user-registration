@@ -1590,14 +1590,14 @@
 .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#membership-list .tablenav.top {
   display: none;
 }
-@media (min-width: 783px) {
-  .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#user-registration-members-list-form .wp-list-table th.column-username {
+@media (min-width: 1200px) {
+  .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#user-registration-members-list-form .wp-list-table:not(:has(th.column-team)) th.column-username {
     width: 22%;
   }
-  .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#user-registration-members-list-form .wp-list-table th.column-email {
+  .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#user-registration-members-list-form .wp-list-table:not(:has(th.column-team)) th.column-email {
     width: 26%;
   }
-  .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#user-registration-members-list-form .wp-list-table th.column-user_registered {
+  .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#user-registration-members-list-form .wp-list-table:not(:has(th.column-team)) th.column-user_registered {
     width: 17.5%;
   }
 }

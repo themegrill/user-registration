@@ -1573,9 +1573,9 @@
 			}
 
 			&#user-registration-members-list-form {
-				// Below this width WordPress stacks the columns.
-				@media (min-width: 783px) {
-					.wp-list-table th {
+				// Narrower tables, or ones with a Team column, have no spare width to give away.
+				@media (min-width: 1200px) {
+					.wp-list-table:not(:has(th.column-team)) th {
 						&.column-username {
 							width: 22%;
 						}
