@@ -36,6 +36,7 @@ test("Products restriction survives a Whole Site target on the same rule @fresh 
 		function urcr_is_page_excluded() { return false; }
 		function wp_list_pluck($list, $key) { return array_column($list, $key); }
 		function is_singular() { return false; }
+		function is_home() { return false; }
 		function apply_filters($hook, $value) { return $value; }
 		function do_action() {}
 		function urcr_is_access_rule_enabled($rule) { return $rule['enabled']; }
