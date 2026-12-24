@@ -17,19 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 class UR_Form_Field_Number extends UR_Form_Field {
 
 	/**
-	 * Absolute float tolerance, in steps, when checking a value against the step grid.
+	 * Largest relative rounding error, with a small margin, of dividing one decimal number by another.
 	 */
-	const STEP_TOLERANCE = 1e-12;
-
-	/**
-	 * Float error grows with the size of the numbers, so the tolerance scales with it by this factor.
-	 */
-	const STEP_RELATIVE_TOLERANCE = 1e-14;
-
-	/**
-	 * Upper bound for the scaled tolerance, so huge numbers cannot make every value pass.
-	 */
-	const STEP_MAX_TOLERANCE = 1e-3;
+	const STEP_RELATIVE_TOLERANCE = 2 * PHP_FLOAT_EPSILON;
 
 	/**
 	 * Instance Variable.
@@ -159,10 +149,8 @@ class UR_Form_Field_Number extends UR_Form_Field {
 	 */
 	public static function is_valid_step( $value, $step ) {
 		$steps = $value / $step;
-		// Float error grows with the number of steps, so the tolerance does too.
-		$tolerance = min( self::STEP_MAX_TOLERANCE, max( self::STEP_TOLERANCE, self::STEP_RELATIVE_TOLERANCE * abs( $steps ) ) );
 
-		return abs( $steps - round( $steps ) ) <= $tolerance;
+		return abs( $steps - round( $steps ) ) <= self::STEP_RELATIVE_TOLERANCE * abs( $steps );
 	}
 }
 

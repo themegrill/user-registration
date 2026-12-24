@@ -15,7 +15,7 @@ type StepCase = { min: string; step: string; value: string; valid: boolean };
 
 // This spec executes the isolated PHP regression; it does not mutate a live site.
 test("Number field decimal step no longer crashes and counts steps from 0 (isolated PHP) @fresh @registration", async () => {
-	await runSecurityRegression("number-field-step-validation", 38);
+	await runSecurityRegression("number-field-step-validation", 40);
 });
 
 const validators = [

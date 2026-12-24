@@ -20,7 +20,9 @@
 		{ "min": "", "step": "0.01", "value": "100000000.07", "valid": true },
 		{ "min": "", "step": "0.01", "value": "100000000.075", "valid": false },
 		{ "min": "", "step": "1", "value": "1000000000.0005", "valid": false },
-		{ "min": "", "step": "0.01", "value": "10000000000.005", "valid": false }
+		{ "min": "", "step": "0.01", "value": "10000000000.005", "valid": false },
+		{ "min": "", "step": "1", "value": "100000000000", "valid": true },
+		{ "min": "", "step": "1", "value": "100000000000.0005", "valid": false }
 	],
 	"grids": [
 		["0", "0.01"],
