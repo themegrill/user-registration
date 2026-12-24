@@ -41,6 +41,8 @@ function update_user_meta( $id, $key, $value ) {
 	$GLOBALS['usermeta'][ $id ][ $key ] = (string) $value;
 	return true; }
 function do_action( $hook ) {}
+function is_user_logged_in() {
+	return ! empty( $GLOBALS['logged_in'] ); }
 function get_transient( $key ) {
 	return $GLOBALS['transients'][ $key ] ?? false; }
 function set_transient( $key, $value, $ttl ) {
@@ -80,10 +82,12 @@ eval(
 /**
  * Open a resend link as a guest and report which notice and how many emails resulted.
  *
- * @param int $user_id User the link was issued for.
- * @param int $age     Seconds since the link was issued.
+ * @param int    $user_id User the link was issued for.
+ * @param int    $age     Seconds since the link was issued.
+ * @param string $method  Request method.
+ * @param array  $query   Extra query arguments.
  */
-function open_resend_link( $user_id, $age ) {
+function open_resend_link( $user_id, $age, $method = 'GET', $query = array() ) {
 	$GLOBALS['filters']   = array();
 	$GLOBALS['sent']      = array();
 	$_GET                 = array(
@@ -92,6 +96,9 @@ function open_resend_link( $user_id, $age ) {
 	);
 	$_REQUEST             = array( '_wpnonce' => 'valid' );
 	$_GET['ur_resend_id'] = 'enc:' . $_GET['ur_resend_id'];
+	$_GET                += $query;
+
+	$_SERVER['REQUEST_METHOD'] = $method;
 	( new ResendRunner() )->check_token_before_authenticate();
 	return array( $GLOBALS['filters']['login_message'][0] ?? '', count( $GLOBALS['sent'] ) );
 }
@@ -168,6 +175,17 @@ security_assert( 'custom_resend_email_token_invalid_link_message' === $GLOBALS['
 // Email-confirmation-only accounts are covered the same way.
 $pending( 10, 'email_confirmation' );
 security_assert( array( 'custom_resend_email_token_message', 1 ) === open_resend_link( 10, 10 ), 'Plain email confirmation still resends' );
+
+// The login form on the page the link opens posts back to the same address, and a failed login redirects there again.
+$pending( 16 );
+$silent = array( '', 0 );
+security_assert( open_resend_link( 16, 10, 'POST' ) === $silent, 'Submitting the login form on the link page sends nothing' );
+security_assert( open_resend_link( 16, 10, 'GET', array( 'urm_error' => 'ur_login_error_x' ) ) === $silent, 'The redirect back after a failed login sends nothing' );
+
+// A successful login also returns to the link, and the guest nonce no longer matches the signed-in visitor.
+$GLOBALS['logged_in'] = true;
+security_assert( open_resend_link( 16, 10 ) === $silent, 'A signed-in visitor is left on the page' );
+$GLOBALS['logged_in'] = false;
 
 // Only the users that were really pending had their confirmation state reset.
 security_assert( array( 5, 10 ) === $GLOBALS['reset'], 'Verified, approved, denied and expired accounts were never reset' );
