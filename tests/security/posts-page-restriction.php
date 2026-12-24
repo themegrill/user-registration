@@ -58,6 +58,7 @@ $core = 'modules/content-restriction/functions-urcr-core.php';
 eval( security_function( $core, 'urcr_is_access_rule_enabled' ) );
 eval( security_function( $core, 'urcr_is_action_specified' ) );
 eval( security_function( $core, 'urcr_is_target_post' ) );
+eval( security_function( $core, 'urcr_get_access_rule_posts' ) );
 
 $frontend = 'modules/content-restriction/class-urcr-frontend.php';
 eval(
