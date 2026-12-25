@@ -129,6 +129,12 @@ security_assert(
 	'A second loop over the restricted page is restricted too'
 );
 
+// The same second loop shows the content to someone the rule lets in.
+$GLOBALS['queried_object_id'] = 2;
+$GLOBALS['post']              = new WP_Post( 2 );
+security_assert( 'Public body' === URCR_Syndication_Restriction::filter_content( 'Public body' ), 'A second loop keeps the content for an allowed user' );
+$GLOBALS['queried_object_id'] = 1;
+
 // A secondary query inside a singular public page still restricts restricted posts.
 $GLOBALS['is_singular']       = true;
 $GLOBALS['is_main_query']     = false;
