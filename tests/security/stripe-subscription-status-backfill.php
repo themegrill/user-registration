@@ -72,12 +72,15 @@ namespace {
 	function ur_get_logger() {
 		return new SecurityLogger();
 	}
+	function urm_get_renewal_behaviour( $member_id, $subscription_id = 0 ) {
+		return 'automatic';
+	}
 	function wp_json_encode( $value, $flags = 0 ) {
 		return json_encode( $value, $flags );
 	}
 
 	$stripe_service = 'modules/membership/includes/Admin/Services/Stripe/StripeService.php';
-	$methods        = security_function( $stripe_service, 'run_missed_subscription_backfill' ) . security_function( $stripe_service, 'get_stripe_subscription_period_end' ) . security_function( $stripe_service, 'map_stripe_subscription_status' );
+	$methods        = security_function( $stripe_service, 'run_missed_subscription_backfill' ) . security_function( $stripe_service, 'get_stripe_subscription_period_end' ) . security_function( $stripe_service, 'map_stripe_subscription_status' ) . security_function( $stripe_service, 'should_apply_stripe_period_end' ) . security_function( $stripe_service, 'manual_access_outlasts_stripe' );
 	eval( 'class StripeStatusHarness { public $members_subscription_repository; public $orders_repository; ' . $methods . '}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
 
 	$event    = function ( $id, $status, $cancel_at_period_end = false, $period_end = 0 ) {

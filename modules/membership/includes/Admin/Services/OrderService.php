@@ -75,6 +75,12 @@ class OrderService {
 		$coupon_discount_amount = 0;
 		$has_trial              = isset( $membership_meta['trial_status'] ) && 'on' == $membership_meta['trial_status'];
 
+		// A manual Stripe renewal drops the plan trial and is charged the full price, so the order must match.
+		if ( $has_trial && $is_renewal && 'stripe' === ( $data['membership_data']['payment_method'] ?? '' ) && 'manual' === urm_get_renewal_behaviour( $member_id, $subscription['ID'] ?? 0 ) ) {
+			$has_trial                       = false;
+			$membership_meta['trial_status'] = 'off';
+		}
+
 		if ( $has_trial ) {
 			$total = 0;
 		} elseif ( ur_check_module_activation( 'coupon' ) && ! empty( $data['coupon_data'] ) ) {

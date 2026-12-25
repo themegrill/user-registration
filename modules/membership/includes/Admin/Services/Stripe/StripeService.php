@@ -2426,23 +2426,24 @@ class StripeService {
 				}
 			}
 
-			if ( ! $is_automatic && ( $is_renewing || ! $is_upgrading ) ) {
-				$value    = $subscription_value;
-				$duration = $subscription_duration;
-
-				$subscription_details['cancel_at'] = ( new \DateTime( "+ $value $duration" ) )->getTimestamp();
-				if ( $is_renewing ) {
-					$next_billing_date = new \DateTime( $member_subscription['next_billing_date'] );
-
-					// Reset next billing date to today if it is in the past.
-					$today = new \DateTime( 'today' );
-					if ( $next_billing_date < $today ) {
-						$next_billing_date = $today;
-					}
-
-					$next_billing_date                 = $next_billing_date->modify( "+ $value $duration" )->getTimestamp();
-					$subscription_details['cancel_at'] = $next_billing_date;
+			if ( ! $is_automatic && $is_renewing && $is_upgrading ) {
+				// An upgrade that is also flagged as a renewal still ends on the old expiry plus one period.
+				$next_billing_date = new \DateTime( $member_subscription['next_billing_date'] );
+				$today             = new \DateTime( 'today' );
+				if ( $next_billing_date < $today ) {
+					$next_billing_date = $today;
 				}
+				$subscription_details['cancel_at'] = $next_billing_date->modify( "+ $subscription_value $subscription_duration" )->getTimestamp();
+			} elseif ( ! $is_automatic && ( $is_renewing || ! $is_upgrading ) ) {
+				// A plan trial is for the first purchase. Leaving it on a renewal makes the current
+				// period the trial, and cancel-at-period-end would then end the renewal before it is charged.
+				if ( $is_renewing ) {
+					unset( $subscription_details['trial_end'] );
+				}
+				$subscription_details = array_merge(
+					$subscription_details,
+					$this->manual_subscription_end( $is_renewing, (string) $subscription_value, (string) $subscription_duration )
+				);
 			}
 
 			PaymentGatewayLogging::log_debug(
@@ -2939,7 +2940,9 @@ class StripeService {
 
 			if ( isset( $subscription->id ) ) {
 				if ( 'canceled' !== $subscription->status && ( 'active' === $subscription->status || true === $subscription->cancel_at_period_end ) ) {
-					if ( true === $subscription->cancel_at_period_end ) {
+					// A manual renewal is already set to end after the one period the member paid for.
+					// Clearing that would turn it into an automatic subscription.
+					if ( true === $subscription->cancel_at_period_end && ! $this->renewal_is_manual( $subscription_id ) ) {
 						\Stripe\Subscription::update(
 							$subscription_id,
 							array(
@@ -3660,12 +3663,24 @@ class StripeService {
 			$membership_process = urm_get_membership_process( $member_id );
 			$is_renewing        = ! $is_replay && $this->is_renewing_membership( $membership_process, $membership_id );
 
-			if ( $is_renewing ) {
+			if ( $is_renewing && is_array( $stored_subscription ) ) {
 				$subscription_service = new SubscriptionService();
-				$subscription_service->update_subscription_data_for_renewal( $current_subscription, $membership_metas );
+				// The lookup row's ID is the plan. The subscription row itself has the billing date.
+				$subscription_service->update_subscription_data_for_renewal( $stored_subscription, $membership_metas );
+				// A manual renewal keeps days already paid for. Those dates were just booked from the
+				// current expiry. The invoice only covers a period starting today, so writing it last
+				// would drop the leftover days and leave Stripe to bill them later.
+				if ( 'manual' === urm_get_renewal_behaviour( absint( $member_id ), absint( $stored_subscription['ID'] ?? 0 ) ) ) {
+					unset( $subscription_update['start_date'], $subscription_update['next_billing_date'], $subscription_update['expiry_date'] );
+					$booked_subscription = $this->members_subscription_repository->retrieve( $current_subscription['sub_id'] );
+					$next_billing_date   = is_array( $booked_subscription ) ? ( $booked_subscription['next_billing_date'] ?? null ) : null;
+				} else {
+					// The renewal rolls the dates a cycle forward; when the invoice period is not applied, put the stored ones back.
+					$subscription_update += array_intersect_key( $stored_subscription, array_flip( array( 'start_date', 'expiry_date', 'next_billing_date' ) ) );
+				}
 			}
 
-			// The renewal above stamps dates from today, so the invoice's own billing period is written last to win.
+			// An automatic renewal follows Stripe, so the invoice period is written after the renewal booking.
 			$subscription_updated = $this->members_subscription_repository->update( $current_subscription['sub_id'], $subscription_update );
 			if ( false === $subscription_updated ) {
 				$abort_invoice_webhook(
@@ -5302,6 +5317,102 @@ class StripeService {
 	}
 
 	/**
+	 * Stripe cancellation params for a membership on Renew Manually.
+	 *
+	 * A renewal cancels when the period Stripe just opened ends, so that period is billed once.
+	 * A cancel date further out, on the old expiry plus one period, makes Stripe bill the gap.
+	 * The plugin keeps those already-paid days on the local expiry. A first purchase still ends
+	 * one period after checkout, which lines up with the period Stripe opens.
+	 *
+	 * @param bool   $is_renewing Whether the member is renewing an existing membership.
+	 * @param string $value       Plan interval count.
+	 * @param string $duration    Plan interval unit.
+	 * @return array
+	 */
+	private function manual_subscription_end( $is_renewing, $value, $duration ) {
+		if ( $is_renewing ) {
+			return array( 'cancel_at_period_end' => true );
+		}
+
+		return array(
+			'cancel_at' => ( new \DateTime( "+ $value $duration" ) )->getTimestamp(),
+		);
+	}
+
+	/**
+	 * Whether Stripe's period end should replace the local billing dates.
+	 *
+	 * A manual renewal's expiry sits past the Stripe period, because the subscription cancels
+	 * at period end while the plugin keeps days the member had already paid for. Copying the
+	 * period end back would drop those days. An automatic subscription follows Stripe, including
+	 * when Stripe's date is earlier.
+	 *
+	 * @param array  $local_subscription Local row. Uses user_id and the local subscription ID.
+	 * @param string $stripe_period_end  MySQL datetime of the Stripe period end.
+	 * @return bool
+	 */
+	private function should_apply_stripe_period_end( $local_subscription, $stripe_period_end ) {
+		$local_expiry = strtotime( (string) ( $local_subscription['expiry_date'] ?? '' ) );
+		$stripe_end   = strtotime( (string) $stripe_period_end );
+
+		if ( ! $local_expiry || ! $stripe_end || $stripe_end >= $local_expiry ) {
+			return true;
+		}
+
+		$member_id = absint( $local_subscription['user_id'] ?? $local_subscription['member_id'] ?? 0 );
+		$local_id  = absint( $local_subscription['sub_id'] ?? $local_subscription['ID'] ?? $local_subscription['subscription_id'] ?? 0 );
+
+		return 'manual' !== urm_get_renewal_behaviour( $member_id, $local_id );
+	}
+
+	/**
+	 * Whether a manual membership still has access after Stripe has canceled.
+	 *
+	 * Renew Manually ends the Stripe subscription when the paid period ends, while the local
+	 * expiry can sit later by the days the member had already paid for. Marking the row canceled
+	 * at Stripe's date would drop those days. The daily expiry check ends it when that date arrives.
+	 *
+	 * @param array $local_subscription Local subscription row.
+	 * @return bool
+	 */
+	private function manual_access_outlasts_stripe( $local_subscription ) {
+		$local_expiry = strtotime( (string) ( $local_subscription['expiry_date'] ?? '' ) );
+		if ( ! $local_expiry || $local_expiry <= time() ) {
+			return false;
+		}
+
+		$member_id = absint( $local_subscription['user_id'] ?? $local_subscription['member_id'] ?? 0 );
+		$local_id  = absint( $local_subscription['sub_id'] ?? $local_subscription['ID'] ?? $local_subscription['subscription_id'] ?? 0 );
+
+		return 'manual' === urm_get_renewal_behaviour( $member_id, $local_id );
+	}
+
+	/**
+	 * Whether this Stripe subscription is a Renew Manually membership.
+	 *
+	 * Reactivate must not clear cancel-at-period-end for one of these: that flag is the one
+	 * charge the member paid for, not a cancellation they asked for.
+	 *
+	 * @param string $stripe_subscription_id Stripe subscription ID.
+	 * @return bool
+	 */
+	private function renewal_is_manual( $stripe_subscription_id ) {
+		if ( ! is_object( $this->members_subscription_repository ) || ! method_exists( $this->members_subscription_repository, 'get_membership_by_subscription_id' ) ) {
+			return false;
+		}
+
+		$local = $this->members_subscription_repository->get_membership_by_subscription_id( $stripe_subscription_id, true );
+		if ( ! is_array( $local ) ) {
+			return false;
+		}
+
+		$member_id = absint( $local['user_id'] ?? 0 );
+		$local_id  = absint( $local['sub_id'] ?? $local['ID'] ?? 0 );
+
+		return 'manual' === urm_get_renewal_behaviour( $member_id, $local_id );
+	}
+
+	/**
 	 * Get the end of the current billing period of a Stripe subscription as a timestamp.
 	 *
 	 * Since Stripe API 2025-03-31.basil `current_period_end` is on each subscription item; older versions
@@ -5343,11 +5454,20 @@ class StripeService {
 
 		$update_data = array();
 
+		if ( ! isset( $current_subscription['expiry_date'] ) && ! empty( $current_subscription['sub_id'] ) ) {
+			$stored_subscription = $this->members_subscription_repository->retrieve( $current_subscription['sub_id'] );
+			if ( is_array( $stored_subscription ) ) {
+				$current_subscription = array_merge( $stored_subscription, $current_subscription );
+			}
+		}
+
 		$current_period_end = $this->get_stripe_subscription_period_end( $stripe_subscription );
 		if ( $current_period_end > 0 ) {
-			$next_billing_date                = gmdate( 'Y-m-d H:i:s', $current_period_end );
-			$update_data['next_billing_date'] = $next_billing_date;
-			$update_data['expiry_date']       = $next_billing_date;
+			$next_billing_date = gmdate( 'Y-m-d H:i:s', $current_period_end );
+			if ( $this->should_apply_stripe_period_end( $current_subscription, $next_billing_date ) ) {
+				$update_data['next_billing_date'] = $next_billing_date;
+				$update_data['expiry_date']       = $next_billing_date;
+			}
 		}
 
 		$stripe_status = isset( $stripe_subscription->status ) ? (string) $stripe_subscription->status : '';
@@ -5916,6 +6036,16 @@ class StripeService {
 				continue;
 			}
 
+			// Stripe has finished the one period it billed. The membership still runs to the later local expiry.
+			if ( 'canceled' === $mapped_status && $this->manual_access_outlasts_stripe( $membership_subscription ) ) {
+				++$count_skipped;
+				$logger->info(
+					sprintf( '[Backfill][Stripe][Status] Left subscription %s active; its expiry is still after the canceled Stripe period', $subscription_id ),
+					array( 'source' => 'urm-missed-payment-backfill' )
+				);
+				continue;
+			}
+
 			if ( in_array( $stripe_status, array( 'active', 'trialing' ), true ) && 'canceled' === $local_status && ! empty( $subscription->cancel_at_period_end ) ) {
 				// Stripe stays active or trialing until the period ends. Do not reopen a membership already marked canceled.
 				++$count_skipped;
@@ -5935,7 +6065,7 @@ class StripeService {
 				$next_billing_date = gmdate( 'Y-m-d H:i:s', $current_period_end );
 				$local_next        = isset( $membership_subscription['next_billing_date'] ) ? (string) $membership_subscription['next_billing_date'] : '';
 				$local_expiry      = isset( $membership_subscription['expiry_date'] ) ? (string) $membership_subscription['expiry_date'] : '';
-				if ( $next_billing_date !== $local_next || $next_billing_date !== $local_expiry ) {
+				if ( ( $next_billing_date !== $local_next || $next_billing_date !== $local_expiry ) && $this->should_apply_stripe_period_end( $membership_subscription, $next_billing_date ) ) {
 					$update_data['next_billing_date'] = $next_billing_date;
 					$update_data['expiry_date']       = $next_billing_date;
 				}
