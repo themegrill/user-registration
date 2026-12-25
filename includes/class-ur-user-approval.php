@@ -370,7 +370,7 @@ class UR_User_Approval {
 				if ( 'unknown' === $checkout['status'] ) {
 					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your account is still pending payment, and PayPal could not be reached. Please try again in a few minutes.', 'user-registration' );
 				} elseif ( 'review' === $checkout['status'] ) {
-					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'PayPal has your subscription, but its payment could not be matched to your account. Please contact the site administrator before paying again.', 'user-registration' );
+					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'PayPal has your payment, but it could not be matched to your account. Please contact the site administrator before paying again.', 'user-registration' );
 				} elseif ( 'approved' === $checkout['status'] ) {
 					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your payment is still being processed by PayPal. You can log in once it is confirmed.', 'user-registration' );
 				} elseif ( 'paypal_standard' === $payment_method || 'paypal' === $payment_method || 'mollie' === $payment_method ) {

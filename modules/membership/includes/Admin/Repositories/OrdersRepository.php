@@ -804,7 +804,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	}
 
 	/**
-	 * Get pending orders that belong to a PayPal subscription checkout, oldest first.
+	 * Get pending orders that belong to a PayPal checkout, subscription or one-time, oldest first.
 	 *
 	 * @since x.x.x
 	 *
@@ -814,7 +814,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 *
 	 * @return array
 	 */
-	public function get_pending_paypal_subscription_orders( $since, $after_id, $limit ) {
+	public function get_pending_paypal_checkout_orders( $since, $after_id, $limit ) {
 		$meta_table = TableList::order_meta_table();
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- Internal table names; every variable value uses a placeholder.
@@ -834,7 +834,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 				 AND EXISTS (
 				     SELECT 1 FROM {$meta_table} m
 				     WHERE m.order_id = o.ID
-				     AND m.meta_key = 'urm_paypal_subscription_paypal_id'
+				     AND m.meta_key IN ( 'urm_paypal_subscription_paypal_id', 'urm_paypal_order_id' )
 				     AND m.meta_value <> ''
 				 )
 				 ORDER BY o.ID
