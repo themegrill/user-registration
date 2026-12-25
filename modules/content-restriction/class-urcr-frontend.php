@@ -1440,16 +1440,17 @@ class URCR_Frontend {
 		$message                 = ! empty( $restricted_message ) && $override_global_message ? wp_kses_post( $restricted_message ) : get_option( 'user_registration_content_restriction_message', '' );
 		$message                 = ( false === $message || empty( $message ) ) ? esc_html__( 'This content is restricted!', 'user-registration' ) : $message;
 		$message                 = apply_filters( 'user_registration_process_smart_tags', $message );
+		$message                 = wp_kses_post( $message ); // Sanitise before shortcodes render, their markup is trusted.
 		if ( function_exists( 'apply_shortcodes' ) ) {
 			$message = apply_shortcodes( $message );
 		} else {
 			$message = do_shortcode( $message );
 		}
 
-		$this->urcr_apply_restriction_template_to_post( $post, $message );
+		$this->urcr_apply_restriction_template_to_post( $post, $message, true );
 	}
 
-	private function urcr_apply_restriction_template_to_post( $post, $message ) {
+	private function urcr_apply_restriction_template_to_post( $post, $message, $message_sanitized = false ) {
 		$login_page_id        = get_option( 'user_registration_login_page_id' );
 		$registration_page_id = get_option( 'user_registration_member_registration_page_id' );
 
@@ -1495,9 +1496,10 @@ class URCR_Frontend {
 		urcr_get_template(
 			'base-restriction-template.php',
 			array(
-				'message'    => $message,
-				'login_url'  => $login_url,
-				'signup_url' => $signup_url,
+				'message'           => $message,
+				'message_sanitized' => $message_sanitized,
+				'login_url'         => $login_url,
+				'signup_url'        => $signup_url,
 			)
 		);
 		$styled_content = ob_get_clean();

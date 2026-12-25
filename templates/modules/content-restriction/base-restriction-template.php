@@ -151,5 +151,5 @@ if ( empty( $signup_url ) ) {
 	}
 </style>
 <div class="urcr-access-card">
-	<?php echo wp_kses_post( $message ); ?>
+	<?php echo empty( $message_sanitized ) ? wp_kses_post( $message ) : $message; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitised by the caller before shortcodes render. ?>
 </div>
