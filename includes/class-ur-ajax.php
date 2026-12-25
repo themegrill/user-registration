@@ -420,6 +420,8 @@ class UR_AJAX {
 
 			// Sanitize filename immediately before any path operations.
 			$src_file_name  = isset( $upload['name'] ) ? sanitize_file_name( wp_unslash( $upload['name'] ) ) : '';
+			// Keep only the last dot, so no inner part can be read as a script extension.
+			$src_file_name  = preg_replace( '/\.(?=.*\.)/', '_', $src_file_name );
 			$file_extension = strtolower( pathinfo( $src_file_name, PATHINFO_EXTENSION ) );
 			$file_mime_type = isset( $upload['tmp_name'] ) ? mime_content_type( $upload['tmp_name'] ) : '';
 
