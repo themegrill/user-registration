@@ -61,12 +61,20 @@ security_assert( 'example-pass' === $form_data['user_pass']->value && 4 === coun
 
 // 3. The one-time cleanup of rows saved earlier, over more rows than one batch holds.
 function maybe_unserialize( $value ) {
-	return 0 === strpos( $value, 'a:' ) ? unserialize( $value ) : $value;
+	try {
+		return 0 === strpos( $value, 'a:' ) ? unserialize( $value ) : $value;
+	} catch ( ErrorException $e ) {
+		return false; // Core silences this notice.
+	}
 }
 function update_metadata_by_mid( $type, $id, $value ) {
 	$db = $GLOBALS['wpdb'];
+	security_user_table( $type );
 	if ( count( $db->writes ) === $db->stop_after ) {
 		throw new RuntimeException( 'Request cut off' );
+	}
+	if ( $id === $db->vanishing_row ) {
+		unset( $db->rows[ $id ] );
 	}
 	$db->last_error = $id === $db->locked_row ? 'Write failed' : '';
 	if ( '' !== $db->last_error || ! isset( $db->rows[ $id ] ) ) {
@@ -76,19 +84,27 @@ function update_metadata_by_mid( $type, $id, $value ) {
 	$db->writes[]    = $id;
 	return true;
 }
-function add_option( $key, $value ) {
-	$GLOBALS['options'][ $key ] = $value;
+function delete_metadata_by_mid( $type, $id ) {
+	security_user_table( $type );
+	unset( $GLOBALS['wpdb']->rows[ $id ] );
+	return true;
+}
+function security_user_table( $type ) {
+	if ( 'user' !== $type ) {
+		throw new LogicException( 'The cleanup changed another meta table' );
+	}
 }
 class SecretsDb {
-	public $usermeta    = 'wp_usermeta';
-	public $rows        = array();
-	public $writes      = array();
-	public $reads       = 0;
-	public $sql         = '';
-	public $last_error  = '';
-	public $stop_after  = -1;
-	public $locked_row  = 0;
-	public $failed_read = 0;
+	public $usermeta      = 'wp_usermeta';
+	public $rows          = array();
+	public $writes        = array();
+	public $reads         = 0;
+	public $sql           = '';
+	public $last_error    = '';
+	public $stop_after    = -1;
+	public $locked_row    = 0;
+	public $failed_read   = 0;
+	public $vanishing_row = 0;
 	public function prepare( $sql, $last_id, $limit ) {
 		$this->sql = $sql;
 		return array( $last_id, $limit );
@@ -117,6 +133,7 @@ eval(
 	'class UR_Install {
 		public static function maybe_run_migrations() { ++$GLOBALS["migrations"]; }
 		public static ' . security_function( 'includes/class-ur-install.php', 'maybe_clear_stored_registration_secrets' ) . '
+		private static ' . security_function( 'includes/class-ur-install.php', 'clear_stored_registration_row' ) . '
 	}
 	class SecretsAdminPage { public ' . security_function( 'includes/admin/class-ur-admin.php', 'run_migration_script' ) . ' }'
 );
@@ -130,6 +147,8 @@ function secrets_admin_request() {
 		return true;
 	} catch ( RuntimeException $e ) {
 		return false;
+	} finally {
+		$GLOBALS['options'] = array_merge( $GLOBALS['options'], $GLOBALS['writes'] );
 	}
 }
 function secrets_dirty_rows() {
@@ -139,6 +158,7 @@ function secrets_site( array $rows ) {
 	$GLOBALS['wpdb']       = new SecretsDb();
 	$GLOBALS['wpdb']->rows = $rows;
 	$GLOBALS['migrations'] = 0;
+	$GLOBALS['writes']     = array();
 	// The version is already current, as install() leaves it before anything after it can be cut off.
 	$GLOBALS['options'] = array( 'user_registration_version' => UR_VERSION );
 	return $GLOBALS['wpdb'];
@@ -168,8 +188,9 @@ security_assert( 0 === $wpdb->reads, 'Only an administrator request runs the cle
 
 $GLOBALS['caps'] = array( 'manage_options' );
 secrets_admin_request();
-security_assert( 0 === $GLOBALS['migrations'] && 1 === get_option( CLEARED ), 'The cleanup runs and finishes on a site whose stored version is already current' );
+security_assert( 0 === $GLOBALS['migrations'] && UR_VERSION === get_option( CLEARED ), 'The cleanup runs and finishes on a site whose stored version is already current' );
 security_assert( false !== strpos( $wpdb->sql, "'ur_membership_registration_data', 'ur_deferred_after_register_args'" ), 'The cleanup reads both kinds of saved data' );
+security_assert( false !== strpos( $wpdb->sql, 'umeta_id > %d ORDER BY umeta_id ASC LIMIT %d' ), 'Each batch starts after the last row of the one before' );
 security_assert( 0 === secrets_dirty_rows(), 'No row in any batch keeps a credential' );
 security_assert( $wpdb->reads > 2, 'Rows are read in batches' );
 security_assert( range( 1, $total ) === $wpdb->writes, 'Rows with nothing to remove are not written' );
@@ -178,7 +199,13 @@ security_assert( array( 'user_email', 'membership_field_1', 'note' ) === array_k
 
 $reads = $wpdb->reads;
 secrets_admin_request();
-security_assert( $reads === $wpdb->reads, 'A finished cleanup never runs again' );
+security_assert( $reads === $wpdb->reads, 'A finished cleanup does not run again on the same version' );
+
+// Rows an older free or Pro copy saved in between, seen by the next version change.
+$wpdb->rows[ $total + 3 ]      = serialize( $payload );
+$GLOBALS['options'][ CLEARED ] = '6.3.4';
+secrets_admin_request();
+security_assert( 0 === secrets_dirty_rows() && UR_VERSION === get_option( CLEARED ), 'Another version checks the rows again' );
 
 // 4. A cleanup that did not finish is not recorded as finished, and the next request completes it.
 $wpdb             = secrets_site( $rows );
@@ -186,14 +213,14 @@ $wpdb->stop_after = 700;
 security_assert( false === secrets_admin_request() && secrets_dirty_rows() === $total - 700 && false === get_option( CLEARED ), 'A request cut off part way leaves the cleanup open' );
 $wpdb->stop_after = -1;
 secrets_admin_request();
-security_assert( 0 === secrets_dirty_rows() && count( $wpdb->writes ) === $total && 1 === get_option( CLEARED ), 'The next request cleans only the remaining rows and finishes' );
+security_assert( 0 === secrets_dirty_rows() && count( $wpdb->writes ) === $total && UR_VERSION === get_option( CLEARED ), 'The next request cleans only the remaining rows and finishes' );
 
 $wpdb              = secrets_site( $rows );
 $wpdb->failed_read = 2;
 secrets_admin_request();
 security_assert( secrets_dirty_rows() === $total - 500 && false === get_option( CLEARED ), 'A failed read is not taken for the end of the rows' );
 secrets_admin_request();
-security_assert( 0 === secrets_dirty_rows() && 1 === get_option( CLEARED ), 'The cleanup finishes once the rows can be read' );
+security_assert( 0 === secrets_dirty_rows() && UR_VERSION === get_option( CLEARED ), 'The cleanup finishes once the rows can be read' );
 
 $wpdb             = secrets_site( $rows );
 $wpdb->locked_row = 3;
@@ -201,4 +228,14 @@ secrets_admin_request();
 security_assert( 1 === secrets_dirty_rows() && false === get_option( CLEARED ), 'A row that could not be written keeps the cleanup open without holding back the others' );
 $wpdb->locked_row = 0;
 secrets_admin_request();
-security_assert( 0 === secrets_dirty_rows() && 1 === get_option( CLEARED ), 'The cleanup finishes once that row can be written' );
+security_assert( 0 === secrets_dirty_rows() && UR_VERSION === get_option( CLEARED ), 'The cleanup finishes once that row can be written' );
+
+// 5. Rows that cannot be cleaned in place.
+$wpdb = secrets_site( array( 1 => str_replace( 's:12:"example-pass"', 's:99:"example-pass"', serialize( $payload ) ) ) );
+secrets_admin_request();
+security_assert( array() === $wpdb->rows && UR_VERSION === get_option( CLEARED ), 'A row with broken serialized data is removed, because its text still holds the credentials' );
+
+$wpdb                = secrets_site( $rows );
+$wpdb->vanishing_row = 3;
+secrets_admin_request();
+security_assert( ! isset( $wpdb->rows[3] ) && 0 === secrets_dirty_rows() && UR_VERSION === get_option( CLEARED ), 'A row deleted while the cleanup runs does not keep it open or come back' );

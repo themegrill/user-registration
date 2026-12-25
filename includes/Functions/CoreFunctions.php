@@ -1369,8 +1369,8 @@ if ( ! function_exists( 'ur_membership_strip_registration_secrets' ) ) {
 	/**
 	 * Drop the credentials from a membership registration payload or form data before it is stored.
 	 *
-	 * Both are kept in user meta only to replay the registration hooks once a deferred payment completes,
-	 * and that replay never reads the password fields or the card details the Authorize.Net field posts.
+	 * Both are kept in user meta only to replay the registration hooks once a deferred payment completes.
+	 * Listeners of that replay do not get the password fields or what the Authorize.Net field posts.
 	 * The array passed in is left as it is, so the running request can still use it.
 	 *
 	 * @since x.x.x

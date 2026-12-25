@@ -263,16 +263,17 @@ class UR_Install {
 	/**
 	 * Remove credentials from the membership registration data saved by earlier versions.
 	 *
-	 * Runs once per site from its own flag, never from a version check: free and Pro share one stored version, and
-	 * install() saves it before a cleanup could finish. The flag is saved only after every row was read and written,
-	 * so a run that was cut short or hit a database error continues on the next administrator request.
+	 * Runs from its own option, never from `user_registration_version`: install() saves that one before a cleanup could
+	 * finish. The option is saved only after every row was read and written, so a run that was cut short or hit a
+	 * database error continues on the next administrator request. It holds the version that finished, because an older
+	 * free or Pro copy that is active in between saves credentials again.
 	 *
 	 * @since x.x.x
 	 *
 	 * @return void
 	 */
 	public static function maybe_clear_stored_registration_secrets() {
-		if ( get_option( 'user_registration_stored_secrets_cleared' ) ) {
+		if ( UR_VERSION === get_option( 'user_registration_stored_secrets_cleared' ) ) {
 			return;
 		}
 
@@ -297,26 +298,44 @@ class UR_Install {
 
 			foreach ( $rows as $row ) {
 				$last_id = (int) $row->umeta_id;
-				$stored  = maybe_unserialize( $row->meta_value );
-				if ( ! is_array( $stored ) ) {
-					continue;
-				}
-
-				$clean = ur_membership_strip_registration_secrets( $stored );
-				if ( isset( $clean['form_data'] ) && is_array( $clean['form_data'] ) ) {
-					$clean['form_data'] = ur_membership_strip_registration_secrets( $clean['form_data'] );
-				}
-
-				// By row ID: update_user_meta() would unslash the other fields and bring back a row deleted meanwhile.
-				if ( $clean !== $stored && ! update_metadata_by_mid( 'user', $last_id, $clean ) && $wpdb->last_error ) {
+				if ( ! self::clear_stored_registration_row( $last_id, $row->meta_value ) && $wpdb->last_error ) {
 					$all_saved = false;
 				}
 			}
 		} while ( ! empty( $rows ) );
 
 		if ( $all_saved ) {
-			add_option( 'user_registration_stored_secrets_cleared', 1 );
+			update_option( 'user_registration_stored_secrets_cleared', UR_VERSION );
 		}
+	}
+
+	/**
+	 * Remove credentials from one saved row of membership registration data.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $umeta_id   Row ID in the user meta table.
+	 * @param string $meta_value Raw value of the row.
+	 * @return bool False when the row could not be changed, or no longer exists.
+	 */
+	private static function clear_stored_registration_row( $umeta_id, $meta_value ) {
+		$stored = maybe_unserialize( $meta_value );
+
+		// Broken serialized data: nothing can read the row anymore, but its raw text still holds the credentials.
+		if ( false === $stored ) {
+			return delete_metadata_by_mid( 'user', $umeta_id );
+		}
+		if ( ! is_array( $stored ) ) {
+			return true;
+		}
+
+		$clean = ur_membership_strip_registration_secrets( $stored );
+		if ( isset( $clean['form_data'] ) && is_array( $clean['form_data'] ) ) {
+			$clean['form_data'] = ur_membership_strip_registration_secrets( $clean['form_data'] );
+		}
+
+		// By row ID: update_user_meta() would unslash the other fields and bring back a row deleted meanwhile.
+		return $clean === $stored || update_metadata_by_mid( 'user', $umeta_id, $clean );
 	}
 
 	/**
