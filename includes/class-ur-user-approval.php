@@ -328,7 +328,8 @@ class UR_User_Approval {
 			}
 
 			return $user;
-		} elseif ( 'payment' === $login_option ) {
+		} elseif ( 'payment' === $login_option || ( $is_membership_active && 'yes' === get_user_meta( $user->ID, 'ur_requires_payment', true ) ) ) {
+			// A membership form armed the payment gate at registration, so it holds whatever the login option (e.g. auto login).
 
 			if ( $is_membership_active ) {
 				$members_repository       = new \WPEverest\URMembership\Admin\Repositories\MembersRepository();
