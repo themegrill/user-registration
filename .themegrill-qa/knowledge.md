@@ -6,6 +6,9 @@
 > a live site while porting the Playwright suite. Every fact below carries its
 > evidence.
 >
+> Drafted against 5.2.7. Sections marked **Rechecked** were corrected against 5.3.4
+> on 2026-12-25. Line numbers elsewhere have drifted: search by symbol instead.
+>
 > Reviewed does not mean complete. Two sections remain open and are marked
 > **TODO** — *Known non-issues* and *Upgrade — what must survive*. They are open
 > because they need product decisions nobody has made yet, not because nobody
@@ -37,7 +40,7 @@ fail differently and should be kept separate in QA:
    happens after submit. Five values, all present in source:
    `auto_login`, `email_confirmation`, `admin_approval`,
    `admin_approval_after_email_confirmation`, `payment`. The
-   fourth is a compound of two others and, on the evidence of git history
+   fourth is offered in settings only by Pro (**Rechecked**). It is a compound of two others and, on the evidence of git history
    below, the one that breaks most.
 3. **Membership** (`modules/membership/`) — plans, groups, subscriptions,
    orders, coupons and recurring billing over PayPal and Stripe. Two CPTs
@@ -203,13 +206,15 @@ disagreeing.
 
 **DB updates** (`includes/class-ur-install.php:26`), run through a background
 updater (`class-ur-background-updater.php`) — 1.0.0, 1.2.0, 1.3.0, 1.4.0, 1.4.2,
-1.5.8.1, 1.6.0, 1.6.2. The meaningful ones touch user meta
+1.5.8.1, 1.6.0, 1.6.2, 5.2.9 (**Rechecked**). The meaningful ones touch user meta
 (`ur_update_120_usermeta`, `ur_update_1581_meta_key`, `ur_update_162_meta_key`)
 and options (`ur_update_140_option`, `ur_update_142_option`,
 `ur_update_160_option_migrate`).
 
 **Migrations** (`includes/class-ur-install.php:360`), run inline, defaulting to
 `2.3.4` when the option is absent:
+**Rechecked:** the list depends on the edition. Free runs `3.0`, `3.2.2`, `5.0` and
+`5.1.5`. When `UR_PRO_ACTIVE` is true, this Pro list replaces it:
 - `4.0` → `ur_update_30_option_migrate`, `ur_pro_update_40_option_migrate`
 - `4.2.0` → `ur_pro_module_addons_migrate` — folds standalone pro addons into modules
 - `6.0` → `urm_update_50_option_migrate` — the membership rework
@@ -281,7 +286,8 @@ treat any change to it as high blast radius.
   no way to reach that state: there is no admin UI or REST/CLI seam to assign a user an
   active subscription without a real payment-gateway checkout (`membership.spec.ts`'s own
   docblock excludes Paid/Subscription plan creation for the same reason — no gateway
-  sandbox in CI), and this suite has no DB/WP-CLI seeding path at all. Fixed in PR #1468
+  sandbox in CI). **Rechecked:** `tests/e2e/support/cli.ts` now offers a WP-CLI bridge
+  for local sites, but not in Playground, so CI still cannot seed this state. Fixed in PR #1468
   by coercing `membershipAmount` with `parseFloat(...) || 0`, matching the existing
   pattern in `calculate_total()`. Guarding this with a real `@fresh` scenario needs either
   a gateway sandbox wired into CI or a seeding helper for `ur_membership_subscriptions` /
@@ -538,7 +544,8 @@ date, content-restriction rules.
   form on top of the auto-login races its redirect, which is how one CI run
   failed on `#wpadminbar` and passed on retry.
 - **Playground sends no mail at all**, so the email specs cannot pass there
-  whatever is listening. `mailAvailable()` returns false when
+  whatever is listening. For manual QA, mount
+  `.agents/skills/ur-qa/tools/qa-mail-log.php` as an mu-plugin to read the mail. `mailAvailable()` returns false when
   `TGQA_ENV=playground` rather than probing: Local runs a Mailpit per site, so a
   suite pointed at a Playground site from a machine where Local is up finds a
   healthy catcher on :10000 and then fails waiting 30s for mail that never left.

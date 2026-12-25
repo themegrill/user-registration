@@ -1,0 +1,35 @@
+{
+  "mode": "pre",
+  "codeReview": false,
+  "security": false,
+  "target": "Issue, PRs, base and head commits, companion revisions",
+  "environment": "",
+  "requirements": "Where the expected results come from",
+  "scope": ["registration-confirmation"],
+  "excluded": "What was left out, and the evidence for that",
+  "products": ["Free", "Pro"],
+  "sync": "unknown",
+  "syncEvidence": "",
+  "followUp": "",
+  "before": "",
+  "after": "",
+  "reviewed": false,
+  "cases": [
+    {
+      "id": "REG-1",
+      "test": "Register and confirm by email",
+      "scope": ["registration-confirmation"],
+      "product": "Free",
+      "required": true,
+      "real": false,
+      "steps": "Register as a new visitor and open the captured confirmation email.",
+      "expected": "",
+      "method": "browser",
+      "build": "",
+      "result": "NOT TESTED",
+      "actual": "",
+      "evidence": ""
+    }
+  ],
+  "findings": []
+}
