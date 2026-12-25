@@ -20,7 +20,7 @@ function remove_query_arg( $keys ) {
 	return $_SERVER['REQUEST_URI']; }
 function wp_redirect( $url ) {
 	throw new SecurityResponse( false, $url ); }
-// Stands in for core, which replaces a redirect to another host with a fallback.
+/** Stands in for core, which replaces a redirect to another host with a fallback. */
 function wp_safe_redirect( $url ) {
 	throw new SecurityResponse( true, parse_url( $url, PHP_URL_HOST ) ? '/wp-admin/' : $url ); }
 class UR_Shortcode_My_Account {
