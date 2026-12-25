@@ -73,6 +73,7 @@ class UR_Install {
 	 */
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'check_version' ), 5 );
+		add_action( 'init', array( 'UR_Log_Handler_File', 'protect_existing_logs' ) );
 		add_action( 'init', array( __CLASS__, 'init_background_updater' ), 5 );
 		add_filter( 'wpmu_drop_tables', array( __CLASS__, 'wpmu_drop_tables' ) );
 		add_filter( 'cron_schedules', array( __CLASS__, 'cron_schedules' ) );

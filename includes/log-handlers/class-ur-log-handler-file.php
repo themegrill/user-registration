@@ -433,7 +433,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 			return $entry;
 		}
 
-		$masked = preg_replace( '/([a-z0-9])[a-z0-9._+\-]*(@|%40)([a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,})/i', '$1***$2$3', $entry );
+		$masked = preg_replace( '/([a-z0-9])(?:[a-z0-9._+\-]|%[0-9a-f]{2})*(@|%40)([a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,})/i', '$1***$2$3', $entry );
 
 		return null === $masked ? $entry : $masked;
 	}
@@ -444,30 +444,76 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 * @since x.x.x
 	 */
 	public static function protect_existing_logs() {
+		if ( get_option( 'user_registration_log_files_protected' ) ) {
+			return;
+		}
+
 		$files = is_dir( UR_LOG_DIR ) ? scandir( UR_LOG_DIR ) : array();
+		$done  = true;
 
 		foreach ( (array) $files as $file ) {
-			if ( ! preg_match( '/-[0-9a-f]{32}\.log$/', $file ) ) {
-				continue;
+			if ( preg_match( '/-[0-9a-f]{32}\.log$/', $file ) && ! self::move_behind_guard( trailingslashit( UR_LOG_DIR ) . $file ) ) {
+				$done = false;
+			}
+		}
+
+		if ( $done ) {
+			update_option( 'user_registration_log_files_protected', 1 );
+		}
+	}
+
+	/**
+	 * Append a plain log to its guarded file, then delete it.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $old Path of the plain log file.
+	 *
+	 * @return bool False when it should be tried again.
+	 */
+	private static function move_behind_guard( $old ) {
+		// phpcs:disable WordPress.WP.AlternativeFunctions, WordPress.PHP.NoSilencedErrors.Discouraged -- Locking and appending have no WP_Filesystem equivalent.
+		$source = @fopen( $old, 'r+' );
+
+		if ( ! $source ) {
+			return ! file_exists( $old );
+		}
+
+		// One request moves a file, so its entries are not added twice.
+		if ( ! flock( $source, LOCK_EX | LOCK_NB ) ) {
+			fclose( $source );
+			return false;
+		}
+
+		clearstatcache( true, $old );
+		$moved = ! file_exists( $old );
+
+		if ( ! $moved ) {
+			$content = stream_get_contents( $source );
+			// Append mode never overwrites what other requests are writing to the new file.
+			$target = false === $content ? false : @fopen( $old . '.php', 'a' );
+
+			if ( $target ) {
+				$stat = fstat( $target );
+
+				if ( 0 === $stat['size'] ) {
+					$content = self::GUARD . $content;
+				}
+
+				$moved = strlen( $content ) === fwrite( $target, $content );
+				fclose( $target );
 			}
 
-			$old     = trailingslashit( UR_LOG_DIR ) . $file;
-			$new     = $old . '.php';
-			$content = file_get_contents( $old ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-
-			if ( false === $content ) {
-				continue;
-			}
-
-			// Entries written since the update are newer, so they go after the old ones.
-			if ( file_exists( $new ) ) {
-				$content .= str_replace( self::GUARD, '', (string) file_get_contents( $new ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-			}
-
-			if ( false !== file_put_contents( $new, self::GUARD . $content ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_file_put_contents
+			if ( $moved ) {
 				wp_delete_file( $old );
 			}
 		}
+
+		flock( $source, LOCK_UN );
+		fclose( $source );
+		// phpcs:enable
+
+		return $moved;
 	}
 
 	/**
