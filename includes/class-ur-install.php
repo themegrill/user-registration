@@ -263,14 +263,15 @@ class UR_Install {
 	/**
 	 * Remove credentials from the membership registration data saved by earlier versions.
 	 *
-	 * Free and Pro version numbers differ and share one stored version, so this runs once per site from a flag
-	 * rather than from a version check. The flag is saved last, so a run that was cut short starts again.
+	 * Runs once per site from its own flag, never from a version check: free and Pro share one stored version, and
+	 * install() saves it before a cleanup could finish. The flag is saved only after every row was read and written,
+	 * so a run that was cut short or hit a database error continues on the next administrator request.
 	 *
 	 * @since x.x.x
 	 *
 	 * @return void
 	 */
-	private static function maybe_clear_stored_registration_secrets() {
+	public static function maybe_clear_stored_registration_secrets() {
 		if ( get_option( 'user_registration_stored_secrets_cleared' ) ) {
 			return;
 		}
@@ -278,6 +279,7 @@ class UR_Install {
 		global $wpdb;
 		$batch_size = 500;
 		$last_id    = 0;
+		$all_saved  = true;
 
 		do {
 			$rows = $wpdb->get_results(
@@ -287,6 +289,11 @@ class UR_Install {
 					$batch_size
 				)
 			);
+
+			// A failed query also returns an empty array, which would look like the end of the rows.
+			if ( $wpdb->last_error ) {
+				return;
+			}
 
 			foreach ( $rows as $row ) {
 				$last_id = (int) $row->umeta_id;
@@ -300,14 +307,16 @@ class UR_Install {
 					$clean['form_data'] = ur_membership_strip_registration_secrets( $clean['form_data'] );
 				}
 
-				if ( $clean !== $stored ) {
-					// By row ID: update_user_meta() would unslash the other fields and bring back a row deleted meanwhile.
-					update_metadata_by_mid( 'user', $last_id, $clean );
+				// By row ID: update_user_meta() would unslash the other fields and bring back a row deleted meanwhile.
+				if ( $clean !== $stored && ! update_metadata_by_mid( 'user', $last_id, $clean ) && $wpdb->last_error ) {
+					$all_saved = false;
 				}
 			}
 		} while ( ! empty( $rows ) );
 
-		add_option( 'user_registration_stored_secrets_cleared', 1 );
+		if ( $all_saved ) {
+			add_option( 'user_registration_stored_secrets_cleared', 1 );
+		}
 	}
 
 	/**
@@ -439,8 +448,6 @@ class UR_Install {
 
 		// Finish any leftover ≤1.6.2 background callbacks / stuck DB version first.
 		self::sync_legacy_db_updates();
-
-		self::maybe_clear_stored_registration_secrets();
 
 		// Migrations for User Registration ( Free ).
 		$migration_updates = array(

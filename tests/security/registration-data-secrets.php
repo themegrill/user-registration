@@ -1,7 +1,7 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Test doubles share this file.
 /**
  * Regression: membership registration data is saved without credentials, and data saved by earlier versions is
- * cleaned once per site whatever version number that site has stored.
+ * cleaned once per site, whatever version that site has stored and however often the cleanup is interrupted.
  *
  * Runs the real save, queue and cleanup code; no live site or database is loaded.
  *
@@ -64,18 +64,31 @@ function maybe_unserialize( $value ) {
 	return 0 === strpos( $value, 'a:' ) ? unserialize( $value ) : $value;
 }
 function update_metadata_by_mid( $type, $id, $value ) {
-	$GLOBALS['wpdb']->rows[ $id ] = serialize( $value );
-	$GLOBALS['wpdb']->writes[]    = $id;
+	$db = $GLOBALS['wpdb'];
+	if ( count( $db->writes ) === $db->stop_after ) {
+		throw new RuntimeException( 'Request cut off' );
+	}
+	$db->last_error = $id === $db->locked_row ? 'Write failed' : '';
+	if ( '' !== $db->last_error || ! isset( $db->rows[ $id ] ) ) {
+		return false;
+	}
+	$db->rows[ $id ] = serialize( $value );
+	$db->writes[]    = $id;
+	return true;
 }
 function add_option( $key, $value ) {
 	$GLOBALS['options'][ $key ] = $value;
 }
 class SecretsDb {
-	public $usermeta = 'wp_usermeta';
-	public $rows     = array();
-	public $writes   = array();
-	public $reads    = 0;
-	public $sql      = '';
+	public $usermeta    = 'wp_usermeta';
+	public $rows        = array();
+	public $writes      = array();
+	public $reads       = 0;
+	public $sql         = '';
+	public $last_error  = '';
+	public $stop_after  = -1;
+	public $locked_row  = 0;
+	public $failed_read = 0;
 	public function prepare( $sql, $last_id, $limit ) {
 		$this->sql = $sql;
 		return array( $last_id, $limit );
@@ -83,6 +96,12 @@ class SecretsDb {
 	public function get_results( $query ) {
 		list( $last_id, $limit ) = $query;
 		$found                   = array();
+		++$this->reads;
+		// Like core, a failed query returns an empty array and only last_error tells it from "no rows".
+		$this->last_error = $this->reads === $this->failed_read ? 'Read failed' : '';
+		if ( '' !== $this->last_error ) {
+			return $found;
+		}
 		foreach ( $this->rows as $id => $value ) {
 			if ( $id > $last_id && count( $found ) < $limit ) {
 				$found[] = (object) array(
@@ -91,40 +110,95 @@ class SecretsDb {
 				);
 			}
 		}
-		++$this->reads;
 		return $found;
 	}
 }
-eval( 'class SecretsInstallRunner { public static ' . security_function( 'includes/class-ur-install.php', 'maybe_clear_stored_registration_secrets' ) . ' }' );
-
-$total           = 1201;
-$wpdb            = new SecretsDb();
-$GLOBALS['wpdb'] = $wpdb;
-for ( $i = 1; $i < $total; $i++ ) {
-	$wpdb->rows[ $i ] = serialize( $payload );
-}
-$form_data['note']        = secrets_field( 'text', 'C:\\temp' );
-$wpdb->rows[ $total ]     = serialize(
-	array(
-		'form_data' => $form_data,
-		'form_id'   => 5,
-	)
+eval(
+	'class UR_Install {
+		public static function maybe_run_migrations() { ++$GLOBALS["migrations"]; }
+		public static ' . security_function( 'includes/class-ur-install.php', 'maybe_clear_stored_registration_secrets' ) . '
+	}
+	class SecretsAdminPage { public ' . security_function( 'includes/admin/class-ur-admin.php', 'run_migration_script' ) . ' }'
 );
-$wpdb->rows[ $total + 1 ] = serialize( array( 'username' => 'already-clean' ) );
-$wpdb->rows[ $total + 2 ] = 'not-an-array';
 
-// A stored version higher than any free one, as Pro saves it.
-$GLOBALS['options'] = array( 'user_registration_db_version' => '6.3.5' );
-SecretsInstallRunner::maybe_clear_stored_registration_secrets();
+const CLEARED = 'user_registration_stored_secrets_cleared';
 
+/** One wp-admin request through the real entry point; false when the request was cut off. */
+function secrets_admin_request() {
+	try {
+		( new SecretsAdminPage() )->run_migration_script();
+		return true;
+	} catch ( RuntimeException $e ) {
+		return false;
+	}
+}
+function secrets_dirty_rows() {
+	return count( preg_grep( '/example-pass|card_number/', $GLOBALS['wpdb']->rows ) );
+}
+function secrets_site( array $rows ) {
+	$GLOBALS['wpdb']       = new SecretsDb();
+	$GLOBALS['wpdb']->rows = $rows;
+	$GLOBALS['migrations'] = 0;
+	// The version is already current, as install() leaves it before anything after it can be cut off.
+	$GLOBALS['options'] = array( 'user_registration_version' => UR_VERSION );
+	return $GLOBALS['wpdb'];
+}
+
+// A version higher than any free one, as Pro saves it in the same option.
+define( 'UR_VERSION', '6.3.5' );
+$form_data['note'] = secrets_field( 'text', 'C:\\temp' );
+
+$total = 1201;
+$rows  = array_fill( 1, $total - 1, serialize( $payload ) );
+$rows += array(
+	$total     => serialize(
+		array(
+			'form_data' => $form_data,
+			'form_id'   => 5,
+		)
+	),
+	$total + 1 => serialize( array( 'username' => 'already-clean' ) ),
+	$total + 2 => 'not-an-array',
+);
+
+$wpdb            = secrets_site( $rows );
+$GLOBALS['caps'] = array();
+secrets_admin_request();
+security_assert( 0 === $wpdb->reads, 'Only an administrator request runs the cleanup' );
+
+$GLOBALS['caps'] = array( 'manage_options' );
+secrets_admin_request();
+security_assert( 0 === $GLOBALS['migrations'] && 1 === get_option( CLEARED ), 'The cleanup runs and finishes on a site whose stored version is already current' );
 security_assert( false !== strpos( $wpdb->sql, "'ur_membership_registration_data', 'ur_deferred_after_register_args'" ), 'The cleanup reads both kinds of saved data' );
-security_assert( false === strpos( implode( '', $wpdb->rows ), 'example-pass' ) && false === strpos( implode( '', $wpdb->rows ), 'card_number' ), 'No row in any batch keeps a credential' );
+security_assert( 0 === secrets_dirty_rows(), 'No row in any batch keeps a credential' );
 security_assert( $wpdb->reads > 2, 'Rows are read in batches' );
 security_assert( range( 1, $total ) === $wpdb->writes, 'Rows with nothing to remove are not written' );
 $row = unserialize( $wpdb->rows[ $total ] );
 security_assert( array( 'user_email', 'membership_field_1', 'note' ) === array_keys( $row['form_data'] ) && 5 === $row['form_id'] && 'C:\\temp' === $row['form_data']['note']->value, 'The other saved form fields are kept as they were' );
 
 $reads = $wpdb->reads;
-SecretsInstallRunner::maybe_clear_stored_registration_secrets();
+secrets_admin_request();
 security_assert( $reads === $wpdb->reads, 'A finished cleanup never runs again' );
-security_assert( false !== strpos( security_function( 'includes/class-ur-install.php', 'maybe_run_migrations' ), 'self::maybe_clear_stored_registration_secrets()' ), 'An update runs the cleanup in the migration step it really reaches' );
+
+// 4. A cleanup that did not finish is not recorded as finished, and the next request completes it.
+$wpdb             = secrets_site( $rows );
+$wpdb->stop_after = 700;
+security_assert( false === secrets_admin_request() && secrets_dirty_rows() === $total - 700 && false === get_option( CLEARED ), 'A request cut off part way leaves the cleanup open' );
+$wpdb->stop_after = -1;
+secrets_admin_request();
+security_assert( 0 === secrets_dirty_rows() && count( $wpdb->writes ) === $total && 1 === get_option( CLEARED ), 'The next request cleans only the remaining rows and finishes' );
+
+$wpdb              = secrets_site( $rows );
+$wpdb->failed_read = 2;
+secrets_admin_request();
+security_assert( secrets_dirty_rows() === $total - 500 && false === get_option( CLEARED ), 'A failed read is not taken for the end of the rows' );
+secrets_admin_request();
+security_assert( 0 === secrets_dirty_rows() && 1 === get_option( CLEARED ), 'The cleanup finishes once the rows can be read' );
+
+$wpdb             = secrets_site( $rows );
+$wpdb->locked_row = 3;
+secrets_admin_request();
+security_assert( 1 === secrets_dirty_rows() && false === get_option( CLEARED ), 'A row that could not be written keeps the cleanup open without holding back the others' );
+$wpdb->locked_row = 0;
+secrets_admin_request();
+security_assert( 0 === secrets_dirty_rows() && 1 === get_option( CLEARED ), 'The cleanup finishes once that row can be written' );
