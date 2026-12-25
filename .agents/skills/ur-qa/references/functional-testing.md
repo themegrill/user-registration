@@ -39,7 +39,7 @@ Before the first run, tell the user how many cases and build switches you plan. 
   2. A site they already have and no longer need for anything else.
   3. Playground for this run.
 
-  For 2, run `site.mjs claim NAME`. Then `take`. It refuses a site that holds someone's working copy. If they do not use Local, give the WordPress folder instead of a name.
+  For 2, run `site.mjs claim NAME`. Then `take`. It refuses a site that holds someone's working copy. If they do not use Local, give the WordPress folder instead of a name. On Windows, also set `UR_QA_WP_CLI` to a `wp-cli.phar`.
 
 **Several PRs at once:** one agent, one site and one run name per PR. If every site is busy, run `site.mjs create qa2` (then `qa3`), tell the user, and go on. Three is enough for one computer; after that, wait for a free one. Never share a site, and never free another run's site without asking.
 

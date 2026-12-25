@@ -1,12 +1,32 @@
 <?php
 /**
  * Closes what a payment run left at PayPal: live sandbox subscriptions and the webhook. QA site only.
+ * With the argument `webhook`, it removes only the webhook.
  *
  * @package UserRegistration
  */
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! file_exists( WP_CONTENT_DIR . '/ur-qa-site.json' ) ) {
 	exit( 1 );
+}
+
+global $wpdb;
+$qa_webhook = get_option( 'user_registration_global_paypal_test_webhook_id' );
+$qa_ids     = array();
+if ( 'webhook' !== ( $args[0] ?? '' ) ) {
+	// A site without the plugin has no table yet.
+	$wpdb->suppress_errors();
+	$qa_ids = array_unique(
+		array_merge(
+			$wpdb->get_col( "SELECT subscription_id FROM {$wpdb->prefix}ur_membership_subscriptions WHERE subscription_id LIKE 'I-%'" ),
+			// A scheduled downgrade waits here until its switch-over day.
+			$wpdb->get_col( "SELECT meta_value FROM {$wpdb->usermeta} WHERE meta_key LIKE 'urm\_scheduled\_paypal\_subscription\_%' AND meta_value LIKE 'I-%'" )
+		)
+	);
+}
+if ( ! $qa_webhook && ! $qa_ids ) {
+	WP_CLI::line( '{}' );
+	return;
 }
 
 $qa_api   = 'https://api-m.sandbox.paypal.com';
@@ -46,17 +66,23 @@ $qa_call = static function ( $method, $path, $body = null ) use ( $qa_api, $qa_t
 	);
 };
 
-global $wpdb;
 $qa_result = array();
-$qa_ids    = $wpdb->get_col( "SELECT DISTINCT subscription_id FROM {$wpdb->prefix}ur_membership_subscriptions WHERE subscription_id LIKE 'I-%'" );
+$qa_failed = false;
 foreach ( $qa_ids as $qa_id ) {
-	// 204 means canceled now. 422 means PayPal had already ended it.
+	// 204 means canceled now. 404 and 422 mean there is nothing left to cancel.
 	$qa_result[ $qa_id ] = $qa_call( 'POST', '/v1/billing/subscriptions/' . rawurlencode( $qa_id ) . '/cancel', array( 'reason' => 'QA run finished' ) );
+	$qa_failed           = $qa_failed || ! in_array( $qa_result[ $qa_id ], array( 204, 404, 422 ), true );
 }
 
-$qa_webhook = get_option( 'user_registration_global_paypal_test_webhook_id' );
 if ( $qa_webhook ) {
 	$qa_result['webhook'] = $qa_call( 'DELETE', '/v1/notifications/webhooks/' . rawurlencode( $qa_webhook ) );
-	delete_option( 'user_registration_global_paypal_test_webhook_id' );
+	if ( in_array( $qa_result['webhook'], array( 204, 404 ), true ) ) {
+		delete_option( 'user_registration_global_paypal_test_webhook_id' );
+	} else {
+		$qa_failed = true;
+	}
+}
+if ( $qa_failed ) {
+	WP_CLI::error( 'PayPal cleanup is not finished. Run it again: ' . wp_json_encode( $qa_result ) );
 }
 WP_CLI::line( wp_json_encode( $qa_result ) );

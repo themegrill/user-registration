@@ -15,7 +15,7 @@ $qa_tunnel = file_exists( $qa_tunnel_file ) ? trim( file_get_contents( $qa_tunne
 
 if ( preg_match( '#^https://[a-z0-9-]+\.trycloudflare\.com$#', $qa_tunnel ) ) {
 	$qa_tunnel_address = static function () use ( $qa_tunnel ) {
-		return $qa_tunnel;
+		return is_multisite() ? untrailingslashit( $qa_tunnel . get_site()->path ) : $qa_tunnel;
 	};
 	add_filter( 'pre_option_home', $qa_tunnel_address );
 	add_filter( 'pre_option_siteurl', $qa_tunnel_address );

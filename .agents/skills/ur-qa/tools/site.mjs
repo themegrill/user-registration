@@ -17,6 +17,7 @@ const BUSY='wp-content/ur-qa-busy.json';
 const TUNNEL='wp-content/mu-plugins/qa-tunnel.txt';
 const exe=name=>platform()==='win32'?name+'.exe':name;
 const mine=site=>{if(!existsSync(join(site,MARKER))) throw Error('This is not the QA site: '+site);};
+const CLOSE=fileURLToPath(new URL('./qa-close.php',import.meta.url));
 const isMultisite=site=>existsSync(join(site,'wp-config.php'))&&/^\s*define\(\s*['"]MULTISITE['"]\s*,\s*true/mi.test(readFileSync(join(site,'wp-config.php'),'utf8'));
 const isWorkingCopy=dir=>existsSync(dir)&&(lstatSync(dir).isSymbolicLink()||existsSync(join(dir,'.git')));
 
@@ -104,6 +105,8 @@ export function reset(site) {
   mine(site);
   if(existsSync(join(site,TUNNEL))) throw Error('Stop the tunnel first');
   if(isMultisite(site)) throw Error('A multisite cannot be reset. For a fresh start, add a new sub-site: wp SITE site create --slug=NAME');
+  // Resetting forgets which PayPal subscriptions and webhook are ours.
+  wp(site,['eval-file',CLOSE]);
   wp(site,['plugin','install','wp-reset','--activate']);
   wp(site,['reset','reset','--yes']);
   wp(site,['plugin','deactivate','wp-reset']);
@@ -122,12 +125,14 @@ export function https(site) {
 /** Prepares plans, form, pages and the PayPal sandbox. Keys go through a pipe and are never printed. */
 export function setup(site) {
   const file=join(homedir(),'.ur-qa/keys.json'), {client_id,client_secret}=existsSync(file)?JSON.parse(readFileSync(file,'utf8')).paypal||{}:{};
+  // The address changes with every tunnel, so remove the webhook that still names the last one.
+  wp(site,['eval-file',CLOSE,'webhook']);
   return wp(site,['eval-file',fileURLToPath(new URL('./qa-setup.php',import.meta.url))],JSON.stringify({client_id,client_secret}));
 }
 
 /** Cancels the run's PayPal sandbox subscriptions, removes its webhook and stops the tunnel. */
 export function close(site) {
-  try {return wp(site,['eval-file',fileURLToPath(new URL('./qa-close.php',import.meta.url))]);}
+  try {return wp(site,['eval-file',CLOSE]);}
   finally {rmSync(join(site,TUNNEL),{force:true});}
 }
 
@@ -135,7 +140,7 @@ export function close(site) {
 export function install(site,slug,build) {
   if(!/^[a-z0-9][a-z0-9-]*$/.test(slug||'')) throw Error('Give the plugin folder name, such as user-registration');
   mine(site);
-  if(!existsSync(build||'')||!readdirSync(build).some(f=>f.endsWith('.php'))) throw Error('No plugin found in '+build);
+  if(!existsSync(build||'')||!readdirSync(build).some(f=>f.endsWith('.php'))) throw Error(build?'No plugin found in '+build:'Give the folder that holds the built plugin');
   const target=pluginDir(site,slug), next=target+'.qa-next';
   if(isWorkingCopy(target)) throw Error('A working copy is installed there. Leave it alone: '+target);
   rmSync(next,{recursive:true,force:true});
@@ -160,7 +165,12 @@ export function parseEnvrc(text) {
 export function wp(site,args,input) {
   mine(site);
   const options={cwd:site,input,encoding:'utf8',maxBuffer:64*1024*1024,windowsHide:true,stdio:['pipe','pipe','pipe']}, envrc=join(site,'../.envrc');
-  if(!existsSync(envrc)) return execFileSync('wp',args,options);
+  if(!existsSync(envrc)) {
+    const phar=process.env.UR_QA_WP_CLI;
+    if(phar) return execFileSync('php',[phar,...args],options);
+    if(platform()==='win32') throw Error('This site is not in Local. Set UR_QA_WP_CLI to your wp-cli.phar and keep php on the PATH.');
+    return execFileSync('wp',args,options);
+  }
   const {env,dirs}=parseEnvrc(readFileSync(envrc,'utf8'));
   const php=dirs.map(d=>join(d,exe('php'))).find(existsSync), phar=dirs.map(d=>join(d,'../wp-cli.phar')).find(existsSync);
   if(!php||!phar) throw Error('Start the site in Local, then try again');
@@ -186,21 +196,29 @@ export async function publicIp(host) {
 /** Opens a public address for the QA site until the process stops, and prints it once it can be reached. */
 export function tunnel(site) {
   mine(site);
-  const own=join(homedir(),'.ur-qa',exe('cloudflared')), file=join(site,TUNNEL), host=new URL(wp(site,['option','get','home']).trim()).host;
+  if(isMultisite(site)&&/['"]SUBDOMAIN_INSTALL['"]\s*,\s*true/i.test(readFileSync(join(site,'wp-config.php'),'utf8'))) throw Error('A tunnel cannot reach sub-sites on subdomains. Use a multisite with subfolders.');
+  const own=join(homedir(),'.ur-qa',exe('cloudflared')), file=join(site,TUNNEL);
+  // A tunnel that was killed leaves its address behind, and the site would still answer with it.
   rmSync(file,{force:true});
+  const host=new URL(address(site)).host;
   mkdirSync(join(site,'wp-content/mu-plugins'),{recursive:true});
   copyFileSync(fileURLToPath(new URL('./qa-tunnel.php',import.meta.url)),join(site,'wp-content/mu-plugins/qa-tunnel.php'));
-  let opened=false;
+  let opened=false, reached=false, said='';
   const child=spawn(existsSync(own)?own:'cloudflared',['tunnel','--no-autoupdate','--url','http://'+host,'--http-host-header',host],{stdio:['ignore','ignore','pipe'],windowsHide:true});
   const stop=()=>{rmSync(file,{force:true});child.kill();};
-  child.on('error',()=>{console.error('Install cloudflared first. See references/payments-setup.md.');process.exitCode=1;});
-  child.on('exit',()=>{rmSync(file,{force:true});process.exit();});
+  child.on('error',()=>{console.error('Install cloudflared first. See references/payments-setup.md.');process.exit(1);});
+  child.on('exit',()=>{
+    rmSync(file,{force:true});
+    if(!reached) console.error('The tunnel did not open. cloudflared said: '+said.trim().split('\n').slice(-3).join(' '));
+    process.exit(reached?0:1);
+  });
   child.stderr.on('data',text=>{
-    const url=String(text).match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/)?.[0];
+    said=(said+text).slice(-2000);
+    const url=String(text).match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/)?.[0];
     if(url&&!opened) {
       opened=true;
       writeFileSync(file,url);
-      publicIp(new URL(url).hostname).then(()=>console.log(url),error=>{console.error('The tunnel never became reachable: '+error.message);process.exitCode=1;child.kill();});
+      publicIp(new URL(url).hostname).then(()=>{reached=true;console.log(url);},error=>{said='its address never became reachable, '+error.message;child.kill();});
     }
   });
   // Removing the address file stops the tunnel. Windows does not deliver stop signals to it.
@@ -221,7 +239,7 @@ if(import.meta.url===pathToFileURL(process.argv[1]||'').href) {
     list:()=>print(listSites()),
     create:async()=>print(await create(name,rest[0])),
     claim:()=>print(claim(find(name))),
-    install:()=>print(install(find(name),rest[0],resolve(rest[1]||''))),
+    install:()=>print(install(find(name),rest[0],rest[1]&&resolve(rest[1]))),
     take:()=>print(take(name,rest[0]==='multisite')),
     free:()=>print(free(find(name),rest[0])),
     reset:()=>print(reset(find(name))),

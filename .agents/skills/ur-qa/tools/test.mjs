@@ -243,6 +243,16 @@ test('runs never share a QA site',()=>{
     assert.equal(take('PR-4',true,list().map(s=>({...s,multisite:s.name==='qa2'}))).name,'qa2');
   } finally { rmSync(dir,{recursive:true}); }
 });
+test('a missing build folder never installs the current folder',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'ur-qa-'));
+  try {
+    mkdirSync(join(dir,'wp-content/plugins'),{recursive:true});writeFileSync(join(dir,'wp-load.php'),'');writeFileSync(join(dir,'own.php'),'<?php');claim(dir);
+    const p=spawnSync(process.execPath,[fileURLToPath(new URL('./site.mjs',import.meta.url)),'install',dir,'user-registration'],{cwd:dir,encoding:'utf8'});
+    assert.equal(p.status,1);
+    assert.match(p.stderr,/Give the folder/);
+    assert.ok(!existsSync(join(dir,'wp-content/plugins/user-registration')));
+  } finally { rmSync(dir,{recursive:true}); }
+});
 test('the site settings Local writes are read with their Windows paths intact',()=>{
   const {env,dirs}=parseEnvrc('# note\nexport PHPRC="C:/run/php"\r\nexport PATH="C:/mysql/bin:$PATH"\nexport PATH="C:/php 8/bin:$PATH"\n');
   assert.deepEqual(env,{PHPRC:'C:/run/php'});

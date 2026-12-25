@@ -70,6 +70,7 @@ export async function paidMember(siteName,user,plan) {
     Object.assign(report,stored());
     const pending=()=>[...report.subscriptions||[],...report.orders||[]].some(row=>row.status==='pending');
     for(const end=Date.now()+SETTLE_TIMEOUT;pending()&&Date.now()<end;) {await page.waitForTimeout(3000);Object.assign(report,stored());}
+    if(pending()||!(report.subscriptions||[]).some(row=>['active','trial'].includes(row.status))) throw Error('Paid at PayPal, but the member is not active on the site');
   } catch(error) {
     report.stopped=error.message.split('\n')[0];
     process.exitCode=1;

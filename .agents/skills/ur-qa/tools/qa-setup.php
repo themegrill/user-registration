@@ -199,7 +199,7 @@ if ( ! get_page_by_path( 'qa-members-only', OBJECT, 'urcr_access_rule' ) ) {
 }
 
 $qa_webhook = 'no tunnel open, so PayPal cannot report back';
-if ( 0 === strpos( home_url(), 'https://' ) && $qa_client && $qa_secret ) {
+if ( '.trycloudflare.com' === substr( (string) wp_parse_url( home_url(), PHP_URL_HOST ), -18 ) && $qa_client && $qa_secret ) {
 	$qa_result = ( new WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService() )->register_or_update_webhook(
 		array(
 			'mode'       => 'test',
