@@ -1,8 +1,12 @@
 const filled = v => typeof v === 'string' && v.trim().length > 0;
 const list = a => Array.isArray(a) && a.length && a.every(filled);
-const blockers = ['regression','incomplete','ui-blocker'];
-export function gate(r,current) {
-  const gaps=[], release=r.mode==='release';
+const blockers = ['regression','incomplete','ui-blocker','security'];
+// An existing bug is only excused with proof that the base build has it too.
+const nonBlocking = f => filled(f.key) && f.confirmed===true && (f.type==='suggestion' || (f.type==='existing' && filled(f.baseEvidence)));
+const sensitive = item => item.security===true || item.security==='uncertain' || item.type==='security';
+export const privateRun = r => sensitive(r) || (r.cases||[]).some(sensitive) || (r.findings||[]).some(sensitive);
+export function gate(r,current,found=()=>true) {
+  const gaps=[], notRun=[], release=r.mode==='release';
   const check=(ok,msg)=>{ if(!ok) gaps.push(msg); };
   const stable=filled(current) && current===r.before && current===r.after;
   check(stable,'Recheck the installed and current build identities');
@@ -14,7 +18,9 @@ export function gate(r,current) {
     filled(r.syncEvidence)&&(r.sync==='actual'||(!release&&r.sync==='projected'&&filled(r.followUp))),
     'Verify integration and sync');
   if(release) check(r.major===false||(r.major===true&&r.approvedBuild===current&&filled(r.approval)),'Verify release plan approval');
-  const ids=new Set(), passed=[], failures=[];
+  check(r.sync!=='projected'||r.products?.includes('Pro'),'Verify Pro coverage');
+  check(![r,...(r.cases||[]),...(r.findings||[])].some(item=>item.security==='uncertain'),'Resolve private review');
+  const ids=new Set(), passed=[], failures=[], replacements=new Map();
   for(const c of r.cases||[]) {
     const name=c.id||'unnamed';
     check(filled(c.id)&&!ids.has(c.id),'Missing or duplicate case ID '+name);
@@ -23,21 +29,25 @@ export function gate(r,current) {
       const replacement=r.cases.find(x=>x.id===c.supersededBy);
       if(replacement?.build===current && replacement.required===true && replacement.product===c.product
         && list(c.scope) && list(replacement.scope) && c.scope.every(s=>replacement.scope.includes(s))
-        && replacement.kind===c.kind && replacement.from===c.from && (!c.real || replacement.real)) continue;
+        && replacement.steps===c.steps && replacement.expected===c.expected
+        && replacement.kind===c.kind && replacement.from===c.from && (!c.real || replacement.real)) {
+        replacements.set(c,replacement);
+        continue;
+      }
     }
     if(c.result==='N/A') {
       check(filled(c.reason)&&filled(c.evidence)&&c.required===false,name+' needs verified exclusion');
       continue;
     }
-    const valid=stable&&c.build===current&&[c.expected,c.steps,c.actual,c.evidence,c.method,c.product].every(filled)
+    const valid=stable&&c.build===current&&[c.expected,c.steps,c.actual,c.evidence,c.method,c.product].every(filled)&&found(c.evidence)
       &&list(c.scope)&&['browser','sandbox','manual-live','cli','api'].includes(c.method)
       &&(!c.real||['browser','sandbox','manual-live'].includes(c.method));
     if(c.result==='FAIL' && c.required===false && c.confirmed===true && valid && filled(c.reason)
-      && filled(c.finding) && r.findings?.some(f=>f.key===c.finding && f.confirmed===true
-        && f.build===current && ['existing','suggestion'].includes(f.type))) continue;
+      && filled(c.finding) && r.findings?.some(f=>f.key===c.finding && nonBlocking(f))) continue;
     if(c.result==='FAIL'&&c.confirmed===true&&valid) failures.push(name);
     if(c.required===false && c.result!=='FAIL') {
       check(filled(c.reason),name+' missing optional rationale');
+      if(c.result!=='PASS') notRun.push(name+' '+(c.result||'NOT TESTED')+': '+c.reason);
       continue;
     }
     check(c.required===true&&valid&&c.result==='PASS',name+' '+(c.result||'NOT TESTED')+' or evidence missing');
@@ -53,14 +63,18 @@ export function gate(r,current) {
     }
   }
   for(const f of r.findings||[]) {
-    check(filled(f.key)&&f.confirmed===true&&stable&&f.build===current&&[...blockers,'existing','suggestion'].includes(f.type),'Resolve finding '+f.key);
+    if(nonBlocking(f)) continue;
+    const linked=(r.cases||[]).filter(c=>c.build===f.build&&c.finding===f.key&&c.result==='FAIL');
+    if(filled(f.key)&&f.confirmed===true&&f.build!==current&&linked.length&&
+      linked.every(c=>passed.includes(replacements.get(c)))) continue;
+    check(filled(f.key)&&f.confirmed===true&&stable&&f.build===current&&blockers.includes(f.type),'Resolve finding '+f.key);
     if(stable&&f.build===current&&f.confirmed===true&&blockers.includes(f.type)) failures.push(f.key);
   }
   const verdict=failures.length?(release?'NO-GO':'FAIL'):gaps.length?(release?'HOLD':'INCOMPLETE'):(release?'GO':'PASS');
-  return {verdict,gaps,failures:[...new Set(failures)]};
+  return {verdict,gaps,failures:[...new Set(failures)],notRun,nonBlocking:(r.findings||[]).filter(nonBlocking).map(f=>f.type+': '+f.key)};
 }
 export function actions(r,current) {
-  if(r.mode!=='formal'||r.codeReview!==true||!filled(current)||current!==r.before||current!==r.after) return [];
+  if(privateRun(r)||r.mode!=='formal'||r.codeReview!==true||!filled(current)||current!==r.before||current!==r.after) return [];
   const result=gate(r,current), out=[], seen=new Set();
   for(const f of r.findings||[]) {
     if(!filled(f.key)||seen.has(f.key)||f.build!==current||f.confirmed!==true) continue;
@@ -71,10 +85,4 @@ export function actions(r,current) {
   out.push({action:'parent-report',verdict:result.verdict});
   out.push({action:'project',status:({FAIL:'In progress',PASS:'Ready To Merge',INCOMPLETE:'QA review'})[result.verdict]});
   return out;
-}
-export function score(expected,observed) {
-  if(!list(expected)||!Array.isArray(observed)||!observed.every(filled)) throw Error('Supply known case IDs and adjudicated observed IDs');
-  const truth=new Set(expected), found=new Set(observed);
-  const hits=[...truth].filter(id=>found.has(id)).length;
-  return {hits,missed:truth.size-hits,extra:found.size-hits,recall:hits/truth.size,precision:found.size?hits/found.size:null};
 }

@@ -1,8 +1,8 @@
 import {execFileSync} from 'node:child_process';
 import {readFileSync,readdirSync,existsSync} from 'node:fs';
-import {resolve,join,basename} from 'node:path';
+import {resolve,join,basename,dirname} from 'node:path';
 import {createHash} from 'node:crypto';
-import {gate,actions,score} from './policy.mjs';
+import {gate,actions,privateRun} from './policy.mjs';
 const [cmd,a,b,c]=process.argv.slice(2);
 const json=p=>JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const output=o=>console.log(JSON.stringify(o,null,2));
@@ -68,15 +68,12 @@ switch(cmd){
   }
   case 'hash':output({file:basename(a),sha256:hash(a)});break;
   case 'gate': {
-    const r=json(a),result=gate(r,b);
-    output({...result,proposedActionsOnly:actions(r,b)});
+    // Evidence is a comma-separated list of files beside the ledger, or URLs.
+    const found=text=>text.split(',').some(e=>/^https?:\/\//.test(e.trim())||(e.trim()&&existsSync(resolve(dirname(a),e.trim()))));
+    const r=json(a),result=gate(r,b,found);
+    output({...result,...(privateRun(r)&&{doNotPublish:true}),proposedActionsOnly:actions(r,b)});
     if(!['PASS','GO'].includes(result.verdict))process.exitCode=2;
     break;
   }
-  case 'score':output(score(json(a),json(b)));break;
-  case 'stale': {
-    const changed=lines(git('.','diff','--name-only',sha('.',b),sha('.',c)));
-    output(json(a).filter(e=>!e.paths?.length||e.paths.some(p=>changed.some(f=>f.startsWith(p)))).map(e=>e.id));break;
-  }
-  default:throw Error('Use inventory, impact, sync, range, hash, gate, stale or score. See references/discovery-and-impact.md.');
+  default:throw Error('Use inventory, impact, sync, range, hash or gate. See references/discovery-and-impact.md.');
 }

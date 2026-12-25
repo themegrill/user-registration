@@ -3,9 +3,8 @@
 ## How it works
 
 - An update runs `UR_Install::install()` on the next page load when `user_registration_version` is lower than the plugin version. A page must be loaded after updating before you check anything.
-- Migrations live in `includes/class-ur-install.php`: database callbacks in `$db_updates`, and an option list tracked by `user_registration_migration_version`. **Free and Pro use different option lists.** Test both when a migration changes.
+- Migrations live in `includes/class-ur-install.php`. Free and Pro run different option lists, so test both when one changes. A failed option migration is only written to the debug log and the version still moves on: **check the migrated data, never the version number.**
 - Membership tables use `CREATE TABLE IF NOT EXISTS`. A new column never appears on an old site without a migration, so a fresh install can pass while every existing customer breaks.
-- Modules are switched on in `user_registration_enabled_features`.
 - Flags such as `urm_is_new_installation`, `urm_is_legacy_paypal_user` and `urm_is_legacy_payment_fields_user` keep old sites on old behavior. A new install never exercises those paths.
 
 ## The upgrade test
@@ -23,6 +22,14 @@
 - A new option's default keeps old sites behaving as they did.
 - Deactivating and reactivating loses nothing. Uninstall removes data only when the uninstall option is on.
 - Scheduled jobs exist once each: `wp cron event list`.
+
+## Settings screens
+
+- Save while a field is hidden, disabled or replaced by a notice. Other settings on the screen keep their values.
+- Delete the page, plan or form that a setting points to, then reload and save.
+- Find the setting through settings search, and open the result.
+- Check every other screen that uses the changed settings method.
+- Turn the related module off and on again.
 
 ## Editions
 

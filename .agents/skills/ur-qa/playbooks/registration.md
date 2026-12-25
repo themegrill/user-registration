@@ -2,7 +2,7 @@
 
 ## How it works
 
-- Login options are `default` (auto approve, manual login), `auto_login`, `admin_approval` and `email_confirmation`. The code also handles `admin_approval_after_email_confirmation`. Check which ones the edition under test offers.
+- `.themegrill-qa/knowledge.md` lists the login options, page options and shortcodes. `admin_approval_after_email_confirmation` is offered only by Pro, although Free contains code for it.
 - Resolution order: user meta `ur_login_option`, then the form's `user_registration_form_setting_login_options`, then the global `user_registration_general_setting_login_options`. A form setting beats the global one.
 - `user_registration_after_register_user_action` drives approval, confirmation and emails. It fires at submission for free signups. For a paid membership it waits until payment is confirmed, then fires once.
 

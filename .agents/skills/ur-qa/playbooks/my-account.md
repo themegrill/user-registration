@@ -2,7 +2,7 @@
 
 ## How it works
 
-- Default endpoints: `edit-profile`, `edit-password`, `user-logout`. Membership adds `ur-membership`, payments adds `urm-payments`, Masteriyo adds `urm-courses`. Slugs can be changed in settings.
+- Tab slugs are options, so read them from settings instead of assuming `/edit-profile/`. Membership, payments and Masteriyo each add a tab.
 - There are two profile templates in `templates/myaccount/`: `form-edit-profile.php` for users linked to a form, and `form-edit-profile-non-urm-user.php` for everyone else.
 - There are two save paths: a normal post (`UR_Form_Handler::save_profile_details`) and AJAX (`UR_AJAX::update_profile_details`), chosen by `user_registration_ajax_form_submission_on_edit_profile`. A pass on one says nothing about the other.
 - Changing the email keeps the old one until confirmed. The new one waits in `user_registration_pending_email`.
@@ -27,7 +27,7 @@ Pick rows from these. Cover each affected value at least once, and combine the r
 - A member sees only their own records.
 - The password changes only with the correct current password, and the old one stops working.
 
-Compare meta with `wp user meta list USER_ID --format=json` before and after.
+Where WP-CLI works, compare `wp user meta list USER_ID --format=json` from before and after. Otherwise compare every field on the profile and in wp-admin.
 
 ## Cases people miss
 

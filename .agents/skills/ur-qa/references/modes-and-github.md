@@ -18,7 +18,7 @@ Who wrote the PR does not choose the mode. Pre-QA writes nothing to GitHub: no i
 | Confirmed regression from the PR | One native sub-issue per distinct defect under the parent |
 | Original issue still not fixed, or criteria incomplete | Say so in the parent report. No sub-issue for work that was already asked for. |
 | New UI problem that stops intended use | Native sub-issue |
-| Unrelated bug that also fails on the base build | Separate backlog issue in the owning repo. It does not block this PR. |
+| Unrelated bug, proven to fail on the base build too | Separate backlog issue in the owning repo. It does not block this PR. |
 | Improvement idea | Separate suggestion. It does not block. |
 | Suspected, not reproduced | Record as a gap and keep investigating. Do not file it. |
 | Security defect | See below |
@@ -29,11 +29,12 @@ Then set the parent status: FAIL to `In progress`, PASS to `Ready To Merge`, INC
 
 A defect is a security defect when someone can see, change, get or skip something they should not: another member's data, a restricted page, a price or plan, an approval, a payment, a role, or code running in someone's browser. If you are not sure, treat it as one.
 
-1. Check the repository first: `gh repo view OWNER/REPO --json isPrivate`. `themegrill/user-registration` is public.
-2. File it only in a private repository, normally `themegrill/user-registration-pro`, and only in formal or release mode. In pre-QA, tell the requester in chat.
-3. On anything public, write only "A required case failed. Details were shared privately." Leave out the steps, the affected route, the evidence, a `security` label and any link that describes it.
-4. The verdict is still FAIL.
-5. Knowledge records and playbooks are public too. Never record an unfixed security defect there.
+1. Set `security` in the ledger before running the gate.
+2. In pre-QA, tell only the requester, in chat. In formal or release mode, file it in the private `themegrill/user-registration-pro`, after `gh repo view themegrill/user-registration-pro --json isPrivate` returns `true`. `themegrill/user-registration` is public.
+3. Never link it from a public issue or PR, and never make it a sub-issue of a public parent.
+4. On anything public, say only that QA is blocked. No steps, route, evidence or `security` label.
+5. A confirmed defect caused by the change fails QA. One that the base build also has is reported privately and does not block. A suspicion you cannot settle keeps QA INCOMPLETE.
+6. Playbooks and `.themegrill-qa` are public too. Never record an unfixed security defect there.
 
 ## Write in this order
 

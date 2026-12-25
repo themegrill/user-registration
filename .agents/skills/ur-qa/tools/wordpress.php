@@ -1,36 +1,54 @@
 <?php
 /**
- * Read-only snapshot for wp eval-file on an approved test installation.
+ * Read-only site snapshot for an approved test installation.
+ *
+ * Run it with wp eval-file, or place it in mu-plugins on a disposable site and open /wp-admin/?qa_snapshot=1.
  *
  * @package UserRegistration
  */
 
-if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
+if ( ! defined( 'ABSPATH' ) ) {
 	exit( 1 );
 }
-require_once ABSPATH . 'wp-admin/includes/plugin.php';
-$qa_plugins = array();
-foreach ( get_plugins() as $qa_file => $qa_data ) {
-	if ( 0 !== strpos( $qa_file, 'user-registration' ) && ! is_plugin_active( $qa_file ) ) {
-		continue;
+
+$qa_snapshot = static function () {
+	require_once ABSPATH . 'wp-admin/includes/plugin.php';
+	$plugins = array();
+	foreach ( get_plugins() as $file => $data ) {
+		if ( 0 !== strpos( $file, 'user-registration' ) && ! is_plugin_active( $file ) ) {
+			continue;
+		}
+		$plugins[ $file ] = array(
+			'version'   => $data['Version'],
+			'active'    => is_plugin_active( $file ),
+			'network'   => is_plugin_active_for_network( $file ),
+			'bootstrap' => hash_file( 'sha256', WP_PLUGIN_DIR . '/' . $file ),
+		);
 	}
-	$qa_plugins[ $qa_file ] = array(
-		'version'   => $qa_data['Version'],
-		'active'    => is_plugin_active( $qa_file ),
-		'network'   => is_plugin_active_for_network( $qa_file ),
-		'bootstrap' => hash_file( 'sha256', WP_PLUGIN_DIR . '/' . $qa_file ),
+	return array(
+		'wordpress' => get_bloginfo( 'version' ),
+		'php'       => PHP_VERSION,
+		'sapi'      => PHP_SAPI,
+		'theme'     => get_stylesheet(),
+		'locale'    => get_locale(),
+		'zone'      => wp_timezone_string(),
+		'multisite' => is_multisite(),
+		'modules'   => get_option( 'user_registration_enabled_features', array() ),
+		'plugins'   => $plugins,
 	);
+};
+
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	WP_CLI::line( wp_json_encode( $qa_snapshot() ) );
+	return;
 }
-WP_CLI::line(
-	wp_json_encode(
-		array(
-			'wordpress' => get_bloginfo( 'version' ),
-			'php_cli'   => PHP_VERSION,
-			'theme'     => get_stylesheet(),
-			'locale'    => get_locale(),
-			'zone'      => wp_timezone_string(),
-			'multisite' => is_multisite(),
-			'plugins'   => $qa_plugins,
-		)
-	)
+
+add_action(
+	'admin_init',
+	static function () use ( $qa_snapshot ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only output for administrators.
+		if ( isset( $_GET['qa_snapshot'] ) && current_user_can( 'manage_options' ) ) {
+			wp_send_json( $qa_snapshot() );
+		}
+	}
 );

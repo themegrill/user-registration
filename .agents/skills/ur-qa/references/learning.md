@@ -1,30 +1,24 @@
 # Learning
 
-Most QA runs should change nothing here. Say "No reusable changes" and stop.
+Most QA runs change nothing here. Say "No reusable changes" and stop.
 
-## When to record something
+Record something only if it is verified and would change what the next tester does. Find the existing entry first and correct it in place. Add a new line only when there is none.
 
-Record it only if it would change what the next tester does: a dependency nobody listed, a product rule that is not obvious, a bug QA missed, or a repeatable cause of false alarms. Search the playbooks and [knowledge](../knowledge/README.md) first, and update the existing entry instead of adding a second one.
-
-| What you learned | Where it goes |
+| What you learned | Its one home |
 | --- | --- |
-| A way to test, a trap, or a fixed bug worth repeating | One line in the matching playbook |
-| Who depends on a hook, option or table | A record in `knowledge/dependencies.json` |
-| Test runs, screenshots, logs | Nowhere here. Keep them with the ledger. |
+| A product fact: option, table, screen, limit, test-site trap | `.themegrill-qa/knowledge.md` in Free, or in Pro if it is Pro only |
+| A way to test, a trap, or a fixed bug worth repeating | One line in the matching [playbook](../playbooks/) |
+| A journey worth automating | Propose a spec in `tests/e2e/specs/` |
+| Test runs, screenshots, logs, passed cases | Nowhere. Keep them with the ledger. |
 
-These files are public. Never add credentials, customer data or an unfixed security defect.
+- **Generated, never edit:** `.themegrill-qa/docs/`, `docs-index.json`, `testcases/` and `testcase-index.json`. The next import overwrites them. Correct the fact in `knowledge.md` and report the stale public page.
+- `knowledge.md` is safe to edit. The team's import tool writes a separate draft instead of replacing it.
+- Give each fact its source, such as a file and symbol, and the version you checked. Only an issue or a product decision sets expected behavior.
+- When behavior changes, keep the old case while supported sites still have it, with its version or setting. Otherwise replace it.
+- Remove a line when it is wrong, or when the code makes it obvious. Merge before you add.
+- When a bug escaped QA, find the step that should have caught it and improve that step.
+- These files are public: no credentials, customer data or unfixed security defects.
+- Never loosen a hard rule, verdict rule or permission without the owner's approval.
+- In pre-QA, propose the edit in chat. Do not add it to the developer's branch.
 
-## Rules
-
-- Separate what you observed from what the product should do. Only an issue or a product decision sets an expected result. A failing test never changes one.
-- When a feature changes, keep the old case for sites still on the old behavior and add the new one with its version or setting.
-- If a fact is out of date, mark it `needs revalidation`, or `retired` with a reason. Do not delete it silently.
-- When a bug escaped QA, ask which step should have caught it and fix that step.
-- Do not loosen a hard rule, a verdict rule or a permission without the owner's approval.
-- In pre-QA, propose the change in chat. Do not push it to the developer's branch.
-
-After an edit, run `node .agents/skills/ur-qa/tools/knowledge.mjs` and `node --test .agents/skills/ur-qa/tools/test.mjs`.
-
-## Writing instructions
-
-Say when to do it, what to do and what to see. Replace "check approval carefully" with "sign in as the new user before and after approval, and compare the access". Keep each rule in one place and link to it.
+After an edit, run `node --test .agents/skills/ur-qa/tools/test.mjs`.

@@ -1,12 +1,34 @@
 {
-  "mode":"pre", "before":"", "after":"", "environment":"", "reviewed":false,
-  "codeReview":false, "sync":"unknown", "syncEvidence":"", "followUp":"",
-  "scope":["registration-confirmation"], "products":["Free","Pro"],
-  "cases":[
-    {"id":"REG-1","scope":["registration-confirmation"],"product":"Free","required":true,
-     "steps":"Register a synthetic member and open the captured confirmation email.",
-     "expected":"Confirm against the approved issue before execution.",
-     "method":"browser","real":true,"build":"","result":"NOT TESTED","actual":"","evidence":""}
+  "mode": "pre",
+  "codeReview": false,
+  "security": false,
+  "target": "Issue, PRs, base and head commits, companion revisions",
+  "environment": "",
+  "requirements": "Where the expected results come from",
+  "scope": ["registration-confirmation"],
+  "excluded": "What was left out, and the evidence for that",
+  "products": ["Free", "Pro"],
+  "sync": "unknown",
+  "syncEvidence": "",
+  "followUp": "",
+  "before": "",
+  "after": "",
+  "reviewed": false,
+  "cases": [
+    {
+      "id": "REG-1",
+      "scope": ["registration-confirmation"],
+      "product": "Free",
+      "required": true,
+      "real": false,
+      "steps": "Register as a new visitor and open the captured confirmation email.",
+      "expected": "",
+      "method": "browser",
+      "build": "",
+      "result": "NOT TESTED",
+      "actual": "",
+      "evidence": ""
+    }
   ],
-  "findings":[]
+  "findings": []
 }

@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {gate, score, actions} from './policy.mjs';
-import {audit} from './knowledge.mjs';
+import {spawnSync} from 'node:child_process';
+import {existsSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {gate, actions} from './policy.mjs';
 import {project, parseManifest} from './project-pro.mjs';
 test('Free-only PR projects eligible changes and preserves Pro and excluded assets',()=>{
   const rules=parseManifest('themegrill/user-registration-pro@develop:\n    - source: assets\n      exclude: |\n        js/private.js\n    - includes\n');
@@ -17,20 +21,6 @@ test('Free-only PR projects eligible changes and preserves Pro and excluded asse
   assert.throws(()=>project(base,head,new Map([['includes/form.php','diverged']]),rules),/conflict/i);
   assert.throws(()=>project(base,new Map(),pro,rules),/deletion/i);
   assert.throws(()=>parseManifest('themegrill/user-registration-pro@develop:\n    - ../unsafe'));
-});
-test('knowledge stays compact without erasing long entries',()=>{
-  const item={id:'form.copy',status:'verified',checked:'2026-12-25',paths:['includes/'],
-    evidence:['issue #42'],testIntent:'Save and reopen the duplicate.'};
-  const file=items=>JSON.stringify(items,null,2);
-  const original=file([item]);
-  assert.deepEqual(audit({'knowledge/regressions.json':original}),{errors:[],warnings:[]});
-  const result=audit({'knowledge/regressions.json':original,'knowledge/lessons.json':file([item]),
-    'knowledge/README.md':'line\n'.repeat(101),'SKILL.md':'line\n'.repeat(201)});
-  assert.ok(result.errors.some(e=>e.includes('form.copy')));
-  assert.equal(result.warnings.length,2);
-  assert.ok(audit({'knowledge/rules.json':file([{...item,evidence:[]}])}).errors.length);
-  assert.ok(audit({'knowledge/rules.json':file([{...item,log:'raw run'}])}).errors.length);
-  assert.ok(audit({'knowledge/rules.json':file([{...item,paths:Array(20).fill('a')}])}).warnings.length);
 });
 const run = () => ({
   mode:'formal', codeReview:true, environment:'isolated WP', before:'a', after:'a',
@@ -67,15 +57,11 @@ test('private mode never publishes, duplicate findings collapse',()=>{
   assert.equal(actions(r,'a').filter(x=>x.action==='child').length,2);
   assert.equal(actions(r,'a').at(-1).status,'In progress');
 });
-test('blind benchmark counts misses and extra confirmed findings',()=>{
-  const s=score(['a','b'],['a','c','a']);
-  assert.deepEqual([s.hits,s.missed,s.extra],[1,1,1]);
-});
 const old={id:'OLD-1',required:false,result:'FAIL',confirmed:true,reason:'fails on base too',finding:'OLD'};
 const row=over=>({...run().cases[0],...over});
 test('an unrelated existing bug or suggestion does not fail the assignment',()=>{
   for(const type of ['existing','suggestion']){
-    const r=run(); r.cases.push(row(old)); r.findings=[{type,key:'OLD',confirmed:true,build:'a'}];
+    const r=run(); r.cases.push(row(old)); r.findings=[{type,key:'OLD',confirmed:true,build:'a',baseEvidence:'base/fail.png'}];
     assert.equal(gate(r,'a').verdict,'PASS');
     assert.deepEqual(actions(r,'a').map(x=>x.action),['independent','parent-report','project']);
   }
@@ -97,4 +83,86 @@ test('a retest keeps the old failed row as history',()=>{
 test('a mock never satisfies a required case, even with the scope covered elsewhere',()=>{
   const r=run(); r.cases.push(row({id:'S',method:'mock',steps:'Stripe checkout'}));
   assert.equal(gate(r,'a').verdict,'INCOMPLETE');
+});
+test('projected sync needs observed Pro coverage',()=>{
+  const r={...run(),sync:'projected',syncEvidence:'projection',followUp:'check merge'};
+  assert.equal(gate(r,'a').verdict,'INCOMPLETE');
+  r.products.push('Pro'); r.cases.push(row({id:'B',product:'Pro'}));
+  assert.equal(gate(r,'a').verdict,'PASS');
+});
+test('an unrelated scenario cannot clear a failed case',()=>{
+  for(const change of [{steps:'other'},{expected:'other'}]){
+    const r=run(); r.cases.push(row({id:'old',build:'previous',result:'FAIL',supersededBy:'A',...change}));
+    assert.notEqual(gate(r,'a').verdict,'PASS');
+  }
+});
+test('private findings produce no public issue or report suggestions',()=>{
+  const r=run(); r.findings=[{type:'regression',key:'private',security:true,build:'a',confirmed:true}];
+  assert.equal(gate(r,'a').verdict,'FAIL');
+  assert.deepEqual(actions(r,'a'),[]);
+});
+
+test('old finding needs every linked case to be retested successfully',()=>{
+  const r=run();
+  r.findings=[{key:'bug',build:'old',type:'regression',confirmed:true}];
+  assert.equal(gate(r,'a').verdict,'INCOMPLETE');
+  r.cases.push(row({id:'old',build:'old',result:'FAIL',confirmed:true,finding:'bug',supersededBy:'A'}));
+  assert.equal(gate(r,'a').verdict,'PASS');
+  r.cases[0].result='BLOCKED';
+  assert.equal(gate(r,'a').verdict,'INCOMPLETE');
+});
+test('private or uncertain cases suppress remote suggestions',()=>{
+  const r=run(); r.cases[0].security='uncertain';
+  assert.equal(gate(r,'a').verdict,'INCOMPLETE');
+  assert.deepEqual(actions(r,'a'),[]);
+  r.cases[0].result='FAIL'; r.cases[0].confirmed=true;
+  r.findings=[{key:'restricted',type:'existing',security:true,confirmed:true,build:'a'}];
+  assert.equal(gate(r,'a').verdict,'FAIL');
+});
+test('an existing bug needs base-build proof, and then blocks nothing even when private or found earlier',()=>{
+  const bug={type:'existing',key:'OLD',confirmed:true,build:'a',baseEvidence:'base/fail.png'};
+  const verdict=over=>{const r=run(); r.findings=[{...bug,...over}]; return gate(r,'a').verdict;};
+  assert.equal(verdict({}),'PASS');
+  assert.equal(verdict({security:true}),'PASS');
+  assert.equal(verdict({build:'earlier'}),'PASS');
+  assert.equal(verdict({baseEvidence:''}),'INCOMPLETE');
+  assert.equal(verdict({type:'regression',security:true}),'FAIL');
+});
+test('optional cases that never ran are listed, not hidden',()=>{
+  const r=run(); r.cases.push(row({id:'S',required:false,result:'BLOCKED',reason:'no Stripe key'}));
+  assert.deepEqual(gate(r,'a').notRun,['S BLOCKED: no Stripe key']);
+});
+test('a pass still names its non-blocking findings',()=>{
+  const r={...run(),findings:[{key:'tooltip',type:'suggestion',confirmed:true,build:'a'}]};
+  assert.equal(gate(r,'a').verdict,'PASS');
+  assert.deepEqual(gate(r,'a').nonBlocking,['suggestion: tooltip']);
+});
+test('evidence that cannot be found does not count',()=>{
+  assert.equal(gate(run(),'a',()=>false).verdict,'INCOMPLETE');
+  assert.equal(gate(run(),'a',e=>e==='shot-1').verdict,'PASS');
+});
+test('an add-on only change does not need a Pro sync',()=>{
+  const r={...run(),products:['Brevo'],cases:[row({product:'Brevo'})]};
+  assert.equal(gate(r,'a').verdict,'PASS');
+  r.products.push('Klaviyo');
+  assert.equal(gate(r,'a').verdict,'INCOMPLETE');
+});
+test('the gate command explains private runs and checks evidence files',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'ur-qa-')), file=join(dir,'ledger.json');
+  const cli=r=>{writeFileSync(file,JSON.stringify(r)); const p=spawnSync(process.execPath,[fileURLToPath(new URL('./qa.mjs',import.meta.url)),'gate',file,'a'],{encoding:'utf8'}); return {code:p.status,...JSON.parse(p.stdout)};};
+  try {
+    assert.equal(cli(run()).verdict,'INCOMPLETE');
+    writeFileSync(join(dir,'shot-1'),'x');
+    assert.equal(cli(run()).code,0);
+    const hidden=cli({...run(),security:'uncertain'});
+    assert.equal(hidden.doNotPublish,true);
+    assert.ok(hidden.gaps.includes('Resolve private review'));
+    assert.deepEqual(hidden.proposedActionsOnly,[]);
+  } finally { rmSync(dir,{recursive:true}); }
+});
+test('skill files link correctly and carry valid frontmatter',()=>{
+  const skill=fileURLToPath(new URL('..',import.meta.url)), docs=readdirSync(skill,{recursive:true}).filter(f=>f.endsWith('.md'));
+  assert.match(readFileSync(join(skill,'SKILL.md'),'utf8'),/^---\r?\nname: ur-qa\r?\ndescription: Use when .+\r?\n---/);
+  for(const doc of docs) for(const [,link] of readFileSync(join(skill,doc),'utf8').matchAll(/\]\(([^)#]+)[^)]*\)/g))
+    if(!/^https?:/.test(link)) assert.ok(existsSync(join(skill,dirname(doc),link)),doc+' -> '+link);
 });
