@@ -112,7 +112,9 @@ function ur_find_lost_password_in_page( $id ) {
 foreach ( array( 'get_login_form_settings', 'get_login_field_settings', 'ur_captcha_type_has_keys' ) as $function ) {
 	eval( security_function( $core, $function ) );
 }
-eval( 'class SecurityLoginAjax { public static ' . security_function( 'includes/class-ur-ajax.php', 'login_settings_save_action' ) . ' }' );
+// The handler reads this class constant, so take the real one from the source.
+preg_match( '/const LOGIN_ROLE_REDIRECTION_OPTIONS = array\([^)]*\);/', file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-ur-ajax.php' ), $role_options ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+eval( 'class SecurityLoginAjax { ' . $role_options[0] . ' public static ' . security_function( 'includes/class-ur-ajax.php', 'login_settings_save_action' ) . ' }' );
 $save_login = function ( $items, $nonce = 'valid', $caps = array( 'manage_options' ) ) {
 	$GLOBALS['writes'] = array();
 	$GLOBALS['caps']   = $caps;
