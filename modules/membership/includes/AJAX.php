@@ -1634,7 +1634,7 @@ class AJAX {
 			$single_field = array();
 			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) );
 			$user_id      = get_current_user_id();
-			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
+			$form_id      = self::get_checkout_form_id( $user_id, absint( $_POST['selected_membership_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified at the top of this handler.
 			$profile      = user_registration_form_data( $user_id, $form_id );
 
 			foreach ( $form_data as $data ) {
@@ -1870,6 +1870,64 @@ class AJAX {
 	}
 
 	/**
+	 * Resolve the registration form that governs profile fields saved at a membership checkout step.
+	 *
+	 * Follows the checkout page (`UR_Shortcodes::form()`): the account's stored form when it has a membership
+	 * field, otherwise the submitted form. A submitted form that is not a published registration form offering
+	 * the plan is ignored and the stored form is kept.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $user_id       Current member's user ID.
+	 * @param int $membership_id Plan being purchased, upgraded to or renewed.
+	 * @return int Form ID, or 0 when none applies.
+	 */
+	private static function get_checkout_form_id( $user_id, $membership_id ) {
+		$stored_form_id = absint( ur_get_form_id_by_userid( $user_id ) );
+
+		if ( $stored_form_id && check_membership_field_in_form( $stored_form_id ) ) {
+			return $stored_form_id;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by ur_membership_verify_nonce() in every calling handler.
+		$posted_form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0;
+
+		if ( ! $posted_form_id || 'user_registration' !== get_post_type( $posted_form_id ) || 'publish' !== get_post_status( $posted_form_id ) ) {
+			return $stored_form_id;
+		}
+
+		return self::is_membership_offered_by_form( $posted_form_id, $membership_id ) ? $posted_form_id : $stored_form_id;
+	}
+
+	/**
+	 * Whether a form's membership field lists the given plan.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $form_id       Registration form ID.
+	 * @param int $membership_id Membership plan ID.
+	 * @return bool False when the plan is not listed or the form has no membership field.
+	 */
+	private static function is_membership_offered_by_form( $form_id, $membership_id ) {
+		foreach ( ur_get_form_fields( $form_id ) as $field ) {
+			if ( 'membership' !== $field->field_key ) {
+				continue;
+			}
+
+			// The same callback builds the plan list the form displays.
+			$args = \UR_Form_Field_Membership::get_instance()->set_args_for_membership(
+				array( 'field_key' => $field->field_key ) + (array) $field->general_setting,
+				'',
+				''
+			);
+
+			return in_array( $membership_id, array_map( 'absint', wp_list_pluck( $args['options'], 'ID' ) ), true );
+		}
+
+		return false;
+	}
+
+	/**
 	 * Add multiple membership ajax request
 	 *
 	 * @return void
@@ -1900,9 +1958,9 @@ class AJAX {
 			$single_field = array();
 			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) );
 			$user_id      = get_current_user_id();
-			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
+			$form_id      = self::get_checkout_form_id( $user_id, absint( $_POST['selected_membership_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified at the top of this handler.
 
-			if ( isset( $_POST['type'] ) && 'register' === sanitize_text_field( $_POST['type'] ) ) {
+			if ( $form_id && isset( $_POST['type'] ) && 'register' === sanitize_text_field( $_POST['type'] ) ) {
 				update_user_meta( $user_id, 'ur_form_id', $form_id );
 			}
 
@@ -2288,7 +2346,7 @@ class AJAX {
 			$single_field = array();
 			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) );
 			$user_id      = get_current_user_id();
-			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
+			$form_id      = self::get_checkout_form_id( $user_id, $membership_id );
 			$profile      = user_registration_form_data( $user_id, $form_id );
 
 			foreach ( $form_data as $data ) {
