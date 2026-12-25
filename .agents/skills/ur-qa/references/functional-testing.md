@@ -23,7 +23,7 @@ Most of the time goes to browser runs and site switches, and most of the tokens 
 4. **One base run per symptom.** Do not repeat it for every case that shows the same symptom.
 5. **Switch builds as few times as possible.** Group the cases by installed build, and run the base cases together.
 6. **Test several PRs one at a time, each in a fresh context:** a separate agent if you have one, otherwise a new session. Pass on only the site notes, the case list and the ledger. Agents may run side by side only on separate sites.
-7. **Do not rewrite helpers.** Check `tests/e2e/support/` first. Put sign-in, checkout and state checks in one script that takes the user, plan and gateway as arguments. Wait for a page or message to appear, never a fixed number of seconds.
+7. **Do not rewrite helpers.** Check [the payment scripts](payments-setup.md) and `tests/e2e/support/` first. Put sign-in, checkout and state checks in one script that takes the user, plan and gateway as arguments. Wait for a page or message to appear, never a fixed number of seconds.
 8. **Print little.** Return the few values that decide the case. Open a screenshot only when text cannot decide it.
 9. **Leave CI failures and coding standards to the code review.**
 
@@ -31,27 +31,31 @@ Before the first run, tell the user how many cases and build switches you plan. 
 
 ## Prepare the site
 
-**Test on the QA site.** It is a local site that belongs to QA and stays from one run to the next, so plans, forms and sandbox gateway settings are entered once. Find it with `node .agents/skills/ur-qa/tools/site.mjs list`.
+**Test on the QA site.** It is a local site that belongs to QA and stays from one run to the next, so plans, forms and sandbox gateway settings are entered once. There can be several, such as `qa`, `qa2` and `qa3`. Find them with `node .agents/skills/ur-qa/tools/site.mjs list`.
 
-- **One has `qa: true`:** say "Using NAME" and start. Do not ask again.
+- **At least one has `qa: true`:** run `site.mjs take RUN`, with a name such as `PR-1554`. It reserves an idle site and prints its name. Say "Using NAME" and start. Do not ask again. Run `site.mjs free NAME RUN` when you finish.
 - **None has it:** ask the user which they want, and wait for the answer:
   1. A new site only for QA (recommended). They create it in Local by Flywheel, named `qa`. It takes a few minutes, once.
   2. A site they already have and no longer need for anything else.
   3. Playground for this run.
 
-  For 1 or 2, run `site.mjs claim NAME`. It refuses a site that holds someone's working copy. If they do not use Local, give the WordPress folder instead of a name.
+  For 1 or 2, run `site.mjs claim NAME`, then `take`. It refuses a site that holds someone's working copy. If they do not use Local, give the WordPress folder instead of a name.
+
+**Several PRs at once:** one agent, one site and one run name per PR. If every site is busy, ask the user to create the next one (`qa2`, `qa3`) in Local, or test the PRs one after another. Never share a site, and never free another run's site without asking.
 
 On the QA site you may install, activate, deactivate and delete plugins, and change any user, member, order or setting, without asking. You do not need to clean it up. Do these instead:
 
 - Install a build with `site.mjs install NAME PLUGIN_FOLDER BUILD_DIR`, or a release ZIP through wp-admin.
 - Use new people in every run, and set each option the case depends on. Never assume what the last run left behind.
-- If leftover data could explain a failure, repeat it in Playground before you report it.
-- When a sandbox key is missing, ask the user to enter it in the plugin's settings on the QA site. Never print keys or ask for them in chat.
-- Still close what lives outside the site: tunnels, the gateway webhooks you registered and sandbox subscriptions that would keep renewing.
+- For a fresh install, a first-run screen, or a failure that leftover data could explain, run `site.mjs reset NAME`. It takes seconds and wipes that site's database.
+- When a sandbox key is missing, follow [payment setup](payments-setup.md). Never print keys or ask for them in chat.
+- Still close what lives outside the site: tunnels, gateway webhooks and sandbox subscriptions. `site.mjs close NAME` does this for PayPal.
 
 **If the user names another site,** it is not yours. Get a yes before the first change, never switch, stash, reset or build in a plugin folder that is a working copy, and put settings back afterwards.
 
-**Use WordPress Playground for what the QA site cannot do:** a clean install, another PHP version, or no local site at all. It needs only Node, but it uses SQLite, cannot receive webhooks and is slower.
+**Use a temporary live site** ([TasteWP](https://tastewp.com/), or try.new, which opens ZipWP) when the case needs real hosting: a public address without a tunnel, a different server, or a link for someone else to look at. Copy the evidence out before it expires. It is someone else's server, so upload only a public Free build. Ask the user before uploading Pro, an add-on or an unreleased fix, and before entering any sandbox key.
+
+**Use WordPress Playground for what the QA site cannot do:** another PHP version, or no local site at all. It needs only Node, but it uses SQLite, cannot receive webhooks and is slower.
 
 **If neither fits,** ask for exactly what is missing, such as a Stripe sandbox key, a public webhook address, a license or an older ZIP. Never ask for live keys. Keep testing everything else.
 

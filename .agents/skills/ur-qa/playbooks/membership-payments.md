@@ -22,6 +22,8 @@ After every payment event, compare all five. A defect is often two of them disag
 
 ## Building the state
 
+For PayPal, use the ready scripts in [payment tests on the QA site](../references/payments-setup.md) before writing your own.
+
 - **[Stripe test cards](https://docs.stripe.com/testing)**, for interactive checkout: `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined, `4000 0000 0000 3220` always needs 3D Secure, `4000 0000 0000 0341` can be saved but fails when charged. `4000 0025 0000 3155` needs 3D Secure on checkout, but not on later renewals once it is saved.
 - **Real renewals, retries and missed webhooks:** use Stripe test clocks with webhooks reaching the site. Moving database dates proves the site's own job, not the gateway.
 - **Site-side time:** on a disposable site, set the date on one test subscription and run only that job with `wp cron event run HOOK`. Only Pro schedules these jobs. Free has the code but never runs it by itself, so a job forced in Free with `wp eval "do_action( 'HOOK' );"` shows what the code does, not what a Free customer sees.

@@ -7,7 +7,7 @@ import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gate, actions} from './policy.mjs';
 import {project, parseManifest} from './project-pro.mjs';
-import {claim, install, listSites} from './site.mjs';
+import {claim, free, install, listSites, parseEnvrc, reset, take, wp} from './site.mjs';
 test('Free-only PR projects eligible changes and preserves Pro and excluded assets',()=>{
   const rules=parseManifest('themegrill/user-registration-pro@develop:\n    - source: assets\n      exclude: |\n        js/private.js\n    - includes\n');
   const base=new Map([['includes/form.php','old']]);
@@ -197,6 +197,7 @@ test('only a site handed to QA can be changed, and never a working copy',()=>{
     assert.throws(()=>claim(site),/not a WordPress folder/i);
     writeFileSync(join(site,'wp-load.php'),'');
     assert.throws(()=>install(site,'user-registration',build),/not the QA site/i);
+    assert.throws(()=>wp(site,['option','get','home']),/not the QA site/i);
     assert.equal(read(),'old');
     mkdirSync(join(plugin,'.git'));
     assert.throws(()=>claim(site),/working copy/i);
@@ -214,6 +215,27 @@ test('only a site handed to QA can be changed, and never a working copy',()=>{
     writeFileSync(join(plugin,'.git'),'gitdir: elsewhere');
     assert.throws(()=>install(site,'user-registration',build),/working copy/i);
   } finally { rmSync(dir,{recursive:true}); }
+});
+test('runs never share a QA site',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'ur-qa-'));
+  try {
+    const sites=['own','qa','qa2'].map(name=>{const site=join(dir,name);mkdirSync(join(site,'wp-content/plugins'),{recursive:true});writeFileSync(join(site,'wp-load.php'),'');return {name,site};});
+    const list=()=>sites.map(s=>({...s,qa:existsSync(join(s.site,'wp-content/ur-qa-site.json'))}));
+    assert.throws(()=>take('PR-1',list()),/No QA site/);
+    claim(sites[1].site); claim(sites[2].site);
+    assert.equal(take('PR-1',list()).name,'qa');
+    assert.equal(take('PR-2',list()).name,'qa2');
+    assert.throws(()=>take('PR-3',list()),/PR-1.*PR-2/s);
+    assert.throws(()=>reset(sites[0].site),/not the QA site/i);
+    assert.throws(()=>free(sites[1].site,'PR-2'),/PR-1/);
+    free(sites[1].site,'PR-1');
+    assert.equal(take('PR-3',list()).name,'qa');
+  } finally { rmSync(dir,{recursive:true}); }
+});
+test('the site settings Local writes are read with their Windows paths intact',()=>{
+  const {env,dirs}=parseEnvrc('# note\nexport PHPRC="C:/run/php"\r\nexport PATH="C:/mysql/bin:$PATH"\nexport PATH="C:/php 8/bin:$PATH"\n');
+  assert.deepEqual(env,{PHPRC:'C:/run/php'});
+  assert.deepEqual(dirs,['C:/php 8/bin','C:/mysql/bin']);
 });
 test('skill files link correctly and carry valid frontmatter',()=>{
   const skill=fileURLToPath(new URL('..',import.meta.url)), docs=readdirSync(skill,{recursive:true}).filter(f=>f.endsWith('.md'));
