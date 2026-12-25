@@ -472,12 +472,12 @@ class UR_Admin_Assets {
 				'form_has_membership_field'                => check_membership_field_in_form( $form_id ),
 				'paypal_settings'                          => array(
 					'global' => array(
-						'paypal_mode'   => get_option( 'user_registration_global_paypal_mode', 'test' ),
-						'paypal_email'  => get_option( 'user_registration_global_paypal_email_address', get_option( 'admin_email' ) ),
-						'cancel_url'    => get_option( 'user_registration_global_paypal_cancel_url', home_url() ),
-						'return_url'    => get_option( 'user_registration_global_paypal_return_url', wp_login_url() ),
-						'client_id'     => get_option( 'user_registration_global_paypal_client_id', '' ),
-						'client_secret' => get_option( 'user_registration_global_paypal_client_secret', '' ),
+						'paypal_mode'       => get_option( 'user_registration_global_paypal_mode', 'test' ),
+						'paypal_email'      => get_option( 'user_registration_global_paypal_email_address', get_option( 'admin_email' ) ),
+						'cancel_url'        => get_option( 'user_registration_global_paypal_cancel_url', home_url() ),
+						'return_url'        => get_option( 'user_registration_global_paypal_return_url', wp_login_url() ),
+						'client_id'         => get_option( 'user_registration_global_paypal_client_id', '' ),
+						'client_secret_set' => ! empty( get_option( 'user_registration_global_paypal_client_secret', '' ) ),
 					),
 					'form'   => array(
 						'paypal_mode'  => ur_get_single_post_meta( $form_id, 'user_registration_paypal_mode', 'test' ),
