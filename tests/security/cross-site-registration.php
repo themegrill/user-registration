@@ -28,9 +28,15 @@ security_assert( ! cross_site( array( 'HTTP_ORIGIN' => 'https://shop.example' ) 
 security_assert( ! cross_site( array( 'HTTP_ORIGIN' => 'http://www.shop.example:8080' ) ), 'The host being visited is accepted' );
 security_assert( ! cross_site( array( 'HTTP_ORIGIN' => 'https://app.example' ) ), 'An origin added through core is accepted' );
 security_assert( ! cross_site( array() ), 'A request with no origin is accepted' );
-security_assert( ! cross_site( array( 'HTTP_ORIGIN' => 'null', 'HTTP_SEC_FETCH_SITE' => 'same-origin' ) ), 'A same origin form with no referrer is accepted' );
+security_assert( ! cross_site( array(
+	'HTTP_ORIGIN'         => 'null',
+	'HTTP_SEC_FETCH_SITE' => 'same-origin',
+) ), 'A same origin form with no referrer is accepted' );
 security_assert( cross_site( array( 'HTTP_ORIGIN' => 'https://evil.example' ) ), 'Another site is refused' );
-security_assert( cross_site( array( 'HTTP_ORIGIN' => 'null', 'HTTP_SEC_FETCH_SITE' => 'cross-site' ) ), 'A sandboxed frame is refused' );
+security_assert( cross_site( array(
+	'HTTP_ORIGIN'         => 'null',
+	'HTTP_SEC_FETCH_SITE' => 'cross-site',
+) ), 'A sandboxed frame is refused' );
 security_assert( cross_site( array( 'HTTP_SEC_FETCH_SITE' => 'cross-site' ) ), 'A cross-site request with no origin is refused' );
 
 $_SERVER = $server;
