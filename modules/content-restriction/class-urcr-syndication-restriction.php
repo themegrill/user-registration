@@ -241,7 +241,7 @@ class URCR_Syndication_Restriction {
 		global $wp_query;
 
 		// URCR_Frontend rewrites the main query's own post object; a secondary loop holds an unrestricted copy.
-		if ( is_singular() && $wp_query->post === $post && (int) get_queried_object_id() === (int) $post->ID ) {
+		if ( is_singular() && isset( $wp_query->post ) && $wp_query->post === $post && (int) get_queried_object_id() === (int) $post->ID ) {
 			return $content;
 		}
 
