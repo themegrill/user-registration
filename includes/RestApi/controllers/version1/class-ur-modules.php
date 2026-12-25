@@ -270,7 +270,7 @@ class UR_Modules {
 						'success' => false,
 						'message' => $status['errorMessage'],
 					),
-					400
+					isset( $status['statusCode'] ) ? $status['statusCode'] : 400
 				);
 			} else {
 
@@ -502,9 +502,10 @@ class UR_Modules {
 		}
 
 		$failed_modules = array();
+		$addon_errors   = array();
 
 		if ( ! empty( $addon_slugs ) ) {
-			$failed_modules = array_merge( $failed_modules, self::ur_bulk_install_addons( $addon_slugs ) );
+			$failed_modules = array_merge( $failed_modules, self::ur_bulk_install_addons( $addon_slugs, $addon_errors ) );
 		}
 
 		if ( ! empty( $feature_slugs ) ) {
@@ -512,13 +513,21 @@ class UR_Modules {
 		}
 
 		if ( count( $failed_modules ) > 0 ) {
+			$failed_names = implode( ', ', $failed_modules );
+			$reasons      = array_unique( array_filter( array_column( $addon_errors, 'errorMessage' ), 'is_string' ) );
+			$refused      = array_column( $addon_errors, 'statusCode' );
+
 			return new \WP_REST_Response(
 				array(
 					'success' => false,
-					/* translators: 1: Failed Addon Names */
-					'message' => sprintf( __( '%1$s activation failed. Please try again sometime later.', 'user-registration' ), implode( ', ', $failed_modules ) ),
+					'message' => empty( $reasons )
+						/* translators: 1: Failed Addon Names */
+						? sprintf( __( '%1$s activation failed. Please try again sometime later.', 'user-registration' ), $failed_names )
+						/* translators: 1: Failed Addon Names 2: Failure reasons */
+						: sprintf( __( '%1$s activation failed. %2$s', 'user-registration' ), $failed_names, implode( ' ', $reasons ) ),
 				),
-				400
+				// A partly successful request is not a refusal, so it keeps the general failure status.
+				count( $refused ) === count( $request['moduleData'] ) ? 403 : 400
 			);
 		} else {
 			return new \WP_REST_Response(
@@ -537,12 +546,13 @@ class UR_Modules {
 	 * @since 1.2.0
 	 *
 	 * @param array $addon_data Datas of addons to activate.
+	 * @param array $errors     Filled with the failed status of each addon that could not be activated.
 	 *
 	 * @see Plugin_Upgrader
 	 *
 	 * @global WP_Filesystem_Base $wp_filesystem Subclass
 	 */
-	public static function ur_bulk_install_addons( $addon_data ) {
+	public static function ur_bulk_install_addons( $addon_data, &$errors = array() ) {
 
 		$failed_addon = array();
 
@@ -559,6 +569,7 @@ class UR_Modules {
 
 			if ( isset( $status['success'] ) && ! $status['success'] ) {
 				array_push( $failed_addon, $name );
+				$errors[] = $status;
 				continue;
 			}
 		}
@@ -712,6 +723,10 @@ class UR_Modules {
 		include_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 
 		if ( file_exists( WP_PLUGIN_DIR . '/' . $plugin ) ) {
+			if ( is_plugin_inactive( $plugin ) && ! self::can_activate_installed_plugin( $plugin ) ) {
+				return self::get_plugin_permission_error( $status );
+			}
+
 			$plugin_data          = get_plugin_data( WP_PLUGIN_DIR . '/' . $plugin );
 			$status['plugin']     = $plugin;
 			$status['pluginName'] = $plugin_data['Name'];
@@ -736,6 +751,10 @@ class UR_Modules {
 				$status['message'] = __( 'Addons activated successfully', 'user-registration' );
 				return $status;
 			}
+		}
+
+		if ( ! current_user_can( 'install_plugins' ) || ! current_user_can( 'activate_plugin', $plugin ) ) {
+			return self::get_plugin_permission_error( $status );
 		}
 
 		$api = json_decode(
@@ -812,6 +831,42 @@ class UR_Modules {
 
 		$status['success'] = true;
 		$status['message'] = __( 'Addon installed Successfully', 'user-registration' );
+		return $status;
+	}
+
+	/**
+	 * Check whether the current user may activate a plugin that is already installed.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $plugin Plugin basename.
+	 *
+	 * @return bool
+	 */
+	private static function can_activate_installed_plugin( $plugin ) {
+		if ( ! current_user_can( 'activate_plugin', $plugin ) ) {
+			return false;
+		}
+
+		// WordPress activates a network-only plugin on every site, and `activate_plugin` does not cover that.
+		return ! is_multisite() || ! is_network_only_plugin( $plugin ) || current_user_can( 'manage_network_plugins' );
+	}
+
+	/**
+	 * Build the failed status returned when the current user may not install or activate a plugin.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $status Status array to track addon installation status.
+	 *
+	 * @return array
+	 */
+	private static function get_plugin_permission_error( $status ) {
+		$status['success']      = false;
+		$status['statusCode']   = 403;
+		$status['errorCode']    = 'plugin_permission_denied';
+		$status['errorMessage'] = __( 'You are not allowed to install or activate plugins on this site.', 'user-registration' );
+
 		return $status;
 	}
 
