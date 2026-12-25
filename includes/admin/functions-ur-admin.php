@@ -438,7 +438,13 @@ function ur_admin_form_settings( $form_id = 0 ) {
 
 	$arguments = ur_admin_form_settings_fields( $form_id );
 
+	$has_membership_field = check_membership_field_in_form( $form_id );
+
 	foreach ( $arguments as $args ) {
+		if ( 'user_registration_form_setting_default_user_role' === $args['id'] ) {
+			$args['description'] = '<span class="ur-role-membership-notice"' . ( $has_membership_field ? '' : ' style="display:none"' ) . '>' . esc_html__( 'This role applies until the membership is activated. Once activated, the role configured in the membership takes precedence.', 'user-registration' ) . '</span>';
+		}
+
 		user_registration_form_settings_field( $args['id'], $args );
 	}
 

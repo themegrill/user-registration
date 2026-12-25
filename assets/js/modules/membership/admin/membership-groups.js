@@ -406,6 +406,9 @@
 				e.stopPropagation();
 				membership_group_object.delete_single_membership_group($(this));
 			});
+			var toggle_form_role_notice = function (has_membership_field) {
+				$(".ur-role-membership-notice").toggle(has_membership_field);
+			};
 			$(document).on("ur_new_field_created", function () {
 				var paypal_settings = $("#paypal-standard-settings"),
 					stripe_settings = $("#stripe-settings"),
@@ -421,6 +424,7 @@
 					).length
 				) {
 					user_registration_form_builder_data.form_has_membership_field = true;
+					toggle_form_role_notice(true);
 					paypal_settings.addClass("disabled");
 					stripe_settings.addClass("disabled");
 					//➔ disable payment form settings on membership field added to the form.
@@ -463,6 +467,7 @@
 			$(document).on("ur_field_removed", function (event, data) {
 				if (data.fieldKey === "membership") {
 					user_registration_form_builder_data.form_has_membership_field = false;
+					toggle_form_role_notice(false);
 
 					//➔ enable payment form settings on membership field removal.
 					var payment_form_settings = $(
