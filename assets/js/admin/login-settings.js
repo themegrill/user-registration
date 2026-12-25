@@ -473,7 +473,7 @@
 		// If in Form Settings tab and section_id is provided, switch to that section
 		if (tab_id === "ur-tab-login-form-settings" && section_id) {
 			var $section_nav_item = $(
-				".form-settings-tab[id='" +
+				".form-settings-tab[data-panel-id='" +
 					section_id +
 					"'], a[href='#" +
 					section_id +

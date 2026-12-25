@@ -510,6 +510,8 @@ jQuery(function ($) {
 	$(document).ready(function () {
 		$(document).trigger("init_perfect_scrollbar");
 
+		// Sidebar tabs get a prefixed id so the settings panel keeps the only copy of the original id.
+		var nav_id_prefix = "ur-settings-nav-";
 		var fields_panel = $(".ur-selected-inputs");
 		var form_settings_section = $(".ur-registered-inputs nav").find(
 			"#ur-tab-field-settings , #ur-tab-login-form-settings"
@@ -533,6 +535,9 @@ jQuery(function ($) {
 					var appending_text = $(el).find(".ur-integration").text();
 					form_settings_section.append(
 						'<div id="' +
+							nav_id_prefix +
+							appending_id +
+							'" data-panel-id="' +
 							appending_id +
 							'" class="form-settings-tab">' +
 							appending_text +
@@ -554,9 +559,12 @@ jQuery(function ($) {
 
 							if ("undefined" != typeof appending_ids) {
 								$("#ur-tab-field-settings")
-									.find("#integration-settings")
+									.find("#" + nav_id_prefix + "integration-settings")
 									.append(
 										'<div id="' +
+											nav_id_prefix +
+											appending_ids +
+											'" data-panel-id="' +
 											appending_ids +
 											'" class="' +
 											classes +
@@ -597,13 +605,16 @@ jQuery(function ($) {
 						$(document)
 							.find(".ur-nav-premium")
 							.each(function () {
-								if ($(this).attr("id") === appending_id) {
+								if ($(this).data("panel-id") === appending_id) {
 									classToAdd += " ur-nav-premium";
 								}
 							});
 
 						divToAppend =
 							'<div id="' +
+							nav_id_prefix +
+							appending_id +
+							'" data-panel-id="' +
 							appending_id +
 							'" class="form-settings-tab ' +
 							classToAdd +
@@ -639,6 +650,9 @@ jQuery(function ($) {
 						) {
 							divToAppend =
 								'<div id="' +
+								nav_id_prefix +
+								appending_id +
+								'" data-panel-id="' +
 								appending_id +
 								'" class="form-settings-tab ' +
 								classToAdd +
@@ -656,7 +670,7 @@ jQuery(function ($) {
 				$(el).hide();
 			});
 
-		form_settings_section.find("#integration-settings").on("click", function (e) {
+		form_settings_section.find("#" + nav_id_prefix + "integration-settings").on("click", function (e) {
 			e.stopImmediatePropagation();
 
 			$(this)
@@ -695,7 +709,7 @@ jQuery(function ($) {
 						.hide();
 					$(this)
 						.closest("#ur-tab-field-settings")
-						.find("#general-settings")
+						.find("#" + nav_id_prefix + "general-settings")
 						.trigger("click");
 
 					$(this).remove();
@@ -703,7 +717,9 @@ jQuery(function ($) {
 		});
 
 		// Add active class to general settings and form-settings-tab for all settings.
-		form_settings_section.find("#general-settings").addClass("active");
+		form_settings_section
+			.find("#" + nav_id_prefix + "general-settings")
+			.addClass("active");
 		fields_panel.find("#ur-field-all-settings div#general-settings").show();
 
 		form_settings_section
@@ -712,11 +728,15 @@ jQuery(function ($) {
 				if ($(this).hasClass("ur-nav-premium")) {
 					if (
 						$(document).find(
-							".form-settings-sub-tab#" + $(this).attr("id")
+							".form-settings-sub-tab[data-panel-id='" +
+								$(this).data("panel-id") +
+								"']"
 						).length
 					) {
 						var node = $(document).find(
-							".form-settings-sub-tab#" + $(this).attr("id")
+							".form-settings-sub-tab[data-panel-id='" +
+								$(this).data("panel-id") +
+								"']"
 						);
 
 						var icon =
@@ -865,7 +885,7 @@ jQuery(function ($) {
 						// Do Nothing here.
 					});
 				} else {
-					this_id = $(this).attr("id");
+					this_id = $(this).data("panel-id");
 					// Remove all active classes initially.
 					$(this).siblings().removeClass("active");
 
@@ -920,7 +940,7 @@ jQuery(function ($) {
 		var hasMembership =
 			$(".ur-input-grids").find('.ur-field[data-field-key="membership"]')
 				.length > 0;
-		var $tab = $("#ur-tab-field-settings > #field-sync-settings");
+		var $tab = $("#ur-tab-field-settings > #ur-settings-nav-field-sync-settings");
 		var $panel = $("form #ur-field-all-settings > #field-sync-settings");
 
 		if (!$tab.length && !$panel.length) {
@@ -931,7 +951,9 @@ jQuery(function ($) {
 
 		if (!hasMembership) {
 			if ($tab.hasClass("active")) {
-				$("#ur-tab-field-settings > #general-settings").trigger("click");
+				$(
+					"#ur-tab-field-settings > #ur-settings-nav-general-settings"
+				).trigger("click");
 			}
 			$panel.hide();
 		}
