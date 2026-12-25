@@ -1530,8 +1530,9 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 								<tr>
 									<?php
 									foreach ( $extra_details as $id => $data ) {
+										$display_value = ( 'registered_on' === $id && $user->user_registered === $data['value'] ) ? ur_format_registered_date( $data['value'] ) : $data['value'];
 										?>
-										<td class="<?php echo isset( $data['class'] ) ? esc_attr( $data['class'] ) : ''; ?>"><?php echo esc_html( $data['value'] ); ?></td>
+										<td class="<?php echo isset( $data['class'] ) ? esc_attr( $data['class'] ) : ''; ?>"><?php echo esc_html( $display_value ); ?></td>
 										<?php
 									}
 									?>

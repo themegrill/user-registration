@@ -606,7 +606,7 @@ if ( ! class_exists( 'User_Registration_Users_ListTable' ) ) {
 							$row .= ur_get_user_registered_source( $user_object->ID );
 							break;
 						case 'user_registered':
-							$row .= $user_object->user_registered;
+							$row .= esc_html( ur_format_registered_date( $user_object->user_registered ) );
 							break;
 						case 'actions':
 							$row .= $this->row_actions( $actions, true );
