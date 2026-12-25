@@ -2284,6 +2284,11 @@ class AJAX {
 			}
 		}
 
+		// Reject an unsupported gateway before the profile, order or subscription is written.
+		if ( empty( $membership_metas ) || ! ( new MembershipService() )->is_valid_payment_method_for_membership( $membership_metas, $selected_pg ) ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid payment method for this membership.', 'user-registration' ) ) );
+		}
+
 		if ( isset( $_POST['form_data'] ) && ! empty( $_POST['form_data'] ) ) {
 			$single_field = array();
 			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) );
