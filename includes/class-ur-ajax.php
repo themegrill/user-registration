@@ -1594,6 +1594,8 @@ class UR_AJAX {
 	 * @since 1.1.2
 	 */
 	public static function rated() {
+		check_ajax_referer( 'user_registration_rated', 'security' );
+
 		if ( ! current_user_can( 'manage_user_registration' ) ) {
 			wp_die( - 1 );
 		}
