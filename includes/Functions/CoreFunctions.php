@@ -1013,7 +1013,8 @@ if ( ! function_exists( 'urm_is_payment_gateway_configured' ) ) {
 		switch ( $gateway_key ) {
 			case 'paypal':
 				$mode                 = get_option( 'user_registration_global_paypal_mode', 'test' ) == 'test' ? 'test' : 'live';
-				$paypal_email         = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode ), get_option( 'user_registration_global_paypal_email_address' ) );
+				$paypal_email         = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode ) );
+				$paypal_email         = $paypal_email ? $paypal_email : get_option( 'user_registration_global_paypal_email_address' );
 				$paypal_client_id     = get_option( sprintf( 'user_registration_global_paypal_%s_client_id', $mode ), get_option( 'user_registration_global_paypal_client_id' ) );
 				$paypal_client_secret = get_option( sprintf( 'user_registration_global_paypal_%s_client_secret', $mode ), get_option( 'user_registration_global_paypal_client_secret' ) );
 

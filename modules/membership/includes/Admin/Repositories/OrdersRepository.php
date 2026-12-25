@@ -108,6 +108,41 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	}
 
 	/**
+	 * Count orders and add up their amounts by plan and status.
+	 *
+	 * Optional keys: membership_id, date_from and date_to (Y-m-d).
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param array $args Filters.
+	 *
+	 * @return array Rows with item_id, status, orders and amount. Empty when the table is missing.
+	 */
+	public function get_summary( $args ) {
+		global $wpdb;
+
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $this->table ) ) !== $this->table ) {
+			return array();
+		}
+
+		$sql = "SELECT urmo.item_id, urmo.status, COUNT(*) AS orders, SUM(urmo.total_amount) AS amount FROM $this->table urmo WHERE 1 = 1";
+
+		if ( isset( $args['membership_id'] ) ) {
+			$sql .= $wpdb->prepare( ' AND urmo.item_id = %d', $args['membership_id'] );
+		}
+		if ( isset( $args['date_from'] ) ) {
+			$sql .= $wpdb->prepare( ' AND DATE(urmo.created_at) >= %s', $args['date_from'] );
+		}
+		if ( isset( $args['date_to'] ) ) {
+			$sql .= $wpdb->prepare( ' AND DATE(urmo.created_at) <= %s', $args['date_to'] );
+		}
+
+		$result = $this->wpdb()->get_results( $sql . ' GROUP BY urmo.item_id, urmo.status', ARRAY_A );
+
+		return ! $result ? array() : $result;
+	}
+
+	/**
 	 * Create a new order
 	 *
 	 * @param $data
@@ -198,7 +233,42 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 			$result['created_at']       = $payment_date;
 		}
 
+		if ( ! empty( $result ) ) {
+			// Deferred Stripe upgrades leave urms.coupon empty until payment; the pending order already
+			// holds the claim (and sometimes coupon_data). Prefer those so create_subscription() still
+			// applies 100%/partial coupons. Refs themegrill/user-registration-pro#2157.
+			$result['coupon'] = $this->resolve_order_coupon( $order_id, $result['coupon'] ?? '' );
+		}
+
 		return ! $result ? array() : $result;
+	}
+
+	/**
+	 * Coupon code for an order: prefer order-scoped markers over the live subscription column.
+	 *
+	 * @param int    $order_id            Order ID.
+	 * @param string $subscription_coupon Fallback from urms.coupon (may be empty on deferred upgrades).
+	 * @return string
+	 * @since 5.3.4
+	 */
+	public function resolve_order_coupon( $order_id, $subscription_coupon = '' ) {
+		$claim = $this->get_order_meta_by_order_id_and_meta_key( $order_id, 'urm_coupon_usage_claim' );
+
+		if ( ! empty( $claim['meta_value'] ) ) {
+			return sanitize_text_field( $claim['meta_value'] );
+		}
+
+		$coupon_data_meta = $this->get_order_meta_by_order_id_and_meta_key( $order_id, 'coupon_data' );
+
+		if ( ! empty( $coupon_data_meta['meta_value'] ) ) {
+			$decoded = json_decode( $coupon_data_meta['meta_value'], true );
+
+			if ( ! empty( $decoded['coupon_code'] ) ) {
+				return sanitize_text_field( $decoded['coupon_code'] );
+			}
+		}
+
+		return is_string( $subscription_coupon ) ? sanitize_text_field( $subscription_coupon ) : '';
 	}
 
 	public function get_order_metas( $order_id ) {
@@ -375,6 +445,111 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		return 1 === count( (array) $results ) ? $results[0] : array();
 	}
 
+	/**
+	 * Complete a pending or failed order, and only that order.
+	 *
+	 * The status is part of the WHERE clause, so a concurrent confirmation that already
+	 * completed the row changes nothing and returns 0. Callers must send the payment
+	 * email only when a row was claimed.
+	 *
+	 * @param int         $order_id       Order ID.
+	 * @param string|null $transaction_id PaymentIntent to store. Null leaves the current value.
+	 * @return int|false Rows matched, or false when the write fails.
+	 */
+	public function complete_open_order( $order_id, $transaction_id = null ) {
+		$order_id = absint( $order_id );
+		if ( ! $order_id ) {
+			return false;
+		}
+
+		if ( null === $transaction_id ) {
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Internal table name; values are bound by prepare().
+			$result = $this->wpdb()->query(
+				$this->wpdb()->prepare(
+					"UPDATE {$this->table} SET status = %s WHERE ID = %d AND status IN ('pending','failed','')",
+					'completed',
+					$order_id
+				)
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		} else {
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Internal table name; values are bound by prepare().
+			$result = $this->wpdb()->query(
+				$this->wpdb()->prepare(
+					"UPDATE {$this->table} SET status = %s, transaction_id = %s WHERE ID = %d AND status IN ('pending','failed','')",
+					'completed',
+					sanitize_text_field( $transaction_id ),
+					$order_id
+				)
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+
+		if ( false !== $result && $result > 0 ) {
+			$this->settle_coupon_claim( $order_id, 'completed' );
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Remember that a completed signup order still owes its payment email.
+	 *
+	 * Written immediately after the order is claimed, so a crash before the email
+	 * leaves a marker the next delivery can finish.
+	 *
+	 * @param int    $order_id Order ID.
+	 * @param string $kind     `upgrade` or `payment`.
+	 * @return bool
+	 */
+	public function mark_stripe_payment_email_due( $order_id, $kind ) {
+		$order_id = absint( $order_id );
+		if ( ! $order_id ) {
+			return false;
+		}
+
+		if ( '' !== $this->get_stripe_payment_email_due( $order_id ) ) {
+			return true;
+		}
+
+		$inserted = $this->update_order_meta(
+			array(
+				'order_id'   => $order_id,
+				'meta_key'   => 'urm_stripe_payment_email_due', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- order meta key, not a query filter.
+				'meta_value' => 'upgrade' === $kind ? 'upgrade' : 'payment', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- stored marker, not a query filter.
+			)
+		);
+
+		return false !== $inserted;
+	}
+
+	/**
+	 * The payment-email marker for an order, or an empty string when none is waiting.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return string `upgrade`, `payment`, or ''.
+	 */
+	public function get_stripe_payment_email_due( $order_id ) {
+		$meta = $this->get_order_meta_by_order_id_and_meta_key( absint( $order_id ), 'urm_stripe_payment_email_due' );
+
+		return (string) ( $meta['meta_value'] ?? '' );
+	}
+
+	/**
+	 * Drop the payment-email marker once the email has been handed to the mailer.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return bool|int|array
+	 */
+	public function clear_stripe_payment_email_due( $order_id ) {
+		return $this->delete_order_meta(
+			array(
+				'order_id' => absint( $order_id ),
+				'meta_key' => 'urm_stripe_payment_email_due', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- keyed delete on the order meta table.
+			)
+		);
+	}
+
 	public function get_all_delayed_orders( $date ) {
 		$users_meta_table = TableList::users_meta_table();
 
@@ -451,8 +626,14 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		return $order_id;
 	}
 
+	/**
+	 * Insert one order meta row.
+	 *
+	 * @param array $order_meta Row with order_id, meta_key and meta_value.
+	 * @return int|false Rows inserted, or false when the insert failed.
+	 */
 	public function update_order_meta( $order_meta ) {
-		$this->wpdb()->insert(
+		return $this->wpdb()->insert(
 			TableList::order_meta_table(),
 			$order_meta
 		);
@@ -490,6 +671,49 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		if ( $deleted && 'completed' !== $status && function_exists( 'ur_release_coupon_usage' ) ) {
 			ur_release_coupon_usage( $claim['meta_value'] );
 		}
+	}
+
+	/**
+	 * Delete an order, first giving back any coupon use it still holds.
+	 *
+	 * An order that still has its claim marker never finished, so deleting it must not strand the use.
+	 *
+	 * @param int $id Order ID.
+	 * @return bool|int|\mysqli_result|null
+	 * @since 5.3.4
+	 */
+	public function delete( $id ) {
+		$this->settle_coupon_claim( $id, 'failed' );
+
+		return parent::delete( $id );
+	}
+
+	/**
+	 * Tie a coupon use claimed at checkout to the order it paid for.
+	 *
+	 * A completed order (free or fully discounted) keeps the use; any other order stores the claim
+	 * marker so settle_coupon_claim() can return the use when it fails. Returns false, with the use
+	 * already given back, when there is no order or the marker could not be saved.
+	 *
+	 * @param string      $coupon_code Claimed coupon code.
+	 * @param array|false $order       The created order row, or false when creation failed.
+	 * @return bool True when the claim is accounted for by the order.
+	 * @since 5.3.4
+	 */
+	public function keep_coupon_claim( $coupon_code, $order ) {
+		$kept = ! empty( $order ) && ( 'completed' === $order['status'] || false !== $this->update_order_meta(
+			array(
+				'order_id'   => $order['ID'],
+				'meta_key'   => 'urm_coupon_usage_claim', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- insert into the order meta table.
+				'meta_value' => $coupon_code, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- insert into the order meta table.
+			)
+		) );
+
+		if ( ! $kept ) {
+			ur_release_coupon_usage( $coupon_code );
+		}
+
+		return $kept;
 	}
 
 	/**

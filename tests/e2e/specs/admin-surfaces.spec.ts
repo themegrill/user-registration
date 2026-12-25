@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ensureFirstRun, ensureMembershipEnabled } from "../support/urm";
+import { ensureFirstRun, ensureMembershipEnabled, firstFormId } from "../support/urm";
 import { gotoAdminPage, loginAsAdmin, restNonce } from "../support/wp";
 
 const WIZARD_API = "/index.php?rest_route=/user-registration/v1/getting-started";
@@ -170,5 +170,24 @@ test.describe("admin surfaces @fresh", () => {
         });
       }
     }
+  });
+
+  /**
+   * @area    admin
+   * @tier    fresh
+   * @guards  #1636
+   * @source  write-spec 2026-11-30
+   * @why     The locked-field popup listed the discontinued ThemeGrill Agency plan. Guards the
+   *          popup naming only the lowest plan; does not assert the video or the upgrade button.
+   */
+  test("locked Invitation Code popup names only the Plus plan and above @fresh @admin", async ({ page }) => {
+    const formId = await firstFormId(page);
+    await gotoAdminPage(page, "add-new-registration", `&edit-registration=${formId}`);
+
+    await page.locator('[data-field-id="user_registration_invite_code"]').click();
+
+    const popup = page.locator(".user-registration-locked-field");
+    await expect(popup).toContainText("Invitation Code is available on the Plus Plan and above.");
+    await expect(popup).not.toContainText(/agency|professional/i);
   });
 });

@@ -48,11 +48,6 @@
 				}
 			});
 		},
-		init_inputMask: function () {
-			if (typeof $.fn.inputmask !== "undefined") {
-				$(".ur-masked-input").inputmask();
-			}
-		},
 		init_tooltipster: function () {
 			if (typeof tooltipster !== "undefined") {
 				var tooltipster_args = {
@@ -71,7 +66,10 @@
 						}
 					}
 				};
-				$(".user-registration-help-tip").tooltipster(tooltipster_args);
+				// Tooltipster passes this attribute to $(), which parses markup, so drop it first.
+				$(".user-registration-help-tip")
+					.removeAttr("data-tooltip-content")
+					.tooltipster(tooltipster_args);
 			}
 		},
 		/**

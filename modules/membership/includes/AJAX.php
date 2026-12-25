@@ -130,62 +130,24 @@ class AJAX {
 			$rule_data = is_array( $data['urcr_membership_access_rule_data'] ) ? $data['urcr_membership_access_rule_data'] : json_decode( $data['urcr_membership_access_rule_data'], true );
 		}
 
-		$is_stripe_enabled = urm_is_payment_gateway_configured( 'stripe' );
-		$data              = $membership->prepare_membership_post_data( $data );
+		// The saving itself is shared with the AI abilities.
+		$result = $membership->create_membership_plan( $data, $rule_data );
 
-		if ( isset( $data['status'] ) && ! $data['status'] ) {
+		if ( empty( $result['status'] ) ) {
 			wp_send_json_error(
 				array(
-					'message' => $data['message'],
+					'message' => $result['message'],
 				)
 			);
 		}
 
-		$data = apply_filters( 'ur_membership_after_create_membership_data_prepare', $data );
+		$response = array(
+			'membership_id' => $result['membership_id'],
+			'message'       => esc_html__( 'Successfully created the membership . ', 'user-registration' ),
+		);
 
-		$new_membership_ID = wp_insert_post( $data['post_data'] );
-
-		if ( $new_membership_ID ) {
-			if ( ! empty( $data['post_meta_data'] ) ) {
-				foreach ( $data['post_meta_data'] as $datum ) {
-					add_post_meta( $new_membership_ID, $datum['meta_key'], $datum['meta_value'] );
-				}
-			}
-			$meta_data = json_decode( $data['post_meta_data']['ur_membership']['meta_value'], true );
-
-			if ( $is_stripe_enabled && 'free' !== $meta_data['type'] ) {
-				$stripe_service        = new StripeService();
-				$data['membership_id'] = $new_membership_ID;
-				$membership_repository = new MembershipRepository();
-				$membership            = $membership_repository->get_single_membership_by_ID( $new_membership_ID );
-				try {
-					$stripe_service->sync_product_and_price_in_stripe( $membership );
-				} catch ( \Exception $e ) {
-					wp_delete_post( $new_membership_ID, true );
-					wp_send_json_error( array( 'message' => $e->getMessage() ) );
-				}
-			}
-
-			// Create or update content access rule if rule data provided
-			if ( $rule_data && function_exists( 'urcr_create_or_update_membership_rule' ) ) {
-				$_POST['urcr_membership_access_rule_data'] = wp_unslash( json_encode( $rule_data ) );
-				urcr_create_or_update_membership_rule( $new_membership_ID, $rule_data );
-			}
-
-			$response = array(
-				'membership_id' => $new_membership_ID,
-				'message'       => esc_html__( 'Successfully created the membership . ', 'user-registration' ),
-			);
-
-			$response = apply_filters( 'ur_membership_before_create_membership_response', $response );
-			wp_send_json_success( $response );
-		} else {
-			wp_send_json_error(
-				array(
-					'message' => esc_html__( 'Sorry! There was an unexpected error while saving the membership data . ', 'user-registration' ),
-				)
-			);
-		}
+		$response = apply_filters( 'ur_membership_before_create_membership_response', $response );
+		wp_send_json_success( $response );
 	}
 
 	/**
@@ -210,9 +172,8 @@ class AJAX {
 		}
 		ur_membership_verify_nonce( 'ur_membership' );
 
-		$membership         = new MembershipService();
-		$data               = isset( $_POST['membership_data'] ) ? (array) json_decode( wp_unslash( $_POST['membership_data'] ), true ) : array();
-		$membership_details = $membership->get_membership_details( $_POST['membership_id'] );
+		$membership = new MembershipService();
+		$data       = isset( $_POST['membership_data'] ) ? (array) json_decode( wp_unslash( $_POST['membership_data'] ), true ) : array();
 		// Get rule data from POST if available (check both in POST directly and in membership_data)
 		$rule_data = null;
 		if ( isset( $_POST['urcr_membership_access_rule_data'] ) && ! empty( $_POST['urcr_membership_access_rule_data'] ) ) {
@@ -220,95 +181,24 @@ class AJAX {
 			$rule_data     = json_decode( $rule_data_raw, true );
 		}
 
-		$is_stripe_enabled = urm_is_payment_gateway_configured( 'stripe' );
-		$is_mollie_enabled = urm_is_payment_gateway_configured( 'mollie' );
+		// The saving itself is shared with the AI abilities.
+		$result = $membership->update_membership_plan( $data, $rule_data );
 
-		$data = $membership->prepare_membership_post_data( $data );
-
-		if ( isset( $data['status'] ) && ! $data['status'] ) {
+		if ( empty( $result['status'] ) ) {
 			wp_send_json_error(
 				array(
-					'message' => $data['message'],
+					'message' => $result['message'],
 				)
 			);
 		}
 
-		$data = apply_filters( 'ur_membership_after_create_membership_data_prepare', $data );
+		$response = array(
+			'membership_id' => $result['membership_id'],
+			'message'       => esc_html__( 'Successfully updated the membership data.', 'user-registration' ),
+		);
 
-		if ( $is_stripe_enabled ) {
-			$meta_data_check = json_decode( $data['post_meta_data']['ur_membership']['meta_value'], true );
-			if (
-				'free' !== $meta_data_check['type'] &&
-				isset( $meta_data_check['subscription']['duration'], $meta_data_check['subscription']['value'] ) &&
-				'year' === $meta_data_check['subscription']['duration'] &&
-				(int) $meta_data_check['subscription']['value'] > 3
-			) {
-				wp_send_json_error(
-					array(
-						'message' => __( 'Stripe does not support yearly subscription periods greater than 3 years.', 'user-registration' ),
-					)
-				);
-			}
-		}
-
-		$updated_ID = wp_insert_post( $data['post_data'] );
-
-		if ( $updated_ID ) {
-			if ( ! empty( $data['post_meta_data'] ) ) {
-				foreach ( $data['post_meta_data'] as $datum ) {
-					update_post_meta( $updated_ID, $datum['meta_key'], $datum['meta_value'] );
-				}
-			}
-
-			$meta_data = json_decode( $data['post_meta_data']['ur_membership']['meta_value'], true );
-
-			if ( $is_stripe_enabled && 'free' !== $meta_data['type'] ) {
-				$stripe_service = new StripeService();
-				try {
-					$stripe_result = $stripe_service->sync_product_and_price_in_stripe(
-						array(
-							'ID'         => $updated_ID,
-							'post_title' => $data['post_data']['post_title'],
-							'meta_value' => $meta_data,
-						)
-					);
-
-					if ( empty( $stripe_result['success'] ) ) {
-						wp_send_json_error(
-							array(
-								'message' => $stripe_result['message']
-									?? __( 'Could not update product/price in Stripe.', 'user-registration' ),
-							)
-						);
-					}
-				} catch ( \Exception $e ) {
-					wp_send_json_error(
-						array(
-							'message' => $e->getMessage(),
-						)
-					);
-				}
-			}
-
-			// Create or update content access rule if rule data provided
-			if ( $rule_data && function_exists( 'urcr_create_or_update_membership_rule' ) ) {
-				urcr_create_or_update_membership_rule( $updated_ID, $rule_data );
-			}
-
-			$response = array(
-				'membership_id' => $updated_ID,
-				'message'       => esc_html__( 'Successfully updated the membership data.', 'user-registration' ),
-			);
-
-			$response = apply_filters( 'ur_membership_before_create_membership_response', $response );
-			wp_send_json_success( $response );
-		} else {
-			wp_send_json_error(
-				array(
-					'message' => esc_html__( 'Sorry! There was an unexpected error while saving the membership data . ', 'user-registration' ),
-				)
-			);
-		}
+		$response = apply_filters( 'ur_membership_before_create_membership_response', $response );
+		wp_send_json_success( $response );
 	}
 
 	/**
@@ -859,8 +749,8 @@ class AJAX {
 
 	/**
 	 * Verify a logged-out payment confirmation belongs to the browser that created
-	 * this pending registration: the cookie must match the signup transient, or
-	 * (UR-4727) the server-recomputed HMAC when the transient was cleared mid-flow.
+	 * this pending registration: the cookie must match the random token kept in user meta
+	 * at signup; fails closed once that token has expired or been cleared.
 	 *
 	 * @param int $member_id Pending member/user ID.
 	 * @return bool
@@ -869,19 +759,38 @@ class AJAX {
 		$cookie_key   = 'urm_pending_login_' . $member_id;
 		$cookie_token = isset( $_COOKIE[ $cookie_key ] ) ? wp_unslash( $_COOKIE[ $cookie_key ] ) : '';
 
-		if ( empty( $cookie_token ) ) {
+		if ( ! is_string( $cookie_token ) || '' === $cookie_token ) {
 			return false;
 		}
 
-		$saved_hash = get_transient( $cookie_key );
-		if ( ! empty( $saved_hash ) && hash_equals( (string) $saved_hash, (string) $cookie_token ) ) {
-			return true;
+		$saved_token = ur_get_pending_member_token( $member_id );
+
+		return '' !== $saved_token && hash_equals( $saved_token, $cookie_token );
+	}
+
+	/**
+	 * Whether this payment should sign the member in.
+	 *
+	 * Auto login is for a visitor who just registered. A member who is already
+	 * signed in must keep that session: login_member() rotates the auth cookie
+	 * and the payment nonce already on the page stops matching.
+	 *
+	 * @param int  $member_id  Member user ID.
+	 * @param bool $payment_ok Whether the payment succeeded.
+	 * @return bool
+	 */
+	private static function should_auto_login_after_payment( $member_id, $payment_ok ) {
+		$member_id = absint( $member_id );
+
+		if ( ! $payment_ok || 1 > $member_id ) {
+			return false;
 		}
 
-		// Fallback: transient gone but the cookie still proves this browser registered.
-		$expected_hash = hash_hmac( 'sha256', (string) $member_id, wp_salt( 'auth' ) );
+		if ( 'auto_login' !== ur_get_user_login_option( $member_id ) ) {
+			return false;
+		}
 
-		return hash_equals( $expected_hash, (string) $cookie_token );
+		return get_current_user_id() !== $member_id;
 	}
 
 	public static function confirm_payment() {
@@ -913,9 +822,24 @@ class AJAX {
 		$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $selected_membership_id, $membership_process['multiple'] );
 		$is_renewing            = absint( $member_latest_order['item_id'] ?? 0 ) === $current_membership_id && ! empty( $membership_process['renew'] ) && in_array( $current_membership_id, $membership_process['renew'] );
 
-		if ( ! $has_pending_order && ! $is_upgrading && ! $is_renewing && ! $is_purchasing_multiple ) {
+		$payment_status  = sanitize_text_field( wp_unslash( $_POST['payment_status'] ?? '' ) );
+		$payment_result  = isset( $_POST['payment_result'] ) && is_array( $_POST['payment_result'] ) ? $_POST['payment_result'] : array();
+		$submitted_pi_id = sanitize_text_field( wp_unslash( $payment_result['paymentIntent']['id'] ?? '' ) );
+		if ( '' === $submitted_pi_id || 0 === strpos( $submitted_pi_id, 'sub_' ) ) {
+			$submitted_pi_id = sanitize_text_field( wp_unslash( $payment_result['latest_invoice']['payment_intent']['id'] ?? '' ) );
+		}
+		// A Stripe invoice webhook can finish a 3DS signup before the browser's confirm_payment arrives; let it through to session/Stripe verification so auto-login and redirect still succeed.
+		$is_webhook_completed_order = 'succeeded' === $payment_status
+			&& '' !== $submitted_pi_id
+			&& ! empty( $member_latest_order )
+			&& 'completed' === ( $member_latest_order['status'] ?? '' )
+			&& 'stripe' === ( $member_latest_order['payment_method'] ?? '' )
+			&& ! empty( $member_latest_order['transaction_id'] )
+			&& hash_equals( (string) $member_latest_order['transaction_id'], $submitted_pi_id );
+
+		if ( ! $has_pending_order && ! $is_webhook_completed_order && ! $is_upgrading && ! $is_renewing && ! $is_purchasing_multiple ) {
 			// The failed attempt already discarded the pending registration; show the card error instead of a generic one.
-			$failed_message = 'failed' === sanitize_text_field( wp_unslash( $_POST['payment_status'] ?? '' ) ) && ! empty( $_POST['payment_result']['error']['message'] ) ? sanitize_text_field( wp_unslash( $_POST['payment_result']['error']['message'] ) ) : '';
+			$failed_message = 'failed' === $payment_status && ! empty( $payment_result['error']['message'] ) ? sanitize_text_field( wp_unslash( $payment_result['error']['message'] ) ) : '';
 
 			wp_send_json_error(
 				array(
@@ -942,7 +866,6 @@ class AJAX {
 			}
 		}
 		$stripe_service = new StripeService();
-		$payment_status = sanitize_text_field( $_POST['payment_status'] );
 
 		$update_stripe_order = $stripe_service->update_order( $_POST );
 
@@ -952,23 +875,12 @@ class AJAX {
 			( new MembersService() )->maybe_grant_pending_role( $member_id );
 
 			if ( $is_upgrading ) {
-				$next_subscription     = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
-				$previous_subscription = get_user_meta( $member_id, 'urm_previous_subscription_data', true );
-				$is_delayed            = ! empty( $next_subscription['delayed_until'] );
-				if ( ! empty( $previous_subscription ) && ! $is_delayed ) {
-					$previous_subscription = json_decode( $previous_subscription, true );
-					$previous_order        = json_decode( get_user_meta( $member_id, 'urm_previous_order_data', true ), true );
-					$subscription_service  = new SubscriptionService();
-					$subscription_service->cancel_subscription( is_array( $previous_order ) ? $previous_order : array(), $previous_subscription, true );
-					delete_user_meta( $member_id, 'urm_next_subscription_data' );
-					delete_user_meta( $member_id, 'urm_previous_subscription_data' );
-					delete_user_meta( $member_id, 'urm_previous_order_data' );
-				}
+				$stripe_service->cancel_previous_upgrade_subscription( $member_id );
 			}
 
 			$form_response = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array();
 			$data          = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() );
-			if ( 'auto_login' === ur_get_user_login_option( $member_id ) && 'failed' !== $payment_status ) {
+			if ( self::should_auto_login_after_payment( $member_id, 'failed' !== $payment_status ) ) {
 				$members_service = new MembersService();
 				$password        = isset( $data['password'] ) ? $data['password'] : '';
 				$logged_in       = $members_service->login_member( $member_id, true, $password );
@@ -983,6 +895,7 @@ class AJAX {
 			}
 
 			delete_transient( 'urm_pending_login_' . $member_id );
+			ur_clear_pending_member_session( $member_id );
 			$response = array(
 				'message'                => $update_stripe_order['message'] ?? '',
 				'is_upgrading'           => ur_string_to_bool( $is_upgrading ),
@@ -1220,7 +1133,7 @@ class AJAX {
 
 			$data = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() );
 
-			if ( $subscription_is_active && 'auto_login' === ur_get_user_login_option( $member_id ) ) {
+			if ( self::should_auto_login_after_payment( $member_id, $subscription_is_active ) ) {
 				$members_service = new MembersService();
 				$logged_in       = $members_service->login_member( $member_id, true, isset( $data['password'] ) ? $data['password'] : '' );
 				if ( ! $logged_in ) {
@@ -1258,122 +1171,17 @@ class AJAX {
 
 		ur_membership_verify_nonce( 'ur_membership_subscription' );
 
-		$subscription_data = $_POST;  // phpcs:ignore WordPress.Security.NonceVerification.Missing -- L:750
+		$result = ( new SubscriptionService() )->create_admin_subscription( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
 
-		if ( empty( $subscription_data['member'] ) || empty( $subscription_data['plan'] ) ) {
+		if ( is_wp_error( $result ) ) {
 			wp_send_json_error(
 				array(
-					'message' => __( 'Please fill in all required fields.', 'user-registration' ),
+					'message' => $result->get_error_message(),
 				)
 			);
 		}
 
-		$subscription_repository = new SubscriptionRepository();
-
-		$membership_id   = absint( $subscription_data['plan'] );
-		$membership      = get_post( $membership_id );
-		$membership_meta = json_decode( wp_unslash( get_post_meta( $membership_id, 'ur_membership', true ) ), true );
-
-		if ( ! $membership || empty( $membership_meta ) ) {
-			wp_send_json_error(
-				array(
-					'message' => __( 'Invalid membership plan selected.', 'user-registration' ),
-				)
-			);
-		}
-
-		$is_recurring = isset( $membership_meta['type'] ) && 'subscription' === $membership_meta['type'];
-		if ( $is_recurring ) {
-			if ( empty( $subscription_data['expiry_date'] ) ) {
-				wp_send_json_error(
-					array(
-						'message' => __( 'Expiry date is required for recurring subscription plans.', 'user-registration' ),
-					)
-				);
-			}
-		}
-
-		$start_date     = ! empty( $subscription_data['start_date'] ) ? sanitize_text_field( $subscription_data['start_date'] ) : current_time( 'Y-m-d' );
-		$status         = isset( $subscription_data['status'] ) ? sanitize_text_field( $subscription_data['status'] ) : 'pending';
-		$billing_amount = isset( $subscription_data['billing_amount'] ) ? floatval( $subscription_data['billing_amount'] ) : ( $membership_meta['amount'] ?? 0 );
-
-		if ( $is_recurring ) {
-			$expiry_date   = ! empty( $subscription_data['expiry_date'] ) ? sanitize_text_field( $subscription_data['expiry_date'] ) : null;
-			$billing_cycle = isset( $subscription_data['billing_cycle'] ) && ! empty( $subscription_data['billing_cycle'] ) ? sanitize_text_field( $subscription_data['billing_cycle'] ) : ( $membership_meta['subscription']['duration'] ?? 'month' );
-		} else {
-			$expiry_date   = null;
-			$billing_cycle = '';
-		}
-
-		$data = array(
-			'user_id'           => absint( $subscription_data['member'] ),
-			'item_id'           => $membership_id,
-			'start_date'        => $start_date,
-			'expiry_date'       => $expiry_date,
-			'next_billing_date' => $expiry_date,
-			'billing_cycle'     => $billing_cycle,
-			'billing_amount'    => $billing_amount,
-			'status'            => $status,
-			'cancel_sub'        => $membership_meta['cancel_subscription'] ?? 'immediately',
-		);
-
-		if ( ! empty( $subscription_data['subscription_id'] ) ) {
-			$data['subscription_id'] = sanitize_text_field( $subscription_data['subscription_id'] );
-		}
-
-		$subscription = $subscription_repository->create( $data );
-
-		if ( false === $subscription ) {
-			wp_send_json_error(
-				array(
-					'message' => __( 'Failed to create subscription.', 'user-registration' ),
-				)
-			);
-		}
-
-		$orders_repository = new OrdersRepository();
-		$current_user      = wp_get_current_user();
-		$transaction_id    = ! empty( $subscription_data['subscription_id'] ) ? sanitize_text_field( $subscription_data['subscription_id'] ) : 'sub_' . $subscription['ID'] . '_' . time();
-		$payment_gateway   = isset( $subscription_data['payment_gateway'] ) && ! empty( $subscription_data['payment_gateway'] ) ? sanitize_text_field( $subscription_data['payment_gateway'] ) : 'manual';
-
-		$order_type = $is_recurring ? 'subscription' : 'one-time';
-		$notes_text = $is_recurring
-			? sprintf(
-				/* translators: %s: Current user display name */
-				__( 'Recurring subscription created by %s', 'user-registration' ),
-				$current_user->display_name
-			)
-			: sprintf(
-				/* translators: %s: Current user display name */
-				__( 'One-time membership created by %s', 'user-registration' ),
-				$current_user->display_name
-			);
-
-		$order_data = array(
-			'orders_data'      => array(
-				'user_id'         => absint( $subscription_data['member'] ),
-				'item_id'         => $membership_id,
-				'subscription_id' => $subscription['ID'],
-				'created_by'      => $current_user->ID,
-				'transaction_id'  => $transaction_id,
-				'payment_method'  => $payment_gateway,
-				'total_amount'    => $billing_amount,
-				'status'          => 'pending',
-				'order_type'      => $order_type,
-				'trial_status'    => 'off',
-				'notes'           => $notes_text,
-			),
-			'orders_meta_data' => array(
-				array(
-					'meta_key'   => 'is_admin_created',
-					'meta_value' => true,
-				),
-			),
-		);
-
-		$order = $orders_repository->create( $order_data );
-
-		if ( $is_recurring ) {
+		if ( $result['is_recurring'] ) {
 			$success_message         = __( 'Recurring subscription and order created successfully.', 'user-registration' );
 			$partial_success_message = __( 'Recurring subscription created successfully, but order creation failed.', 'user-registration' );
 		} else {
@@ -1381,21 +1189,12 @@ class AJAX {
 			$partial_success_message = __( 'One-time membership created successfully, but order creation failed.', 'user-registration' );
 		}
 
-		if ( false === $order ) {
-			wp_send_json_success(
-				array(
-					'id'      => $subscription['ID'],
-					'message' => $partial_success_message,
-				)
-			);
-		} else {
-			wp_send_json_success(
-				array(
-					'id'      => $subscription['ID'],
-					'message' => $success_message,
-				)
-			);
-		}
+		wp_send_json_success(
+			array(
+				'id'      => $result['subscription']['ID'],
+				'message' => false === $result['order'] ? $partial_success_message : $success_message,
+			)
+		);
 		wp_die();
 	}
 
@@ -1902,7 +1701,6 @@ class AJAX {
 		$data              = array(
 			'current_subscription_id' => absint( $_POST['current_subscription_id'] ),
 			'selected_membership_id'  => absint( $_POST['selected_membership_id'] ),
-			'current_membership_id'   => absint( $_POST['current_membership_id'] ),
 			'selected_pg'             => sanitize_text_field( $_POST['selected_pg'] ),
 			'ur_authorize_net'        => $ur_authorize_data,
 		);
@@ -1935,9 +1733,11 @@ class AJAX {
 		$response                    = $upgrade_membership_response['response'];
 
 		if ( $response['status'] ) {
-			$selected_pg = $data['selected_pg'];
-			$member_id   = $upgrade_membership_response['extra']['member_id'];
-			$member      = get_userdata( $member_id );
+			// The locked upgrade reports the plan it really upgraded from; the submitted ID is never used.
+			$data['current_membership_id'] = $upgrade_membership_response['extra']['current_membership_id'];
+			$selected_pg                   = $data['selected_pg'];
+			$member_id                     = $upgrade_membership_response['extra']['member_id'];
+			$member                        = get_userdata( $member_id );
 
 			// Get membership type for logging
 			$membership_repository = new MembershipRepository();
@@ -2276,7 +2076,30 @@ class AJAX {
 		$data['start_date'] = date( 'Y-m-d' );
 		$data['username']   = $member->user_login;
 
+		// Refuse a repeat purchase before any coupon use is claimed or order is created, so no live discounted order is left behind.
+		if ( 'free' !== $data['payment_method'] && in_array( $data['selected_membership_id'], urm_get_membership_process( $member_id )['multiple'] ) ) {
+			wp_send_json_error( array( 'message' => __( 'Membership purchase process already initiated.', 'user-registration' ) ) );
+		}
+
+		// Claim the coupon use before the order exists, so concurrent purchases cannot pass its cap.
+		$claimed_coupon = ( new CouponService() )->claim_for_checkout(
+			array(
+				'coupon'        => $data['coupon'] ?? '',
+				'membership_id' => $data['selected_membership_id'],
+			)
+		);
+
+		if ( false === $claimed_coupon ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'This coupon has reached its usage limit.', 'user-registration' ) ) );
+		}
+
 		$response = $membership_service->create_membership_order_and_subscription( $data );
+
+		if ( '' !== $claimed_coupon ) {
+			$orders_repository = new OrdersRepository();
+			$new_order         = empty( $response['status'] ) ? false : $orders_repository->retrieve( $response['order_id'] );
+			$orders_repository->keep_coupon_claim( $claimed_coupon, $new_order );
+		}
 
 		if ( $response['status'] && class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
 			// For free and bank, status is 'active' immediately. For others, it's 'pending'
@@ -2352,6 +2175,8 @@ class AJAX {
 					$membership_process['multiple'][] = $data['selected_membership_id'];
 					update_user_meta( $member_id, 'urm_membership_process', $membership_process );
 				} else {
+					// A concurrent request won the slot after the early check, so end this order instead of leaving a live discounted one.
+					( new OrdersRepository() )->delete( $data['order_id'] );
 					wp_send_json_error(
 						array(
 							'message' => __( 'Membership purchase process already initiated.', 'user-registration' ),
@@ -2611,143 +2436,23 @@ class AJAX {
 
 		ur_membership_verify_nonce( 'ur_membership_subscription' );
 
-		$subscription_data = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- see L:903
-		$subscription_id   = $subscription_data['id'] ?? 0;
+		$subscription_data = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		$result            = ( new SubscriptionService() )->update_admin_subscription( $subscription_data['id'] ?? 0, $subscription_data );
 
-		if ( empty( $subscription_id ) ) {
+		if ( is_wp_error( $result ) ) {
 			wp_send_json_error(
 				array(
-					'message' => __( 'Subscription ID is required.', 'user-registration' ),
+					'message' => $result->get_error_message(),
 				)
 			);
 		}
 
-		$subscription_repository = new SubscriptionRepository();
-		$existing_subscription   = $subscription_repository->retrieve( $subscription_id );
-
-		if ( ! $existing_subscription ) {
-			wp_send_json_error(
-				array(
-					'message' => __( 'Subscription not found.', 'user-registration' ),
-				)
-			);
-		}
-
-		$trial_has_ended = false;
-		if ( ! empty( $existing_subscription['trial_end_date'] ) ) {
-			$trial_end_timestamp = strtotime( $existing_subscription['trial_end_date'] );
-			$current_timestamp   = time();
-			$trial_has_ended     = $current_timestamp >= $trial_end_timestamp;
-		}
-
-		$original_status = $existing_subscription['status'];
-
-		$update_data = array();
-
-		$expiry_date      = isset( $subscription_data['expiry_date'] ) && ! empty( $subscription_data['expiry_date'] ) ? sanitize_text_field( $subscription_data['expiry_date'] ) : $existing_subscription['expiry_date'];
-		$trial_start_date = isset( $subscription_data['trial_start_date'] ) && ! empty( $subscription_data['trial_start_date'] ) ? sanitize_text_field( $subscription_data['trial_start_date'] ) : $existing_subscription['trial_start_date'];
-		$trial_end_date   = isset( $subscription_data['trial_end_date'] ) && ! empty( $subscription_data['trial_end_date'] ) ? sanitize_text_field( $subscription_data['trial_end_date'] ) : $existing_subscription['trial_end_date'];
-
-		if ( ! empty( $trial_start_date ) && ! empty( $trial_end_date ) ) {
-			$trial_start_timestamp = strtotime( $trial_start_date );
-			$trial_end_timestamp   = strtotime( $trial_end_date );
-
-			if ( $trial_start_timestamp > $trial_end_timestamp ) {
-				wp_send_json_error(
-					array(
-						'message' => __( 'Trial start date cannot be after trial end date.', 'user-registration' ),
-					)
-				);
-			}
-		}
-
-		if ( ! empty( $trial_end_date ) && ! empty( $expiry_date ) ) {
-			$trial_end_timestamp = strtotime( $trial_end_date );
-			$expiry_timestamp    = strtotime( $expiry_date );
-
-			if ( $trial_end_timestamp > $expiry_timestamp ) {
-				wp_send_json_error(
-					array(
-						'message' => __( 'Trial end date cannot exceed expiry date.', 'user-registration' ),
-					)
-				);
-			}
-		}
-
-		if ( ! empty( $trial_start_date ) && ! empty( $expiry_date ) ) {
-			$trial_start_timestamp = strtotime( $trial_start_date );
-			$expiry_timestamp      = strtotime( $expiry_date );
-
-			if ( $expiry_timestamp < $trial_start_timestamp ) {
-				wp_send_json_error(
-					array(
-						'message' => __( 'Expiry date cannot be less than trial start date.', 'user-registration' ),
-					)
-				);
-			}
-		}
-
-		if ( isset( $subscription_data['expiry_date'] ) ) {
-			$update_data['expiry_date'] = ! empty( $subscription_data['expiry_date'] ) ? sanitize_text_field( $subscription_data['expiry_date'] ) : null;
-		}
-
-		if ( isset( $subscription_data['status'] ) ) {
-			$update_data['status'] = sanitize_text_field( $subscription_data['status'] );
-		}
-
-		if ( isset( $subscription_data['subscription_id'] ) ) {
-			$update_data['subscription_id'] = sanitize_text_field( $subscription_data['subscription_id'] );
-		}
-
-		if ( isset( $subscription_data['trial_start_date'] ) && ! $trial_has_ended ) {
-			$update_data['trial_start_date'] = ! empty( $subscription_data['trial_start_date'] ) ? sanitize_text_field( $subscription_data['trial_start_date'] ) : null;
-		}
-
-		if ( isset( $subscription_data['trial_end_date'] ) ) {
-			$update_data['trial_end_date'] = ! empty( $subscription_data['trial_end_date'] ) ? sanitize_text_field( $subscription_data['trial_end_date'] ) : null;
-		}
-
-		$expiry_date_changed = false;
-		if ( isset( $update_data['expiry_date'] ) ) {
-			$new_expiry_date = $update_data['expiry_date'];
-			$old_expiry_date = isset( $existing_subscription['expiry_date'] ) ? $existing_subscription['expiry_date'] : '';
-
-			$new_expiry_normalized = ! empty( $new_expiry_date ) ? date( 'Y-m-d', strtotime( $new_expiry_date ) ) : '';
-			$old_expiry_normalized = ! empty( $old_expiry_date ) ? date( 'Y-m-d', strtotime( $old_expiry_date ) ) : '';
-
-			if ( $new_expiry_normalized !== $old_expiry_normalized ) {
-				$expiry_date_changed = true;
-			}
-		}
-
-		$result = $subscription_repository->update( $subscription_id, $update_data );
-
-		if ( false === $result ) {
-			wp_send_json_error(
-				array(
-					'message' => __( 'Failed to update subscription.', 'user-registration' ),
-				)
-			);
-		} else {
-			if ( $expiry_date_changed && ! empty( $existing_subscription['user_id'] ) && ! empty( $existing_subscription['item_id'] ) ) {
-				$user_id         = absint( $existing_subscription['user_id'] );
-				$membership_id   = absint( $existing_subscription['item_id'] );
-				$new_expiry_date = isset( $update_data['expiry_date'] ) ? $update_data['expiry_date'] : '';
-
-				if ( ! empty( $new_expiry_date ) ) {
-					update_user_meta( $user_id, 'ur_membership_expiry_date', $new_expiry_date );
-				}
-
-				do_action( 'ur_membership_expiry_date_manually_updated', $user_id, $membership_id, $new_expiry_date );
-			}
-
-			wp_send_json_success(
-				array(
-					'id'      => $subscription_id,
-					'message' => __( 'Subscription updated successfully.', 'user-registration' ),
-				)
-			);
-		}
+		wp_send_json_success(
+			array(
+				'id'      => $subscription_data['id'],
+				'message' => __( 'Subscription updated successfully.', 'user-registration' ),
+			)
+		);
 		wp_die();
 	}
 
