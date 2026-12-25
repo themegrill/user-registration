@@ -132,6 +132,8 @@ The build ID is one string for everything under test, such as a hash of all comm
 
 | Field | Rule |
 | --- | --- |
+| `test` | A short name for the case, as the report's reader would say it |
+| `actual` | What happened, in a few plain words. The report prints it. |
 | `before`, `after`, each case's `build` | Equal the current build ID. After a new commit, rerun a passed case and update its row. |
 | `scope`, `products` | Every affected behavior, and every affected edition and add-on by name. Each behavior needs a passed case in each product. Where one does not apply, add an `N/A` case with the product, scope, reason and evidence. One case may cover several behaviors. |
 | `sync` | `unaffected` with `syncReason`, `projected` with `syncEvidence` and `followUp`, or `actual` with `syncEvidence` |

@@ -5,7 +5,7 @@ import {existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,statSyn
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {gate, actions} from './policy.mjs';
+import {gate, actions, report} from './policy.mjs';
 import {project, parseManifest} from './project-pro.mjs';
 import {claim, create, free, install, listSites, parseEnvrc, reset, take, wp} from './site.mjs';
 test('Free-only PR projects eligible changes and preserves Pro and excluded assets',()=>{
@@ -178,6 +178,18 @@ test('the gate command explains private runs and checks evidence files',()=>{
     assert.ok(hidden.gaps.includes('Resolve private review'));
     assert.deepEqual(hidden.proposedActionsOnly,[]);
   } finally { rmSync(dir,{recursive:true}); }
+});
+test('the report shows a result for every case',()=>{
+  const base=run().cases[0], old={...base,id:'old',build:'z',result:'FAIL',supersededBy:'A'};
+  const r={...run(),products:['Free','Pro'],cases:[old,{...base,test:'Save | reload'},{...base,id:'B',product:'Pro',result:'FAIL',confirmed:true,actual:'lost\nafter reload'},{...base,id:'C',required:false,result:'NOT TESTED',actual:'',reason:'needs a key'},{...base,id:'D',result:undefined}]};
+  const text=report(r,'a');
+  assert.match(text,/QA result: ❌ FAIL/);
+  assert.match(text,/\*\*4 tests:\*\* 1 passed, 1 failed, 2 not tested/);
+  assert.match(text,/\| 1 \| Save \\\| reload \| Free \| ✅ Pass \| saved after reload \|/);
+  assert.match(text,/\| 2 \| submit \| Pro \| ❌ Fail \| lost after reload \|/);
+  assert.match(text,/⚪ Not tested \| needs a key/);
+  assert.equal(text.split('\n').filter(l=>/^\| \d/.test(l)).length,4);
+  assert.match(report(run(),'a'),/QA result: ✅ PASS[^]*\| # \| Test \| Result \| What happened \|/);
 });
 test('proposed actions use the same evidence check as the verdict',()=>{
   const none=()=>false;

@@ -2,7 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,readdirSync,existsSync} from 'node:fs';
 import {resolve,join,basename,dirname} from 'node:path';
 import {createHash} from 'node:crypto';
-import {gate,actions,privateRun} from './policy.mjs';
+import {gate,actions,privateRun,report} from './policy.mjs';
 const [cmd,a,b,c]=process.argv.slice(2);
 const json=p=>JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const output=o=>console.log(JSON.stringify(o,null,2));
@@ -45,6 +45,8 @@ function compare(root,pro) {
   return {target,free:sha(root,'HEAD'),pro:sha(pro,'HEAD'),compared:files.length,exclude,missing,different,
     limitations:'Working tree bytes only. Check line endings, deletions, Pro-only files, generated assets, sync run and installed ZIP separately.'};
 }
+// Evidence is a comma-separated list of files beside the ledger, or URLs.
+const found=text=>text.split(',').some(e=>/^https?:\/\//.test(e.trim())||(e.trim()&&existsSync(resolve(dirname(a),e.trim()))));
 switch(cmd){
   case 'inventory': output(inventory(resolve(a||'..')));break;
   case 'impact': {
@@ -68,12 +70,15 @@ switch(cmd){
   }
   case 'hash':output({file:basename(a),sha256:hash(a)});break;
   case 'gate': {
-    // Evidence is a comma-separated list of files beside the ledger, or URLs.
-    const found=text=>text.split(',').some(e=>/^https?:\/\//.test(e.trim())||(e.trim()&&existsSync(resolve(dirname(a),e.trim()))));
     const r=json(a),result=gate(r,b,found);
     output({...result,...(privateRun(r)&&{doNotPublish:true}),proposedActionsOnly:actions(r,b,found)});
     if(!['PASS','GO'].includes(result.verdict))process.exitCode=2;
     break;
   }
-  default:throw Error('Use inventory, impact, sync, range, hash or gate. See references/discovery-and-impact.md.');
+  case 'report': {
+    const r=json(a);
+    if(privateRun(r)) console.error('PRIVATE: contains a security case. Do not publish this.');
+    console.log(report(r,b,found));break;
+  }
+  default:throw Error('Use inventory, impact, sync, range, hash, gate or report. See references/discovery-and-impact.md.');
 }

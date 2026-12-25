@@ -46,7 +46,7 @@ A defect is a security defect when someone can see, change, get or skip somethin
    `gh api repos/OWNER/REPO/issues/CHILD --jq .id`
    `gh api --method POST repos/OWNER/REPO/issues/PARENT/sub_issues -F sub_issue_id=CHILD_ID`
    Read it back with a GET on the same path, and check that PARENT is the main issue.
-4. Post or update one report on the parent, found by its `<!-- ur-qa-report: ... -->` marker. Leave other people's comments alone.
+4. Post or update one report on the parent, in the shape of the [report template](../templates/qa-report.md) with the table from `qa.mjs report`, found by its `<!-- ur-qa-report: ... -->` marker. Leave other people's comments alone.
 5. Move the status last, then read it back. Linking a PR can move a card by itself, so check again at the end.
 
 If a write fails, retry only that write, and report exactly what is left to do. A GitHub failure never changes the test verdict. Attach only sanitized evidence: no keys, customer data or private repo details in public.

@@ -82,6 +82,18 @@ export function gate(r,current,found=()=>true) {
   const verdict=failures.length?(release?'NO-GO':'FAIL'):gaps.length?(release?'HOLD':'INCOMPLETE'):(release?'GO':'PASS');
   return {verdict,gaps,failures:[...new Set(failures)],notRun,nonBlocking:(r.findings||[]).filter(f=>nonBlocking(f,found)).map(f=>f.type+': '+f.key)};
 }
+const labels={PASS:['✅ Pass','passed'],FAIL:['❌ Fail','failed'],BLOCKED:['⛔ Blocked','blocked'],'NOT TESTED':['⚪ Not tested','not tested'],'NEEDS CLARIFICATION':['❓ Needs an answer','waiting for an answer'],'N/A':['➖ Does not apply','not applicable']};
+const cell=text=>String(text||'').replace(/\s+/g,' ').replaceAll('|','\\|').trim();
+/** Result line, counts and one table row for every case, so a report cannot leave out what passed or failed. */
+export function report(r,current,found=()=>true) {
+  const {verdict}=gate(r,current,found), icon={PASS:'✅',GO:'✅',FAIL:'❌','NO-GO':'❌'}[verdict]||'⚠️';
+  const cases=(r.cases||[]).filter(c=>!c.supersededBy), many=new Set(cases.map(c=>c.product)).size>1;
+  const label=c=>labels[c.result]||labels['NOT TESTED'];
+  const counts=Object.values(labels).map(([,word])=>[cases.filter(c=>label(c)[1]===word).length,word]).filter(([n])=>n).map(([n,word])=>n+' '+word);
+  const row=cells=>'| '+cells.join(' | ')+' |', head=['#','Test',...(many?['Edition']:[]),'Result','What happened'];
+  return [`**QA result: ${icon} ${verdict}**`,'',`**${cases.length} test${cases.length===1?'':'s'}:** ${counts.join(', ')}`,'',row(head),row(head.map(()=>'---')),
+    ...cases.map((c,i)=>row([i+1,cell(c.test||c.steps),...(many?[cell(c.product)]:[]),label(c)[0],cell(c.result==='PASS'||c.result==='FAIL'?c.actual:c.reason||c.actual)]))].join('\n');
+}
 export function actions(r,current,found=()=>true) {
   if(privateRun(r)||r.mode!=='formal'||r.codeReview!==true||!filled(current)||current!==r.before||current!==r.after) return [];
   const result=gate(r,current,found), out=[], seen=new Set();
