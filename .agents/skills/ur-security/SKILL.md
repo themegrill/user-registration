@@ -5,9 +5,9 @@ description: Trust boundaries, Patchstack bug patterns, and payment, restriction
 
 # URM security
 
-Use this before editing a trust boundary, and when `/pr-verify` or `/security-hunt` tells you to. This is a map of invariants already broken and fixed in this plugin. Read the code on the branch you have. If this file and the code disagree, trust the code.
+Use this before editing a trust boundary or when another review skill routes here. Read `SECURITY.md` when present for scope and reportability. Use this map to find implementation and regression evidence on the branch under review. Treat discrepancies between documented intent and code as questions to resolve.
 
-Open one reference, not all three:
+Open the references that match the boundaries the change crosses:
 
 | You are touching | Read |
 | --- | --- |
@@ -19,12 +19,14 @@ Open one reference, not all three:
 
 | Boundary | Where | Requirement |
 | --- | --- | --- |
-| Public `nopriv` AJAX | `UR_AJAX::add_ajax_events()` in `includes/class-ur-ajax.php` (`true` registers `wp_ajax_nopriv_`, including `ajax_login_submit` and `update_state_field`); `modules/membership/includes/AJAX.php` (`confirm_payment`, `create_stripe_subscription`, `validate_coupon`, `validate_stripe_card_mode`); `modules/masteriyo/includes/Frontend.php` (`urm_masteriyo_single_membership_redirect`). | Treat every field as hostile. A nonce proves the request came from a page we rendered. It is not authorization. |
+| Public `nopriv` AJAX | `UR_AJAX::add_ajax_events()` in `includes/class-ur-ajax.php` (`true` registers `wp_ajax_nopriv_`, including `ajax_login_submit` and `update_state_field`); `modules/membership/includes/AJAX.php` (`confirm_payment`, `create_stripe_subscription`, `validate_coupon`, `validate_stripe_card_mode`); `modules/masteriyo/includes/Frontend.php` (`urm_masteriyo_single_membership_redirect`). | Treat every field as untrusted. A WordPress nonce is a CSRF check for an action and context. Check identity, capability, and ownership independently where required. |
 | Logged-in AJAX | Remaining `$ajax_events` (`false`), `modules/payment-history/AJAX.php` (`approve_payment`, `create_order`, `edit_order`), `modules/content-restriction/class-urcr-ajax.php`, `includes/class-ur-abilities-connect.php` (issues Application Passwords), `includes/3rd-party/DiviBuilder/*` (`wp_ajax_urm_d5_preview`). | Nonce **and** a real capability for anything that reads or changes another user, order, subscription, credential, or setting. |
-| REST | `includes/RestApi/class-ur-rest-api.php`, `includes/Analytics/Controllers/V1/AnalyticsController.php`, `modules/content-restriction/includes/RestApi/`, and `modules/membership/includes/Admin/Services/PaymentGatewaysWebhookActions.php`. | Every route needs a real `permission_callback`. Never `__return_true` on user, order, access-rule, or subscription data. On webhook routes the permission callback is the signature check. |
+| REST | `includes/RestApi/class-ur-rest-api.php`, `includes/Analytics/Controllers/V1/AnalyticsController.php`, `modules/content-restriction/includes/RestApi/`, and `modules/membership/includes/Admin/Services/PaymentGatewaysWebhookActions.php`. | Each route must declare an explicit `permission_callback`. Require capability and object authorization for private reads and writes. A permissive callback is appropriate only for deliberately public operations. Verify gateway authenticity on webhook routes. |
 | Webhooks, IPN & returns | REST `user-registration/stripe-webhook` and `user-registration/paypal-webhook`, legacy PayPal IPN `?ur-membership-listener=IPN` (`PaymentGatewaysWebhookActions::handle_membership_paypal_ipn()`), and public GET PayPal return (`PaymentGatewaysWebhookActions::handle_paypal_redirect_response()`). | Verify signatures before any state change. Replay, wrong amount, forged return params, and out-of-order events must not extend a membership or create a second order. |
-| Abilities | `includes/class-ur-abilities.php` and `includes/class-ur-abilities-guard.php`. Also `modules/content-restriction/class-urcr-abilities.php` and `modules/payment-history/Abilities.php`. | Every ability goes through `UR_Abilities_Guard`. Payment-gateway modules stay in `protected_modules()`. Read-only abilities still return member data, so the capability check stays. |
+| Abilities | `includes/class-ur-abilities.php` and `includes/class-ur-abilities-guard.php`. Also `modules/content-restriction/class-urcr-abilities.php` and `modules/payment-history/Abilities.php`. | Trace registration through `UR_Abilities_Access`, the role wrapper, and the ability-specific permission callback. Check allowed targets and output fields on reads as well as writes. For confirmation flows, verify the token is bound to the caller and exact operation and that preview leaves state intact. Keep protected user, role, and module rules enforced. |
 | Shortcodes and blocks | `includes/shortcodes/`, `modules/membership/includes/ShortCodes.php`, `modules/content-restriction/class-urcr-shortcodes.php`. | Shortcode attributes and builder widget text are untrusted. Escape on output. Do not let smart-tag values run shortcodes. |
+| Sessions and caches | `includes/class-ur-session-handler.php`, `includes/class-ur-cache-helper.php`, and viewer-sensitive content responses. | Track the account or guest session and the current site. Check that another visitor cannot receive its response, nonce, or cached access decision. |
+| Package installation and release | `includes/class-ur-plugin-updater.php`, `includes/class-ur-abilities-connect.php`, `includes/admin/updater/`, and `.github/workflows/`. | Verify caller capabilities, package provenance, and what can reach a privileged workflow or published artifact. |
 | Uploads and crypto | `crypt_the_string()` and `ur_upload_profile_pic()` in `includes/functions-ur-core.php`. Temp uploads in `includes/class-ur-ajax.php`. | See the catalog below. |
 
 ## Patchstack bug-pattern catalog
