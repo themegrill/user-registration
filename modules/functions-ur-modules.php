@@ -841,9 +841,10 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 					urcr_get_template(
 						'base-restriction-template.php',
 						array(
-							'message'    => $message_to_display,
-							'login_url'  => $login_url,
-							'signup_url' => $signup_url,
+							'message'           => $message_to_display,
+							'message_sanitized' => true,
+							'login_url'         => $login_url,
+							'signup_url'        => $signup_url,
 						)
 					);
 				} else {

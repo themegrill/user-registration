@@ -253,9 +253,10 @@ class URCR_Shortcodes {
 			urcr_get_template(
 				'base-restriction-template.php',
 				array(
-					'message'    => $message,
-					'login_url'  => $login_url,
-					'signup_url' => $signup_url,
+					'message'           => $message,
+					'message_sanitized' => true,
+					'login_url'         => $login_url,
+					'signup_url'        => $signup_url,
 				)
 			);
 			$styled_content = ob_get_clean();

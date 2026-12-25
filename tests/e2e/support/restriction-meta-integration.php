@@ -24,6 +24,8 @@ $post_id = wp_insert_post(
 	)
 );
 $users   = array();
+
+$message_option = get_option( 'user_registration_content_restriction_message' );
 try {
 	foreach ( array( 'contributor', 'editor', 'administrator' ) as $role ) {
 		$id      = wp_insert_user(
@@ -111,8 +113,25 @@ try {
 	);
 	$html = ob_get_clean();
 	$check( ! str_contains( $html, '<svg' ) && str_contains( $html, '<strong>Safe</strong>' ), 'Template protects arbitrary message inputs' );
+	// Post lists use the global message: unsafe markup goes, login fields stay.
+	update_option( 'user_registration_content_restriction_message', '<strong>Members</strong><svg onload="alert(1)"></svg><script>alert(1)</script>[user_registration_login]' );
+	update_post_meta( $post_id, 'urcr_allow_to', '0' );
+	wp_update_post(
+		array(
+			'ID'           => $post_id,
+			'post_status'  => 'publish',
+			'post_content' => 'SECRET',
+		)
+	);
+	wp_set_current_user( 0 );
+	$post = get_post( $post_id );
+	$html = apply_filters( 'the_content', $post->post_content );
+	$check( str_contains( $html, '<strong>Members</strong>' ) && ! str_contains( $html, 'SECRET' ), 'Post list shows the restriction message' );
+	$check( ! str_contains( $html, '<svg onload' ) && ! str_contains( $html, '<script>alert(1)' ), 'Post list message strips unsafe markup' );
+	$check( str_contains( $html, 'name="password"' ), 'Post list message keeps login form fields' );
 } finally {
 	wp_set_current_user( 0 );
+	false === $message_option ? delete_option( 'user_registration_content_restriction_message' ) : update_option( 'user_registration_content_restriction_message', $message_option );
 	wp_delete_post( $post_id, true );
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	foreach ( $users as $id ) {
