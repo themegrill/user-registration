@@ -160,6 +160,32 @@ test('the gate command explains private runs and checks evidence files',()=>{
     assert.deepEqual(hidden.proposedActionsOnly,[]);
   } finally { rmSync(dir,{recursive:true}); }
 });
+test('proposed actions use the same evidence check as the verdict',()=>{
+  const none=()=>false;
+  assert.equal(gate(run(),'a',none).verdict,'INCOMPLETE');
+  assert.equal(actions(run(),'a',none).at(-1).status,'QA review');
+  assert.match(readFileSync(new URL('./qa.mjs',import.meta.url),'utf8'),/actions\(r,b,found\)/);
+});
+test('proof for an old bug and for an exclusion must exist too',()=>{
+  const found=e=>e==='shot-1', bug={...run(),findings:[{key:'OLD',type:'existing',confirmed:true,build:'a',baseEvidence:'nope.png'}]};
+  assert.notEqual(gate(bug,'a',found).verdict,'PASS');
+  bug.findings[0].baseEvidence='shot-1';
+  assert.equal(gate(bug,'a',found).verdict,'PASS');
+  const na=run(); na.cases.push({id:'N',required:false,result:'N/A',reason:'not affected',evidence:'nope.png'});
+  assert.equal(gate(na,'a',found).verdict,'INCOMPLETE');
+});
+test('any security value except false stays private',()=>{
+  for(const security of ['true','yes','unsure',1]) {
+    const r={...run(),security};
+    assert.deepEqual(actions(r,'a'),[]);
+    assert.equal(gate(r,'a').verdict,'INCOMPLETE');
+  }
+  assert.equal(gate({...run(),security:false},'a').verdict,'PASS');
+});
+test('an unknown result word never passes',()=>{
+  const r=run(); r.cases.push({...r.cases[0],id:'B',required:false,reason:'extra',result:'fail',confirmed:true});
+  assert.equal(gate(r,'a').verdict,'INCOMPLETE');
+});
 test('skill files link correctly and carry valid frontmatter',()=>{
   const skill=fileURLToPath(new URL('..',import.meta.url)), docs=readdirSync(skill,{recursive:true}).filter(f=>f.endsWith('.md'));
   assert.match(readFileSync(join(skill,'SKILL.md'),'utf8'),/^---\r?\nname: ur-qa\r?\ndescription: Use when .+\r?\n---/);

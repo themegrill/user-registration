@@ -29,7 +29,14 @@ Choose by risk, not by combining everything. Put first what could lock out a pay
 
 ### Playground
 
-Put a **built copy** of the plugin in BUILD, never the checkout, because the site can write to it. Export the commit with `git archive`, then build it. If you copy `vendor`, `chunks` or `build` from a checkout instead, first check that the change does not touch their sources, and say so in the report.
+Put a **built copy** of the plugin in BUILD, never the checkout, because the site can write to it. Make it outside the WordPress folders. `git archive` leaves out the build files, so use a clone, and give it the exact commit because `origin/develop` inside a clone is your local branch:
+
+```sh
+git clone --shared --no-checkout . BUILD && git -C BUILD checkout --detach COMMIT_SHA
+cd BUILD && composer install --no-dev && pnpm install --frozen-lockfile && pnpm build:no-makepot
+```
+
+If you copy `vendor`, `chunks` or `build` from a checkout instead, first check that the change does not touch their sources, and say so in the report.
 
 Copy `qa-mail-log.php` and `wordpress.php` from `tools/` into an empty folder MU, and save this as `blueprint.json`:
 
@@ -99,8 +106,8 @@ The build ID is one string for everything under test, such as a hash of all comm
 | `result: FAIL` | Add `confirmed: true` once reproduced, and `finding` with the finding's key |
 | Failure from an earlier build | Keep the row. Set `supersededBy` to the current case with the same product, scope, steps and expected result. |
 | `findings` | `key`, `type`, `confirmed`, `build`. Types: `regression`, `incomplete`, `ui-blocker`, `security`, `existing`, `suggestion`. |
-| `type: existing` | Needs `baseEvidence` that the base build fails the same way. Without it, the finding blocks. |
-| `security` | `true` or `"uncertain"` on the run, case or finding. Nothing is proposed for GitHub and the output must stay private. |
+| `type: existing` | Needs `baseEvidence`, a file or URL showing the base build fails the same way. Without it, the finding blocks. Its case needs `required: false`, a `reason` and `finding`. A failed required case always blocks, whoever caused it. |
+| `security` | `true` or `"uncertain"` on the run, case or finding. Any value except `false` counts as private. Nothing is proposed for GitHub and the output must stay private. |
 | `reviewed` | `true` only after the four checks above |
 
 The gate checks that the ledger is complete and consistent, using only what you typed into it. `notRun` and `nonBlocking` list what a pass leaves open. Put both in the report. It cannot tell whether evidence is true or whether you forgot a case. Actions it prints are suggestions, not permission.

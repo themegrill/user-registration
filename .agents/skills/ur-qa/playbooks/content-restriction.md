@@ -6,7 +6,7 @@ Read `.agents/skills/ur-security/references/content-restriction.md` for the deci
 
 - **Never judge a restriction as an administrator or the post's author.** Anyone who can edit the post is always allowed. Use a logged-out browser and a plain subscriber.
 - The global switch `user_registration_content_restriction_enable` off means everything is open. Confirm it is on.
-- A role restriction with no roles selected allows everyone. That is shipped behavior.
+- In a **per-post override**, a role restriction with no roles selected allows everyone. That is shipped behavior there only. Anywhere else, it is a finding.
 - Page caching can hide a change. Test with a fresh session and the cache cleared.
 - Always run both sides: someone who should be blocked is blocked, and someone who should get in gets in.
 

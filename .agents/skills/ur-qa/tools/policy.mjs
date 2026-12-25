@@ -2,8 +2,11 @@ const filled = v => typeof v === 'string' && v.trim().length > 0;
 const list = a => Array.isArray(a) && a.length && a.every(filled);
 const blockers = ['regression','incomplete','ui-blocker','security'];
 // An existing bug is only excused with proof that the base build has it too.
-const nonBlocking = f => filled(f.key) && f.confirmed===true && (f.type==='suggestion' || (f.type==='existing' && filled(f.baseEvidence)));
-const sensitive = item => item.security===true || item.security==='uncertain' || item.type==='security';
+const nonBlocking = (f,found) => filled(f.key) && f.confirmed===true && (f.type==='suggestion' || (f.type==='existing' && filled(f.baseEvidence) && found(f.baseEvidence)));
+const results = ['PASS','FAIL','BLOCKED','NOT TESTED','NEEDS CLARIFICATION','N/A'];
+// Fail closed: a value other than false or true is an unsettled suspicion.
+const unsettled = item => ![undefined,null,false,true].includes(item.security);
+const sensitive = item => item.security===true || unsettled(item) || item.type==='security';
 export const privateRun = r => sensitive(r) || (r.cases||[]).some(sensitive) || (r.findings||[]).some(sensitive);
 export function gate(r,current,found=()=>true) {
   const gaps=[], notRun=[], release=r.mode==='release';
@@ -19,12 +22,13 @@ export function gate(r,current,found=()=>true) {
     'Verify integration and sync');
   if(release) check(r.major===false||(r.major===true&&r.approvedBuild===current&&filled(r.approval)),'Verify release plan approval');
   check(r.sync!=='projected'||r.products?.includes('Pro'),'Verify Pro coverage');
-  check(![r,...(r.cases||[]),...(r.findings||[])].some(item=>item.security==='uncertain'),'Resolve private review');
+  check(![r,...(r.cases||[]),...(r.findings||[])].some(unsettled),'Resolve private review');
   const ids=new Set(), passed=[], failures=[], replacements=new Map();
   for(const c of r.cases||[]) {
     const name=c.id||'unnamed';
     check(filled(c.id)&&!ids.has(c.id),'Missing or duplicate case ID '+name);
     ids.add(c.id);
+    check(c.result===undefined||results.includes(c.result),name+' has an unknown result: '+c.result);
     if(stable && filled(c.build) && c.build!==current && filled(c.supersededBy)) {
       const replacement=r.cases.find(x=>x.id===c.supersededBy);
       if(replacement?.build===current && replacement.required===true && replacement.product===c.product
@@ -36,14 +40,14 @@ export function gate(r,current,found=()=>true) {
       }
     }
     if(c.result==='N/A') {
-      check(filled(c.reason)&&filled(c.evidence)&&c.required===false,name+' needs verified exclusion');
+      check(filled(c.reason)&&filled(c.evidence)&&found(c.evidence)&&c.required===false,name+' needs verified exclusion');
       continue;
     }
     const valid=stable&&c.build===current&&[c.expected,c.steps,c.actual,c.evidence,c.method,c.product].every(filled)&&found(c.evidence)
       &&list(c.scope)&&['browser','sandbox','manual-live','cli','api'].includes(c.method)
       &&(!c.real||['browser','sandbox','manual-live'].includes(c.method));
     if(c.result==='FAIL' && c.required===false && c.confirmed===true && valid && filled(c.reason)
-      && filled(c.finding) && r.findings?.some(f=>f.key===c.finding && nonBlocking(f))) continue;
+      && filled(c.finding) && r.findings?.some(f=>f.key===c.finding && nonBlocking(f,found))) continue;
     if(c.result==='FAIL'&&c.confirmed===true&&valid) failures.push(name);
     if(c.required===false && c.result!=='FAIL') {
       check(filled(c.reason),name+' missing optional rationale');
@@ -63,7 +67,7 @@ export function gate(r,current,found=()=>true) {
     }
   }
   for(const f of r.findings||[]) {
-    if(nonBlocking(f)) continue;
+    if(nonBlocking(f,found)) continue;
     const linked=(r.cases||[]).filter(c=>c.build===f.build&&c.finding===f.key&&c.result==='FAIL');
     if(filled(f.key)&&f.confirmed===true&&f.build!==current&&linked.length&&
       linked.every(c=>passed.includes(replacements.get(c)))) continue;
@@ -71,11 +75,11 @@ export function gate(r,current,found=()=>true) {
     if(stable&&f.build===current&&f.confirmed===true&&blockers.includes(f.type)) failures.push(f.key);
   }
   const verdict=failures.length?(release?'NO-GO':'FAIL'):gaps.length?(release?'HOLD':'INCOMPLETE'):(release?'GO':'PASS');
-  return {verdict,gaps,failures:[...new Set(failures)],notRun,nonBlocking:(r.findings||[]).filter(nonBlocking).map(f=>f.type+': '+f.key)};
+  return {verdict,gaps,failures:[...new Set(failures)],notRun,nonBlocking:(r.findings||[]).filter(f=>nonBlocking(f,found)).map(f=>f.type+': '+f.key)};
 }
-export function actions(r,current) {
+export function actions(r,current,found=()=>true) {
   if(privateRun(r)||r.mode!=='formal'||r.codeReview!==true||!filled(current)||current!==r.before||current!==r.after) return [];
-  const result=gate(r,current), out=[], seen=new Set();
+  const result=gate(r,current,found), out=[], seen=new Set();
   for(const f of r.findings||[]) {
     if(!filled(f.key)||seen.has(f.key)||f.build!==current||f.confirmed!==true) continue;
     seen.add(f.key);

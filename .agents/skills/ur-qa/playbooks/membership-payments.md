@@ -24,15 +24,16 @@ After every payment event, compare all five. A defect is often two of them disag
 
 - **[Stripe test cards](https://docs.stripe.com/testing)**, for interactive checkout: `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined, `4000 0000 0000 3220` always needs 3D Secure, `4000 0000 0000 0341` can be saved but fails when charged. `4000 0025 0000 3155` needs 3D Secure on checkout, but not on later renewals once it is saved.
 - **Real renewals, retries and missed webhooks:** use Stripe test clocks with webhooks reaching the site. Moving database dates proves the site's own job, not the gateway.
-- **Site-side time:** on a disposable site, set the date on one test subscription and run only that job with `wp cron event run HOOK`.
+- **Site-side time:** on a disposable site, set the date on one test subscription and run only that job with `wp cron event run HOOK`. Only Pro schedules these jobs. Free has the code but never runs it by itself, so a job forced in Free with `wp eval "do_action( 'HOOK' );"` shows what the code does, not what a Free customer sees.
 
   | Hook | What it needs |
   | --- | --- |
-  | `urm_daily_membership_expiration_check` | `active`, with `expiry_date` older than the grace period (`urm_expiry_grace_hours`, 12 hours by default) |
-  | `urm_daily_membership_renewal_check`, `urm_daily_membership_expiring_soon_check` | `next_billing_date` inside the reminder window |
-  | `urm_daily_membership_ended_check` | A recently `expired` subscription |
+  | `urm_daily_membership_expiration_check` | `active`, `expiry_date` older than the grace period (`urm_expiry_grace_hours`, 12 hours by default), and a latest order of type `subscription`. If Stripe still reports it `active`, `trialing` or `past_due`, the member is kept on purpose, so end it at Stripe first. |
+  | `urm_daily_membership_renewal_check`, `urm_daily_membership_expiring_soon_check` | `next_billing_date` inside the reminder window, and that email switched on |
+  | `urm_daily_membership_ended_check` | A recently `expired` subscription, and that email switched on |
   | `urm_run_delayed_subscription` | A plan change that is now due |
-  | `urm_daily_payment_retry_check`, `urm_missed_payment_events_check` | A failed payment, or an event the site missed |
+  | `urm_daily_payment_retry_check` | `user_registration_payment_retry_enabled` on (off by default) and a recently updated `expired` subscription |
+  | `urm_missed_payment_events_check` | An event the site missed |
 
   Run each job twice. The second run must not repeat an email or a change.
 

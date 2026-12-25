@@ -1,9 +1,15 @@
 <?php
 /**
- * Records outgoing mail beside this file instead of sending it. Disposable test sites only.
+ * Records outgoing mail beside this file instead of sending it.
+ *
+ * Needs WordPress 5.7 or later. The log holds reset links, so use it only on a disposable site on your own computer.
  *
  * @package UserRegistration
  */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 1 );
+}
 
 add_filter(
 	'pre_wp_mail',

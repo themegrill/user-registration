@@ -71,7 +71,7 @@ switch(cmd){
     // Evidence is a comma-separated list of files beside the ledger, or URLs.
     const found=text=>text.split(',').some(e=>/^https?:\/\//.test(e.trim())||(e.trim()&&existsSync(resolve(dirname(a),e.trim()))));
     const r=json(a),result=gate(r,b,found);
-    output({...result,...(privateRun(r)&&{doNotPublish:true}),proposedActionsOnly:actions(r,b)});
+    output({...result,...(privateRun(r)&&{doNotPublish:true}),proposedActionsOnly:actions(r,b,found)});
     if(!['PASS','GO'].includes(result.verdict))process.exitCode=2;
     break;
   }

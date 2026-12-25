@@ -32,7 +32,7 @@ A defect is a security defect when someone can see, change, get or skip somethin
 1. Set `security` in the ledger before running the gate.
 2. In pre-QA, tell only the requester, in chat. In formal or release mode, file it in the private `themegrill/user-registration-pro`, after `gh repo view themegrill/user-registration-pro --json isPrivate` returns `true`. `themegrill/user-registration` is public.
 3. Never link it from a public issue or PR, and never make it a sub-issue of a public parent.
-4. On anything public, say only that QA is blocked. No steps, route, evidence or `security` label.
+4. On anything public, leave it out completely: no hint, steps, route, evidence or `security` label. If it blocks this change, say only that QA is blocked. If it does not, publish the normal report without it and tell the requester privately.
 5. A confirmed defect caused by the change fails QA. One that the base build also has is reported privately and does not block. A suspicion you cannot settle keeps QA INCOMPLETE.
 6. Playbooks and `.themegrill-qa` are public too. Never record an unfixed security defect there.
 
