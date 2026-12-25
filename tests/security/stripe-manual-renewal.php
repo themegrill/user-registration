@@ -13,7 +13,7 @@
 require __DIR__ . '/bootstrap.php';
 
 function urm_get_renewal_behaviour( $member_id, $subscription_id = 0 ) {
-	return $GLOBALS['renewal_behaviour'] ?? 'automatic';
+	return $GLOBALS['saved_behaviour'][ $subscription_id ] ?? $GLOBALS['renewal_behaviour'] ?? 'automatic';
 }
 
 $stripe_service = 'modules/membership/includes/Admin/Services/Stripe/StripeService.php';
@@ -54,6 +54,13 @@ eval( // phpcs:ignore Squiz.PHP.Eval.Discouraged
 			security_assert( false === $this->manual_access_outlasts_stripe( $past ), "A manual membership whose expiry has passed can follow Stripe into canceled" );
 			$GLOBALS["renewal_behaviour"] = "automatic";
 			security_assert( false === $this->manual_access_outlasts_stripe( $future ), "An automatic membership follows Stripe when the subscription is canceled" );
+
+			// A lookup row has the plan ID in "ID" and the subscription row, where the setting is saved, in "sub_id".
+			$lookup                     = array( "ID" => 30, "sub_id" => 7 ) + $future;
+			$GLOBALS["saved_behaviour"] = array( 7 => "manual" );
+			security_assert( false === $this->should_apply_stripe_period_end( $lookup, gmdate( "Y-m-d H:i:s", strtotime( "+1 day" ) ) ), "A sync keeps paid days after the site setting changes to automatic" );
+			security_assert( true === $this->manual_access_outlasts_stripe( $lookup ), "A canceled Stripe subscription keeps a manual membership after the site setting changes" );
+			unset( $GLOBALS["saved_behaviour"] );
 
 			$this->members_subscription_repository = new class() {
 				public function get_membership_by_subscription_id( $id, $secondary = false ) {

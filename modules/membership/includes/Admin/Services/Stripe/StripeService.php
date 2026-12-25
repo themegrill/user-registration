@@ -5360,7 +5360,7 @@ class StripeService {
 		}
 
 		$member_id = absint( $local_subscription['user_id'] ?? $local_subscription['member_id'] ?? 0 );
-		$local_id  = absint( $local_subscription['ID'] ?? $local_subscription['sub_id'] ?? $local_subscription['subscription_id'] ?? 0 );
+		$local_id  = absint( $local_subscription['sub_id'] ?? $local_subscription['ID'] ?? $local_subscription['subscription_id'] ?? 0 );
 
 		return 'manual' !== urm_get_renewal_behaviour( $member_id, $local_id );
 	}
@@ -5382,7 +5382,7 @@ class StripeService {
 		}
 
 		$member_id = absint( $local_subscription['user_id'] ?? $local_subscription['member_id'] ?? 0 );
-		$local_id  = absint( $local_subscription['ID'] ?? $local_subscription['sub_id'] ?? $local_subscription['subscription_id'] ?? 0 );
+		$local_id  = absint( $local_subscription['sub_id'] ?? $local_subscription['ID'] ?? $local_subscription['subscription_id'] ?? 0 );
 
 		return 'manual' === urm_get_renewal_behaviour( $member_id, $local_id );
 	}
