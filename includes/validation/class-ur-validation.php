@@ -142,7 +142,7 @@ class UR_Validation {
 	 * @return boolean|WP_Error
 	 */
 	public static function is_accepted( $value ) {
-		if ( ! in_array( $value, array( true, 1, '1', 'yes', 'Yes', 'YES', 'true', 'True', 'TRUE' ), true ) ) {
+		if ( ! ur_string_to_bool( $value ) ) {
 			return new WP_Error(
 				'user_registration_validation_empty_field',
 				__( 'Please enter a valid value', 'user-registration' )
