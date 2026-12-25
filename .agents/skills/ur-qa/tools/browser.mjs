@@ -41,7 +41,11 @@ export async function payWithPayPal(page) {
   const step=action=>action().catch(()=>{}), quick={timeout:3000};
   for(const end=Date.now()+PAYPAL_TIMEOUT;onPayPal(page)&&Date.now()<end;) {
     if(await visible(next)) await step(async()=>{await email.fill(who.email,quick);await next.click(quick);await next.waitFor({state:'hidden'});});
-    else if(await visible(signIn)) await step(async()=>{await password.fill(who.password,quick);await signIn.click(quick);await signIn.waitFor({state:'hidden'});});
+    else if(await visible(signIn)) await step(async()=>{
+      // One-time checkouts show both fields at once, with the member's own address already filled in.
+      if(await visible(email)) await email.fill(who.email,quick).catch(()=>{});
+      await password.fill(who.password,quick);await signIn.click(quick);await signIn.waitFor({state:'hidden'});
+    });
     else if(await visible(confirm)) await step(()=>confirm.first().click(quick));
     await page.waitForTimeout(500);
   }

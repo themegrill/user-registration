@@ -1,6 +1,7 @@
 <?php
 /**
- * Makes the QA site answer on its tunnel address while qa-tunnel.txt exists. QA site only.
+ * Makes the QA site answer on its tunnel address while qa-tunnel.txt exists, and notes the PayPal subscriptions the
+ * site creates so that they can be cancelled later. QA site only.
  *
  * @package UserRegistration
  */
@@ -8,6 +9,21 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 1 );
 }
+
+add_filter(
+	'http_response',
+	static function ( $response, $args, $url ) {
+		if ( 'POST' === $args['method'] && preg_match( '#sandbox\.paypal\.com/v1/billing/subscriptions/?$#', $url ) ) {
+			$created = json_decode( wp_remote_retrieve_body( $response ), true );
+			if ( ! empty( $created['id'] ) ) {
+				update_option( 'ur_qa_created', array_merge( (array) get_option( 'ur_qa_created', array() ), array( $created['id'] ) ), false );
+			}
+		}
+		return $response;
+	},
+	10,
+	3
+);
 
 $qa_tunnel_file = __DIR__ . '/qa-tunnel.txt';
 // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.

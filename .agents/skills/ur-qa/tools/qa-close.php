@@ -18,6 +18,8 @@ if ( 'webhook' !== ( $args[0] ?? '' ) ) {
 	$wpdb->suppress_errors();
 	$qa_ids = array_unique(
 		array_merge(
+			// Every subscription this site created, even when a renewal or upgrade replaced its ID.
+			(array) get_option( 'ur_qa_created', array() ),
 			$wpdb->get_col( "SELECT subscription_id FROM {$wpdb->prefix}ur_membership_subscriptions WHERE subscription_id LIKE 'I-%'" ),
 			// A scheduled downgrade waits here until its switch-over day.
 			$wpdb->get_col( "SELECT meta_value FROM {$wpdb->usermeta} WHERE meta_key LIKE 'urm\_scheduled\_paypal\_subscription\_%' AND meta_value LIKE 'I-%'" )
@@ -32,8 +34,13 @@ if ( ! $qa_webhook && ! $qa_ids ) {
 	return;
 }
 
-$qa_api   = 'https://api-m.sandbox.paypal.com';
+$qa_api = 'https://api-m.sandbox.paypal.com';
+// A test of a legacy PayPal site empties the keys on the site, so prefer the ones from the pipe.
+$qa_keys  = json_decode( stream_get_contents( STDIN ), true );
 $qa_login = get_option( 'user_registration_global_paypal_test_client_id' ) . ':' . get_option( 'user_registration_global_paypal_test_client_secret' );
+if ( ! empty( $qa_keys['client_id'] ) && ! empty( $qa_keys['client_secret'] ) ) {
+	$qa_login = $qa_keys['client_id'] . ':' . $qa_keys['client_secret'];
+}
 $qa_token = json_decode(
 	wp_remote_retrieve_body(
 		wp_remote_post(
@@ -84,7 +91,8 @@ foreach ( $qa_ids as $qa_id ) {
 
 if ( $qa_webhook ) {
 	$qa_result['webhook'] = $qa_call( 'DELETE', '/v1/notifications/webhooks/' . rawurlencode( $qa_webhook ) );
-	if ( in_array( $qa_result['webhook'], array( 204, 404 ), true ) ) {
+	// 400 means PayPal does not know such an ID.
+	if ( in_array( $qa_result['webhook'], array( 204, 400, 404 ), true ) ) {
 		delete_option( 'user_registration_global_paypal_test_webhook_id' );
 	} else {
 		$qa_failed = true;

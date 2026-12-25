@@ -1,9 +1,9 @@
 // Finds the QA site, hands a site to QA, swaps the plugin build on it, and runs WP-CLI and a tunnel for it.
 import {execFileSync,spawn} from 'node:child_process';
-import {copyFileSync,cpSync,existsSync,lstatSync,mkdirSync,readFileSync,readdirSync,renameSync,rmSync,writeFileSync} from 'node:fs';
+import {copyFileSync,cpSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,rmSync,writeFileSync} from 'node:fs';
 import {randomBytes} from 'node:crypto';
 import {Resolver} from 'node:dns/promises';
-import {homedir,platform} from 'node:os';
+import {homedir,platform,tmpdir} from 'node:os';
 import {basename,delimiter,join,resolve} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -14,12 +14,14 @@ const SKIP=['.git','node_modules'];
 const localSites=()=>join({win32:process.env.APPDATA||'',darwin:join(homedir(),'Library/Application Support')}[platform()]||join(homedir(),'.config'),'Local/sites.json');
 const pluginDir=(site,slug='')=>join(site,'wp-content/plugins',slug);
 const BUSY='wp-content/ur-qa-busy.json';
+const SLUG=/^[a-z0-9][a-z0-9-]*$/;
 const RUN=/^[\w.-]+$/;
 const TUNNEL='wp-content/mu-plugins/qa-tunnel.txt';
 const exe=name=>platform()==='win32'?name+'.exe':name;
 const mine=site=>{if(!existsSync(join(site,MARKER))) throw Error('This is not the QA site: '+site);};
 const CLOSE=fileURLToPath(new URL('./qa-close.php',import.meta.url));
 const isMultisite=site=>existsSync(join(site,'wp-config.php'))&&/^\s*define\(\s*['"]MULTISITE['"]\s*,\s*true/mi.test(readFileSync(join(site,'wp-config.php'),'utf8'));
+const isStable=site=>existsSync(join(site,MARKER))&&JSON.parse(readFileSync(join(site,MARKER),'utf8')).stable===true;
 const isWorkingCopy=dir=>existsSync(dir)&&(lstatSync(dir).isSymbolicLink()||existsSync(join(dir,'.git')));
 
 /** Lists Local by Flywheel sites and marks the ones handed to QA. */
@@ -27,16 +29,16 @@ export function listSites(file=localSites()) {
   if(!existsSync(file)) return [];
   return Object.values(JSON.parse(readFileSync(file,'utf8'))).map(s=>{
     const site=join(s.path.replace(/^~/,()=>homedir()),'app/public');
-    return {name:s.name,url:'https://'+s.domain,site,qa:existsSync(join(site,MARKER)),multisite:isMultisite(site)};
+    return {name:s.name,url:'https://'+s.domain,site,qa:existsSync(join(site,MARKER)),kind:isStable(site)?'stable':isMultisite(site)?'multisite':'normal'};
   });
 }
 
-/** Hands a site to QA for good. Run it only after the owner agreed. */
-export function claim(site) {
+/** Hands a site to QA for good. Run it only after the owner agreed. A stable site only ever holds released versions. */
+export function claim(site,stable=false) {
   if(!existsSync(join(site,'wp-load.php'))) throw Error('Not a WordPress folder: '+site);
   const copies=readdirSync(pluginDir(site)).filter(name=>isWorkingCopy(pluginDir(site,name)));
   if(copies.length) throw Error('This site holds a working copy of '+copies.join(', ')+'. Pick or create another site.');
-  writeFileSync(join(site,MARKER),JSON.stringify({purpose:'UR QA site. Anything here may be changed or deleted by QA.',claimed:new Date().toISOString()},null,2)+'\n');
+  writeFileSync(join(site,MARKER),JSON.stringify({purpose:'UR QA site. Anything here may be changed or deleted by QA.',stable,claimed:new Date().toISOString()},null,2)+'\n');
   return {site,qa:true};
 }
 
@@ -52,9 +54,9 @@ async function local(query,variables) {
   return data;
 }
 
-/** Creates a new QA site in Local and claims it. A qa-ms name makes a multisite, with subfolders unless subdomain is asked for. */
+/** Creates a new QA site in Local and claims it. A qa-ms name makes a multisite, with subfolders unless subdomain is asked for. A qa-stable name makes the site for released versions. */
 export async function create(name,kind='subdir',sites=listSites()) {
-  if(!/^qa(-ms)?\d*$/.test(name||'')) throw Error('Name it qa, qa2 and so on, or qa-ms, qa-ms2 for a multisite');
+  if(!/^qa(-ms|-stable)?\d*$/.test(name||'')) throw Error('Name it qa, qa2 and so on, qa-ms for a multisite, or qa-stable for released versions');
   if(!['subdir','subdomain'].includes(kind)) throw Error('A multisite is subdir or subdomain');
   const folder=join(homedir(),'Local Sites',name);
   if(sites.some(s=>s.name.toLowerCase()===name)||existsSync(folder)) throw Error(name+' already exists');
@@ -65,16 +67,16 @@ export async function create(name,kind='subdir',sites=listSites()) {
     await sleep(1000);
     const {job}=await local('query($id:ID!){job(id:$id){status error}}',{id});
     if(job?.status==='failed') throw Error('Local could not create '+name+': '+JSON.stringify(job.error));
-    if(job?.status==='successful') return claim(join(folder,'app/public'));
+    if(job?.status==='successful') return claim(join(folder,'app/public'),name.startsWith('qa-stable'));
   }
   throw Error('Local is still creating '+name+'. Look at the Local app.');
 }
 
 /** Reserves the first idle QA site for one run, so two runs never change the same site. */
-export function take(run,multisite=false,sites=listSites()) {
+export function take(run,kind='normal',sites=listSites()) {
   if(!RUN.test(run||'')) throw Error('Name the run without spaces, such as PR-1554');
-  const ours=sites.filter(s=>s.qa&&Boolean(s.multisite)===multisite), taken=[];
-  if(!ours.length) throw Error(multisite?'No multisite for QA yet. Create one, such as qa-ms.':'No QA site yet. Ask the user which site to use.');
+  const ours=sites.filter(s=>s.qa&&s.kind===kind), taken=[];
+  if(!ours.length) throw Error({multisite:'No multisite for QA yet. Create one: create qa-ms',stable:'No stable site yet. Create one: create qa-stable'}[kind]||'No QA site yet. Ask the user which site to use.');
   for(const s of ours) {
     const file=join(s.site,BUSY);
     try {
@@ -103,7 +105,7 @@ export function reset(site) {
   if(existsSync(join(site,TUNNEL))) throw Error('Stop the tunnel first');
   if(isMultisite(site)) throw Error('A multisite cannot be reset. For a fresh start, add a new sub-site: wp SITE@RUN site create --slug=NAME');
   // Resetting forgets which PayPal subscriptions and webhook are ours.
-  wp(site,['eval-file',CLOSE]);
+  wp(site,['eval-file',CLOSE],paypalKeys());
   wp(site,['plugin','install','wp-reset','--activate']);
   wp(site,['reset','reset','--yes']);
   wp(site,['plugin','deactivate','wp-reset']);
@@ -119,24 +121,30 @@ export function https(site) {
   return {site,address:address(site)};
 }
 
+/** PayPal sandbox app keys of this computer, as text for a pipe. */
+function paypalKeys() {
+  const file=join(homedir(),'.ur-qa/keys.json'), {client_id,client_secret}=existsSync(file)?JSON.parse(readFileSync(file,'utf8')).paypal||{}:{};
+  return JSON.stringify({client_id,client_secret});
+}
+
 /** Prepares plans, form, pages and the PayPal sandbox. Keys go through a pipe and are never printed. */
 export function setup(site) {
-  const file=join(homedir(),'.ur-qa/keys.json'), {client_id,client_secret}=existsSync(file)?JSON.parse(readFileSync(file,'utf8')).paypal||{}:{};
   // The address changes with every tunnel, so remove the webhook that still names the last one.
-  wp(site,['eval-file',CLOSE,'webhook']);
-  return wp(site,['eval-file',fileURLToPath(new URL('./qa-setup.php',import.meta.url))],JSON.stringify({client_id,client_secret}));
+  wp(site,['eval-file',CLOSE,'webhook'],paypalKeys());
+  return wp(site,['eval-file',fileURLToPath(new URL('./qa-setup.php',import.meta.url))],paypalKeys());
 }
 
 /** Cancels the run's PayPal sandbox subscriptions, removes its webhook and stops the tunnel. */
 export function close(site) {
-  try {return wp(site,['eval-file',CLOSE]);}
+  try {return wp(site,['eval-file',CLOSE],paypalKeys());}
   finally {rmSync(join(site,TUNNEL),{force:true});}
 }
 
 /** Replaces one plugin on the QA site with a built folder. */
 export function install(site,slug,build) {
-  if(!/^[a-z0-9][a-z0-9-]*$/.test(slug||'')) throw Error('Give the plugin folder name, such as user-registration');
+  if(!SLUG.test(slug||'')) throw Error('Give the plugin folder name, such as user-registration');
   mine(site);
+  if(isStable(site)) throw Error('This site holds released versions only. Install the build on another QA site.');
   if(!existsSync(build||'')||!readdirSync(build).some(f=>f.endsWith('.php'))) throw Error(build?'No plugin found in '+build:'Give the folder that holds the built plugin');
   const target=pluginDir(site,slug), next=target+'.qa-next';
   if(isWorkingCopy(target)) throw Error('A working copy is installed there. Leave it alone: '+target);
@@ -146,6 +154,30 @@ export function install(site,slug,build) {
   rmSync(target,{recursive:true,force:true});
   renameSync(next,target);
   return {installed:target,from:build};
+}
+
+/** Brings the stable site to the latest release of each plugin, from its GitHub release. */
+export function release(site,slugs) {
+  mine(site);
+  if(!isStable(site)) throw Error('This is not the stable site. Reserve it with: take RUN stable');
+  const has=JSON.parse(wp(site,['plugin','list','--fields=name,version','--format=json'])), versions={};
+  for(const slug of slugs.length?slugs:['user-registration','user-registration-pro']) {
+    if(!SLUG.test(slug)) throw Error('Give plugin folder names, such as user-registration-mollie');
+    const gh=(...args)=>execFileSync('gh',['release',...args,'--repo','themegrill/'+slug],{encoding:'utf8',windowsHide:true});
+    const latest=gh('view','--json','tagName','--jq','.tagName').trim(), version=latest.replace(/^v/,'');
+    if(has.find(p=>p.name===slug)?.version!==version) {
+      const dir=mkdtempSync(join(tmpdir(),'ur-qa-release-'));
+      try {
+        gh('download',latest,'--pattern','*.zip','--dir',dir);
+        const zips=readdirSync(dir);
+        if(zips.length!==1) throw Error('Expected one ZIP in the release of '+slug+', found '+zips.length);
+        wp(site,['plugin','install',join(dir,zips[0]),'--force']);
+      } finally {rmSync(dir,{recursive:true,force:true});}
+    }
+    versions[slug]=wp(site,['plugin','get',slug,'--field=version']).trim();
+    if(versions[slug]!==version) throw Error(slug+' '+latest+' was released, but the site has '+versions[slug]);
+  }
+  return versions;
 }
 
 /** Turns the environment file Local writes for each site into variables and program folders. */
@@ -246,9 +278,10 @@ if(import.meta.url===pathToFileURL(process.argv[1]||'').href) {
   const run={
     list:()=>print(listSites()),
     create:async()=>print(await create(name,rest[0])),
-    claim:()=>print(claim(find(name))),
+    claim:()=>print(claim(find(name),rest[0]==='stable')),
+    release:()=>print(release(reserved(name),rest)),
     install:()=>print(install(reserved(name),rest[0],rest[1]&&resolve(rest[1]))),
-    take:()=>print(take(name,rest[0]==='multisite')),
+    take:()=>print(take(name,rest[0])),
     free:()=>print(free(reserved(name))),
     reset:()=>print(reset(reserved(name))),
     https:()=>print(https(reserved(name))),
@@ -257,7 +290,7 @@ if(import.meta.url===pathToFileURL(process.argv[1]||'').href) {
     wp:()=>process.stdout.write(wp(reserved(name),rest)),
     tunnel:()=>tunnel(reserved(name)),
   }[cmd];
-  if(!run) throw Error('Use list, create qa2|qa-ms [subdomain], claim SITE or take RUN [multisite]. Then, with the SITE@RUN that take prints: install SITE@RUN PLUGIN_FOLDER BUILD_DIR, or setup, tunnel, close, https, reset, free or wp SITE@RUN ARGS');
+  if(!run) throw Error('Use list, create qa2|qa-ms [subdomain]|qa-stable, claim SITE [stable] or take RUN [multisite|stable]. Then, with the SITE@RUN that take prints: install SITE@RUN PLUGIN_FOLDER BUILD_DIR, release SITE@RUN [PLUGIN_FOLDER...], or setup, tunnel, close, https, reset, free or wp SITE@RUN ARGS');
   try {await run();}
   catch(error) {console.error(String(error.stderr||'').trim()||'Error: '+error.message);process.exitCode=1;}
 }

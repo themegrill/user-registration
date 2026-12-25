@@ -1,6 +1,6 @@
 <?php
 /**
- * Prepares the QA site for membership and PayPal tests. Safe to run again. Use it through site.mjs only.
+ * Prepares the QA site for membership and PayPal tests. Running it again puts the two QA plans back as they were. Use it through site.mjs only.
  *
  * Creates the pages, a form with a membership field, two plans and a members-only page, keeps PayPal in test mode, and
  * registers the PayPal webhook while a tunnel is open.
@@ -72,6 +72,7 @@ if ( ! get_option( 'permalink_structure' ) ) {
 	$wp_rewrite->flush_rules();
 }
 
+global $wpdb;
 wp_set_current_user( 1 );
 rest_do_request( new WP_REST_Request( 'GET', '/user-registration/v1/getting-started' ) );
 
@@ -84,6 +85,9 @@ $qa_options = array(
 	'user_registration_thank_you_page_id'          => $qa_page( 'thank-you', 'Thank You', '[user_registration_membership_thank_you]' ),
 	'users_can_register'                           => 1,
 );
+
+// PayPal tells every site that uses the same sandbox app. Separate numbers per site keep one run's events off another's members.
+$wpdb->query( $wpdb->prepare( "ALTER TABLE {$wpdb->prefix}ur_membership_subscriptions AUTO_INCREMENT = %d", 100000 + crc32( ABSPATH ) % 9000000 ) );
 
 // Keys arrive through a pipe from site.mjs. Without them, the ones already on the site are kept.
 $qa_keys = json_decode( stream_get_contents( STDIN ), true );

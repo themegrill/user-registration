@@ -44,7 +44,7 @@ For PayPal, use the ready scripts in [payment tests on the QA site](../reference
 - Free, one-time, recurring, trial, and a 100% coupon on both a one-time and a recurring plan.
 - Close the tab at the gateway. Decline, then retry with a good card. Finish 3D Secure late.
 - A paid signup combined with admin approval or email confirmation.
-- Upgrade, downgrade, renew, cancel now, cancel at expiry, reactivate. Then do a second change before the first takes effect.
+- Upgrade, downgrade, renew, cancel now, cancel at expiry, reactivate. When the change alters what is created at the gateway, give each of these its own case on such a member. Try cancel even if signup left them stuck, because a person who paid must be able to get out. Then do a second change before the first takes effect.
 - Two plans giving the same role: cancel one and check the role stays.
 - Zero-decimal currency (JPY), comma decimals, tax included and excluded, a price edited after someone subscribed.
 - Admin creates, edits and deletes a member or a subscription. Check the gateway too.

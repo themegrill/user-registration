@@ -25,13 +25,14 @@ UR_QA_EVIDENCE=RUN_FOLDER node $QA/browser.mjs member $SITE NEWNAME PLAN_ID   # 
 node $QA/site.mjs close $SITE     # at the end: cancels sandbox subscriptions, removes the webhook, stops the tunnel
 ```
 
-- Run `setup` after every tunnel start, because the address changes and PayPal must learn the new one. It is safe to run again.
+- Run `setup` after every tunnel start, because the address changes and PayPal must learn the new one. Running it again keeps your members but puts the two QA plans back to their first settings.
 - `browser.mjs member` prepares a member who paid with PayPal, for cases that start from one. It is setup, not a test. When signup or payment itself is what changed, do that signup yourself.
 - In your own browser steps, import `open`, `payWithPayPal` and `PASSWORD` from `browser.mjs`, so you never handle the sandbox login. Do renewals, cancellations, upgrades and everything else in the plugin yourself.
 - `site.mjs wp $SITE eval-file "$PWD/$QA/qa-member.php" NAME due` makes a subscription due in two days, for a renewal test.
 - Set the option under test first, for example `site.mjs wp $SITE option update user_registration_renewal_behaviour manual`.
 - Different members can run side by side on one build. Never switch the build while one is being prepared.
 - `stopped` means the script stopped, not that the plugin is broken. Do the same step yourself in the browser. Report a defect only if it fails there too. If PayPal changed its page, fix `browser.mjs`.
+- **Legacy PayPal sites** have an email address and no REST keys. Set `user_registration_global_paypal_test_email_address` and `..._test_admin_email` to the sandbox merchant's address, which is the payee of any captured sandbox order, and empty `..._test_client_id` and `..._test_client_secret`. Do not print them. `setup` brings the keys back.
 - A return from PayPal is not proof of payment. For a case about money, check the payment in the PayPal sandbox too.
 - While the tunnel is open, anyone with the address can reach the site. Run `close` as soon as the payment cases are done.
 

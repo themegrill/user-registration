@@ -7,7 +7,7 @@ import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gate, actions, report} from './policy.mjs';
 import {project, parseManifest} from './project-pro.mjs';
-import {claim, create, free, install, listSites, parseEnvrc, reset, take, wp} from './site.mjs';
+import {claim, create, free, install, listSites, parseEnvrc, release, reset, take, wp} from './site.mjs';
 test('Free-only PR projects eligible changes and preserves Pro and excluded assets',()=>{
   const rules=parseManifest('themegrill/user-registration-pro@develop:\n    - source: assets\n      exclude: |\n        js/private.js\n    - includes\n');
   const base=new Map([['includes/form.php','old']]);
@@ -255,27 +255,27 @@ test('only QA names can be created, and never over an existing site',async()=>{
 test('runs never share a QA site',()=>{
   const dir=mkdtempSync(join(tmpdir(),'ur-qa-'));
   try {
-    const sites=['own','qa','qa2'].map(name=>{const site=join(dir,name);mkdirSync(join(site,'wp-content/plugins'),{recursive:true});writeFileSync(join(site,'wp-load.php'),'');return {name,site};});
+    const sites=['own','qa','qa2'].map(name=>{const site=join(dir,name);mkdirSync(join(site,'wp-content/plugins'),{recursive:true});writeFileSync(join(site,'wp-load.php'),'');return {name,site,kind:'normal'};});
     const list=()=>sites.map(s=>({...s,qa:existsSync(join(s.site,'wp-content/ur-qa-site.json'))}));
-    assert.throws(()=>take('PR-1',false,list()),/No QA site/);
+    assert.throws(()=>take('PR-1','normal',list()),/No QA site/);
     claim(sites[1].site); claim(sites[2].site);
-    assert.equal(take('PR-1',false,list()).use,'qa@PR-1');
-    assert.equal(take('PR-2',false,list()).use,'qa2@PR-2');
-    assert.throws(()=>take('PR-3',false,list()),/PR-1.*PR-2/s);
+    assert.equal(take('PR-1','normal',list()).use,'qa@PR-1');
+    assert.equal(take('PR-2','normal',list()).use,'qa2@PR-2');
+    assert.throws(()=>take('PR-3','normal',list()),/PR-1.*PR-2/s);
     assert.throws(()=>reset(sites[0].site),/not the QA site/i);
     free(sites[1].site);
-    assert.equal(take('PR-3',false,list()).use,'qa@PR-3');
+    assert.equal(take('PR-3','normal',list()).use,'qa@PR-3');
     writeFileSync(join(sites[2].site,'wp-config.php'),"define( 'MULTISITE', true );");
     assert.throws(()=>reset(sites[2].site),/multisite cannot be reset/i);
-    assert.throws(()=>take('PR-4',true,list()),/No multisite/);
+    assert.throws(()=>take('PR-4','multisite',list()),/No multisite/);
     free(sites[2].site);
-    assert.equal(take('PR-4',true,list().map(s=>({...s,multisite:s.name==='qa2'}))).use,'qa2@PR-4');
+    assert.equal(take('PR-4','multisite',list().map(s=>({...s,kind:s.name==='qa2'?'multisite':'normal'}))).use,'qa2@PR-4');
   } finally { rmSync(dir,{recursive:true}); }
 });
 test('a missing build folder never installs the current folder',()=>{
   const dir=mkdtempSync(join(tmpdir(),'ur-qa-'));
   try {
-    mkdirSync(join(dir,'wp-content/plugins'),{recursive:true});writeFileSync(join(dir,'wp-load.php'),'');writeFileSync(join(dir,'own.php'),'<?php');claim(dir);take('PR-1',false,[{name:'qa',site:dir,qa:true}]);
+    mkdirSync(join(dir,'wp-content/plugins'),{recursive:true});writeFileSync(join(dir,'wp-load.php'),'');writeFileSync(join(dir,'own.php'),'<?php');claim(dir);take('PR-1','normal',[{name:'qa',site:dir,qa:true,kind:'normal'}]);
     const p=spawnSync(process.execPath,[fileURLToPath(new URL('./site.mjs',import.meta.url)),'install',dir+'@PR-1','user-registration'],{cwd:dir,encoding:'utf8'});
     assert.equal(p.status,1);
     assert.match(p.stderr,/Give the folder/);
@@ -289,13 +289,28 @@ test('only the run that reserved a site can work on it',()=>{
     const cli=(...args)=>spawnSync(process.execPath,[fileURLToPath(new URL('./site.mjs',import.meta.url)),...args],{encoding:'utf8'});
     const install=name=>cli('install',name,'user-registration',build);
     assert.match(install(site).stderr,/Reserve it first/);
-    assert.equal(take('PR-1',false,[{name:'qa',site,qa:true}]).use,'qa@PR-1');
+    assert.equal(take('PR-1','normal',[{name:'qa',site,qa:true,kind:'normal'}]).use,'qa@PR-1');
     assert.match(install(site).stderr,/used by PR-1/);
     assert.match(install(site+'@PR-2').stderr,/used by PR-1/);
     for(const cmd of ['reset','setup','close','https','tunnel','wp','free']) assert.match(cli(cmd,site+'@PR-2').stderr,/used by PR-1/,cmd);
     assert.equal(install(site+'@PR-1').status,0);
     assert.equal(cli('free',site+'@PR-1').status,0);
-    assert.throws(()=>take('two words',false,[{name:'qa',site,qa:true}]),/Name the run/);
+    assert.throws(()=>take('two words','normal',[{name:'qa',site,qa:true,kind:'normal'}]),/Name the run/);
+  } finally { rmSync(dir,{recursive:true}); }
+});
+test('the stable site holds released versions only',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'ur-qa-')), build=join(dir,'build'), local=join(dir,'sites.json');
+  try {
+    mkdirSync(build);writeFileSync(join(build,'own.php'),'<?php');
+    const paths={};
+    for(const name of ['qa','qa-stable']) {const site=paths[name]=join(dir,name,'app/public');mkdirSync(join(site,'wp-content/plugins'),{recursive:true});writeFileSync(join(site,'wp-load.php'),'');claim(site,name==='qa-stable');}
+    writeFileSync(local,JSON.stringify(Object.fromEntries(Object.keys(paths).map(name=>[name,{name,domain:name+'.local',path:join(dir,name)}]))));
+    const sites=listSites(local);
+    assert.equal(take('PR-1','normal',sites).use,'qa@PR-1');
+    assert.throws(()=>take('PR-2','normal',sites),/busy/);
+    assert.equal(take('PR-2','stable',sites).use,'qa-stable@PR-2');
+    assert.throws(()=>install(paths['qa-stable'],'user-registration',build),/released versions only/);
+    assert.throws(()=>release(paths.qa,[]),/not the stable site/);
   } finally { rmSync(dir,{recursive:true}); }
 });
 test('the site settings Local writes are read with their Windows paths intact',()=>{
