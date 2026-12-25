@@ -618,6 +618,15 @@ class SubscriptionService {
 			);
 		}
 
+		if ( $this->has_clearing_paypal_payment( $subscription['ID'] ?? 0 ) ) {
+			return array(
+				'response' => array(
+					'status'  => false,
+					'message' => __( 'Your last PayPal payment for this membership is still being processed. Please wait until it is confirmed.', 'user-registration' ),
+				),
+			);
+		}
+
 		$user                                      = get_userdata( $subscription['user_id'] );
 		$payment_method                            = $data['selected_pg'];
 		$membership                                = $this->membership_repository->get_single_membership_by_ID( $subscription['item_id'] );
@@ -1183,6 +1192,12 @@ class SubscriptionService {
 					$decoded_data['subscription_data'] = $previous_subscription;
 					$subscription_data                 = $this->prepare_upgrade_subscription_data( $decoded_data['membership'], $decoded_data['member_id'], $decoded_data );
 					$subscription_data['status']       = 'active';
+					$payment_service                   = new PaymentService( '', $decoded_data['membership'] ?? 0, $user->user_email );
+					$is_paid_to_free                   = ! empty( $decoded_data['current_membership_id'] ) && $payment_service->is_paid_to_free_change( $decoded_data['current_membership_id'], $decoded_data['membership'] ?? 0 );
+					// After a failed cancel the ID stays, as the only link to a subscription that may still bill.
+					if ( $is_paid_to_free && ! empty( $cancel_subscription['status'] ) ) {
+						$subscription_data['subscription_id'] = '';
+					}
 					if ( ! empty( $new_paypal_subscription_id ) ) {
 						$subscription_data['subscription_id'] = $new_paypal_subscription_id;
 						$remote                               = $paypal_service->get_scheduled_subscription_details( $new_paypal_subscription_id );
@@ -1201,6 +1216,13 @@ class SubscriptionService {
 							if ( (int) get_user_meta( $user->ID, $payment_key, true ) !== (int) $data['order_id'] ) {
 								continue;
 							}
+							// The wait for the first payment starts now, not when the change was scheduled.
+							$started_meta = array(
+								'order_id' => (int) $data['order_id'],
+								'meta_key' => NewPaypalService::CHECKOUT_STARTED_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Single order's meta.
+							);
+							$this->orders_repository->delete_order_meta( $started_meta );
+							$this->orders_repository->update_order_meta( $started_meta + array( 'meta_value' => time() ) ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Insert only.
 						}
 						$next_billing                           = strtotime( $remote['billing_info']['next_billing_time'] ?? '' );
 						$subscription_data['expiry_date']       = $paid && $next_billing ? gmdate( 'Y-m-d H:i:s', $next_billing ) : '';
@@ -1228,8 +1250,7 @@ class SubscriptionService {
 
 					$updated_subscription_for_users[] = $user->user_login;
 
-					$payment_service = new PaymentService( '', $decoded_data['membership'] ?? 0, $user->user_email );
-					if ( ! empty( $decoded_data['current_membership_id'] ) && $payment_service->is_paid_to_free_change( $decoded_data['current_membership_id'], $decoded_data['membership'] ?? 0 ) ) {
+					if ( $is_paid_to_free ) {
 						$email_service = new EmailService();
 						$email_service->send_email( $decoded_data, 'membership_downgraded_free_user' );
 						$email_service->send_email( $decoded_data, 'membership_downgraded_free_admin' );
@@ -1333,10 +1354,39 @@ class SubscriptionService {
 		return $subscription_data;
 	}
 
+	/**
+	 * Whether the member approved a PayPal checkout for this membership whose payment has not arrived yet, so that a second one would bill them twice.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $subscription_id Local subscription row ID.
+	 *
+	 * @return bool
+	 */
+	private function has_clearing_paypal_payment( $subscription_id ) {
+		$paypal_service = new NewPaypalService();
+		foreach ( $this->orders_repository->get_pending_paypal_orders_by_subscription( absint( $subscription_id ) ) as $order ) {
+			if ( $paypal_service->is_checkout_approved( $order ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	public function renew_membership( $user, $selected_pg, $membership_id, $team_id ) {
 		$member_id                            = $user->ID;
 		$username                             = $user->user_login;
 		$member_subscription                  = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership_id );
+		if ( $this->has_clearing_paypal_payment( $member_subscription['ID'] ?? 0 ) ) {
+			return array(
+				'extra'    => array(),
+				'response' => array(
+					'status'  => false,
+					'message' => __( 'Your last PayPal payment for this membership is still being processed. Please wait until it is confirmed.', 'user-registration' ),
+				),
+			);
+		}
 		$membership                           = $this->membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
 		$membership_details                   = wp_unslash( json_decode( $membership['meta_value'], true ) );
 		$membership_details['payment_method'] = $selected_pg;
@@ -1487,7 +1537,7 @@ class SubscriptionService {
 		$membership_process = urm_get_membership_process( $member_subscription['user_id'] );
 
 		if ( ! empty( $membership_process ) && in_array( $member_subscription['item_id'], $membership_process['renew'] ) ) {
-			unset( $membership_process['renew'][ array_search( $member_subscription['item_id'], $membership_process['renew'], true ) ] );
+			unset( $membership_process['renew'][ array_search( absint( $member_subscription['item_id'] ), array_map( 'absint', $membership_process['renew'] ), true ) ] );
 			update_user_meta( $member_subscription['user_id'], 'urm_membership_process', $membership_process );
 
 			do_action( 'user_registration_membership_renewed', $member_subscription['user_id'], $member_subscription['item_id'] );

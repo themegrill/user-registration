@@ -3,6 +3,7 @@
 namespace WPEverest\URMembership\Admin\Repositories;
 
 use WPEverest\URMembership\Admin\Interfaces\OrdersInterface;
+use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService;
 use WPEverest\URMembership\TableList;
 
 class OrdersRepository extends BaseRepository implements OrdersInterface {
@@ -369,6 +370,53 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
 
 		return ! $result ? array() : $result;
+	}
+
+	/**
+	 * The row's latest completed order that was paid through a payment gateway.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $subscription_id Local subscription row ID.
+	 *
+	 * @return array Empty when none matches.
+	 */
+	public function get_latest_gateway_order( $subscription_id ) {
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- Internal table name; the variable value uses a placeholder.
+		$result = $this->wpdb()->get_row(
+			$this->wpdb()->prepare(
+				"SELECT * FROM {$this->table}
+				 WHERE subscription_id = %d
+				 AND status = 'completed'
+				 AND payment_method NOT IN ( '', 'free', 'bank', 'manual' )
+				 ORDER BY ID DESC LIMIT 1",
+				$subscription_id
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+
+		return $result ? $result : array();
+	}
+
+	/**
+	 * Every pending PayPal order of a membership, also when a newer order on another gateway exists.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $subscription_id Local subscription row ID.
+	 *
+	 * @return array
+	 */
+	public function get_pending_paypal_orders_by_subscription( $subscription_id ) {
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- Internal table name; the variable value uses a placeholder.
+		$result = $this->wpdb()->get_results(
+			$this->wpdb()->prepare( "SELECT * FROM {$this->table} WHERE subscription_id = %d AND payment_method = 'paypal' AND status = 'pending'", $subscription_id ),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+
+		return $result ? $result : array();
 	}
 
 	/**
@@ -751,6 +799,55 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 			 AND status = 'pending'",
 			ARRAY_A
 		);
+
+		return $result ? $result : array();
+	}
+
+	/**
+	 * Get pending orders that belong to a PayPal subscription checkout, oldest first.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $since    Oldest order creation or checkout start to include, as a Unix timestamp.
+	 * @param int $after_id Only orders with a higher ID.
+	 * @param int $limit    Most orders to return.
+	 *
+	 * @return array
+	 */
+	public function get_pending_paypal_subscription_orders( $since, $after_id, $limit ) {
+		$meta_table = TableList::order_meta_table();
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- Internal table names; every variable value uses a placeholder.
+		$result = $this->wpdb()->get_results(
+			$this->wpdb()->prepare(
+				"SELECT o.*
+				 FROM {$this->table} o
+				 WHERE o.payment_method = 'paypal'
+				 AND o.status = 'pending'
+				 AND o.ID > %d
+				 AND ( o.created_at >= %s OR EXISTS (
+				     SELECT 1 FROM {$meta_table} s
+				     WHERE s.order_id = o.ID
+				     AND s.meta_key = %s
+				     AND CAST( s.meta_value AS UNSIGNED ) >= %d
+				 ) )
+				 AND EXISTS (
+				     SELECT 1 FROM {$meta_table} m
+				     WHERE m.order_id = o.ID
+				     AND m.meta_key = 'urm_paypal_subscription_paypal_id'
+				     AND m.meta_value <> ''
+				 )
+				 ORDER BY o.ID
+				 LIMIT %d",
+				$after_id,
+				gmdate( 'Y-m-d H:i:s', $since ),
+				NewPaypalService::CHECKOUT_STARTED_META,
+				$since,
+				$limit
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
 
 		return $result ? $result : array();
 	}
