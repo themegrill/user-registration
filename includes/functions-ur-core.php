@@ -7701,6 +7701,11 @@ if ( ! function_exists( 'user_registration_validate_form_field_data' ) ) {
 
 			if ( $form_validator->is_field_required( $single_form_field, $form_data, $form_id ) ) {
 				array_unshift( $validations, 'required' );
+
+				// A value such as 0 or "no" is present, but is not consent.
+				if ( 'privacy_policy' === $single_field_key ) {
+					$validations[] = 'is_accepted';
+				}
 			}
 
 			if ( ! empty( $validations ) ) {
