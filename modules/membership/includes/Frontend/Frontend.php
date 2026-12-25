@@ -51,7 +51,6 @@ class Frontend {
 	private function init_hooks() {
 		add_action( 'wp_enqueue_membership_scripts', array( $this, 'load_scripts' ), 10, 2 );
 
-		add_action( 'template_redirect', array( $this, 'set_thank_you_transient' ) );
 		add_action( 'wp_loaded', array( $this, 'clear_upgrade_data' ) );
 		add_action( 'user_registration_before_register_user_action', array( $this, 'validate_stripe_card_before_register' ), 10, 2 );
 		add_action( 'wp_login', array( $this, 'reconcile_membership_role' ), 10, 2 );
@@ -313,17 +312,6 @@ class Frontend {
 			'i18n_no_gateway_available_for_currency'       => __( 'No payment gateway is currently available for %s. Please choose a different currency to continue.', 'user-registration' ),
 			'i18n_reactivate_error'                        => __( 'Could not reactivate your membership. Please try again or contact support.', 'user-registration' ),
 		);
-	}
-
-	public function set_thank_you_transient() {
-		if ( ! isset( $_GET['urm_uuid'] ) || ! isset( $_GET['thank_you'] ) ) {
-			return;
-		}
-		$uuid         = $_GET['urm_uuid'] ? sanitize_text_field( $_GET['urm_uuid'] ) : ur_get_random_number();
-		$transient_id = "uuid_{$uuid}_thank_you";
-		delete_transient( $transient_id );
-		$thank_you_page = get_permalink( absint( $_GET['thank_you'] ) );
-		set_transient( $transient_id, $thank_you_page, 15 * MINUTE_IN_SECONDS );
 	}
 
 	/**
