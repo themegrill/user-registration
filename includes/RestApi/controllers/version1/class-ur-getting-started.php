@@ -386,22 +386,13 @@ class UR_Getting_Started {
 		}
 
 		$roles           = array();
-		$available_roles = array();
+		$available_roles = ur_get_admin_role_options();
 
-		if ( function_exists( 'ur_get_default_admin_roles' ) ) {
-			$available_roles = ur_get_default_admin_roles();
-		} else {
-			$wp_roles        = wp_roles();
-			$available_roles = $wp_roles->get_names();
-		}
-
-		if ( is_array( $available_roles ) ) {
-			foreach ( $available_roles as $role_key => $role_name ) {
-				$roles[] = array(
-					'value' => $role_key,
-					'label' => $role_name,
-				);
-			}
+		foreach ( $available_roles as $role_key => $role_name ) {
+			$roles[] = array(
+				'value' => $role_key,
+				'label' => $role_name,
+			);
 		}
 
 		$selected_login_option = get_option( 'user_registration_general_setting_login_options', 'default' );
@@ -1964,15 +1955,13 @@ class UR_Getting_Started {
 		$default_role = get_option( 'user_registration_form_setting_default_user_role', 'subscriber' );
 
 		if ( 'normal' === $membership_type ) {
-			$available_roles = ur_get_default_admin_roles();
+			$available_roles = ur_get_admin_role_options();
 
-			if ( is_array( $available_roles ) ) {
-				foreach ( $available_roles as $role_key => $role_name ) {
-					$roles[] = array(
-						'value' => $role_key,
-						'label' => $role_name,
-					);
-				}
+			foreach ( $available_roles as $role_key => $role_name ) {
+				$roles[] = array(
+					'value' => $role_key,
+					'label' => $role_name,
+				);
 			}
 		}
 
