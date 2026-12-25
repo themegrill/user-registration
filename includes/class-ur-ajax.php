@@ -1348,11 +1348,28 @@ class UR_AJAX {
 	 */
 	public static function embed_page_list() {
 		check_ajax_referer( 'ur_embed_page_list_nonce', 'security' );
+
+		if ( ! current_user_can( 'manage_user_registration' ) && ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'user-registration' ) ) );
+		}
+
 		$args  = array(
 			'post_status' => 'publish',
 			'post_type'   => 'page',
 		);
-		$pages = get_pages( $args );
+		$pages = array();
+
+		foreach ( get_pages( $args ) as $page ) {
+			if ( ! empty( $page->post_password ) ) {
+				continue;
+			}
+
+			$pages[] = array(
+				'ID'         => $page->ID,
+				'post_title' => esc_html( $page->post_title ),
+			);
+		}
+
 		wp_send_json_success( $pages );
 	}
 
@@ -1729,6 +1746,10 @@ class UR_AJAX {
 	public static function template_licence_check() {
 		check_ajax_referer( 'user_registration_template_licence_check', 'security' );
 
+		if ( ! current_user_can( 'manage_user_registration' ) && ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'errorMessage' => esc_html__( 'Permission denied.', 'user-registration' ) ) );
+		}
+
 		if ( empty( $_POST['plan'] ) ) {
 			wp_send_json_error(
 				array(
@@ -1774,8 +1795,8 @@ class UR_AJAX {
 				$activated    = false;
 			}
 
-			$output .= '<tr class="plugin-card-' . $slug . ' plugin ' . $parent_class . '" data-slug="' . $slug . '" data-plugin="' . $plugin . '" data-name="' . $addon . '">';
-			$output .= '<td class="plugin-name">' . $addon . '</td>';
+			$output .= '<tr class="plugin-card-' . esc_attr( $slug ) . ' plugin ' . esc_attr( $parent_class ) . '" data-slug="' . esc_attr( $slug ) . '" data-plugin="' . esc_attr( $plugin ) . '" data-name="' . esc_attr( $addon ) . '">';
+			$output .= '<td class="plugin-name">' . esc_html( $addon ) . '</td>';
 			$output .= '<td class="plugin-status"><span class="' . esc_attr( $class ) . '"></span></td>';
 			$output .= '</tr>';
 		}
@@ -1828,7 +1849,9 @@ class UR_AJAX {
 
 		check_ajax_referer( 'updates' );
 
-		if ( empty( $_POST['slug'] ) ) {
+		$slug = isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '';
+
+		if ( '' === $slug ) {
 			wp_send_json_error(
 				array(
 					'slug'         => '',
@@ -1838,12 +1861,10 @@ class UR_AJAX {
 			);
 		}
 
-		$slug        = sanitize_key( wp_unslash( $_POST['slug'] ) );
-		$plugin_slug = 'user-registration-pro' === $slug ? wp_unslash( $_POST['slug'] . '/user-registration.php' ) : wp_unslash( $_POST['slug'] . '/' . $_POST['slug'] . '.php' ); // phpcs:ignore
-		$plugin      = plugin_basename( sanitize_text_field( $plugin_slug ) );
-		$status      = array(
+		$plugin = plugin_basename( 'user-registration-pro' === $slug ? $slug . '/user-registration.php' : $slug . '/' . $slug . '.php' );
+		$status = array(
 			'install' => 'plugin',
-			'slug'    => sanitize_key( wp_unslash( $_POST['slug'] ) ),
+			'slug'    => $slug,
 		);
 
 		if ( ! current_user_can( 'install_plugins' ) ) {
@@ -3095,7 +3116,7 @@ class UR_AJAX {
 	public static function update_state_field() {
 		check_ajax_referer( 'user_registration_update_state_field_nonce', 'security' );
 
-		$country = $_POST['country'];
+		$country = isset( $_POST['country'] ) ? sanitize_text_field( wp_unslash( $_POST['country'] ) ) : '';
 
 		$states_json = ur_file_get_contents( '/assets/extensions-json/states.json' );
 		$state_list  = json_decode( $states_json, true );
@@ -3105,7 +3126,7 @@ class UR_AJAX {
 		$has_state = false;
 		if ( is_array( $states ) ) {
 			foreach ( $states as $state_key => $state ) {
-				$option .= '<option value="' . $state_key . '">' . esc_html( $state ) . '</option>';
+				$option .= '<option value="' . esc_attr( $state_key ) . '">' . esc_html( $state ) . '</option>';
 			}
 			$has_state = true;
 		}
