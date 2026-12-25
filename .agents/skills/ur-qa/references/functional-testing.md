@@ -13,6 +13,22 @@ Write each case with its expected result before running it. Include:
 
 Choose by risk, not by combining everything. Put first what could lock out a paying customer, charge wrongly, lose data or block signups. Note which combinations you left out and why. Run a normal PR without waiting for approval. A major release needs its plan approved first.
 
+## Keep it fast
+
+Most of the time goes to browser runs and site switches, and most of the tokens go to code read early and carried through every later step. None of these rules lowers what a PASS needs.
+
+1. **Main journey first.** From the issue and the diff alone, get the main journey of each PR running before you study the code. Read more only when a result needs explaining. Search for the function and read that part, not whole files.
+2. **Tell the user about the first confirmed defect at once,** then carry on.
+3. **Do not test through a broken step.** Once the main journey fails on the PR and works on the base build, the verdict is FAIL. Still run the cases that take another route. Mark the ones that depend on the broken step NOT TESTED with "waits for the fix", and run them in the retest.
+4. **One base run per symptom.** Do not repeat it for every case that shows the same symptom.
+5. **Switch builds as few times as possible.** Group the cases by installed build, and run the base cases together.
+6. **Test several PRs one at a time, each in a fresh context:** a separate agent if you have one, otherwise a new session. Pass on only the site notes, the case list and the ledger. Agents may run side by side only on separate sites.
+7. **Do not rewrite helpers.** Check `tests/e2e/support/` first. Put sign-in, checkout and state checks in one script that takes the user, plan and gateway as arguments. Wait for a page or message to appear, never a fixed number of seconds.
+8. **Print little.** Return the few values that decide the case. Open a screenshot only when text cannot decide it.
+9. **Leave CI failures and coding standards to the code review.**
+
+Before the first run, tell the user how many cases and build switches you plan. If they ask for a **quick check,** run only the main journey of each PR and edition. A quick check ends in FAIL or INCOMPLETE, never PASS.
+
 ## Prepare the site
 
 **Test on the user's own local site by default.** Everyone on the team has one, usually in Local by Flywheel, and this checkout normally sits inside it. It is faster than Playground and has MySQL, WP-CLI, cron and readable mail.

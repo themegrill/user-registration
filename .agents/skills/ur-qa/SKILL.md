@@ -34,7 +34,7 @@ If the mode is unclear, stay read-only on GitHub and ask before any write.
    | Profile, password, account tabs, member-facing membership actions | [My Account](playbooks/my-account.md) |
    | Install, update, migrations, any settings screen, module or add-on switches, Free to Pro | [upgrades and editions](playbooks/upgrades.md) |
 
-4. **Write the ledger, then execute.** Follow [functional testing](references/functional-testing.md). Reproduce a reported bug on the base revision before testing the fix.
+4. **Write the ledger, then execute.** Follow [functional testing](references/functional-testing.md), including its rules for keeping the run fast. Reproduce a reported bug on the base revision before testing the fix.
 5. **Explore.** After the planned cases, change one assumption at a time and try what a real customer would do by accident.
 6. **Attack your own coverage,** run the verdict gate, and [report](templates/qa-report.md).
 7. **Learn.** Follow [learning](references/learning.md). Most runs change nothing.

@@ -16,6 +16,7 @@ Record something only if it is verified and would change what the next tester do
 - Give each fact its source, such as a file and symbol, and the version you checked. Only an issue or a product decision sets expected behavior.
 - When behavior changes, keep the old case while supported sites still have it, with its version or setting. Otherwise replace it.
 - Remove a line when it is wrong, or when the code makes it obvious. Merge before you add.
+- When a run was slow, find the step that cost the most and fix that step here.
 - When a bug escaped QA, find the step that should have caught it and improve that step.
 - These files are public: no credentials, customer data or unfixed security defects.
 - Never loosen a hard rule, verdict rule or permission without the owner's approval.
