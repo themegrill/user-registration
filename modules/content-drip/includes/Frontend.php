@@ -104,6 +104,7 @@ class Frontend {
 							$memberships        = $members_repository->get_member_membership_by_id( $user_id );
 
 							if ( ! empty( $memberships ) ) {
+								$memberships = self::get_drip_memberships( $access_rule, $memberships );
 
 								$current_timestamp = current_time( 'timestamp' );
 
@@ -227,7 +228,7 @@ class Frontend {
 				$value                   = $content['drip']['value'];
 				$earliest_drip_timestamp = null;
 
-				foreach ( $memberships as $membership ) {
+				foreach ( self::get_drip_memberships( $access_rule, $memberships ) as $membership ) {
 					$drip_timestamp = null;
 
 					if ( 'fixed_date' === $active_type ) {
@@ -261,6 +262,64 @@ class Frontend {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Narrow memberships to the ones a rule grants access through, so their start dates drive its drip.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $access_rule Decoded access rule.
+	 * @param array $memberships Memberships of the current user.
+	 *
+	 * @return array All memberships when the rule grants none of them by plan.
+	 */
+	private static function get_drip_memberships( $access_rule, $memberships ) {
+		if ( isset( $access_rule['actions'][0]['access_control'] ) && 'restrict' === $access_rule['actions'][0]['access_control'] ) {
+			return $memberships;
+		}
+
+		$plan_ids = self::get_rule_plan_ids( $access_rule['logic_map'] );
+		$granting = array();
+
+		foreach ( $memberships as $membership ) {
+			if ( in_array( absint( $membership['post_id'] ), $plan_ids, true ) ) {
+				$granting[] = $membership;
+			}
+		}
+
+		return empty( $granting ) ? $memberships : $granting;
+	}
+
+	/**
+	 * Collect the membership plan IDs named by a rule's conditions, ignoring negated groups.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $logic_map Logic map node.
+	 *
+	 * @return int[]
+	 */
+	private static function get_rule_plan_ids( $logic_map ) {
+		if ( ! is_array( $logic_map ) || empty( $logic_map['type'] ) ) {
+			return array();
+		}
+
+		if ( 'membership' === $logic_map['type'] ) {
+			return empty( $logic_map['value'] ) ? array() : array_map( 'absint', (array) $logic_map['value'] );
+		}
+
+		if ( 'group' !== $logic_map['type'] || empty( $logic_map['conditions'] ) || ( isset( $logic_map['logic_gate'] ) && 'NOT' === $logic_map['logic_gate'] ) ) {
+			return array();
+		}
+
+		$plan_ids = array();
+
+		foreach ( $logic_map['conditions'] as $condition ) {
+			$plan_ids = array_merge( $plan_ids, self::get_rule_plan_ids( $condition ) );
+		}
+
+		return $plan_ids;
 	}
 
 	public static function show_content_drip_message( $drip, &$target_post = null ) {
