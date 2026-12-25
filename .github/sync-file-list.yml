@@ -36,4 +36,5 @@ themegrill/user-registration-pro@develop:
     - tests/security/abilities-settings.php
     - tests/security/abilities-tabs.php
     - tests/security/abilities-write-actions.php
+    - tests/security/profile-picture-ownership.php
     - playwright.config.ts
