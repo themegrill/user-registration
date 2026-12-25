@@ -38,6 +38,8 @@ function get_post_meta( $id, $key, $single ) {
 	return $GLOBALS['meta'][ $key ] ?? ''; }
 function is_singular( $type = '' ) {
 	return $GLOBALS['singular'] && ( ! $type || $type === $GLOBALS['type'] ); }
+function get_post_field( $field, $id ) {
+	return $GLOBALS['divi_body']; }
 function is_embed() {
 	return $GLOBALS['embed']; }
 function get_queried_object_id() {
@@ -49,7 +51,7 @@ function shortcode_unautop( $text ) {
 function wp_is_block_theme() {
 	return $GLOBALS['block_theme']; }
 
-foreach ( array( 'urcr_set_restricted_page', 'urcr_get_restricted_page_content', 'urcr_should_replace_page_template', 'urcr_apply_content_restriction' ) as $name ) {
+foreach ( array( 'urcr_set_restricted_page', 'urcr_get_restricted_page_content', 'urcr_builder_layout_skips_post_content', 'urcr_should_replace_page_template', 'urcr_apply_content_restriction' ) as $name ) {
 	eval( security_function( 'modules/content-restriction/functions-urcr-core.php', $name ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 }
 foreach ( array( 'replace_restricted_page_template', 'urcr_apply_restriction_template_to_post' ) as $name ) {
@@ -127,6 +129,8 @@ eval( 'class FLBuilder {}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Defi
 define( 'SITEORIGIN_PANELS_VERSION', '1' );
 security_assert( 'urcr-restricted-page.php' === restricted_template( 'Text', $message, array( 'meta' => array( '_fl_builder_enabled' => 1 ) ) ), 'Beaver Builder pages are replaced' );
 security_assert( 'urcr-restricted-page.php' === restricted_template( 'Text', $message, array( 'meta' => array( 'panels_data' => array( 1 ) ) ) ), 'SiteOrigin pages are replaced' );
+define( 'BREAKDANCE_MODE', 'oxygen' );
+security_assert( 'urcr-restricted-page.php' === restricted_template( 'Text', $message, array( 'meta' => array( '_oxygen_data' => '{}' ) ) ), 'Oxygen pages are replaced' );
 security_assert( 'urcr-restricted-page.php' === restricted_template( 'Text', $message, array( 'forced' => array( 'urcr_replace_restricted_page_template' => true ) ) ), 'Other builders can opt in through the filter' );
 
 // Paths that must stay as they were.
@@ -160,6 +164,29 @@ foreach ( array( '<p>SECRET</p>', null ) as $own ) {
 	restricted_template( '', $message, array( 'block_theme' => true ) );
 	security_assert( false === strpos( $GLOBALS['_wp_current_template_content'], 'SECRET' ) && false !== strpos( $GLOBALS['_wp_current_template_content'], 'wp:post-content' ), 'A template without a Post Content block is replaced' );
 }
+
+// Divi Theme Builder layouts are replaced only when they do not print the page content.
+function et_theme_builder_get_template_layouts() {
+	return array( 'et_body_layout' => $GLOBALS['divi_layout'] ?? array() ); }
+$divi = array(
+	'divi_body'   => '[et_pb_text]SECRET[/et_pb_text]',
+	'divi_layout' => array(
+		'override' => true,
+		'id'       => 9,
+	),
+);
+security_assert( 'urcr-restricted-page.php' === restricted_template( 'Text', $message, $divi ), 'A Divi layout without the page content is replaced' );
+$divi['divi_body'] = '[et_pb_post_content][/et_pb_post_content]';
+security_assert( 'builder.php' === restricted_template( 'Text', $message, $divi ), 'A Divi 4 layout with the page content is kept' );
+$divi['divi_body'] = '<!-- wp:divi/post-content /-->';
+security_assert( 'builder.php' === restricted_template( 'Text', $message, $divi ), 'A Divi 5 layout with the page content is kept' );
+$divi['divi_layout']['override'] = false;
+$divi['divi_body']               = 'SECRET';
+security_assert( 'builder.php' === restricted_template( 'Text', $message, $divi ), 'Divi pages without a body layout are kept' );
+
+eval( 'namespace Bricks; class Helpers { public static function get_bricks_data() { return $GLOBALS["bricks"]; } }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Defines Bricks only from here on.
+security_assert( 'urcr-restricted-page.php' === restricted_template( 'Text', $message, array( 'bricks' => array( array( 'name' => 'section' ) ) ) ), 'Bricks pages are replaced' );
+security_assert( 'builder.php' === restricted_template( 'Text', $message, array( 'bricks' => false ) ), 'Pages not made with Bricks are kept' );
 
 eval( 'namespace Elementor; class Plugin {}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Defines Elementor only from here on.
 function urcr_is_elementor_content_restricted() {

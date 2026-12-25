@@ -38,12 +38,15 @@ class URCR_Frontend {
 		}
 
 		add_action( 'template_redirect', array( $this, 'run_content_restrictions' ) );
-		add_filter( 'template_include', array( $this, 'include_run_content_restrictions' ), PHP_INT_MAX );
-		add_filter( 'template_include', array( $this, 'restrict_whole_site' ), PHP_INT_MAX );
-		add_filter( 'template_include', array( $this, 'restrict_blog_page' ), PHP_INT_MAX );
-		add_filter( 'template_include', array( $this, 'restrict_wc_shop_page' ), PHP_INT_MAX );
-		add_filter( 'template_include', array( $this, 'restrict_wc_product_post' ), PHP_INT_MAX );
-		add_filter( 'template_include', array( $this, 'replace_restricted_page_template' ), PHP_INT_MAX ); // Keep last.
+		// Oxygen 6 and Breakdance print the page inside template_include at 1000000, so restrict it just before that.
+		$priority = defined( 'BREAKDANCE_MODE' ) ? 999999 : PHP_INT_MAX;
+
+		add_filter( 'template_include', array( $this, 'include_run_content_restrictions' ), $priority );
+		add_filter( 'template_include', array( $this, 'restrict_whole_site' ), $priority );
+		add_filter( 'template_include', array( $this, 'restrict_blog_page' ), $priority );
+		add_filter( 'template_include', array( $this, 'restrict_wc_shop_page' ), $priority );
+		add_filter( 'template_include', array( $this, 'restrict_wc_product_post' ), $priority );
+		add_filter( 'template_include', array( $this, 'replace_restricted_page_template' ), $priority ); // Keep last.
 		add_filter( 'woocommerce_product_is_visible', array( $this, 'is_wc_product_visible' ), 99999, 2 );
 
 		if ( UR_PRO_ACTIVE ) {

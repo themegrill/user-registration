@@ -814,6 +814,32 @@ function urcr_get_restricted_page_content() {
 }
 
 /**
+ * Whether Bricks or the Divi Theme Builder draws the page with a layout that skips the replaced post_content.
+ *
+ * @since 5.3.6
+ *
+ * @param int $post_id Restricted post ID.
+ * @return bool
+ */
+function urcr_builder_layout_skips_post_content( $post_id ) {
+	if ( is_callable( array( 'Bricks\Helpers', 'get_bricks_data' ) ) ) {
+		// Its Post Content element loads the post again, so it never prints the replaced content.
+		return (bool) \Bricks\Helpers::get_bricks_data( $post_id, 'content' );
+	}
+
+	if ( function_exists( 'et_theme_builder_get_template_layouts' ) ) {
+		$layouts = et_theme_builder_get_template_layouts();
+		$body    = $layouts['et_body_layout'] ?? array();
+
+		if ( ! empty( $body['override'] ) && ! empty( $body['id'] ) ) {
+			return ! preg_match( '/et_pb_post_content|divi\/post-content/', (string) get_post_field( 'post_content', $body['id'] ) );
+		}
+	}
+
+	return false;
+}
+
+/**
  * Whether the theme or builder will print something other than the replaced post_content.
  *
  * @since 5.3.6
@@ -835,7 +861,9 @@ function urcr_should_replace_page_template( $page ) {
 
 	$replace = $page['is_empty']
 		|| ( class_exists( 'FLBuilder' ) && get_post_meta( $post_id, '_fl_builder_enabled', true ) )
-		|| ( defined( 'SITEORIGIN_PANELS_VERSION' ) && get_post_meta( $post_id, 'panels_data', true ) );
+		|| ( defined( 'SITEORIGIN_PANELS_VERSION' ) && get_post_meta( $post_id, 'panels_data', true ) )
+		|| ( defined( 'BREAKDANCE_MODE' ) && get_post_meta( $post_id, '_' . BREAKDANCE_MODE . '_data', true ) )
+		|| urcr_builder_layout_skips_post_content( $post_id );
 
 	/**
 	 * Filters whether a restricted page gets its template replaced. Return true for a builder that ignores post_content.
