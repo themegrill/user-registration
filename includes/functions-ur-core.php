@@ -6511,7 +6511,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 		);
 
 		if ( isset( $_POST['form_data'] ) ) {
-			$form_data = is_string( $_POST['form_data'] ) ? json_decode( wp_unslash( $_POST['form_data'] ) ) : false; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$form_data = is_string( $_POST['form_data'] ) ? json_decode( wp_unslash( $_POST['form_data'] ) ) : false; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- Public registration, see themegrill/user-registration-pro#2322.
 		}
 
 		if ( null !== $form_data && ! ur_is_valid_submitted_form_data( $form_data ) ) {
