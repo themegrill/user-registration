@@ -1681,14 +1681,16 @@ class NewPaypalService {
 		$configured = $credentials['email'] ?? '';
 		if ( ! $this->is_capture_valid_for_order( $order, $capture ) || ( $payee && $configured && 0 !== strcasecmp( $payee, $configured ) ) ) {
 			PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal capture of order %d (PayPal order %s) is refunded or does not match its amount, currency or payee. Reconcile manually.', $order['ID'], $paypal_order_id ) );
-			$this->set_order_checkout_meta( $order['ID'], self::CAPTURE_REVIEW_META, time() );
+			if ( ! $this->set_order_checkout_meta( $order['ID'], self::CAPTURE_REVIEW_META, time() ) ) {
+				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'Order %d could not be marked for review, so a later run may complete it. Check it now.', $order['ID'] ) );
+			}
 			return 'review';
 		}
 
 		if ( $unattended ) {
 			$row = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
 			// The money is taken, so a membership that moved on meanwhile is left for an admin instead of being overwritten.
-			if ( ! $this->checkout_owns_row( $order, $row, '', $this->is_upgrade_order( $order, $row, '' ) ) ) {
+			if ( 'canceled' === ( $row['status'] ?? '' ) || ! $this->checkout_owns_row( $order, $row, '', $this->is_upgrade_order( $order, $row, '' ) ) ) {
 				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal captured order %d (PayPal order %s), but its checkout no longer owns the membership; nothing was changed. Reconcile manually.', $order['ID'], $paypal_order_id ) );
 				return 'review';
 			}

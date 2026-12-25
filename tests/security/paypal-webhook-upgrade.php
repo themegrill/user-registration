@@ -1353,6 +1353,20 @@ namespace {
 
 	$one_time( $capture_of( 'COMPLETED' ), array(), array( 'status' => 'canceled' ) );
 	security_assert( 'review' === $settle() && 'canceled' === $GLOBALS['row']['status'] && 'pending' === $GLOBALS['order']['status'], 'A capture that clears after a cancel does not reactivate the membership' );
+	$one_time_upgrade( $capture_of( 'COMPLETED' ), array(), 'canceled' );
+	$GLOBALS['row']['subscription_id']                      = 'I-OLD';
+	$GLOBALS['user_meta']['urm_previous_subscription_data'] = json_encode(
+		array(
+			'ID'              => 3,
+			'item_id'         => 7,
+			'subscription_id' => 'I-OLD',
+		)
+	);
+	security_assert( 'review' === $settle() && array() === $GLOBALS['upgraded'] && 'canceled' === $GLOBALS['row']['status'], 'A canceled subscription membership is not reactivated by a captured upgrade' );
+	$one_time( $capture_of( 'COMPLETED', '1.00' ), array() );
+	$GLOBALS['meta_write_fails'] = true;
+	security_assert( 'review' === $settle() && in_array( 'log_error', $GLOBALS['logged'], true ) && 'pending' === $GLOBALS['order']['status'], 'A refusal that cannot be saved is logged' );
+	unset( $GLOBALS['meta_write_fails'] );
 	$one_time( $capture_of( 'COMPLETED' ), array(), array( 'item_id' => 7 ) );
 	security_assert( 'review' === $settle() && 'pending' === $GLOBALS['order']['status'] && array() === $GLOBALS['emails'], 'A capture does not act on a membership that moved to another plan' );
 
