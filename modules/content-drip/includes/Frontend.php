@@ -283,7 +283,7 @@ class Frontend {
 		$granting = array();
 
 		foreach ( $memberships as $membership ) {
-			if ( in_array( absint( $membership['post_id'] ), $plan_ids, true ) ) {
+			if ( in_array( $membership['status'], array( 'active', 'trial' ), true ) && in_array( absint( $membership['post_id'] ), $plan_ids, true ) ) {
 				$granting[] = $membership;
 			}
 		}

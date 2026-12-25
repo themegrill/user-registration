@@ -16,8 +16,14 @@ $methods = str_replace( 'private static', 'public static', 'private static ' . s
 eval( 'class Drip { ' . $methods . ' }' );
 
 $memberships = array(
-	array( 'post_id' => '10' ),
-	array( 'post_id' => '20' ),
+	array(
+		'post_id' => '10',
+		'status'  => 'active',
+	),
+	array(
+		'post_id' => '20',
+		'status'  => 'trial',
+	),
 );
 $rule        = static function ( $gate, $value, $control = 'access' ) {
 	return array(
@@ -36,6 +42,16 @@ $rule        = static function ( $gate, $value, $control = 'access' ) {
 };
 
 security_assert( array( $memberships[1] ) === Drip::get_drip_memberships( $rule( 'AND', array( 20 ) ), $memberships ), 'Only the membership the rule grants sets the drip clock' );
+$expired = array_merge(
+	$memberships,
+	array(
+		array(
+			'post_id' => '20',
+			'status'  => 'expired',
+		),
+	)
+);
+security_assert( array( $memberships[1] ) === Drip::get_drip_memberships( $rule( 'AND', array( 20 ) ), $expired ), 'An expired subscription does not set the clock' );
 security_assert( $memberships === Drip::get_drip_memberships( $rule( 'OR', array( 10, 20 ) ), $memberships ), 'Every granting membership still counts' );
 security_assert( $memberships === Drip::get_drip_memberships( $rule( 'AND', array( 30 ) ), $memberships ), 'Access from elsewhere keeps the previous behaviour' );
 security_assert( $memberships === Drip::get_drip_memberships( $rule( 'NOT', array( 20 ) ), $memberships ), 'A negated plan does not set the clock' );
