@@ -1567,7 +1567,7 @@ class UR_Getting_Started {
 				'description'                     => __( 'Accept payments via PayPal.', 'user-registration' ),
 				'enabled'                         => self::get_bool_option( 'urm_paypal_connection_status' ),
 				'configured'                      => self::is_gateway_configured( 'paypal' ),
-				'settings_url'                    => admin_url( 'admin.php?page=user-registration-settings&tab=ur_membership&section=payment_settings' ),
+				'settings_url'                    => admin_url( 'admin.php?page=user-registration-settings&tab=payment&section=payment-method' ),
 				'paypal_mode'                     => get_option( 'user_registration_global_paypal_mode', 'test' ),
 				'paypal_test_email'               => get_option( 'user_registration_global_paypal_test_email_address', get_option( 'user_registration_global_paypal_email_address', '' ) ),
 				'paypal_test_client_id'           => get_option( 'user_registration_global_paypal_test_client_id', get_option( 'user_registration_global_paypal_client_id', '' ) ),
@@ -1583,7 +1583,7 @@ class UR_Getting_Started {
 				'description'                 => __( 'Accept credit card payments via Stripe.', 'user-registration' ),
 				'enabled'                     => self::get_bool_option( 'urm_stripe_connection_status' ),
 				'configured'                  => self::is_gateway_configured( 'stripe' ),
-				'settings_url'                => admin_url( 'admin.php?page=user-registration-settings&tab=ur_membership&section=payment_settings' ),
+				'settings_url'                => admin_url( 'admin.php?page=user-registration-settings&tab=payment&section=payment-method' ),
 				'stripe_test_mode'            => self::get_bool_option( 'user_registration_stripe_test_mode' ),
 				'stripe_test_publishable_key' => get_option( 'user_registration_stripe_test_publishable_key', '' ),
 				'stripe_test_secret_key'      => get_option( 'user_registration_stripe_test_secret_key', '' ),
@@ -1661,7 +1661,7 @@ class UR_Getting_Started {
 				$configuration_needed[] = array(
 					'gateway'      => 'offline',
 					'message'      => __( 'Offline payment requires bank details.', 'user-registration' ),
-					'settings_url' => admin_url( 'admin.php?page=user-registration-settings&tab=ur_membership&section=payment_settings' ),
+					'settings_url' => admin_url( 'admin.php?page=user-registration-settings&tab=payment&section=payment-method' ),
 				);
 			}
 		}
@@ -1684,7 +1684,7 @@ class UR_Getting_Started {
 				$configuration_needed[] = array(
 					'gateway'      => 'paypal',
 					'message'      => $message,
-					'settings_url' => admin_url( 'admin.php?page=user-registration-settings&tab=ur_membership&section=payment_settings' ),
+					'settings_url' => admin_url( 'admin.php?page=user-registration-settings&tab=payment&section=payment-method' ),
 				);
 			}
 		}
@@ -1703,7 +1703,7 @@ class UR_Getting_Started {
 					'message'      => $stripe_test_mode
 						? __( 'Stripe requires test API keys configuration.', 'user-registration' )
 						: __( 'Stripe requires live API keys configuration.', 'user-registration' ),
-					'settings_url' => admin_url( 'admin.php?page=user-registration-settings&tab=ur_membership&section=payment_settings' ),
+					'settings_url' => admin_url( 'admin.php?page=user-registration-settings&tab=payment&section=payment-method' ),
 				);
 			}
 		}
@@ -1836,7 +1836,7 @@ class UR_Getting_Started {
 				$configuration_needed[] = array(
 					'gateway'      => 'stripe',
 					'message'      => $e->getMessage(),
-					'settings_url' => admin_url( 'admin.php?page=user-registration-settings&tab=ur_membership&section=payment_settings' ),
+					'settings_url' => admin_url( 'admin.php?page=user-registration-settings&tab=payment&section=payment-method' ),
 				);
 
 				$stripe_enabled = false;
