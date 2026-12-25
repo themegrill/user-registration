@@ -261,6 +261,88 @@ class UR_Install {
 	}
 
 	/**
+	 * Remove credentials from the membership registration data saved by earlier versions.
+	 *
+	 * Runs from its own option, never from `user_registration_version`: install() saves that one before a cleanup could
+	 * finish. The option is saved only after every row was read and written, so a run that was cut short, hit a
+	 * database error or ran out of time continues on the next administrator request. It holds the version that
+	 * finished, because an older free or Pro copy that is active in between saves credentials again.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return void
+	 */
+	public static function maybe_clear_stored_registration_secrets() {
+		if ( UR_VERSION === get_option( 'user_registration_stored_secrets_cleared' ) ) {
+			return;
+		}
+
+		global $wpdb;
+		$batch_size  = 500;
+		$max_seconds = 10;
+		$started     = microtime( true );
+		$last_id     = 0;
+		$all_saved   = true;
+
+		do {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT umeta_id, meta_value FROM {$wpdb->usermeta} WHERE meta_key IN ( 'ur_membership_registration_data', 'ur_deferred_after_register_args' ) AND umeta_id > %d ORDER BY umeta_id ASC LIMIT %d",
+					$last_id,
+					$batch_size
+				)
+			);
+
+			// A failed query also returns an empty array, which would look like the end of the rows.
+			if ( $wpdb->last_error ) {
+				return;
+			}
+
+			foreach ( $rows as $row ) {
+				$last_id = (int) $row->umeta_id;
+				if ( ! self::clear_stored_registration_row( $last_id, $row->meta_value ) && $wpdb->last_error ) {
+					$all_saved = false;
+				}
+			}
+
+			// Rows cleaned so far are only read again, so a large site finishes over a few requests instead of timing out.
+			if ( $rows && microtime( true ) - $started > $max_seconds ) {
+				return;
+			}
+		} while ( ! empty( $rows ) );
+
+		if ( $all_saved ) {
+			update_option( 'user_registration_stored_secrets_cleared', UR_VERSION );
+		}
+	}
+
+	/**
+	 * Remove credentials from one saved row of membership registration data.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $umeta_id   Row ID in the user meta table.
+	 * @param string $meta_value Raw value of the row.
+	 * @return bool False when the row could not be changed, or no longer exists.
+	 */
+	private static function clear_stored_registration_row( $umeta_id, $meta_value ) {
+		$stored = maybe_unserialize( $meta_value );
+
+		// Both keys only ever hold an array: anything else is broken data that cannot be replayed but may hold credentials.
+		if ( ! is_array( $stored ) ) {
+			return delete_metadata_by_mid( 'user', $umeta_id );
+		}
+
+		$clean = ur_membership_strip_registration_secrets( $stored );
+		if ( isset( $clean['form_data'] ) && is_array( $clean['form_data'] ) ) {
+			$clean['form_data'] = ur_membership_strip_registration_secrets( $clean['form_data'] );
+		}
+
+		// By row ID: update_user_meta() would unslash the other fields and bring back a row deleted meanwhile.
+		return $clean === $stored || update_metadata_by_mid( 'user', $umeta_id, $clean );
+	}
+
+	/**
 	 * See if we need the wizard or not.
 	 */
 	private static function maybe_enable_setup_wizard() {

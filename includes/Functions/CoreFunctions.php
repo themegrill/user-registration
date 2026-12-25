@@ -1364,3 +1364,21 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 		}
 	}
 }
+
+if ( ! function_exists( 'ur_membership_strip_registration_secrets' ) ) {
+	/**
+	 * Drop the credentials from a membership registration payload or form data before it is stored.
+	 *
+	 * Both are kept in user meta only to replay the registration hooks once a deferred payment completes.
+	 * Listeners of that replay do not get the password fields or what the Authorize.Net field posts.
+	 * The array passed in is left as it is, so the running request can still use it.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $data Registration payload, or form data keyed by field name.
+	 * @return array Copy without the credential keys.
+	 */
+	function ur_membership_strip_registration_secrets( $data ) {
+		return array_diff_key( (array) $data, array_flip( array( 'password', 'ur_authorize_net', 'user_pass', 'user_confirm_password' ) ) );
+	}
+}

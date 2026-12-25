@@ -3,7 +3,7 @@
 Free, Pro, and the add-ons are three pieces. This checkout is only free.
 
 - **Pro** is a standalone plugin, not an add-on. Activating it deactivates free. `UR_PRO_ACTIVE` is `false` in free and `true` in Pro. Pro contains a synced copy of free plus Pro-only code.
-- **Sync** is one-way, from this repo's `develop` into Pro, using `.github/sync-file-list.yml`. A change under `includes/`, `modules/`, `src/`, `templates/`, or `assets/` ships to Pro. `.gitignore` and `.gitattributes` are on that list too. `tests/security/bootstrap.php` is not synced; Pro keeps its own. Selected `tests/security/abilities-*.php` files are synced one by one.
+- **Sync** is one-way, from this repo's `develop` into Pro, using `.github/sync-file-list.yml`. A change under `includes/`, `modules/`, `src/`, `templates/`, or `assets/` ships to Pro. `.gitignore` and `.gitattributes` are on that list too. `tests/security/bootstrap.php` is not synced; Pro keeps its own. Selected `tests/security/` files are synced one by one.
 - **Add-ons** are separate plugins (`themegrill/user-registration-<name>`). Most refuse to run unless Pro is active. They are not in this checkout. If you cannot search them, say that in the report and list the hooks and helpers you changed.
 
 `ur_membership_subscription_event_triggered` is fired here and listened to in Pro. The events table is created and read here. The writer is Pro. A symbol with no free caller is not dead code.
