@@ -372,6 +372,36 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	}
 
 	/**
+	 * Latest order for a subscription that belongs to a specific membership plan.
+	 *
+	 * Prefers the newest order of any status for that plan. When the newest overall order is for a
+	 * different plan (e.g. an abandoned upgrade), falls back to the latest completed order for
+	 * this plan so a leftover pending upgrade cannot block reactivation of the current membership.
+	 *
+	 * This matches membership identity only. Callers that grant access still must require
+	 * order status `completed` (or an equivalent gateway confirmation).
+	 *
+	 * @param int $subscription_id Local subscription row ID.
+	 * @param int $item_id         Membership post ID the order must be for.
+	 * @return array Empty when none matches.
+	 */
+	public function get_order_for_subscription_membership( $subscription_id, $item_id ) {
+		$subscription_id = absint( $subscription_id );
+		$item_id         = absint( $item_id );
+
+		if ( ! $subscription_id || ! $item_id ) {
+			return array();
+		}
+
+		$order = $this->get_order_by_subscription( $subscription_id );
+		if ( ! empty( $order['item_id'] ) && absint( $order['item_id'] ) === $item_id ) {
+			return $order;
+		}
+
+		return $this->get_latest_completed_order_by_subscription_and_item( $subscription_id, $item_id );
+	}
+
+	/**
 	 * The row's pending, uncharged PayPal order for one specific plan — not just its latest order overall.
 	 *
 	 * A newer, unrelated pending order for a different plan (an abandoned upgrade/downgrade), or a pending

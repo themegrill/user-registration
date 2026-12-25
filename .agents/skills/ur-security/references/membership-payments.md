@@ -14,7 +14,7 @@ Read `modules/membership/` before changing this. Membership runs only when `ur_c
 
 `MembershipService::create_membership_order_and_subscription()` writes the subscription and order inside a transaction. A paid plan does not grant its role at registration. The role is stored in `urm_pending_role` and applied by `MembersService::maybe_grant_pending_role()` only when that subscription is `active` or `trial`. `ur_membership_get_safe_role()` in `includes/Functions/CoreFunctions.php` downgrades a privileged role unless the plan author can `promote_users`. Never assign a membership role from request data.
 
-`MembershipService::is_valid_payment_method_for_membership()` is shared by registration, extra purchase, and upgrade. A `free` method on a paid plan is valid only for a 100% coupon on a one-time plan. Use it instead of a local check.
+`MembershipService::is_valid_payment_method_for_membership()` is shared by registration, extra purchase, and upgrade. A `free` method on a paid plan is valid only for a 100% coupon on a one-time plan. An empty gateway list (plan + site-wide) fails closed. Use it instead of a local check. `PaymentService::build_response()` must not rewrite the subscription row for an unknown payment method; reactivation must require the order's `item_id` to match the subscription plan (`tests/security/membership-upgrade-reactivation-bypass.php`).
 
 Upgrades, renewals, and extra purchases go through `SubscriptionService` and `UpgradeMembershipService`. The upgrade target comes from the member's current plan on the server, not from a posted `membership_id` (`tests/security/membership-upgrade-path.php`).
 
