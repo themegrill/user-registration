@@ -289,52 +289,10 @@ class UR_Abilities_Forms {
 			}
 		}
 
-		$class = ur_load_form_field_class( $input['type'] );
+		$field = self::new_field( $input['type'], self::field_names( $form['rows'] ) );
 
-		if ( ! $class || ! class_exists( $class ) ) {
-			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_type', __( 'This field type is not available here.', 'user-registration' ) );
-		}
-
-		$field_class = $class::get_instance();
-
-		// Same naming as the form builder: WordPress user fields are named after the field, the rest get the class default.
-		$field_name = in_array( $input['type'], ur_get_fields_without_prefix(), true )
-			? trim( str_replace( 'user_registration_', '', $field_class->id ) )
-			: (string) $field_class->get_general_setting_data( 'field_name' );
-		$taken      = self::field_names( $form['rows'] );
-
-		if ( in_array( $field_name, $taken, true ) ) {
-			if ( ! preg_match( '/_\d+$/', $field_name ) ) {
-				/* translators: %s: field type. */
-				return UR_Abilities_Error::conflict( 'ur_abilities_no_change', sprintf( __( 'This form already has a %s field.', 'user-registration' ), $input['type'] ) );
-			}
-
-			$base = preg_replace( '/_\d+$/', '', $field_name );
-			$n    = time();
-
-			while ( in_array( $base . '_' . $n, $taken, true ) ) {
-				++$n;
-			}
-
-			$field_name = $base . '_' . $n;
-		}
-
-		$field = (object) array(
-			'field_key'       => $input['type'],
-			'general_setting' => (object) array(
-				'label'       => (string) $field_class->get_general_setting_data( 'label' ),
-				'description' => '',
-				'placeholder' => '',
-				'required'    => 'false',
-				'hide_label'  => 'false',
-				'field_name'  => $field_name,
-			),
-			'advance_setting' => (object) array( 'custom_class' => '' ),
-			'icon'            => (string) ( $field_class->registered_fields_config['icon'] ?? '' ),
-		);
-
-		if ( in_array( $input['type'], array( 'select', 'radio', 'checkbox' ), true ) ) {
-			$field->general_setting->options = array( __( 'First Choice', 'user-registration' ), __( 'Second Choice', 'user-registration' ), __( 'Third Choice', 'user-registration' ) );
+		if ( is_wp_error( $field ) ) {
+			return $field;
 		}
 
 		$error = self::apply_field_changes( $field, $input );
@@ -366,6 +324,66 @@ class UR_Abilities_Forms {
 		}
 
 		return $saved;
+	}
+
+	/**
+	 * Build a new field of a type with the form builder's defaults.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param string $type  Field type.
+	 * @param array  $taken Field names already used on the form.
+	 * @return object|WP_Error
+	 */
+	public static function new_field( $type, $taken ) {
+		$class = ur_load_form_field_class( $type );
+
+		if ( ! $class || ! class_exists( $class ) ) {
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_type', __( 'This field type is not available here.', 'user-registration' ) );
+		}
+
+		$field_class = $class::get_instance();
+
+		// Same naming as the form builder: WordPress user fields are named after the field, the rest get the class default.
+		$field_name = in_array( $type, ur_get_fields_without_prefix(), true )
+			? trim( str_replace( 'user_registration_', '', $field_class->id ) )
+			: (string) $field_class->get_general_setting_data( 'field_name' );
+
+		if ( in_array( $field_name, $taken, true ) ) {
+			if ( ! preg_match( '/_\d+$/', $field_name ) ) {
+				/* translators: %s: field type. */
+				return UR_Abilities_Error::conflict( 'ur_abilities_no_change', sprintf( __( 'This form already has a %s field.', 'user-registration' ), $type ) );
+			}
+
+			$base = preg_replace( '/_\d+$/', '', $field_name );
+			$n    = time();
+
+			while ( in_array( $base . '_' . $n, $taken, true ) ) {
+				++$n;
+			}
+
+			$field_name = $base . '_' . $n;
+		}
+
+		$field = (object) array(
+			'field_key'       => $type,
+			'general_setting' => (object) array(
+				'label'       => (string) $field_class->get_general_setting_data( 'label' ),
+				'description' => '',
+				'placeholder' => '',
+				'required'    => 'false',
+				'hide_label'  => 'false',
+				'field_name'  => $field_name,
+			),
+			'advance_setting' => (object) array( 'custom_class' => '' ),
+			'icon'            => (string) ( $field_class->registered_fields_config['icon'] ?? '' ),
+		);
+
+		if ( in_array( $type, array( 'select', 'radio', 'checkbox' ), true ) ) {
+			$field->general_setting->options = array( __( 'First Choice', 'user-registration' ), __( 'Second Choice', 'user-registration' ), __( 'Third Choice', 'user-registration' ) );
+		}
+
+		return $field;
 	}
 
 	/**
@@ -754,11 +772,13 @@ class UR_Abilities_Forms {
 	/**
 	 * Apply the asked changes to a field's general settings.
 	 *
+	 * @since 5.3.5
+	 *
 	 * @param object $field Field from the form layout.
 	 * @param array  $input Validated input.
 	 * @return true|WP_Error
 	 */
-	private static function apply_field_changes( $field, $input ) {
+	public static function apply_field_changes( $field, $input ) {
 		$settings = $field->general_setting;
 
 		if ( isset( $input['required'] ) && in_array( $settings->field_name ?? '', ur_get_required_fields(), true ) ) {

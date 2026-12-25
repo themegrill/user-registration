@@ -55,6 +55,42 @@ class UR_Form_Templates {
 		);
 		register_rest_route(
 			$this->namespace,
+			'/' . $this->rest_base . '/ai-generate',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'generate_ai_form' ),
+				'permission_callback' => array( __CLASS__, 'check_admin_permissions' ),
+			)
+		);
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/ai-choices',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'generate_ai_choices' ),
+				'permission_callback' => array( __CLASS__, 'check_admin_permissions' ),
+			)
+		);
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/ai-recheck',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'recheck_ai_notes' ),
+				'permission_callback' => array( __CLASS__, 'check_admin_permissions' ),
+			)
+		);
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/ai-create',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'create_ai_form' ),
+				'permission_callback' => array( __CLASS__, 'check_admin_permissions' ),
+			)
+		);
+		register_rest_route(
+			$this->namespace,
 			'/' . $this->rest_base . '/favorite',
 			array(
 				'methods'             => 'POST',
@@ -70,6 +106,271 @@ class UR_Form_Templates {
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'handle_get_favorites' ),
 				'permission_callback' => array( $this, 'check_admin_permissions' ),
+			)
+		);
+	}
+
+	/**
+	 * Create a draft form from a description, using the AI gateway.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function generate_ai_form( WP_REST_Request $request ) {
+		$prompt = sanitize_textarea_field( wp_unslash( $request->get_param( 'prompt' ) ) );
+
+		if ( '' === $prompt ) {
+			return new WP_Error( 'invalid_prompt', __( 'Describe the form you want to create.', 'user-registration' ), array( 'status' => 400 ) );
+		}
+
+		if ( ! ur_can_create_registration_form() ) {
+			return new WP_Error( 'form_limit_reached', __( 'Multiple registration forms cannot be created.', 'user-registration' ), array( 'status' => 403 ) );
+		}
+
+		$change  = sanitize_textarea_field( wp_unslash( (string) $request->get_param( 'change' ) ) );
+		$current = $request->get_param( 'form' );
+
+		if ( '' !== $change ) {
+			$current = is_array( $current ) ? UR_AI_Form_Builder::preview( $current ) : null;
+
+			if ( ! is_array( $current ) ) {
+				return new WP_Error( 'invalid_form', __( 'There is no form to change.', 'user-registration' ), array( 'status' => 400 ) );
+			}
+
+			unset( $current['notes'], $current['editor'], $current['summary'] );
+		}
+
+		$resume_key = 'ur_ai_resume_' . get_current_user_id();
+		$saved      = $request->get_param( 'resume' ) ? get_transient( $resume_key ) : false;
+		$choice     = sanitize_key( (string) $request->get_param( 'addons' ) );
+		$enabled    = array();
+
+		if ( is_array( $saved ) ) {
+			$data    = $saved['data'];
+			$enabled = $saved['enabled'];
+
+			if ( ! empty( $saved['awaiting'] ) ) {
+				if ( 'enable' === $choice ) {
+					$failed  = array();
+					$enabled = UR_AI_Addons::enable( $saved['missing'], $failed );
+
+					// Keep the reason, so the admin knows why an addon is still off.
+					foreach ( $failed as $reason ) {
+						$saved['data']['form']['needs'][] = array(
+							'type'   => 'addon_failed',
+							'detail' => $reason,
+						);
+					}
+
+					$data = $saved['data'];
+				}
+
+				if ( $enabled ) {
+					$saved['awaiting'] = false;
+					$saved['enabled']  = $enabled;
+
+					set_transient( $resume_key, $saved, 10 * MINUTE_IN_SECONDS );
+
+					return rest_ensure_response(
+						array(
+							'success' => true,
+							'data'    => array(
+								'resume'  => true,
+								'enabled' => $enabled,
+							),
+						)
+					);
+				}
+
+				$data['form'] = UR_AI_Addons::skip( $data['form'], $saved['missing'] );
+			}
+
+			delete_transient( $resume_key );
+		} else {
+			$history = array();
+
+			foreach ( array_slice( (array) $request->get_param( 'history' ), -3 ) as $earlier ) {
+				$earlier = is_string( $earlier ) ? mb_substr( sanitize_textarea_field( $earlier ), 0, 300 ) : '';
+
+				if ( '' !== $earlier ) {
+					$history[] = array(
+						'role' => 'user',
+						'text' => $earlier,
+					);
+				}
+			}
+
+			$data = UR_AI_Gateway::generate( $prompt, $change, is_array( $current ) ? $current : array(), '' !== $change ? $history : array() );
+		}
+
+		if ( ! is_array( $saved ) && ! is_wp_error( $data ) && UR_AI_Addons::can_enable() ) {
+			$missing = UR_AI_Addons::missing( $data['form'] );
+
+			if ( $missing ) {
+				set_transient(
+					$resume_key,
+					array(
+						'data'     => $data,
+						'enabled'  => array(),
+						'missing'  => $missing,
+						'awaiting' => true,
+					),
+					10 * MINUTE_IN_SECONDS
+				);
+
+				$names = UR_AI_Addons::names();
+
+				return rest_ensure_response(
+					array(
+						'success' => true,
+						'data'    => array(
+							'approve' => array_values( array_intersect_key( $names, array_flip( $missing ) ) ),
+						),
+					)
+				);
+			}
+		}
+
+		if ( ! is_wp_error( $data ) && '' !== $change && is_array( $current ) ) {
+			$data['form'] = UR_AI_Form_Builder::apply_side( $current, $data['form'], $change );
+		}
+
+		if ( ! is_wp_error( $data ) && UR_AI_Form_Builder::has_placeholder_options( $data['form'] ) ) {
+			return new WP_Error( 'ur_ai_placeholder_choices', __( 'The AI could not list real names for that. Try a different year or topic, or name a few of the choices yourself.', 'user-registration' ), array( 'status' => 422 ) );
+		}
+
+		if ( ! is_wp_error( $data ) && '' === $change ) {
+			$data['form'] = UR_AI_Form_Builder::ensure_membership( $data['form'], $prompt );
+		}
+
+		$preview = is_wp_error( $data ) ? $data : UR_AI_Form_Builder::preview( $data['form'] );
+
+		if ( is_wp_error( $preview ) ) {
+			$preview->add_data( array( 'status' => 502 ) );
+
+			return $preview;
+		}
+
+		return rest_ensure_response(
+			array(
+				'success' => true,
+				'data'    => array(
+					'form'    => $preview,
+					'usage'   => isset( $data['usage'] ) ? $data['usage'] : array(),
+					'enabled' => $enabled,
+				),
+			)
+		);
+	}
+
+	/**
+	 * Write the choices of one field in the form builder, using the AI gateway.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function generate_ai_choices( WP_REST_Request $request ) {
+		$prompt = mb_substr( sanitize_text_field( wp_unslash( (string) $request->get_param( 'prompt' ) ) ), 0, 300 );
+		$label  = mb_substr( sanitize_text_field( wp_unslash( (string) $request->get_param( 'label' ) ) ), 0, 120 );
+
+		if ( '' === $prompt ) {
+			return new WP_Error( 'invalid_prompt', __( 'Describe the choices you want.', 'user-registration' ), array( 'status' => 400 ) );
+		}
+
+		$existing = array();
+
+		foreach ( array_slice( (array) $request->get_param( 'existing' ), 0, 40 ) as $choice ) {
+			if ( is_string( $choice ) && '' !== trim( $choice ) ) {
+				$existing[] = mb_substr( sanitize_text_field( wp_unslash( $choice ) ), 0, 80 );
+			}
+		}
+
+		$data = UR_AI_Gateway::choices( $prompt, $label, $existing );
+
+		if ( is_wp_error( $data ) ) {
+			$data->add_data( array( 'status' => 502 ) );
+
+			return $data;
+		}
+
+		return rest_ensure_response(
+			array(
+				'success' => true,
+				'data'    => array(
+					'choices' => array_map( 'sanitize_text_field', (array) $data['choices'] ),
+					'usage'   => isset( $data['usage'] ) ? $data['usage'] : array(),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Work out the setup notes again, after the admin fixed something such as the license.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public static function recheck_ai_notes( WP_REST_Request $request ) {
+		$needs = UR_AI_Setup_Notes::clean_needs( (array) $request->get_param( 'needs' ) );
+
+		return rest_ensure_response(
+			array(
+				'success' => true,
+				'data'    => array(
+					'notes'    => UR_AI_Setup_Notes::build( $needs ),
+					'pro_link' => UR_AI_Setup_Notes::get_pro_link(),
+					'can_add'  => defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE && ! UR_AI_Setup_Notes::license_missing(),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Create a draft form from an approved AI preview.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function create_ai_form( WP_REST_Request $request ) {
+		$form = $request->get_param( 'form' );
+
+		if ( ! is_array( $form ) ) {
+			return new WP_Error( 'invalid_form', __( 'There is no form to create.', 'user-registration' ), array( 'status' => 400 ) );
+		}
+
+		if ( ! ur_can_create_registration_form() ) {
+			return new WP_Error( 'form_limit_reached', __( 'Multiple registration forms cannot be created.', 'user-registration' ), array( 'status' => 403 ) );
+		}
+
+		$form_id = UR_AI_Form_Builder::create( $form );
+
+		if ( is_wp_error( $form_id ) ) {
+			$form_id->add_data( array( 'status' => 400 ) );
+
+			return $form_id;
+		}
+
+		return rest_ensure_response(
+			array(
+				'success' => true,
+				'data'    => array(
+					'id'       => $form_id,
+					'redirect' => add_query_arg(
+						array(
+							'tab'     => 'fields',
+							'form_id' => $form_id,
+						),
+						admin_url( 'admin.php?page=add-new-registration&edit-registration=' . $form_id )
+					),
+				),
 			)
 		);
 	}
