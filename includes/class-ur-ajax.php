@@ -151,6 +151,11 @@ class UR_AJAX {
 		if ( 0 === $user_id || 0 === $duration_value || '' === $duration_unit ) {
 			wp_send_json_error( array( 'message' => 'Invalid time duration.' ) );
 		}
+
+		// Multisite narrows who may edit whom, which edit_users alone does not check.
+		if ( ! current_user_can( 'edit_user', $user_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'Sorry, you are not allowed to edit this user.', 'user-registration' ) ), 403 );
+		}
 		if ( isset( $_GET['action'] ) && 'user_registration_disable_user' === $_GET['action'] ) {
 
 			switch ( $duration_unit ) {
