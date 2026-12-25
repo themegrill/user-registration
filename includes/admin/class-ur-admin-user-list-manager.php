@@ -146,6 +146,11 @@ class UR_Admin_User_List_Manager {
 			$user_id      = isset( $_GET['user'] ) ? absint( $_GET['user'] ) : 0;
 			$user_manager = new UR_Admin_User_Manager( $user_id );
 
+			// The nonce is shared by every row link, so the target is checked here as the bulk action does.
+			if ( ! $user_manager->can_status_be_changed_by( get_current_user_id() ) ) {
+				wp_die( esc_html__( 'You are not allowed to change the status of this user.', 'user-registration' ), '', array( 'response' => 403 ) );
+			}
+
 			$user_manager->set_approval( 'approve' === $status );
 			$redirect = add_query_arg( array( 'approve' === $status ? 'approved' : 'denied' => 1 ), $redirect );
 
