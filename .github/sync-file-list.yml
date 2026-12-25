@@ -1,4 +1,4 @@
-themegrill/user-registration-pro@develop:
+themegrill/user-registration-pro@explore/paywall-restriction-message:
     - source: assets
       exclude: |
         js/divi-vb-modules.js
@@ -36,4 +36,7 @@ themegrill/user-registration-pro@develop:
     - tests/security/abilities-settings.php
     - tests/security/abilities-tabs.php
     - tests/security/abilities-write-actions.php
+    - tests/security/paywall-meter.php
+    - tests/security/paywall-preview.php
+    - tests/security/paywall-social-links.php
     - playwright.config.ts

@@ -46,6 +46,10 @@ function get_post( $post = null ) {
 function urcr_is_content_access_granted( $post ) {
 	$id = $post instanceof WP_Post ? $post->ID : (int) $post;
 	return ! in_array( $id, $GLOBALS['restricted'][ $GLOBALS['blog_id'] ] ?? array(), true ); }
+function is_feed() {
+	return ! empty( $GLOBALS['is_feed'] ); }
+function wp_trim_words( $text, $length, $more ) {
+	return trim( preg_replace( '/\s+/', ' ', strip_tags( $text ) ) ); } // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Test double.
 function get_current_blog_id() {
 	return $GLOBALS['blog_id']; }
 function get_current_user_id() {
@@ -66,6 +70,9 @@ function get_queried_object_id() {
 	return $GLOBALS['queried_object_id'] ?? 0; }
 
 eval( security_function( 'modules/content-restriction/functions-urcr-core.php', 'urcr_is_allow_access' ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
+foreach ( array( 'urcr_paywall_teaser_posts', 'urcr_get_paywall_teaser', 'urcr_get_paywall_teaser_excerpt' ) as $name ) {
+	eval( security_function( 'modules/content-restriction/functions-urcr-core.php', $name ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
+}
 require dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-syndication-restriction.php';
 
 // The filters must run late so every theme block and REST read is covered.
@@ -113,6 +120,19 @@ security_assert(
 
 $GLOBALS['post'] = $GLOBALS['posts'][2];
 security_assert( 'Public body' === URCR_Syndication_Restriction::filter_content( 'Public body' ), 'Accessible post content is preserved in loops' );
+
+// A post with a list teaser only ever outputs that teaser, even when another block or loop passes the full text.
+$GLOBALS['blog_id'] = 3;
+$GLOBALS['restricted'][3] = array( 1 );
+$GLOBALS['post']          = $GLOBALS['posts'][1];
+urcr_paywall_teaser_posts( 1, '<p>First paragraph.</p>' );
+security_assert( 'First paragraph.' === URCR_Syndication_Restriction::filter_excerpt( 'Secret excerpt', 1 ), 'A handwritten excerpt is replaced by the teaser' );
+security_assert( '<p>First paragraph.</p>' === URCR_Syndication_Restriction::filter_content( 'Secret body' ), 'The full text of another loop is replaced by the teaser' );
+$GLOBALS['is_feed'] = true;
+security_assert( '' === URCR_Syndication_Restriction::filter_excerpt( 'Secret excerpt', 1 ), 'A feed never gets the teaser' );
+$GLOBALS['is_feed'] = false;
+$GLOBALS['blog_id'] = 1;
+security_assert( '' === URCR_Syndication_Restriction::filter_excerpt( 'Secret excerpt', 1 ), 'A teaser of one site is not used for the same post ID on another' );
 
 // Single main post is left alone so urcr_apply_content_restriction() keeps ownership.
 $GLOBALS['is_singular']       = true;

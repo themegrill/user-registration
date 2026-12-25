@@ -2,7 +2,7 @@ name: Sync Files To Pro
 on:
     push:
         branches:
-            - develop
+            - enhancement/paywall-restriction-preview
         workflow_dispatch:
 jobs:
     sync:

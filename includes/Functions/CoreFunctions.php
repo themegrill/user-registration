@@ -1053,6 +1053,20 @@ if ( ! function_exists( 'urm_is_payment_gateway_configured' ) ) {
 	}
 }
 
+if ( ! function_exists( 'urcr_get_default_restriction_message' ) ) {
+	/**
+	 * Default content restriction message: centered, with the sign up and log in buttons under the heading.
+	 *
+	 * @return string Message HTML with smart tags.
+	 */
+	function urcr_get_default_restriction_message() {
+		return '<h3 style="text-align: center;">' . __( 'Membership Required', 'user-registration' ) . '</h3>
+<p style="text-align: center;">{{sign_up}} {{log_in}}</p>
+<p style="text-align: center;">' . __( 'This content is available to members only.', 'user-registration' ) . '</p>
+<p style="text-align: center;">' . __( 'Sign up to unlock access or log in if you already have an account.', 'user-registration' ) . '</p>';
+	}
+}
+
 if ( ! function_exists( 'urcr_build_migration_actions' ) ) {
 	/**
 	 * Build migration actions array.
@@ -1070,10 +1084,7 @@ if ( ! function_exists( 'urcr_build_migration_actions' ) ) {
 		if ( $migration_source === 'membership' ) {
 			$message = '';
 		} else {
-			$default_message = '<h3>' . __( 'Membership Required', 'user-registration' ) . '</h3>
-<p>' . __( 'This content is available to members only.', 'user-registration' ) . '</p>
-<p>' . __( 'Sign up to unlock access or log in if you already have an account.', 'user-registration' ) . '</p>
-<p>{{sign_up}} {{log_in}}</p>';
+			$default_message = urcr_get_default_restriction_message();
 			$message         = get_option( 'user_registration_content_restriction_message', $default_message );
 
 			if ( ! empty( $message ) ) {

@@ -10,6 +10,7 @@ import { saveRuleWithCollectiveData } from "../../utils/rule-save-helper";
 import AdvancedLogicWarningModal from "../modals/AdvancedLogicWarningModal";
 import LocalPageAction from "./LocalPageAction";
 import MessageAction from "./MessageAction";
+import PaywallOptions, { DEFAULT_PAYWALL } from "./PaywallOptions";
 import RedirectAction from "./RedirectAction";
 import ShortcodeAction from "./ShortcodeAction";
 import URFormAction from "./URFormAction";
@@ -29,6 +30,7 @@ const SettingsPanel = ({ rule, onRuleUpdate, onGoBack, isToggling = false, onSav
 	const [shortcodeArgs, setShortcodeArgs] = useState("");
 	const [isSaving, setIsSaving] = useState(false);
 	const [useGlobalMessage, setUseGlobalMessage] = useState(true);
+	const [paywall, setPaywall] = useState(DEFAULT_PAYWALL);
 	const [isAdvancedLogicEnabled, setIsAdvancedLogicEnabled] = useState(
 		Boolean(rule.is_advanced_logic_enabled || false)
 	);
@@ -102,6 +104,7 @@ const SettingsPanel = ({ rule, onRuleUpdate, onGoBack, isToggling = false, onSav
 
 		if (ruleActions && ruleActions.length > 0) {
 			const action = ruleActions[0];
+			setPaywall({ ...DEFAULT_PAYWALL, ...(action.paywall || {}) });
 			let normalizedType = "message"; // Default to message
 			// For migrated custom rules, always use message type (handled above)
 			if (action.type) {
@@ -207,6 +210,7 @@ const SettingsPanel = ({ rule, onRuleUpdate, onGoBack, isToggling = false, onSav
 			setActionType("message");
 			setMessage("");
 			setUseGlobalMessage(true);
+			setPaywall(DEFAULT_PAYWALL);
 			setRedirectUrl("");
 			setLocalPage("");
 			setUrForm("");
@@ -348,6 +352,7 @@ const SettingsPanel = ({ rule, onRuleUpdate, onGoBack, isToggling = false, onSav
 				actionData.local_page = "";
 				actionData.ur_form = "";
 				actionData.shortcode = { tag: "", args: "" };
+				actionData.paywall = paywall;
 				break;
 			case "redirect":
 				actionData.label = __("Redirect", "user-registration");
@@ -410,7 +415,8 @@ const SettingsPanel = ({ rule, onRuleUpdate, onGoBack, isToggling = false, onSav
 				urForm,
 				shortcodeTag,
 				shortcodeArgs,
-				useGlobalMessage
+				useGlobalMessage,
+				paywall
 			};
 			return;
 		}
@@ -423,7 +429,8 @@ const SettingsPanel = ({ rule, onRuleUpdate, onGoBack, isToggling = false, onSav
 			urForm,
 			shortcodeTag,
 			shortcodeArgs,
-			useGlobalMessage
+			useGlobalMessage,
+			paywall
 		};
 
 		const stateChanged =
@@ -438,7 +445,9 @@ const SettingsPanel = ({ rule, onRuleUpdate, onGoBack, isToggling = false, onSav
 			prevActionState.current.shortcodeArgs !==
 				currentState.shortcodeArgs ||
 			prevActionState.current.useGlobalMessage !==
-				currentState.useGlobalMessage;
+				currentState.useGlobalMessage ||
+			JSON.stringify(prevActionState.current.paywall) !==
+				JSON.stringify(currentState.paywall);
 
 		if (stateChanged) {
 			let effectiveActionType = actionType;
@@ -491,7 +500,8 @@ const SettingsPanel = ({ rule, onRuleUpdate, onGoBack, isToggling = false, onSav
 		urForm,
 		shortcodeTag,
 		shortcodeArgs,
-		useGlobalMessage
+		useGlobalMessage,
+		paywall
 	]);
 
 	const handleSave = async () => {
@@ -553,6 +563,7 @@ const SettingsPanel = ({ rule, onRuleUpdate, onGoBack, isToggling = false, onSav
 					actionData.local_page = "";
 					actionData.ur_form = "";
 					actionData.shortcode = { tag: "", args: "" };
+					actionData.paywall = paywall;
 					break;
 				case "redirect":
 					actionData.label = __("Redirect", "user-registration");
@@ -697,6 +708,14 @@ const SettingsPanel = ({ rule, onRuleUpdate, onGoBack, isToggling = false, onSav
 					isMigratedCustomRule={isMigratedCustomRule}
 					useGlobalMessage={useGlobalMessage}
 					onUseGlobalMessageChange={setUseGlobalMessage}
+				/>
+			)}
+
+			{actionType === "message" && (
+				<PaywallOptions
+					rule={rule}
+					paywall={paywall}
+					onPaywallChange={setPaywall}
 				/>
 			)}
 
