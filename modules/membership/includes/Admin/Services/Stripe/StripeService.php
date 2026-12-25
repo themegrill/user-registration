@@ -717,11 +717,7 @@ class StripeService {
 			&& ! empty( $payment_data['coupon'] )
 			&& ur_check_module_activation( 'coupon' );
 
-		if ( 'JPY' === $currency ) {
-			$amount = (int) round( abs( $amount ) );
-		} else {
-			$amount = (int) round( abs( $amount ) * 100 );
-		}
+		$amount = $this->calculate_stripe_amount( abs( $amount ), $currency );
 
 		if ( $amount < 1 && ! $is_full_discount_subscription ) {
 			PaymentGatewayLogging::log_error(
@@ -2010,11 +2006,7 @@ class StripeService {
 				? (float) $member_order['total_amount']
 				: 0.0;
 
-			if ( in_array( $currency, array( 'JPY', 'KRW', 'VND', 'CLP', 'IDR' ), true ) ) {
-				$total_amount = (int) round( $total_amount );
-			} else {
-				$total_amount = (int) round( $total_amount * 100 );
-			}
+			$total_amount = $this->calculate_stripe_amount( $total_amount, $currency );
 
 			$customer            = \Stripe\Customer::retrieve( $customer_id );
 			$payment_method      = \Stripe\PaymentMethod::retrieve( $payment_method_id );
@@ -2107,11 +2099,7 @@ class StripeService {
 					}
 
 					// Pre-tax minor units; tax is added on top via the phase's default_tax_rates.
-					if ( in_array( $currency, array( 'JPY', 'KRW', 'VND', 'CLP', 'IDR' ), true ) ) {
-						$schedule_price_minor = (int) round( $schedule_full_amount );
-					} else {
-						$schedule_price_minor = (int) round( $schedule_full_amount * 100 );
-					}
+					$schedule_price_minor = $this->calculate_stripe_amount( $schedule_full_amount, $currency );
 
 					// Force a fresh price for local currency (stored price_id is in the global currency).
 					$effective_price_id = $this->ensure_price_in_stripe(
@@ -2355,7 +2343,7 @@ class StripeService {
 									$amount           = max( 0, $new_price - $chargeable );
 								}
 
-								$amount = ( 'JPY' === $currency ) ? (int) round( $amount ) : (int) round( $amount * 100 );
+								$amount = $this->calculate_stripe_amount( $amount, $currency );
 
 								PaymentGatewayLogging::log_general(
 									'stripe',
@@ -2744,12 +2732,7 @@ class StripeService {
 			$coupon = \Stripe\Coupon::retrieve( $stripe_coupon_id );
 			$coupon->delete();
 		}
-		$amount = $data['post_meta_data']['coupon_discount'];
-		if ( 'JPY' === $currency ) {
-			$amount = (int) round( abs( $amount ) );
-		} else {
-			$amount = (int) round( abs( $amount ) * 100 );
-		}
+		$amount = $this->calculate_stripe_amount( abs( $data['post_meta_data']['coupon_discount'] ), $currency );
 
 		$coupon_details = array(
 			'currency' => strtolower( $currency ),
@@ -5154,8 +5137,8 @@ class StripeService {
 		$currency = get_option( 'user_registration_payment_currency', 'USD' );
 
 		try {
-			// Calculate amount in cents (or leave as-is for JPY).
-			$amount = ( 'JPY' === $currency ) ? (int) round( abs( $meta_data['amount'] ) ) : (int) round( abs( $meta_data['amount'] ) * 100 );
+			// Calculate amount in cents, or leave as-is for zero-decimal currencies.
+			$amount = $this->calculate_stripe_amount( abs( $meta_data['amount'] ), $currency );
 
 			// Prepare price data.
 			$price_details = array(
@@ -5660,7 +5643,9 @@ class StripeService {
 	 */
 	private function calculate_stripe_amount( $amount, $currency ) {
 
-		$zero_decimal = array( 'JPY', 'KRW', 'VND', 'CLP', 'IDR' );
+		// Stripe's zero-decimal charge currencies that this plugin already special-cased.
+		// IDR is two-decimal on Stripe, so it stays on the * 100 path.
+		$zero_decimal = array( 'JPY', 'KRW', 'VND', 'CLP' );
 
 		if ( in_array( strtoupper( $currency ), $zero_decimal, true ) ) {
 			return (int) round( $amount );
