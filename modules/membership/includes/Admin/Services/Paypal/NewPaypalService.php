@@ -1587,8 +1587,8 @@ class NewPaypalService {
 	 * @param array $order      Local order.
 	 * @param bool  $unattended Whether the buyer is not on the return page, so an order nothing waits for any more must not be charged.
 	 *
-	 * @return string `paid` once the order is completed, `approved` while its payment clears, `review` when PayPal holds a payment that does not
-	 *                match the order, `unknown` when PayPal cannot be asked, `none` when PayPal holds no approved payment to take.
+	 * @return string `paid` once the order is completed, `approved` while its payment clears or cannot be saved yet, `review` when PayPal holds a
+	 *                payment that cannot be applied, `unknown` when PayPal cannot be asked, `none` when PayPal holds no approved payment to take.
 	 */
 	private function settle_one_time_order( $order, $unattended ) {
 		$paypal_order_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_order_id' );
@@ -1680,7 +1680,7 @@ class NewPaypalService {
 		$payee      = $captured_now ? ( $unit['payee']['email_address'] ?? '' ) : '';
 		$configured = $credentials['email'] ?? '';
 		if ( ! $this->is_capture_valid_for_order( $order, $capture ) || ( $payee && $configured && 0 !== strcasecmp( $payee, $configured ) ) ) {
-			PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal capture of order %d is refunded or does not match its amount, currency or payee. Reconcile manually.', $order['ID'] ) );
+			PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal capture of order %d (PayPal order %s) is refunded or does not match its amount, currency or payee. Reconcile manually.', $order['ID'], $paypal_order_id ) );
 			$this->set_order_checkout_meta( $order['ID'], self::CAPTURE_REVIEW_META, time() );
 			return 'review';
 		}
@@ -1689,7 +1689,7 @@ class NewPaypalService {
 			$row = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
 			// The money is taken, so a membership that moved on meanwhile is left for an admin instead of being overwritten.
 			if ( ! $this->checkout_owns_row( $order, $row, '', $this->is_upgrade_order( $order, $row, '' ) ) ) {
-				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal captured order %d, but its checkout no longer owns the membership; nothing was changed. Reconcile manually.', $order['ID'] ) );
+				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal captured order %d (PayPal order %s), but its checkout no longer owns the membership; nothing was changed. Reconcile manually.', $order['ID'], $paypal_order_id ) );
 				return 'review';
 			}
 		}
