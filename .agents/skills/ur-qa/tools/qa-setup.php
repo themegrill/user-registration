@@ -61,6 +61,10 @@ $qa_plan = static function ( $title, $amount, $extra = array() ) {
 	return $id;
 };
 
+// A new network has registration off, which hides every form.
+if ( is_multisite() ) {
+	update_site_option( 'registration', 'user' );
+}
 // A reset site has plain links, and the journeys open pages by name.
 if ( ! get_option( 'permalink_structure' ) ) {
 	global $wp_rewrite;

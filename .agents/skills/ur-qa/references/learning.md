@@ -9,6 +9,7 @@ Record something only if it is verified and would change what the next tester do
 | A product fact: option, table, screen, limit, test-site trap | `.themegrill-qa/knowledge.md` in Free, or in Pro if it is Pro only |
 | A way to test, a trap, or a fixed bug worth repeating | One line in the matching [playbook](../playbooks/) |
 | A journey worth automating | Propose a spec in `tests/e2e/specs/` |
+| A browser step the next run will repeat | The existing file in `tools/`. Extend it, and never add a one-off script. |
 | Test runs, screenshots, logs, passed cases | Nowhere. Keep them with the ledger. |
 
 - **Generated, never edit:** `.themegrill-qa/docs/`, `docs-index.json`, `testcases/` and `testcase-index.json`. The next import overwrites them. Correct the fact in `knowledge.md` and report the stale public page.
@@ -20,6 +21,6 @@ Record something only if it is verified and would change what the next tester do
 - When a bug escaped QA, find the step that should have caught it and improve that step.
 - These files are public: no credentials, customer data or unfixed security defects.
 - Never loosen a hard rule, verdict rule or permission without the owner's approval.
-- In pre-QA, propose the edit in chat. Do not add it to the developer's branch.
+- Never add an edit to the branch under test. Show it to the user, and with their yes put it on its own branch from `develop`.
 
 After an edit, run `node --test .agents/skills/ur-qa/tools/test.mjs`.

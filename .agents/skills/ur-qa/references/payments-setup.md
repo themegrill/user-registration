@@ -34,4 +34,4 @@ node $QA/site.mjs close qa     # at the end: cancels sandbox subscriptions, remo
 - A return from PayPal is not proof of payment. For a case about money, check the payment in the PayPal sandbox too.
 - While the tunnel is open, anyone with the address can reach the site. Run `close` as soon as the payment cases are done.
 
-For Pro, install it as `user-registration-pro` and switch the active plugin. Stripe, Mollie and Authorize.Net have no journey script yet. Extend `journey.mjs` when you need one, instead of writing a separate script.
+For Pro, install it as `user-registration-pro` and switch the active plugin. Stripe, Mollie and Authorize.Net have no journey script yet. The first time a run needs one, add that gateway to `journey.mjs` instead of writing a separate script, then keep it as [learning](learning.md) describes.

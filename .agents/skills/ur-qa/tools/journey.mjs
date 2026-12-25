@@ -112,7 +112,7 @@ async function resolverRules() {
   return [`--host-resolver-rules=MAP ${host} ${await publicIp(host)}`];
 }
 
-const browser=await chromium.launch({args:await resolverRules()}), context=await browser.newContext({viewport:{width:1280,height:1000},locale:'en-US'}), page=await context.newPage(), report={action,member:user,errors:[]};
+const browser=await chromium.launch({args:await resolverRules()}), context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1280,height:1000},locale:'en-US'}), page=await context.newPage(), report={action,member:user,errors:[]};
 page.setDefaultTimeout(PAGE_TIMEOUT);
 page.on('requestfailed',request=>{if(/\.(js|css)(\?|$)/.test(request.url())) report.errors.push('Not loaded: '+request.url().slice(0,150));});
 page.on('pageerror',error=>report.errors.push(error.message.slice(0,200)));
@@ -126,7 +126,7 @@ try {
   const waiting=action==='cancel'?'active':'pending';
   const pending=()=>[...state.subscriptions||[],...state.orders||[]].some(x=>x.status===waiting);
   for(const end=Date.now()+SETTLE_TIMEOUT;pending()&&Date.now()<end;) {await page.waitForTimeout(3000);state=member();}
-  const visitor=await browser.newContext();
+  const visitor=await browser.newContext({ignoreHTTPSErrors:true});
   const check=await visitor.newPage();
   await check.goto(base+'/my-account/');
   if(state.roles) {

@@ -1,11 +1,13 @@
 // Finds the QA site, hands a site to QA, swaps the plugin build on it, and runs WP-CLI and a tunnel for it.
 import {execFileSync,spawn} from 'node:child_process';
 import {copyFileSync,cpSync,existsSync,lstatSync,mkdirSync,readFileSync,readdirSync,renameSync,rmSync,writeFileSync} from 'node:fs';
+import {randomBytes} from 'node:crypto';
 import {Resolver} from 'node:dns/promises';
 import {homedir,platform} from 'node:os';
 import {basename,delimiter,join,resolve} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
+const CREATE_SECONDS=300;
 const DNS_ATTEMPTS=45;
 const MARKER='wp-content/ur-qa-site.json';
 const SKIP=['.git','node_modules'];
@@ -15,6 +17,7 @@ const BUSY='wp-content/ur-qa-busy.json';
 const TUNNEL='wp-content/mu-plugins/qa-tunnel.txt';
 const exe=name=>platform()==='win32'?name+'.exe':name;
 const mine=site=>{if(!existsSync(join(site,MARKER))) throw Error('This is not the QA site: '+site);};
+const isMultisite=site=>existsSync(join(site,'wp-config.php'))&&/^\s*define\(\s*['"]MULTISITE['"]\s*,\s*true/mi.test(readFileSync(join(site,'wp-config.php'),'utf8'));
 const isWorkingCopy=dir=>existsSync(dir)&&(lstatSync(dir).isSymbolicLink()||existsSync(join(dir,'.git')));
 
 /** Lists Local by Flywheel sites and marks the ones handed to QA. */
@@ -22,7 +25,7 @@ export function listSites(file=localSites()) {
   if(!existsSync(file)) return [];
   return Object.values(JSON.parse(readFileSync(file,'utf8'))).map(s=>{
     const site=join(s.path.replace(/^~/,()=>homedir()),'app/public');
-    return {name:s.name,url:'https://'+s.domain,site,qa:existsSync(join(site,MARKER))};
+    return {name:s.name,url:'https://'+s.domain,site,qa:existsSync(join(site,MARKER)),multisite:isMultisite(site)};
   });
 }
 
@@ -35,11 +38,41 @@ export function claim(site) {
   return {site,qa:true};
 }
 
+/** Sends one request to the running Local app. */
+async function local(query,variables) {
+  const file=join(localSites(),'../graphql-connection-info.json');
+  if(!existsSync(file)) throw Error('Local by Flywheel is not on this computer');
+  const {url,authToken}=JSON.parse(readFileSync(file,'utf8'));
+  const reply=await fetch(url,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+authToken},body:JSON.stringify({query,variables})})
+    .catch(()=>{throw Error('Open the Local app, then try again');});
+  const {data,errors}=await reply.json();
+  if(errors) throw Error('Local refused: '+errors[0].message);
+  return data;
+}
+
+/** Creates a new QA site in Local and claims it. A qa-ms name makes a multisite, with subfolders unless subdomain is asked for. */
+export async function create(name,kind='subdir',sites=listSites()) {
+  if(!/^qa(-ms)?\d*$/.test(name||'')) throw Error('Name it qa, qa2 and so on, or qa-ms, qa-ms2 for a multisite');
+  if(!['subdir','subdomain'].includes(kind)) throw Error('A multisite is subdir or subdomain');
+  const folder=join(homedir(),'Local Sites',name);
+  if(sites.some(s=>s.name.toLowerCase()===name)||existsSync(folder)) throw Error(name+' already exists');
+  // Nobody needs this password: sign in through Local, or set a new one with WP-CLI.
+  const input={name,path:folder,domain:name+'.local',environment:'preferred',multiSite:name.startsWith('qa-ms')?kind[0].toUpperCase()+kind.slice(1):'No',wpAdminUsername:'admin',wpAdminPassword:randomBytes(18).toString('base64url'),wpAdminEmail:'admin@example.com'};
+  const {addSite:{id}}=await local('mutation($input:AddSiteInput!){addSite(input:$input){id}}',{input});
+  for(let second=0;second<CREATE_SECONDS;second++) {
+    await sleep(1000);
+    const {job}=await local('query($id:ID!){job(id:$id){status error}}',{id});
+    if(job?.status==='failed') throw Error('Local could not create '+name+': '+JSON.stringify(job.error));
+    if(job?.status==='successful') return claim(join(folder,'app/public'));
+  }
+  throw Error('Local is still creating '+name+'. Look at the Local app.');
+}
+
 /** Reserves the first idle QA site for one run, so two runs never change the same site. */
-export function take(run,sites=listSites()) {
+export function take(run,multisite=false,sites=listSites()) {
   if(!run) throw Error('Name the run, such as PR-1554');
-  const ours=sites.filter(s=>s.qa), taken=[];
-  if(!ours.length) throw Error('No QA site yet. Ask the user which site to use, then claim it.');
+  const ours=sites.filter(s=>s.qa&&Boolean(s.multisite)===multisite), taken=[];
+  if(!ours.length) throw Error(multisite?'No multisite for QA yet. Create one, such as qa-ms.':'No QA site yet. Ask the user which site to use.');
   for(const s of ours) {
     const file=join(s.site,BUSY);
     try {
@@ -52,7 +85,7 @@ export function take(run,sites=listSites()) {
       taken.push(s.name+' is used by '+busy.run+' since '+busy.since);
     }
   }
-  throw Error('Every QA site is busy: '+taken.join('; ')+'. Wait, create another one, or free one whose run has ended.');
+  throw Error('Every QA site is busy: '+taken.join('; ')+'. Create the next one, or wait.');
 }
 
 /** Releases a site when its run ends. */
@@ -70,10 +103,20 @@ export function free(site,run) {
 export function reset(site) {
   mine(site);
   if(existsSync(join(site,TUNNEL))) throw Error('Stop the tunnel first');
+  if(isMultisite(site)) throw Error('A multisite cannot be reset. For a fresh start, add a new sub-site: wp SITE site create --slug=NAME');
   wp(site,['plugin','install','wp-reset','--activate']);
   wp(site,['reset','reset','--yes']);
   wp(site,['plugin','deactivate','wp-reset']);
   return {site,reset:true};
+}
+
+/** Moves the site's address and saved links to https. Local already serves it with its own certificate. */
+export function https(site) {
+  mine(site);
+  if(existsSync(join(site,TUNNEL))) throw Error('Stop the tunnel first');
+  const {host}=new URL(address(site));
+  wp(site,['search-replace','http://'+host,'https://'+host,'--all-tables','--skip-columns=guid','--quiet']);
+  return {site,address:address(site)};
 }
 
 /** Prepares plans, form, pages and the PayPal sandbox. Keys go through a pipe and are never printed. */
@@ -176,16 +219,19 @@ if(import.meta.url===pathToFileURL(process.argv[1]||'').href) {
   const print=value=>console.log(JSON.stringify(value,null,2));
   const run={
     list:()=>print(listSites()),
+    create:async()=>print(await create(name,rest[0])),
     claim:()=>print(claim(find(name))),
     install:()=>print(install(find(name),rest[0],resolve(rest[1]||''))),
-    take:()=>print(take(name)),
+    take:()=>print(take(name,rest[0]==='multisite')),
     free:()=>print(free(find(name),rest[0])),
     reset:()=>print(reset(find(name))),
+    https:()=>print(https(find(name))),
     setup:()=>process.stdout.write(setup(find(name))),
     close:()=>process.stdout.write(close(find(name))),
     wp:()=>process.stdout.write(wp(find(name),rest)),
     tunnel:()=>tunnel(find(name)),
   }[cmd];
-  if(!run) throw Error('Use list, claim SITE, take RUN, free SITE RUN, install SITE PLUGIN_FOLDER BUILD_DIR, setup SITE, tunnel SITE, close SITE, wp SITE ARGS or reset SITE');
-  run();
+  if(!run) throw Error('Use list, create qa2|qa-ms [subdomain], claim SITE, take RUN [multisite], free SITE RUN, install SITE PLUGIN_FOLDER BUILD_DIR, setup SITE, tunnel SITE, close SITE, wp SITE ARGS, https SITE or reset SITE');
+  try {await run();}
+  catch(error) {console.error(String(error.stderr||'').trim()||'Error: '+error.message);process.exitCode=1;}
 }

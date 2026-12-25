@@ -35,13 +35,13 @@ Before the first run, tell the user how many cases and build switches you plan. 
 
 - **At least one has `qa: true`:** run `site.mjs take RUN`, with a name such as `PR-1554`. It reserves an idle site and prints its name. Say "Using NAME" and start. Do not ask again. Run `site.mjs free NAME RUN` when you finish.
 - **None has it:** ask the user which they want, and wait for the answer:
-  1. A new site only for QA (recommended). They create it in Local by Flywheel, named `qa`. It takes a few minutes, once.
+  1. A new site only for QA (recommended). With Local by Flywheel open, `site.mjs create qa` makes and claims it.
   2. A site they already have and no longer need for anything else.
   3. Playground for this run.
 
-  For 1 or 2, run `site.mjs claim NAME`, then `take`. It refuses a site that holds someone's working copy. If they do not use Local, give the WordPress folder instead of a name.
+  For 2, run `site.mjs claim NAME`. Then `take`. It refuses a site that holds someone's working copy. If they do not use Local, give the WordPress folder instead of a name.
 
-**Several PRs at once:** one agent, one site and one run name per PR. If every site is busy, ask the user to create the next one (`qa2`, `qa3`) in Local, or test the PRs one after another. Never share a site, and never free another run's site without asking.
+**Several PRs at once:** one agent, one site and one run name per PR. If every site is busy, run `site.mjs create qa2` (then `qa3`), tell the user, and go on. Three is enough for one computer; after that, wait for a free one. Never share a site, and never free another run's site without asking.
 
 On the QA site you may install, activate, deactivate and delete plugins, and change any user, member, order or setting, without asking. You do not need to clean it up. Do these instead:
 
@@ -49,6 +49,8 @@ On the QA site you may install, activate, deactivate and delete plugins, and cha
 - Use new people in every run, and set each option the case depends on. Never assume what the last run left behind.
 - For a fresh install, a first-run screen, or a failure that leftover data could explain, run `site.mjs reset NAME`. It takes seconds and wipes that site's database.
 - When a sandbox key is missing, follow [payment setup](payments-setup.md). Never print keys or ask for them in chat.
+- When the case needs HTTPS, run `site.mjs https NAME`. Local's certificate is its own, so open the browser with `ignoreHTTPSErrors` or `curl -k`, and never change the computer's trusted certificates. A tunnel address has a real one.
+- When the case needs multisite, run `site.mjs take RUN multisite`. If there is none, `site.mjs create qa-ms` makes one with subfolders; add `subdomain` for subdomains. For a fresh start there, add a sub-site with `site.mjs wp NAME site create --slug=NEW`. Test network activation and activation on one sub-site when the change touches install, options, users or roles.
 - Still close what lives outside the site: tunnels, gateway webhooks and sandbox subscriptions. `site.mjs close NAME` does this for PayPal.
 
 **If the user names another site,** it is not yours. Get a yes before the first change, never switch, stash, reset or build in a plugin folder that is a working copy, and put settings back afterwards.
