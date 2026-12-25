@@ -674,7 +674,7 @@ class UR_Form_Handler {
 	 * @throws Exception Login errors.
 	 */
 	public static function process_registration() {
-		if ( ! empty( $_POST['ur_fallback_submit'] ) ) {
+		if ( ! empty( $_POST['ur_fallback_submit'] ) && isset( $_POST['form_data'] ) && is_string( $_POST['form_data'] ) ) {
 			$_POST['form_data'] = urldecode( $_POST['form_data'] );
 			ur_process_registration();
 		}
