@@ -145,6 +145,8 @@ async function loginAsMember(browser: Browser, seed: Seed, user: string): Promis
   const context = seed.track(await browser.newContext({ baseURL: BASE_URL, ignoreHTTPSErrors: true }));
   const page = await context.newPage();
   await page.goto("/wp-login.php");
+  // Core focuses a field 200ms after load and may empty the password while doing so, so type after that.
+  await page.waitForFunction(() => document.activeElement?.id.startsWith("user_"));
   await page.fill("#user_login", user);
   await page.fill("#user_pass", STRONG_PASSWORD);
   await page.click("#wp-submit");

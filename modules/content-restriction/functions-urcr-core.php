@@ -668,18 +668,9 @@ function urcr_is_allow_access( $logic_map = array(), $target_post = null ) {
 
 				case 'membership':
 					if ( ur_check_module_activation( 'membership' ) ) {
-						static $urcr_active_plan_ids = null;
-						if ( null === $urcr_active_plan_ids ) {
-							$urcr_active_plan_ids = array_map( 'absint', array_keys( get_active_membership_id_name() ) );
-						}
-
+						// Plan status is not checked here: unpublishing a plan must never open its content to everyone.
 						$sources = ! empty( $logic_map['value'] ) ? $logic_map['value'] : array();
 						$sources = is_array( $sources ) ? $sources : array( $sources );
-
-						// Rule references only deactivated plan(s): stop enforcing so the page isn't a dead end.
-						if ( ! array_intersect( array_map( 'absint', $sources ), $urcr_active_plan_ids ) ) {
-							return true;
-						}
 
 						if ( ! $user->ID ) {
 							break;
