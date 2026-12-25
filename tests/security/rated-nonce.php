@@ -5,7 +5,7 @@
  * @package UserRegistration/Tests
  */
 
-// phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Security.NonceVerification.Missing
+// phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Security.NonceVerification.Missing, WordPress.Security.EscapeOutput.OutputNotEscaped
 
 require __DIR__ . '/bootstrap.php';
 function wp_die( $message = '' ) {
