@@ -38,11 +38,15 @@ class URCR_Frontend {
 		}
 
 		add_action( 'template_redirect', array( $this, 'run_content_restrictions' ) );
-		add_filter( 'template_include', array( $this, 'include_run_content_restrictions' ), PHP_INT_MAX );
-		add_filter( 'template_include', array( $this, 'restrict_whole_site' ), PHP_INT_MAX );
-		add_filter( 'template_include', array( $this, 'restrict_blog_page' ), PHP_INT_MAX );
-		add_filter( 'template_include', array( $this, 'restrict_wc_shop_page' ), PHP_INT_MAX );
-		add_filter( 'template_include', array( $this, 'restrict_wc_product_post' ), PHP_INT_MAX );
+		// Oxygen 6 and Breakdance print the page inside template_include at 1000000, so restrict it just before that.
+		$priority = defined( 'BREAKDANCE_MODE' ) ? 999999 : PHP_INT_MAX;
+
+		add_filter( 'template_include', array( $this, 'include_run_content_restrictions' ), $priority );
+		add_filter( 'template_include', array( $this, 'restrict_whole_site' ), $priority );
+		add_filter( 'template_include', array( $this, 'restrict_blog_page' ), $priority );
+		add_filter( 'template_include', array( $this, 'restrict_wc_shop_page' ), $priority );
+		add_filter( 'template_include', array( $this, 'restrict_wc_product_post' ), $priority );
+		add_filter( 'template_include', array( $this, 'replace_restricted_page_template' ), $priority ); // Keep last.
 		add_filter( 'woocommerce_product_is_visible', array( $this, 'is_wc_product_visible' ), 99999, 2 );
 
 		if ( UR_PRO_ACTIVE ) {
@@ -60,6 +64,55 @@ class URCR_Frontend {
 		if ( shortcode_exists( 'urcr_restrict' ) ) {
 			$this->disable_elementor_element_cache();
 		}
+	}
+
+	/**
+	 * Swap the template of a restricted page that would not print the replaced post_content.
+	 *
+	 * @since 5.3.6
+	 *
+	 * @param string $template Template path.
+	 * @return string
+	 */
+	public function replace_restricted_page_template( $template ) {
+		$page = $GLOBALS['urcr_restricted_page'] ?? null;
+
+		if ( ! $page || is_embed() || ! urcr_should_replace_page_template( $page ) ) {
+			return $template;
+		}
+
+		if ( ! function_exists( 'wp_is_block_theme' ) || ! wp_is_block_theme() ) {
+			return urcr_locate_template( 'urcr-restricted-page.php' );
+		}
+
+		$content = (string) ( $GLOBALS['_wp_current_template_content'] ?? '' );
+
+		if ( function_exists( 'resolve_pattern_blocks' ) ) {
+			$content = serialize_blocks( resolve_pattern_blocks( parse_blocks( $content ) ) );
+		}
+
+		// Without a Post Content block the page's own template is the restricted content.
+		if ( false === strpos( $content, '<!-- wp:post-content' ) ) {
+			$GLOBALS['_wp_current_template_content'] = '<!-- wp:template-part {"slug":"header","tagName":"header"} /--><!-- wp:post-content {"tagName":"main","layout":{"type":"constrained"}} /--><!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->';
+		}
+
+		// Builders that hook the_content would print their layout over the message.
+		add_filter(
+			'render_block_core/post-content',
+			function ( $html, $block, $instance ) use ( $page ) {
+				if ( (int) ( $instance->context['postId'] ?? 0 ) !== $page['post_id'] ) {
+					return $html;
+				}
+
+				$has_wrapper = preg_match( '/^\s*<(\w+)[^>]*>/', $html, $wrapper );
+
+				return $has_wrapper ? $wrapper[0] . urcr_get_restricted_page_content() . "</$wrapper[1]>" : urcr_get_restricted_page_content();
+			},
+			10,
+			3
+		);
+
+		return ABSPATH . WPINC . '/template-canvas.php';
 	}
 
 	/**
@@ -1503,6 +1556,7 @@ class URCR_Frontend {
 		$styled_content = ob_get_clean();
 
 		if ( is_object( $post ) && isset( $post->ID ) ) {
+			urcr_set_restricted_page( $post, $styled_content );
 			$post->post_content = $styled_content;
 
 			add_filter( 'comments_open', '__return_false', PHP_INT_MAX );

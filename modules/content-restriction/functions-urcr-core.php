@@ -778,6 +778,105 @@ function urcr_set_elementor_content_restricted() {
 }
 
 /**
+ * Remember what the restricted page should show, so the template can be replaced if it never prints post_content.
+ *
+ * Must run before post_content is overwritten.
+ *
+ * @since 5.3.6
+ *
+ * @param object $target_post Post being restricted.
+ * @param string $content     Restriction output.
+ */
+function urcr_set_restricted_page( $target_post, $content ) {
+	if ( ! is_singular() || get_queried_object_id() !== (int) $target_post->ID ) {
+		return;
+	}
+
+	// Keep the first answer: a second rule would see the already replaced content.
+	$is_empty = $GLOBALS['urcr_restricted_page']['is_empty'] ?? ! strlen( trim( (string) $target_post->post_content ) );
+
+	$GLOBALS['urcr_restricted_page'] = array(
+		'post_id'  => (int) $target_post->ID,
+		'content'  => $content,
+		'is_empty' => $is_empty,
+	);
+}
+
+/**
+ * Restriction output of the current page, formatted the way the_content would.
+ *
+ * @since 5.3.6
+ *
+ * @return string
+ */
+function urcr_get_restricted_page_content() {
+	return do_shortcode( shortcode_unautop( wpautop( $GLOBALS['urcr_restricted_page']['content'] ) ) );
+}
+
+/**
+ * Whether Bricks or the Divi Theme Builder draws the page with a layout that skips the replaced post_content.
+ *
+ * @since 5.3.6
+ *
+ * @param int $post_id Restricted post ID.
+ * @return bool
+ */
+function urcr_builder_layout_skips_post_content( $post_id ) {
+	if ( is_callable( array( 'Bricks\Helpers', 'get_bricks_data' ) ) ) {
+		// Its Post Content element loads the post again, so it never prints the replaced content.
+		return (bool) \Bricks\Helpers::get_bricks_data( $post_id, 'content' );
+	}
+
+	if ( function_exists( 'et_theme_builder_get_template_layouts' ) ) {
+		$layouts = et_theme_builder_get_template_layouts();
+		$body    = $layouts['et_body_layout'] ?? array();
+
+		if ( ! empty( $body['override'] ) && ! empty( $body['id'] ) ) {
+			return ! preg_match( '/et_pb_post_content|divi\/post-content/', (string) get_post_field( 'post_content', $body['id'] ) );
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Whether the theme or builder will print something other than the replaced post_content.
+ *
+ * @since 5.3.6
+ *
+ * @param array $page Data from urcr_set_restricted_page().
+ * @return bool
+ */
+function urcr_should_replace_page_template( $page ) {
+	$post_id = $page['post_id'];
+
+	// These have their own handling, and people who can edit the page must be able to open its builder.
+	if ( is_singular( 'product' ) || current_user_can( 'edit_post', $post_id ) ) {
+		return false;
+	}
+
+	if ( class_exists( 'Elementor\\Plugin' ) && 'builder' === get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
+		return false;
+	}
+
+	$replace = $page['is_empty']
+		|| ( class_exists( 'FLBuilder' ) && get_post_meta( $post_id, '_fl_builder_enabled', true ) )
+		|| ( defined( 'SITEORIGIN_PANELS_VERSION' ) && get_post_meta( $post_id, 'panels_data', true ) )
+		|| ( defined( 'BREAKDANCE_MODE' ) && get_post_meta( $post_id, '_' . BREAKDANCE_MODE . '_data', true ) )
+		|| urcr_builder_layout_skips_post_content( $post_id );
+
+	/**
+	 * Filters whether a restricted page gets its template replaced. Return true for a builder that ignores post_content.
+	 *
+	 * @since 5.3.6
+	 *
+	 * @param bool $replace Whether to replace the template.
+	 * @param int  $post_id Restricted post ID.
+	 */
+	return (bool) apply_filters( 'urcr_replace_restricted_page_template', $replace, $post_id );
+}
+
+/**
  * Apply content restriction to the current content.
  *
  * @param array       $actions Sequence of actions to run.
@@ -862,6 +961,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 			);
 			$styled_content = ob_get_clean();
 
+			urcr_set_restricted_page( $target_post, $styled_content );
 			$target_post->post_content = $styled_content;
 
 			add_filter( 'comments_open', '__return_false', PHP_INT_MAX );
@@ -918,6 +1018,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 		} elseif ( 'ur-form' === $action['type'] ) {
 			$ur_form_id                = ! empty( $action['ur_form'] ) ? $action['ur_form'] : '';
 			$shortcode                 = sprintf( '[user_registration_form id="%s"]', $ur_form_id );
+			urcr_set_restricted_page( $target_post, $shortcode );
 			$target_post->post_content = $shortcode;
 
 			// Add filter for elementor content.
@@ -951,6 +1052,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 
 			$shortcode = sprintf( '[%s %s]', $shortcode_tag, $shortcode_args );
 
+			urcr_set_restricted_page( $target_post, $shortcode );
 			$target_post->post_content = $shortcode;
 
 			// Add filter for elementor content.
