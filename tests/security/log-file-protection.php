@@ -40,6 +40,8 @@ security_assert( '' === (string) shell_exec( escapeshellarg( PHP_BINARY ) . ' ' 
 
 unlink( $old . '.php' );
 
+security_assert( false !== strpos( (string) file_get_contents( dirname( __DIR__, 2 ) . '/includes/functions-ur-core.php' ), "'protect_existing_logs'" ), 'The conversion is hooked from a file every request loads' );
+
 // A target that cannot be written to keeps the old file and is retried.
 // The bootstrap throws on every warning, including silenced ones.
 restore_error_handler();
