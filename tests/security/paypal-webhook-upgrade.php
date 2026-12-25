@@ -138,6 +138,8 @@ namespace {
 			return isset( $GLOBALS['plans'][ $id ] ) ? array( 'meta_value' => json_encode( array( 'type' => $GLOBALS['plans'][ $id ] ) ) ) : array(); }
 		public function get_latest_completed_order_by_subscription_and_item() {
 			return $GLOBALS['replaced_order'] ?? array(); }
+		public function get_pending_paypal_orders_by_subscription() {
+			return 'pending' === $GLOBALS['order']['status'] ? array( $GLOBALS['order'] ) : array(); }
 		public function get_latest_gateway_order() {
 			return $GLOBALS['gateway_order'] ?? array(); }
 		public function get_pending_order_for_item() {
@@ -199,8 +201,8 @@ namespace {
 		. 'private function get_paypal_subscription_transactions( $id = "", $options = array(), $age = 0 ) { $GLOBALS["asked_age"] = $age; return $GLOBALS["transactions"]; } private function cancel_scheduled_subscription_on_approval() { return true; }'
 		. 'private function send_payment_success_email() { $GLOBALS["emails"][] = true; }'
 		. 'private function get_paypal_sale_details() { return $GLOBALS["sale"]; }'
-		. 'private function set_order_checkout_meta( $order_id, $key, $value ) { $GLOBALS["checkout_meta"][ $key ] = $value; return true; }'
-		. 'public function has_rest_credentials() { return true; }'
+		. 'private function set_order_checkout_meta( $order_id, $key, $value ) { if ( ! empty( $GLOBALS["meta_write_fails"] ) ) { return false; } $GLOBALS["checkout_meta"][ $key ] = $value; return true; }'
+		. 'public function has_rest_credentials() { return empty( $GLOBALS["no_credentials"] ); }'
 		. 'private function sync_subscription_from_paypal( $id ) { $GLOBALS["synced"][] = $id; return true; }'
 		. 'public ' . security_function( $source, 'settle_held_checkouts' )
 		. 'public ' . security_function( $source, 'resume_checkout' )
@@ -279,7 +281,7 @@ namespace {
 	 * @param array $override State overrides.
 	 */
 	function upgrade_state( $override = array() ) {
-		unset( $GLOBALS['renewed'], $GLOBALS['remote_status'], $GLOBALS['upgrade_fails'], $GLOBALS['order_complete_fails'], $GLOBALS['row_write_fails'], $GLOBALS['replaced_order'], $GLOBALS['gateway_order'], $GLOBALS['waiting_orders'] );
+		unset( $GLOBALS['meta_write_fails'], $GLOBALS['no_credentials'], $GLOBALS['renewed'], $GLOBALS['remote_status'], $GLOBALS['upgrade_fails'], $GLOBALS['order_complete_fails'], $GLOBALS['row_write_fails'], $GLOBALS['replaced_order'], $GLOBALS['gateway_order'], $GLOBALS['waiting_orders'] );
 		$GLOBALS['scheduled']    = array();
 		$GLOBALS['synced']       = array();
 		$GLOBALS['upgraded']     = array();
@@ -1008,6 +1010,9 @@ namespace {
 		upgrade_state( $paid + array( 'transactions' => $transactions ) );
 		$GLOBALS['order']['created_at'] = gmdate( 'Y-m-d H:i:s', time() - $age );
 		$GLOBALS['remote_status']       = $remote_status;
+		if ( is_wp_error( $transactions ) ) {
+			$GLOBALS['transactions'] = $transactions;
+		}
 		return harness()->resume_checkout( $GLOBALS['order'] );
 	};
 	$http   = function ( $status ) {
@@ -1028,6 +1033,14 @@ namespace {
 	security_assert( 'review' === $resume( 'ACTIVE', $txn( 'COMPLETED', '1.00' ) )['status'], 'A payment that cannot finish the order is not reported as still clearing' );
 	security_assert( 'review' === $resume( 'ACTIVE', array(), 11 * DAY_IN_SECONDS )['status'], 'A checkout is not reported as still clearing forever' );
 	security_assert( 'paid' === $resume( 'ACTIVE', $txn( 'PARTIALLY_REFUNDED', '20.00' ) )['status'], 'A first payment that was partly refunded since still counts' );
+
+	security_assert( 'unknown' === $resume( 'ACTIVE', $http( 500 ) )['status'], 'An approved checkout whose payments cannot be read is not reported as clearing' );
+	upgrade_state( $paid );
+	$GLOBALS['no_credentials'] = true;
+	security_assert( 'unknown' === harness()->resume_checkout( $GLOBALS['order'] )['status'], 'A started checkout is not replaced while the PayPal credentials are missing' );
+	upgrade_state( $paid + array( 'checkout_id' => '' ) );
+	$GLOBALS['meta_write_fails'] = true;
+	security_assert( false === activated() && ! isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'A hold whose PayPal ID could not be stored is retried' );
 
 	// A checkout that charges nothing up front is finished by its approval, as PayPal's own event does.
 	$unbilled = function ( $order, $row = array(), $meta = array(), $checkout_meta = array() ) use ( $paid ) {
@@ -1125,6 +1138,11 @@ namespace {
 	foreach ( array( 'renewal', 'upgrade' ) as $kind ) {
 		upgrade_state( $paid );
 		$GLOBALS['order']['created_at']                            = gmdate( 'Y-m-d H:i:s' );
+		$GLOBALS['latest_order']                                   = array(
+			'ID'             => 7,
+			'payment_method' => 'bank',
+			'status'         => 'pending',
+		);
 		$GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] = 6;
 
 		$second                                  = new WPEverest\URMembership\Admin\Services\SecondCheckout();

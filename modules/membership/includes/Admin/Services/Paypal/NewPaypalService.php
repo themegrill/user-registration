@@ -1429,8 +1429,11 @@ class NewPaypalService {
 		}
 
 		$member_id = absint( $order['user_id'] );
-		if ( '' === $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' ) ) {
-			$this->set_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id', $paypal_subscription_id );
+		// Without the stored ID nothing could find this checkout again, so the caller has to retry.
+		if ( '' === $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' )
+			&& ! $this->set_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id', $paypal_subscription_id )
+		) {
+			return false;
 		}
 		update_user_meta( $member_id, self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id, $order['ID'] );
 
@@ -1564,17 +1567,19 @@ class NewPaypalService {
 	 *
 	 * @param array $order Local order that still waits for its first payment.
 	 *
-	 * @return bool False when PayPal holds a payment that cannot finish the order, so waiting longer changes nothing.
+	 * @return string What an order that is still pending waits for: `approved` for its payment, `review` for an admin because PayPal holds a payment
+	 *                that cannot finish it, `unknown` for PayPal to answer.
 	 */
 	private function settle_held_checkout( $order ) {
 		$paypal_subscription_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' );
 		$response               = $this->get_paypal_subscription_transactions( $paypal_subscription_id, $this->get_paypal_rest_credentials(), $this->get_checkout_age( $order ) );
 		if ( is_wp_error( $response ) ) {
 			// PayPal answers "not found" for a checkout the buyer never approved, which is no error.
-			if ( \WP_Http::NOT_FOUND !== ( $response->get_error_data()['status'] ?? 0 ) ) {
-				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'Payments of PayPal subscription %s could not be read for order %d; asked again next run.', $paypal_subscription_id, $order['ID'] ) );
+			if ( \WP_Http::NOT_FOUND === ( $response->get_error_data()['status'] ?? 0 ) ) {
+				return 'approved';
 			}
-			return true;
+			PaymentGatewayLogging::log_error( 'paypal', sprintf( 'Payments of PayPal subscription %s could not be read for order %d; asked again next run.', $paypal_subscription_id, $order['ID'] ) );
+			return 'unknown';
 		}
 
 		$payment = $this->find_first_payment( $response, $order );
@@ -1588,7 +1593,7 @@ class NewPaypalService {
 				delete_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id );
 			}
 			// A completed payment that was not accepted above does not cover the order, and never will.
-			return ! in_array( 'COMPLETED', array_map( 'strtoupper', array_column( $response['transactions'] ?? array(), 'status' ) ), true );
+			return in_array( 'COMPLETED', array_map( 'strtoupper', array_column( $response['transactions'] ?? array(), 'status' ) ), true ) ? 'review' : 'approved';
 		}
 
 		$amount = array(
@@ -1600,7 +1605,7 @@ class NewPaypalService {
 			$this->sync_subscription_from_paypal( $paypal_subscription_id );
 		}
 
-		return ! is_wp_error( $result );
+		return is_wp_error( $result ) ? 'review' : 'approved';
 	}
 
 	/**
@@ -1676,7 +1681,11 @@ class NewPaypalService {
 			'url'    => '',
 		);
 		$paypal_subscription_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' );
-		if ( '' === $paypal_subscription_id || ! $this->has_rest_credentials() ) {
+		if ( '' === $paypal_subscription_id ) {
+			return $result;
+		}
+		if ( ! $this->has_rest_credentials() ) {
+			$result['status'] = 'unknown';
 			return $result;
 		}
 
@@ -1706,11 +1715,11 @@ class NewPaypalService {
 			$result['status'] = $this->finish_unbilled_checkout( $order, $paypal_subscription_id, (string) ( $remote['custom_id'] ?? '' ) ) ? 'paid' : 'review';
 		} elseif ( in_array( $remote_status, array( 'APPROVED', 'ACTIVE' ), true ) ) {
 			$this->hold_checkout( $order['ID'], $paypal_subscription_id );
-			$can_finish = $this->settle_held_checkout( $order );
+			$result['status'] = $this->settle_held_checkout( $order );
 			if ( $this->is_local_order_completed( $order['ID'] ) ) {
 				$result['status'] = 'paid';
-			} else {
-				$result['status'] = $can_finish && $this->get_checkout_age( $order ) < self::APPROVED_CHECKOUT_WINDOW ? 'approved' : 'review';
+			} elseif ( 'approved' === $result['status'] && $this->get_checkout_age( $order ) >= self::APPROVED_CHECKOUT_WINDOW ) {
+				$result['status'] = 'review';
 			}
 		}
 
@@ -3793,8 +3802,7 @@ class NewPaypalService {
 			// ACTIVE is approval, not payment; this handler already holds the row lock.
 			$payment = $this->find_first_payment( $this->get_paypal_subscription_transactions( $paypal_subscription_id, $this->get_paypal_rest_credentials(), $this->get_checkout_age( $checkout_order ) ), $checkout_order );
 			if ( empty( $payment ) ) {
-				$this->hold_checkout_locked( $checkout_order['ID'], $paypal_subscription_id );
-				return true;
+				return false !== $this->hold_checkout_locked( $checkout_order['ID'], $paypal_subscription_id );
 			}
 
 			$result = $this->fulfill_locked_checkout(

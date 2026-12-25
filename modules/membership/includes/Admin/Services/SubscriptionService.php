@@ -1364,9 +1364,14 @@ class SubscriptionService {
 	 * @return bool
 	 */
 	private function has_clearing_paypal_payment( $subscription_id ) {
-		$order = $this->orders_repository->get_order_by_subscription( absint( $subscription_id ) );
+		$paypal_service = new NewPaypalService();
+		foreach ( $this->orders_repository->get_pending_paypal_orders_by_subscription( absint( $subscription_id ) ) as $order ) {
+			if ( $paypal_service->is_checkout_approved( $order ) ) {
+				return true;
+			}
+		}
 
-		return 'paypal' === ( $order['payment_method'] ?? '' ) && ( new NewPaypalService() )->is_checkout_approved( $order );
+		return false;
 	}
 
 	public function renew_membership( $user, $selected_pg, $membership_id, $team_id ) {

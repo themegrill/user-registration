@@ -400,6 +400,26 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	}
 
 	/**
+	 * Every pending PayPal order of a membership, also when a newer order on another gateway exists.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $subscription_id Local subscription row ID.
+	 *
+	 * @return array
+	 */
+	public function get_pending_paypal_orders_by_subscription( $subscription_id ) {
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- Internal table name; the variable value uses a placeholder.
+		$result = $this->wpdb()->get_results(
+			$this->wpdb()->prepare( "SELECT * FROM {$this->table} WHERE subscription_id = %d AND payment_method = 'paypal' AND status = 'pending'", $subscription_id ),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+
+		return $result ? $result : array();
+	}
+
+	/**
 	 * The row's pending, uncharged PayPal order for one specific plan — not just its latest order overall.
 	 *
 	 * A newer, unrelated pending order for a different plan (an abandoned upgrade/downgrade), or a pending
