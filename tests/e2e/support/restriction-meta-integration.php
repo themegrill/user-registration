@@ -25,7 +25,7 @@ $post_id = wp_insert_post(
 );
 $users   = array();
 try {
-	foreach ( array( 'author', 'contributor', 'editor', 'administrator' ) as $role ) {
+	foreach ( array( 'contributor', 'editor', 'administrator', 'author' ) as $role ) {
 		$id      = wp_insert_user(
 			array(
 				'user_login' => 'meta-' . wp_generate_password( 12, false ),
