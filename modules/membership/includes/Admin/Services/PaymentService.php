@@ -90,10 +90,14 @@ class PaymentService {
 			update_user_meta( $response_data['member_id'], 'urm_previous_subscription_data', json_encode( $previous_subscription_data ) );
 			$subscription_data = $subscription_service->prepare_upgrade_subscription_data( $response_data['membership'], $response_data['member_id'], $response_data );
 
+			// Posted gateway data is only needed for the payment itself, so it is not saved with the pending change.
+			$pending_data = $response_data;
+			unset( $pending_data['ur_authorize_net'] );
+
 			if ( 'bank' === $this->payment_method || ! empty( $response_data['delayed_until'] ) ) {
-				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
+				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $pending_data ) );
 			} elseif ( 'paypal' === $this->payment_method || 'mollie' === $this->payment_method || 'stripe' === $this->payment_method ) {
-				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
+				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $pending_data ) );
 			} else {
 				$subscription_repository->update( $response_data['subscription_id'], $subscription_data );
 			}
