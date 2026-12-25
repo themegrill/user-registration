@@ -40,8 +40,8 @@ namespace {
 		return json_encode( $value ); }
 	function get_user_meta( $user_id, $key ) {
 		return $GLOBALS['user_meta'][ $key ] ?? ''; }
-	function wp_schedule_single_event( $time, $hook ) {
-		$GLOBALS['scheduled'][] = $hook; }
+	function wp_schedule_single_event( $time, $hook, $args = array() ) {
+		$GLOBALS['scheduled'][] = $args ? array( $hook, $args ) : $hook; }
 	function get_userdata( $user_id ) {
 		return (object) array(
 			'ID'         => $user_id,
@@ -49,6 +49,8 @@ namespace {
 			'user_email' => 'member@example.com',
 		); }
 	function wp_cache_delete() {}
+	function esc_url_raw( $url ) {
+		return $url; }
 	function current_time() {
 		return gmdate( 'Y-m-d H:i:s' ); }
 	function ur_get_logger() {
@@ -62,7 +64,7 @@ namespace {
 	function get_current_user_id() {
 		return 9; }
 	function urm_get_membership_process() {
-		return $GLOBALS['process']; }
+		return $GLOBALS['user_meta']['urm_membership_process'] ?? $GLOBALS['process']; }
 	function update_user_meta( $user_id, $key, $value ) {
 		$GLOBALS['user_meta'][ $key ] = $value; }
 	function delete_user_meta( $user_id, $key ) {
@@ -70,9 +72,13 @@ namespace {
 	function is_wp_error( $value ) {
 		return $value instanceof WP_Error; }
 	class WP_Error {
+		private $message;
 		private $data;
 		public function __construct( $code = '', $message = '', $data = null ) {
-			$this->data = $data; }
+			$this->message = $message;
+			$this->data    = $data; }
+		public function get_error_message() {
+			return $this->message; }
 		public function get_error_data() {
 			return $this->data; }
 	}
@@ -83,9 +89,10 @@ namespace {
 	// The constants come from the real service so these doubles cannot drift.
 	$service_source = file_get_contents( dirname( __DIR__, 2 ) . '/modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php' );
 	define( 'MINUTE_IN_SECONDS', 60 );
+	define( 'HOUR_IN_SECONDS', 3600 );
 	define( 'DAY_IN_SECONDS', 86400 );
 	$constants = '';
-	foreach ( array( 'SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT', 'AMOUNT_TOLERANCE', 'WHOLE_UNIT_CURRENCIES', 'TERMINAL_STATUSES', 'SETTLED_SALE_STATES', 'UNSETTLED_SALE_STATES', 'PENDING_CHECKOUT_WINDOW', 'APPROVED_CHECKOUT_WINDOW', 'HELD_CHECKOUT_HOOK', 'HELD_CHECKOUT_RECHECK_DELAY', 'AWAITING_PAYMENT_META_PREFIX', 'SCHEDULED_SUBSCRIPTION_META_PREFIX', 'EXPECTED_CANCEL_META_PREFIX', 'SUBSCRIPTION_ROW_LOCK_PREFIX' ) as $name ) {
+	foreach ( array( 'SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT', 'AMOUNT_TOLERANCE', 'WHOLE_UNIT_CURRENCIES', 'TERMINAL_STATUSES', 'SETTLED_SALE_STATES', 'UNSETTLED_SALE_STATES', 'PENDING_CHECKOUT_WINDOW', 'APPROVED_CHECKOUT_WINDOW', 'HELD_CHECKOUT_HOOK', 'HELD_CHECKOUT_BATCH', 'BACKFILL_WINDOW_OVERLAP', 'CHECKOUT_STARTED_META', 'HELD_CHECKOUT_RECHECK_DELAY', 'AWAITING_PAYMENT_META_PREFIX', 'SCHEDULED_SUBSCRIPTION_META_PREFIX', 'EXPECTED_CANCEL_META_PREFIX', 'SUBSCRIPTION_ROW_LOCK_PREFIX' ) as $name ) {
 		preg_match( "/const {$name} = [^;]+;/", $service_source, $constant );
 		$constants .= $constant[0];
 	}
@@ -93,7 +100,8 @@ namespace {
 		'namespace WPEverest\URMembership\Admin\Services\Paypal; class NewPaypalService { public $orders_repository; public function __construct() { $this->orders_repository = new \OrderRows(); }' . $constants
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'get_order_checkout_meta' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'get_checkout_age' )
-		. 'public ' . security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'is_checkout_approved' ) . '}'
+		. 'public ' . security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'is_checkout_approved' )
+		. 'public function resume_checkout() { return $GLOBALS["resumed"]; } public function cancel_scheduled_subscription_on_approval() { return true; } public function get_scheduled_subscription_details() { return array( "status" => "ACTIVE" ); } }'
 	);
 
 	class SubscriptionRows {
@@ -102,12 +110,16 @@ namespace {
 		public function release_lock() {}
 		public function get_subscription_data_by_subscription_id() {
 			return $GLOBALS['row']; }
+		public function get_subscription_data_by_member_and_membership_id() {
+			return $GLOBALS['row']; }
 		public function get_member_subscription() {
 			return $GLOBALS['row']; }
 		public function retrieve() {
 			return $GLOBALS['row']; }
 		public function cancel_subscription_by_id() {
 			return $GLOBALS['cancel_result'] + array( 'message' => '' ); }
+		public function get_subscription_by_subscription_id_meta() {
+			return $GLOBALS['row']; }
 		public function update_if_subscription_id_matches( $id, $data ) {
 			return $this->update( $id, $data ); }
 		public function update( $id, $data ) {
@@ -119,15 +131,28 @@ namespace {
 
 	class OrderRows {
 		public function retrieve() {
-			return $GLOBALS['order']; }
+			return $GLOBALS['named_order'] ?? $GLOBALS['order']; }
 		public function get_order_id_by_meta( $key, $value ) {
 			return ( $GLOBALS['checkout_meta'][ $key ] ?? '' ) === $value ? $GLOBALS['order']['ID'] : 0; }
 		public function get_single_membership_by_ID( $id = 0 ) {
 			return isset( $GLOBALS['plans'][ $id ] ) ? array( 'meta_value' => json_encode( array( 'type' => $GLOBALS['plans'][ $id ] ) ) ) : array(); }
 		public function get_latest_completed_order_by_subscription_and_item() {
 			return $GLOBALS['replaced_order'] ?? array(); }
-		public function get_pending_paypal_subscription_orders() {
-			return 'pending' === $GLOBALS['order']['status'] ? array( $GLOBALS['order'] ) : array(); }
+		public function get_latest_gateway_order() {
+			return $GLOBALS['gateway_order'] ?? array(); }
+		public function get_pending_order_for_item() {
+			return 'pending' === $GLOBALS['order']['status'] ? $GLOBALS['order'] : array(); }
+		public function get_pending_paypal_subscription_orders( $since, $after_id, $limit ) {
+			$orders = $GLOBALS['waiting_orders'] ?? array( $GLOBALS['order'] );
+			return array_slice(
+				array_filter(
+					$orders,
+					static function ( $order ) use ( $after_id ) {
+						return 'pending' === $order['status'] && $order['ID'] > $after_id; }
+				),
+				0,
+				$limit
+			); }
 		public function get_all_delayed_orders() {
 			return array(
 				array(
@@ -136,6 +161,9 @@ namespace {
 				),
 			); }
 		public function delete_order_meta() {}
+		public function update_order_meta( $meta ) {
+			$GLOBALS['checkout_meta'][ $meta['meta_key'] ] = $meta['meta_value'];
+			return 1; }
 		public function get_member_orders() {
 			return $GLOBALS['order']; }
 		public function get_order_by_subscription() {
@@ -168,19 +196,31 @@ namespace {
 		. $constants
 		. 'public function handle_upgrade_for_paypal( $member_id, $row_id ) { if ( ! empty( $GLOBALS["upgrade_fails"] ) ) { return false; } $GLOBALS["upgraded"][] = array( $member_id, $row_id ); $GLOBALS["row"]["item_id"] = 8; $GLOBALS["process"] = array( "upgrade" => array() ); return true; }'
 		. 'private function get_paypal_rest_credentials() { return array(); }'
-		. 'private function get_paypal_subscription_transactions() { return $GLOBALS["transactions"]; }'
+		. 'private function get_paypal_subscription_transactions( $id = "", $options = array(), $age = 0 ) { $GLOBALS["asked_age"] = $age; return $GLOBALS["transactions"]; } private function cancel_scheduled_subscription_on_approval() { return true; }'
 		. 'private function send_payment_success_email() { $GLOBALS["emails"][] = true; }'
 		. 'private function get_paypal_sale_details() { return $GLOBALS["sale"]; }'
 		. 'private function set_order_checkout_meta( $order_id, $key, $value ) { $GLOBALS["checkout_meta"][ $key ] = $value; return true; }'
 		. 'public function has_rest_credentials() { return true; }'
 		. 'private function sync_subscription_from_paypal( $id ) { $GLOBALS["synced"][] = $id; return true; }'
 		. 'public ' . security_function( $source, 'settle_held_checkouts' )
+		. 'public ' . security_function( $source, 'resume_checkout' )
+		. security_function( $source, 'settle_held_checkout' )
+		. security_function( $source, 'is_checkout_subscription' )
+		. security_function( $source, 'is_order_of_event' )
+		. security_function( $source, 'is_awaiting_first_payment' )
+		. security_function( $source, 'finish_unbilled_checkout' )
+		. security_function( $source, 'extract_paypal_approval_url' )
+		. 'public ' . security_function( $source, 'run_missed_subscription_backfill' )
+		. security_function( $source, 'backfill_window_start' )
+		. security_function( $source, 'backfill_write_succeeded' )
+		. security_function( $source, 'map_paypal_subscription_status' )
+		. 'private function get_paypal_webhook_events( $type ) { return "BILLING.SUBSCRIPTION.ACTIVATED" === $type ? array( array( "event_type" => $type, "resource" => array( "id" => $GLOBALS["row"]["subscription_id"], "status" => "ACTIVE" ) ) ) : array(); }'
 		. security_function( $source, 'is_checkout_awaited' )
 		. security_function( $source, 'is_checkout_approved' )
 		. security_function( $source, 'get_checkout_age' )
 		. security_function( $source, 'is_renewal_order' )
 		. security_function( $source, 'is_upgrade_order' )
-		. 'private function get_paypal_subscription() { return array( "status" => $GLOBALS["remote_status"] ?? "ACTIVE" ); }'
+		. 'private function get_paypal_subscription() { $remote = $GLOBALS["remote_status"] ?? "ACTIVE"; return is_object( $remote ) ? $remote : array( "status" => $remote, "custom_id" => "8-9-7-3-6", "links" => array( array( "rel" => "approve", "href" => "https://paypal.test/first" ) ) ); }'
 		. security_function( $source, 'is_paypal_subscription_stopped' )
 		. 'public ' . security_function( $source, 'settle_first_payment_on_return' )
 		. security_function( $source, 'restore_row' )
@@ -214,6 +254,7 @@ namespace {
 		. security_function( $source, 'handle_upgrade_for_paypal' )
 		. security_function( $source, 'is_old_subscription_stopped' )
 		. security_function( $source, 'get_replaced_order' )
+		. security_function( $source, 'get_gateway_order' )
 		. '}'
 	);
 
@@ -238,7 +279,7 @@ namespace {
 	 * @param array $override State overrides.
 	 */
 	function upgrade_state( $override = array() ) {
-		unset( $GLOBALS['renewed'], $GLOBALS['remote_status'], $GLOBALS['upgrade_fails'], $GLOBALS['order_complete_fails'], $GLOBALS['row_write_fails'], $GLOBALS['replaced_order'] );
+		unset( $GLOBALS['renewed'], $GLOBALS['remote_status'], $GLOBALS['upgrade_fails'], $GLOBALS['order_complete_fails'], $GLOBALS['row_write_fails'], $GLOBALS['replaced_order'], $GLOBALS['gateway_order'], $GLOBALS['waiting_orders'] );
 		$GLOBALS['scheduled']    = array();
 		$GLOBALS['synced']       = array();
 		$GLOBALS['upgraded']     = array();
@@ -427,6 +468,98 @@ namespace {
 	security_assert( 'completed' === $GLOBALS['order']['status'] && 'SALE1' === $GLOBALS['order']['transaction_id'] && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'A completed first payment found on activation fulfills the checkout with its real sale ID' );
 	security_assert( array( 'I-NEW' ) === $GLOBALS['synced'], 'Activation with a payment syncs the billing dates' );
 	security_assert( array( 9 ) === $GLOBALS['granted'] && 1 === count( $GLOBALS['emails'] ), 'Activation with a payment grants the role and sends the receipt' );
+
+	// Only the PayPal subscription an unpaid order waits for may settle it, even when another one of the member is approved or paid.
+	$waiting = array(
+		'pending' => array(
+			'status'          => 'pending',
+			'subscription_id' => '',
+			'item_id'         => 8,
+		),
+		'active'  => array( 'item_id' => 8 ),
+	);
+	foreach ( $waiting as $row_status => $change ) {
+		foreach ( array( array(), $txn( 'COMPLETED', '20.00' ) ) as $transactions ) {
+			upgrade_state(
+				$paid + array(
+					'process'      => array(),
+					'checkout_id'  => 'I-SECOND',
+					'transactions' => $transactions,
+				)
+			);
+			$GLOBALS['row']    = array_merge( $GLOBALS['row'], $change );
+			$GLOBALS['logged'] = array();
+			$before            = $GLOBALS['row'];
+			security_assert( true === activated() && 'pending' === $GLOBALS['order']['status'] && $before === $GLOBALS['row'] && array() === $GLOBALS['granted'], "Activation of another PayPal subscription changes nothing on a {$row_status} membership" );
+			security_assert( in_array( 'log_error', $GLOBALS['logged'], true ), "Activation of another PayPal subscription on a {$row_status} membership is logged for the site owner" );
+		}
+	}
+	upgrade_state( $paid + array( 'process' => array() ) );
+	$GLOBALS['order']['user_id'] = 10;
+	$before                      = $GLOBALS['row'];
+	security_assert( true === activated() && 'pending' === $GLOBALS['order']['status'] && $before === $GLOBALS['row'] && ! isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'Activation that names an unpaid order of another member changes nothing' );
+
+	upgrade_state( $paid + array( 'process' => array() ) );
+	$GLOBALS['row'] = array_merge( $GLOBALS['row'], $waiting['pending'] );
+	security_assert( true === activated( '8-9-0-3-0' ) && 'pending' === $GLOBALS['order']['status'] && 'pending' === $GLOBALS['row']['status'], 'Activation that names no order does not fulfill the unpaid one' );
+
+	// The running subscription reports in while the renewal order of the same plan is still unpaid.
+	upgrade_state( $paid + array( 'process' => array( 'renew' => array( 8 ) ) ) );
+	$GLOBALS['row'] = array_merge(
+		$GLOBALS['row'],
+		array(
+			'item_id'         => 8,
+			'subscription_id' => 'I-NEW',
+		)
+	);
+	$GLOBALS['checkout_meta']['urm_paypal_subscription_paypal_id'] = 'I-RENEWAL';
+	$harness = harness();
+	$method  = new ReflectionMethod( $harness, 'handle_subscription_webhook_event' );
+	$method->setAccessible( true );
+	$GLOBALS['named_order'] = array_merge( $GLOBALS['order'], array( 'status' => 'completed' ) );
+	$running                = array(
+		'id'        => 'I-NEW',
+		'custom_id' => '8-9-0-3-5',
+	);
+	security_assert( true === $method->invoke( $harness, 'BILLING.SUBSCRIPTION.UPDATED', $running ) && 'pending' === $GLOBALS['order']['status'], 'An event of the running subscription does not complete an unpaid renewal' );
+	unset( $GLOBALS['named_order'] );
+
+	// The hourly replay of PayPal events follows the same rule.
+	foreach ( array(
+		'I-NEW'     => 'pending',
+		'I-RENEWAL' => 'active',
+	) as $waits_for => $expected_row ) {
+		upgrade_state( $paid + array( 'checkout_id' => $waits_for ) );
+		$GLOBALS['row'] = array_merge( $GLOBALS['row'], array_merge( $waiting['pending'], array( 'subscription_id' => 'I-NEW' ) ) );
+		harness()->run_missed_subscription_backfill( time() - 60, time() );
+		security_assert( $expected_row === $GLOBALS['row']['status'] && 'pending' === $GLOBALS['order']['status'], "A replayed activation leaves the order unpaid and the membership {$expected_row} when the order waits for {$waits_for}" );
+	}
+
+	// PayPal reports the replaced or failed subscription as ended while the new one is being paid.
+	upgrade_state( $paid );
+	$GLOBALS['row']['status'] = 'canceled';
+	security_assert( true === sale( '20.00' ) && 'active' === $GLOBALS['row']['status'] && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'A paid upgrade is applied after its old subscription was reported as ended' );
+	foreach ( array(
+		6  => 'completed',
+		77 => 'pending',
+	) as $latest_id => $expected_order ) {
+		upgrade_state( $paid + array( 'process' => array() ) );
+		$GLOBALS['row']          = array_merge(
+			$GLOBALS['row'],
+			array(
+				'status'          => 'canceled',
+				'item_id'         => 8,
+				'subscription_id' => 'I-FAILED',
+			)
+		);
+		$GLOBALS['latest_order'] = array(
+			'ID'      => $latest_id,
+			'item_id' => 8,
+			'status'  => 'completed',
+		);
+		sale( '20.00' );
+		security_assert( $expected_order === $GLOBALS['order']['status'], 'A payment for a membership ended by another PayPal subscription leaves the order ' . $expected_order . ' when ' . ( 6 === $latest_id ? 'it is the latest attempt' : 'a newer order exists' ) );
+	}
 
 	// A new signup: the order write fails after the row was activated, so the row goes back.
 	$signup = $paid + array( 'process' => array() );
@@ -682,6 +815,29 @@ namespace {
 		'order_type'     => 'subscription',
 	);
 	security_assert( false === $upgrade( true ) && 'stripe' === $GLOBALS['canceled_through'], 'A live subscription is stopped through its own gateway, not the one of a newer abandoned order, and still blocks when that fails' );
+	// An ID kept after a failed cancel is stopped through the gateway that issued it before the next upgrade goes on.
+	foreach ( array(
+		'I-OLD'        => array( 'paypal', false ),
+		'sub_leftover' => array( 'stripe', true ),
+	) as $leftover_id => list( $gateway, $finishes ) ) {
+		$user_state( $stop, 'ACTIVE' );
+		$previous                    = json_decode( $GLOBALS['user_meta']['urm_previous_subscription_data'], true );
+		$previous['subscription_id'] = $leftover_id;
+		$GLOBALS['user_meta']['urm_previous_subscription_data'] = json_encode( $previous );
+		$GLOBALS['replaced_order']                              = array( 'payment_method' => 'free' );
+		$GLOBALS['gateway_order']                               = array( 'payment_method' => $gateway );
+		security_assert( $upgrade( true ) === $finishes && $gateway === $GLOBALS['canceled_through'], "The leftover {$leftover_id} of a free plan is stopped through {$gateway}" );
+	}
+	$user_state( $stop, 'ACTIVE' );
+	$GLOBALS['replaced_order'] = array(
+		'payment_method' => 'bank',
+		'order_type'     => 'paid',
+	);
+	security_assert( false === $upgrade( true ) && 'paypal' === $GLOBALS['canceled_through'], 'A PayPal subscription left on a plan paid another way is stopped at PayPal' );
+	$user_state( 'throws', 'ACTIVE' );
+	$GLOBALS['replaced_order'] = array( 'payment_method' => 'free' );
+	$GLOBALS['gateway_order']  = array( 'payment_method' => 'mollie' );
+	security_assert( true === $upgrade( false ), 'A leftover ID whose gateway throws does not end the request' );
 	$user_state( 'throws', 'ACTIVE' );
 	security_assert( false === $upgrade( true ) && isset( $GLOBALS['user_meta']['urm_next_subscription_data'] ), 'A gateway that throws while canceling keeps the upgrade for a retry' );
 
@@ -690,17 +846,18 @@ namespace {
 		7 => 'subscription',
 		8 => 'free',
 	);
-	$move_to_free     = function ( $canceled ) {
+	$move_to_free     = function ( $canceled, $gateway = 'free', $scheduled_id = '' ) {
 		upgrade_state();
-		$GLOBALS['cancel_result']                           = array( 'status' => $canceled );
-		$GLOBALS['user_meta']['urm_next_subscription_data'] = json_encode(
+		$GLOBALS['user_meta']['urm_scheduled_paypal_subscription_3'] = $scheduled_id;
+		$GLOBALS['cancel_result']                                    = array( 'status' => $canceled );
+		$GLOBALS['user_meta']['urm_next_subscription_data']          = json_encode(
 			array(
 				'membership'            => 8,
 				'current_membership_id' => 7,
 				'member_id'             => 9,
 				'subscription_id'       => 3,
 				'order_id'              => 6,
-				'payment_method'        => 'free',
+				'payment_method'        => $gateway,
 			)
 		);
 		$job                                  = new WPEverest\URMembership\Admin\Services\DailyJob();
@@ -714,8 +871,10 @@ namespace {
 	security_assert( 8 === $GLOBALS['row']['item_id'] && '' === $GLOBALS['row']['subscription_id'], 'A scheduled move to a free plan drops the stopped gateway subscription' );
 	$move_to_free( false );
 	security_assert( 8 === $GLOBALS['row']['item_id'] && 'I-OLD' === $GLOBALS['row']['subscription_id'], 'A subscription that could not be stopped stays linked after the move' );
+	$move_to_free( true, 'paypal', 'I-NEW' );
+	security_assert( 'pending' === $GLOBALS['row']['status'] && 60 > time() - (int) ( $GLOBALS['checkout_meta']['urm_paypal_checkout_started_at'] ?? 0 ), 'A scheduled PayPal plan waits for its first payment from the day it starts' );
 	foreach ( array(
-		''      => '',
+		''      => 'I-OLD',
 		'month' => 'I-OLD',
 	) as $billing_cycle => $expected_id ) {
 		upgrade_state();
@@ -771,7 +930,7 @@ namespace {
 		security_assert( 'pending' === $GLOBALS['order']['status'] && count( $GLOBALS['logged'] ) === $errors, "A lookup PayPal answers with {$http_status} leaves the checkout for the next run and logs {$errors} errors" );
 	}
 	upgrade_state( $paid );
-	security_assert( false === harness()->settle_first_payment_on_return( $GLOBALS['order'], array(), 'I-NEW' ) && array( 'urm_paypal_held_checkout_check' ) === $GLOBALS['scheduled'], 'An unpaid return asks PayPal again shortly after' );
+	security_assert( false === harness()->settle_first_payment_on_return( $GLOBALS['order'], array(), 'I-NEW' ) && array( array( 'urm_paypal_held_checkout_check', array( 0 ) ) ) === $GLOBALS['scheduled'], 'An unpaid return asks PayPal again shortly after' );
 
 	$payment = array(
 		'id'       => 'SALE1',
@@ -780,10 +939,39 @@ namespace {
 	);
 	upgrade_state( $paid );
 	$GLOBALS['order_complete_fails'] = true;
-	security_assert( false === harness()->settle_first_payment_on_return( $GLOBALS['order'], $payment, 'I-NEW' ) && array( 'urm_paypal_held_checkout_check' ) === $GLOBALS['scheduled'], 'A payment that could not be recorded on return is tried again shortly after' );
+	security_assert( false === harness()->settle_first_payment_on_return( $GLOBALS['order'], $payment, 'I-NEW' ) && array( array( 'urm_paypal_held_checkout_check', array( 0 ) ) ) === $GLOBALS['scheduled'], 'A payment that could not be recorded on return is tried again shortly after' );
 	upgrade_state( $paid );
 	$GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] = 6;
 	security_assert( true === harness()->settle_first_payment_on_return( $GLOBALS['order'], $payment, 'I-NEW' ) && array( 'I-NEW' ) === $GLOBALS['synced'] && isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'A paid return leaves the awaiting marker to the sync that writes the first dates' );
+
+	// The settlement may already have written the dates PayPal reports; the marker is cleared then too.
+	eval(
+		'class SyncProbe { const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; public $members_subscription_repository; private function get_paypal_rest_credentials() { return array(); } private function get_paypal_subscription() { return array( "status" => "ACTIVE", "billing_info" => array( "next_billing_time" => "2099-01-01T10:00:00Z" ) ); } private function later_date( $a, $b ) { return max( $a, $b ); } public '
+		. str_replace( 'TableList::subscriptions_table()', '"subscriptions"', security_function( $source, 'sync_subscription_from_paypal' ) ) . '}'
+		. 'class SyncRows { public $last_error = ""; public $row = array(); public $changed = 0; public function wpdb() { return $this; } public function prepare( $sql ) { return $sql; } public function query() { return $this->changed; }'
+		. ' public function get_subscription_by_subscription_id_meta() { return array( "status" => "active" ) + $this->row; } public function get_subscription_data_by_subscription_id() { return $this->row; } }'
+	);
+	$sync                                  = new SyncProbe();
+	$sync->members_subscription_repository = new SyncRows();
+	foreach ( array(
+		array( 'active', 'I-NEW', false ),
+		array( 'canceled', 'I-NEW', true ),
+		array( 'active', 'I-OTHER', true ),
+	) as list( $row_status, $row_paypal_id, $kept ) ) {
+		$sync->members_subscription_repository->row = array(
+			'ID'                => 5,
+			'user_id'           => 9,
+			'item_id'           => 8,
+			'billing_cycle'     => 'month',
+			'expiry_date'       => '2099-01-01 10:00:00',
+			'next_billing_date' => '2099-01-01 10:00:00',
+			'status'            => $row_status,
+			'subscription_id'   => $row_paypal_id,
+		);
+
+		$GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] = 6;
+		security_assert( true === $sync->sync_subscription_from_paypal( 'I-NEW' ) && isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ) === $kept, "A sync that changes nothing on a {$row_status} membership with {$row_paypal_id} " . ( $kept ? 'keeps' : 'clears' ) . ' the awaiting marker' );
+	}
 	foreach ( array(
 		'CANCELLED' => false,
 		'ACTIVE'    => true,
@@ -795,6 +983,192 @@ namespace {
 		harness()->settle_held_checkouts();
 		security_assert( isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ) === $kept, "An unpaid checkout whose subscription is {$ended_status} " . ( $kept ? 'keeps waiting' : 'stops blocking the member' ) );
 	}
+
+	// A link given out again restarts the wait, however old the order is.
+	upgrade_state( $paid + array( 'transactions' => $txn( 'COMPLETED', '20.00' ) ) );
+	$GLOBALS['order']['created_at']                             = gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS );
+	$GLOBALS['checkout_meta']['urm_paypal_checkout_started_at'] = (string) ( time() - 3600 );
+	harness()->settle_held_checkouts();
+	security_assert( 'completed' === $GLOBALS['order']['status'], 'An old order paid through a link renewed today is finished' );
+
+	// A full batch is followed by another run that starts after it.
+	upgrade_state( $paid );
+	$GLOBALS['waiting_orders'] = array();
+	for ( $id = 1; $id <= 26; $id++ ) {
+		$GLOBALS['waiting_orders'][] = array_merge( $GLOBALS['order'], array( 'ID' => $id ) );
+	}
+	harness()->settle_held_checkouts();
+	security_assert( array( array( 'urm_paypal_held_checkout_check', array( 25 ) ) ) === $GLOBALS['scheduled'], 'A full batch continues in another run' );
+	$GLOBALS['scheduled'] = array();
+	harness()->settle_held_checkouts( 25 );
+	security_assert( array() === $GLOBALS['scheduled'], 'The last batch ends the check' );
+
+	// Logging in during a checkout looks at the PayPal subscription that is already there.
+	$resume = function ( $remote_status, $transactions = array(), $age = 3600 ) use ( $paid ) {
+		upgrade_state( $paid + array( 'transactions' => $transactions ) );
+		$GLOBALS['order']['created_at'] = gmdate( 'Y-m-d H:i:s', time() - $age );
+		$GLOBALS['remote_status']       = $remote_status;
+		return harness()->resume_checkout( $GLOBALS['order'] );
+	};
+	$http   = function ( $status ) {
+		return new WP_Error( 'paypal_rest_request_failed', '', array( 'status' => $status ) );
+	};
+	$open   = $resume( 'APPROVAL_PENDING' );
+	security_assert( 'open' === $open['status'] && 'https://paypal.test/first' === $open['url'] && 'I-NEW' === $GLOBALS['checkout_meta']['urm_paypal_subscription_paypal_id'], 'A checkout nobody approved yet keeps its link and its PayPal subscription' );
+	security_assert( ! empty( $GLOBALS['checkout_meta']['urm_paypal_checkout_started_at'] ), 'Giving the link out again restarts the wait for its payment' );
+	security_assert( 'approved' === $resume( 'ACTIVE' )['status'] && 6 === $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] && 'pending' === $GLOBALS['order']['status'], 'An approved checkout without a payment is held, not replaced' );
+	security_assert( 'paid' === $resume( 'ACTIVE', $txn( 'COMPLETED', '20.00' ) )['status'] && 'completed' === $GLOBALS['order']['status'], 'A checkout found paid at login is finished' );
+	foreach ( array( 'CANCELLED', 'EXPIRED', 'SUSPENDED' ) as $ended ) {
+		security_assert( 'none' === $resume( $ended )['status'], "A {$ended} checkout may be replaced" );
+	}
+	security_assert( 'none' === $resume( $http( 404 ) )['status'], 'A checkout PayPal no longer has may be replaced' );
+	security_assert( 'unknown' === $resume( $http( 500 ) )['status'], 'A checkout PayPal cannot be asked about is not replaced' );
+	security_assert( 'unknown' === $resume( $http( 500 ), array(), 20 * DAY_IN_SECONDS )['status'], 'An old checkout PayPal cannot be asked about is not replaced either' );
+	security_assert( 'paid' === $resume( 'ACTIVE', $txn( 'COMPLETED', '20.00' ), 40 * DAY_IN_SECONDS )['status'] && 40 * DAY_IN_SECONDS <= $GLOBALS['asked_age'], 'A payment missed weeks ago is looked for from the start of its checkout' );
+	security_assert( 'review' === $resume( 'ACTIVE', $txn( 'COMPLETED', '1.00' ) )['status'], 'A payment that cannot finish the order is not reported as still clearing' );
+	security_assert( 'review' === $resume( 'ACTIVE', array(), 11 * DAY_IN_SECONDS )['status'], 'A checkout is not reported as still clearing forever' );
+	security_assert( 'paid' === $resume( 'ACTIVE', $txn( 'PARTIALLY_REFUNDED', '20.00' ) )['status'], 'A first payment that was partly refunded since still counts' );
+
+	// A checkout that charges nothing up front is finished by its approval, as PayPal's own event does.
+	$unbilled = function ( $order, $row = array(), $meta = array(), $checkout_meta = array() ) use ( $paid ) {
+		upgrade_state( array( 'order' => $order + $paid['order'] ) + $paid );
+		$GLOBALS['row']           = array_merge( $GLOBALS['row'], $row );
+		$GLOBALS['user_meta']     = array_merge( $GLOBALS['user_meta'], $meta );
+		$GLOBALS['checkout_meta'] = array_merge( $GLOBALS['checkout_meta'], $checkout_meta );
+		return harness()->resume_checkout( $GLOBALS['order'] )['status'];
+	};
+	$signup   = array(
+		'item_id'         => 8,
+		'status'          => 'pending',
+		'subscription_id' => '',
+	);
+	foreach ( array(
+		'trial'       => array( 'trial_status' => 'on' ),
+		'full coupon' => array( 'total_amount' => 0 ),
+	) as $label => $order ) {
+		security_assert( 'paid' === $unbilled( $order, $signup ) && 'completed' === $GLOBALS['order']['status'] && 'I-NEW' === $GLOBALS['row']['subscription_id'], "An approved {$label} signup is finished at login" );
+	}
+	$unbilled( array( 'trial_status' => 'on' ), $signup );
+	security_assert( 'trial' === $GLOBALS['row']['status'], 'A trial finished at login is a trial' );
+	security_assert( 'paid' === $unbilled( array( 'total_amount' => 0 ) ) && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'An approved upgrade with a full coupon is applied at login' );
+	upgrade_state(
+		array(
+			'process' => array( 'upgrade' => array() ),
+			'order'   => array( 'total_amount' => 0 ),
+		)
+	);
+	security_assert( 'paid' === harness()->resume_checkout( $GLOBALS['order'] )['status'] && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'An approved upgrade is applied after a page load released its in-progress flag' );
+	upgrade_state(
+		array(
+			'process' => array( 'upgrade' => array() ),
+			'order'   => array( 'total_amount' => 0 ),
+		)
+	);
+	$GLOBALS['user_meta']['urm_next_subscription_data'] = json_encode( array( 'order_id' => 77 ) );
+	security_assert( 'review' === harness()->resume_checkout( $GLOBALS['order'] )['status'] && 'I-OLD' === $GLOBALS['row']['subscription_id'] && array() === $GLOBALS['upgraded'], 'An upgrade replaced by a newer one is not half applied' );
+	security_assert( 'paid' === $unbilled( array( 'total_amount' => 0 ), $signup ) && array( 'I-NEW' ) === $GLOBALS['synced'] && 6 === $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'], 'A full coupon signup gets its dates from PayPal' );
+	$scheduled = array( 'urm_scheduled_paypal_subscription_3' => 'I-NEW' );
+	security_assert( 'paid' === $unbilled( array(), array(), $scheduled, array( 'delayed_until' => '2099-01-01' ) ) && 'pending' === $GLOBALS['order']['status'] && 'I-OLD' === $GLOBALS['row']['subscription_id'], 'An approved scheduled change does not keep the member out of the current plan' );
+
+	// An event that names no order, about the subscription the membership already runs on, is not held back by an abandoned checkout.
+	$reactivated = function ( $latest_order, $checkout_id, $row_status ) use ( $paid ) {
+		upgrade_state( $paid + array( 'checkout_id' => $checkout_id ) );
+		$GLOBALS['row']['subscription_id'] = 'I-NEW';
+		$GLOBALS['row']['status']          = $row_status;
+		$GLOBALS['latest_order']           = array_merge( $GLOBALS['order'], $latest_order );
+		activated( '7-9-0-3' );
+		return $GLOBALS['row']['status'];
+	};
+	security_assert( 'active' === $reactivated( array(), 'I-ABANDONED', 'canceled' ) && 'pending' === $GLOBALS['order']['status'], 'A resumed subscription restores access next to an abandoned checkout' );
+	security_assert( 'active' === $reactivated( array( 'payment_method' => 'bank' ), '', 'canceled' ) && '' === $GLOBALS['checkout_meta']['urm_paypal_subscription_paypal_id'], 'A resumed subscription leaves an unpaid bank order alone' );
+	security_assert( 'pending' === $reactivated( array(), '', 'pending' ), 'A membership that was never paid still waits for its payment' );
+	upgrade_state( $paid + array( 'checkout_id' => '' ) );
+	$GLOBALS['row']                     = array_merge( $GLOBALS['row'], $signup );
+	$GLOBALS['order']['payment_method'] = 'bank';
+	activated( '8-9-0-3' );
+	security_assert( 'pending' === $GLOBALS['row']['status'] && '' === $GLOBALS['checkout_meta']['urm_paypal_subscription_paypal_id'], 'A PayPal approval does not start a membership that waits for a bank transfer' );
+
+	// The marker of a paid order does not hold back the member's later events.
+	upgrade_state( array( 'order' => array_merge( $paid['order'], array( 'status' => 'completed' ), array( 'transaction_id' => 'SALE1' ) ) ) );
+	$GLOBALS['row']['subscription_id']                         = 'I-NEW';
+	$GLOBALS['row']['status']                                  = 'canceled';
+	$GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] = 6;
+	activated();
+	security_assert( 'active' === $GLOBALS['row']['status'], 'A marker left on a paid order does not keep a resumed subscription from restoring access' );
+
+	// A signup gets its first dates from PayPal, whichever way its payment is found.
+	upgrade_state( $paid );
+	$GLOBALS['row'] = array_merge( $GLOBALS['row'], $signup );
+	security_assert( true === sale( '20.00' ) && 6 === ( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ?? 0 ), 'A paid signup asks the sync for its first dates' );
+	upgrade_state( $paid );
+	security_assert( true === sale( '20.00' ) && ! isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'A paid upgrade keeps the dates of the plan switch' );
+
+	// Payments are looked for from the start of an old checkout, and never less than the waiting period back.
+	eval(
+		'class LookupProbe { const APPROVED_CHECKOUT_WINDOW = 10 * DAY_IN_SECONDS; private function paypal_rest_request( $method, $path ) { parse_str( (string) parse_url( $path, PHP_URL_QUERY ), $query ); return time() - strtotime( $query["start_time"] ); } public '
+		. security_function( $source, 'get_paypal_subscription_transactions' ) . '}'
+	);
+	foreach ( array(
+		0  => 11,
+		40 => 41,
+	) as $age => $days ) {
+		security_assert( (int) round( ( new LookupProbe() )->get_paypal_subscription_transactions( 'I-NEW', array(), $age * DAY_IN_SECONDS ) / DAY_IN_SECONDS ) === $days, "A checkout of {$age} days is looked up {$days} days back" );
+	}
+
+	// No second checkout is started while the payment of an approved one is on its way.
+	eval(
+		'namespace WPEverest\URMembership\Admin\Services; use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService; class OrderService {} class SecondCheckout { public $orders_repository, $subscription_repository, $members_subscription_repository, $membership_repository; public $went_on = false; private function can_upgrade() { return array( "status" => true ); } public function __get( $name ) { $this->went_on = true; throw new \RuntimeException( "went on" ); } '
+		. 'public ' . security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'upgrade_membership_under_lock' )
+		. security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'renew_membership' )
+		. security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'has_clearing_paypal_payment' ) . '}'
+	);
+	foreach ( array( 'renewal', 'upgrade' ) as $kind ) {
+		upgrade_state( $paid );
+		$GLOBALS['order']['created_at']                            = gmdate( 'Y-m-d H:i:s' );
+		$GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] = 6;
+
+		$second                                  = new WPEverest\URMembership\Admin\Services\SecondCheckout();
+		$second->orders_repository               = new OrderRows();
+		$second->subscription_repository         = new SubscriptionRows();
+		$second->members_subscription_repository = new SubscriptionRows();
+		$answer                                  = 'renewal' === $kind
+			? $second->renew_membership( get_userdata( 9 ), 'paypal', 7, 0 )
+			: $second->upgrade_membership_under_lock( array( 'current_subscription_id' => 3 ) );
+		security_assert( false === $answer['response']['status'] && false !== strpos( $answer['response']['message'], 'still being processed' ), "A {$kind} waits while the last PayPal payment is clearing" );
+	}
+
+	// The login check itself: only a checkout that is gone gets a new link.
+	eval(
+		'class WP_User { public $ID = 9, $user_email = "member@example.com"; } class UR_Admin_User_Manager { public function get_user_status() { return array( "login_option" => "payment", "user_status" => 1 ); } }'
+		. 'function ur_get_form_id_by_userid() { return 1; } function ur_get_user_login_option() { return "payment"; } function ur_check_module_activation() { return true; } function paypal_generate_redirect_url() { return "legacy"; } function do_action() {} function apply_filters( $hook, $value ) { return $value; } function esc_url( $url ) { return $url; }'
+		. 'class LoginPayment { public function build_response( $data ) { $GLOBALS["built"][] = $data; return array( "payment_url" => "https://paypal.test/new" ); } }'
+		. 'class LoginMembers { public function get_member_membership_by_id() { return array( array( "subscription_id" => 1, "status" => "active" ), array( "subscription_id" => 3, "status" => "pending" ) ); } }'
+		. 'class LoginProbe { private static ' . preg_replace( '/^.*?function/s', 'function', security_function( 'includes/class-ur-user-approval.php', 'format_pending_payment_message' ) ) . 'public '
+		. str_replace(
+			array( '\\WPEverest\\URMembership\\Admin\\Services\\PaymentService', '\\WPEverest\\URMembership\\Admin\\Repositories\\MembersRepository' ),
+			array( 'LoginPayment', 'LoginMembers' ),
+			preg_replace( '/^.*?function/s', 'function', security_function( 'includes/class-ur-user-approval.php', 'check_status_on_login' ) )
+		)
+		. security_function( 'includes/class-ur-user-approval.php', 'check_user_membership' ) . '}'
+	);
+	$login = function ( $status, $url = '' ) use ( $paid ) {
+		upgrade_state( $paid );
+		$GLOBALS['user_meta']['urm_next_subscription_data'] = '';
+		$GLOBALS['built']                                   = array();
+		$GLOBALS['resumed']                                 = array(
+			'status' => $status,
+			'url'    => $url,
+		);
+		$result = ( new LoginProbe() )->check_status_on_login( new WP_User(), '' );
+		return is_wp_error( $result ) ? $result->get_error_message() : 'logged in';
+	};
+	security_assert( false !== strpos( $login( 'open', 'https://paypal.test/first' ), 'href="https://paypal.test/first"' ) && array() === $GLOBALS['built'], 'Logging in during a checkout shows its own link and starts no second PayPal subscription' );
+	security_assert( false !== strpos( $login( 'none' ), 'href="https://paypal.test/new"' ) && 1 === count( $GLOBALS['built'] ), 'Logging in after the checkout is gone starts a new one' );
+	security_assert( 6 === $GLOBALS['built'][0]['order_id'] && 3 === $GLOBALS['built'][0]['subscription_id'], 'The new link names the unpaid order and its own membership' );
+	foreach ( array( 'approved', 'unknown', 'review' ) as $state ) {
+		security_assert( false === strpos( $login( $state ), 'href=' ) && array() === $GLOBALS['built'], "No link is shown while the checkout is {$state}" );
+	}
+	security_assert( 'logged in' === $login( 'paid' ), 'A member whose payment is found at login is let in' );
 
 	// The frontend cleanup keeps an upgrade that is only waiting for its payment.
 	eval( 'namespace WPEverest\URMembership\Frontend; use WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository; use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository; use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService; class FrontendProbe {' . security_function( 'modules/membership/includes/Frontend/Frontend.php', 'clear_upgrade_data' ) . '}' );

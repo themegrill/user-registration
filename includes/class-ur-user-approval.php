@@ -359,19 +359,33 @@ class UR_User_Approval {
 
 				$payment_method = $is_member ? $membership_payment_method : get_user_meta( $user->ID, 'ur_payment_method', true );
 
-				if ( $is_member && 'paypal' === $payment_method && ( new \WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService() )->is_checkout_approved( $last_order ) ) {
-					// A new link would start a second PayPal subscription next to the one that is about to be charged.
+				$checkout = $is_member && 'paypal' === $payment_method && 'pending' === $payment_status
+					? ( new \WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService() )->resume_checkout( $last_order )
+					: array( 'status' => 'none' );
+
+				if ( 'paid' === $checkout['status'] ) {
+					return $user;
+				}
+
+				if ( 'unknown' === $checkout['status'] ) {
+					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your account is still pending payment, and PayPal could not be reached. Please try again in a few minutes.', 'user-registration' );
+				} elseif ( 'review' === $checkout['status'] ) {
+					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'PayPal has your subscription, but its payment could not be matched to your account. Please contact the site administrator before paying again.', 'user-registration' );
+				} elseif ( 'approved' === $checkout['status'] ) {
 					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your payment is still being processed by PayPal. You can log in once it is confirmed.', 'user-registration' );
 				} elseif ( 'paypal_standard' === $payment_method || 'paypal' === $payment_method || 'mollie' === $payment_method ) {
 
 					$user_id      = $user->ID;
 					$redirect_url = paypal_generate_redirect_url( $user_id );
 
-					if ( $is_member && ! empty( $membership_id ) ) {
+					if ( 'open' === $checkout['status'] ) {
+						// A second PayPal subscription would leave a payment made on the page that is already open unmatched.
+						$redirect_url = $checkout['url'];
+					} elseif ( $is_member && ! empty( $membership_id ) ) {
 						$payment_service = new \WPEverest\URMembership\Admin\Services\PaymentService( $payment_method, $membership_id, $user->user_email );
 						$response_data   = array(
 							'membership'      => $membership_id,
-							'subscription_id' => $membership[0]['subscription_id'],
+							'subscription_id' => $last_order['subscription_id'],
 							'member_id'       => $user_id,
 							'order_id'        => $last_order['ID'],
 						);

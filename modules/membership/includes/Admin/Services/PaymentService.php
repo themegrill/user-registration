@@ -95,10 +95,6 @@ class PaymentService {
 			} elseif ( 'paypal' === $this->payment_method || 'mollie' === $this->payment_method || 'stripe' === $this->payment_method ) {
 				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
 			} else {
-				// A one-time plan has nothing left to stop; a recurring one keeps its ID, since this path does not cancel it.
-				if ( empty( $previous_subscription_data['billing_cycle'] ) && $this->is_paid_to_free_change( $response_data['current_membership_id'] ?? 0, $response_data['membership'] ) ) {
-					$subscription_data['subscription_id'] = '';
-				}
 				$subscription_repository->update( $response_data['subscription_id'], $subscription_data );
 			}
 			unset( $response_data['subscription_data'] );

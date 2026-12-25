@@ -2420,7 +2420,7 @@ class AJAX {
 		}
 		wp_send_json_error(
 			array(
-				'message' => __( 'Something went wrong while cancelling membership.', 'user-registration' ),
+				'message' => $response['message'] ?? __( 'Something went wrong while cancelling membership.', 'user-registration' ),
 			)
 		);
 	}
