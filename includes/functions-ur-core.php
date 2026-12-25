@@ -10130,6 +10130,29 @@ if ( ! function_exists( 'ur_get_user_registered_source' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_format_registered_date' ) ) {
+	/**
+	 * Formats a user registration date with the site's date and time formats.
+	 *
+	 * An empty, zero or unparseable date is returned unchanged.
+	 *
+	 * @param string $registered_date Stored registration date.
+	 *
+	 * @return string
+	 * @since x.x.x
+	 */
+	function ur_format_registered_date( $registered_date ) {
+		$timestamp = strtotime( $registered_date );
+
+		// PHP parses the zero date as a negative year, not as false.
+		if ( false === $timestamp || $timestamp <= 0 ) {
+			return $registered_date;
+		}
+
+		return date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp );
+	}
+}
+
 if ( ! function_exists( 'ur_return_social_profile_pic' ) ) {
 
 	/**

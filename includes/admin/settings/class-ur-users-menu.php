@@ -846,7 +846,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 					<ul>
 						<?php
 						foreach ( $extra_details as $id => $data ) {
-							$display_value = ( 'registered_on' === $id && false !== strtotime( $data['value'] ) ) ? date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $data['value'] ) ) : $data['value'];
+							$display_value = ( 'registered_on' === $id && $user->user_registered === $data['value'] ) ? ur_format_registered_date( $data['value'] ) : $data['value'];
 							printf(
 								'<li id="%s">%s<p><span>%s:&nbsp;</span><span class="%s">%s</span></p></li>',
 								esc_attr( 'user-registration-user-extra-detail-' . $id ),
