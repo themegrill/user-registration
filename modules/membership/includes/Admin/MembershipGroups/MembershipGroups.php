@@ -119,11 +119,24 @@ class MembershipGroups {
 	private function enable_groups_module( $action ) {
 		$group_installation_flag = get_option( 'urm_group_module_installation_flag', false );
 
-		if ( ! ur_check_module_activation( 'membership-groups' ) && ( 'add_group' === $action || ! $group_installation_flag ) ) {
-			$enabled_features   = get_option( 'user_registration_enabled_features', array() );
-			$enabled_features[] = 'user-registration-membership-groups';
-			update_option( 'user_registration_enabled_features', $enabled_features );
-			update_option( 'urm_group_module_installation_flag', true );
+		if ( 'add_group' === $action || ! $group_installation_flag ) {
+			self::enable_module();
 		}
+	}
+
+	/**
+	 * Turn the Membership Groups module on, as opening the Add Group screen does. Shared with the AI abilities.
+	 *
+	 * @since 5.3.4
+	 */
+	public static function enable_module() {
+		if ( ur_check_module_activation( 'membership-groups' ) ) {
+			return;
+		}
+
+		$enabled_features   = get_option( 'user_registration_enabled_features', array() );
+		$enabled_features[] = 'user-registration-membership-groups';
+		update_option( 'user_registration_enabled_features', $enabled_features );
+		update_option( 'urm_group_module_installation_flag', true );
 	}
 }

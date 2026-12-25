@@ -94,10 +94,20 @@ function urm_get_membership_process( $member_id ) {
 
 $stripe_service = 'modules/membership/includes/Admin/Services/Stripe/StripeService.php';
 $methods        = '';
-foreach ( array( 'handle_succeeded_invoice', 'get_invoice_payment_intent_id', 'get_invoice_period', 'extract_stripe_id', 'is_renewing_membership' ) as $method ) {
+foreach ( array( 'handle_succeeded_invoice', 'cancel_replaced_subscription_for_paid_upgrade', 'get_invoice_payment_intent_id', 'get_invoice_period', 'extract_stripe_id', 'is_renewing_membership' ) as $method ) {
 	$methods .= security_function( $stripe_service, $method );
 }
-eval( 'class StripeReplayHarness { public $members_subscription_repository; public $membership_repository; ' . $methods . '}' );
+eval(
+	'class StripeReplayHarness {
+		public $members_subscription_repository;
+		public $membership_repository;
+		public function sendEmail( $ID, $member_subscription, $membership_metas, $member_id, $response, $is_upgrading = false ) {
+			return array( "status" => true, "message" => "ok" );
+		}
+		private function send_paid_upgrade_email( int $member_id, array $order, array $subscription ): void {}
+		' . $methods . '
+	}'
+);
 
 // 2026-10-08 00:00 UTC to 2026-11-08 00:00 UTC: the billing period the invoice paid for.
 const PERIOD_START = 1791417600;
@@ -264,7 +274,7 @@ $deliver( $due, array(), array( 'renewing' => true ) );
 security_assert( array( 'renewal', 'dates' ) === $GLOBALS['sequence'], 'The invoice dates are written after the renewal bookkeeping' );
 
 // 18. An order the registration saved before the PaymentIntent was known is linked, not duplicated, and no "order created" log is written.
-$deliver( $due, array(), array( 'unlinked' => array( 'ID' => 41, 'transaction_id' => '', 'trial_status' => 'off' ) ) );
+	$deliver( $due, array(), array( 'unlinked' => array( 'ID' => 41, 'transaction_id' => '', 'trial_status' => 'off', 'payment_method' => 'stripe' ) ) );
 security_assert( array() === $GLOBALS['orders_created'], 'An unlinked registration order is updated, not duplicated' );
 security_assert( array() === array_filter( $GLOBALS['general_logs'], function ( $log ) { return false !== strpos( $log, 'renewal_order_created' ); } ), 'No order-created log when no order was created' );
 $deliver( $due );
