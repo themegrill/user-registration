@@ -249,4 +249,73 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 			ARRAY_A
 		);
 	}
+
+	/**
+	 * Delete multiple members through WordPress so user meta is removed and `delete_user` / `deleted_user` run.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $ids Comma separated user IDs.
+	 *
+	 * @return int|false Number of users deleted, or false when none were.
+	 */
+	public function delete_multiple( $ids ) {
+		$deleted = 0;
+
+		foreach ( array_filter( array_map( 'absint', explode( ',', $ids ) ) ) as $id ) {
+			if ( $this->delete( $id ) ) {
+				++$deleted;
+			}
+		}
+
+		return $deleted > 0 ? $deleted : false;
+	}
+
+	/**
+	 * Delete a member through WordPress so user meta is removed and `delete_user` / `deleted_user` run.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $id User ID.
+	 *
+	 * @return bool True when the user was deleted. False when it was refused or failed, with nothing removed.
+	 */
+	public function delete( $id ) {
+		if ( ! function_exists( 'wp_delete_user' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+		}
+
+		$id = absint( $id );
+
+		// Deleting would remove the user's posts and links, and orders they created for others block the user row after their meta is gone.
+		if ( ! $id || $this->has_orders_created_for_others( $id ) || \UR_Admin_User_Manager::users_have_content( array( $id ) ) ) {
+			return false;
+		}
+
+		// Same cleanup the single-user delete runs before the user is gone.
+		do_action( 'ur_remove_profile_pictures_and_metadata', $id );
+
+		return wp_delete_user( $id );
+	}
+
+	/**
+	 * Whether any of the users created an order for a different member. The orders table keeps a foreign key on the creator, so such a user cannot be deleted.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int|int[] $ids User ID or IDs.
+	 *
+	 * @return bool
+	 */
+	public function has_orders_created_for_others( $ids ) {
+		$ids = array_filter( array_map( 'absint', (array) $ids ) );
+
+		if ( empty( $ids ) ) {
+			return false;
+		}
+
+		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+
+		return (bool) $this->wpdb()->get_var( $this->wpdb()->prepare( "SELECT ID FROM $this->orders_table WHERE created_by IN ($placeholders) AND user_id <> created_by LIMIT 1", $ids ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+	}
 }
