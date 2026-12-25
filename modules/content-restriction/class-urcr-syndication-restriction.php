@@ -238,8 +238,10 @@ class URCR_Syndication_Restriction {
 			return $content;
 		}
 
-		// The single main post is already handled by URCR_Frontend and urcr_apply_content_restriction().
-		if ( is_singular() && is_main_query() && (int) get_queried_object_id() === (int) $post->ID ) {
+		global $wp_query;
+
+		// URCR_Frontend rewrites the main query's own post object; a secondary loop holds an unrestricted copy.
+		if ( is_singular() && isset( $wp_query->post ) && $wp_query->post === $post && (int) get_queried_object_id() === (int) $post->ID ) {
 			return $content;
 		}
 
