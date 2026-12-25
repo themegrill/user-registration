@@ -134,6 +134,24 @@ class UR_Validation {
 	}
 
 	/**
+	 * Validates if a consent value means it was accepted.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed $value Value to check.
+	 * @return boolean|WP_Error
+	 */
+	public static function is_accepted( $value ) {
+		if ( ! in_array( $value, array( true, 1, '1', 'yes', 'Yes', 'YES', 'true', 'True', 'TRUE' ), true ) ) {
+			return new WP_Error(
+				'user_registration_validation_empty_field',
+				__( 'Please enter a valid value', 'user-registration' )
+			);
+		}
+		return true;
+	}
+
+	/**
 	 * Validate if a string is longer than max length.
 	 *
 	 * @param [mixed] $value Value to validate.
