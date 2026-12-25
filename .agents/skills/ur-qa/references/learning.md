@@ -9,8 +9,8 @@ Record something only if it is verified and would change what the next tester do
 | A product fact: option, table, screen, limit, test-site trap | `.themegrill-qa/knowledge.md` in Free, or in Pro if it is Pro only |
 | A way to test, a trap, or a fixed bug worth repeating | One line in the matching [playbook](../playbooks/) |
 | A journey worth automating | Propose a spec in `tests/e2e/specs/` |
-| A browser step that many PRs need, such as paying with a gateway | The existing file in `tools/`. Extend it. Never add a file for one PR. |
-| Test runs, screenshots, logs, passed cases, scripts for one PR | Nowhere. Keep them with the ledger. |
+| Setup that many PRs need and that is not the plugin's own screen, such as a sandbox login | The existing file in `tools/`. Extend it. |
+| Test runs, screenshots, logs, passed cases, scripts for a feature or PR | Nowhere. Keep them with the ledger. |
 
 - **Generated, never edit:** `.themegrill-qa/docs/`, `docs-index.json`, `testcases/` and `testcase-index.json`. The next import overwrites them. Correct the fact in `knowledge.md` and report the stale public page.
 - `knowledge.md` is safe to edit. The team's import tool writes a separate draft instead of replacing it.

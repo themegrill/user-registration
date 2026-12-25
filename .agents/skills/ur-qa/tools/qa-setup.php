@@ -65,7 +65,7 @@ $qa_plan = static function ( $title, $amount, $extra = array() ) {
 if ( is_multisite() ) {
 	update_site_option( 'registration', 'user' );
 }
-// A reset site has plain links, and the journeys open pages by name.
+// A reset site has plain links, and the browser tool opens pages by name.
 if ( ! get_option( 'permalink_structure' ) ) {
 	global $wp_rewrite;
 	$wp_rewrite->set_permalink_structure( '/%postname%/' );

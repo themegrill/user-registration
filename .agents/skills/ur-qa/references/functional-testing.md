@@ -23,8 +23,8 @@ Most of the time goes to browser runs and site switches, and most of the tokens 
 4. **One base run per symptom.** Do not repeat it for every case that shows the same symptom.
 5. **Switch builds as few times as possible.** Group the cases by installed build, and run the base cases together.
 6. **Test several PRs one at a time, each in a fresh context:** a separate agent if you have one, otherwise a new session. Pass on only the site notes, the case list and the ledger. Agents may run side by side only on separate sites.
-7. **Do not rewrite helpers.** Check [the payment scripts](payments-setup.md) and `tests/e2e/support/` first. Put sign-in, checkout and state checks in one script that takes the user, plan and gateway as arguments. Wait for a page or message to appear, never a fixed number of seconds.
-8. **Print little.** Return the few values that decide the case. Open a screenshot only when text cannot decide it.
+7. **Scripts prepare, you test.** Use [the ready tools](payments-setup.md) for the site, build, tunnel, sandbox login and paid members. Do the changed behavior yourself in the browser and look at each changed screen, because a script sees only what it was told to check. A script that stops is never a defect until you repeat the step yourself. Any script you write for one PR stays in the run folder. Wait for a page or message to appear, never a fixed number of seconds.
+8. **Print little.** Return the few values that decide the case. Look at one screenshot of each screen the change touches. Elsewhere, open one only when text cannot decide it.
 9. **Leave CI failures and coding standards to the code review.**
 
 Before the first run, tell the user how many cases and build switches you plan. If they ask for a **quick check,** run only the main journey of each PR and edition. A quick check ends in FAIL or INCOMPLETE, never PASS.

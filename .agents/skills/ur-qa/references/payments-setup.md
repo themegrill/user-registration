@@ -21,17 +21,18 @@ node $QA/site.mjs install qa user-registration BUILD_DIR
 node $QA/site.mjs wp qa plugin activate user-registration
 node $QA/site.mjs tunnel qa    # leave running in the background, wait for the address
 node $QA/site.mjs setup qa     # prints the plan IDs and registers the webhook
-UR_QA_EVIDENCE=RUN_FOLDER node $QA/journey.mjs signup qa NEWNAME PLAN_ID
+UR_QA_EVIDENCE=RUN_FOLDER node $QA/browser.mjs member qa NEWNAME PLAN_ID   # prepares a paid member
 node $QA/site.mjs close qa     # at the end: cancels sandbox subscriptions, removes the webhook, stops the tunnel
 ```
 
 - Run `setup` after every tunnel start, because the address changes and PayPal must learn the new one. It is safe to run again.
-- `journey.mjs` does `signup`, `renew`, `cancel` or `access`. It prints what the browser showed, whether the member can sign in and see protected content, and the stored subscriptions and orders. Judge the result yourself. It does not decide pass or fail.
+- `browser.mjs member` prepares a member who paid with PayPal, for cases that start from one. It is setup, not a test. When signup or payment itself is what changed, do that signup yourself.
+- In your own browser steps, import `open`, `payWithPayPal` and `PASSWORD` from `browser.mjs`, so you never handle the sandbox login. Do renewals, cancellations, upgrades and everything else in the plugin yourself.
 - `site.mjs wp qa eval-file "$PWD/$QA/qa-member.php" NAME due` makes a subscription due in two days, for a renewal test.
 - Set the option under test first, for example `site.mjs wp qa option update user_registration_renewal_behaviour manual`.
-- Different members can run side by side on one build. Never switch the build while a journey is running.
-- `failed` means the script stopped, not that the plugin failed. Open the screenshot. If PayPal changed its page, fix `journey.mjs`.
+- Different members can run side by side on one build. Never switch the build while one is being prepared.
+- `stopped` means the script stopped, not that the plugin is broken. Do the same step yourself in the browser. Report a defect only if it fails there too. If PayPal changed its page, fix `browser.mjs`.
 - A return from PayPal is not proof of payment. For a case about money, check the payment in the PayPal sandbox too.
 - While the tunnel is open, anyone with the address can reach the site. Run `close` as soon as the payment cases are done.
 
-For Pro, install it as `user-registration-pro` and switch the active plugin. Stripe, Mollie and Authorize.Net have no journey script yet. The first time a run needs one, add that gateway to `journey.mjs` instead of writing a separate script, then keep it as [learning](learning.md) describes.
+For Pro, install it as `user-registration-pro` and switch the active plugin. Stripe, Mollie and Authorize.Net have no script. Test them yourself, and keep only what saves the next tester time, such as a test card or a trap, as [learning](learning.md) describes.
