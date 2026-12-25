@@ -115,6 +115,11 @@ class NewPaypalService {
 	const CAPTURE_REVIEW_META = 'urm_paypal_capture_review';
 
 	/**
+	 * Order meta set once a one-time upgrade has switched the plan, so a retry only records the order.
+	 */
+	const PLAN_SWITCHED_META = 'urm_paypal_plan_switched';
+
+	/**
 	 * PayPal's issue code for a capture that was already made.
 	 */
 	const ALREADY_CAPTURED_ISSUE = 'ORDER_ALREADY_CAPTURED';
@@ -1688,9 +1693,10 @@ class NewPaypalService {
 		}
 
 		if ( $unattended ) {
-			$row = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
+			$row      = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
+			$switched = '' !== $this->get_order_checkout_meta( $order['ID'], self::PLAN_SWITCHED_META );
 			// The money is taken, so a membership that moved on meanwhile is left for an admin instead of being overwritten.
-			if ( 'canceled' === ( $row['status'] ?? '' ) || ! $this->checkout_owns_row( $order, $row, '', $this->is_upgrade_order( $order, $row, '' ) ) ) {
+			if ( 'canceled' === ( $row['status'] ?? '' ) || ( ! $switched && ! $this->checkout_owns_row( $order, $row, '', $this->is_upgrade_order( $order, $row, '' ) ) ) ) {
 				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal captured order %d (PayPal order %s), but its checkout no longer owns the membership; nothing was changed. Reconcile manually.', $order['ID'], $paypal_order_id ) );
 				return 'review';
 			}
@@ -1752,10 +1758,12 @@ class NewPaypalService {
 	private function complete_one_time_order( $order, $transaction_id ) {
 		$member_id    = absint( $order['user_id'] );
 		$row          = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
+		// A switched plan is only recorded, so nothing that happened to the membership since is overwritten.
+		$switched     = '' !== $this->get_order_checkout_meta( $order['ID'], self::PLAN_SWITCHED_META );
 		$is_upgrade   = ! empty( $row['ID'] ) && $this->is_upgrade_order( $order, $row, '' );
 		$previous_row = array();
 
-		if ( ! empty( $row['ID'] ) ) {
+		if ( ! $switched && ! empty( $row['ID'] ) ) {
 			$previous_row = array_intersect_key( $row, array_flip( array( 'status', 'start_date' ) ) );
 			$activated    = $this->members_subscription_repository->update(
 				$row['ID'],
@@ -1770,9 +1778,12 @@ class NewPaypalService {
 			}
 
 			// Switched before the order is completed, so a failed switch is tried again.
-			if ( $is_upgrade && ! $this->handle_upgrade_for_paypal( $member_id, $row['ID'], true ) ) {
-				$this->restore_row( $row['ID'], $previous_row );
-				return false;
+			if ( $is_upgrade ) {
+				if ( ! $this->handle_upgrade_for_paypal( $member_id, $row['ID'], true ) ) {
+					$this->restore_row( $row['ID'], $previous_row );
+					return false;
+				}
+				$this->set_order_checkout_meta( $order['ID'], self::PLAN_SWITCHED_META, time() );
 			}
 		}
 
@@ -1789,7 +1800,7 @@ class NewPaypalService {
 		$metas               = is_array( $metas ) ? $metas : array();
 		$metas['post_title'] = $membership['post_title'] ?? '';
 
-		if ( ! empty( $row ) && $this->is_renewal_order( $order ) ) {
+		if ( ! $switched && ! empty( $row ) && $this->is_renewal_order( $order ) ) {
 			( new SubscriptionService() )->update_subscription_data_for_renewal( $row, $metas );
 		}
 

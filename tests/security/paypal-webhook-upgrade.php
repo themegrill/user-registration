@@ -93,7 +93,7 @@ namespace {
 	define( 'HOUR_IN_SECONDS', 3600 );
 	define( 'DAY_IN_SECONDS', 86400 );
 	$constants = '';
-	foreach ( array( 'SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT', 'AMOUNT_TOLERANCE', 'WHOLE_UNIT_CURRENCIES', 'TERMINAL_STATUSES', 'SETTLED_SALE_STATES', 'UNSETTLED_SALE_STATES', 'PENDING_CHECKOUT_WINDOW', 'APPROVED_CHECKOUT_WINDOW', 'HELD_CHECKOUT_HOOK', 'HELD_CHECKOUT_BATCH', 'BACKFILL_WINDOW_OVERLAP', 'CHECKOUT_STARTED_META', 'HELD_CHECKOUT_RECHECK_DELAY', 'AWAITING_PAYMENT_META_PREFIX', 'SCHEDULED_SUBSCRIPTION_META_PREFIX', 'EXPECTED_CANCEL_META_PREFIX', 'SUBSCRIPTION_ROW_LOCK_PREFIX', 'CAPTURE_REVIEW_META', 'ALREADY_CAPTURED_ISSUE' ) as $name ) {
+	foreach ( array( 'SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT', 'AMOUNT_TOLERANCE', 'WHOLE_UNIT_CURRENCIES', 'TERMINAL_STATUSES', 'SETTLED_SALE_STATES', 'UNSETTLED_SALE_STATES', 'PENDING_CHECKOUT_WINDOW', 'APPROVED_CHECKOUT_WINDOW', 'HELD_CHECKOUT_HOOK', 'HELD_CHECKOUT_BATCH', 'BACKFILL_WINDOW_OVERLAP', 'CHECKOUT_STARTED_META', 'HELD_CHECKOUT_RECHECK_DELAY', 'AWAITING_PAYMENT_META_PREFIX', 'SCHEDULED_SUBSCRIPTION_META_PREFIX', 'EXPECTED_CANCEL_META_PREFIX', 'SUBSCRIPTION_ROW_LOCK_PREFIX', 'CAPTURE_REVIEW_META', 'PLAN_SWITCHED_META', 'ALREADY_CAPTURED_ISSUE' ) as $name ) {
 		preg_match( "/const {$name} = [^;]+;/", $service_source, $constant );
 		$constants .= $constant[0];
 	}
@@ -1318,6 +1318,28 @@ namespace {
 	$GLOBALS['paypal_order'] = $capture_of( 'COMPLETED' );
 	harness()->settle_held_checkouts();
 	security_assert( 'completed' === $GLOBALS['order']['status'] && array( array( 9, 3 ) ) === $GLOBALS['upgraded'] && array( 'PO-1' ) === $GLOBALS['captured'], 'The next scheduled check switches the plan without a second capture' );
+
+	$one_time_upgrade( $approved, $capture_of( 'COMPLETED' ) );
+	$GLOBALS['row']['subscription_id']                      = 'I-OLD';
+	$GLOBALS['user_meta']['urm_previous_subscription_data'] = json_encode(
+		array(
+			'ID'              => 3,
+			'item_id'         => 7,
+			'subscription_id' => 'I-OLD',
+		)
+	);
+	$GLOBALS['order_complete_fails']                        = true;
+	security_assert( 'approved' === $settle() && 'pending' === $GLOBALS['order']['status'], 'A switch from a recurring plan leaves the order pending when it cannot be saved' );
+	// The real switch drops its snapshots once the old subscription is stopped.
+	unset( $GLOBALS['order_complete_fails'], $GLOBALS['user_meta']['urm_next_subscription_data'], $GLOBALS['user_meta']['urm_previous_subscription_data'] );
+	$GLOBALS['paypal_order']                        = $capture_of( 'COMPLETED' );
+	$GLOBALS['user_meta']['urm_membership_process'] = array( 'renew' => array( '8' ) );
+	// The member moved on before the retry.
+	$GLOBALS['row']['item_id'] = 5;
+	$GLOBALS['row']['status']  = 'expired';
+	$moved_on                  = $GLOBALS['row'];
+	security_assert( 'paid' === $settle() && 'completed' === $GLOBALS['order']['status'] && 1 === count( $GLOBALS['emails'] ), 'An applied switch from a recurring plan is recorded on the next run' );
+	security_assert( $moved_on === $GLOBALS['row'] && empty( $GLOBALS['renewed'] ) && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'Recording an applied switch leaves the membership as it is now' );
 
 	$capture_event = array(
 		'id'                 => 'CAP1',
