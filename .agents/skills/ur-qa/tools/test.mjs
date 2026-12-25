@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,statSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -247,6 +247,15 @@ test('the site settings Local writes are read with their Windows paths intact',(
   const {env,dirs}=parseEnvrc('# note\nexport PHPRC="C:/run/php"\r\nexport PATH="C:/mysql/bin:$PATH"\nexport PATH="C:/php 8/bin:$PATH"\n');
   assert.deepEqual(env,{PHPRC:'C:/run/php'});
   assert.deepEqual(dirs,['C:/php 8/bin','C:/mysql/bin']);
+});
+test('the skill stays small however many PRs it tests',()=>{
+  const skill=fileURLToPath(new URL('..',import.meta.url)), MAX_FILES=30, MAX_BYTES=150_000, MAX_KNOWLEDGE_BYTES=50_000;
+  const files=readdirSync(skill,{recursive:true}).map(f=>join(skill,f)).filter(f=>statSync(f).isFile());
+  const bytes=files.reduce((sum,f)=>sum+statSync(f).size,0), knowledge=statSync(join(skill,'../../../.themegrill-qa/knowledge.md')).size;
+  const advice='Merge or remove something old. Only the owner may raise this limit.';
+  assert.ok(files.length<=MAX_FILES,files.length+' files. '+advice);
+  assert.ok(bytes<=MAX_BYTES,bytes+' bytes. '+advice);
+  assert.ok(knowledge<=MAX_KNOWLEDGE_BYTES,'knowledge.md has '+knowledge+' bytes. '+advice);
 });
 test('skill files link correctly and carry valid frontmatter',()=>{
   const skill=fileURLToPath(new URL('..',import.meta.url)), docs=readdirSync(skill,{recursive:true}).filter(f=>f.endsWith('.md'));
