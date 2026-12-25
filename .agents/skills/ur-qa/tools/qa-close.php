@@ -23,6 +23,9 @@ if ( 'webhook' !== ( $args[0] ?? '' ) ) {
 			$wpdb->get_col( "SELECT meta_value FROM {$wpdb->usermeta} WHERE meta_key LIKE 'urm\_scheduled\_paypal\_subscription\_%' AND meta_value LIKE 'I-%'" )
 		)
 	);
+	// Earlier runs ended these, so there is no need to ask PayPal again.
+	$qa_closed = (array) get_option( 'ur_qa_closed', array() );
+	$qa_ids    = array_diff( $qa_ids, $qa_closed );
 }
 if ( ! $qa_webhook && ! $qa_ids ) {
 	WP_CLI::line( '{}' );
@@ -71,7 +74,12 @@ $qa_failed = false;
 foreach ( $qa_ids as $qa_id ) {
 	// 204 means canceled now. 404 and 422 mean there is nothing left to cancel.
 	$qa_result[ $qa_id ] = $qa_call( 'POST', '/v1/billing/subscriptions/' . rawurlencode( $qa_id ) . '/cancel', array( 'reason' => 'QA run finished' ) );
-	$qa_failed           = $qa_failed || ! in_array( $qa_result[ $qa_id ], array( 204, 404, 422 ), true );
+	if ( in_array( $qa_result[ $qa_id ], array( 204, 404, 422 ), true ) ) {
+		$qa_closed[] = $qa_id;
+		update_option( 'ur_qa_closed', $qa_closed, false );
+	} else {
+		$qa_failed = true;
+	}
 }
 
 if ( $qa_webhook ) {

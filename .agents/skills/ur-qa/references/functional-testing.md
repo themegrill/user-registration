@@ -33,7 +33,7 @@ Before the first run, tell the user how many cases and build switches you plan. 
 
 **Test on the QA site.** It is a local site that belongs to QA and stays from one run to the next, so plans, forms and sandbox gateway settings are entered once. There can be several, such as `qa`, `qa2` and `qa3`. Find them with `node .agents/skills/ur-qa/tools/site.mjs list`.
 
-- **At least one has `qa: true`:** run `site.mjs take RUN`, with a name such as `PR-1554`. It reserves an idle site and prints its name. Say "Using NAME" and start. Do not ask again. Run `site.mjs free NAME RUN` when you finish.
+- **At least one has `qa: true`:** run `site.mjs take RUN`, with a name such as `PR-1554`. It reserves an idle site and prints `SITE@RUN`, such as `qa@PR-1554`. Every other command needs that, and refuses a site another run holds. Say "Using qa" and start. Do not ask again. Run `site.mjs free SITE@RUN` when you finish.
 - **None has it:** ask the user which they want, and wait for the answer:
   1. A new site only for QA (recommended). With Local by Flywheel open, `site.mjs create qa` makes and claims it.
   2. A site they already have and no longer need for anything else.
@@ -45,13 +45,13 @@ Before the first run, tell the user how many cases and build switches you plan. 
 
 On the QA site you may install, activate, deactivate and delete plugins, and change any user, member, order or setting, without asking. You do not need to clean it up. Do these instead:
 
-- Install a build with `site.mjs install NAME PLUGIN_FOLDER BUILD_DIR`, or a release ZIP through wp-admin.
+- Install a build with `site.mjs install SITE@RUN PLUGIN_FOLDER BUILD_DIR`, or a release ZIP through wp-admin.
 - Use new people in every run, and set each option the case depends on. Never assume what the last run left behind.
-- For a fresh install, a first-run screen, or a failure that leftover data could explain, run `site.mjs reset NAME`. It takes seconds and wipes that site's database.
+- For a fresh install, a first-run screen, or a failure that leftover data could explain, run `site.mjs reset SITE@RUN`. It takes seconds and wipes that site's database.
 - When a sandbox key is missing, follow [payment setup](payments-setup.md). Never print keys or ask for them in chat.
-- When the case needs HTTPS, run `site.mjs https NAME`. Local's certificate is its own, so open the browser with `ignoreHTTPSErrors` or `curl -k`, and never change the computer's trusted certificates. A tunnel address has a real one.
-- When the case needs multisite, run `site.mjs take RUN multisite`. If there is none, `site.mjs create qa-ms` makes one with subfolders; add `subdomain` for subdomains. For a fresh start there, add a sub-site with `site.mjs wp NAME site create --slug=NEW`. Test network activation and activation on one sub-site when the change touches install, options, users or roles.
-- Still close what lives outside the site: tunnels, gateway webhooks and sandbox subscriptions. `site.mjs close NAME` does this for PayPal.
+- When the case needs HTTPS, run `site.mjs https SITE@RUN`. Local's certificate is its own, so open the browser with `ignoreHTTPSErrors` or `curl -k`, and never change the computer's trusted certificates. A tunnel address has a real one.
+- When the case needs multisite, run `site.mjs take RUN multisite`. If there is none, `site.mjs create qa-ms` makes one with subfolders; add `subdomain` for subdomains. For a fresh start there, add a sub-site with `site.mjs wp SITE@RUN site create --slug=NEW`. Test network activation and activation on one sub-site when the change touches install, options, users or roles.
+- Still close what lives outside the site: tunnels, gateway webhooks and sandbox subscriptions. `site.mjs close SITE@RUN` does this for PayPal.
 
 **If the user names another site,** it is not yours. Get a yes before the first change, never switch, stash, reset or build in a plugin folder that is a working copy, and put settings back afterwards.
 
@@ -133,12 +133,12 @@ The build ID is one string for everything under test, such as a hash of all comm
 | Field | Rule |
 | --- | --- |
 | `before`, `after`, each case's `build` | Equal the current build ID. After a new commit, rerun a passed case and update its row. |
-| `products` | Every affected edition and add-on by name. Each needs its own passed case. |
+| `scope`, `products` | Every affected behavior, and every affected edition and add-on by name. Each behavior needs a passed case in each product. Where one does not apply, add an `N/A` case with the product, scope, reason and evidence. One case may cover several behaviors. |
 | `sync` | `unaffected` with `syncReason`, `projected` with `syncEvidence` and `followUp`, or `actual` with `syncEvidence` |
 | `method` | `browser`, `sandbox`, `manual-live`, `api` or `cli`. `mock` never satisfies a required case. |
 | `real` | `true` for a journey through an outside service. Then `api` and `cli` are not enough. |
 | `evidence` | Files beside the ledger, or URLs, separated by commas. At least one must exist. |
-| `required: false` | Needs a `reason`. |
+| `required: false` | Needs a `reason`. If it says PASS, it needs evidence like any other case. |
 | `result: FAIL` | Add `confirmed: true` once reproduced, and `finding` with the finding's key |
 | Failure from an earlier build | Keep the row. Set `supersededBy` to the current case with the same product, scope, steps and expected result. |
 | `findings` | `key`, `type`, `confirmed`, `build`. Types: `regression`, `incomplete`, `ui-blocker`, `security`, `existing`, `suggestion`. |

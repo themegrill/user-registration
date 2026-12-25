@@ -14,4 +14,3 @@ Baseline vs candidate (same setup):
 Evidence: sanitized screenshots/logs/trace, reproducible IDs
 Scope / affected combinations:
 Retest success criteria:
-

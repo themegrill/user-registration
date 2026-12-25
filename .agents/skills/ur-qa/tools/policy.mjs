@@ -23,7 +23,7 @@ export function gate(r,current,found=()=>true) {
   if(release) check(r.major===false||(r.major===true&&r.approvedBuild===current&&filled(r.approval)),'Verify release plan approval');
   check(r.sync!=='projected'||r.products?.includes('Pro'),'Verify Pro coverage');
   check(![r,...(r.cases||[]),...(r.findings||[])].some(unsettled),'Resolve private review');
-  const ids=new Set(), passed=[], failures=[], replacements=new Map();
+  const ids=new Set(), passed=[], excluded=[], failures=[], replacements=new Map();
   for(const c of r.cases||[]) {
     const name=c.id||'unnamed';
     check(filled(c.id)&&!ids.has(c.id),'Missing or duplicate case ID '+name);
@@ -40,18 +40,21 @@ export function gate(r,current,found=()=>true) {
       }
     }
     if(c.result==='N/A') {
-      check(filled(c.reason)&&filled(c.evidence)&&found(c.evidence)&&c.required===false,name+' needs verified exclusion');
+      const verified=filled(c.reason)&&filled(c.evidence)&&found(c.evidence)&&c.required===false;
+      check(verified,name+' needs verified exclusion');
+      if(verified&&list(c.scope)) excluded.push(c);
       continue;
     }
-    const valid=stable&&c.build===current&&[c.expected,c.steps,c.actual,c.evidence,c.method,c.product].every(filled)&&found(c.evidence)
-      &&list(c.scope)&&['browser','sandbox','manual-live','cli','api'].includes(c.method)
+    const proven=stable&&c.build===current&&[c.expected,c.steps,c.actual,c.evidence,c.method,c.product].every(filled)&&found(c.evidence)&&list(c.scope);
+    const valid=proven&&['browser','sandbox','manual-live','cli','api'].includes(c.method)
       &&(!c.real||['browser','sandbox','manual-live'].includes(c.method));
     if(c.result==='FAIL' && c.required===false && c.confirmed===true && valid && filled(c.reason)
       && filled(c.finding) && r.findings?.some(f=>f.key===c.finding && nonBlocking(f,found))) continue;
     if(c.result==='FAIL'&&c.confirmed===true&&valid) failures.push(name);
     if(c.required===false && c.result!=='FAIL') {
       check(filled(c.reason),name+' missing optional rationale');
-      if(c.result!=='PASS') notRun.push(name+' '+(c.result||'NOT TESTED')+': '+c.reason);
+      if(c.result==='PASS') check(proven,name+' PASS without evidence');
+      else notRun.push(name+' '+(c.result||'NOT TESTED')+': '+c.reason);
       continue;
     }
     check(c.required===true&&valid&&c.result==='PASS',name+' '+(c.result||'NOT TESTED')+' or evidence missing');
@@ -60,6 +63,8 @@ export function gate(r,current,found=()=>true) {
   for(const s of r.scope||[]) check(passed.some(c=>c.scope.includes(s)&&c.method!=='mock'),'Unverified scope '+s);
   for(const p of r.products||[]) {
     const cases=passed.filter(c=>c.product===p);
+    // A pass in one edition says nothing about the same behavior in another.
+    for(const s of r.scope||[]) check([...cases,...excluded.filter(c=>c.product===p)].some(c=>c.scope.includes(s)),'Unverified '+s+' in '+p);
     check(cases.length,'No required pass for '+p);
     if(release) {
       check(cases.some(c=>c.kind==='fresh'),'Fresh install '+p);

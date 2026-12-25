@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {homedir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {address,find,publicIp,wp} from './site.mjs';
+import {address,publicIp,reserved,wp} from './site.mjs';
 
 export const PASSWORD='Qa-Pass-123!x';
 const PAGE_TIMEOUT=30_000, PAYPAL_TIMEOUT=120_000, SETTLE_TIMEOUT=30_000;
@@ -15,7 +15,7 @@ const onPayPal=page=>new URL(page.url()).hostname.endsWith('paypal.com');
 /** Opens the QA site in a browser, also through a new tunnel. `errors` collects page errors and files that did not load. */
 export async function open(siteName) {
   const {chromium}=createRequire(join(process.cwd(),'package.json'))('@playwright/test');
-  const site=find(siteName), base=address(site), {hostname}=new URL(base), errors=[];
+  const site=reserved(siteName), base=address(site), {hostname}=new URL(base), errors=[];
   const args=hostname.endsWith('.trycloudflare.com')?[`--host-resolver-rules=MAP ${hostname} ${await publicIp(hostname)}`]:[];
   const browser=await chromium.launch({args});
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1280,height:1000},locale:'en-US'}), page=await context.newPage();
@@ -85,6 +85,6 @@ export async function paidMember(siteName,user,plan) {
 
 if(import.meta.url===pathToFileURL(process.argv[1]||'').href) {
   const [cmd,siteName,user,plan]=process.argv.slice(2);
-  if(cmd!=='member'||!siteName||!/^[a-z0-9]+$/.test(user||'')||!/^\d+$/.test(plan||'')) throw Error('Use: browser.mjs member SITE USER PLAN_ID');
+  if(cmd!=='member'||!siteName||!/^[a-z0-9]+$/.test(user||'')||!/^\d+$/.test(plan||'')) throw Error('Use: browser.mjs member SITE@RUN USER PLAN_ID');
   console.log(JSON.stringify(await paidMember(siteName,user,plan),null,1));
 }

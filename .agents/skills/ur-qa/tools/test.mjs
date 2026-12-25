@@ -37,6 +37,24 @@ test('complete, incomplete, stale, fabricated and simulated coverage',()=>{
     assert.equal(gate({...run(),cases:[{...run().cases[0],...change}]},'a').verdict,'INCOMPLETE');
   assert.equal(gate(run(),'b').verdict,'INCOMPLETE');
 });
+test('every behavior needs a pass in every affected edition',()=>{
+  const base=run().cases[0], r=run();
+  r.products=['Free','Pro']; r.scope=['form','emails'];
+  r.cases=[{...base,scope:['form','emails']},{...base,id:'B',product:'Pro',scope:['emails']}];
+  assert.equal(gate(r,'a').verdict,'INCOMPLETE');
+  assert.match(gate(r,'a').gaps.join(),/form in Pro/);
+  const excluded={...base,id:'C',product:'Pro',scope:['form'],result:'N/A',required:false,reason:'Pro has no such form'};
+  assert.equal(gate({...r,cases:[...r.cases,excluded]},'a').verdict,'PASS');
+  assert.equal(gate({...r,cases:[...r.cases,{...excluded,evidence:''}]},'a').verdict,'INCOMPLETE');
+  assert.equal(gate({...r,cases:[...r.cases,{...base,id:'C',product:'Pro'}]},'a').verdict,'PASS');
+});
+test('an optional pass needs evidence too',()=>{
+  const optional={...run().cases[0],id:'B',required:false,reason:'extra check'}, verdict=c=>gate({...run(),cases:[run().cases[0],c]},'a',e=>e!=='gone').verdict;
+  assert.equal(verdict(optional),'PASS');
+  assert.equal(verdict({...optional,method:'mock'}),'PASS');
+  for(const change of [{evidence:''},{evidence:'gone'},{actual:''},{build:'b'}]) assert.equal(verdict({...optional,...change}),'INCOMPLETE');
+  assert.equal(verdict({...optional,result:'NOT TESTED',evidence:''}),'PASS');
+});
 test('confirmed current failure beats gaps, old failure is historical',()=>{
   const r=run(); r.cases[0].result='FAIL'; r.cases[0].confirmed=true; r.products.push('Pro');
   assert.equal(gate(r,'a').verdict,'FAIL');
@@ -229,28 +247,43 @@ test('runs never share a QA site',()=>{
     const list=()=>sites.map(s=>({...s,qa:existsSync(join(s.site,'wp-content/ur-qa-site.json'))}));
     assert.throws(()=>take('PR-1',false,list()),/No QA site/);
     claim(sites[1].site); claim(sites[2].site);
-    assert.equal(take('PR-1',false,list()).name,'qa');
-    assert.equal(take('PR-2',false,list()).name,'qa2');
+    assert.equal(take('PR-1',false,list()).use,'qa@PR-1');
+    assert.equal(take('PR-2',false,list()).use,'qa2@PR-2');
     assert.throws(()=>take('PR-3',false,list()),/PR-1.*PR-2/s);
     assert.throws(()=>reset(sites[0].site),/not the QA site/i);
-    assert.throws(()=>free(sites[1].site,'PR-2'),/PR-1/);
-    free(sites[1].site,'PR-1');
-    assert.equal(take('PR-3',false,list()).name,'qa');
+    free(sites[1].site);
+    assert.equal(take('PR-3',false,list()).use,'qa@PR-3');
     writeFileSync(join(sites[2].site,'wp-config.php'),"define( 'MULTISITE', true );");
     assert.throws(()=>reset(sites[2].site),/multisite cannot be reset/i);
     assert.throws(()=>take('PR-4',true,list()),/No multisite/);
-    free(sites[2].site,'PR-2');
-    assert.equal(take('PR-4',true,list().map(s=>({...s,multisite:s.name==='qa2'}))).name,'qa2');
+    free(sites[2].site);
+    assert.equal(take('PR-4',true,list().map(s=>({...s,multisite:s.name==='qa2'}))).use,'qa2@PR-4');
   } finally { rmSync(dir,{recursive:true}); }
 });
 test('a missing build folder never installs the current folder',()=>{
   const dir=mkdtempSync(join(tmpdir(),'ur-qa-'));
   try {
-    mkdirSync(join(dir,'wp-content/plugins'),{recursive:true});writeFileSync(join(dir,'wp-load.php'),'');writeFileSync(join(dir,'own.php'),'<?php');claim(dir);
-    const p=spawnSync(process.execPath,[fileURLToPath(new URL('./site.mjs',import.meta.url)),'install',dir,'user-registration'],{cwd:dir,encoding:'utf8'});
+    mkdirSync(join(dir,'wp-content/plugins'),{recursive:true});writeFileSync(join(dir,'wp-load.php'),'');writeFileSync(join(dir,'own.php'),'<?php');claim(dir);take('PR-1',false,[{name:'qa',site:dir,qa:true}]);
+    const p=spawnSync(process.execPath,[fileURLToPath(new URL('./site.mjs',import.meta.url)),'install',dir+'@PR-1','user-registration'],{cwd:dir,encoding:'utf8'});
     assert.equal(p.status,1);
     assert.match(p.stderr,/Give the folder/);
     assert.ok(!existsSync(join(dir,'wp-content/plugins/user-registration')));
+  } finally { rmSync(dir,{recursive:true}); }
+});
+test('only the run that reserved a site can work on it',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'ur-qa-')), build=join(dir,'build'), site=join(dir,'site');
+  try {
+    mkdirSync(join(site,'wp-content/plugins'),{recursive:true});writeFileSync(join(site,'wp-load.php'),'');mkdirSync(build);writeFileSync(join(build,'own.php'),'<?php');claim(site);
+    const cli=(...args)=>spawnSync(process.execPath,[fileURLToPath(new URL('./site.mjs',import.meta.url)),...args],{encoding:'utf8'});
+    const install=name=>cli('install',name,'user-registration',build);
+    assert.match(install(site).stderr,/Reserve it first/);
+    assert.equal(take('PR-1',false,[{name:'qa',site,qa:true}]).use,'qa@PR-1');
+    assert.match(install(site).stderr,/used by PR-1/);
+    assert.match(install(site+'@PR-2').stderr,/used by PR-1/);
+    for(const cmd of ['reset','setup','close','https','tunnel','wp','free']) assert.match(cli(cmd,site+'@PR-2').stderr,/used by PR-1/,cmd);
+    assert.equal(install(site+'@PR-1').status,0);
+    assert.equal(cli('free',site+'@PR-1').status,0);
+    assert.throws(()=>take('two words',false,[{name:'qa',site,qa:true}]),/Name the run/);
   } finally { rmSync(dir,{recursive:true}); }
 });
 test('the site settings Local writes are read with their Windows paths intact',()=>{

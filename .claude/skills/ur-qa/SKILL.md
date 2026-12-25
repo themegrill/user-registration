@@ -4,4 +4,3 @@ description: Use when asked for URM pre-QA, QA Review, functional testing, regre
 ---
 
 Read and follow .agents/skills/ur-qa/SKILL.md.
-

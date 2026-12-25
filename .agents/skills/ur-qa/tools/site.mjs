@@ -14,6 +14,7 @@ const SKIP=['.git','node_modules'];
 const localSites=()=>join({win32:process.env.APPDATA||'',darwin:join(homedir(),'Library/Application Support')}[platform()]||join(homedir(),'.config'),'Local/sites.json');
 const pluginDir=(site,slug='')=>join(site,'wp-content/plugins',slug);
 const BUSY='wp-content/ur-qa-busy.json';
+const RUN=/^[\w.-]+$/;
 const TUNNEL='wp-content/mu-plugins/qa-tunnel.txt';
 const exe=name=>platform()==='win32'?name+'.exe':name;
 const mine=site=>{if(!existsSync(join(site,MARKER))) throw Error('This is not the QA site: '+site);};
@@ -71,7 +72,7 @@ export async function create(name,kind='subdir',sites=listSites()) {
 
 /** Reserves the first idle QA site for one run, so two runs never change the same site. */
 export function take(run,multisite=false,sites=listSites()) {
-  if(!run) throw Error('Name the run, such as PR-1554');
+  if(!RUN.test(run||'')) throw Error('Name the run without spaces, such as PR-1554');
   const ours=sites.filter(s=>s.qa&&Boolean(s.multisite)===multisite), taken=[];
   if(!ours.length) throw Error(multisite?'No multisite for QA yet. Create one, such as qa-ms.':'No QA site yet. Ask the user which site to use.');
   for(const s of ours) {
@@ -79,7 +80,7 @@ export function take(run,multisite=false,sites=listSites()) {
     try {
       // The wx flag fails if the file exists, so two runs cannot both win.
       writeFileSync(file,JSON.stringify({run,since:new Date().toISOString()}),{flag:'wx'});
-      return {name:s.name,site:s.site,run};
+      return {use:s.name+'@'+run,site:s.site};
     } catch(error) {
       if(error.code!=='EEXIST') throw error;
       const busy=JSON.parse(readFileSync(file,'utf8'));
@@ -90,13 +91,9 @@ export function take(run,multisite=false,sites=listSites()) {
 }
 
 /** Releases a site when its run ends. */
-export function free(site,run) {
+export function free(site) {
   mine(site);
-  const file=join(site,BUSY);
-  if(!existsSync(file)) return {site,free:true};
-  const busy=JSON.parse(readFileSync(file,'utf8'));
-  if(busy.run!==run) throw Error('This site is used by '+busy.run);
-  rmSync(file);
+  rmSync(join(site,BUSY),{force:true});
   return {site,free:true};
 }
 
@@ -104,7 +101,7 @@ export function free(site,run) {
 export function reset(site) {
   mine(site);
   if(existsSync(join(site,TUNNEL))) throw Error('Stop the tunnel first');
-  if(isMultisite(site)) throw Error('A multisite cannot be reset. For a fresh start, add a new sub-site: wp SITE site create --slug=NAME');
+  if(isMultisite(site)) throw Error('A multisite cannot be reset. For a fresh start, add a new sub-site: wp SITE@RUN site create --slug=NAME');
   // Resetting forgets which PayPal subscriptions and webhook are ours.
   wp(site,['eval-file',CLOSE]);
   wp(site,['plugin','install','wp-reset','--activate']);
@@ -226,8 +223,19 @@ export function tunnel(site) {
   for(const signal of ['SIGINT','SIGTERM','SIGHUP']) process.on(signal,()=>{stop();process.exit();});
 }
 
+/** Finds the site a run reserved, from SITE@RUN. Another run's site is refused. */
+export function reserved(name='') {
+  const at=name.lastIndexOf('@'), run=at>0&&RUN.test(name.slice(at+1))?name.slice(at+1):undefined;
+  const site=find(run?name.slice(0,at):name), file=join(site,BUSY);
+  mine(site);
+  if(!existsSync(file)) throw Error('Reserve it first: site.mjs take RUN');
+  const busy=JSON.parse(readFileSync(file,'utf8'));
+  if(busy.run!==run) throw Error('This site is used by '+busy.run+'. Name your own as SITE@RUN.');
+  return site;
+}
+
 /** Finds a site by its Local name or domain, or by its WordPress folder. */
-export function find(name) {
+function find(name) {
   if(!name) throw Error('Name a site from the list, or give its WordPress folder');
   return listSites().find(s=>[s.name,s.url.slice(8)].some(n=>n.toLowerCase()===name.toLowerCase()))?.site||resolve(name);
 }
@@ -239,17 +247,17 @@ if(import.meta.url===pathToFileURL(process.argv[1]||'').href) {
     list:()=>print(listSites()),
     create:async()=>print(await create(name,rest[0])),
     claim:()=>print(claim(find(name))),
-    install:()=>print(install(find(name),rest[0],rest[1]&&resolve(rest[1]))),
+    install:()=>print(install(reserved(name),rest[0],rest[1]&&resolve(rest[1]))),
     take:()=>print(take(name,rest[0]==='multisite')),
-    free:()=>print(free(find(name),rest[0])),
-    reset:()=>print(reset(find(name))),
-    https:()=>print(https(find(name))),
-    setup:()=>process.stdout.write(setup(find(name))),
-    close:()=>process.stdout.write(close(find(name))),
-    wp:()=>process.stdout.write(wp(find(name),rest)),
-    tunnel:()=>tunnel(find(name)),
+    free:()=>print(free(reserved(name))),
+    reset:()=>print(reset(reserved(name))),
+    https:()=>print(https(reserved(name))),
+    setup:()=>process.stdout.write(setup(reserved(name))),
+    close:()=>process.stdout.write(close(reserved(name))),
+    wp:()=>process.stdout.write(wp(reserved(name),rest)),
+    tunnel:()=>tunnel(reserved(name)),
   }[cmd];
-  if(!run) throw Error('Use list, create qa2|qa-ms [subdomain], claim SITE, take RUN [multisite], free SITE RUN, install SITE PLUGIN_FOLDER BUILD_DIR, setup SITE, tunnel SITE, close SITE, wp SITE ARGS, https SITE or reset SITE');
+  if(!run) throw Error('Use list, create qa2|qa-ms [subdomain], claim SITE or take RUN [multisite]. Then, with the SITE@RUN that take prints: install SITE@RUN PLUGIN_FOLDER BUILD_DIR, or setup, tunnel, close, https, reset, free or wp SITE@RUN ARGS');
   try {await run();}
   catch(error) {console.error(String(error.stderr||'').trim()||'Error: '+error.message);process.exitCode=1;}
 }
