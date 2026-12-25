@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gate, actions} from './policy.mjs';
 import {project, parseManifest} from './project-pro.mjs';
+import {claim, install, listSites} from './site.mjs';
 test('Free-only PR projects eligible changes and preserves Pro and excluded assets',()=>{
   const rules=parseManifest('themegrill/user-registration-pro@develop:\n    - source: assets\n      exclude: |\n        js/private.js\n    - includes\n');
   const base=new Map([['includes/form.php','old']]);
@@ -185,6 +186,34 @@ test('any security value except false stays private',()=>{
 test('an unknown result word never passes',()=>{
   const r=run(); r.cases.push({...r.cases[0],id:'B',required:false,reason:'extra',result:'fail',confirmed:true});
   assert.equal(gate(r,'a').verdict,'INCOMPLETE');
+});
+test('only a site handed to QA can be changed, and never a working copy',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'ur-qa-')), site=join(dir,'app/public'), plugins=join(site,'wp-content/plugins'), build=join(dir,'build');
+  const plugin=join(plugins,'user-registration'), read=()=>readFileSync(join(plugin,'user-registration.php'),'utf8');
+  try {
+    mkdirSync(plugin,{recursive:true}); mkdirSync(join(build,'node_modules'),{recursive:true});
+    writeFileSync(join(plugin,'user-registration.php'),'old'); writeFileSync(join(plugin,'gone.php'),'old');
+    writeFileSync(join(build,'user-registration.php'),'new');
+    assert.throws(()=>claim(site),/not a WordPress folder/i);
+    writeFileSync(join(site,'wp-load.php'),'');
+    assert.throws(()=>install(site,'user-registration',build),/not the QA site/i);
+    assert.equal(read(),'old');
+    mkdirSync(join(plugin,'.git'));
+    assert.throws(()=>claim(site),/working copy/i);
+    rmSync(join(plugin,'.git'),{recursive:true});
+    const sites=join(dir,'sites.json'); writeFileSync(sites,JSON.stringify({x:{name:'qa',domain:'qa.local',path:dir}}));
+    assert.equal(listSites(sites)[0].qa,false);
+    claim(site);
+    assert.equal(listSites(sites)[0].qa,true);
+    assert.throws(()=>install(site,'../themes',build),/plugin folder name/i);
+    assert.throws(()=>install(site,'user-registration',join(dir,'missing')),/no plugin/i);
+    assert.equal(read(),'old');
+    install(site,'user-registration',build);
+    assert.equal(read(),'new');
+    assert.ok(!existsSync(join(plugin,'gone.php'))&&!existsSync(join(plugin,'node_modules')));
+    writeFileSync(join(plugin,'.git'),'gitdir: elsewhere');
+    assert.throws(()=>install(site,'user-registration',build),/working copy/i);
+  } finally { rmSync(dir,{recursive:true}); }
 });
 test('skill files link correctly and carry valid frontmatter',()=>{
   const skill=fileURLToPath(new URL('..',import.meta.url)), docs=readdirSync(skill,{recursive:true}).filter(f=>f.endsWith('.md'));

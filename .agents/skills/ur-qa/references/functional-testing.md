@@ -31,17 +31,31 @@ Before the first run, tell the user how many cases and build switches you plan. 
 
 ## Prepare the site
 
-**Test on the user's own local site by default.** Everyone on the team has one, usually in Local by Flywheel, and this checkout normally sits inside it. It is faster than Playground and has MySQL, WP-CLI, cron and readable mail.
+**Test on the QA site.** It is a local site that belongs to QA and stays from one run to the next, so plans, forms and sandbox gateway settings are entered once. Find it with `node .agents/skills/ur-qa/tools/site.mjs list`.
 
-- Say which site you found and get a yes before the first change to it. A site the user names wins. Never use a shared or live site without permission.
-- The plugin folder is someone's working copy. Never switch its branch, stash, reset or build in it. If it is not on the commit under test, or has uncommitted changes, ask.
-- Note the active plugins, enabled modules and settings you will change, and restore them afterwards. Old local data can hide a bug or invent one, so repeat any failure on a clean site before you report it.
+- **One has `qa: true`:** say "Using NAME" and start. Do not ask again.
+- **None has it:** ask the user which they want, and wait for the answer:
+  1. A new site only for QA (recommended). They create it in Local by Flywheel, named `qa`. It takes a few minutes, once.
+  2. A site they already have and no longer need for anything else.
+  3. Playground for this run.
 
-**Use WordPress Playground for what the local site cannot safely do:** the base build, projected Pro, a clean install, another PHP version, or no local site at all. It needs only Node, but it uses SQLite, cannot receive webhooks and is slower.
+  For 1 or 2, run `site.mjs claim NAME`. It refuses a site that holds someone's working copy. If they do not use Local, give the WordPress folder instead of a name.
+
+On the QA site you may install, activate, deactivate and delete plugins, and change any user, member, order or setting, without asking. You do not need to clean it up. Do these instead:
+
+- Install a build with `site.mjs install NAME PLUGIN_FOLDER BUILD_DIR`, or a release ZIP through wp-admin.
+- Use new people in every run, and set each option the case depends on. Never assume what the last run left behind.
+- If leftover data could explain a failure, repeat it in Playground before you report it.
+- When a sandbox key is missing, ask the user to enter it in the plugin's settings on the QA site. Never print keys or ask for them in chat.
+- Still close what lives outside the site: tunnels, the gateway webhooks you registered and sandbox subscriptions that would keep renewing.
+
+**If the user names another site,** it is not yours. Get a yes before the first change, never switch, stash, reset or build in a plugin folder that is a working copy, and put settings back afterwards.
+
+**Use WordPress Playground for what the QA site cannot do:** a clean install, another PHP version, or no local site at all. It needs only Node, but it uses SQLite, cannot receive webhooks and is slower.
 
 **If neither fits,** ask for exactly what is missing, such as a Stripe sandbox key, a public webhook address, a license or an older ZIP. Never ask for live keys. Keep testing everything else.
 
-**Start only the sites you need.** A small change usually needs the local site plus one base site. Add Pro when the change reaches it, and another PHP version when the changed code could behave differently there. Fewer sites never means dropping a required case.
+**Start only the sites you need.** A small change needs only the QA site: run the PR build, and install the base build once to reproduce the reported bug and compare any failures. Add Pro when the change reaches it, and another PHP version when the changed code could behave differently there. Fewer sites never means dropping a required case.
 
 ### Playground
 
@@ -81,7 +95,7 @@ npx @wp-playground/cli@3.1.53 server --port=FREE_PORT --blueprint=blueprint.json
 - Prove which build is running, before and after testing: commit or ZIP hash, active plugin folder, versions, modules, theme, PHP and gateway mode. `tools/wordpress.php` prints most of it, through `wp eval-file` or, in Playground, at `/wp-admin/?qa_snapshot=1` while signed in as admin. Report versions from the running site, never from the command you typed. Assets must match the tested commit.
 - Make sure you can read outgoing mail. Local has Mailpit. If you cannot, email cases are BLOCKED.
 - Read only log lines written during your test.
-- Use made-up people, and remove what you created.
+- Use made-up people. On any site except the QA site, remove what you created.
 
 ## Execute
 

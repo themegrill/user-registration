@@ -17,11 +17,13 @@ Who wrote the PR does not choose the mode. Pre-QA writes nothing to GitHub: no i
 | --- | --- |
 | Confirmed regression from the PR | One native sub-issue per distinct defect under the parent |
 | Original issue still not fixed, or criteria incomplete | Say so in the parent report. No sub-issue for work that was already asked for. |
-| New UI problem that stops intended use | Native sub-issue |
+| New UI problem that stops intended use | Native sub-issue, same place |
 | Unrelated bug, proven to fail on the base build too | Separate backlog issue in the owning repo. It does not block this PR. |
 | Improvement idea | Separate suggestion. It does not block. |
 | Suspected, not reproduced | Record as a gap and keep investigating. Do not file it. |
 | Security defect | See below |
+
+The parent is the main issue QA was asked to test. If it already has child cards, for example one per gateway, still link each new defect directly under the parent, never under a child card, even if older defects sit there.
 
 Then set the parent status: FAIL to `In progress`, PASS to `Ready To Merge`, INCOMPLETE stays in `QA review`. Never approve, merge or release.
 
@@ -43,7 +45,7 @@ A defect is a security defect when someone can see, change, get or skip somethin
 3. Create each sub-issue from the [defect template](../templates/defect.md) in the correct repo, then link it natively. A text link is not a sub-issue.
    `gh api repos/OWNER/REPO/issues/CHILD --jq .id`
    `gh api --method POST repos/OWNER/REPO/issues/PARENT/sub_issues -F sub_issue_id=CHILD_ID`
-   Read it back with a GET on the same path.
+   Read it back with a GET on the same path, and check that PARENT is the main issue.
 4. Post or update one report on the parent, found by its `<!-- ur-qa-report: ... -->` marker. Leave other people's comments alone.
 5. Move the status last, then read it back. Linking a PR can move a card by itself, so check again at the end.
 
