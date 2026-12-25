@@ -264,9 +264,9 @@ class UR_Install {
 	 * Remove credentials from the membership registration data saved by earlier versions.
 	 *
 	 * Runs from its own option, never from `user_registration_version`: install() saves that one before a cleanup could
-	 * finish. The option is saved only after every row was read and written, so a run that was cut short or hit a
-	 * database error continues on the next administrator request. It holds the version that finished, because an older
-	 * free or Pro copy that is active in between saves credentials again.
+	 * finish. The option is saved only after every row was read and written, so a run that was cut short, hit a
+	 * database error or ran out of time continues on the next administrator request. It holds the version that
+	 * finished, because an older free or Pro copy that is active in between saves credentials again.
 	 *
 	 * @since x.x.x
 	 *
@@ -278,9 +278,11 @@ class UR_Install {
 		}
 
 		global $wpdb;
-		$batch_size = 500;
-		$last_id    = 0;
-		$all_saved  = true;
+		$batch_size  = 500;
+		$max_seconds = 10;
+		$started     = microtime( true );
+		$last_id     = 0;
+		$all_saved   = true;
 
 		do {
 			$rows = $wpdb->get_results(
@@ -302,6 +304,11 @@ class UR_Install {
 					$all_saved = false;
 				}
 			}
+
+			// Rows cleaned so far are only read again, so a large site finishes over a few requests instead of timing out.
+			if ( $rows && microtime( true ) - $started > $max_seconds ) {
+				return;
+			}
 		} while ( ! empty( $rows ) );
 
 		if ( $all_saved ) {
@@ -321,12 +328,9 @@ class UR_Install {
 	private static function clear_stored_registration_row( $umeta_id, $meta_value ) {
 		$stored = maybe_unserialize( $meta_value );
 
-		// Broken serialized data: nothing can read the row anymore, but its raw text still holds the credentials.
-		if ( false === $stored ) {
-			return delete_metadata_by_mid( 'user', $umeta_id );
-		}
+		// Both keys only ever hold an array: anything else is broken data that cannot be replayed but may hold credentials.
 		if ( ! is_array( $stored ) ) {
-			return true;
+			return delete_metadata_by_mid( 'user', $umeta_id );
 		}
 
 		$clean = ur_membership_strip_registration_secrets( $stored );

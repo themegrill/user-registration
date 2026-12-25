@@ -130,7 +130,9 @@ class SecretsDb {
 	}
 }
 eval(
-	'class UR_Install {
+	'namespace SecretsRun;
+	function microtime() { return $GLOBALS["clock"] += $GLOBALS["seconds_per_batch"]; }
+	class UR_Install {
 		public static function maybe_run_migrations() { ++$GLOBALS["migrations"]; }
 		public static ' . security_function( 'includes/class-ur-install.php', 'maybe_clear_stored_registration_secrets' ) . '
 		private static ' . security_function( 'includes/class-ur-install.php', 'clear_stored_registration_row' ) . '
@@ -143,7 +145,7 @@ const CLEARED = 'user_registration_stored_secrets_cleared';
 /** One wp-admin request through the real entry point; false when the request was cut off. */
 function secrets_admin_request() {
 	try {
-		( new SecretsAdminPage() )->run_migration_script();
+		( new SecretsRun\SecretsAdminPage() )->run_migration_script();
 		return true;
 	} catch ( RuntimeException $e ) {
 		return false;
@@ -155,10 +157,12 @@ function secrets_dirty_rows() {
 	return count( preg_grep( '/example-pass|card_number/', $GLOBALS['wpdb']->rows ) );
 }
 function secrets_site( array $rows ) {
-	$GLOBALS['wpdb']       = new SecretsDb();
-	$GLOBALS['wpdb']->rows = $rows;
-	$GLOBALS['migrations'] = 0;
-	$GLOBALS['writes']     = array();
+	$GLOBALS['wpdb']              = new SecretsDb();
+	$GLOBALS['wpdb']->rows        = $rows;
+	$GLOBALS['migrations']        = 0;
+	$GLOBALS['clock']             = 0;
+	$GLOBALS['seconds_per_batch'] = 0;
+	$GLOBALS['writes']            = array();
 	// The version is already current, as install() leaves it before anything after it can be cut off.
 	$GLOBALS['options'] = array( 'user_registration_version' => UR_VERSION );
 	return $GLOBALS['wpdb'];
@@ -178,10 +182,11 @@ $rows += array(
 		)
 	),
 	$total + 1 => serialize( array( 'username' => 'already-clean' ) ),
-	$total + 2 => 'not-an-array',
+	$total + 2 => 'example-pass',
 );
 
 $wpdb            = secrets_site( $rows );
+$dirty           = secrets_dirty_rows();
 $GLOBALS['caps'] = array();
 secrets_admin_request();
 security_assert( 0 === $wpdb->reads, 'Only an administrator request runs the cleanup' );
@@ -210,7 +215,7 @@ security_assert( 0 === secrets_dirty_rows() && UR_VERSION === get_option( CLEARE
 // 4. A cleanup that did not finish is not recorded as finished, and the next request completes it.
 $wpdb             = secrets_site( $rows );
 $wpdb->stop_after = 700;
-security_assert( false === secrets_admin_request() && secrets_dirty_rows() === $total - 700 && false === get_option( CLEARED ), 'A request cut off part way leaves the cleanup open' );
+security_assert( false === secrets_admin_request() && secrets_dirty_rows() === $dirty - 700 && false === get_option( CLEARED ), 'A request cut off part way leaves the cleanup open' );
 $wpdb->stop_after = -1;
 secrets_admin_request();
 security_assert( 0 === secrets_dirty_rows() && count( $wpdb->writes ) === $total && UR_VERSION === get_option( CLEARED ), 'The next request cleans only the remaining rows and finishes' );
@@ -218,7 +223,7 @@ security_assert( 0 === secrets_dirty_rows() && count( $wpdb->writes ) === $total
 $wpdb              = secrets_site( $rows );
 $wpdb->failed_read = 2;
 secrets_admin_request();
-security_assert( secrets_dirty_rows() === $total - 500 && false === get_option( CLEARED ), 'A failed read is not taken for the end of the rows' );
+security_assert( secrets_dirty_rows() === $dirty - 500 && false === get_option( CLEARED ), 'A failed read is not taken for the end of the rows' );
 secrets_admin_request();
 security_assert( 0 === secrets_dirty_rows() && UR_VERSION === get_option( CLEARED ), 'The cleanup finishes once the rows can be read' );
 
@@ -229,6 +234,14 @@ security_assert( 1 === secrets_dirty_rows() && false === get_option( CLEARED ), 
 $wpdb->locked_row = 0;
 secrets_admin_request();
 security_assert( 0 === secrets_dirty_rows() && UR_VERSION === get_option( CLEARED ), 'The cleanup finishes once that row can be written' );
+
+$wpdb                         = secrets_site( $rows );
+$GLOBALS['seconds_per_batch'] = 6;
+secrets_admin_request();
+security_assert( secrets_dirty_rows() === $dirty - 1000 && false === get_option( CLEARED ), 'A run that takes too long stops between batches and stays open' );
+$GLOBALS['seconds_per_batch'] = 0;
+secrets_admin_request();
+security_assert( 0 === secrets_dirty_rows() && UR_VERSION === get_option( CLEARED ), 'The next request cleans the rows that were left' );
 
 // 5. Rows that cannot be cleaned in place.
 $wpdb = secrets_site( array( 1 => str_replace( 's:12:"example-pass"', 's:99:"example-pass"', serialize( $payload ) ) ) );
