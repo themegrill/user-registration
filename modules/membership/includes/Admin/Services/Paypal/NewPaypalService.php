@@ -110,6 +110,16 @@ class NewPaypalService {
 	const BACKFILL_WINDOW_OVERLAP = 2 * HOUR_IN_SECONDS;
 
 	/**
+	 * Order meta set when a one-time capture was refused, so no later read fulfills it.
+	 */
+	const CAPTURE_REVIEW_META = 'urm_paypal_capture_review';
+
+	/**
+	 * PayPal's issue code for a capture that was already made.
+	 */
+	const ALREADY_CAPTURED_ISSUE = 'ORDER_ALREADY_CAPTURED';
+
+	/**
 	 * Set when a missed-payment backfill could not fetch events from PayPal during this request.
 	 *
 	 * @var bool
@@ -1620,6 +1630,9 @@ class NewPaypalService {
 		if ( 'pending' !== ( $order['status'] ?? '' ) ) {
 			return 'completed' === ( $order['status'] ?? '' ) ? 'paid' : 'none';
 		}
+		if ( '' !== $this->get_order_checkout_meta( $order['ID'], self::CAPTURE_REVIEW_META ) ) {
+			return 'review';
+		}
 
 		$credentials  = $this->get_paypal_rest_credentials();
 		$remote       = $this->get_paypal_order_details( $paypal_order_id, $credentials );
@@ -1634,9 +1647,13 @@ class NewPaypalService {
 		}
 
 		if ( is_wp_error( $remote ) ) {
-			PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal order %s for order %d could not be read or captured: %s', $paypal_order_id, $order['ID'], $remote->get_error_message() ) );
-			$error   = $remote->get_error_data();
-			$refused = in_array( $error['status'] ?? 0, array( 404, 422 ), true ) && 'ORDER_ALREADY_CAPTURED' !== ( $error['body']['details'][0]['issue'] ?? '' );
+			$error  = $remote->get_error_data();
+			$status = $error['status'] ?? 0;
+			// PayPal forgets every abandoned order, which is no error.
+			if ( \WP_Http::NOT_FOUND !== $status ) {
+				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal order %s for order %d could not be read or captured: %s', $paypal_order_id, $order['ID'], $remote->get_error_message() ) );
+			}
+			$refused = in_array( $status, array( \WP_Http::NOT_FOUND, \WP_Http::UNPROCESSABLE_ENTITY ), true ) && self::ALREADY_CAPTURED_ISSUE !== ( $error['body']['details'][0]['issue'] ?? '' );
 			// An expired order, or one PayPal refuses to capture, leaves the buyer free to start again.
 			return $refused ? 'none' : 'unknown';
 		}
@@ -1645,7 +1662,8 @@ class NewPaypalService {
 		$capture = $unit['payments']['captures'][0] ?? array();
 		$status  = strtoupper( $capture['status'] ?? '' );
 		$marker  = self::AWAITING_PAYMENT_META_PREFIX . $paypal_order_id;
-		if ( ! in_array( $status, array( 'COMPLETED', 'PENDING' ), true ) ) {
+		// A refunded capture was still a payment, so it fails the check below instead of freeing the buyer to pay again.
+		if ( ! in_array( $status, array( 'COMPLETED', 'PENDING', 'PARTIALLY_REFUNDED', 'REFUNDED' ), true ) ) {
 			delete_user_meta( $order['user_id'], $marker );
 			return 'none';
 		}
@@ -1662,8 +1680,18 @@ class NewPaypalService {
 		$payee      = $captured_now ? ( $unit['payee']['email_address'] ?? '' ) : '';
 		$configured = $credentials['email'] ?? '';
 		if ( ! $this->is_capture_valid_for_order( $order, $capture ) || ( $payee && $configured && 0 !== strcasecmp( $payee, $configured ) ) ) {
-			PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal capture of order %d does not match its amount, currency or payee. Reconcile manually.', $order['ID'] ) );
+			PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal capture of order %d is refunded or does not match its amount, currency or payee. Reconcile manually.', $order['ID'] ) );
+			$this->set_order_checkout_meta( $order['ID'], self::CAPTURE_REVIEW_META, time() );
 			return 'review';
+		}
+
+		if ( $unattended ) {
+			$row = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
+			// The money is taken, so a membership that moved on meanwhile is left for an admin instead of being overwritten.
+			if ( ! $this->checkout_owns_row( $order, $row, '', $this->is_upgrade_order( $order, $row, '' ) ) ) {
+				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal captured order %d, but its checkout no longer owns the membership; nothing was changed. Reconcile manually.', $order['ID'] ) );
+				return 'review';
+			}
 		}
 
 		update_user_meta( $order['user_id'], 'urm_paypal_order_capture_response', wp_json_encode( $remote ) );
@@ -2395,7 +2423,12 @@ class NewPaypalService {
 				return;
 			}
 
-			if ( 'paid' !== $this->settle_one_time_order( $member_order, false ) ) {
+			$settlement = $this->settle_one_time_order( $member_order, false );
+			if ( 'approved' === $settlement ) {
+				// Paid and finished by a later run, so the buyer gets the page a subscription buyer sees meanwhile.
+				ur_membership_redirect_to_thank_you_page( $member_id, $member_order );
+			}
+			if ( 'paid' !== $settlement ) {
 				return;
 			}
 			$is_settled       = true;

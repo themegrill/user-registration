@@ -83,7 +83,8 @@ namespace {
 			return $this->data; }
 	}
 	class WP_Http {
-		const NOT_FOUND = 404;
+		const NOT_FOUND            = 404;
+		const UNPROCESSABLE_ENTITY = 422;
 	}
 
 	// The constants come from the real service so these doubles cannot drift.
@@ -92,7 +93,7 @@ namespace {
 	define( 'HOUR_IN_SECONDS', 3600 );
 	define( 'DAY_IN_SECONDS', 86400 );
 	$constants = '';
-	foreach ( array( 'SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT', 'AMOUNT_TOLERANCE', 'WHOLE_UNIT_CURRENCIES', 'TERMINAL_STATUSES', 'SETTLED_SALE_STATES', 'UNSETTLED_SALE_STATES', 'PENDING_CHECKOUT_WINDOW', 'APPROVED_CHECKOUT_WINDOW', 'HELD_CHECKOUT_HOOK', 'HELD_CHECKOUT_BATCH', 'BACKFILL_WINDOW_OVERLAP', 'CHECKOUT_STARTED_META', 'HELD_CHECKOUT_RECHECK_DELAY', 'AWAITING_PAYMENT_META_PREFIX', 'SCHEDULED_SUBSCRIPTION_META_PREFIX', 'EXPECTED_CANCEL_META_PREFIX', 'SUBSCRIPTION_ROW_LOCK_PREFIX' ) as $name ) {
+	foreach ( array( 'SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT', 'AMOUNT_TOLERANCE', 'WHOLE_UNIT_CURRENCIES', 'TERMINAL_STATUSES', 'SETTLED_SALE_STATES', 'UNSETTLED_SALE_STATES', 'PENDING_CHECKOUT_WINDOW', 'APPROVED_CHECKOUT_WINDOW', 'HELD_CHECKOUT_HOOK', 'HELD_CHECKOUT_BATCH', 'BACKFILL_WINDOW_OVERLAP', 'CHECKOUT_STARTED_META', 'HELD_CHECKOUT_RECHECK_DELAY', 'AWAITING_PAYMENT_META_PREFIX', 'SCHEDULED_SUBSCRIPTION_META_PREFIX', 'EXPECTED_CANCEL_META_PREFIX', 'SUBSCRIPTION_ROW_LOCK_PREFIX', 'CAPTURE_REVIEW_META', 'ALREADY_CAPTURED_ISSUE' ) as $name ) {
 		preg_match( "/const {$name} = [^;]+;/", $service_source, $constant );
 		$constants .= $constant[0];
 	}
@@ -1340,8 +1341,20 @@ namespace {
 		$one_time( $approved, $captured_as );
 		$GLOBALS['paypal_email'] = 'seller@example.com';
 		security_assert( 'review' === $settle() && 'pending' === $GLOBALS['order']['status'] && 'pending' === $GLOBALS['row']['status'] && array() === $GLOBALS['granted'], "A capture with {$label} fulfills nothing" );
+		$GLOBALS['paypal_order'] = $capture_of( 'COMPLETED' );
+		security_assert( 'review' === $settle() && 'pending' === $GLOBALS['order']['status'] && array() === $GLOBALS['granted'], "A capture refused for {$label} stays refused on a later read" );
 		unset( $GLOBALS['paypal_email'] );
 	}
+
+	foreach ( array( 'REFUNDED', 'PARTIALLY_REFUNDED' ) as $refunded ) {
+		$one_time( $capture_of( $refunded ), array() );
+		security_assert( 'review' === $settle() && 'pending' === $GLOBALS['order']['status'] && array() === $GLOBALS['granted'], "A {$refunded} capture is left for review, not paid for again" );
+	}
+
+	$one_time( $capture_of( 'COMPLETED' ), array(), array( 'status' => 'canceled' ) );
+	security_assert( 'review' === $settle() && 'canceled' === $GLOBALS['row']['status'] && 'pending' === $GLOBALS['order']['status'], 'A capture that clears after a cancel does not reactivate the membership' );
+	$one_time( $capture_of( 'COMPLETED' ), array(), array( 'item_id' => 7 ) );
+	security_assert( 'review' === $settle() && 'pending' === $GLOBALS['order']['status'] && array() === $GLOBALS['emails'], 'A capture does not act on a membership that moved to another plan' );
 
 	$one_time( $approved, $capture_of( 'PENDING' ) );
 	security_assert( 'approved' === $settle() && 'pending' === $GLOBALS['order']['status'] && 6 === $GLOBALS['user_meta']['urm_paypal_awaiting_payment_PO-1'], 'A capture PayPal is still processing does not activate the membership' );
