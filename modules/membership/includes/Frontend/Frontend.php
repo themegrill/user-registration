@@ -199,6 +199,7 @@ class Frontend {
 		$currency             = get_option( 'user_registration_payment_currency', 'USD' );
 		$currencies           = ur_payment_integration_get_currencies();
 		$symbol               = $currencies[ $currency ]['symbol'];
+		$format_codes         = array_unique( array_merge( array_keys( $currencies ), array_keys( ur_get_currencies() ), array( $currency ) ) );
 		$registration_page_id = get_option( 'user_registration_member_registration_page_id' );
 
 		$regions                = get_option( 'user_registration_tax_regions_and_rates', array() );
@@ -242,6 +243,12 @@ class Frontend {
 				'currency'                         => $currency,
 				'currency_symbol'                  => $symbol,
 				'curreny_pos'                      => isset( $currencies[ $currency ]['symbol_pos'] ) ? $currencies[ $currency ]['symbol_pos'] : 'left',
+				'currency_formats'                 => array_map(
+					function ( $code ) {
+						return ur_get_currency_format( $code, true );
+					},
+					array_combine( $format_codes, $format_codes )
+				),
 				'membership_registration_page_url' => $redirect_page_url,
 				'thank_you_page_url'               => '',
 				'membership_endpoint_url'          => $membership_endpoint_url,

@@ -500,9 +500,7 @@ if ( ! function_exists( 'build_membership_list_frontend' ) ) {
 			$membership_id         = ! empty( $membership['ID'] ) ? $membership['ID'] : '';
 			$membership_meta_value = ! empty( $membership['meta_value'] ) ? $membership['meta_value'] : '';
 			$membership_type       = ( ! empty( $membership_meta_value ) && ! empty( $membership_meta_value['type'] ) ) ? $membership_meta_value['type'] : '';
-			$amount                = ! empty( $membership['meta_value']['amount'] ) ? number_format( (float) $membership['meta_value']['amount'], 2 ) : 0;
-			$symbol_pos            = isset( $currencies[ $currency ]['symbol_pos'] ) ? $currencies[ $currency ]['symbol_pos'] : 'left';
-			$membership_cur_amount = ! empty( $amount ) ? ( 'right' === $symbol_pos ? $amount . $symbol : $symbol . $amount ) : '';
+			$membership_cur_amount = ! empty( $membership['meta_value']['amount'] ) ? ur_format_price( $membership['meta_value']['amount'], $currency ) : '';
 			$duration_label        = '';
 			if ( ! empty( $membership['meta_value']['subscription']['duration'] ) ) {
 				$duration_key    = isset( $membership['meta_value']['subscription']['duration'] ) ? strtolower( $membership['meta_value']['subscription']['duration'] ) : '';

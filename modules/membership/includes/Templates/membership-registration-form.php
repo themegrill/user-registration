@@ -174,6 +174,7 @@
 						$converted_amount = $membership['amount'] * $enabled_zones[ $local_currency_by_country ]['rate'];
 					}
 
+					$local_amount     = (float) $converted_amount;
 					$converted_amount = number_format( $converted_amount, 2 );
 
 					$period_text  = html_entity_decode( $membership['period'] );
@@ -187,9 +188,7 @@
 						$duration = isset( $parts[1] ) ? ' / ' . trim( $parts[1] ) : '';
 					}
 
-					$currency_symbol = ur_get_currency_symbol( $local_currency_by_country );
-
-					$final_period = $currency_symbol . $converted_amount . $duration;
+					$final_period = ur_format_price( $local_amount, $local_currency_by_country ) . $duration;
 				}
 
 				$trial_label       = '';
@@ -335,12 +334,12 @@
 												if ( 'subscription' === $team_plan_type ) {
 													$price = sprintf(
 														esc_html__( '%1$s / %2$s %3$s', 'user-registration' ),
-														$membership['currency_symbol'] . $team_price,
+														ur_format_price( $team_price ),
 														$team_duration_value,
 														$team_duration_period
 													);
 												} else {
-													$price = $membership['currency_symbol'] . $team_price;
+													$price = ur_format_price( $team_price );
 												}
 											} else {
 												$size = $team['minimum_seats'] . ' - ' . $team['maximum_seats'];
@@ -348,14 +347,14 @@
 													if ( 'subscription' === $team_plan_type ) {
 														$price = sprintf(
 															esc_html__( '%1$s / seat for %2$s %3$s', 'user-registration' ),
-															$membership['currency_symbol'] . $per_seat_price,
+															ur_format_price( $per_seat_price ),
 															$team_duration_value,
 															$team_duration_period
 														);
 													} else {
 														$price = sprintf(
 															esc_html__( '%s / seat', 'user-registration' ),
-															$membership['currency_symbol'] . $per_seat_price
+															ur_format_price( $per_seat_price )
 														);
 													}
 												} else {
@@ -366,7 +365,7 @@
 														$max_price  = max( $prices );
 														$show_tiers = true;
 													}
-													$price = $membership['currency_symbol'] . $min_price . ' - ' . $membership['currency_symbol'] . $max_price;
+													$price = ur_format_price( $min_price ) . ' - ' . ur_format_price( $max_price );
 												}
 
 												$show_seats_input = true;
@@ -425,14 +424,14 @@
 															if ( 'subscription' === $team_plan_type ) {
 																$tier_price = sprintf(
 																	esc_html__( '%1$s / seat for %2$s %3$s', 'user-registration' ),
-																	$membership['currency_symbol'] . $tier['tier_per_seat_price'],
+																	ur_format_price( $tier['tier_per_seat_price'] ),
 																	$team_duration_value,
 																	$team_duration_period
 																);
 															} else {
 																$tier_price = sprintf(
 																	esc_html__( '%s / seat', 'user-registration' ),
-																	$membership['currency_symbol'] . $tier['tier_per_seat_price']
+																	ur_format_price( $tier['tier_per_seat_price'] )
 																);
 															}
 															?>

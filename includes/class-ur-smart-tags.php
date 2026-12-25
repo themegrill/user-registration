@@ -1120,16 +1120,7 @@ class UR_Smart_Tags {
 								? $renewal_order_currency['meta_value']
 								: get_option( 'user_registration_payment_currency', 'USD' );
 
-							if ( function_exists( 'ur_get_currency_symbol' ) ) {
-								$symbol         = ur_get_currency_symbol( $currency );
-								$renewal_amount = $symbol . number_format( floatval( $renewal_amount ), 2 );
-							} elseif ( function_exists( 'ur_payment_integration_get_currencies' ) ) {
-								$currencies     = ur_payment_integration_get_currencies();
-								$symbol         = isset( $currencies[ $currency ]['symbol'] ) ? $currencies[ $currency ]['symbol'] : $currency;
-								$renewal_amount = $symbol . number_format( floatval( $renewal_amount ), 2 );
-							} else {
-								$renewal_amount = number_format( floatval( $renewal_amount ), 2 );
-							}
+							$renewal_amount = ur_format_price( $renewal_amount, $currency );
 						} else {
 							$renewal_amount = '';
 						}
