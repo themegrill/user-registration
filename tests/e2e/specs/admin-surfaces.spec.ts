@@ -39,6 +39,26 @@ test.describe("admin surfaces @fresh", () => {
   /**
    * @area    admin
    * @tier    fresh
+   * @guards  themegrill/user-registration-pro#1655
+   * @why     The top nav highlight needed an exact URL match, so screens with extra
+   *          query args (Analytics filters, Settings tabs) had no active link.
+   */
+  test("top nav highlights the active page despite extra query args @fresh @admin", async ({ page }) => {
+    const current = page.locator(".ur-admin-page-topnav .ur-page-title__wrapper--left-menu .ur-nav-link.current");
+
+    await gotoAdminPage(page, "user-registration-settings", "&tab=general");
+    await expect(current).toHaveText("Settings");
+
+    await gotoAdminPage(page, "user-registration-analytics", "&unit=week&scope=all");
+    await expect(current).toHaveText("Analytics");
+
+    await gotoAdminPage(page, "user-registration-dashboard", "&foo=bar#features");
+    await expect(current).toHaveText("Addons");
+  });
+
+  /**
+   * @area    admin
+   * @tier    fresh
    * @guards  #1718
    * @source  write-spec 2026-10-05
    * @why     Invite Codes showed the Popups bullets and Popups showed only the generic
