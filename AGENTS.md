@@ -38,3 +38,7 @@ Follow these gates automatically on every issue, bug fix, feature, and PR:
 Run `.agents/skills/security-hunt/SKILL.md` when someone asks for a security audit, or when a change to membership, payments, webhooks, content restriction, or auth adds or rewrites an entry point, a state transition, or an authorization check. The hunt is read-only. An ordinary bugfix uses gates 1 to 4.
 
 `tests/security/` is tracked, but `.gitignore` (`/tests/*`) hides it from default search. Use `git grep` or `rg --no-ignore` there. Default search still sees `tests/e2e/`.
+
+## Functional QA
+
+For QA, functional or regression testing, pre-Code Review QA, QA Review, retesting or release QA, read `.agents/skills/ur-qa/SKILL.md`. QA is separate from code review. Keep ledgers, screenshots and logs outside the repository.

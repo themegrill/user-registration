@@ -1,0 +1,53 @@
+# Operating modes and GitHub
+
+## Authority
+
+Who wrote the PR does not choose the mode. Pre-QA writes nothing to GitHub: no issue, comment, review, label, status, push or merge. Formal QA needs Code Review to be finished. If it is not, do read-only pre-QA or ask. Never move an issue from Code Review to QA review yourself.
+
+## Resolve the target
+
+1. Find the parent issue, even when you were given a PR. If there is none, or several could be it, ask before any write.
+2. Read the issue timeline, companion PRs in other repos, holds, and current head and base SHAs:
+   `gh pr view N --repo OWNER/REPO --json headRefOid,baseRefOid,closingIssuesReferences,isDraft,url`
+3. Read the live board fields with `gh project field-list N --owner OWNER --format json`. Use the exact status names it returns. On the URM board these were `In progress`, `Code Review`, `QA review` and `Ready To Merge` on 2026-12-25.
+
+## What to do with each finding
+
+| Finding | Action |
+| --- | --- |
+| Confirmed regression from the PR | One native sub-issue per distinct defect under the parent |
+| Original issue still not fixed, or criteria incomplete | Say so in the parent report. No sub-issue for work that was already asked for. |
+| New UI problem that stops intended use | Native sub-issue |
+| Unrelated bug that also fails on the base build | Separate backlog issue in the owning repo. It does not block this PR. |
+| Improvement idea | Separate suggestion. It does not block. |
+| Suspected, not reproduced | Record as a gap and keep investigating. Do not file it. |
+| Security defect | See below |
+
+Then set the parent status: FAIL to `In progress`, PASS to `Ready To Merge`, INCOMPLETE stays in `QA review`. Never approve, merge or release.
+
+## Security defects
+
+A defect is a security defect when someone can see, change, get or skip something they should not: another member's data, a restricted page, a price or plan, an approval, a payment, a role, or code running in someone's browser. If you are not sure, treat it as one.
+
+1. Check the repository first: `gh repo view OWNER/REPO --json isPrivate`. `themegrill/user-registration` is public.
+2. File it only in a private repository, normally `themegrill/user-registration-pro`, and only in formal or release mode. In pre-QA, tell the requester in chat.
+3. On anything public, write only "A required case failed. Details were shared privately." Leave out the steps, the affected route, the evidence, a `security` label and any link that describes it.
+4. The verdict is still FAIL.
+5. Knowledge records and playbooks are public too. Never record an unfixed security defect there.
+
+## Write in this order
+
+1. Re-read the heads, status, existing sub-issues and earlier QA report. If a head moved, stop: the verdict is stale.
+2. Search for an existing issue with the same reproduction. Update or reopen it instead of filing a duplicate.
+3. Create each sub-issue from the [defect template](../templates/defect.md) in the correct repo, then link it natively. A text link is not a sub-issue.
+   `gh api repos/OWNER/REPO/issues/CHILD --jq .id`
+   `gh api --method POST repos/OWNER/REPO/issues/PARENT/sub_issues -F sub_issue_id=CHILD_ID`
+   Read it back with a GET on the same path.
+4. Post or update one report on the parent, found by its `<!-- ur-qa-report: ... -->` marker. Leave other people's comments alone.
+5. Move the status last, then read it back. Linking a PR can move a card by itself, so check again at the end.
+
+If a write fails, retry only that write, and report exactly what is left to do. A GitHub failure never changes the test verdict. Attach only sanitized evidence: no keys, customer data or private repo details in public.
+
+## Retest
+
+Test the new head. Read what changed since the tested head, rerun the failed case, the passes it could affect and any new impact. Keep the old failed row in the ledger and point it at the new one with `supersededBy`. Close a sub-issue only if QA created it and the original steps now pass. If a commit lands after a PASS, that PASS no longer counts.

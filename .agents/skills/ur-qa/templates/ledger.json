@@ -1,0 +1,12 @@
+{
+  "mode":"pre", "before":"", "after":"", "environment":"", "reviewed":false,
+  "codeReview":false, "sync":"unknown", "syncEvidence":"", "followUp":"",
+  "scope":["registration-confirmation"], "products":["Free","Pro"],
+  "cases":[
+    {"id":"REG-1","scope":["registration-confirmation"],"product":"Free","required":true,
+     "steps":"Register a synthetic member and open the captured confirmation email.",
+     "expected":"Confirm against the approved issue before execution.",
+     "method":"browser","real":true,"build":"","result":"NOT TESTED","actual":"","evidence":""}
+  ],
+  "findings":[]
+}

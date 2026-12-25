@@ -1,0 +1,59 @@
+# Membership and payments
+
+Read `.agents/skills/ur-security/references/membership-payments.md` for the data model, state machine and gateway rules. This page covers how to test them.
+
+## Where to look
+
+After every payment event, compare all five. A defect is often two of them disagreeing.
+
+1. Gateway test dashboard: the charge, subscription and next billing date.
+2. `{prefix}ur_membership_orders`: `status` is `pending`, `failed`, `completed` or `refunded`. Check amount and transaction ID.
+3. `{prefix}ur_membership_subscriptions`: `status` is `active`, `trial`, `pending`, `canceled` or `expired`. Check `expiry_date` and `next_billing_date`.
+4. The member: role, `urm_pending_role`, `urm_membership_process`, and real access to a protected page.
+5. What people see: My Account, the admin member and payment screens, and the emails.
+
+## What must stay true
+
+- No access before payment is confirmed, and no lost access while a paid period remains.
+- One payment gives one order, one subscription and one set of emails, even if the webhook and the return page both report it.
+- The server decides price, tax, coupon and plan. The gateway charges exactly what the checkout showed.
+- A failed or abandoned upgrade leaves the old plan working.
+- A full refund cancels. A partial refund does not. A first failed renewal does not expire the member while Stripe is still retrying.
+
+## Building the state
+
+- **Cards (Stripe test mode):** `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined, `4000 0025 0000 3155` asks for 3D Secure, `4000 0000 0000 0341` attaches and then fails when charged.
+- **Real renewals, retries and missed webhooks:** use Stripe test clocks with webhooks reaching the site. Moving database dates proves the site's own job, not the gateway.
+- **Site-side time:** on a disposable site, set the date on one test subscription and run only that job with `wp cron event run HOOK`.
+
+  | Hook | What it needs |
+  | --- | --- |
+  | `urm_daily_membership_expiration_check` | `active`, with `expiry_date` older than the grace period (`urm_expiry_grace_hours`, 12 hours by default) |
+  | `urm_daily_membership_renewal_check`, `urm_daily_membership_expiring_soon_check` | `next_billing_date` inside the reminder window |
+  | `urm_daily_membership_ended_check` | A recently `expired` subscription |
+  | `urm_run_delayed_subscription` | A plan change that is now due |
+  | `urm_daily_payment_retry_check`, `urm_missed_payment_events_check` | A failed payment, or an event the site missed |
+
+  Run each job twice. The second run must not repeat an email or a change.
+
+## Cases people miss
+
+- Free, one-time, recurring, trial, and a 100% coupon on both a one-time and a recurring plan.
+- Close the tab at the gateway. Decline, then retry with a good card. Finish 3D Secure late.
+- A paid signup combined with admin approval or email confirmation.
+- Upgrade, downgrade, renew, cancel now, cancel at expiry, reactivate. Then do a second change before the first takes effect.
+- Two plans giving the same role: cancel one and check the role stays.
+- Zero-decimal currency (JPY), comma decimals, tax included and excluded, a price edited after someone subscribed.
+- Admin creates, edits and deletes a member or a subscription. Check the gateway too.
+- Each affected gateway separately, including bank transfer approval and legacy PayPal sites.
+- Membership module off, and an old form that still has legacy payment fields.
+
+## Broke before
+
+- A Stripe plan change applied before its payment succeeded (`373557d68`).
+- Members expired while Stripe was still collecting a failed renewal (`7e45fe41e`).
+- Auto-login after signup invalidated the payment nonce for a plan change (`fefe9b552`).
+- Coupon use was not counted on upgrade checkout (`c79976736`).
+- Reminder emails were lost when cron missed a day (`ef7091aec`).
+- Deleting a subscription in admin left it running at the gateway (`a3b2e77d5`).
+- Payment History showed duplicate rows (`9b1884343`).
