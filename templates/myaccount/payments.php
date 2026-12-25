@@ -73,7 +73,7 @@ $is_invoice_active = ur_check_module_activation( 'pdf-invoice' );
 						$currency   = empty( $currency ) ? get_option( 'user_registration_payment_currency', 'USD' ) : $currency;
 
 						$order_repository = new OrdersRepository();
-						$local_currency   = $order_repository->get_order_meta_by_order_id_and_meta_key( $user_order['ID'] ?? 0, 'local_currency' );
+						$local_currency   = ! empty( $user_order['ID'] ) ? $order_repository->get_order_meta_by_order_id_and_meta_key( $user_order['ID'], 'local_currency' ) : array();
 
 						$currency = ! empty( $local_currency['meta_value'] ) ? $local_currency['meta_value'] : $currency;
 						$symbol = ur_get_currency_symbol( $currency );

@@ -19,6 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @package UserRegistration/Frontend
  */
 
+use WPEverest\URMembership\Admin\Database\Database;
 use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository;
 use WPEverest\URMembership\Admin\Repositories\MembersRepository;
 use WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository;
@@ -486,6 +487,23 @@ class UR_Frontend {
 
 
 	/**
+	 * Prints a neutral notice and reports true when a membership user is on a My Account tab and the membership tables are missing.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return bool True when the tab must skip its queries because the notice was printed.
+	 */
+	private function maybe_print_membership_unavailable_notice() {
+		if ( 'membership' !== get_user_meta( get_current_user_id(), 'ur_registration_source', true ) || Database::tables_available() ) {
+			return false;
+		}
+
+		ur_print_notice( esc_html__( 'Your membership details are temporarily unavailable. Please try again later or contact the site administrator.', 'user-registration' ), 'error' );
+
+		return true;
+	}
+
+	/**
 	 * Membership tab content.
 	 */
 	public function user_registration_urm_payments_tab_endpoint_content() {
@@ -496,6 +514,10 @@ class UR_Frontend {
 
 		if ( $is_admin ) {
 			esc_html_e( 'You do not have any payment records', 'user-registration' );
+			return;
+		}
+
+		if ( $this->maybe_print_membership_unavailable_notice() ) {
 			return;
 		}
 
@@ -639,6 +661,10 @@ class UR_Frontend {
 	 * Membership tab content.
 	 */
 	public function user_registration_membership_tab_endpoint_content() {
+		if ( $this->maybe_print_membership_unavailable_notice() ) {
+			return;
+		}
+
 		$user_id         = get_current_user_id();
 		$user_source     = get_user_meta( $user_id, 'ur_registration_source', true );
 		$total_items     = array();
