@@ -1,4 +1,10 @@
 <?php
+/**
+ * Log handler file.
+ *
+ * @package UserRegistration
+ */
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
@@ -60,7 +66,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	public function __destruct() {
 		foreach ( $this->handles as $handle ) {
 			if ( is_resource( $handle ) ) {
-				fclose( $handle );
+				fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write.
 			}
 		}
 	}
@@ -69,7 +75,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 * Handle a log entry.
 	 *
 	 * @param int    $timestamp Log timestamp.
-	 * @param string $level     emergency|alert|critical|error|warning|notice|info|debug
+	 * @param string $level     emergency|alert|critical|error|warning|notice|info|debug.
 	 * @param string $message   Log message.
 	 * @param array  $context   {
 	 *                          Additional information for log handlers.
@@ -98,7 +104,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 * Builds a log entry text from timestamp, level and message.
 	 *
 	 * @param int    $timestamp Log timestamp.
-	 * @param string $level     emergency|alert|critical|error|warning|notice|info|debug
+	 * @param string $level     emergency|alert|critical|error|warning|notice|info|debug.
 	 * @param string $message   Log message.
 	 * @param array  $context   Additional information for log handlers.
 	 *
@@ -139,17 +145,18 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 
 		if ( $file ) {
 			if ( ! file_exists( $file ) ) {
-				$temphandle = @fopen( $file, 'w+' );
-				if ($temphandle !== false) {
-					@fclose( $temphandle );
+				$temphandle = @fopen( $file, 'w+' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write. The silence operator is left unchanged because removing it would change the error output.
+				if ( false !== $temphandle ) {
+					@fclose( $temphandle ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write. The silence operator is left unchanged because removing it would change the error output.
 
 					if ( defined( 'FS_CHMOD_FILE' ) ) {
-						@chmod( $file, FS_CHMOD_FILE );
+						@chmod( $file, FS_CHMOD_FILE ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The silence operator is left unchanged because removing it would change the error output.
 					}
 				}
 			}
 
-			if ( $resource = @fopen( $file, $mode ) ) {
+			$resource = @fopen( $file, $mode ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write. The silence operator is left unchanged because removing it would change the error output.
+			if ( $resource ) {
 				$this->handles[ $handle ] = $resource;
 
 				return true;
@@ -181,7 +188,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 		$result = false;
 
 		if ( $this->is_open( $handle ) ) {
-			$result = fclose( $this->handles[ $handle ] );
+			$result = fclose( $this->handles[ $handle ] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write.
 			unset( $this->handles[ $handle ] );
 		}
 
@@ -204,7 +211,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 		}
 
 		if ( $this->open( $handle ) && is_resource( $this->handles[ $handle ] ) ) {
-			$result = fwrite( $this->handles[ $handle ], $entry . PHP_EOL );
+			$result = fwrite( $this->handles[ $handle ], $entry . PHP_EOL ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fwrite -- Filesystem calls are left unchanged because WP_Filesystem would change the file read or write.
 		} else {
 			$this->cache_log( $entry, $handle );
 		}

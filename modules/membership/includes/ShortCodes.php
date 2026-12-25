@@ -21,7 +21,8 @@ class ShortCodes {
 	 */
 	public static function init() {
 		$shortcodes = array(
-			//          'user_registration_membership_member_registration_form' => __CLASS__ . '::member_registration_form',
+			// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
+			// 'user_registration_membership_member_registration_form' => __CLASS__ . '::member_registration_form',
 							'user_registration_groups' => __CLASS__ . '::membership_listing',
 			'user_registration_membership_thank_you'   => __CLASS__ . '::thank_you',
 			'user_registration_membership_listing'     => __CLASS__ . '::membership_listing',
@@ -35,6 +36,12 @@ class ShortCodes {
 		}
 	}
 
+	/**
+	 * Get shortcode callback.
+	 *
+	 * @param mixed $function Function.
+	 * @param mixed $shortcode Shortcode.
+	 */
 	private static function get_shortcode_callback( $function, $shortcode ) {
 		return function ( $atts = array() ) use ( $function, $shortcode ) {
 			return call_user_func( $function, $atts, $shortcode );
@@ -45,8 +52,8 @@ class ShortCodes {
 	 * Shortcode Wrapper.
 	 *
 	 * @param string[] $function Callback function.
-	 * @param array $attributes (default: array()) Extra attributes.
-	 * @param string $shortcode (default: ') Shortcode itself.
+	 * @param array    $attributes (default: array()) Extra attributes.
+	 * @param string   $shortcode (default: ') Shortcode itself.
 	 *
 	 * @return string
 	 */
@@ -72,7 +79,7 @@ class ShortCodes {
 	 * @return string
 	 */
 	public static function member_registration_form( $attributes ) {
-		//for blocks refer to register_membership_admin_scripts function in Admin.php to load scripts and styles
+		// for blocks refer to register_membership_admin_scripts function in Admin.php to load scripts and styles.
 		do_action( 'wp_enqueue_membership_scripts' );
 		wp_enqueue_script( 'user-registration-membership-frontend-script' );
 		wp_enqueue_script( 'ur-snackbar' );
@@ -90,7 +97,7 @@ class ShortCodes {
 	/**
 	 * Shortcode initialization for membership listing.
 	 *
-	 * @param mixed $attributes shortcode attributes.
+	 * @param mixed  $attributes shortcode attributes.
 	 * @param string $shortcode shortcode itself.
 	 *
 	 * @return string
@@ -113,7 +120,6 @@ class ShortCodes {
 	 * Shortcode initialization for thank you page.
 	 *
 	 * @param mixed $attributes shortcode attributes.
-	 * @param mixed $content shortcode itself.
 	 * @param mixed $shortcode shortcode itself.
 	 *
 	 * @return string

@@ -1,4 +1,10 @@
 <?php
+/**
+ * EditProfile.
+ *
+ * @package UserRegistration
+ */
+
 namespace WPEverest\URM\DiviBuilder\Modules;
 
 use WPEverest\URM\DiviBuilder\BuilderAbstract;
@@ -86,7 +92,7 @@ class EditProfile extends BuilderAbstract {
 	 * Render content.
 	 *
 	 * @param array $props The attributes values.
-	 * @return void
+	 * @return mixed
 	 */
 	public static function render_module( $props = array() ) {
 

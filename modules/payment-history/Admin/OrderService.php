@@ -1,4 +1,9 @@
 <?php
+/**
+ * OrderService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Payment\Admin;
 
@@ -9,9 +14,41 @@ use WPEverest\URMembership\Admin\Repositories\SubscriptionRepository;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging;
 
+/**
+ * OrderService class.
+ */
 class OrderService {
-	protected $response, $is_membership_active, $orders_repository, $subscription_repository;
+	/**
+	 * Response.
+	 *
+	 * @var mixed
+	 */
+	protected $response;
 
+	/**
+	 * Whether the membership module is active.
+	 *
+	 * @var mixed
+	 */
+	protected $is_membership_active;
+
+	/**
+	 * Orders repository.
+	 *
+	 * @var mixed
+	 */
+	protected $orders_repository;
+
+	/**
+	 * Subscription repository.
+	 *
+	 * @var mixed
+	 */
+	protected $subscription_repository;
+
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->is_membership_active    = ur_check_module_activation( 'membership' );
 		$this->response                = array(
@@ -21,12 +58,17 @@ class OrderService {
 		$this->subscription_repository = ( $this->is_membership_active ) ? new SubscriptionRepository() : '';
 	}
 
+	/**
+	 * Validation.
+	 *
+	 * @param mixed $method Method.
+	 * @param mixed $data Data.
+	 */
 	public function validation( $method, $data ) {
 
 		switch ( $method ) {
 			case 'view':
 				return $this->validate_view( $data );
-				break;
 			case 'approval':
 				return $this->validate_payment_approval_request( $data );
 			default:
@@ -35,9 +77,9 @@ class OrderService {
 	}
 
 	/**
-	 * extracted
+	 * Extracted
 	 *
-	 * @param $order
+	 * @param array $order Order row to validate.
 	 *
 	 * @return array|void
 	 */
@@ -69,13 +111,18 @@ class OrderService {
 		);
 	}
 
+	/**
+	 * Validate view.
+	 *
+	 * @param mixed $data Data.
+	 */
 	public function validate_view( $data ) {
 		if ( ! isset( $data['order_id'] ) ) {
 			$this->response['status']  = false;
 			$this->response['code']    = 422;
 			$this->response['message'] = __( 'Field Order ID is required.', 'user-registration' );
 
-		} elseif ( $data['order_id'] == 0 && ! isset( $data['user_id'] ) ) {
+		} elseif ( 0 == $data['order_id'] && ! isset( $data['user_id'] ) ) {
 			$this->response['status']  = false;
 			$this->response['code']    = 422;
 			$this->response['message'] = __( 'Field User ID is required.', 'user-registration' );
@@ -84,6 +131,12 @@ class OrderService {
 		return $this->response;
 	}
 
+	/**
+	 * Create view template.
+	 *
+	 * @param mixed $order_id Order id.
+	 * @param mixed $user_id User id.
+	 */
 	public function create_view_template( $order_id, $user_id ) {
 		if ( $order_id ) {
 			$order_detail = $this->orders_repository->get_order_detail( $order_id );
@@ -160,7 +213,9 @@ class OrderService {
 	}
 
 	/**
-	 * @param $user_id
+	 * Delete user form order.
+	 *
+	 * @param int $user_id User whose payment meta is deleted.
 	 *
 	 * @return bool
 	 */
@@ -180,7 +235,9 @@ class OrderService {
 	}
 
 	/**
-	 * @param $user_ids
+	 * Delete multiple user form order.
+	 *
+	 * @param int[] $user_ids Users whose payment meta is deleted.
 	 *
 	 * @return bool
 	 */
@@ -197,9 +254,11 @@ class OrderService {
 	}
 
 	/**
-	 * approve_payment_status
+	 * Approve payment status.
 	 *
-	 * @param $order
+	 * @param array $order Order row being approved.
+	 *
+	 * @param mixed $subscription_id Subscription id.
 	 *
 	 * @return bool[]
 	 */
@@ -208,7 +267,7 @@ class OrderService {
 			$order_id = $order['order_id'];
 			$user_id  = $order['user_id'];
 
-			// Get membership type for logging
+			// Get membership type for logging.
 			$membership_repository = new MembershipRepository();
 			$membership            = $membership_repository->get_single_membership_by_ID( $order['post_id'] );
 			$membership_metas      = wp_unslash( json_decode( $membership['meta_value'], true ) );
@@ -254,7 +313,7 @@ class OrderService {
 					$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
 					$membership_metas['post_title'] = $membership['post_title'];
 					$subscription_service->update_subscription_data_for_renewal( $member_subscription, $membership_metas );
-					$subscription_data['start_date'] = date( 'Y-m-d 00:00:00' );
+					$subscription_data['start_date'] = gmdate( 'Y-m-d 00:00:00' );
 				}
 
 				$this->subscription_repository->update( $subscription_id, $subscription_data );

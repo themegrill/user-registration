@@ -1,6 +1,7 @@
 <?php
 /**
  * Description: Masteriyo module for user registration plugin.
+ *
  * @package User_Registration_MEMBERSHIP
  * @version 1.0.0
  */

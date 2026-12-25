@@ -7,8 +7,6 @@
  * @class    URCR_Admin_Meta_Boxes
  * @version  4.0
  * @package  UserRegistrationContentRestriction/Admin/Meta Boxes
- * @category Admin
- * @author   WPEverest
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -25,6 +23,9 @@ if ( ! class_exists( 'UR_Meta_Boxes' ) ) {
 	include_once dirname( UR_PLUGIN_FILE ) . '/includes/abstracts/abstract-ur-meta-boxes.php';
 }
 
+/**
+ * URCR_Admin_Meta_Box class.
+ */
 class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 	/**
 	 * ID for module
@@ -51,13 +52,18 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 		}
 	}
 
+	/**
+	 * Register scripts.
+	 *
+	 * @param mixed $hook Hook.
+	 */
 	public function register_scripts( $hook ) {
 		// enqueue scripts here.
 		$screen    = get_current_screen();
 		$screen_id = $screen ? $screen->id : '';
-		if ( in_array( $screen_id, ur_get_screen_ids(), true ) || $hook == 'post-new.php' || $hook == 'post.php' ) {
+		if ( in_array( $screen_id, ur_get_screen_ids(), true ) || 'post-new.php' == $hook || 'post.php' == $hook ) {
 			$suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
-			wp_register_script( 'custom-js', UR()->plugin_url() . '/assets/js/modules/content-restriction/admin/urcr-custom' . $suffix . '.js', array( 'jquery', 'ur-enhanced-select', 'selectWoo' ), UR_VERSION );
+			wp_register_script( 'custom-js', UR()->plugin_url() . '/assets/js/modules/content-restriction/admin/urcr-custom' . $suffix . '.js', array( 'jquery', 'ur-enhanced-select', 'selectWoo' ), UR_VERSION, false );
 			wp_enqueue_script( 'custom-js' );
 			wp_enqueue_style( 'select2', UR()->plugin_url() . '/assets/css/select2/select2.css', array(), UR_VERSION );
 
@@ -66,11 +72,16 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 		}
 	}
 
+	/**
+	 * Register styles.
+	 *
+	 * @param mixed $hook Hook.
+	 */
 	public function register_styles( $hook ) {
 		// enqueue styles here.
 		$screen    = get_current_screen();
 		$screen_id = $screen ? $screen->id : '';
-		if ( in_array( $screen_id, ur_get_screen_ids(), true ) || $hook == 'post-new.php' || $hook == 'post.php' ) {
+		if ( in_array( $screen_id, ur_get_screen_ids(), true ) || 'post-new.php' == $hook || 'post.php' == $hook ) {
 			wp_enqueue_style( 'select2' );
 		}
 	}
@@ -89,7 +100,7 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 	public function add_metabox() {
 		global $post;
 
-		// Check if we should show the metabox
+		// Check if we should show the metabox.
 		if ( ! $this->should_show_metabox( $post ) ) {
 			return;
 		}
@@ -115,32 +126,32 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 			return false;
 		}
 
-		// Only show for posts and pages
+		// Only show for posts and pages.
 		if ( ! isset( $post->post_type ) || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
 			return false;
 		}
 
-		// Get migrated post/page IDs
+		// Get migrated post/page IDs.
 		$migrated_ids = get_option( 'urcr_migrated_post_page_ids', array() );
 		if ( ! is_array( $migrated_ids ) ) {
 			$migrated_ids = array();
 		}
 
-		// Check if this post/page has urcr_meta_checkbox enabled and migration not done
+		// Check if this post/page has urcr_meta_checkbox enabled and migration not done.
 		$has_checkbox = get_post_meta( $post->ID, 'urcr_meta_checkbox', true ) === 'on';
-		$is_migrated = in_array( $post->ID, $migrated_ids, true );
+		$is_migrated  = in_array( $post->ID, $migrated_ids, true );
 
-		if ( $has_checkbox && ! $is_migrated || $is_migrated) {
-			return true; // Show metabox for posts with checkbox that haven't been migrated
+		if ( $has_checkbox && ! $is_migrated || $is_migrated ) {
+			return true; // Show metabox for posts with checkbox that haven't been migrated.
 		}
 
-		// Check if this post/page has override global settings enabled
+		// Check if this post/page has override global settings enabled.
 		$has_override = get_post_meta( $post->ID, 'urcr_meta_override_global_settings', true ) === 'on';
 		if ( $has_override ) {
-			return true; // Show metabox for posts with override enabled
+			return true; // Show metabox for posts with override enabled.
 		}
 
-		// Don't show metabox for migrated posts/pages
+		// Don't show metabox for migrated posts/pages.
 		return false;
 	}
 
@@ -149,17 +160,17 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 	 *
 	 * @param int|string $migrated_rule_id The ID of the migrated content access rule.
 	 */
-	private function render_migration_notice( $migrated_rule_id = '') {
-		$message          = esc_html__( "This page's restriction has been converted to a Content Rule. Manage it with your other rules in the Content Rules screen.", 'user-registration' );
-		$link_text        = esc_html__( 'View Content Rule', 'user-registration' );
+	private function render_migration_notice( $migrated_rule_id = '' ) {
+		$message    = esc_html__( "This page's restriction has been converted to a Content Rule. Manage it with your other rules in the Content Rules screen.", 'user-registration' );
+		$link_text  = esc_html__( 'View Content Rule', 'user-registration' );
 		$sub_notice = esc_html__( 'This setting will be removed in a future version.', 'user-registration' );
 
 		if ( ! empty( $migrated_rule_id ) ) {
-		$content_rules_url = admin_url( 'admin.php?page=user-registration-content-restriction&id=' . absint( $migrated_rule_id ) );
+			$content_rules_url = admin_url( 'admin.php?page=user-registration-content-restriction&id=' . absint( $migrated_rule_id ) );
 		} else {
-		$message          = esc_html__( "This page uses custom restriction settings. We recommend switching to Content Rules for centralized management.", 'user-registration' );
-		$content_rules_url = admin_url( 'admin.php?page=user-registration-content-restriction' );
-		$link_text        = esc_html__( 'Manage Content Rules', 'user-registration' );
+			$message           = esc_html__( 'This page uses custom restriction settings. We recommend switching to Content Rules for centralized management.', 'user-registration' );
+			$content_rules_url = admin_url( 'admin.php?page=user-registration-content-restriction' );
+			$link_text         = esc_html__( 'Manage Content Rules', 'user-registration' );
 		}
 
 		echo '<div class="user-registration-notice">';
@@ -167,25 +178,27 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 		echo '<p><strong>' . esc_html( $message ) . '</strong></p>';
 		echo '<p><a target="_blank" href="' . esc_url( $content_rules_url ) . '">' . esc_html( $link_text ) . '</a></p>';
 		echo '</div>';
-		if( ! empty( $migrated_rule_id )) {
-		echo '<p class="ur-notice-subtitle">' . esc_html( $sub_notice ) . '</p>';
+		if ( ! empty( $migrated_rule_id ) ) {
+			echo '<p class="ur-notice-subtitle">' . esc_html( $sub_notice ) . '</p>';
 		}
 		echo '</div>';
 	}
 
 	/**
 	 * Renders the meta box.
+	 *
+	 * @param mixed $post Post.
 	 */
 	public function render_metabox( $post ) {
 		wp_nonce_field( 'custom_nonce_action', 'custom_nonce', false );
-		// Get migrated post/page IDs
+		// Get migrated post/page IDs.
 		$migrated_ids = get_option( 'urcr_migrated_post_page_ids', array() );
-		$is_migrated = in_array( $post->ID, $migrated_ids, true );
+		$is_migrated  = in_array( $post->ID, $migrated_ids, true );
 
-		if( $is_migrated ) {
+		if ( $is_migrated ) {
 			$migrated_rule_id = get_post_meta( $post->ID, 'urcr_migrated_rule_id', true );
 			$this->render_migration_notice( $migrated_rule_id );
-		} else{
+		} else {
 			$this->render_migration_notice();
 
 			$this->ur_metabox_checkbox(
@@ -195,7 +208,7 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 					'type'  => 'Checkbox',
 				)
 			);
-			echo '<p  style="margin: -10px 0 0 0;">' . sprintf( __( 'When enabled, the settings below will restrict access to this page. When disabled, only Content Rules will apply.', 'user-registration' ), admin_url( 'admin.php?page=user-registration-settings&tab=content_restriction' ) ) . '</p>';
+			echo '<p  style="margin: -10px 0 0 0;">' . sprintf( __( 'When enabled, the settings below will restrict access to this page. When disabled, only Content Rules will apply.', 'user-registration' ), admin_url( 'admin.php?page=user-registration-settings&tab=content_restriction' ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 
 			$this->ur_metabox_select(
 				array(
@@ -232,12 +245,11 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 					'id'      => 'urcr_meta_content',
 					'label'   => __( 'Restricted Content Message: ', 'user-registration' ),
 					'desc'    => __( 'Enter the message to show to users who do not have access to this content.', 'user-registration' ),
-					'type'   => 'tinymce',
-					'default' =>  __( 'This content is restricted!', 'user-registration' ),
+					'type'    => 'tinymce',
+					'default' => __( 'This content is restricted!', 'user-registration' ),
 				)
 			);
 		}
-
 
 		do_action( 'render_metabox_complete' );
 	}
@@ -255,7 +267,7 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 			return;
 		}
 
-		// Only save meta for posts and pages
+		// Only save meta for posts and pages.
 		if ( ! $post || ! isset( $post->post_type ) || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
 			return;
 		}
@@ -268,15 +280,15 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 
 		$whole_site_access_restricted = ur_string_to_bool( get_option( 'user_registration_content_restriction_whole_site_access', false ) );
 
-		$checkbox = isset( $_POST['urcr_meta_checkbox'] ) ? $_POST['urcr_meta_checkbox'] : '';
+		$checkbox = isset( $_POST['urcr_meta_checkbox'] ) ? $_POST['urcr_meta_checkbox'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
-		$override_global_settings = isset( $_POST['urcr_meta_override_global_settings'] ) ? $_POST['urcr_meta_override_global_settings'] : '';
+		$override_global_settings = isset( $_POST['urcr_meta_override_global_settings'] ) ? $_POST['urcr_meta_override_global_settings'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
-		$allow_to = isset( $_POST['urcr_allow_to'] ) ? $_POST['urcr_allow_to'] : '';
+		$allow_to = isset( $_POST['urcr_allow_to'] ) ? $_POST['urcr_allow_to'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
-		$array_of_roles = isset( $_POST['urcr_meta_roles'] ) ? $_POST['urcr_meta_roles'] : '';
+		$array_of_roles = isset( $_POST['urcr_meta_roles'] ) ? $_POST['urcr_meta_roles'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
-		$array_of_memberships = isset( $_POST['urcr_meta_memberships'] ) ? $_POST['urcr_meta_memberships'] : '';
+		$array_of_memberships = isset( $_POST['urcr_meta_memberships'] ) ? $_POST['urcr_meta_memberships'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
 		$restricted_message = isset( $_POST['urcr_meta_content'] ) ? wp_kses_post( wp_unslash( $_POST['urcr_meta_content'] ) ) : '';
 
@@ -293,7 +305,6 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 		update_post_meta( $post_id, 'urcr_meta_memberships', $array_of_memberships );
 
 		update_post_meta( $post_id, 'urcr_meta_content', $restricted_message );
-
 
 	}
 }

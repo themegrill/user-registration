@@ -1,3 +1,11 @@
+<?php
+/**
+ * Conditional logic field markup.
+ *
+ * @package UserRegistration
+ */
+
+?>
 <!-- Conditional Logic Field UI Model -->
 <div class="urcr-label-input-pair urcr-conditional-logic-field urcr-conditional-logic-item ur-row ur-align-items-center ur-form-group" id="urcr-conditional-logic-field-{{{ID}}}" data-store-id="{{{ID}}}" data-type="{{{type}}}">
 	<label class="urcr-label-container ur-col-4">

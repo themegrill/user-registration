@@ -10,13 +10,24 @@
  * @version   5.0.0
  * @since     5.0.0
  */
+
 if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 	/**
 	 * UR_Settings_Integration Class
 	 */
 	class UR_Settings_Integration extends UR_Settings_Page {
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
 		private static $_instance = null;
-		public $integrations      = array();
+		/**
+		 * Integrations.
+		 *
+		 * @var array
+		 */
+		public $integrations = array();
 		/**
 		 * Constructor.
 		 */
@@ -26,6 +37,9 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 			parent::__construct();
 			$this->handle_hooks();
 		}
+		/**
+		 * Get instance.
+		 */
 		public static function get_instance() {
 			if ( null === self::$_instance ) {
 				self::$_instance = new self();
@@ -34,6 +48,7 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 		}
 		/**
 		 * Register hooks for submenus and section UI.
+		 *
 		 * @return void
 		 */
 		public function handle_hooks() {
@@ -48,6 +63,8 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 
 		/**
 		 * Filter to provide sections submenu for integration settings.
+		 *
+		 * @param mixed $sections Sections.
 		 */
 		public function get_sections_callback( $sections ) {
 			$sections['email-marketing'] = __( 'Email Marketing', 'user-registration' );
@@ -63,6 +80,8 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 		}
 		/**
 		 * Filter to provide sections UI for integration settings.
+		 *
+		 * @param mixed $settings Settings.
 		 */
 		public function get_settings_callback( $settings ) {
 			global $current_section;
@@ -72,13 +91,22 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 			return $this->upgrade_to_pro_setting();
 		}
 
+		/**
+		 * Get integrations.
+		 */
 		public function get_integrations() {
 			return $this->integrations;
 		}
+		/**
+		 * Save.
+		 */
 		public function save() {
 			$settings = $this->get_settings();
 			UR_Admin_Settings::save_fields( $settings );
 		}
+		/**
+		 * Output.
+		 */
 		public function output() {
 			$settings = $this->get_settings();
 			add_filter( 'user_registration_settings_hide_save_button', '__return_true' );
@@ -87,5 +115,5 @@ if ( ! class_exists( 'UR_Settings_Integration' ) ) {
 	}
 }
 
-//Backward Compatibility.
+// Backward Compatibility.
 return method_exists( 'UR_Settings_Integration', 'get_instance' ) ? UR_Settings_Integration::get_instance() : new UR_Settings_Integration();

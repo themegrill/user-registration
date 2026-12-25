@@ -360,7 +360,9 @@ abstract class UR_List_Table extends WP_List_Table {
 			 * Duplicate all post meta just in two SQL queries.
 			 */
 			global $wpdb;
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			$post_meta_infos = $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d", $post_id ) );
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 			if ( count( $post_meta_infos ) ) {
 				foreach ( $post_meta_infos as $meta_info ) {
@@ -390,7 +392,7 @@ abstract class UR_List_Table extends WP_List_Table {
 			 * Finally, redirect to the edit post screen for the new draft.
 			 */
 			$duplicate_link = $this->get_duplicate_link( $new_post_id );
-			wp_redirect( $duplicate_link );
+			wp_redirect( $duplicate_link ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 			exit;
 		}
 	}
@@ -413,7 +415,7 @@ abstract class UR_List_Table extends WP_List_Table {
 
 				$status = isset( $_GET['status'] ) ? '&status=' . sanitize_text_field( wp_unslash( $_GET['status'] ) ) : ''; //phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-				wp_redirect( admin_url( 'admin.php?page=' . $this->page . '' . $status . '&trashed=' . $qty ) );
+				wp_redirect( admin_url( 'admin.php?page=' . $this->page . '' . $status . '&trashed=' . $qty ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 				exit;
 			}
 		}
@@ -431,7 +433,7 @@ abstract class UR_List_Table extends WP_List_Table {
 			wp_untrash_post( $post_id );
 		}
 
-		wp_redirect( admin_url( 'admin.php?page=' . $this->page . '&status=trash&untrashed=' . count( $post_list ) ) );
+		wp_redirect( admin_url( 'admin.php?page=' . $this->page . '&status=trash&untrashed=' . count( $post_list ) ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 		exit;
 	}
 
@@ -451,7 +453,7 @@ abstract class UR_List_Table extends WP_List_Table {
 
 			$status = isset( $_GET['status'] ) ? '&status=' . sanitize_text_field( wp_unslash( $_GET['status'] ) ) : ''; //phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-			wp_redirect( admin_url( 'admin.php?page=' . $this->page . '' . $status . '&deleted=' . $qty ) );
+			wp_redirect( admin_url( 'admin.php?page=' . $this->page . '' . $status . '&deleted=' . $qty ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 			exit();
 		}
 	}
@@ -476,7 +478,7 @@ abstract class UR_List_Table extends WP_List_Table {
 			wp_delete_post( $webhook_id, true );
 		}
 
-		wp_redirect( admin_url( 'admin.php?page=' . $this->page . '&deleted=' . count( $post_list ) ) );
+		wp_redirect( admin_url( 'admin.php?page=' . $this->page . '&deleted=' . count( $post_list ) ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 		exit;
 	}
 

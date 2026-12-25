@@ -29,6 +29,7 @@ class UR_Background_Updater extends WP_Background_Process {
 
 	/**
 	 * Action name.
+	 *
 	 * @var string ur_updater in default.
 	 */
 	protected $action = 'ur_updater';
@@ -38,7 +39,7 @@ class UR_Background_Updater extends WP_Background_Process {
 	 *
 	 * Updater will still run via cron job if this fails for any reason.
 	 */
-	public function dispatch() {
+	public function dispatch() { // phpcs:ignore Generic.CodeAnalysis.UselessOverridingMethod.Found -- Kept: it returns nothing, and no caller reads the parent's wp_remote_post() result.
 		parent::dispatch();
 	}
 

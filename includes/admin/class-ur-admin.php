@@ -122,18 +122,11 @@ class UR_Admin {
 					)
 				);
 				$membership_id = UR_Install::create_default_membership();
-				// $memberships   = array( array( 'ID' => $membership_id ) );
+				// The new default membership is not collected into a list here.
 			}
 
-			// $logger->notice( 'Begin Default Membership Group creation.', array( 'source' => 'migration-logger' ) );
-
-			// first create a default membership group and assign all the memberships to the group.
-			// enable the commented codes to create a default group on migration
-			// $group_id = UR_Install::create_default_membership_group( $memberships );
-			// if ( $group_id ) {
-			// $logger->notice( 'Created Default Membership Group.', array( 'source' => 'migration-logger' ) );
-
-			// then use the group id to create a new registration form with membership field and the default group selected.
+			// Default membership group creation stays out of this migration.
+			// The registration form below is created without a group id.
 			$logger->notice( 'Begin Membership form creation.', array( 'source' => 'migration-logger' ) );
 
 			$form_id = UR_Install::create_membership_form( 0 );
@@ -141,7 +134,7 @@ class UR_Admin {
 				$logger->notice( 'Membership form created successfully.', array( 'source' => 'migration-logger' ) );
 				// find and replace old shortcode with newly created form.
 				$result = $membership_service->find_and_replace_membership_form_with_registration_form( $form_id );
-				// assign old members to new membership form
+				// assign old members to new membership form.
 				$membership_service->assign_users_to_new_form( $form_id );
 				if ( ! $result ) {
 					$logger->notice(
@@ -157,14 +150,14 @@ class UR_Admin {
 						'source' => 'migration-logger',
 					)
 				);
-				add_option( 'membership_migration_finished', true ); // to check if migration runs just once
-				update_option( 'user_registration_membership_installed_flag', true ); // to check if membership has been installed
+				add_option( 'membership_migration_finished', true ); // to check if migration runs just once.
+				update_option( 'user_registration_membership_installed_flag', true ); // to check if membership has been installed.
 				$enabled_features   = get_option( 'user_registration_enabled_features', array() );
 				$enabled_features[] = 'user-registration-membership';
 				update_option( 'user_registration_enabled_features', $enabled_features );
 
 			} else {
-				// wp_delete_post( $group_id );
+				// A failed form no longer deletes a default group, because this migration does not create one.
 				$logger->error(
 					'! Membership form creation failed....aborting migration.',
 					array(
@@ -172,14 +165,6 @@ class UR_Admin {
 					)
 				);
 			}
-			// } else {
-			// $logger->error(
-			// '! Group creation failed....aborting migration.',
-			// array(
-			// 'source' => 'migration-logger',
-			// )
-			// );
-			// }
 		}
 	}
 
@@ -205,7 +190,7 @@ class UR_Admin {
 	 * @return void
 	 * @since 3.3.3
 	 */
-	public function render_integration_List_section( $form_id = 0 ) {
+	public function render_integration_List_section( $form_id = 0 ) { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- Public method name kept for Pro and add-ons.
 
 		$integration_addons = ur_integration_addons();
 
@@ -268,7 +253,7 @@ class UR_Admin {
 		}
 		global $wpdb;
 		$migration_flag = get_option( 'ur_translations_migration_done', false );
-		// $migration_flag = false;
+		// Clear the option only when this migration should run again.
 
 		if ( ! $migration_flag ) {
 
@@ -293,7 +278,9 @@ class UR_Admin {
 					$new_domain = 'user-registration';
 					// Update text domain in wp_icl_strings table.
 					$wpdb->query(
+						// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 						$wpdb->prepare( "UPDATE {$wpdb->prefix}icl_strings SET context = %s WHERE context = %s", $new_domain, 'user-registration-' . $text_domain )
+						// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					);
 				}
 			}
@@ -451,22 +438,6 @@ class UR_Admin {
 		if ( isset( $current_screen->id ) && apply_filters( 'user_registration_display_admin_footer_text', in_array( $current_screen->id, $ur_pages, true ) ) ) {
 			// Change the footer text.
 			if ( ! get_option( 'user_registration_admin_footer_text_rated' ) ) {
-				// $footer_text = wp_kses_post(
-				// sprintf(
-				// * translators: 1: User Registration 2:: five stars */
-				// __( 'If you like %1$s please leave us a %2$s rating. A huge thanks in advance!', 'user-registration' ),
-				// sprintf( '<strong>%s</strong>', esc_html( 'User Registration' ) ),
-				// '<a href="https://wordpress.org/support/plugin/user-registration/reviews?rate=5#new-post" rel="noreferrer noopener" target="_blank" class="ur-rating-link" data-rated="' . esc_attr__( 'Thank You!', 'user-registration' ) . '">&#9733;&#9733;&#9733;&#9733;&#9733;</a>'
-				// )
-				// );
-				// ur_enqueue_js(
-				// "
-				// jQuery( 'a.ur-rating-link' ).on('click', function() {
-				// jQuery.post( '" . UR()->ajax_url() . "', { action: 'user_registration_rated' } );
-				// jQuery( this ).parent().text( jQuery( this ).data( 'rated' ) );
-				// });
-				// "
-				// );
 				$footer_text = '';
 			} else {
 				$footer_text = esc_html__( 'Thank you for using User Registration & Membership.', 'user-registration' );
@@ -502,7 +473,7 @@ class UR_Admin {
 				get_users(
 					array(
 						'fields'     => 'ID',
-						'meta_query' => array(
+						'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Finds users with no URM form; the count is cached in a transient.
 							array(
 								'key'     => 'ur_form_id',
 								'compare' => 'NOT EXISTS',

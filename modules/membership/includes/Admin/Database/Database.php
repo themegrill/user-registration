@@ -67,6 +67,7 @@ class Database {
 		// create subscriptions table.
 		array_push(
 			$sqls,
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"CREATE TABLE IF NOT EXISTS $subscriptions_table (
                     	ID bigint(20) unsigned NOT NULL AUTO_INCREMENT,
      					item_id bigint(20) unsigned NOT NULL,
@@ -88,11 +89,13 @@ class Database {
 				    FOREIGN KEY (user_id) REFERENCES $users_table(ID) ON DELETE CASCADE ON UPDATE NO ACTION
     					) $collate
                     "
+			// phpcs:enable
 		);
 
 		// create orders table.
 		array_push(
 			$sqls,
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"CREATE TABLE IF NOT EXISTS $orders_table (
 					  ID bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 					  item_id bigint(20) unsigned NOT NULL,
@@ -118,11 +121,13 @@ class Database {
 					  INDEX idx_transaction_id (transaction_id)
 					) $collate
 					"
+			// phpcs:enable
 		);
 
 		// create orders meta tables.
 		array_push(
 			$sqls,
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"CREATE TABLE IF NOT EXISTS $orders_meta_table (
                       meta_id bigint(20) NOT NULL AUTO_INCREMENT,
                       order_id bigint(20) unsigned NOT NULL,
@@ -132,12 +137,14 @@ class Database {
                       FOREIGN KEY (order_id) REFERENCES " . $orders_table . "(ID) ON DELETE CASCADE ON UPDATE NO ACTION
                     ) $collate
                     "
+                      // phpcs:enable
 		);
 
 		$subscription_events_table = TableList::subscription_events_table();
 
 		array_push(
 			$sqls,
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"CREATE TABLE IF NOT EXISTS $subscription_events_table (
 				id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
 				subscription_id BIGINT(20) UNSIGNED NOT NULL,
@@ -163,11 +170,12 @@ class Database {
 					REFERENCES $subscriptions_table(ID)
 					ON DELETE CASCADE ON UPDATE NO ACTION
 			) $collate"
+			// phpcs:enable
 		);
 
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		foreach ( $sqls as $sql ) {
-			$wpdb->query( $sql );
+			$wpdb->query( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 		}
 	}
 

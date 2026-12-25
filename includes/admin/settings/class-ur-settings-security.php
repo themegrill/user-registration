@@ -10,59 +10,72 @@
  * @version   5.0.0
  * @since     5.0.0
  */
+
 if ( ! class_exists( 'UR_Settings_Security' ) ) {
 	/**
 	 * UR_Settings_Security Class
 	 */
 	class UR_Settings_Security extends UR_Settings_Page {
-        private static $_instance = null;
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
+		private static $_instance = null;
 		/**
 		 * Constructor.
 		 */
 		private function __construct() {
 			$this->id    = 'security';
 			$this->label = __( 'Security', 'user-registration' );
-            parent::__construct();
-            $this->handle_hooks();
+			parent::__construct();
+			$this->handle_hooks();
 		}
-        public static function get_instance() {
-            if ( null === self::$_instance ) {
-                self::$_instance = new self();
-            }
-            return self::$_instance;
-        }
-        /**
-         * Register hooks for submenus and section UI.
-         * @return void
-         */
-        public function handle_hooks() {
-            add_filter( "user_registration_get_sections_{$this->id}",  array( $this, 'get_sections_callback' ), 1, 1 );
-            add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
-        }
-        /**
-         * Filter to provide sections submenu for security settings.
-         */
-        public function get_sections_callback( $sections ) {
-            $sections[ 'general' ] = __( 'General', 'user-registration' );
-            $sections[ '2fa' ] = __( '2FA', 'user-registration' );
-            return $sections;
-        }
-		
-        /**
-         * Filter to provide sections UI for security settings.
-         */
-        public function get_settings_callback( $settings ) {
-            global $current_section;
+		/**
+		 * Get instance.
+		 */
+		public static function get_instance() {
+			if ( null === self::$_instance ) {
+				self::$_instance = new self();
+			}
+			return self::$_instance;
+		}
+		/**
+		 * Register hooks for submenus and section UI.
+		 *
+		 * @return void
+		 */
+		public function handle_hooks() {
+			add_filter( "user_registration_get_sections_{$this->id}", array( $this, 'get_sections_callback' ), 1, 1 );
+			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
+		}
+		/**
+		 * Filter to provide sections submenu for security settings.
+		 *
+		 * @param mixed $sections Sections.
+		 */
+		public function get_sections_callback( $sections ) {
+			$sections['general'] = __( 'General', 'user-registration' );
+			$sections['2fa']     = __( '2FA', 'user-registration' );
+			return $sections;
+		}
 
-			switch( $current_section ) {
+		/**
+		 * Filter to provide sections UI for security settings.
+		 *
+		 * @param mixed $settings Settings.
+		 */
+		public function get_settings_callback( $settings ) {
+			global $current_section;
+
+			switch ( $current_section ) {
 				case 'general':
 					return $this->get_general_settings();
-					break;
 				case '2fa':
 					return $this->upgrade_to_pro_setting();
 			}
-            return $settings;
-        }
+			return $settings;
+		}
 
 		/**
 		 * Get General settings settings
@@ -87,7 +100,7 @@ if ( ! class_exists( 'UR_Settings_Security' ) ) {
 				array(
 					'title'    => '',
 					'sections' => array(
-						'general_options'    => array(
+						'general_options' => array(
 							'title'    => __( 'General', 'user-registration' ),
 							'type'     => 'card',
 							'desc'     => '',
@@ -119,8 +132,8 @@ if ( ! class_exists( 'UR_Settings_Security' ) ) {
 			);
 			return $settings;
 		}
-    }
+	}
 }
 
-//Backward Compatibility.
+// Backward Compatibility.
 return method_exists( 'UR_Settings_Security', 'get_instance' ) ? UR_Settings_Security::get_instance() : new UR_Settings_Security();

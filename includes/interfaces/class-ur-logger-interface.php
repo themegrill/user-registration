@@ -1,4 +1,10 @@
 <?php
+/**
+ * Logger interface.
+ *
+ * @package UserRegistration
+ */
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }

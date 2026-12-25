@@ -1,4 +1,9 @@
 <?php
+/**
+ * Membership groups create.
+ *
+ * @package UserRegistration
+ */
 
 $return_url = admin_url( 'admin.php?page=user-registration-membership&action=list_groups' );
 
@@ -38,7 +43,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 			<div class="ur-page-title__wrapper--left-menu">
 				<div class="ur-page-title__wrapper--left-menu__items">
 					<p>
-						<?php echo isset( $_GET['post_id'] ) ? esc_html_e( 'Edit Membership Group', 'user-registration' ) : esc_html_e( 'Create New Membership Group', 'user-registration' ); ?>
+						<?php echo isset( $_GET['post_id'] ) ? esc_html_e( 'Edit Membership Group', 'user-registration' ) : esc_html_e( 'Create New Membership Group', 'user-registration' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show. ?>
 					</p>
 				</div>
 			</div>
@@ -71,7 +76,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 						</div>
 						<div class="ur-page-title__wrapper--actions-publish">
 							<button class="button-primary ur-membership-group-save-btn" type="submit">
-								<?php ! empty( $membership_group['ID'] ) ? esc_html_e( 'Save', 'user-registration' ) : esc_html_e( 'Publish', 'user-registration' ); ?>
+								<?php  ! empty( $membership_group['ID'] ) ? esc_html_e( 'Save', 'user-registration' ) : esc_html_e( 'Publish', 'user-registration' ); // phpcs:ignore Squiz.PHP.EmbeddedPhp.SpacingAfterOpen -- The second space keeps a real space before ! after the open tag consumes one. ?>
 							</button>
 						</div>
 					</div>
@@ -126,7 +131,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 											name="ur_membership_description"
 											style="width: 100%" rows="5"
 											class="urmg-input"
-											value=""><?php echo $membership_description; ?></textarea>
+											value=""><?php echo $membership_description;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></textarea>
 							</div>
 						</div>
 						<div class="ur-membership-input-container ur-d-flex ur-p-3" style="gap:20px;">
@@ -254,12 +259,12 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 								<!--						Membership Upgrade Path Type-->
 								<div
 									class="urm-upgrade-path-type-container ur-membership-selection-container ur-membership-input-container ur-d-flex ur-align-items-center ur-d-none"
-									data-key-name="<?php echo __( 'Upgrade Type', 'user-registration' ); ?>"
+									data-key-name="<?php echo __( 'Upgrade Type', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 									style="gap:20px;">
 									<div class="ur-label" style="width: 62%">
 										<label
 											for="ur-membership-upgrade-type-full">
-											<?php echo __( 'Upgrade Type', 'user-registration' ); ?>
+											<?php echo __( 'Upgrade Type', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 											<span style="color:red">*</span>
 											<span class="user-registration-help-tip tooltipstered"
 												data-tip="<?php echo esc_attr__( 'Choose how upgrades are calculated.', 'user-registration' ); ?>"></span>
@@ -274,12 +279,12 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 												<div
 													class="ur-membership-type-title ur-d-flex ur-align-items-center ">
 													<input
-														data-key-name="<?php echo __( 'Upgrade Type', 'user-registration' ); ?>"
+														data-key-name="<?php echo __( 'Upgrade Type', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 														id="ur-membership-upgrade-type-full"
 														type="radio" value="full"
 														name="ur_membership_upgrade_type"
 														style="margin: 0"
-														<?php echo ( ( isset( $membership_group['upgrade_type'] ) && $membership_group['upgrade_type'] == 'full' ) ) ? 'checked' : ''; ?>
+														<?php echo ( ( isset( $membership_group['upgrade_type'] ) && 'full' == $membership_group['upgrade_type'] ) ) ? 'checked' : ''; ?>
 														required>
 													<label class="ur-membership-upgrade-type-full--label" for="ur-membership-upgrade-type-full">
 														<b
@@ -290,7 +295,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 											</label>
 											<!--								Pro rata type-->
 											<label
-												class="ur-membership-types  <?php echo isset( $membership_group['upgrade_type'] ) && $membership_group['upgrade_type'] == 'free' ? 'ur-d-none' : ''; ?>"
+												class="ur-membership-types  <?php echo isset( $membership_group['upgrade_type'] ) && 'free' == $membership_group['upgrade_type'] ? 'ur-d-none' : ''; ?>"
 												for="ur-membership-upgrade-type-pro-rata">
 												<div
 													class="ur-membership-type-title ur-d-flex ur-align-items-center">
@@ -301,7 +306,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 														value="pro-rata"
 														name="ur_membership_upgrade_type"
 														style="margin: 0"
-														<?php echo ( ( isset( $membership_group['upgrade_type'] ) && $membership_group['upgrade_type'] == 'pro-rata' ) ) ? 'checked' : ''; ?>
+														<?php echo ( ( isset( $membership_group['upgrade_type'] ) && 'pro-rata' == $membership_group['upgrade_type'] ) ) ? 'checked' : ''; ?>
 														<?php echo ! UR_PRO_ACTIVE ? 'disabled' : ''; ?>
 														required>
 													<label class="ur-membership-upgrade-type-full--label" for="ur-membership-upgrade-type-pro-rata">
@@ -335,7 +340,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 													<div class="ur-sortable-box">
 														<ul class="ur-sortable-list">
 															<?php
-															echo $upgrade_order_html;
+															echo $upgrade_order_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 															?>
 														</ul>
 													</div>

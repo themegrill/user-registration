@@ -16,16 +16,16 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
-	exit; // Exit if accessed directly
+	exit; // Exit if accessed directly.
 }
 ?>
 
 	<div class="ur-dashboard-widget">
 		<div class="ur-logo-wrap">
-			<img src="<?php echo UR()->plugin_url() . '/assets/images/logo.png'; ?>">
+			<img src="<?php echo UR()->plugin_url() . '/assets/images/logo.png';  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
 			<div class="ur-plugin-info">
-				<?php echo __( 'User Registration & Membership', 'user-registration' ); ?>
-				<span class="ur-version"><?php echo __( 'Current Version:', 'user-registration' ) . UR_VERSION; ?></span>
+				<?php echo __( 'User Registration & Membership', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
+				<span class="ur-version"><?php echo __( 'Current Version:', 'user-registration' ) . UR_VERSION;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></span>
 			</div>
 		</div>
 		<div class="ur-dashboard-widget-forms">
@@ -36,25 +36,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<div class="ur-dashboard-widget-statictics">
 		<ul>
 			<li>
-				<?php echo __( 'Today', 'user-registration' ); ?>
+				<?php echo __( 'Today', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 				<div class="ur-today-users">
 				</div>
 			</li>
 
 			<li>
-				<?php echo __( 'Last Week', 'user-registration' ); ?>
+				<?php echo __( 'Last Week', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 				<div class="ur-last-week-users">
 				</div>
 			</li>
 
 			<li>
-				<?php echo __( 'Last Month', 'user-registration' ); ?>
+				<?php echo __( 'Last Month', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 				<div class="ur-last-month-users">
 				</div>
 			</li>
 
 			<li>
-				<?php echo __( 'Total', 'user-registration' ); ?>
+				<?php echo __( 'Total', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 				<div class="ur-total-users">
 				</div>
 			</li>

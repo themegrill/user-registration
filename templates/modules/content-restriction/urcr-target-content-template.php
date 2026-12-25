@@ -1,3 +1,11 @@
+<?php
+/**
+ * Target content markup.
+ *
+ * @package UserRegistration
+ */
+
+?>
 <!-- Target Content UI Model -->
 
 <div class="urcr-label-input-pair urcr-target-content ur-row ur-align-items-center ur-form-group"" id="urcr-target-content-{{{ID}}}" data-store-id="{{{ID}}}" data-type="{{{type}}}">

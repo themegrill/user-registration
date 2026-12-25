@@ -51,10 +51,10 @@ class UR_Frontend_Scripts {
 	}
 
 	/**
-	 * localize_scripts_with_form_id
+	 * Localize scripts with form ID.
 	 *
-	 * @param $form_data
-	 * @param $form_id
+	 * @param mixed $form_data Form data.
+	 * @param mixed $form_id   Form ID.
 	 *
 	 * @return void
 	 */
@@ -70,6 +70,8 @@ class UR_Frontend_Scripts {
 
 	/**
 	 * Load form custom password params.
+	 *
+	 * @param mixed $form_id Form id.
 	 *
 	 * @return array|string
 	 */
@@ -93,13 +95,15 @@ class UR_Frontend_Scripts {
 
 		/* translators: %d: Minimum password length. */
 		$hint = sprintf(
+			/* translators: %d: minimum password length. */
 			__( 'The password must have minimum length of %d characters', 'user-registration' ),
 			$custom_params['minimum_pass_length']
 		);
 
 		if ( $custom_params['minimum_uppercase'] > 0 ) {
 			/* translators: %d: Minimum number of uppercase letters required. */
-			$hint      .= ' ' . sprintf(
+			$hint .= ' ' . sprintf(
+				/* translators: %d: minimum number of uppercase letters. */
 				__( 'and contain at least %d uppercase letters', 'user-registration' ),
 				$custom_params['minimum_uppercase']
 			);
@@ -108,9 +112,11 @@ class UR_Frontend_Scripts {
 
 		if ( $custom_params['minimum_digits'] > 0 ) {
 			/* translators: %d: Minimum number of digits required. */
-			$hint      .= ' ' . sprintf(
+			$hint .= ' ' . sprintf(
 				$add_prefix
+				/* translators: %d: minimum number of digits. */
 				? __( 'and contain at least %d number', 'user-registration' )
+				/* translators: %d: minimum number of digits. */
 				: __( 'and contain at least %d number', 'user-registration' ),
 				$custom_params['minimum_digits']
 			);
@@ -119,9 +125,11 @@ class UR_Frontend_Scripts {
 
 		if ( $custom_params['minimum_special_chars'] > 0 ) {
 			/* translators: %d: Minimum number of special characters required. */
-			$hint      .= ' ' . sprintf(
+			$hint .= ' ' . sprintf(
 				$add_prefix
+				/* translators: %d: minimum number of special characters. */
 				? __( 'and contain at least %d special character', 'user-registration' )
+				/* translators: %d: minimum number of special characters. */
 				: __( 'and contain at least %d special characters', 'user-registration' ),
 				$custom_params['minimum_special_chars']
 			);
@@ -131,6 +139,7 @@ class UR_Frontend_Scripts {
 		if ( $custom_params['no_rep_chars'] ) {
 			/* translators: %d: Maximum allowed consecutive repeated characters. */
 			$hint .= ' ' . sprintf(
+				/* translators: %d: maximum number of repeated characters. */
 				__( 'and should only have %d repetitive letters at max', 'user-registration' ),
 				$custom_params['max_rep_chars']
 			);
@@ -477,6 +486,9 @@ class UR_Frontend_Scripts {
 		}
 	}
 
+	/**
+	 * Get my account scripts.
+	 */
 	public static function get_my_account_scripts() {
 		return apply_filters(
 			'user_registration_enqueue_my_account_styles',
@@ -550,12 +562,12 @@ class UR_Frontend_Scripts {
 	private static function get_script_data( $handle ) {
 		switch ( $handle ) {
 			case 'user-registration':
-				$regions                = get_option( 'user_registration_tax_regions_and_rates', array() );
-				$tax_calculation_method = get_option( 'user_registration_tax_calculation_during_checkout', 'no' );
+				$regions                    = get_option( 'user_registration_tax_regions_and_rates', array() );
+				$tax_calculation_method     = get_option( 'user_registration_tax_calculation_during_checkout', 'no' );
 				$is_tax_calculation_enabled = ur_check_module_activation( 'taxes' );
-				$currency               = get_option( 'user_registration_payment_currency', 'USD' );
-				$currencies             = ur_payment_integration_get_currencies();
-				$symbol                 = $currencies[ $currency ]['symbol'];
+				$currency                   = get_option( 'user_registration_payment_currency', 'USD' );
+				$currencies                 = ur_payment_integration_get_currencies();
+				$symbol                     = $currencies[ $currency ]['symbol'];
 
 				return array(
 					'ajax_url'                             => admin_url( 'admin-ajax.php' ),
@@ -609,9 +621,8 @@ class UR_Frontend_Scripts {
 					'regions_list'                         => $regions,
 					'currency_symbol'                      => $symbol,
 					'currency_pos'                         => isset( $currencies[ $currency ]['symbol_pos'] ) ? $currencies[ $currency ]['symbol_pos'] : 'left',
-					'is_tax_calculation_activated'		   => ur_string_to_bool( $is_tax_calculation_enabled ),
+					'is_tax_calculation_activated'         => ur_string_to_bool( $is_tax_calculation_enabled ),
 				);
-				break;
 
 			case 'ur-password-strength-meter':
 				return array(
@@ -638,7 +649,6 @@ class UR_Frontend_Scripts {
 					'i18n_password_hint_2' => esc_html__( 'Hint: Minimum one uppercase letter, a number, must be 7 characters and no repetitive words or common words', 'user-registration' ),
 					'i18n_password_hint_3' => apply_filters( 'user_registration_password_hint3_message', esc_html__( 'Hint: Minimum one uppercase letter, a number, a special character, must be 9 characters and no repetitive words or common words', 'user-registration' ) ),
 				);
-				break;
 			case 'ur-login':
 				return array(
 					'ajax_url'                    => admin_url( 'admin-ajax.php' ),
@@ -647,12 +657,14 @@ class UR_Frontend_Scripts {
 					'recaptcha_type'              => get_option( 'user_registration_login_options_configured_captcha_type', get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' ) ),
 					'ajax_form_submit_error'      => esc_html__( 'Something went wrong while submitting form through AJAX request. Please contact site administrator.', 'user-registration' ),
 				);
-				break;
 		}
 
 		return false;
 	}
 
+	/**
+	 * Output dynamic primary color.
+	 */
 	public static function output_dynamic_primary_color() {
 		$primary_color           = get_option( 'user_registration_style_setting_primary_color', '#475bb2' );
 		$button_text_color       = get_option(

@@ -207,8 +207,8 @@ class UR_Abilities_Activity {
 		update_option(
 			UR_Abilities_Connect::LAST_CALL_OPTION,
 			array(
-				'time'    => time(),
-				'app'     => $row['app'],
+				'time'        => time(),
+				'app'         => $row['app'],
 				'user_id'     => (int) $row['user_id'],
 				// Whether the call signed in with an application password, as an AI app does, and not with a cookie or WP-CLI.
 				'by_password' => $by_password,

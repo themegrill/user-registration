@@ -44,7 +44,7 @@ $layout = get_option( 'user_registration_my_account_layout', 'vertical' );
 
 $is_edit_action = false;
 
-if ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
+if ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch, no state change.
 	$is_edit_action = true;
 }
 
@@ -89,7 +89,7 @@ if ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
 				<div class="ur-form-grid">
 					<?php
 
-					if ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
+					if ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch, no state change.
 						?>
 							<div class="user-registration-profile-fields"  data-action="edit">
 							<?php
@@ -506,7 +506,7 @@ if ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
 													if ( empty( $value ) && isset( $profile[ $profile_index ]['type'] ) && 'date' === $profile[ $profile_index ]['type'] ) {
 														if ( isset( $profile[ $profile_index ]['custom_attributes']['data-default-date'] ) && 1 === absint( $profile[ $profile_index ]['custom_attributes']['data-default-date'] ) ) {
 															$date_format = isset( $profile[ $profile_index ]['custom_attributes']['data-date-format'] ) ? $profile[ $profile_index ]['custom_attributes']['data-date-format'] : 'd/m/Y';
-															$value       = date( $date_format, time() );
+															$value       = gmdate( $date_format, time() );
 														}
 													}
 												}

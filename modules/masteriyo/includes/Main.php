@@ -16,7 +16,6 @@ if ( ! class_exists( 'Main' ) ) :
 
 	/**
 	 * Main masteriyo integration Class
-	 *
 	 */
 	final class Main {
 

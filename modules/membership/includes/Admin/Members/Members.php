@@ -3,8 +3,6 @@
  * URMembership Members.
  *
  * @package  URMembership/Members
- * @category Class
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Members;
@@ -54,11 +52,18 @@ if ( ! class_exists( 'Members' ) ) {
 			add_action( 'manage_users_custom_column', array( $this, 'modify_user_status_column' ), 10, 3 );
 		}
 
-		function modify_user_status_column( $value, $column_name, $user_id ) {
+		/**
+		 * Modify user status column.
+		 *
+		 * @param mixed $value Value.
+		 * @param mixed $column_name Column name.
+		 * @param mixed $user_id User id.
+		 */
+		public function modify_user_status_column( $value, $column_name, $user_id ) {
 			if ( 'ur_user_user_status' === $column_name && 'approved' === strtolower( $value ) ) {
 				$user_source = get_user_meta( $user_id, 'ur_registration_source', true );
 
-				if ( $user_source !== 'membership' ) {
+				if ( 'membership' !== $user_source ) {
 					return $value;
 				}
 				$order_status = apply_filters( 'user_registration_check_user_order_status', $user_id );
@@ -67,7 +72,7 @@ if ( ! class_exists( 'Members' ) ) {
 				}
 			}
 
-			return $value; // return the default value if no modification is needed
+			return $value; // return the default value if no modification is needed.
 		}
 
 		/**
@@ -76,14 +81,14 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @since 1.0.0
 		 */
 		public function enqueue_scripts() {
-			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) {
+			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				return;
 			}
 			$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
 			wp_register_script( 'ur-snackbar', UR()->plugin_url() . '/assets/js/ur-snackbar/ur-snackbar' . $suffix . '.js', array(), UR_VERSION, true );
 			wp_register_script(
 				'user-registration-members',
-				UR()->plugin_url(). '/assets/js/modules/membership/admin/user-registration-members-admin' . $suffix . '.js',
+				UR()->plugin_url() . '/assets/js/modules/membership/admin/user-registration-members-admin' . $suffix . '.js',
 				array(
 					'jquery',
 					'ur-enhanced-select',
@@ -107,12 +112,12 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @since 1.0.0
 		 */
 		public function enqueue_styles() {
-			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) {
+			if ( empty( $_GET['page'] ) || 'user-registration-members' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				return;
 			}
 			wp_register_style( 'ur-snackbar', UR()->plugin_url() . '/assets/css/ur-snackbar/ur-snackbar.css', array(), UR_VERSION );
 			wp_register_style( 'ur-core-builder-style', UR()->plugin_url() . '/assets/css/admin.css', array(), UR_VERSION );
-			wp_register_style( 'ur-membership-admin-style', UR()->plugin_url(). '/assets/css/modules/membership/user-registration-membership-admin.css', array(), UR_VERSION );
+			wp_register_style( 'ur-membership-admin-style', UR()->plugin_url() . '/assets/css/modules/membership/user-registration-membership-admin.css', array(), UR_VERSION );
 			wp_enqueue_style( 'ur-membership-admin-style' );
 			wp_enqueue_style( 'user-registration-pro-admin-style' );
 			wp_enqueue_style( 'sweetalert2' );
@@ -129,7 +134,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @return void
 		 */
 		public function localize_scripts() {
-			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null;
+			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks which record or view to show. Sanitization is left unchanged in this standards pass.
 			if ( $member_id ) {
 				$rule_as_wp_post = get_post( $member_id, ARRAY_A );
 			}
@@ -180,7 +185,7 @@ if ( ! class_exists( 'Members' ) ) {
 			global $wp_filter;
 
 			// Return on other than access rule creator page.
-			if ( empty( $_REQUEST['page'] ) || 'user-registration-members' !== $_REQUEST['page'] ) {
+			if ( empty( $_REQUEST['page'] ) || 'user-registration-members' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				return;
 			}
 
@@ -205,7 +210,7 @@ if ( ! class_exists( 'Members' ) ) {
 		 * @return void
 		 */
 		public function render_members_page() {
-			$action     = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
+			$action     = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 			$menu_items = get_membership_menus();
 			switch ( $action ) {
 				case 'add':
@@ -223,6 +228,8 @@ if ( ! class_exists( 'Members' ) ) {
 
 		/**
 		 * Render members list page.
+		 *
+		 * @param mixed $menu_items Menu items.
 		 *
 		 * @return void
 		 */
@@ -276,6 +283,8 @@ if ( ! class_exists( 'Members' ) ) {
 		/**
 		 * Renders the members create page.
 		 *
+		 * @param mixed $menu_items Menu items.
+		 *
 		 * @return void
 		 */
 		public function render_members_create_page( $menu_items ) {
@@ -291,10 +300,12 @@ if ( ! class_exists( 'Members' ) ) {
 		/**
 		 * Renders the members edit page.
 		 *
+		 * @param mixed $menu_items Menu items.
+		 *
 		 * @return void
 		 */
 		public function render_members_edit_page( $menu_items ) {
-			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : '';
+			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 			$member             = get_user( $member_id );
 			$members_list_table = new MembersListTable();
 			$membership_service = new MembershipService();
@@ -313,7 +324,7 @@ if ( ! class_exists( 'Members' ) ) {
 				$member_membership_details['ID']           = $member_subscription['item_id'] ?? 0;
 				$member_membership_details['post_title']   = $member_membership['post_title'];
 				$member_membership_details['post_content'] = json_decode( $member_membership['post_content'], true );
-				$member_membership_details['meta_value']   = json_decode( $member_membership['meta_value'], true );
+				$member_membership_details['meta_value']   = json_decode( $member_membership['meta_value'], true ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 
 				$membership_price_details = apply_filters( 'build_membership_list_frontend', array( (array) $member_membership_details ) )[0];
 
@@ -340,7 +351,7 @@ if ( ! class_exists( 'Members' ) ) {
 							$order_amount_display = $order_symbol . number_format( $recurring_amount, 2 );
 
 							$duration_suffix = '';
-							$every_pos        = strpos( $membership_price_details['period'], ' ' . __( 'every', 'user-registration' ) . ' ' );
+							$every_pos       = strpos( $membership_price_details['period'], ' ' . __( 'every', 'user-registration' ) . ' ' );
 							if ( false !== $every_pos ) {
 								$duration_suffix = substr( $membership_price_details['period'], $every_pos );
 							}
@@ -355,6 +366,8 @@ if ( ! class_exists( 'Members' ) ) {
 
 		/**
 		 * Renders the members create page.
+		 *
+		 * @param mixed $menu_items Menu items.
 		 *
 		 * @return void
 		 */

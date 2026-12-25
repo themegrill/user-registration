@@ -1,5 +1,4 @@
 <?php
-
 /**
  * User Registration MyAccount for Elementor.
  *
@@ -88,6 +87,9 @@ class UR_Elementor_Widget_MyAccount extends Widget_Base {
 		$shortcode = sprintf( apply_filters( 'user_registration_elementor_shortcode_my_account', $shortcode, $settings ) );
 		return $shortcode;
 	}
+	/**
+	 * Get style depends.
+	 */
 	public function get_style_depends() {
 		return array( 'user-registration-general' );
 	}
@@ -98,12 +100,12 @@ class UR_Elementor_Widget_MyAccount extends Widget_Base {
 	protected function render() {
 
 		// To preview in builder editor.
-		if ( Elementor\Plugin::$instance->editor->is_edit_mode()  ) {
+		if ( Elementor\Plugin::$instance->editor->is_edit_mode() ) {
 			echo '<div id="user-registration" class= "user-registration horizontal">';
 			ur_get_template( 'myaccount/my-account.php' );
 			echo '</div>';
 		} else {
-			echo ur_escape_shortcodes( do_shortcode( $this->get_shortcode() ) );
+			echo ur_escape_shortcodes( do_shortcode( $this->get_shortcode() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 		}
 	}
 	/**

@@ -179,7 +179,7 @@
 										<input data-key-name="<?php echo esc_attr__( 'Upgrade Type', 'user-registration' ); ?>"
 												id="ur-membership-upgrade-type-full" type="radio" value="full"
 												name="ur_membership_upgrade_type" style="margin: 0"
-												<?php echo ( ( isset( $membership_details['upgrade_settings']['upgrade_type'] ) && 'full' == $membership_details['upgrade_settings']['upgrade_type'] ) ) ? 'checked' : ( ! $is_editing ? 'checked' : '' ); ?>
+												<?php echo ( ( isset( $membership_details['upgrade_settings']['upgrade_type'] ) && 'full' == $membership_details['upgrade_settings']['upgrade_type'] ) ) ? 'checked' : ( ! $is_editing ? 'checked' : '' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 												required>
 										<label class="ur-membership-upgrade-type-full--label" for="ur-membership-upgrade-type-full">
 											<b class="user-registration-image-label"><?php esc_html_e( 'Full Amount Upgrade', 'user-registration' ); ?></b>
@@ -187,7 +187,7 @@
 									</div>
 								</label>
 								<!-- Pro Rata Type -->
-								<label class="ur-membership-upgrade-types <?php echo ! UR_PRO_ACTIVE ? 'upgradable-type' : ''; ?> <?php echo isset( $membership_details['type'] ) && $membership_details['type'] == 'free' ? 'ur-d-none' : ''; ?>" for="ur-membership-upgrade-type-pro-rata" <?php echo ! UR_PRO_ACTIVE ? 'data-feature-gate="tooltip" data-gate-placement="right" data-gate-interactive="true" data-gate-content="ur-pro-proration-content"' : ''; ?>>
+								<label class="ur-membership-upgrade-types <?php echo ! UR_PRO_ACTIVE ? 'upgradable-type' : ''; ?> <?php echo isset( $membership_details['type'] ) && 'free' == $membership_details['type'] ? 'ur-d-none' : ''; ?>" for="ur-membership-upgrade-type-pro-rata" <?php echo ! UR_PRO_ACTIVE ? 'data-feature-gate="tooltip" data-gate-placement="right" data-gate-interactive="true" data-gate-content="ur-pro-proration-content"' : ''; ?>>
 									<div class="ur-membership-type-title ur-d-flex ur-align-items-center">
 										<input data-key-name="Upgrade Type" id="ur-membership-upgrade-type-pro-rata"
 												type="radio" value="pro-rata" name="ur_membership_upgrade_type" style="margin: 0"
@@ -225,7 +225,7 @@
 				}
 			}
 			if ( $ur_any_email_marketing_active ) :
-			?>
+				?>
 				<!-- Sync Membership to email marketing addons. -->
 				<div class="ur-membership-sync-to-email-marketing-addons <?php echo ! UR_PRO_ACTIVE ? 'upgradable-type' : ''; ?> ">
 					<div class="ur-membership-selection-container ur-d-flex ur-mt-2 ur-align-items-center"
@@ -274,9 +274,9 @@
 				 *
 				 * @since 6.1.0
 				 */
-				if ( UR_PRO_ACTIVE && ur_check_module_activation( 'local-currency' ) && class_exists( 'WPEverest\URMembership\Local_Currency\Admin\CoreFunctions' ) ) :
-					WPEverest\URMembership\Local_Currency\Admin\CoreFunctions::ur_render_local_currency_settings( $membership_details );
+			if ( UR_PRO_ACTIVE && ur_check_module_activation( 'local-currency' ) && class_exists( 'WPEverest\URMembership\Local_Currency\Admin\CoreFunctions' ) ) :
+				WPEverest\URMembership\Local_Currency\Admin\CoreFunctions::ur_render_local_currency_settings( $membership_details );
 					endif;
-				?>
+			?>
 		</div>
 	</div>

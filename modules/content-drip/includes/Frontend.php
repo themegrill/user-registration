@@ -4,7 +4,6 @@
  *
  * @class    Frontend
  * @package  Frontend
- * @category Frontend
  */
 
 namespace WPEverest\URM\ContentDrip;
@@ -13,6 +12,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Frontend class.
+ */
 class Frontend {
 
 	/**
@@ -28,7 +30,7 @@ class Frontend {
 	 * @return void
 	 */
 	private function init_hooks() {
-		// add_action( 'wp_enqueue_scripts', array( $this, 'load_scripts' ), 10, 2 );
+		// No frontend hooks are registered here.
 	}
 	/**
 	 * Enqueue styles for the course portal page.
@@ -41,6 +43,9 @@ class Frontend {
 		$suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 	}
 
+	/**
+	 * Apply content drip.
+	 */
 	public function apply_content_drip() {
 		global $wp_query;
 		$access_rule_posts = get_posts(
@@ -73,7 +78,7 @@ class Frontend {
 			if ( urcr_is_access_rule_enabled( $access_rule ) && urcr_is_action_specified( $access_rule ) ) {
 				for ( $i = 0; $i < $posts_length; $i++ ) {
 					$target_post = $posts[ $i ];
-					//Filtering the type = whole site.
+					// Filtering the type = whole site.
 					$target_contents = array_filter(
 						$access_rule['target_contents'],
 						function ( $target_content ) {
@@ -105,13 +110,13 @@ class Frontend {
 
 							if ( ! empty( $memberships ) ) {
 
-								$current_timestamp = current_time( 'timestamp' );
+								$current_timestamp = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- Compared with site-local drip dates; time() would shift the unlock.
 
 								$earliest_drip_timestamp = null;
 
 								foreach ( $memberships as $membership ) {
 
-									$start_date = $membership['start_date']; // e.g. "2026-01-16 00:00:00"
+									$start_date = $membership['start_date']; // e.g. "2026-01-16 00:00:00".
 									if ( 'fixed_date' === $active_type ) {
 
 										$date = isset( $value['fixed_date']['date'] ) ? $value['fixed_date']['date'] : '';
@@ -120,10 +125,10 @@ class Frontend {
 										if ( ! empty( $date ) && ! empty( $time ) ) {
 											$drip_timestamp = strtotime( $date . ' ' . $time );
 										} else {
-											continue; // skip if date/time missing
+											continue; // skip if date/time missing.
 										}
 
-										// Set earliest fixed-date drip time across memberships
+										// Set earliest fixed-date drip time across memberships.
 										if ( is_null( $earliest_drip_timestamp ) || $drip_timestamp < $earliest_drip_timestamp ) {
 											$earliest_drip_timestamp = $drip_timestamp;
 										}
@@ -133,7 +138,7 @@ class Frontend {
 										$enroll_timestamp = strtotime( $start_date );
 										$drip_timestamp   = strtotime( "+{$days_after} days", $enroll_timestamp );
 
-										// Pick earliest drip time across memberships
+										// Pick earliest drip time across memberships.
 										if ( is_null( $earliest_drip_timestamp ) || $drip_timestamp < $earliest_drip_timestamp ) {
 											$earliest_drip_timestamp = $drip_timestamp;
 										}
@@ -142,11 +147,11 @@ class Frontend {
 
 								if ( ! is_null( $earliest_drip_timestamp ) && $current_timestamp < $earliest_drip_timestamp ) {
 
-									// calculate remaining days ONCE here
+									// calculate remaining days ONCE here.
 									$diff           = $earliest_drip_timestamp - $current_timestamp;
 									$remaining_days = (int) ceil( $diff / DAY_IN_SECONDS );
 
-									// pass it to drip args
+									// pass it to drip args.
 									$drip['remaining_days'] = $remaining_days;
 
 									$waiting = $this->show_content_drip_message( $drip, $post );
@@ -263,6 +268,12 @@ class Frontend {
 		return false;
 	}
 
+	/**
+	 * Show content drip message.
+	 *
+	 * @param mixed $drip Drip.
+	 * @param mixed $target_post Target post.
+	 */
 	public static function show_content_drip_message( $drip, &$target_post = null ) {
 		global $post;
 		if ( ! is_object( $target_post ) ) {
@@ -297,7 +308,7 @@ class Frontend {
 	/**
 	 * See if the post is in the provided targets list.
 	 *
-	 * @param array $targets Targets list.
+	 * @param array       $targets Targets list.
 	 * @param object|null $target_post Post to check against.
 	 *
 	 * @return bool

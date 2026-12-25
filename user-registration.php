@@ -29,7 +29,6 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 	 * @class   UserRegistration
 	 * @version 1.0.0
 	 */
-	
 	final class UserRegistration {
 
 		/**
@@ -393,7 +392,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 			include_once UR_ABSPATH . 'includes/admin/class-ur-config.php';
 
 			if ( ur_check_module_activation( 'membership' ) ) {
-				/** include modules */
+				/** Include modules */
 				include_once UR_ABSPATH . 'modules/membership/user-registration-membership.php';
 
 				if ( ur_check_module_activation( 'masteriyo-course-integration' ) && ( is_plugin_active( 'learning-management-system/lms.php' )
@@ -487,7 +486,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		public function objects() {
 			$this->form = new UR_Form_Handler();
 
-			// Initialize captcha conflict manager only on frontend
+			// Initialize captcha conflict manager only on frontend.
 			if ( $this->is_request( 'frontend' ) ) {
 				new UR_Captcha_Conflict_Manager();
 			}
@@ -608,7 +607,8 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		/**
 		 * Update notice
 		 *
-		 * @param array $args Plugin args.
+		 * @param array $plugin_data Plugin args.
+		 * @param mixed $response Response.
 		 */
 		public static function in_plugin_update_message( $plugin_data, $response ) {
 			if ( empty( $response ) || empty( $response->new_version ) ) {
@@ -640,14 +640,14 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 		private static function parse_update_notice( $content, $new_version ) {
 			$upgrade_notice = '';
 
-			// Match all version blocks under "== Upgrade Notice =="
+			// Match all version blocks under "== Upgrade Notice ==".
 			$blocks_regex = '~=\s*([\d\.]+)\s*=(.*?)(?==\s*[\d\.]+\s*=|$)~s';
 			if ( preg_match_all( $blocks_regex, $content, $matches, PREG_SET_ORDER ) ) {
 				foreach ( $matches as $match ) {
 					$version_line = trim( $match[1] );
 					$block_text   = trim( $match[2] );
 
-					// Only process the block if it matches $new_version
+					// Only process the block if it matches $new_version.
 					if ( $version_line !== $new_version ) {
 						continue;
 					}
@@ -669,7 +669,7 @@ if ( ! class_exists( 'UserRegistration' ) ) :
 							$line
 						);
 
-						// Convert headings
+						// Convert headings.
 						if ( preg_match( '~^###\s*(.*)~', $line, $heading ) ) {
 							$line = '<p class="upgrade-title" style="font-size:13px;font-weight:600;">' . $heading[1] . '</p>';
 						} elseif ( preg_match( '~^##\s*(.*)~', $line, $heading ) ) {

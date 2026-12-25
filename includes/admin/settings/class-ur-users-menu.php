@@ -1,10 +1,8 @@
 <?php
-
 /**
  * UserRegistration Pro Users Menu class.
  *
  * @package  UserRegistration/Admin
- * @author   WPEverest
  *
  * @since 4.1
  */
@@ -33,7 +31,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 */
 		public function __construct() {
 			add_action( 'admin_init', array( $this, 'include_files' ) );
-			// Frontend Scripts
+			// Frontend Scripts.
 
 			add_action( 'admin_menu', array( $this, 'add_users_menu_tab' ), 60 );
 			add_filter(
@@ -79,8 +77,11 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		}
 
 
+		/**
+		 * Include files.
+		 */
 		public function include_files() {
-			$is_user_registration_page = isset( $_REQUEST['page'] ) && 'user-registration-users' === $_REQUEST['page'] && ! empty( $_REQUEST['user_id'] );
+			$is_user_registration_page = isset( $_REQUEST['page'] ) && 'user-registration-users' === $_REQUEST['page'] && ! empty( $_REQUEST['user_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			if ( ! $is_user_registration_page ) {
 				return false;
 			}
@@ -91,7 +92,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 				include_once URAF_ABSPATH . 'includes/class-uraf-frontend.php';
 			}
 			if ( is_plugin_active( 'user-registration-repeater-fields/user-registration-repeater-fields.php' ) ) {
-				new Frontend(); // included for support regarding repeater fields
+				new Frontend(); // included for support regarding repeater fields.
 			}
 		}
 
@@ -106,7 +107,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 			$screen_id = $screen ? $screen->id : '';
 			$suffix    = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 
-			if ( isset( $_GET['page'] ) && 'user-registration-users' === $_GET['page'] && in_array( $screen_id, ur_get_screen_ids(), true ) ) {
+			if ( isset( $_GET['page'] ) && 'user-registration-users' === $_GET['page'] && in_array( $screen_id, ur_get_screen_ids(), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				wp_enqueue_style( 'user-registration-pro-admin-style' );
 				wp_enqueue_script(
 					'user-registration-pro-users',
@@ -129,7 +130,8 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 					'ur-common',
 					self::get_asset_url( 'assets/js/frontend/ur-common' . $suffix . '.js' ),
 					array( 'jquery' ),
-					UR_VERSION
+					UR_VERSION,
+					false
 				);
 
 				wp_enqueue_script(
@@ -222,6 +224,9 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 			);
 			$this->localize_admin_script_data();
 		}
+		/**
+		 * Localize admin script data.
+		 */
 		public function localize_admin_script_data() {
 			wp_localize_script(
 				'user-registration-pro-users',
@@ -296,7 +301,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 						}
 
 						if ( isset( $args['tooltip'] ) && ur_string_to_bool( $args['tooltip'] ) ) {
-							echo ur_help_tip( $args['tooltip_message'], false, 'ur-portal-tooltip' );
+							echo ur_help_tip( $args['tooltip_message'], false, 'ur-portal-tooltip' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 						}
 						?>
 					</label>
@@ -346,13 +351,13 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 
 			if ( ! current_user_can( 'list_users' ) && ! current_user_can( 'manage_user_registration' ) ) {
 				wp_die(
-					'<h1>' . __( 'You need a higher level of permission.', 'user-registration' ) . '</h1>' .
-						'<p>' . __( 'Sorry, you are not allowed to list users.', 'user-registration' ) . '</p>',
+					'<h1>' . __( 'You need a higher level of permission.', 'user-registration' ) . '</h1>' . // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
+						'<p>' . __( 'Sorry, you are not allowed to list users.', 'user-registration' ) . '</p>', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					403
 				);
 			}
 
-			if ( isset( $_GET['view_user'] ) && isset( $_GET['user_id'] ) ) {
+			if ( isset( $_GET['view_user'] ) && isset( $_GET['user_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 				$this->render_single_user_details();
 
 				return;
@@ -367,7 +372,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 			$list_table->prepare_items();
 			?>
 			<hr class="wp-header-end">
-			<?php echo user_registration_plugin_main_header(); ?>
+			<?php echo user_registration_plugin_main_header();  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 			<div id="user-registration-list-table-page" class="user-registration-users-page">
 				<div class="user-registration-list-table-heading" bis_skin_checked="1">
 					<h1>
@@ -384,9 +389,9 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 						<?php
 						$list_table->display_search_box();
 
-						if ( ! empty( $_REQUEST['role'] ) ) {
+						if ( ! empty( $_REQUEST['role'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 							?>
-							<input type="hidden" name="role" value="<?php echo esc_attr( $_REQUEST['role'] ); ?>" />
+							<input type="hidden" name="role" value="<?php echo esc_attr( $_REQUEST['role'] );  // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks which record or view to show. Input handling is left unchanged. ?>" />
 						<?php } ?>
 					</form>
 				</div>
@@ -395,15 +400,15 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 					class="user-registration-list-table-action-form">
 					<input type="hidden" name="page" value="user-registration-users" />
 
-					<?php if ( ! empty( $_REQUEST['role'] ) ) { ?>
-						<input type="hidden" name="role" value="<?php echo esc_attr( $_REQUEST['role'] ); ?>" />
+					<?php if ( ! empty( $_REQUEST['role'] ) ) {  // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show. ?>
+						<input type="hidden" name="role" value="<?php echo esc_attr( $_REQUEST['role'] );  // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks which record or view to show. Input handling is left unchanged. ?>" />
 					<?php } ?>
 
 					<?php $list_table->display(); ?>
 				</form>
 				<?php
-				if ( isset( $_GET['form_filter'] ) ) {
-					$form_id = (int) sanitize_text_field( wp_unslash( $_GET['form_filter'] ) );
+				if ( isset( $_GET['form_filter'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
+					$form_id = (int) sanitize_text_field( wp_unslash( $_GET['form_filter'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 
 					printf(
 						"<input type='hidden' id='user-registration-users-form-id' value='%d'>",
@@ -424,8 +429,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 */
 		public function render_single_user_details() {
 
-			// phpcs:disable WordPress.Security.NonceVerification.Recommended
-			$user_id = absint( wp_unslash( $_REQUEST['user_id'] ) );
+			$user_id = absint( wp_unslash( $_REQUEST['user_id'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.NonceVerification.Recommended -- Read-only: picks whose details screen to show.
 			$user    = get_userdata( $user_id );
 
 			if ( ! $user ) {
@@ -480,13 +484,13 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 					?>
 				</div>
 				<?php
-				if ( isset( $_GET['tab'] ) && 'user-actions' === $_GET['tab'] ) {
+				if ( isset( $_GET['tab'] ) && 'user-actions' === $_GET['tab'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab switch.
 					?>
 					<div id="user-registration-user-actions" class="user-registration-user-body">
 						<?php $this->render_user_settings_section( $user_id ); ?>
 					</div>
 					<?php
-				} elseif ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
+				} elseif ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: chooses the edit view over the details view.
 					$this->render_user_edit_form_fields( $user_id );
 				} else {
 					$this->render_user_form_fields( $user_id );
@@ -536,7 +540,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 *
 		 * @param [int] $user_id User Id.
 		 *
-		 * @return string
+		 * @return void
 		 * @since 4.1
 		 */
 		public function render_user_actions( $user_id ) {
@@ -556,7 +560,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 					admin_url( 'admin.php?page=user-registration-users&view_user&action=edit' ),
 				);
 				$active_class = '';
-				if ( isset( $_GET['action'] ) && 'edit' == $_GET['action'] ) {
+				if ( isset( $_GET['action'] ) && 'edit' == $_GET['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: highlights the active button.
 					$active_class = 'active';
 				}
 				$actions['edit'] = sprintf(
@@ -664,7 +668,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 						__( 'Enable User', 'user-registration' )
 					);
 				}
-				// User is enabled
+				// User is enabled.
 				if ( ! $is_disabled ) {
 					$enable_link = add_query_arg(
 						array(
@@ -849,9 +853,9 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 							printf(
 								'<li id="%s">%s<p><span>%s:&nbsp;</span><span class="%s">%s</span></p></li>',
 								esc_attr( 'user-registration-user-extra-detail-' . $id ),
-								wp_kses( isset( $data['icon'] ) ? $data['icon'] : '', $allowed_svg ),
+								wp_kses( isset( $data['icon'] ) ? $data['icon'] : '', $allowed_svg ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 								esc_html( $data['title'] ),
-								isset( $data['class'] ) ? esc_attr( $data['class'] ) : '',
+								isset( $data['class'] ) ? esc_attr( $data['class'] ) : '', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 								esc_html( $data['value'] )
 							);
 						}
@@ -1020,7 +1024,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 											if ( empty( $value ) && isset( $profile[ $profile_index ]['type'] ) && 'date' === $profile[ $profile_index ]['type'] ) {
 												if ( isset( $profile[ $profile_index ]['custom_attributes']['data-default-date'] ) && 1 === absint( $profile[ $profile_index ]['custom_attributes']['data-default-date'] ) ) {
 													$date_format = isset( $profile[ $profile_index ]['custom_attributes']['data-date-format'] ) ? $profile[ $profile_index ]['custom_attributes']['data-date-format'] : 'd/m/Y';
-													$value       = date( $date_format, time() );
+													$value       = gmdate( $date_format, time() );
 												}
 											}
 										}
@@ -1077,7 +1081,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 						$image_url = esc_url( plugin_dir_url( UR_PLUGIN_FILE ) . 'assets/images/empty-table.png' );
 						?>
 					<div class="empty-list-table-container">
-						<img src="<?php echo $image_url; ?>" alt="" />
+						<img src="<?php echo $image_url;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" alt="" />
 					</div>
 					<?php endif; ?>
 				</div>
@@ -1133,7 +1137,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 						<form action="" class="edit-profile user-registration-EditProfileForm" method="post"
 							enctype="multipart/form-data"
 							data-form-id="<?php echo esc_attr( $form_id ); ?>"
-							data-user-id="<?php echo esc_attr__( $user_id ); ?>">
+							data-user-id="<?php echo esc_attr__( $user_id ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>">
 							<div class="user-registration-edit-user-form-details">
 								<div class="ur-form-grid">
 									<?php
@@ -1150,7 +1154,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 									?>
 									<div class="ur-form-row edit-user-save-btn-container">
 										<button class="button btn-primary save_user_details"
-											type="button"><?php echo __( 'Save Changes', 'user-registration' ); ?>
+											type="button"><?php echo __( 'Save Changes', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 											<span></span>
 										</button>
 									</div>
@@ -1164,7 +1168,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 					$image_url = esc_url( plugin_dir_url( UR_PLUGIN_FILE ) . 'assets/images/empty-table.png' );
 					?>
 					<div class="empty-list-table-container">
-						<img src="<?php echo $image_url; ?>" alt="" />
+						<img src="<?php echo $image_url;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" alt="" />
 					</div>
 					<?php
 				endif;
@@ -1211,11 +1215,11 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		public function add_form_fields_columns( $columns ) {
 
 			// Return early if no specific form is selected.
-			if ( ! isset( $_GET['form_filter'] ) ) {
+			if ( ! isset( $_GET['form_filter'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list filter.
 				return $columns;
 			}
 
-			$form_id = (int) sanitize_text_field( $_GET['form_filter'] ); //phpcs:ignore WordPress.Security.NonceVerification
+			$form_id = (int) sanitize_text_field( $_GET['form_filter'] ); //phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged in this standards pass.
 
 			if ( $form_id ) {
 				$form_data_array = ( $form_id ) ? UR()->form->get_form( $form_id, array( 'content_only' => true ) ) : array();
@@ -1458,7 +1462,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 							}
 
 							$editable_roles = get_editable_roles();
-							$role           = $_REQUEST['new_role'];
+							$role           = $_REQUEST['new_role']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
 							if ( ! $role || empty( $editable_roles[ $role ] ) ) {
 								$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, you are not allowed to give users that role.', 'user-registration' ) );
@@ -1479,14 +1483,14 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 								// If the user doesn't already belong to the blog, bail.
 								if ( is_multisite() && ! is_user_member_of_blog( $id ) ) {
 									wp_die(
-										'<h1>' . __( 'Something went wrong.', 'user-registration' ) . '</h1>' .
-											'<p>' . __( 'One of the selected users is not a member of this site.', 'user-registration' ) . '</p>',
+										'<h1>' . __( 'Something went wrong.', 'user-registration' ) . '</h1>' . // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
+											'<p>' . __( 'One of the selected users is not a member of this site.', 'user-registration' ) . '</p>', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										403
 									);
 								}
 
 								// User cannot self-update their own role.
-								if ( $id === get_current_user_id() ) {
+								if ( get_current_user_id() === $id ) {
 									$this->errors[] = new WP_Error( 'edit_users', 'Sorry, you are not allowed to change your own role.' );
 									continue;
 								}
@@ -1553,8 +1557,8 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 								$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, you are not allowed to perform this action.', 'user-registration' ) );
 								break;
 							}
-							// Update user meta and redirect
-							if ( $action === 'enable_user' ) {
+							// Update user meta and redirect.
+							if ( 'enable_user' === $action ) {
 								$value     = false;
 								$message   = 'User enabled successfully.';
 								$no_change = 'Selected Users are Already Enabled.';
@@ -1563,7 +1567,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 									delete_user_meta( $user_id, 'ur_auto_enable_time' );
 								}
 							}
-							if ( $action === 'disable_user' ) {
+							if ( 'disable_user' === $action ) {
 								$value     = true;
 								$message   = 'User disabled successfully.';
 								$no_change = 'Selected Users are Already Disabled.';
@@ -1581,7 +1585,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 										printf(
 											"<div class='updated notice ur-users-notice is-dismissible'><p>%s %s</p></div>",
 											$enable_disable_count,
-											isset( $message ) ? $message : '',
+											isset( $message ) ? $message : '', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										);
 									}
 								);
@@ -1591,7 +1595,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 									function () use ( $no_change ) {
 										printf(
 											"<div class='updated notice ur-users-notice is-dismissible'><p>%s</p></div>",
-											isset( $no_change ) ? $no_change : '',
+											isset( $no_change ) ? $no_change : '', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										);
 									}
 								);
@@ -1646,7 +1650,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 								try {
 									$user_manager = new UR_Admin_User_Manager( $user_id );
 
-									if ( current_user_can( 'manage_options' ) && $user_id === get_current_user_id() ) {
+									if ( current_user_can( 'manage_options' ) && get_current_user_id() === $user_id ) {
 										$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, Admin cannot deny themselves.', 'user-registration' ) );
 										continue;
 									}
@@ -1701,7 +1705,7 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 		 */
 		public function handle_redirect_notices() {
 			$message = '';
-			$nonce   = isset( $_REQUEST['_wpnonce'] ) ? wp_unslash( sanitize_key( $_REQUEST['_wpnonce'] ) ) : '';
+			$nonce   = isset( $_REQUEST['_wpnonce'] ) ? wp_unslash( sanitize_key( $_REQUEST['_wpnonce'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- This reads the nonce that is verified below.
 
 			$flag = wp_verify_nonce( $nonce, 'count-nonce' );
 

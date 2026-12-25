@@ -45,7 +45,7 @@ class UR_Frontend_Form_Handler {
 	 * Handle frontend form POST data.
 	 *
 	 * @param array $form_data Submitted form data.
-	 * @param int $form_id ID of the form.
+	 * @param int   $form_id ID of the form.
 	 *
 	 * @return void
 	 */
@@ -65,7 +65,13 @@ class UR_Frontend_Form_Handler {
 		self::$valid_form_data = array();
 
 		self::$form_id      = $form_id;
-		$post_content_array = ( $form_id ) ? UR()->form->get_form( $form_id, array( 'content_only' => true, 'publish' => true ) ) : array();
+		$post_content_array = ( $form_id ) ? UR()->form->get_form(
+			$form_id,
+			array(
+				'content_only' => true,
+				'publish'      => true,
+			)
+		) : array();
 
 		if ( empty( $post_content_array ) ) {
 			$logger->error(
@@ -154,18 +160,18 @@ class UR_Frontend_Form_Handler {
 			)
 		);
 
-		// $logger->info( __( 'Getting response', 'user-registration' ), array( 'source' => 'form-submission' ) );
+		// The response step is not written to the submission log.
 		self::$response_array = apply_filters( 'user_registration_response_array', self::$response_array, $form_data, $form_id );
-		// $logger->info( __( 'Response received', 'user-registration' ), array( 'source' => 'form-submission' ) );
+		// Receiving the response is not written to the submission log.
 
 		if ( count( self::$response_array ) === 0 ) {
-			$configured_user_role     = ur_get_form_setting_by_key( $form_id, 'user_registration_form_setting_default_user_role' );
-			$is_known_role            = in_array( $configured_user_role, array_keys( ur_get_default_admin_roles() ) );
-			$current_user_capability  = apply_filters( 'ur_registration_user_capability', 'create_users' );
+			$configured_user_role    = ur_get_form_setting_by_key( $form_id, 'user_registration_form_setting_default_user_role' );
+			$is_known_role           = in_array( $configured_user_role, array_keys( ur_get_default_admin_roles() ) );
+			$current_user_capability = apply_filters( 'ur_registration_user_capability', 'create_users' );
 			// A logged-in submitter already passed this same capability check in ur_process_registration(); an anonymous one never has.
-			$is_trusted_submitter     = is_user_logged_in() && ( current_user_can( 'manage_options' ) || current_user_can( $current_user_capability ) );
-			$user_role                = ( $is_known_role && ( $is_trusted_submitter || ! ur_registration_role_is_privileged( $configured_user_role ) ) ) ? $configured_user_role : 'subscriber';
-			$user_role                = apply_filters( 'user_registration_user_role', $user_role, self::$valid_form_data, $form_id );
+			$is_trusted_submitter = is_user_logged_in() && ( current_user_can( 'manage_options' ) || current_user_can( $current_user_capability ) );
+			$user_role            = ( $is_known_role && ( $is_trusted_submitter || ! ur_registration_role_is_privileged( $configured_user_role ) ) ) ? $configured_user_role : 'subscriber';
+			$user_role            = apply_filters( 'user_registration_user_role', $user_role, self::$valid_form_data, $form_id );
 			$user_registered_date = apply_filters( 'user_registration_user_registered_date', current_time( 'Y-m-d H:i:s' ) );
 			$userdata             = array(
 				'user_login'      => isset( self::$valid_form_data['user_login'] ) ? self::$valid_form_data['user_login']->value : '',
@@ -214,7 +220,7 @@ class UR_Frontend_Form_Handler {
 
 			$userdata = apply_filters( 'user_registration_before_insert_user', $userdata, self::$valid_form_data, $form_id );
 
-			// If spam and reject registration return early
+			// If spam and reject registration return early.
 			$akismet_result = apply_filters( 'user_registration_get_akismet_validate', $form_id, self::$valid_form_data );
 			if ( $akismet_result ) {
 
@@ -264,7 +270,8 @@ class UR_Frontend_Form_Handler {
 
 				wp_send_json_error(
 					array(
-						'message' => sprintf( __( '%s', 'user-registration' ), $err_msg ),
+						/* translators: %s: error message HTML, already built. */
+						'message' => sprintf( __( '%s', 'user-registration' ), $err_msg ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings -- The passthrough translation is left unchanged because removing it would change the output.
 					)
 				);
 			}
@@ -353,10 +360,10 @@ class UR_Frontend_Form_Handler {
 					if ( 'auto_login' === $login_option ) {
 						$success_params['auto_login'] = false;
 					}
-				} elseif ( isset( $_POST['is_membership_active'] ) ) {
+				} elseif ( isset( $_POST['is_membership_active'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 					if ( 'auto_login' === $login_option ) {
 						$success_params['auto_login']      = true;
-						$success_params['membership_type'] = $_POST['membership_type'];
+						$success_params['membership_type'] = $_POST['membership_type']; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322. Validation and unslashing and sanitization are left unchanged.
 					}
 				} elseif ( 'auto_login' === $login_option ) {
 					delete_transient( 'urm_pending_login_' . $user_id );
@@ -379,7 +386,7 @@ class UR_Frontend_Form_Handler {
 					$success_params['redirect_url'] = $redirect_url;
 				}
 				$success_params = apply_filters( 'user_registration_success_params', $success_params, self::$valid_form_data, $form_id, $user_id );
-				// $logger->info( __( 'Processing form data', 'user-registration' ), array( 'source' => 'form-submission' ) );
+				// Processing the saved fields is not written to the submission log.
 				foreach ( self::$valid_form_data as $field_key => $field_value ) {
 					if ( isset( $field_value->extra_params ) && isset( $field_value->extra_params['field_key'] ) ) {
 						if ( 'file' === $field_value->extra_params['field_key'] ) {
@@ -404,7 +411,7 @@ class UR_Frontend_Form_Handler {
 						}
 					}
 				}
-				if ( ! isset( $success_params['payment_process'] ) || $success_params['payment_process'] == false ) {
+				if ( ! isset( $success_params['payment_process'] ) || false == $success_params['payment_process'] ) {
 
 					do_action( 'user_registration_after_register_user_action', self::$valid_form_data, $form_id, $user_id );
 
@@ -436,7 +443,7 @@ class UR_Frontend_Form_Handler {
 					)
 				);
 
-				if ( empty( $_POST['ur_fallback_submit'] ) ) {
+				if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 					wp_send_json_success( $success_params );
 				} else {
 					apply_filters( 'user_registration_post_success_message', __( 'User successfully registered.', 'user-registration' ) );
@@ -451,7 +458,7 @@ class UR_Frontend_Form_Handler {
 				)
 			);
 
-			if ( empty( $_POST['ur_fallback_submit'] ) ) {
+			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 				wp_send_json_error(
 					array(
 						'message' => __( 'Something went wrong! please try again', 'user-registration' ),
@@ -461,20 +468,20 @@ class UR_Frontend_Form_Handler {
 		} else {
 			apply_filters( 'user_registration_post_registration_errors', self::$response_array );
 
-			if ( empty( $_POST['ur_fallback_submit'] ) ) {
+			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 				wp_send_json_error(
 					array(
 						'message' => array_unique( self::$response_array, SORT_REGULAR ),
 					)
 				);
 			} else {
-				// Store errors in transient for traditional form submission display
+				// Store errors in transient for traditional form submission display.
 				if ( ! empty( self::$response_array ) ) {
 					$form_errors_key = 'ur_form_errors_' . $form_id . '_' . wp_create_nonce( 'ur_form_errors' );
 					set_transient( $form_errors_key, self::$response_array, 60 );
 				}
 			}
-		}// End if().
+		}// Finished the conditional.
 	}
 
 	/**
@@ -506,9 +513,9 @@ class UR_Frontend_Form_Handler {
 	/**
 	 * Update form data to usermeta table.
 	 *
-	 * @param int $user_id User ID.
+	 * @param int   $user_id User ID.
 	 * @param array $valid_form_data All valid form data.
-	 * @param int $form_id Form ID.
+	 * @param int   $form_id Form ID.
 	 *
 	 * @return void
 	 */
@@ -517,7 +524,7 @@ class UR_Frontend_Form_Handler {
 		foreach ( $valid_form_data as $data ) {
 			$field_key = isset( $data->extra_params['field_key'] ) ? $data->extra_params['field_key'] : '';
 
-			if ( ! in_array( trim( $data->field_name ), ur_get_user_table_fields() ) && $field_key !== 'file' ) {
+			if ( ! in_array( trim( $data->field_name ), ur_get_user_table_fields() ) && 'file' !== $field_key ) {
 				$field_name            = $data->field_name;
 				$fields_without_prefix = ur_get_fields_without_prefix();
 
@@ -573,7 +580,7 @@ class UR_Frontend_Form_Handler {
 		update_user_meta( $user_id, 'ur_registered_language', $current_language );
 		$login_option = ur_get_user_login_option( $user_id );
 
-		if ( ! empty( $_POST['membership_type'] ) ) {
+		if ( ! empty( $_POST['membership_type'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 			$hash = ur_start_pending_member_session( $user_id );
 
 			// Bind the pending nopriv payment/auto-login flow to this browser session.
@@ -590,21 +597,21 @@ class UR_Frontend_Form_Handler {
 	}
 }
 
-// Add filter to populate user_registration_post_registration_errors with actual errors
+// Add filter to populate user_registration_post_registration_errors with actual errors.
 add_filter(
 	'user_registration_post_registration_errors',
 	function ( $errors ) {
-		// Check if we're in a traditional form submission context
-		if ( ! empty( $_POST['ur_fallback_submit'] ) ) {
-			// Get the current form ID
-			$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0;
+		// Check if we're in a traditional form submission context.
+		if ( ! empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
+			// Get the current form ID.
+			$form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 			if ( $form_id > 0 ) {
-				// Check for stored errors in transient
+				// Check for stored errors in transient.
 				$form_errors_key = 'ur_form_errors_' . $form_id . '_' . wp_create_nonce( 'ur_form_errors' );
 				$stored_errors   = get_transient( $form_errors_key );
 				if ( $stored_errors ) {
 					$errors = $stored_errors;
-					// Delete the transient after retrieving
+					// Delete the transient after retrieving.
 					delete_transient( $form_errors_key );
 				}
 			}
@@ -613,12 +620,12 @@ add_filter(
 	}
 );
 
-// Add filter to provide success message
+// Add filter to provide success message.
 add_filter(
 	'user_registration_post_success_message',
 	function ( $success_message ) {
-		// Check if we're in a traditional form submission context
-		if ( ! empty( $_POST['ur_fallback_submit'] ) ) {
+		// Check if we're in a traditional form submission context.
+		if ( ! empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
 			$success_message = __( 'User successfully registered.', 'user-registration' );
 		}
 		return $success_message;

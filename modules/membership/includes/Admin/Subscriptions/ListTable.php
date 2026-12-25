@@ -1,4 +1,9 @@
 <?php
+/**
+ * ListTable.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Subscriptions;
 
@@ -14,8 +19,14 @@ if ( ! class_exists( 'UR_Base_Layout' ) ) {
 	include_once dirname( UR_PLUGIN_FILE ) . '/includes/admin/class-ur-admin-base-layout.php';
 }
 
+/**
+ * ListTable class.
+ */
 class ListTable extends \UR_List_Table {
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->post_type       = 'ur_membership';
 		$this->page            = 'user-registration-subscriptions';
@@ -46,14 +57,27 @@ class ListTable extends \UR_List_Table {
 		UR_Base_Layout::no_items( 'Subscriptions' );
 	}
 
+	/**
+	 * Get duplicate link.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function get_duplicate_link( $subscription ) {
 		return '';
 	}
 
+	/**
+	 * Get edit links.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function get_edit_links( $subscription ) {
 		return admin_url( "admin.php?page={$this->page}&action=edit&id={$subscription->ID}" );
 	}
 
+	/**
+	 * Get columns.
+	 */
 	public function get_columns() {
 		return apply_filters(
 			'ur_membership_subscriptions_list_table_columns',
@@ -68,10 +92,18 @@ class ListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Get hidden columns.
+	 */
 	public function get_hidden_columns() {
 		return array();
 	}
 
+	/**
+	 * Column id.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function column_id( $subscription ) {
 		$edit_link = $this->get_edit_links( $subscription );
 		foreach ( $this->get_row_actions( $subscription ) as $action => $link ) {
@@ -85,6 +117,11 @@ class ListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Column user id.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function column_user_id( $subscription ) {
 		$user              = get_user( $subscription->user_id );
 		$first_name        = get_user_meta( $subscription->user_id, 'first_name', true );
@@ -112,6 +149,11 @@ class ListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Column item id.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function column_item_id( $subscription ) {
 		$membership = ( new MembershipRepository() )->get_single_membership_by_ID( $subscription->item_id );
 		if ( ! $membership ) {
@@ -124,14 +166,29 @@ class ListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Column start date.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function column_start_date( $subscription ) {
 		return date_i18n( get_option( 'date_format' ), strtotime( $subscription->start_date ) );
 	}
 
+	/**
+	 * Column next billing date.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function column_next_billing_date( $subscription ) {
 		return date_i18n( get_option( 'date_format' ), strtotime( $subscription->next_billing_date ) );
 	}
 
+	/**
+	 * Column status.
+	 *
+	 * @param mixed $subscription Subscription.
+	 */
 	public function column_status( $subscription ) {
 		$pending_cancel_date = get_user_meta( $subscription->user_id, 'urm_pending_cancel_' . $subscription->ID, true );
 
@@ -166,17 +223,20 @@ class ListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Prepare items.
+	 */
 	public function prepare_items() {
 		$this->prepare_column_headers();
 
 		$per_page     = $this->get_items_per_page( $this->get_items_per_page_key(), 20 );
 		$current_page = $this->get_pagenum();
-		$orderby      = isset( $_GET['orderby'] ) ? sanitize_text_field( wp_unslash( $_GET['orderby'] ) ) : 'ID';
-		$order        = isset( $_GET['order'] ) ? sanitize_text_field( wp_unslash( $_GET['order'] ) ) : 'DESC';
+		$orderby      = isset( $_GET['orderby'] ) ? sanitize_text_field( wp_unslash( $_GET['orderby'] ) ) : 'ID'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+		$order        = isset( $_GET['order'] ) ? sanitize_text_field( wp_unslash( $_GET['order'] ) ) : 'DESC'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 
-		$search     = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
-		$membership = isset( $_GET['membership'] ) ? absint( wp_unslash( $_GET['membership'] ) ) : 0;
-		$status     = isset( $_GET['status'] ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : '';
+		$search     = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+		$membership = isset( $_GET['membership'] ) ? absint( wp_unslash( $_GET['membership'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
+		$status     = isset( $_GET['status'] ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list search, filter or sort; nothing is changed.
 
 		$args = array(
 			'page'     => $current_page,
@@ -221,7 +281,7 @@ class ListTable extends \UR_List_Table {
 	/**
 	 * Display Search Box
 	 *
-	 * @param $search_id
+	 * @param mixed $search_id Search id.
 	 *
 	 * @return void
 	 */
@@ -239,6 +299,11 @@ class ListTable extends \UR_List_Table {
 		<?php
 	}
 
+	/**
+	 * Get row actions.
+	 *
+	 * @param mixed $row Row.
+	 */
 	public function get_row_actions( $row ) {
 		$delete_url = wp_nonce_url(
 			admin_url( 'admin.php?page=user-registration-subscriptions&action=delete&id=' . $row->ID ),
@@ -255,6 +320,9 @@ class ListTable extends \UR_List_Table {
 		);
 	}
 
+	/**
+	 * Get bulk actions.
+	 */
 	protected function get_bulk_actions() {
 		return array(
 			'delete' => __( 'Delete', 'user-registration' ),
@@ -274,7 +342,7 @@ class ListTable extends \UR_List_Table {
 
 		$this->screen->render_screen_reader_content( 'heading_list' );
 		?>
-		<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() ); ?>">
+		<table class="wp-list-table <?php echo implode( ' ', $this->get_table_classes() );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>">
 				<?php $this->print_table_description(); ?>
 			<thead>
 			<tr>
@@ -285,7 +353,9 @@ class ListTable extends \UR_List_Table {
 			<tbody id="the-list"
 				<?php
 				if ( $singular ) {
+					// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					echo " data-wp-lists='list:$singular'";
+					// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 				}
 				?>
 				>
@@ -302,7 +372,7 @@ class ListTable extends \UR_List_Table {
 	 *
 	 * @since 4.1
 	 *
-	 * @param string $which
+	 * @param string $which Which.
 	 */
 	protected function display_tablenav( $which ) {
 		if ( 'top' === $which ) {
@@ -359,7 +429,7 @@ class ListTable extends \UR_List_Table {
 		$current              = $this->get_pagenum();
 		$removable_query_args = wp_removable_query_args();
 
-		$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] );
+		$current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 
 		$current_url = remove_query_arg( $removable_query_args, $current_url );
 
@@ -486,6 +556,6 @@ class ListTable extends \UR_List_Table {
 		}
 		$this->_pagination = "<div class='tablenav-pages{$page_class}'>$output</div>";
 
-		echo $this->_pagination;
+		echo $this->_pagination; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 	}
 }

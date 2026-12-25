@@ -16,7 +16,7 @@ if ( ! function_exists( 'ur_check_module_activation' ) ) {
 	/**
 	 * Check if provided module is activated or not.
 	 *
-	 * @param string Module key to check.
+	 * @param string $module Module key to check.
 	 *
 	 * @return bool
 	 */
@@ -429,7 +429,6 @@ if ( ! function_exists( 'ur_membership_install_required_pages' ) ) {
 		update_option( 'ur_membership_default_membership_field_name', $membership_field_name );
 
 		$membership_id = UR_Install::create_default_membership();
-		// $membership_group_id =  ::create_default_membership_group( array( array( 'ID' => "$membership_id" ) ) );
 
 		$pages                = apply_filters( 'user_registration_create_pages', array() );
 		$default_form_page_id = 0;
@@ -499,7 +498,7 @@ if ( ! function_exists( 'ur_get_all_roles' ) ) {
 
 		$roles = array();
 		if ( ! isset( $wp_roles ) ) {
-			$wp_roles = new WP_Roles();
+			$wp_roles = new WP_Roles(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Sets $wp_roles only when unset, as wp_roles() does.
 		}
 		$roles = $wp_roles->roles;
 
@@ -517,7 +516,9 @@ if ( ! function_exists( 'ur_get_all_roles' ) ) {
 
 if ( ! function_exists( 'check_membership_field_in_form' ) ) {
 	/**
-	 * check_membership_field_in_form
+	 * Check membership field in form.
+	 *
+	 * @param mixed $form_id Form id.
 	 *
 	 * @return bool
 	 */
@@ -575,13 +576,13 @@ if ( ! function_exists( 'urm_get_membership_process' ) ) {
 	/**
 	 * Get or initialize the membership process structure for a user.
 	 *
-	 * @param int $user_id
+	 * @param int $user_id User id.
 	 * @return array
 	 */
 	function urm_get_membership_process( $user_id ) {
 		$process = get_user_meta( $user_id, 'urm_membership_process', true );
 
-		// If nothing is stored, initialize fresh structure
+		// If nothing is stored, initialize fresh structure.
 		if ( empty( $process ) || ! is_array( $process ) ) {
 			$process = array(
 				'upgrade'  => array(),
@@ -592,7 +593,7 @@ if ( ! function_exists( 'urm_get_membership_process' ) ) {
 			return $process;
 		}
 
-		// Ensure all keys exist
+		// Ensure all keys exist.
 		if ( ! isset( $process['upgrade'] ) || ! is_array( $process['upgrade'] ) ) {
 			$process['upgrade'] = array();
 		}
@@ -660,7 +661,7 @@ if ( ! function_exists( 'urm_get_form_user_payments' ) ) {
 	 */
 	function urm_get_form_user_payments( $args ) {
 		if ( ! isset( $args['meta_query'] ) ) {
-			$args['meta_query'] = array( 'relation' => 'AND' );
+			$args['meta_query'] = array( 'relation' => 'AND' ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Payment status is only stored in user meta.
 		}
 		$args['meta_query'][] = array(
 			'key'     => 'ur_payment_status',
@@ -861,7 +862,7 @@ if ( ! function_exists( 'ur_membership_parse_display_date' ) ) {
 	 * Parse a membership date string that SubscriptionService formats as 'Y, F d'
 	 * (e.g. "2027, July 02") back into a timestamp.
 	 *
-	 * strtotime() can't reliably parse that format — it silently drops the year —
+	 * Strtotime() can't reliably parse that format — it silently drops the year —
 	 * so this tries the exact format first and falls back to strtotime() for any
 	 * other date string shape.
 	 *
@@ -892,6 +893,7 @@ $modules = array(
 
 foreach ( $modules as $module_key => $function_name ) {
 	if ( ! function_exists( $function_name ) ) {
+		// phpcs:ignore Squiz.PHP.Eval.Discouraged -- Legacy shims built only from the hardcoded $modules array above.
 		eval(
 			"
 		        function $function_name() {
@@ -901,4 +903,4 @@ foreach ( $modules as $module_key => $function_name ) {
 		);
 	}
 }
-// deprecating function code ends
+// deprecating function code ends.

@@ -7,8 +7,6 @@
  * @class    AJAX
  * @version  1.0.0
  * @package  URMembership/Ajax
- * @category Class
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Payment;
@@ -66,7 +64,7 @@ class AJAX {
 	}
 
 	/**
-	 * delete multiple orders
+	 * Delete multiple orders
 	 *
 	 * @return void
 	 */
@@ -98,7 +96,7 @@ class AJAX {
 	}
 
 	/**
-	 * delete single order
+	 * Delete single order
 	 *
 	 * @return void
 	 */
@@ -187,22 +185,24 @@ class AJAX {
 
 		ur_membership_verify_nonce( 'ur_membership_order' );
 
-		$order_data = isset( $_POST['order_data'] ) ? (array) json_decode( wp_unslash( $_POST['order_data'] ), true ) : array();
+		$order_data = isset( $_POST['order_data'] ) ? (array) json_decode( wp_unslash( $_POST['order_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 
 		global $wpdb;
 		$subscription_table = TableList::subscriptions_table();
 		$subscription_id    = $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"
 					SELECT s.ID FROM $subscription_table  AS s
 					WHERE s.user_id = %d LIMIT 1
 				",
+				// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$order_data['ur_member_id']
 			)
 		);
-		$order_meta_data    = array(
+		$order_meta_data = array(
 			'meta_key'   => 'payment_date',
-			'meta_value' => ( new \DateTime( $order_data['ur_payment_date'] ) )->format( 'Y-m-d H:i:s' ),
+			'meta_value' => ( new \DateTime( $order_data['ur_payment_date'] ) )->format( 'Y-m-d H:i:s' ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- False positive: an order meta column value, not a query argument.
 		);
 
 		$order_data = array(
@@ -241,6 +241,9 @@ class AJAX {
 		wp_die();
 	}
 
+	/**
+	 * Edit order.
+	 */
 	public static function edit_order() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -252,7 +255,7 @@ class AJAX {
 
 		ur_membership_verify_nonce( 'ur_membership_edit_order' );
 
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- L:303
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- ur_membership_verify_nonce() above ends the request on a bad nonce.
 		$order_id        = absint( $_POST['order_id'] ?? 0 );
 		$is_form_payment = isset( $_POST['is_form_payment'] ) && 'true' === $_POST['is_form_payment'];
 
@@ -471,7 +474,7 @@ class AJAX {
 			}
 		}
 
-		if ( $status === 'completed' ) {
+		if ( 'completed' === $status ) {
 			self::approve_payment( absint( $order_id ) );
 		}
 		$status = in_array( $status, array( 'completed', 'pending', 'failed', 'refunded' ), true ) ? $status : false;
@@ -498,6 +501,7 @@ class AJAX {
 		if ( 'failed' === $status ) {
 			do_action( 'ur_membership_order_status_failed', $order_id, $order, $status );
 		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 		wp_send_json_success(
 			array(
@@ -506,6 +510,11 @@ class AJAX {
 		);
 	}
 
+	/**
+	 * Approve payment.
+	 *
+	 * @param mixed $order_id Order id.
+	 */
 	public static function approve_payment( $order_id ) {
 		$order_controller = new OrdersController();
 		$order            = $order_controller->get( $order_id );

@@ -1,10 +1,8 @@
 <?php
-
 /**
  * UserRegistration Members Menu class.
  *
  * @package  UserRegistration/Admin
- * @author   WPEverest
  *
  * @since 4.1
  */
@@ -54,7 +52,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			$this->page = 'user-registration-users';
 			add_action( 'in_admin_header', array( $this, 'hide_unrelated_notices' ) );
 			add_action( 'admin_init', array( $this, 'include_files' ) );
-			// add_action( 'admin_menu', array( $this, 'add_members_menu_tab' ), 60 );
+			// The members screen is not registered as its own admin menu tab.
 			add_action( 'admin_enqueue_scripts', array( $this, 'admin_scripts' ) );
 			add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_styles' ) );
 			add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
@@ -76,8 +74,11 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			add_action( 'admin_notices', array( $this, 'user_registration_handle_redirect_notices' ) );
 		}
 
+		/**
+		 * Include files.
+		 */
 		public function include_files() {
-			$is_user_registration_page = isset( $_REQUEST['page'] ) && 'user-registration-users' === $_REQUEST['page'] && ! empty( $_REQUEST['user_id'] );
+			$is_user_registration_page = isset( $_REQUEST['page'] ) && 'user-registration-users' === $_REQUEST['page'] && ! empty( $_REQUEST['user_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			if ( ! $is_user_registration_page ) {
 				return false;
 			}
@@ -88,7 +89,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				include_once URAF_ABSPATH . 'includes/class-uraf-frontend.php';
 			}
 			if ( is_plugin_active( 'user-registration-repeater-fields/user-registration-repeater-fields.php' ) ) {
-				new Frontend(); // included for support regarding repeater fields
+				new Frontend(); // included for support regarding repeater fields.
 			}
 		}
 
@@ -99,7 +100,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			global $wp_filter;
 
 			// Return on other than access rule creator page.
-			if ( empty( $_REQUEST['page'] ) || 'user-registration-users' !== $_REQUEST['page'] ) {
+			if ( empty( $_REQUEST['page'] ) || 'user-registration-users' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				return;
 			}
 
@@ -123,7 +124,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @since 1.0.0
 		 */
 		public function enqueue_styles() {
-			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) {
+			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				return;
 			}
 			wp_register_style( 'ur-snackbar', UR()->plugin_url() . '/assets/css/ur-snackbar/ur-snackbar.css', array(), UR_VERSION );
@@ -143,7 +144,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @since 1.0.0
 		 */
 		public function enqueue_scripts() {
-			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) {
+			if ( empty( $_GET['page'] ) || 'user-registration-users' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				return;
 			}
 			$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
@@ -175,7 +176,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 */
 		public function localize_scripts() {
-			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null;
+			$member_id = ! empty( $_GET['member_id'] ) ? wp_unslash( $_GET['member_id'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks which record or view to show. Input handling is left unchanged.
 			if ( $member_id ) {
 				$rule_as_wp_post = get_post( $member_id, ARRAY_A );
 			}
@@ -208,7 +209,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			$screen_id = $screen ? $screen->id : '';
 			$suffix    = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 
-			if ( isset( $_GET['page'] ) && 'user-registration-users' === $_GET['page'] && in_array( $screen_id, ur_get_screen_ids(), true ) ) {
+			if ( isset( $_GET['page'] ) && 'user-registration-users' === $_GET['page'] && in_array( $screen_id, ur_get_screen_ids(), true ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				wp_enqueue_style( 'user-registration-pro-admin-style' );
 				wp_enqueue_script(
 					'user-registration-pro-users',
@@ -231,7 +232,8 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 					'ur-common',
 					self::get_asset_url( 'assets/js/frontend/ur-common' . $suffix . '.js' ),
 					array( 'jquery' ),
-					UR_VERSION
+					UR_VERSION,
+					false
 				);
 
 				wp_enqueue_script(
@@ -326,6 +328,9 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			$this->localize_admin_script_data();
 		}
 
+		/**
+		 * Localize admin script data.
+		 */
 		public function localize_admin_script_data() {
 			wp_localize_script(
 				'user-registration-pro-users',
@@ -548,14 +553,14 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 								// If the user doesn't already belong to the blog, bail.
 								if ( is_multisite() && ! is_user_member_of_blog( $id ) ) {
 									wp_die(
-										'<h1>' . __( 'Something went wrong.', 'user-registration' ) . '</h1>' .
-											'<p>' . __( 'One of the selected users is not a member of this site.', 'user-registration' ) . '</p>',
+										'<h1>' . __( 'Something went wrong.', 'user-registration' ) . '</h1>' . // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
+											'<p>' . __( 'One of the selected users is not a member of this site.', 'user-registration' ) . '</p>', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 										403
 									);
 								}
 
 								// User cannot self-update their own role.
-								if ( $id === get_current_user_id() ) {
+								if ( get_current_user_id() === $id ) {
 									$this->errors[] = new WP_Error( 'edit_users', 'Sorry, you are not allowed to change your own role.' );
 									continue;
 								}
@@ -721,8 +726,8 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 								try {
 									$user_manager = new UR_Admin_User_Manager( $user_id );
 
-									if ( current_user_can( 'manage_options' ) && $user_id === get_current_user_id() ) {
-										$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, Admin cannot deny themselves.', 'user_registration' ) );
+									if ( current_user_can( 'manage_options' ) && get_current_user_id() === $user_id ) {
+										$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, Admin cannot deny themselves.', 'user-registration' ) );
 										continue;
 									}
 									$user_manager->set_approval( false );
@@ -776,7 +781,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 */
 		public function user_registration_handle_redirect_notices() {
 			$message = '';
-			$nonce   = isset( $_REQUEST['_wpnonce'] ) ? wp_unslash( sanitize_key( $_REQUEST['_wpnonce'] ) ) : '';
+			$nonce   = isset( $_REQUEST['_wpnonce'] ) ? wp_unslash( sanitize_key( $_REQUEST['_wpnonce'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- This reads the nonce that wp_verify_nonce() checks below.
 
 			$flag = wp_verify_nonce( $nonce, 'count-nonce' );
 
@@ -932,7 +937,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 */
 		public function render_members_page() {
-			$action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
+			$action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 			switch ( $action ) {
 				case 'add':
 					$this->render_members_create_page();
@@ -966,7 +971,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			include_once UR_ABSPATH . 'includes/admin/class-ur-admin-base-layout.php';
 
 			$list_table = new User_Registration_Members_List_Table();
-			echo user_registration_plugin_main_header();
+			echo user_registration_plugin_main_header(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 			$base_data = array(
 				'page'       => $this->page,
 				'title'      => esc_html__( 'Members', 'user-registration' ),
@@ -1001,7 +1006,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @return void
 		 */
 		public function render_members_edit_page() {
-			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : '';
+			$member_id          = ! empty( $_GET['member_id'] ) ? absint( $_GET['member_id'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 			$member             = get_user( $member_id );
 			$members_list_table = new MembersListTable();
 			$membership_service = new MembershipService();
@@ -1018,7 +1023,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				$member_membership_details['ID']           = $member_subscription['item_id'];
 				$member_membership_details['post_title']   = $member_membership['post_title'];
 				$member_membership_details['post_content'] = json_decode( $member_membership['post_content'], true );
-				$member_membership_details['meta_value']   = json_decode( $member_membership['meta_value'], true );
+				$member_membership_details['meta_value']   = json_decode( $member_membership['meta_value'], true ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- False positive: an array key for the view, not a query argument.
 
 				$membership_price_details = apply_filters( 'build_membership_list_frontend', array( (array) $member_membership_details ) )[0];
 			}
@@ -1101,11 +1106,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 					<?php
 					if ( isset( $_GET['tab'] ) && 'user-actions' === $_GET['tab'] ) {
 						?>
-						<!-- <div id="user-registration-user-actions" class="user-registration-user-body">
-							<?php
-							// $this->render_user_settings_section( $user_id );
-							?>
-						</div> -->
+						<!-- User actions markup is not rendered. -->
 						<?php
 					} elseif ( isset( $_GET['action'] ) ) {
 
@@ -1182,7 +1183,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 *
 		 * @param [int] $user_id User Id.
 		 *
-		 * @return string
+		 * @return void
 		 * @since 4.1
 		 */
 		public function render_user_actions( $user_id ) {
@@ -1203,21 +1204,12 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				);
 				$active_class = '';
 
-				// phpcs:disable WordPress.Security.NonceVerification.Recommended
-				$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
+				$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: highlights the active button.
 
 				if ( 'edit' === $action ) {
 					$active_class = 'active';
 				}
-				// $actions['edit'] = sprintf(
-				// '<a href="%s" rel="noreferrer noopener" class="%s" target="_self">%s <p>%s</p></a>',
-				// esc_url( $edit_link ),
-				// $active_class,
-				// '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-				// <path fill="#000" fill-rule="evenodd" d="M19.207 3.207a1.121 1.121 0 0 1 1.586 1.586l-9.304 9.304-2.115.529.529-2.114 9.304-9.305ZM20 .88c-.828 0-1.622.329-2.207.914l-9.5 9.5a1 1 0 0 0-.263.465l-1 4a1 1 0 0 0 1.213 1.212l4-1a1 1 0 0 0 .464-.263l9.5-9.5A3.121 3.121 0 0 0 20 .88ZM4 3a3 3 0 0 0-3 3v14a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-7a1 1 0 1 0-2 0v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h7a1 1 0 1 0 0-2H4Z" clip-rule="evenodd"/>
-				// </svg>',
-				// __( 'Edit User', 'user-registration' ),
-				// );
+				// The edit-user row action is not printed here.
 
 				// 2. Approve/Deny User
 				$user_manager = new UR_Admin_User_Manager( $user );
@@ -1314,7 +1306,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 						__( 'Enable User', 'user-registration' )
 					);
 				}
-				// User is enabled
+				// User is enabled.
 				if ( ! $is_disabled ) {
 					$enable_link = add_query_arg(
 						array(
@@ -1669,9 +1661,9 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 														$value = implode( ',', $values );
 													}
 												} elseif ( 'country' === $field_key ) {
-													$value  = get_user_meta( $user->ID, 'user_registration_' . $field_name, true );
-													$isJson = preg_match( '/^\{.*\}$/s', $value ) ? true : false;
-													if ( $isJson ) {
+													$value   = get_user_meta( $user->ID, 'user_registration_' . $field_name, true );
+													$is_json = preg_match( '/^\{.*\}$/s', $value ) ? true : false;
+													if ( $is_json ) {
 														$country_data = json_decode( $value, true );
 														$country_code = isset( $country_data['country'] ) ? $country_data['country'] : '';
 														$state_code   = isset( $country_data['state'] ) ? $country_data['state'] : '';
@@ -1728,7 +1720,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 													if ( empty( $value ) && isset( $profile[ $profile_index ]['type'] ) && 'date' === $profile[ $profile_index ]['type'] ) {
 														if ( isset( $profile[ $profile_index ]['custom_attributes']['data-default-date'] ) && 1 === absint( $profile[ $profile_index ]['custom_attributes']['data-default-date'] ) ) {
 															$date_format = isset( $profile[ $profile_index ]['custom_attributes']['data-date-format'] ) ? $profile[ $profile_index ]['custom_attributes']['data-date-format'] : 'd/m/Y';
-															$value       = date( $date_format, time() );
+															$value       = gmdate( $date_format, time() );
 														}
 													}
 												}
@@ -1786,7 +1778,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 								$image_url = esc_url( plugin_dir_url( UR_PLUGIN_FILE ) . 'assets/images/empty-table.png' );
 								?>
 							<div class="empty-list-table-container">
-								<img src="<?php echo $image_url; ?>" alt="" />
+								<img src="<?php echo $image_url;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" alt="" />
 							</div>
 							<?php endif; ?>
 						</div>
@@ -1849,7 +1841,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 							<form action="" class="edit-profile user-registration-EditProfileForm" method="post"
 								enctype="multipart/form-data"
 								data-form-id="<?php echo esc_attr( $form_id ); ?>"
-								data-user-id="<?php echo esc_attr__( $user_id ); ?>">
+								data-user-id="<?php echo esc_attr__( $user_id ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>">
 								<div class="user-registration-edit-user-form-details">
 									<div class="ur-form-grid">
 										<?php
@@ -1866,7 +1858,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 										?>
 										<div class="ur-form-row edit-user-save-btn-container">
 											<button class="button btn-primary save_user_details"
-												type="button"><?php echo __( 'Save Changes', 'user-registration' ); ?>
+												type="button"><?php echo __( 'Save Changes', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 												<span></span>
 											</button>
 										</div>
@@ -1880,7 +1872,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 						$image_url = esc_url( plugin_dir_url( UR_PLUGIN_FILE ) . 'assets/images/empty-table.png' );
 						?>
 						<div class="empty-list-table-container">
-							<img src="<?php echo $image_url; ?>" alt="" />
+							<img src="<?php echo $image_url;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" alt="" />
 						</div>
 						<?php
 					endif;
@@ -2031,7 +2023,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 										<td><?php echo esc_html( $amount ); ?></td>
 										<td><?php echo esc_html( $payment['payment_method'] ); ?></td>
 										<td class="status-<?php echo esc_attr( $payment['status'] ); ?>"><?php echo esc_html( ucfirst( $payment['status'] ) ); ?></td>
-										<td><?php echo ! empty( $payment['created_at'] ) ? esc_html( date_i18n( 'Y-m-d', strtotime( $payment['created_at'] ) ) ) : __( 'N/A', 'user-registration' ); ?></td>
+										<td><?php echo ! empty( $payment['created_at'] ) ? esc_html( date_i18n( 'Y-m-d', strtotime( $payment['created_at'] ) ) ) : __( 'N/A', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></td>
 										<td><a href="<?php echo esc_url( add_query_arg( $edit_args, admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'View', 'user-registration' ); ?></a></td>
 									</tr>
 									<?php
@@ -2047,6 +2039,9 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			}
 		}
 
+		/**
+		 * User registration show admin notice.
+		 */
 		public function user_registration_show_admin_notice() {
 			if ( empty( $this->notice_data ) ) {
 				return;

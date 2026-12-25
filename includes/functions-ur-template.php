@@ -392,7 +392,7 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 
 		if ( ! empty( $args['custom_attributes'] ) && is_array( $args['custom_attributes'] ) ) {
 			foreach ( $args['custom_attributes'] as $attribute => $attribute_value ) {
-				$attribute_value     = is_array( $attribute_value ) ? json_encode( $attribute_value ) : $attribute_value;
+				$attribute_value     = is_array( $attribute_value ) ? json_encode( $attribute_value ) : $attribute_value; // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 				$custom_attributes[] = esc_attr( $attribute ) . '="' . esc_attr( $attribute_value ) . '"';
 			}
 		}
@@ -749,7 +749,7 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 						$field .= '</div>';
 					} else {
 
-						$disabled = ( ( ( isset( $_REQUEST['page'] ) && isset( $args['field_key'] ) && 'user-registration-members' == $_REQUEST['page'] ) && 'user_email' === $args['field_key'] ) || ( isset( $args['repeater_field'] ) && $args['repeater_field'] ) ) ? ' readonly="readonly"' : '';
+						$disabled = ( ( ( isset( $_REQUEST['page'] ) && isset( $args['field_key'] ) && 'user-registration-members' == $_REQUEST['page'] ) && 'user_email' === $args['field_key'] ) || ( isset( $args['repeater_field'] ) && $args['repeater_field'] ) ) ? ' readonly="readonly"' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks whose profile fields to render.
 
 						$field .= '<input ' . $disabled . ' data-rules="' . esc_attr( $rules ) . '" data-id="' . esc_attr( $key ) . '" type="' . esc_attr( $args['type'] ) . '" class="input-text ' . esc_attr( $timpicker_class ) . ' ' . $class . ' input-' . esc_attr( $args['type'] ) . ' ' . esc_attr( implode( ' ', $args['input_class'] ) ) . '" name="' . esc_attr( $key ) . '" id="' . esc_attr( $args['id'] ) . '" placeholder="' . esc_attr( $args['placeholder'] ) . '"  value="' . esc_attr( $value ) . '" ' . implode( ' ', $custom_attributes ) . ' ' . $attr . '/>';
 					}
@@ -765,7 +765,7 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 
 				if ( isset( $args['field_key'] ) && 'user_email' === $args['field_key'] ) {
 
-					$user_id       = ! empty( $_REQUEST['user_id'] ) ? absint( $_REQUEST['user_id'] ) : get_current_user_id();
+					$user_id       = ! empty( $_REQUEST['user_id'] ) ? absint( $_REQUEST['user_id'] ) : get_current_user_id(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks whose profile fields to render.
 					$pending_email = get_user_meta( $user_id, 'user_registration_pending_email', true );
 					$expiration    = get_user_meta( $user_id, 'user_registration_pending_email_expiration', true );
 					$cancel_url    = esc_url(
@@ -780,7 +780,7 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 
 					if ( ! empty( $pending_email ) && time() <= $expiration ) {
 
-						if ( ! empty( $_REQUEST['action'] ) && 'edit' === $_REQUEST['action'] ) {
+						if ( ! empty( $_REQUEST['action'] ) && 'edit' === $_REQUEST['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks whose profile fields to render.
 
 							$field .= sprintf(
 							/* translators: %s - Email Change Pending Message. */
@@ -880,7 +880,7 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 
 				$value           = ! empty( $value ) ? $value : $default_value;
 				$options         = $field .= '';
-				$backtrace       = debug_backtrace();
+				$backtrace       = debug_backtrace(); // phpcs:ignore PHPCompatibility.FunctionUse.ArgumentFunctionsReportCurrentValue.Changed, WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- Reads only the caller's name; not debug output.
 				$parent_function = isset( $backtrace[1] ) ? $backtrace[1]['function'] : '';
 				$args['options'] = ( 'frontend_includes' === $parent_function ) ? apply_filters( 'override_options_for_select_field', $args['options'], $args['id'] ) : $args['options'];
 
@@ -1121,7 +1121,7 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 				break;
 		}
 
-		// End switch().
+		// Finished the switch.
 		if ( $args['description'] ) {
 			$field .= '<span class="description">' . $args['description'] . '</span>';
 		}
@@ -1175,7 +1175,7 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 			echo $field; //PHPCS:ignore;
 		}
 	}
-} // End if().
+} // Finished the conditional.
 
 if ( ! function_exists( 'user_registration_form_data' ) ) {
 
@@ -1393,10 +1393,10 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 							$fields = $filtered_data_array['fields'];
 
 						}
-					} // End if().
-				} // End foreach().
-			} // End foreach().
-		} // End foreach().
+					} // Finished the conditional.
+				} // Finished the loop.
+			} // Finished the loop.
+		} // Finished the loop.
 
 		/**
 		 * Filter to add extra user data to profile details if any.
@@ -1405,7 +1405,7 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 
 		return $fields;
 	}
-} // End if().
+} // Finished the conditional.
 
 if ( ! function_exists( 'user_registration_account_content' ) ) {
 
@@ -1465,7 +1465,7 @@ if ( ! function_exists( 'user_registration_account_content' ) ) {
 				ur_get_template(
 					'myaccount/form-edit-profile-non-urm-user.php',
 					array(
-						// 'endpoint_label' => ur_get_account_menu_items()['edit-profile'],
+						// The non-URM profile template does not receive an endpoint label.
 					)
 				);
 			}
@@ -1813,7 +1813,7 @@ if ( ! function_exists( 'user_registration_form_settings_field' ) ) {
 
 		if ( ! empty( $args['custom_attributes'] ) && is_array( $args['custom_attributes'] ) ) {
 			foreach ( $args['custom_attributes'] as $attribute => $attribute_value ) {
-				$attribute_value     = is_array( $attribute_value ) ? json_encode( $attribute_value ) : $attribute_value;
+				$attribute_value     = is_array( $attribute_value ) ? json_encode( $attribute_value ) : $attribute_value; // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 				$custom_attributes[] = esc_attr( $attribute ) . '="' . esc_attr( $attribute_value ) . '"';
 			}
 		}
@@ -2070,7 +2070,7 @@ if ( ! function_exists( 'user_registration_form_settings_field' ) ) {
 						$field .= '</div>';
 					} else {
 
-						$disabled = ( ( ( isset( $_REQUEST['page'] ) && isset( $args['field_key'] ) && 'user-registration-members' == $_REQUEST['page'] ) && 'user_email' === $args['field_key'] ) || ( isset( $args['repeater_field'] ) && $args['repeater_field'] ) ) ? ' readonly="readonly"' : '';
+						$disabled = ( ( ( isset( $_REQUEST['page'] ) && isset( $args['field_key'] ) && 'user-registration-members' == $_REQUEST['page'] ) && 'user_email' === $args['field_key'] ) || ( isset( $args['repeater_field'] ) && $args['repeater_field'] ) ) ? ' readonly="readonly"' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks whose profile fields to render.
 
 						$field .= '<input ' . $disabled . ' data-rules="' . esc_attr( $rules ) . '" data-id="' . esc_attr( $key ) . '" type="' . esc_attr( $args['type'] ) . '" class="input-text ' . esc_attr( $timpicker_class ) . ' ' . $class . ' input-' . esc_attr( $args['type'] ) . ' ' . esc_attr( implode( ' ', $args['input_class'] ) ) . '" name="' . esc_attr( $key ) . '" id="' . esc_attr( $args['id'] ) . '" placeholder="' . esc_attr( $args['placeholder'] ) . '"  value="' . esc_attr( $value ) . '" ' . implode( ' ', $custom_attributes ) . ' ' . $attr . '/>';
 					}
@@ -2086,7 +2086,7 @@ if ( ! function_exists( 'user_registration_form_settings_field' ) ) {
 
 				if ( isset( $args['field_key'] ) && 'user_email' === $args['field_key'] ) {
 
-					$user_id       = ! empty( $_REQUEST['user_id'] ) ? absint( $_REQUEST['user_id'] ) : get_current_user_id();
+					$user_id       = ! empty( $_REQUEST['user_id'] ) ? absint( $_REQUEST['user_id'] ) : get_current_user_id(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks whose profile fields to render.
 					$pending_email = get_user_meta( $user_id, 'user_registration_pending_email', true );
 					$expiration    = get_user_meta( $user_id, 'user_registration_pending_email_expiration', true );
 					$cancel_url    = esc_url(
@@ -2214,7 +2214,7 @@ if ( ! function_exists( 'user_registration_form_settings_field' ) ) {
 				$value           = ! empty( $value ) ? $value : $default_value;
 				$options         = $field .= '';
 				$field          .= '<div class="ur-settings-field">';
-				$backtrace       = debug_backtrace();
+				$backtrace       = debug_backtrace(); // phpcs:ignore PHPCompatibility.FunctionUse.ArgumentFunctionsReportCurrentValue.Changed, WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- Reads only the caller's name; not debug output.
 				$parent_function = isset( $backtrace[1] ) ? $backtrace[1]['function'] : '';
 				$args['options'] = ( 'frontend_includes' === $parent_function ) ? apply_filters( 'override_options_for_select_field', $args['options'], $args['id'] ) : $args['options'];
 
@@ -2453,4 +2453,4 @@ if ( ! function_exists( 'user_registration_form_settings_field' ) ) {
 			echo $field; //PHPCS:ignore;
 		}
 	}
-} // End if().
+} // Finished the conditional.

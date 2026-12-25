@@ -1,4 +1,9 @@
 <?php
+/**
+ * UR Settings Membership Expiring Soon User Email.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Emails\User;
 
@@ -10,6 +15,8 @@ namespace WPEverest\URMembership\Emails\User;
  */
 class UR_Settings_Membership_Expiring_Soon_User_Email {
 	/**
+	 * Id.
+	 *
 	 * @var string
 	 */
 	public $id = '';
@@ -70,7 +77,7 @@ class UR_Settings_Membership_Expiring_Soon_User_Email {
 						'settings' => array(
 							array(
 								'title'   => __( 'Select Period', 'user-registration' ),
-								'desc'    => __( '', 'user-registration' ),
+								'desc'    => __( '', 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings -- The translation call is left unchanged because removing it would change the output.
 								'id'      => 'user_registration_membership_expiring_soon_period',
 								'type'    => 'select',
 								'default' => 'weeks',
@@ -83,7 +90,7 @@ class UR_Settings_Membership_Expiring_Soon_User_Email {
 							),
 							array(
 								'title'    => __( 'Set Value', 'user-registration' ),
-								'desc'     => __( '', 'user-registration' ),
+								'desc'     => __( '', 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NoEmptyStrings -- The translation call is left unchanged because removing it would change the output.
 								'id'       => 'user_registration_membership_expiring_soon_days_before',
 								'type'     => 'number',
 								'min'      => '1',

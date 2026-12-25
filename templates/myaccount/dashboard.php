@@ -20,7 +20,7 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
-$layout = get_option( 'user_registration_my_account_layout', 'vertical' );
+$layout         = get_option( 'user_registration_my_account_layout', 'vertical' );
 $endpoint_label = ur_get_account_menu_items()['dashboard'];
 
 if ( 'vertical' === $layout ) {

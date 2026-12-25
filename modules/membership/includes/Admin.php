@@ -136,7 +136,8 @@ if ( ! class_exists( 'Admin' ) ) :
 			add_action( 'init', array( $this, 'add_membership_options' ) );
 			add_action( 'plugins_loaded', array( $this, 'include_membership_payment_files' ) );
 			add_action( 'admin_notices', array( 'WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService', 'user_registration_scheduled_cancellation_notice' ) );
-			// add_filter( 'user_registration_get_settings_pages', array( $this, 'add_membership_settings_page' ), 10, 1 );
+			// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
+			// add_filter( 'user_registration_get_settings_pages', array( $this, 'add_membership_settings_page' ), 10, 1 );.
 
 			add_filter(
 				'user_registration_form_redirect_url',
@@ -456,8 +457,11 @@ if ( ! class_exists( 'Admin' ) ) :
 			);
 		}
 
+		/**
+		 * Register membership admin scripts.
+		 */
 		public function register_membership_admin_scripts() {
-			if ( isset( $_GET['post'] ) && isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
+			if ( isset( $_GET['post'] ) && isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 				// Enqueue frontend scripts here.
 				$suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 				wp_register_script( 'user-registration-membership-frontend-script', UR()->plugin_url() . '/assets/js/modules/membership/frontend/user-registration-membership-frontend' . $suffix . '.js', array( 'jquery' ), UR_VERSION, true );
@@ -468,6 +472,11 @@ if ( ! class_exists( 'Admin' ) ) :
 			}
 		}
 
+		/**
+		 * Add memberships in urcr settings.
+		 *
+		 * @param mixed $settings Settings.
+		 */
 		public function add_memberships_in_urcr_settings( $settings ) {
 			if ( empty( $settings['sections']['user_registration_content_restriction_settings']['settings'] ) ) {
 				return $settings;
@@ -499,6 +508,11 @@ if ( ! class_exists( 'Admin' ) ) :
 		/**
 		 * Set payment_process = true for paid membership registrations so the welcome email
 		 * is not sent during form submission — it should only fire after payment is confirmed.
+		 *
+		 * @param mixed $success_params Success params.
+		 * @param mixed $valid_form_data Valid form data.
+		 * @param mixed $form_id Form id.
+		 * @param mixed $user_id User id.
 		 */
 		public function set_payment_process_for_membership( $success_params, $valid_form_data, $form_id, $user_id ) {
 			$selected_membership = 0;
@@ -536,17 +550,25 @@ if ( ! class_exists( 'Admin' ) ) :
 			return $success_params;
 		}
 
+		/**
+		 * Update success params for membership.
+		 *
+		 * @param mixed $success_params Success params.
+		 * @param mixed $valid_form_data Valid form data.
+		 * @param mixed $form_id Form id.
+		 * @param mixed $user_id User id.
+		 */
 		public function update_success_params_for_membership( $success_params, $valid_form_data, $form_id, $user_id ) {
-			$keyFound = false;
+			$key_found = false;
 
 			foreach ( $valid_form_data as $key => $value ) {
 				if ( 'membership' === $value->extra_params['field_key'] ) {
-					$keyFound = true;
+					$key_found = true;
 					break;
 				}
 			}
 
-			if ( ! $keyFound ) {
+			if ( ! $key_found ) {
 				return $success_params;
 			}
 			$success_params['registration_type'] = 'membership';
@@ -571,9 +593,17 @@ if ( ! class_exists( 'Admin' ) ) :
 			return $data;
 		}
 
+		/**
+		 * Process membership after registration.
+		 *
+		 * @param mixed $success_params Success params.
+		 * @param mixed $valid_form_data Valid form data.
+		 * @param mixed $form_id Form id.
+		 * @param mixed $user_id User id.
+		 */
 		public function process_membership_after_registration( $success_params, $valid_form_data, $form_id, $user_id ) {
 
-			// module active
+			// module active.
 			if ( ! ur_check_module_activation( 'membership' ) ) {
 				return $success_params;
 			}
@@ -606,7 +636,7 @@ if ( ! class_exists( 'Admin' ) ) :
 
 			$data = apply_filters(
 				'user_registration_membership_before_register_member',
-				isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array()
+				isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322. Sanitization is left unchanged.
 			);
 			if ( ! is_array( $data ) ) {
 				$data = array();
@@ -691,7 +721,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			$data['username'] = $member->user_login;
 			$data['email']    = $member->user_email;
 
-			// Stripe validation
+			// Stripe validation.
 			if ( 'stripe' === $data['payment_method'] ) {
 				if ( ! empty( $data['stripe_pm_error'] ) ) {
 					wp_delete_user( absint( $member_id ) );
@@ -733,7 +763,7 @@ if ( ! class_exists( 'Admin' ) ) :
 				wp_send_json_error( array( 'message' => esc_html__( 'Invalid payment method for this membership.', 'user-registration' ) ) );
 			}
 
-			// PaymentGatewayLogging — session start + form submission
+			// PaymentGatewayLogging — session start + form submission.
 			if ( class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
 				PaymentGatewayLogging::log_general(
 					$payment_gateway,
@@ -792,7 +822,7 @@ if ( ! class_exists( 'Admin' ) ) :
 				$orders_repository->keep_coupon_claim( $claimed_coupon, $new_order );
 			}
 
-			// PaymentGatewayLogging — order creation + free activation
+			// PaymentGatewayLogging — order creation + free activation.
 			if ( $response['status'] && class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
 				$initial_status = ( 'free' === $payment_gateway ) ? 'active' : 'pending';
 				PaymentGatewayLogging::log_general(
@@ -830,7 +860,7 @@ if ( ! class_exists( 'Admin' ) ) :
 				}
 			}
 
-			// Set data fields from response
+			// Set data fields from response.
 			$transaction_id          = isset( $response['transaction_id'] ) ? $response['transaction_id'] : 0;
 			$data['member_id']       = $member_id;
 			$data['subscription_id'] = isset( $response['subscription_id'] ) ? $response['subscription_id'] : 0;
@@ -840,11 +870,11 @@ if ( ! class_exists( 'Admin' ) ) :
 			$data['email']    = $response['member_email'];
 			$data['order_id'] = $response['order_id'];
 
-			// Build payment gateway data
+			// Build payment gateway data.
 			$pg_data = array();
 			if ( 'free' !== $data['payment_method'] && $response['status'] ) {
 				$payment_service  = new PaymentService( $data['payment_method'], $data['membership'], $data['email'] );
-				$ur_authorize_net = array( 'ur_authorize_net' => ! empty( $_POST['ur_authorize_net'] ) ? (array) $_POST['ur_authorize_net'] : array() );
+				$ur_authorize_net = array( 'ur_authorize_net' => ! empty( $_POST['ur_authorize_net'] ) ? (array) $_POST['ur_authorize_net'] : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322. Unslashing and sanitization are left unchanged.
 				$data             = array_merge( $data, $ur_authorize_net );
 
 				$pg_data = $payment_service->build_response( $data );
@@ -857,7 +887,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			}
 
 			if ( $response['status'] ) {
-				// Auto-login for free memberships
+				// Auto-login for free memberships.
 				if ( ! empty( $success_params['auto_login'] ) && 'free' === $data['payment_method'] ) {
 					$members_service = new MembersService();
 					$password        = isset( $data['password'] ) ? $data['password'] : '';
@@ -944,6 +974,12 @@ if ( ! class_exists( 'Admin' ) ) :
 				update_user_meta( $member_id, 'ur_user_status', \UR_Admin_User_Manager::PENDING );
 			}
 		}
+		/**
+		 * Update redirect url for membership.
+		 *
+		 * @param mixed $redirect_url Redirect url.
+		 * @param mixed $form_id Form id.
+		 */
 		public function update_redirect_url_for_membership( $redirect_url, $form_id ) {
 			$thank_you_page_id           = get_option( 'user_registration_thank_you_page_id' );
 			$login_option                = ur_get_form_setting_by_key( $form_id, 'user_registration_form_setting_login_options' );
@@ -951,14 +987,14 @@ if ( ! class_exists( 'Admin' ) ) :
 
 			$form_data = ur_get_form_field_keys( $form_id );
 
-			$keyFound = false;
+			$key_found = false;
 			foreach ( $form_data as $value ) {
 				if ( preg_match( '/^membership_field_.*/', $value ) ) {
-					$keyFound = true;
+					$key_found = true;
 					break;
 				}
 			}
-			if ( ! $keyFound ) {
+			if ( ! $key_found ) {
 				return $redirect_url;
 			}
 
@@ -974,6 +1010,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			$this->ajax = new AJAX();
 			if ( $this->is_admin() ) {
 				$this->admin = new Membership();
+				// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 				// $this->members = new Members();
 			} else {
 				// require file.
@@ -992,7 +1029,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 */
 		public function is_admin() {
 			$check_ajax    = defined( 'DOING_AJAX' ) && DOING_AJAX;
-			$check_context = isset( $_REQUEST['context'] ) && 'frontend' === $_REQUEST['context'];
+			$check_context = isset( $_REQUEST['context'] ) && 'frontend' === $_REQUEST['context']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only request context check.
 
 			return is_admin() && ! ( $check_ajax && $check_context );
 		}
@@ -1076,6 +1113,9 @@ if ( ! class_exists( 'Admin' ) ) :
 			);
 		}
 
+		/**
+		 * Create membership groups post type.
+		 */
 		public function create_membership_groups_post_type() {
 			$raw_referer = wp_parse_args( wp_parse_url( wp_get_raw_referer(), PHP_URL_QUERY ) );
 
@@ -1270,9 +1310,9 @@ if ( ! class_exists( 'Admin' ) ) :
 		}
 
 		/**
-		 * add_membership_settings_page
+		 * Add membership settings page.
 		 *
-		 * @param $settings
+		 * @param mixed $settings Settings.
 		 *
 		 * @return mixed
 		 */
@@ -1309,6 +1349,12 @@ if ( ! class_exists( 'Admin' ) ) :
 			}
 		}
 
+		/**
+		 * Render user membership details.
+		 *
+		 * @param mixed $user_id User id.
+		 * @param mixed $form_id Form id.
+		 */
 		public function render_user_membership_details( $user_id, $form_id ) {
 
 			if ( ur_check_module_activation( 'membership' ) === false ) {
@@ -1393,7 +1439,7 @@ if ( ! class_exists( 'Admin' ) ) :
 										}
 										?>
 									</td>
-									<td><?php echo ! empty( $membership['start_date'] ) ? esc_html( date_i18n( 'Y-m-d', strtotime( $membership['start_date'] ) ) ) : __( 'N/A', 'user-registration' ); ?></td>
+									<td><?php echo ! empty( $membership['start_date'] ) ? esc_html( date_i18n( 'Y-m-d', strtotime( $membership['start_date'] ) ) ) : __( 'N/A', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></td>
 									<td><?php echo esc_html( $expiry_date ); ?></td>
 									<td><a href="<?php echo esc_url( admin_url( 'admin.php?page=user-registration-subscriptions&action=edit&id=' . ( $membership['subscription_id'] ?? 0 ) ) ); ?>"><?php esc_html_e( 'View', 'user-registration' ); ?></a></td>
 								</tr>

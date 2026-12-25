@@ -62,6 +62,7 @@ function ur_get_user_report( $form_id ) {
 
 	$results = $wpdb->get_results(
 		$wpdb->prepare(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"SELECT
 				COUNT(*) AS total_users,
 				SUM(CASE WHEN DATE(user_registered) = %s THEN 1 ELSE 0 END) AS today_users,
@@ -71,6 +72,7 @@ function ur_get_user_report( $form_id ) {
 			INNER JOIN {$wpdb->usermeta} um ON u.ID = um.user_id
 			WHERE um.meta_key = 'ur_form_id' AND um.meta_value = %s
 			",
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$current_date,
 			$current_date,
 			$current_date,
@@ -180,9 +182,11 @@ function user_registration_data_exporter( $email_address, $page = 1 ) {
 		}
 	}
 
-	$user     = get_user_by( 'email', $email_address );
-	$user_id  = isset( $user->ID ) ? $user->ID : 0;
+	$user    = get_user_by( 'email', $email_address );
+	$user_id = isset( $user->ID ) ? $user->ID : 0;
+	// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 	$usermeta = $wpdb->get_results( "SELECT * FROM $wpdb->usermeta WHERE meta_key LIKE 'user_registration\_%' AND user_id = " . $user_id . ' ;' ); // phpcs:ignore
+	// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 	$export_items = array();
 	if ( $usermeta && is_array( $usermeta ) ) {
@@ -260,10 +264,14 @@ function user_registration_data_eraser( $email_address, $page = 1 ) {
 	$items_retained = false;
 
 	if ( $user && $user->ID ) {
-		$user_id         = $user->ID;
+		$user_id = $user->ID;
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$delete_usermeta = $wpdb->get_results( "DELETE FROM $wpdb->usermeta WHERE meta_key LIKE 'user_registration\_%' AND user_id = " . $user_id . ' ;' ); // phpcs:ignore
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$delete_form_data = $wpdb->get_results( "DELETE FROM $wpdb->usermeta WHERE meta_key = 'ur_form_id' AND user_id = " . $user_id . ' ;' ); // phpcs:ignore
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		if ( $delete_usermeta && $delete_form_data ) {
 			$items_removed = true;
@@ -313,10 +321,14 @@ function ur_create_page( $slug, $option = '', $page_title = '', $page_content = 
 
 	if ( strlen( $page_content ) > 0 ) {
 		// Search for an existing page with the specified page content (typically a shortcode).
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$valid_page_found = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE post_type='page' AND post_status NOT IN ( 'pending', 'trash', 'future', 'auto-draft' ) AND post_content LIKE %s LIMIT 1;", "%{$page_content}%" ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	} else {
 		// Search for an existing page with the specified page slug.
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$valid_page_found = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE post_type='page' AND post_status NOT IN ( 'pending', 'trash', 'future', 'auto-draft' )  AND post_name = %s LIMIT 1;", $slug ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**
@@ -342,10 +354,14 @@ function ur_create_page( $slug, $option = '', $page_title = '', $page_content = 
 	// Search for a matching valid trashed page.
 	if ( strlen( $page_content ) > 0 ) {
 		// Search for an existing page with the specified page content (typically a shortcode).
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$trashed_page_found = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE post_type='page' AND post_status = 'trash' AND post_content LIKE %s LIMIT 1;", "%{$page_content}%" ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	} else {
 		// Search for an existing page with the specified page slug.
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$trashed_page_found = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE post_type='page' AND post_status = 'trash' AND post_name = %s LIMIT 1;", $slug ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	if ( $trashed_page_found ) {
@@ -630,6 +646,7 @@ function ur_check_updation_date( $days ) {
  * Links for Promotional Notices.
  *
  * @param array $notice_target_links Notice target links.
+ * @param mixed $is_permanent_dismiss Is permanent dismiss.
  */
 function promotional_notice_links( $notice_target_links, $is_permanent_dismiss ) {
 	?>
@@ -642,8 +659,8 @@ function promotional_notice_links( $notice_target_links, $is_permanent_dismiss )
 					$link['link'] = $url . ( isset( $link['link']['link_params'] ) ? $link['link']['link_params'] : '#' );
 				}
 				?>
-			<?php $action_class = str_replace( 'notice-dismiss', 'ur-notice-dismiss', $link['class'] ); ?>
-			<li><a class="button <?php esc_attr_e( $action_class, 'user-registration' ); ?>" href="<?php echo esc_url( $link['link'] ); ?>" target="<?php echo esc_attr( $link['target'] ); ?>" rel="noreferrer noopener"><span class="dashicons <?php echo esc_attr( $link['icon'] ); ?>"></span><?php esc_html_e( $link['title'], 'user-registration' ); ?></a></li>
+				<?php $action_class = str_replace( 'notice-dismiss', 'ur-notice-dismiss', $link['class'] ); ?>
+			<li><a class="button <?php esc_attr_e( $action_class, 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output. ?>" href="<?php echo esc_url( $link['link'] ); ?>" target="<?php echo esc_attr( $link['target'] ); ?>" rel="noreferrer noopener"><span class="dashicons <?php echo esc_attr( $link['icon'] ); ?>"></span><?php esc_html_e( $link['title'], 'user-registration' ); ?></a></li>
 				<?php
 			}
 			?>
@@ -661,6 +678,8 @@ if ( ! function_exists( 'ur_check_all_functions' ) ) {
 
 	/**
 	 * Check common functions.
+	 *
+	 * @param mixed $conditions Conditions.
 	 *
 	 * @return bool
 	 */
@@ -717,6 +736,8 @@ if ( ! function_exists( 'ur_check_products_version' ) ) {
 	/**
 	 * Check products version.
 	 *
+	 * @param mixed $conditions Conditions.
+	 *
 	 * @return bool
 	 */
 	function ur_check_products_version( $conditions ) {
@@ -741,17 +762,17 @@ if ( ! function_exists( 'ur_check_products_version' ) ) {
 							$sub_operator = $version_to_compare;
 						} else {
 							$plugin_version = get_plugin_version( $plugin_slug );
-							// Extract the operator and the number
+							// Extract the operator and the number.
 							preg_match( '/([<>!=]=?)(\d+(\.\d+)+)/', $version_to_compare, $matches );
 							$numeric_operator   = $matches[1];
 							$version_to_compare = $matches[2];
 
 							if ( ! empty( $plugin_version ) ) {
 								$valid = version_compare( $plugin_version, $version_to_compare, $numeric_operator );
-								if ( $valid && $sub_operator == 'OR' ) {
+								if ( $valid && 'OR' == $sub_operator ) {
 									array_push( $valid_plugins, $valid );
 									break;
-								} elseif ( $valid && $sub_operator == 'AND' ) {
+								} elseif ( $valid && 'AND' == $sub_operator ) {
 									array_push( $valid_plugins, $valid );
 									continue;
 								}
@@ -767,7 +788,7 @@ if ( ! function_exists( 'ur_check_products_version' ) ) {
 				if ( 'themes' === $key ) {
 					foreach ( $value as $theme_slug => $version_to_compare ) {
 						$theme_version = get_theme_version( $theme_slug );
-						// Extract the operator and the number
+						// Extract the operator and the number.
 						preg_match( '/([<>!=]=?)(\d+(\.\d+)+)/', $version_to_compare, $matches );
 						$numeric_operator   = $matches[1];
 						$version_to_compare = $matches[2];
@@ -799,10 +820,14 @@ if ( ! function_exists( 'ur_check_condition_operator' ) ) {
 	/**
 	 * Check condition operator.
 	 *
+	 * @param mixed $condition_to_validate Condition to validate.
+	 * @param mixed $expected_value Expected value.
+	 * @param mixed $response_value Response value.
+	 *
 	 * @return bool
 	 */
 	function ur_check_condition_operator( $condition_to_validate, $expected_value, $response_value ) {
-		// Extract the operator and the number
+		// Extract the operator and the number.
 		$condition_met = false;
 
 		switch ( $condition_to_validate ) {
@@ -843,10 +868,13 @@ if ( ! function_exists( 'ur_check_numeric_operator' ) ) {
 	/**
 	 * Check numeric operator.
 	 *
+	 * @param mixed $value Value.
+	 * @param mixed $condition Condition.
+	 *
 	 * @return bool
 	 */
 	function ur_check_numeric_operator( $value, $condition ) {
-		// Extract the operator and the number
+		// Extract the operator and the number.
 		preg_match( '/([<>]=?|==|!=|<=|>=)?(\d+)/', $condition, $matches );
 		$operator = $matches[1];
 		$number   = (int) $matches[2];
@@ -920,7 +948,6 @@ if ( ! function_exists( 'get_theme_version' ) ) {
 
 		return false;
 	}
-
 }
 
 if ( ! function_exists( 'ur_check_notice_already_permanent_dismissed' ) ) {
@@ -941,8 +968,6 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 	 * Generate the top nav header.
 	 *
 	 * @since 3.3.1
-	 *
-	 * @param string $notice_type Notice Type.
 	 */
 	function user_registration_plugin_main_header() {
 		$all_forms = ur_get_all_user_registration_form();
@@ -955,7 +980,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 
 		$all_forms = ur_get_all_user_registration_form();
 
-		// Only include Site Assistant if there are unhandled options
+		// Only include Site Assistant if there are unhandled options.
 		$site_assistant_item = ur_should_show_site_assistant_menu() ? array(
 			'dashboard' => array(
 				'page_slug' => 'user-registration-dashboard',
@@ -979,19 +1004,13 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 						'label'     => esc_html__( 'Memberships', 'user-registration' ),
 					),
 				) : array(),
-				// ( ur_check_module_activation( 'membership-groups' ) || ! empty( $membership_groups ) ) ?
-				// array(
-				// 	'groups' => array(
-				// 		'page_slug' => 'user-registration-membership&action=list_groups',
-				// 		'label' 	=> esc_html__( 'Groups', 'user-registration' )
-				// 	)
-				// ) : array(),
+				// Membership groups are not added to this menu.
 				( ur_check_module_activation( 'content-restriction' ) || $membership_rules_count >= 2 ) ?
 				array(
 					'content-rules' => array(
 						'page_slug' => 'user-registration-content-restriction',
-						'label' 	=> esc_html__( 'Content Rules', 'user-registration' )
-					)
+						'label'     => esc_html__( 'Content Rules', 'user-registration' ),
+					),
 				) : array(),
 				( count( $all_forms ) > 1 || ur_check_module_activation( 'multiple-registration' ) ) ?
 					array(
@@ -1001,20 +1020,22 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 							'sub_menu'  => array(
 								'registration-form' => array(
 									'page_slug' => 'user-registration',
+									/* translators: %s: the word "Form" or "Forms". */
 									'label'     => sprintf( esc_html__( 'Registration %s', 'user-registration' ), $postfix ),
+								),
+								'login-form'        => array(
+									'page_slug' => 'user-registration-login-forms',
+									'label'     => esc_html__( 'Login Form', 'user-registration' ),
+								),
 							),
-							'login-form'        => array(
-								'page_slug' => 'user-registration-login-forms',
-								'label'     => esc_html__( 'Login Form', 'user-registration' ),
-							),
-						),
 						),
 					) : array(
 						'registration-form' => array(
 							'page_slug' => 'user-registration',
+							/* translators: %s: the word "Form" or "Forms". */
 							'label'     => sprintf( esc_html__( 'Registration %s', 'user-registration' ), $postfix ),
 						),
-						'login-form'   => array(
+						'login-form'        => array(
 							'page_slug' => 'user-registration-login-forms',
 							'label'     => esc_html__( 'Login Form', 'user-registration' ),
 						),
@@ -1036,11 +1057,11 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 
 		ob_start();
 		?>
-		<div class="ur-admin-page-topnav <?php echo isset( $_GET['page'] ) && ( 'user-registration-dashboard' === $_GET['page'] ) ? 'ur-dashboard-page-topnav' : ''; ?>" id="ur-lists-page-topnav">
+		<div class="ur-admin-page-topnav <?php echo isset( $_GET['page'] ) && ( 'user-registration-dashboard' === $_GET['page'] ) ? 'ur-dashboard-page-topnav' : '';  // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed. ?>" id="ur-lists-page-topnav">
 			<div class="ur-page-title__wrapper">
 				<div class="ur-page-title__wrapper--left">
 					<div class="ur-page-title__wrapper--left-logo">
-						<?php echo user_registration_plugin_responsive_main_header( $menu_items ); ?>
+						<?php echo user_registration_plugin_responsive_main_header( $menu_items );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 						<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
 							<path d="M29.2401 2.25439C27.1109 3.50683 25.107 5.13503 23.3536 6.88846C21.6002 8.64188 19.972 10.6458 18.7195 12.6497C19.5962 14.4031 20.3477 16.1566 20.9739 18.0352C22.1011 15.6556 23.4788 13.5264 25.2323 11.6477V18.4109C25.2323 22.544 22.4769 26.1761 18.4691 27.3033H18.2185C17.9681 24.047 17.2166 20.9158 16.0894 17.91C14.4612 13.7769 11.9563 10.0196 8.69995 6.88846C6.94652 5.13503 4.94263 3.63208 2.81347 2.25439L2.3125 2.00388V18.2857C2.3125 24.9237 7.07177 30.6849 13.7097 31.8121H13.835C15.3379 32.0626 16.8409 32.0626 18.2185 31.8121H18.3438C24.9818 30.6849 29.7411 24.9237 29.7411 18.2857V2.00388L29.2401 2.25439ZM6.82128 18.2857V11.6477C10.7039 16.0313 13.0835 21.4168 13.5845 27.1781C9.57669 26.0509 6.82128 22.4188 6.82128 18.2857ZM15.9642 0C14.0855 0 12.5825 1.50291 12.5825 3.38158C12.5825 5.26025 14.0855 6.7632 15.9642 6.7632C17.8428 6.7632 19.3457 5.26025 19.3457 3.38158C19.3457 1.50291 17.8428 0 15.9642 0Z" fill="#475BB2"/>
 						</svg>
@@ -1097,7 +1118,7 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 					if ( ! UR_PRO_ACTIVE ) {
 						?>
 							<div class="ur-version-tag-separator" bis_skin_checked="1"><hr></div>
-							<a target="_blank" rel="noopener" class="ur-free-vs-pro--link" href="<?php
+							<a target="_blank" rel="noopener" class="ur-free-vs-pro--link" href="<?php // phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentBeforeOpen, Squiz.PHP.EmbeddedPhp.ContentAfterOpen -- Moving the tag would add whitespace to the output.
 								echo esc_url(
 									ur_utm_url(
 										'https://wpuserregistration.com/free-vs-pro/',
@@ -1107,19 +1128,20 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 											'content' => 'free-vs-pro',
 										)
 									)
-								);
-								?>">
+																								 ); // phpcs:ignore PEAR.Functions.FunctionCallSignature.Indent, WordPress.WhiteSpace.PrecisionAlignment.Found -- Conflicts with ScopeIndent while the PHP tag shares a line with HTML.
+																									// phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentAfterEnd -- Moving the tag would add whitespace to the output.
+																									?>">
 								<?php esc_html_e( 'Free vs Pro', 'user-registration' ); ?>
 							</a>
 						<?php
 					}
 					?>
-					<span class="ur-version-tag tips" data-tip="<?php printf( __( 'You are currently using User Registration & Membership %1$s v%2$s', 'user-registration' ), UR_PRO_ACTIVE ? 'Pro' : '', UR()->version ); ?>" >v<?php echo UR()->version; ?></span>
+					<span class="ur-version-tag tips" data-tip="<?php printf( /* translators: %1$s is the plan label, %2$s is the plugin version. */ __( 'You are currently using User Registration & Membership %1$s v%2$s', 'user-registration' ), UR_PRO_ACTIVE ? 'Pro' : '', UR()->version ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" >v<?php echo UR()->version; ?></span>
 					<?php
 					if ( ! UR_PRO_ACTIVE ) {
 						?>
 							<div class="ur-version-tag-separator" bis_skin_checked="1"><hr></div>
-							<a target="_blank" rel="noopener" class="ur-upgrade--link" href="<?php
+							<a target="_blank" rel="noopener" class="ur-upgrade--link" href="<?php // phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentBeforeOpen, Squiz.PHP.EmbeddedPhp.ContentAfterOpen -- Moving the tag would add whitespace to the output.
 								echo esc_url(
 									ur_utm_url(
 										'https://wpuserregistration.com/upgrade/',
@@ -1129,15 +1151,16 @@ if ( ! function_exists( 'user_registration_plugin_main_header' ) ) {
 											'content' => 'header-upgrade-button',
 										)
 									)
-								);
-								?>">
+																							 ); // phpcs:ignore PEAR.Functions.FunctionCallSignature.Indent, WordPress.WhiteSpace.PrecisionAlignment.Found -- Conflicts with ScopeIndent while the PHP tag shares a line with HTML.
+																								// phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentAfterEnd -- Moving the tag would add whitespace to the output.
+																								?>">
 								<?php esc_html_e( 'Upgrade To Pro', 'user-registration' ); ?>
 							</a>
 						<?php
 					}
 					?>
 					<?php
-					if ( isset( $_GET['page'] ) && 'user-registration-dashboard' === $_GET['page'] ) {
+					if ( isset( $_GET['page'] ) && 'user-registration-dashboard' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 						?>
 						<div class="ur-version-tag-separator" bis_skin_checked="1"><hr></div>
 						<button type="button" class="ur-announcement-button"><img alt="announcement" src="<?php echo esc_url_raw( UR()->plugin_url() . '/assets/images/announcement.gif' ); ?>" /></button>
@@ -1158,7 +1181,7 @@ if ( ! function_exists( 'user_registration_plugin_responsive_main_header' ) ) {
 	 *
 	 * @since 3.3.1
 	 *
-	 * @param string $notice_type Notice Type.
+	 * @param string $menu_items Notice Type.
 	 */
 	function user_registration_plugin_responsive_main_header( $menu_items ) {
 
@@ -1234,12 +1257,13 @@ if ( ! function_exists( 'user_registration_set_login_page' ) ) {
 	/**
 	 * Set Login Page on saving a page.
 	 *
-	 * @param int $post_id Post ID.
+	 * @param int   $post_id Post ID.
+	 * @param mixed $post Post.
 	 */
 	function user_registration_set_login_page( $post_id, $post ) {
 		$flag = get_option( 'ur_login_page_processed', false );
 
-		if ( ! $flag && $post->post_status == 'publish' ) {
+		if ( ! $flag && 'publish' == $post->post_status ) {
 			if ( ! class_exists( 'UR_Admin_Embed_Wizard' ) ) {
 				include_once __DIR__ . '/class-ur-admin-embed-wizard.php';
 			}

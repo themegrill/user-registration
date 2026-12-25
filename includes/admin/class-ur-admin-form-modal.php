@@ -54,7 +54,7 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 				return;
 			}
 
-			// Show Reset Content button if enabled for this editor (independent of other buttons)
+			// Show Reset Content button if enabled for this editor (independent of other buttons).
 			if ( $this->should_show_reset_content_button( $editor_id ) ) {
 				printf(
 					'<a href="#" class="button ur-reset-content-button" data-editor="%s" title="%s">%s</a>',
@@ -64,9 +64,9 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 				);
 			}
 
-			// Check if the Add Registration button should be shown
+			// Check if the Add Registration button should be shown.
 			if ( ! $this->should_show_registration_button( $editor_id ) ) {
-				// Still show smart tags if enabled
+				// Still show smart tags if enabled.
 				if ( $this->should_show_smart_tags_button( $editor_id ) ) {
 					do_action( 'ur_smart_tags_list', $editor_id );
 				}
@@ -116,7 +116,7 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		 */
 		private function should_show_registration_button( $editor_id ) {
 			$show_button = $this->get_editor_setting( $editor_id, 'show-ur-registration-form-button' );
-			return $show_button !== false; // Show by default, hide only if explicitly set to false
+			return false !== $show_button; // Show by default, hide only if explicitly set to false.
 		}
 
 		/**
@@ -129,7 +129,7 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		 */
 		private function should_show_smart_tags_button( $editor_id ) {
 			$show_button = $this->get_editor_setting( $editor_id, 'show-smart-tags-button' );
-			return $show_button !== false; // Show by default, hide only if explicitly set to false
+			return false !== $show_button; // Show by default, hide only if explicitly set to false.
 		}
 
 		/**
@@ -142,7 +142,7 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		 */
 		private function should_show_reset_content_button( $editor_id ) {
 			$show_button = $this->get_editor_setting( $editor_id, 'show-reset-content-button' );
-			return $show_button !== false; // Show by default, hide only if explicitly set to false
+			return false !== $show_button; // Show by default, hide only if explicitly set to false.
 		}
 
 		/**
@@ -155,7 +155,7 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		 * @return array Editor settings.
 		 */
 		public function capture_editor_settings( $settings, $editor_id ) {
-			// Store the settings for this editor
+			// Store the settings for this editor.
 			$this->editor_settings[ $editor_id ] = $settings;
 			return $settings;
 		}
@@ -232,12 +232,12 @@ if ( ! class_exists( 'UR_Admin_Form_Modal', false ) ) :
 		 * @param int $editor_id  editor id.
 		 */
 		public function select_smart_tags( $editor_id ) {
-			// Check if the Smart Tags button should be shown
+			// Check if the Smart Tags button should be shown.
 			if ( ! $this->should_show_smart_tags_button( $editor_id ) ) {
 				return;
 			}
 
-			// For membership access tab editor and global restriction message, only show sign_up and log_in smart tags
+			// For membership access tab editor and global restriction message, only show sign_up and log_in smart tags.
 			if ( 'urcr-membership-action-message' === $editor_id || 'user_registration_content_restriction_message' === $editor_id ) {
 				$smart_tags_list = array(
 					'{{sign_up}}' => esc_html__( 'Sign Up', 'user-registration' ),

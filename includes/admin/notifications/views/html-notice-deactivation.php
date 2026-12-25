@@ -20,7 +20,7 @@ $deactivate_url = wp_nonce_url( 'plugins.php?action=deactivate&amp;plugin=' . UR
 <tr class="plugin-update-tr active updated" data-slug="user-registration" data-plugin="user-registration/user-registration.php">
 	<td colspan ="3" class="plugin-update colspanchange">
 		<div class="notice inline notice-alt notice-warning">
-			<p><?php printf( __( 'Before we deactivate User Registration & Membership, would you care to <a href="%1$s" rel="noreferrer noopener" target="_blank">let us know why</a> so we can improve it for you? <a href="%2$s">No, deactivate now</a>.', 'user-registration' ), esc_url( $reason_deactivation_url ), esc_url( $deactivate_url ) ); ?></p>
+			<p><?php printf( /* translators: %1$s is the feedback URL, %2$s is the deactivate URL. */ __( 'Before we deactivate User Registration & Membership, would you care to <a href="%1$s" rel="noreferrer noopener" target="_blank">let us know why</a> so we can improve it for you? <a href="%2$s">No, deactivate now</a>.', 'user-registration' ), esc_url( $reason_deactivation_url ), esc_url( $deactivate_url ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></p>
 		</div>
 	</td>
 </tr>

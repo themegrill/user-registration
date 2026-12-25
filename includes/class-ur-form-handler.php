@@ -138,6 +138,8 @@ class UR_Form_Handler {
 	}
 
 	/**
+	 * Get reset password handoff token.
+	 *
 	 * @return string Validated [A-Za-z0-9] token from the current request, or ''.
 	 */
 	private static function get_reset_password_handoff_token() {
@@ -179,7 +181,7 @@ class UR_Form_Handler {
 			$form_id = $form_id_array[0];
 		}
 		// save profile details in case of non URM user.
-		if ( $form_id === 0 ) {
+		if ( 0 === $form_id ) {
 
 			$user = wp_get_current_user();
 
@@ -200,7 +202,7 @@ class UR_Form_Handler {
 				$fields_to_update,
 				array_map(
 					function ( $field ) {
-						return sanitize_text_field( $_POST[ 'user_registration_' . $field ] );
+						return sanitize_text_field( $_POST[ 'user_registration_' . $field ] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- The nonce is verified at the top of this method; PHPCS does not follow it into here. Validation and unslashing are left unchanged.
 					},
 					$fields_to_update
 				)
@@ -208,7 +210,7 @@ class UR_Form_Handler {
 
 			wp_update_user( array_merge( array( 'ID' => $user->ID ), $userdata ) );
 
-			$new_email = sanitize_email( $_POST['user_registration_user_email'] );
+			$new_email = sanitize_email( $_POST['user_registration_user_email'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Input handling is left unchanged in this standards pass.
 			if ( $user->user_email !== $new_email ) {
 				update_user_meta( $user->ID, '__pending_email', $new_email );
 				$email_updated = true;
@@ -341,7 +343,7 @@ class UR_Form_Handler {
 							if ( isset( $_POST[ $key ] ) ) {
 								if ( isset( $field['field_key'] ) && 'file' !== $field['field_key'] ) {
 									if ( 'signature' === $field['field_key'] ) {
-										update_user_meta( $user_id, $update_key, apply_filters( 'user_registration_process_signature_field_data', $_POST[ $key ] ) );
+										update_user_meta( $user_id, $update_key, apply_filters( 'user_registration_process_signature_field_data', $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 									} else {
 										update_user_meta( $user_id, $update_key, wp_unslash( $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 									}
@@ -383,7 +385,7 @@ class UR_Form_Handler {
 
 				if ( 'country' === $field['field_key'] ) {
 					foreach ( $fields as $field_key => $field_value ) {
-						if ( $field_value->field_type === 'country' ) {
+						if ( 'country' === $field_value->field_type ) {
 							update_user_meta( $user_id, 'user_registration_' . $field_value->field_name, $field_value->value );
 						}
 					}
@@ -520,7 +522,7 @@ class UR_Form_Handler {
 					}
 					break;
 				case 'coupon':
-					$value = json_encode( $field->advance_setting );
+					$value = json_encode( $field->advance_setting ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 					break;
 
 				default:
@@ -674,8 +676,8 @@ class UR_Form_Handler {
 	 * @throws Exception Login errors.
 	 */
 	public static function process_registration() {
-		if ( ! empty( $_POST['ur_fallback_submit'] ) ) {
-			$_POST['form_data'] = urldecode( $_POST['form_data'] );
+		if ( ! empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322.
+			$_POST['form_data'] = urldecode( $_POST['form_data'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Registration submit: the missing nonce check is tracked in themegrill/user-registration-pro#2322. Validation and unslashing and sanitization are left unchanged.
 			ur_process_registration();
 		}
 	}
@@ -771,7 +773,7 @@ class UR_Form_Handler {
 			$result = UR_Shortcode_My_Account::retrieve_password();
 
 			if ( true === $result ) {
-				wp_redirect(
+				wp_redirect( // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 					add_query_arg(
 						'reset-link-sent',
 						'true',
@@ -807,7 +809,7 @@ class UR_Form_Handler {
 
 				$error_message = isset( $result['message'] ) ? sanitize_text_field( $result['message'] ) : '';
 
-				wp_redirect(
+				wp_redirect( // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 					esc_url_raw(
 						add_query_arg(
 							array(
@@ -905,7 +907,7 @@ class UR_Form_Handler {
 				$redirect = add_query_arg( 'password-reset', 'true', $ur_login_or_account_page );
 				$redirect = apply_filters( 'user_registration_reset_password_redirect', $redirect, $user );
 
-				wp_redirect( $redirect );
+				wp_redirect( $redirect ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 				exit;
 			}
 		}

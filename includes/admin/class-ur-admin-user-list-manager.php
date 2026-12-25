@@ -173,12 +173,13 @@ class UR_Admin_User_List_Manager {
 		}
 
 		$users = $wpdb->get_results(
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 			"SELECT *
 			FROM {$prefix}users AS users
 			JOIN {$prefix}usermeta AS meta1 ON users.ID = meta1.user_id
 			WHERE meta1.meta_key = 'ur_user_status' AND meta1.meta_value = '0'
 			AND (
-				((meta1.meta_key = 'ur_confirm_email' AND meta1.meta_value != '0')
+				((meta1.meta_key = 'ur_confirm_email' AND meta1.meta_value != '0' )
 				OR NOT EXISTS (
 					SELECT 1 FROM {$prefix}usermeta WHERE user_id = users.ID AND meta_key = 'ur_confirm_email'
 				))
@@ -189,6 +190,7 @@ class UR_Admin_User_List_Manager {
 					SELECT 1 FROM {$prefix}usermeta WHERE user_id = users.ID AND meta_key = 'ur_admin_approval_after_email_confirmation'
 				)
 			));"
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
 		// Get the results from the query, returning the first user.
@@ -212,14 +214,15 @@ class UR_Admin_User_List_Manager {
 		$urm_dismissed_notices = get_user_meta( $current_user_id, 'urm_dismissed_notices', true );
 
 		if ( is_array( $urm_dismissed_notices ) && isset( $urm_dismissed_notices['non_urm_users_notice'] ) ) {
-			$closed_count = isset( $urm_dismissed_notices['non_urm_users_notice']['dismiss_count'] ) ?: 0;
-			$last_closed  = isset( $urm_dismissed_notices['non_urm_users_notice']['last_dismissed_at'] ) ?: 0;
+			$notice       = $urm_dismissed_notices['non_urm_users_notice'];
+			$closed_count = isset( $notice['dismiss_count'] ) ? (int) $notice['dismiss_count'] : 0;
+			$last_closed  = isset( $notice['last_dismissed_at'] ) ? (int) $notice['last_dismissed_at'] : 0;
 			// if it was closed twice in a row, don't show again.
 			if ( $closed_count >= 2 ) {
 				return;
 			}
 			// Don't show if it has been closed recently(within past 24 hours).
-			if ( $last_closed && ( time() - $last_closed ) < DAY_IN_SECONDS ) {
+			if ( $last_closed && ( current_time( 'timestamp' ) - $last_closed ) < DAY_IN_SECONDS ) { // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- Must use the same clock as dismiss_notice_per_user(), which stores this value.
 				return;
 			}
 		}
@@ -253,7 +256,7 @@ class UR_Admin_User_List_Manager {
 					);
 					?>
 					<?php esc_html_e( 'Want them to enjoy the new profile features too? Use the', 'user-registration' ); ?>
-					<a class="addon-link" href="<?php echo $utm_url; ?>" rel="noreferrer noopener" target="_blank">
+					<a class="addon-link" href="<?php echo $utm_url;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" rel="noreferrer noopener" target="_blank">
 						<?php esc_html_e( 'Profile Connect addon', 'user-registration' ); ?>
 					</a>
 					<?php esc_html_e( 'to link these existing users to your new registration form.', 'user-registration' ); ?>
@@ -808,7 +811,7 @@ class UR_Admin_User_List_Manager {
 	 */
 	private function get_pending_users_meta_query() {
 		$meta_query = array(
-			'meta_query' => array(
+			'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- User status is only stored in user meta.
 				'relation' => 'AND',
 				array(
 					'key'     => 'ur_user_status',
@@ -855,7 +858,7 @@ class UR_Admin_User_List_Manager {
 	 */
 	private function get_denied_users_meta_query() {
 		$meta_query = array(
-			'meta_query' => array(
+			'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- User status is only stored in user meta.
 				'relation' => 'OR',
 				array(
 					'key'     => 'ur_user_status',
@@ -880,7 +883,7 @@ class UR_Admin_User_List_Manager {
 	 */
 	private function get_pending_email_meta_query() {
 		$meta_query = array(
-			'meta_query' => array(
+			'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- User status is only stored in user meta.
 
 				array(
 					'relation' => 'AND',

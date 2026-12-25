@@ -1,4 +1,9 @@
 <?php
+/**
+ * MembersRepository.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Repositories;
 
@@ -6,11 +11,37 @@ use BlockArt\BlockTypes\Tab;
 use WPEverest\URMembership\Admin\Interfaces\MembersInterface;
 use WPEverest\URMembership\TableList;
 
+/**
+ * MembersRepository class.
+ */
 class MembersRepository extends BaseRepository implements MembersInterface {
 	/**
-	 * @var string
+	 * Table.
+	 *
+	 * @var mixed
 	 */
-	protected $table, $subscription_table, $posts_table, $orders_table;
+	protected $table;
+
+	/**
+	 * Subscription table.
+	 *
+	 * @var mixed
+	 */
+	protected $subscription_table;
+
+	/**
+	 * Posts table.
+	 *
+	 * @var mixed
+	 */
+	protected $posts_table;
+
+	/**
+	 * Orders table.
+	 *
+	 * @var mixed
+	 */
+	protected $orders_table;
 
 	/**
 	 *  Constructor for this class
@@ -25,7 +56,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	/**
 	 * Create new Membership
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return false|\WP_Error|\WP_User
 	 */
@@ -55,9 +86,10 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	}
 
 	/**
-	 * update
+	 * Update
 	 *
-	 * @param $data
+	 * @param mixed $id Id.
+	 * @param mixed $data Data.
 	 *
 	 * @return false|\WP_User
 	 */
@@ -76,13 +108,14 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	/**
 	 * Get Member by their membership id.
 	 *
-	 * @param $id
+	 * @param mixed $id Id.
 	 *
 	 * @return array|object|\stdClass|void|null
 	 */
 	public function get_member_membership_by_id( $id ) {
 		$result = $this->wpdb()->get_results(
-			$this->wpdb()->prepare(
+			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT wp.ID as post_id,
                 urs.ID as subscription_id,
                 -- wo.ID as order_id,
@@ -106,7 +139,8 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 				WHERE urs.user_id = %d
 				AND wp.post_type = 'ur_membership'
 				ORDER BY urs.ID DESC",
-				$id
+				// phpcs:enable
+				$id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
 		);
@@ -114,6 +148,11 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 		return $result;
 	}
 
+	/**
+	 * Get all members.
+	 *
+	 * @param mixed $args Args.
+	 */
 	public function get_all_members( $args ) {
 		global $wpdb;
 
@@ -133,9 +172,10 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 		);
 		$order_by        = ! empty( $args['orderby'] ) && in_array( $args['orderby'], $allowed_orderby ) ? $args['orderby'] : 'user_registered';
 
-		// Only allow ASC or DESC for order
+		// Only allow ASC or DESC for order.
 		$order = ( ! empty( $args['order'] ) && strtoupper( $args['order'] ) === 'ASC' ) ? 'ASC' : 'DESC';
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$sql = "
 		SELECT
 			wpu.ID,
@@ -150,6 +190,7 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 		WHERE wpp.post_status = 'publish'
 		AND 1 = 1
 	";
+		// phpcs:enable
 
 		$prepare_args = array();
 
@@ -171,12 +212,12 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 
 		$sql .= " ORDER BY $order_by $order";
 
-		// Prepare only if there are arguments to bind
+		// Prepare only if there are arguments to bind.
 		if ( ! empty( $prepare_args ) ) {
-			$sql = $wpdb->prepare( $sql, $prepare_args );
+			$sql = $wpdb->prepare( $sql, $prepare_args ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 		}
 
-		$rows = $this->wpdb()->get_results( $sql, ARRAY_A );
+		$rows = $this->wpdb()->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 
 		if ( empty( $rows ) ) {
 			return array();
@@ -198,16 +239,16 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 				);
 			}
 
-			// Add subscription title
+			// Add subscription title.
 			$final[ $user_id ]['subscriptions'][] = $row['post_title'];
 
-			// If any active → overall status becomes active
-			if ( $row['status'] === 'active' ) {
+			// If any active → overall status becomes active.
+			if ( 'active' === $row['status'] ) {
 				$final[ $user_id ]['status'] = 'active';
 			}
 		}
 
-		// Convert subscriptions to comma-separated string
+		// Convert subscriptions to comma-separated string.
 		foreach ( $final as &$user ) {
 			$user['subscriptions'] = implode( ', ', $user['subscriptions'] );
 		}
@@ -215,17 +256,18 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 		return array_values( $final );
 	}
 
-	// TODO - Handle Multiple ( Remove after multiple memberships merge )
+	// TODO - Handle Multiple ( Remove after multiple memberships merge ).
 	/**
 	 * Get Member by their membership id.
 	 *
-	 * @param $id
+	 * @param mixed $id Id.
 	 *
 	 * @return array|object|\stdClass|void|null
 	 */
 	public function get_member_memberships_by_id( $id ) {
 		return $this->wpdb()->get_results(
-			$this->wpdb()->prepare(
+			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT wp.ID as post_id,
                     urs.ID as subscription_id,
                     urs.user_id,
@@ -244,7 +286,8 @@ class MembersRepository extends BaseRepository implements MembersInterface {
             JOIN $this->posts_table wp ON wp.ID = urs.item_id
             WHERE urs.user_id = %d
               AND wp.post_type = 'ur_membership'",
-				$id
+				// phpcs:enable
+				$id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
 		);

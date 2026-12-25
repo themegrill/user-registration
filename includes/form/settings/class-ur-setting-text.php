@@ -41,7 +41,7 @@ class UR_Setting_Text extends UR_Field_Settings {
 	 */
 	public function register_fields() {
 		$fields = array(
-			'limit_length' => array(
+			'limit_length'               => array(
 				'label'       => __( 'Maximum Length', 'user-registration' ),
 				'data-id'     => $this->field_id . '_limit_length',
 				'name'        => $this->field_id . '[limit_length]',
@@ -52,7 +52,7 @@ class UR_Setting_Text extends UR_Field_Settings {
 				'placeholder' => '',
 				'tip'         => __( 'Allow Limitation for Maximum Length.', 'user-registration' ),
 			),
-			'limit_length_limit_count' => array(
+			'limit_length_limit_count'   => array(
 				'label'       => __( 'Maximum Count', 'user-registration' ),
 				'data-id'     => $this->field_id . '_limit_length_limit_count',
 				'name'        => $this->field_id . '[limit_length_limit_count]',
@@ -63,7 +63,7 @@ class UR_Setting_Text extends UR_Field_Settings {
 				'placeholder' => '',
 				'tip'         => __( 'Allowed maximum number of characters / words.', 'user-registration' ),
 			),
-			'limit_length_limit_mode' => array(
+			'limit_length_limit_mode'    => array(
 				'label'       => __( 'Limit Mode', 'user-registration' ),
 				'data-id'     => $this->field_id . '_limit_length_limit_mode',
 				'name'        => $this->field_id . '[limit_length_limit_mode]',
@@ -71,14 +71,14 @@ class UR_Setting_Text extends UR_Field_Settings {
 				'type'        => 'select',
 				'options'     => array(
 					'characters' => esc_html__( 'Characters', 'user-registration' ),
-					'words' => esc_html__( 'Words Count', 'user-registration' ),
+					'words'      => esc_html__( 'Words Count', 'user-registration' ),
 				),
 				'required'    => false,
 				'default'     => 'characters',
 				'placeholder' => '',
 				'tip'         => __( 'Maximize by characters / words.', 'user-registration' ),
 			),
-			'minimum_length' => array(
+			'minimum_length'             => array(
 				'label'       => __( 'Minimum Length', 'user-registration' ),
 				'data-id'     => $this->field_id . '_minimum_length',
 				'name'        => $this->field_id . '[minimum_length]',
@@ -100,7 +100,7 @@ class UR_Setting_Text extends UR_Field_Settings {
 				'placeholder' => '',
 				'tip'         => __( 'Allowed minimum number of characters / words.', 'user-registration' ),
 			),
-			'minimum_length_limit_mode' => array(
+			'minimum_length_limit_mode'  => array(
 				'label'       => __( 'Limit Mode', 'user-registration' ),
 				'data-id'     => $this->field_id . '_minimum_length_limit_mode',
 				'name'        => $this->field_id . '[minimum_length_limit_mode]',
@@ -108,14 +108,14 @@ class UR_Setting_Text extends UR_Field_Settings {
 				'type'        => 'select',
 				'options'     => array(
 					'characters' => esc_html__( 'Characters', 'user-registration' ),
-					'words' => esc_html__( 'Words Count', 'user-registration' ),
+					'words'      => esc_html__( 'Words Count', 'user-registration' ),
 				),
 				'required'    => false,
 				'default'     => 'characters',
 				'placeholder' => '',
 				'tip'         => __( 'Minimize by characters / words.', 'user-registration' ),
 			),
-			'default_value' => array(
+			'default_value'              => array(
 				'label'       => __( 'Default Value', 'user-registration' ),
 				'data-id'     => $this->field_id . '_default_value',
 				'name'        => $this->field_id . '[default_value]',
@@ -126,7 +126,7 @@ class UR_Setting_Text extends UR_Field_Settings {
 				'placeholder' => __( 'Default Value', 'user-registration' ),
 				'tip'         => __( 'Default value for this field.', 'user-registration' ),
 			),
-			'custom_class'  => array(
+			'custom_class'               => array(
 				'label'       => __( 'Custom Class', 'user-registration' ),
 				'id'          => $this->field_id . '_custom_class',
 				'name'        => $this->field_id . '[custom_class]',

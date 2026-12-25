@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	</div>
 	<div class="major-publishing-actions wp-clearfix">
 		<div class="publishing-action">
-			<button type="button" name="save_login_form" id="save_form_footer" class="button button-primary button-large menu-form ur_save_login_form_action_button"> <?php echo __( 'Update Form', 'user-registration' ); ?> </button>
+			<button type="button" name="save_login_form" id="save_form_footer" class="button button-primary button-large menu-form ur_save_login_form_action_button"> <?php echo __( 'Update Form', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?> </button>
 		</div><!-- END .publishing-action -->
 	</div>
 </div>
@@ -51,7 +51,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 											echo '<form id="ur-login-form-setting">';
 											foreach ( $login_form_settings['sections'] as $section ) {
 												echo '<div class="ur-login-form-setting-block" style="display:block;">';
-												echo '<h2 class="ur-toggle-heading">' . __( $section['title'], 'user-registration' ) . '</h2>';
+												echo '<h2 class="ur-toggle-heading">' . __( $section['title'], 'user-registration' ) . '</h2>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.WP.I18n.NonSingularStringLiteralText -- Output escaping is left unchanged in this standards pass. The translated text is left unchanged because a string literal would change the output.
 												echo '<hr/>';
 												echo '<div class="ur-toggle-content" style="display:none;">';
 												render_login_option_settings( $section );
@@ -89,8 +89,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 													<?php printf( '<p>%s</p>', esc_html__( 'You can add the following shortcode in the pages where you want to show the login form.', 'user-registration' ) ); ?>
 													<div class='urm-shortcode'>
 														<input type="text" onfocus="this.select();" readonly="readonly"
-															   value='[user_registration_login]'
-															   class="widefat code" size="35">
+															value='[user_registration_login]'
+															class="widefat code" size="35">
 														<button id="login-copy-shortcode" class="button ur-copy-shortcode" href="#" data-tip="<?php esc_attr_e( 'Copy Shortcode ! ', 'user-registration' ); ?>" data-copied="<?php esc_attr_e( 'Copied ! ', 'user-registration' ); ?>">
 															<svg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24'>
 																<path fill='#383838' fill-rule='evenodd' d='M3.116 3.116A1.25 1.25 0 0 1 4 2.75h9A1.25 1.25 0 0 1 14.25 4v1a.75.75 0 0 0 1.5 0V4A2.75 2.75 0 0 0 13 1.25H4A2.75 2.75 0 0 0 1.25 4v9A2.75 2.75 0 0 0 4 15.75h1a.75.75 0 0 0 0-1.5H4A1.25 1.25 0 0 1 2.75 13V4c0-.332.132-.65.366-.884ZM9.75 11c0-.69.56-1.25 1.25-1.25h9c.69 0 1.25.56 1.25 1.25v9c0 .69-.56 1.25-1.25 1.25h-9c-.69 0-1.25-.56-1.25-1.25v-9ZM11 8.25A2.75 2.75 0 0 0 8.25 11v9A2.75 2.75 0 0 0 11 22.75h9A2.75 2.75 0 0 0 22.75 20v-9A2.75 2.75 0 0 0 20 8.25h-9Z' clip-rule='evenodd'></path>
@@ -101,8 +101,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 													<?php printf( '<p>%s</p>', esc_html__( 'If you want to create a My Account page, you need to create a new page and add the following shortcode. This will show the My Account Login Form.', 'user-registration' ) ); ?>
 													<div class='urm-shortcode'>
 														<input type="text" onfocus="this.select();" readonly="readonly"
-															   value='[user_registration_my_account]'
-															   class=" code" size="35">
+															value='[user_registration_my_account]'
+															class=" code" size="35">
 														<button id="myaccount-copy-shortcode" class="button ur-copy-shortcode" href="#" data-tip="<?php esc_attr_e( 'Copy Shortcode ! ', 'user-registration' ); ?>" data-copied="<?php esc_attr_e( 'Copied ! ', 'user-registration' ); ?>">
 															<svg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24'>
 																<path fill='#383838' fill-rule='evenodd' d='M3.116 3.116A1.25 1.25 0 0 1 4 2.75h9A1.25 1.25 0 0 1 14.25 4v1a.75.75 0 0 0 1.5 0V4A2.75 2.75 0 0 0 13 1.25H4A2.75 2.75 0 0 0 1.25 4v9A2.75 2.75 0 0 0 4 15.75h1a.75.75 0 0 0 0-1.5H4A1.25 1.25 0 0 1 2.75 13V4c0-.332.132-.65.366-.884ZM9.75 11c0-.69.56-1.25 1.25-1.25h9c.69 0 1.25.56 1.25 1.25v9c0 .69-.56 1.25-1.25 1.25h-9c-.69 0-1.25-.56-1.25-1.25v-9ZM11 8.25A2.75 2.75 0 0 0 8.25 11v9A2.75 2.75 0 0 0 11 22.75h9A2.75 2.75 0 0 0 22.75 20v-9A2.75 2.75 0 0 0 20 8.25h-9Z' clip-rule='evenodd'></path>

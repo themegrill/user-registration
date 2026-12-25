@@ -1,3 +1,11 @@
+<?php
+/**
+ * Membership registration email.
+ *
+ * @package UserRegistration
+ */
+
+?>
 <div class="user-registration-email-body" style="padding: 100px 0; background-color: #ebebeb;">
 	<div class="user-registration-email"
 		style="width: 50%; max-width:600px; margin: 0 auto; background: #ffffff; padding: 30px 30px 26px; border: 0.4px solid #d3d3d3; border-radius: 11px; font-family: 'Segoe UI', sans-serif; ">

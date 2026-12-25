@@ -1,4 +1,10 @@
 <?php
+/**
+ * MyAccount.
+ *
+ * @package UserRegistration
+ */
+
 namespace WPEverest\URM\DiviBuilder\Modules;
 
 use WPEverest\URM\DiviBuilder\BuilderAbstract;
@@ -109,7 +115,7 @@ class MyAccount extends BuilderAbstract {
 	 * Render content.
 	 *
 	 * @param array $props The attributes values.
-	 * @return void
+	 * @return mixed
 	 */
 	public static function render_module( $props = array() ) {
 		$redirect_url    = isset( $props['redirect_url'] ) ? esc_url_raw( $props['redirect_url'] ) : '';

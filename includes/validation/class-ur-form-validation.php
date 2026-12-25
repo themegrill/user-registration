@@ -61,9 +61,9 @@ class UR_Form_Validation extends UR_Validation {
 	/**
 	 * Reorganize form data according to the actual form structure instead of the submitted data structure
 	 *
-	 * @param $valid_form_data
-	 * @param $form_field_data
-	 * @param $form_id
+	 * @param mixed $valid_form_data Submitted form data.
+	 * @param mixed $form_field_data Saved form field structure.
+	 * @param mixed $form_id         Form ID.
 	 *
 	 * @return array
 	 */
@@ -172,9 +172,15 @@ class UR_Form_Validation extends UR_Validation {
 	 */
 	public function validate_form_data( $form_id, $form_field_data = array(), $form_data = array() ) {
 		// Submitted field data is client-supplied JSON, so an entry can arrive without field_name (e.g. a display-only field).
-		$request_form_keys = wp_list_pluck( array_filter( $form_data, function ( $field ) {
-			return isset( $field->field_name );
-		} ), 'field_name' );
+		$request_form_keys = wp_list_pluck(
+			array_filter(
+				$form_data,
+				function ( $field ) {
+					return isset( $field->field_name );
+				}
+			),
+			'field_name'
+		);
 
 		/**
 		 * Filter the form field data.
@@ -348,9 +354,15 @@ class UR_Form_Validation extends UR_Validation {
 		$email               = '';
 
 		// Submitted field data is client-supplied JSON, so an entry can arrive without field_name (e.g. a display-only field).
-		$form_data_field = wp_list_pluck( array_filter( $form_data, function ( $field ) {
-			return isset( $field->field_name );
-		} ), 'field_name' );
+		$form_data_field = wp_list_pluck(
+			array_filter(
+				$form_data,
+				function ( $field ) {
+					return isset( $field->field_name );
+				}
+			),
+			'field_name'
+		);
 		$form_key_list   = wp_list_pluck( wp_list_pluck( $form_field_data, 'general_setting' ), 'field_name' );
 
 		// Check if a required field is missing.
@@ -401,9 +413,15 @@ class UR_Form_Validation extends UR_Validation {
 		$password             = '';
 
 		// Submitted field data is client-supplied JSON, so an entry can arrive without field_name (e.g. a display-only field).
-		$form_data_field = wp_list_pluck( array_filter( $form_data, function ( $field ) {
-			return isset( $field->field_name );
-		} ), 'field_name' );
+		$form_data_field = wp_list_pluck(
+			array_filter(
+				$form_data,
+				function ( $field ) {
+					return isset( $field->field_name );
+				}
+			),
+			'field_name'
+		);
 		$form_key_list   = wp_list_pluck( wp_list_pluck( $form_field_data, 'general_setting' ), 'field_name' );
 
 		// Check if a required field is missing.
@@ -548,7 +566,9 @@ class UR_Form_Validation extends UR_Validation {
 	 *
 	 * @param [WP_Error] $error Error object.
 	 * @param string     $label Field label.
-	 * @return void
+	 * @param mixed      $response_array Response array.
+	 *
+	 * @return mixed
 	 */
 	public function add_error( $error, $label = '', $response_array = array() ) {
 		if ( ! empty( $error ) && is_wp_error( $error ) ) {
@@ -659,7 +679,7 @@ class UR_Form_Validation extends UR_Validation {
 		$filteredfields = array_filter(
 			$form_field_data,
 			function ( $fields ) use ( $logger, $form_id ) {
-				$fields = json_decode( json_encode( $fields ) );
+				$fields = json_decode( json_encode( $fields ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 				if ( ! is_object( $fields ) ) {
 					$logger->warning(
 						sprintf(

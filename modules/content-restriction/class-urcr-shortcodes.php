@@ -5,7 +5,6 @@
  * @class    URCR_Shortcodes
  * @version  4.0
  * @package  UserRegistrationContentRestriction/Classes
- * @package Class
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -19,13 +18,19 @@ class URCR_Shortcodes {
 
 	/**
 	 * Constructor.
+	 *
 	 * @return void
-	 * @access public
 	 */
 	public function __construct() {
 		add_shortcode( 'urcr_restrict', array( $this, 'urcr_restrict_shortcode' ) );
 	}
 
+	/**
+	 * Urcr restrict shortcode.
+	 *
+	 * @param mixed $atts Atts.
+	 * @param mixed $content Content.
+	 */
 	public function urcr_restrict_shortcode( $atts, $content = null ) {
 		global $post;
 		/** For divi builder edit
@@ -35,7 +40,7 @@ class URCR_Shortcodes {
 		 */
 
 		if ( empty( $post ) && ( function_exists( 'urm_is_divi_active' ) && urm_is_divi_active() ) ) {
-			$post = isset( $atts['post_id'] ) ? get_post( absint( $atts['post_id'] ) ) : null;
+			$post = isset( $atts['post_id'] ) ? get_post( absint( $atts['post_id'] ) ) : null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Fills the global $post only when empty, for the Divi builder.
 		}
 
 		if ( ! is_object( $post ) ) {
@@ -187,7 +192,7 @@ class URCR_Shortcodes {
 			if ( 'on' === $override_global_settings ) {
 				$urcr_meta_content = get_post_meta( $post->ID, 'urcr_meta_content', true );
 				$message           = ! empty( $urcr_meta_content ) ? wp_kses_post( $urcr_meta_content ) : '';
-			} elseif ( isset( $atts['enable_content_restriction'] ) && $atts['enable_content_restriction'] === 'true' ) {
+			} elseif ( isset( $atts['enable_content_restriction'] ) && 'true' === $atts['enable_content_restriction'] ) {
 				$message = isset( $atts['message'] ) ? wp_kses_post( html_entity_decode( $atts['message'] ) ) : $message;
 			}
 
@@ -195,7 +200,7 @@ class URCR_Shortcodes {
 			$message = apply_filters( 'user_registration_process_smart_tags', $message );
 			$message = do_shortcode( $message );
 
-			if ( isset( $atts['enable_content_restriction'] ) && $atts['enable_content_restriction'] == true ) {
+			if ( isset( $atts['enable_content_restriction'] ) && true == $atts['enable_content_restriction'] ) {
 				$control_type = $atts['access_control'] ?? 'access';
 				$matched      = false;
 
@@ -224,16 +229,16 @@ class URCR_Shortcodes {
 						break;
 				}
 
-				// Apply access_control logic
+				// Apply access_control logic.
 				if (
-					( $control_type === 'access' && $matched ) ||
-					( $control_type === 'restrict' && ! $matched )
+					( 'access' === $control_type && $matched ) ||
+					( 'restrict' === $control_type && ! $matched )
 				) {
 					return do_shortcode( $content );
 				}
 			}
 
-			// Get URLs for login and signup
+			// Get URLs for login and signup.
 			$login_page_id        = get_option( 'user_registration_login_page_id' );
 			$registration_page_id = get_option( 'user_registration_member_registration_page_id' );
 
@@ -247,7 +252,7 @@ class URCR_Shortcodes {
 				}
 			}
 
-			// Use base template to generate styled content
+			// Use base template to generate styled content.
 			ob_start();
 			urcr_get_template(
 				'base-restriction-template.php',

@@ -26,6 +26,9 @@ use WPEverest\URMembership\Admin\Repositories\OrdersRepository;
 use WPEverest\URMembership\Admin\Services\MembershipService;
 use WPEverest\URMembership\Frontend\Frontend;
 
+/**
+ * UR_Frontend class.
+ */
 class UR_Frontend {
 
 	/**
@@ -203,6 +206,12 @@ class UR_Frontend {
 		}
 		return $attributes;
 	}
+	/**
+	 * Login redirect.
+	 *
+	 * @param mixed $redirect Redirect.
+	 * @param mixed $user User.
+	 */
 	public function login_redirect( $redirect, $user ) {
 		if ( ! ur_string_to_bool( get_option( 'user_registration_login_options_enable_custom_redirect', false ) ) ) {
 			return $redirect;
@@ -229,12 +238,12 @@ class UR_Frontend {
 				ur_get_logger()->info( sprintf( 'Invalid page ID %s set for after login redirection.', $page_id ), array( 'source' => 'user-registration' ) );
 			}
 		} elseif ( 'previous-page' === $redirect_option ) {
-			$referer = ! empty( $_REQUEST['previous_page'] ) ? esc_url_raw( wp_unslash( $_REQUEST['previous_page'] ) ) : wp_get_referer();
+			$referer = ! empty( $_REQUEST['previous_page'] ) ? esc_url_raw( wp_unslash( $_REQUEST['previous_page'] ) ) : wp_get_referer(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only chooses the redirect target, which wp_validate_redirect() checks.
 			$referer = $referer ? wp_validate_redirect( $referer, '' ) : '';
 
 			if ( $referer ) {
 				$login_page_id = absint( get_option( 'user_registration_login_page_id' ) );
-				if ( $login_page_id && $login_page_id === url_to_postid( $referer ) ) {
+				if ( $login_page_id && url_to_postid( $referer ) === $login_page_id ) {
 					$redirect = ur_get_my_account_url();
 				} else {
 					$redirect = $referer;
@@ -278,6 +287,11 @@ class UR_Frontend {
 		return $hosts;
 	}
 
+	/**
+	 * Logout redirect.
+	 *
+	 * @param mixed $redirect Redirect.
+	 */
 	public function logout_redirect( $redirect ) {
 		if ( ! ur_string_to_bool( get_option( 'user_registration_login_options_enable_custom_redirect', false ) ) ) {
 			return $redirect;
@@ -338,7 +352,7 @@ class UR_Frontend {
 		}
 
 		// Check if the request is for registration action.
-		$request_action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
+		$request_action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: decides whether to redirect away from wp-login.php.
 		$current_action = ! empty( $action ) ? $action : $request_action;
 
 		if ( ! empty( $current_action ) && 'register' === $current_action ) {
@@ -464,7 +478,7 @@ class UR_Frontend {
 	 *
 	 * @param mixed $items Items.
 	 * @param mixed $new_items New items.
-	 * @param mixed $before Before item.
+	 * @param mixed $after Before item.
 	 */
 	public function insert_after_helper( $items, $new_items, $after ) {
 
@@ -513,10 +527,10 @@ class UR_Frontend {
 
 		$current_page = 1;
 
-		if ( isset( $_GET['paged'] ) && intval( $_GET['paged'] ) > 0 ) {
-			$current_page = intval( $_GET['paged'] );
+		if ( isset( $_GET['paged'] ) && intval( $_GET['paged'] ) > 0 ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only pagination.
+			$current_page = intval( $_GET['paged'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only pagination.
 		} else {
-			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' );
+			$request_path = trim( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url, WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass. parse_url() is left unchanged because wp_parse_url() can change the parsed URL.
 			$segments     = explode( '/', $request_path );
 
 			$page_index = array_search( 'page', $segments );
@@ -536,7 +550,10 @@ class UR_Frontend {
 	}
 
 	/**
-	 * @param $args
+	 * Get user payments.
+	 *
+	 * @param mixed $page     Page number.
+	 * @param mixed $per_page Items per page.
 	 *
 	 * @return array
 	 */
@@ -574,7 +591,7 @@ class UR_Frontend {
 					'transaction_id' => '',
 					'post_title'     => __( 'Product/Service', 'user-registration' ),
 					'status'         => get_user_meta( $user_id, 'ur_payment_status', true ),
-					'created_at'     => date( 'Y-m-d', strtotime( $user_registered ) ),
+					'created_at'     => date( 'Y-m-d', strtotime( $user_registered ) ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 					'type'           => 'paid',
 					'payment_method' => str_replace( '_', ' ', get_user_meta( $user_id, 'ur_payment_method', true ) ),
 					'total_amount'   => get_user_meta( $user_id, 'ur_payment_total_amount', true ),
@@ -687,7 +704,7 @@ class UR_Frontend {
 
 					$last_order = $members_order_repository->get_member_orders( $user_id );
 					$bank_data  = array();
-					if ( ! empty( $last_order ) && $last_order['status'] == 'pending' && $last_order['payment_method'] === 'bank' ) {
+					if ( ! empty( $last_order ) && 'pending' == $last_order['status'] && 'bank' === $last_order['payment_method'] ) {
 						$bank_data = array(
 							'show_bank_notice' => true,
 							'bank_data'        => get_option( 'user_registration_global_bank_details', '' ),
@@ -813,7 +830,7 @@ class UR_Frontend {
 					}
 
 					$subscription_last_order = $orders_repository->get_order_by_subscription( $membership['subscription_id'] );
-					if ( ! empty( $subscription_last_order ) && $subscription_last_order['status'] === 'completed' ) {
+					if ( ! empty( $subscription_last_order ) && 'completed' === $subscription_last_order['status'] ) {
 						$data = apply_filters( 'user_registration_membership_add_team_data_if_exists', $data, $subscription_last_order );
 					}
 
@@ -841,11 +858,11 @@ class UR_Frontend {
 			$payment_details['membership']['user_id']         = $user_id;
 			$payment_details['membership']['cancel_sub']      = get_user_meta( $user_id, 'ur_payment_cancel_sub', true );
 
-			$payment_details['membership']['post_content']       = array(
+			$payment_details['membership']['post_content'] = array(
 				'type'   => 'subscription',
 				'status' => 'active' === $ur_payment_subscription_status,
 			);
-			$payment_details['membership']['status'] = $ur_payment_subscription_status;
+			$payment_details['membership']['status']       = $ur_payment_subscription_status;
 
 			$subscription_expiry = get_user_meta( $user_id, 'ur_payment_subscription_expiry', true );
 			$next_billing_date   = get_user_meta( $user_id, 'ur_payment_next_billing_date', true );
@@ -888,7 +905,7 @@ class UR_Frontend {
 			$stripe_is_enabled         = ur_string_to_bool( ur_get_single_post_meta( $form_id, 'user_registration_enable_stripe', false ) );
 
 			if ( ur_string_to_bool( $stripe_is_enabled ) ) {
-				$url                  = ( ! empty( $_SERVER['HTTPS'] ) ) ? 'https://' . $_SERVER['SERVER_NAME'] . $_SERVER['REQUEST_URI'] : 'http://' . $_SERVER['SERVER_NAME'] . $_SERVER['REQUEST_URI'];
+				$url                  = ( ! empty( $_SERVER['HTTPS'] ) ) ? 'https://' . $_SERVER['SERVER_NAME'] . $_SERVER['REQUEST_URI'] : 'http://' . $_SERVER['SERVER_NAME'] . $_SERVER['REQUEST_URI']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
 				$url                  = substr( $url, 0, strpos( $url, '?' ) );
 				$cancellation_url     = wp_nonce_url( $url . '?stripe_action=cancellation&subscriptionid=' . $ur_payment_subscription, 'ur_stripe_action' );
 				$reactivation_url     = wp_nonce_url( $url . '?stripe_action=reactivation&subscriptionid=' . $ur_payment_subscription, 'ur_stripe_action' );

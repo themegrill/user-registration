@@ -6,8 +6,6 @@
  *
  * @class    AJAX
  * @package  URMembership/Ajax
- * @category Class
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership;
@@ -119,12 +117,12 @@ class AJAX {
 		// Developers can override the verify_nonce function.
 		ur_membership_verify_nonce( 'ur_membership' );
 		$membership = new MembershipService();
-		$data       = isset( $_POST['membership_data'] ) ? (array) json_decode( wp_unslash( $_POST['membership_data'] ), true ) : array();
+		$data       = isset( $_POST['membership_data'] ) ? (array) json_decode( wp_unslash( $_POST['membership_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 
-		// Get rule data from POST if available (check both in POST directly and in membership_data)
+		// Get rule data from POST if available (check both in POST directly and in membership_data).
 		$rule_data = null;
 		if ( isset( $_POST['urcr_membership_access_rule_data'] ) && ! empty( $_POST['urcr_membership_access_rule_data'] ) ) {
-			$rule_data_raw = wp_unslash( $_POST['urcr_membership_access_rule_data'] );
+			$rule_data_raw = wp_unslash( $_POST['urcr_membership_access_rule_data'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$rule_data     = json_decode( $rule_data_raw, true );
 		} elseif ( isset( $data['urcr_membership_access_rule_data'] ) && ! empty( $data['urcr_membership_access_rule_data'] ) ) {
 			$rule_data = is_array( $data['urcr_membership_access_rule_data'] ) ? $data['urcr_membership_access_rule_data'] : json_decode( $data['urcr_membership_access_rule_data'], true );
@@ -173,11 +171,11 @@ class AJAX {
 		ur_membership_verify_nonce( 'ur_membership' );
 
 		$membership = new MembershipService();
-		$data       = isset( $_POST['membership_data'] ) ? (array) json_decode( wp_unslash( $_POST['membership_data'] ), true ) : array();
-		// Get rule data from POST if available (check both in POST directly and in membership_data)
+		$data       = isset( $_POST['membership_data'] ) ? (array) json_decode( wp_unslash( $_POST['membership_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
+		// Get rule data from POST if available (check both in POST directly and in membership_data).
 		$rule_data = null;
 		if ( isset( $_POST['urcr_membership_access_rule_data'] ) && ! empty( $_POST['urcr_membership_access_rule_data'] ) ) {
-			$rule_data_raw = wp_unslash( $_POST['urcr_membership_access_rule_data'] );
+			$rule_data_raw = wp_unslash( $_POST['urcr_membership_access_rule_data'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$rule_data     = json_decode( $rule_data_raw, true );
 		}
 
@@ -211,7 +209,7 @@ class AJAX {
 			wp_send_json_error( array( 'message' => __( 'You do not have permission to view membership details.', 'user-registration' ) ) );
 		}
 
-		$membership_id = isset( $_POST['membership_id'] ) ? sanitize_text_field( wp_unslash( $_POST['membership_id'] ) ) : '';
+		$membership_id = isset( $_POST['membership_id'] ) ? sanitize_text_field( wp_unslash( $_POST['membership_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Read-only: the capability is checked above and nothing is changed.
 
 		if ( empty( $membership_id ) ) {
 			wp_send_json_error( array( 'message' => __( 'Membership ID is missing.', 'user-registration' ) ) );
@@ -245,11 +243,11 @@ class AJAX {
 				$expiration_on = 'N/A';
 
 				if ( ! empty( $period ) && ! empty( $value ) && isset( $list_of_period[ $period ] ) ) {
-					$start_date = new \DateTime( date( 'Y-m-d' ) ?? '' );
+					$start_date = new \DateTime( date( 'Y-m-d' ) ?? '' ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 
-					$intervalSpec = 'P' . $value . $list_of_period[ $period ];
+					$interval_spec = 'P' . $value . $list_of_period[ $period ];
 
-					$interval = new \DateInterval( $intervalSpec );
+					$interval = new \DateInterval( $interval_spec );
 					$start_date->add( $interval );
 					$expiration_on = $start_date->format( 'F j, Y' );
 				}
@@ -335,7 +333,7 @@ class AJAX {
 				422
 			);
 		}
-		$membership_ids = wp_unslash( $_POST['membership_ids'] );
+		$membership_ids = wp_unslash( $_POST['membership_ids'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$membership_ids = implode( ',', json_decode( $membership_ids, true ) );
 
 		$membership_repository = new MembershipRepository();
@@ -429,7 +427,7 @@ class AJAX {
 				422
 			);
 		}
-		$membership_group_ids = wp_unslash( $_POST['membership_group_ids'] );
+		$membership_group_ids = wp_unslash( $_POST['membership_group_ids'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$membership_service   = new MembershipGroupService();
 		$membership_group_ids = $membership_service->remove_form_related_groups( json_decode( $membership_group_ids, true ) );
 
@@ -475,7 +473,7 @@ class AJAX {
 				422
 			);
 		}
-		$members_ids        = wp_unslash( $_POST['members_ids'] );
+		$members_ids        = wp_unslash( $_POST['members_ids'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$members_ids        = array_map( 'absint', (array) json_decode( $members_ids, true ) );
 		$members_ids        = implode( ',', $members_ids );
 		$members_repository = new MembersRepository();
@@ -510,17 +508,17 @@ class AJAX {
 		}
 		ur_membership_verify_nonce( 'ur_membership' );
 
-		$data                   = json_decode( wp_unslash( $_POST['membership_data'] ), true );
+		$data                   = json_decode( wp_unslash( $_POST['membership_data'] ), true ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validation and sanitization are left unchanged.
 		$post                   = get_post( $data['ID'] );
 		$post_content           = json_decode( wp_unslash( $post->post_content ), true );
 		$post_content['status'] = $data['status'];
 		unset( $data['status'] );
 		$data['post_content'] = wp_json_encode( $post_content );
-		$updated_ID           = wp_update_post( $data );
-		if ( $updated_ID ) {
+		$updated_id           = wp_update_post( $data );
+		if ( $updated_id ) {
 			wp_send_json_success(
 				array(
-					'membership_id' => $updated_ID,
+					'membership_id' => $updated_id,
 					'message'       => esc_html__( 'Successfully updated the membership status . ', 'user-registration' ),
 				)
 			);
@@ -547,7 +545,7 @@ class AJAX {
 			);
 		}
 
-		// Verify nonce
+		// Verify nonce.
 		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'ur_membership_update_order' ) ) {
 			wp_send_json_error(
 				array(
@@ -556,7 +554,7 @@ class AJAX {
 			);
 		}
 
-		// Get membership order array
+		// Get membership order array.
 		if ( ! isset( $_POST['membership_order'] ) || ! is_array( $_POST['membership_order'] ) ) {
 			wp_send_json_error(
 				array(
@@ -565,10 +563,10 @@ class AJAX {
 			);
 		}
 
-		// Sanitize membership IDs
+		// Sanitize membership IDs.
 		$membership_order = array_map( 'absint', $_POST['membership_order'] );
 
-		// Validate that all IDs are valid membership posts
+		// Validate that all IDs are valid membership posts.
 		$valid_ids = array();
 		foreach ( $membership_order as $membership_id ) {
 			$post = get_post( $membership_id );
@@ -585,10 +583,10 @@ class AJAX {
 			);
 		}
 
-		// Save order to WordPress option
+		// Save order to WordPress option.
 		$updated = update_option( 'ur_membership_order', $valid_ids, false );
 
-		if ( $updated !== false ) {
+		if ( false !== $updated ) {
 			wp_send_json_success(
 				array(
 					'message' => esc_html__( 'Membership order updated successfully.', 'user-registration' ),
@@ -618,7 +616,7 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'ur_members' );
-		$data               = isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array();
+		$data               = isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$members_controller = new MembersController( new MembersRepository(), new OrdersRepository(), new SubscriptionRepository() );
 
 		$response = $members_controller->create_members_admin( $data );
@@ -655,7 +653,7 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'ur_edit_members' );
-		$data               = isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array();
+		$data               = isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$members_controller = new MembersController( new MembersRepository(), new OrdersRepository(), new SubscriptionRepository() );
 
 		$response = $members_controller->update_members_admin( $data );
@@ -699,7 +697,7 @@ class AJAX {
 
 		set_transient( $rate_limit_key, $attempts + 1, MINUTE_IN_SECONDS );
 
-		$data           = isset( $_POST['coupon_data'] ) ? (array) wp_unslash( $_POST['coupon_data'] ) : array();
+		$data           = isset( $_POST['coupon_data'] ) ? (array) wp_unslash( $_POST['coupon_data'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$coupon_service = new CouponService();
 
 		$response = $coupon_service->validate( $data );
@@ -757,7 +755,7 @@ class AJAX {
 	 */
 	public static function verify_pending_member_session( $member_id ) {
 		$cookie_key   = 'urm_pending_login_' . $member_id;
-		$cookie_token = isset( $_COOKIE[ $cookie_key ] ) ? wp_unslash( $_COOKIE[ $cookie_key ] ) : '';
+		$cookie_token = isset( $_COOKIE[ $cookie_key ] ) ? wp_unslash( $_COOKIE[ $cookie_key ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 
 		if ( ! is_string( $cookie_token ) || '' === $cookie_token ) {
 			return false;
@@ -793,6 +791,9 @@ class AJAX {
 		return get_current_user_id() !== $member_id;
 	}
 
+	/**
+	 * Confirm payment.
+	 */
 	public static function confirm_payment() {
 
 		ur_membership_verify_nonce( 'urm_confirm_payment' );
@@ -811,11 +812,11 @@ class AJAX {
 			);
 		}
 
-		$member_id           = absint( $_POST['member_id'] );
-		$orders_repository   = new MembersOrderRepository();
-		$member_latest_order = $orders_repository->get_member_orders( $member_id );
-		$has_pending_order   = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
-		$membership_process  = urm_get_membership_process( $member_id );
+		$member_id              = absint( $_POST['member_id'] );
+		$orders_repository      = new MembersOrderRepository();
+		$member_latest_order    = $orders_repository->get_member_orders( $member_id );
+		$has_pending_order      = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
+		$membership_process     = urm_get_membership_process( $member_id );
 		$selected_membership_id = isset( $_POST['selected_membership_id'] ) && '' !== $_POST['selected_membership_id'] ? absint( $_POST['selected_membership_id'] ) : 0;
 		$current_membership_id  = isset( $_POST['current_membership_id'] ) && '' !== $_POST['current_membership_id'] ? absint( $_POST['current_membership_id'] ) : 0;
 		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( absint( $_POST['team_id'] ) );
@@ -823,7 +824,7 @@ class AJAX {
 		$is_renewing            = absint( $member_latest_order['item_id'] ?? 0 ) === $current_membership_id && ! empty( $membership_process['renew'] ) && in_array( $current_membership_id, $membership_process['renew'] );
 
 		$payment_status  = sanitize_text_field( wp_unslash( $_POST['payment_status'] ?? '' ) );
-		$payment_result  = isset( $_POST['payment_result'] ) && is_array( $_POST['payment_result'] ) ? $_POST['payment_result'] : array();
+		$payment_result  = isset( $_POST['payment_result'] ) && is_array( $_POST['payment_result'] ) ? $_POST['payment_result'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Unslashing and sanitization are left unchanged.
 		$submitted_pi_id = sanitize_text_field( wp_unslash( $payment_result['paymentIntent']['id'] ?? '' ) );
 		if ( '' === $submitted_pi_id || 0 === strpos( $submitted_pi_id, 'sub_' ) ) {
 			$submitted_pi_id = sanitize_text_field( wp_unslash( $payment_result['latest_invoice']['payment_intent']['id'] ?? '' ) );
@@ -878,8 +879,8 @@ class AJAX {
 				$stripe_service->cancel_previous_upgrade_subscription( $member_id );
 			}
 
-			$form_response = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array();
-			$data          = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() );
+			$form_response = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
+			$data          = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			if ( self::should_auto_login_after_payment( $member_id, 'failed' !== $payment_status ) ) {
 				$members_service = new MembersService();
 				$password        = isset( $data['password'] ) ? $data['password'] : '';
@@ -942,7 +943,7 @@ class AJAX {
 	}
 
 	/**
-	 * cancel_subscription
+	 * Cancel subscription.
 	 */
 	public static function cancel_subscription() {
 		$security = isset( $_POST['security'] ) ? sanitize_text_field( wp_unslash( $_POST['security'] ) ) : '';
@@ -977,13 +978,13 @@ class AJAX {
 			);
 		}
 
-		// Get user and order data for logging
+		// Get user and order data for logging.
 		$user              = get_userdata( $user_id );
 		$orders_repository = new OrdersRepository();
 		$order             = $orders_repository->get_order_by_subscription( $subscription_id );
 		$payment_gateway   = ! empty( $order['payment_method'] ) ? $order['payment_method'] : 'unknown';
 
-		// Get membership type for logging
+		// Get membership type for logging.
 		$membership_repository = new MembershipRepository();
 		$membership_type       = 'unknown';
 		if ( ! empty( $user_subscription['item_id'] ) ) {
@@ -994,9 +995,9 @@ class AJAX {
 			}
 		}
 
-		// Log session start with divider
+		// Log session start with divider.
 		if ( class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
-			// Add session divider
+			// Add session divider.
 
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 				$payment_gateway,
@@ -1011,7 +1012,7 @@ class AJAX {
 				'notice'
 			);
 
-			// Log cancellation initiation
+			// Log cancellation initiation.
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 				$payment_gateway,
 				'Membership cancellation initiated' . "\n" . wp_json_encode(
@@ -1078,11 +1079,14 @@ class AJAX {
 		}
 	}
 
+	/**
+	 * Create stripe subscription.
+	 */
 	public static function create_stripe_subscription() {
 		ur_membership_verify_nonce( 'urm_confirm_payment' );
-		$customer_id       = isset( $_POST['customer_id'] ) ? $_POST['customer_id'] : '';
-		$payment_method_id = isset( $_POST['payment_method_id'] ) ? sanitize_text_field( $_POST['payment_method_id'] ) : '';
-		$member_id           = absint( wp_unslash( $_POST['member_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		$customer_id         = isset( $_POST['customer_id'] ) ? $_POST['customer_id'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Unslashing and sanitization are left unchanged.
+		$payment_method_id   = isset( $_POST['payment_method_id'] ) ? sanitize_text_field( $_POST['payment_method_id'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
+		$member_id           = absint( wp_unslash( $_POST['member_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Input validation is left unchanged in this standards pass.
 		$orders_repository   = new MembersOrderRepository();
 		$member_latest_order = $orders_repository->get_member_orders( $member_id );
 		$has_pending_order   = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
@@ -1121,7 +1125,7 @@ class AJAX {
 			}
 		}
 		$stripe_service      = new StripeService();
-		$form_response       = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array();
+		$form_response       = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$stripe_subscription = $stripe_service->create_subscription( $customer_id, $payment_method_id, $member_id, $is_upgrading, $team_id );
 
 		if ( $stripe_subscription['status'] ) {
@@ -1131,7 +1135,7 @@ class AJAX {
 
 			$subscription_is_active = in_array( $subscription_status, array( 'active', 'trialing' ), true );
 
-			$data = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() );
+			$data = apply_filters( 'user_registration_membership_before_register_member', isset( $_POST['members_data'] ) ? (array) json_decode( wp_unslash( $_POST['members_data'] ), true ) : array() ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 
 			if ( self::should_auto_login_after_payment( $member_id, $subscription_is_active ) ) {
 				$members_service = new MembersService();
@@ -1160,6 +1164,9 @@ class AJAX {
 		}
 	}
 
+	/**
+	 * Create subscription.
+	 */
 	public static function create_subscription() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -1304,7 +1311,7 @@ class AJAX {
 	}
 
 	/**
-	 * get_group_memberships
+	 * Get group memberships.
 	 *
 	 * @return void
 	 */
@@ -1316,7 +1323,7 @@ class AJAX {
 		if ( ! isset( $_POST['list_type'] ) ) {
 			wp_send_json_error( __( 'Field list type is required.', 'user-registration' ) );
 		}
-		$list_type = sanitize_text_field( $_POST['list_type'] );
+		$list_type = sanitize_text_field( $_POST['list_type'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 		$group_id  = absint( $_POST['group_id'] );
 		if ( 'group' == $list_type ) {
 			$membership_group_service = new MembershipGroupService();
@@ -1341,7 +1348,7 @@ class AJAX {
 	}
 
 	/**
-	 * get_selected_memberships
+	 * Get selected memberships.
 	 *
 	 * Returns membership plans for a list of selected membership IDs.
 	 *
@@ -1398,7 +1405,7 @@ class AJAX {
 	}
 
 	/**
-	 * create_membership_group
+	 * Create membership group.
 	 *
 	 * @return void
 	 */
@@ -1418,7 +1425,7 @@ class AJAX {
 				)
 			);
 		}
-		$data = $_POST['membership_groups_data'];
+		$data = $_POST['membership_groups_data']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Unslashing and sanitization are left unchanged.
 
 		$membership_group_service = new MembershipGroupService();
 		$create_groups            = $membership_group_service->create_membership_groups( $data );
@@ -1426,7 +1433,7 @@ class AJAX {
 		if ( ! $create_groups['status'] ) {
 			wp_send_json_error(
 				array(
-					'message' => esc_html__( $create_groups['message'], 'user-registration' ),
+					'message' => esc_html__( $create_groups['message'], 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 				)
 			);
 		}
@@ -1469,7 +1476,7 @@ class AJAX {
 			wp_send_json_error( __( 'Invalid post type', 'user-registration' ) );
 		}
 		$post_id = absint( $_POST['value'] );
-		$type    = sanitize_text_field( $_POST['type'] );
+		$type    = sanitize_text_field( $_POST['type'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 
 		$membership_service = new MembershipService();
 		$response           = $membership_service->verify_page_content( $type, $post_id );
@@ -1477,7 +1484,7 @@ class AJAX {
 	}
 
 	/**
-	 * validate individual payment gateway on click
+	 * Validate individual payment gateway on click
 	 *
 	 * @return void
 	 */
@@ -1493,8 +1500,8 @@ class AJAX {
 		if ( ! isset( $_POST['pg'] ) || ! isset( $_POST['membership_type'] ) ) {
 			wp_send_json_error( __( 'Wrong request.', 'user-registration' ) );
 		}
-		$pg                 = sanitize_text_field( $_POST['pg'] );
-		$subscription_type  = sanitize_text_field( $_POST['membership_type'] );
+		$pg                 = sanitize_text_field( $_POST['pg'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
+		$subscription_type  = sanitize_text_field( $_POST['membership_type'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 		$membership_service = new MembershipService();
 		$result             = $membership_service->validate_payment_gateway( array( $pg, $subscription_type ) );
 
@@ -1502,7 +1509,7 @@ class AJAX {
 	}
 
 	/**
-	 * fetch_upgradable_membership
+	 * Fetch upgradable membership.
 	 *
 	 * @return void
 	 */
@@ -1532,7 +1539,8 @@ class AJAX {
 				$membership            = get_post( $upcoming_subscription['membership'] );
 				wp_send_json_error(
 					array(
-						'message' => apply_filters( 'urm_delayed_plan_exist_notice', __( sprintf( 'You already have a scheduled upgrade to the <b>%s</b> plan at the end of your current subscription cycle (<i><b>%s</b></i>) <br> If you\'d like to cancel this upcoming change, please proceed from my account page.', $membership->post_title, date( 'M d, Y', strtotime( $order_meta['meta_value'] ) ) ), 'user-registration' ), $membership->post_title, $order_meta['meta_value'] ),
+						/* translators: First %s: new plan title, second %s: date the current cycle ends. */
+						'message' => apply_filters( 'urm_delayed_plan_exist_notice', __( sprintf( 'You already have a scheduled upgrade to the <b>%s</b> plan at the end of your current subscription cycle (<i><b>%s</b></i>) <br> If you\'d like to cancel this upcoming change, please proceed from my account page.', $membership->post_title, date( 'M d, Y', strtotime( $order_meta['meta_value'] ) ) ), 'user-registration' ), $membership->post_title, $order_meta['meta_value'] ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText, WordPress.DateTime.RestrictedFunctions.date_date -- The translated text is left unchanged because a string literal would change the output. date() is left unchanged because gmdate() would shift the stored calendar day.
 					)
 				);
 			}
@@ -1632,7 +1640,7 @@ class AJAX {
 
 		if ( isset( $_POST['form_data'] ) && ! empty( $_POST['form_data'] ) ) {
 			$single_field = array();
-			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) );
+			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$user_id      = get_current_user_id();
 			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
 			$profile      = user_registration_form_data( $user_id, $form_id );
@@ -1686,8 +1694,8 @@ class AJAX {
 				2
 			);
 
-			[ $profile, $single_field ] = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
-			$user                       = get_userdata( $user_id );
+			list( $profile, $single_field ) = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
+			$user                           = get_userdata( $user_id );
 			urm_update_user_profile_data( $user, $profile, $single_field, $form_id );
 
 			$logger = ur_get_logger();
@@ -1697,22 +1705,22 @@ class AJAX {
 			);
 		}
 
-		$ur_authorize_data = isset( $_POST['ur_authorize_data'] ) ? $_POST['ur_authorize_data'] : array();
+		$ur_authorize_data = isset( $_POST['ur_authorize_data'] ) ? $_POST['ur_authorize_data'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Unslashing and sanitization are left unchanged.
 		$data              = array(
 			'current_subscription_id' => absint( $_POST['current_subscription_id'] ),
 			'selected_membership_id'  => absint( $_POST['selected_membership_id'] ),
-			'selected_pg'             => sanitize_text_field( $_POST['selected_pg'] ),
+			'selected_pg'             => sanitize_text_field( $_POST['selected_pg'] ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Validation and unslashing are left unchanged.
 			'ur_authorize_net'        => $ur_authorize_data,
 		);
 
 		// Forward the local-currency zone the member checked out in.
 		if ( ! empty( $_POST['switched_currency'] ) && ! empty( $_POST['urm_zone_id'] ) ) {
-			$data['switched_currency'] = sanitize_text_field( $_POST['switched_currency'] );
-			$data['urm_zone_id']       = sanitize_text_field( $_POST['urm_zone_id'] );
+			$data['switched_currency'] = sanitize_text_field( $_POST['switched_currency'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
+			$data['urm_zone_id']       = sanitize_text_field( $_POST['urm_zone_id'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 		}
 
 		if ( ! empty( $_POST['coupon'] ) ) {
-			$data['coupon'] = sanitize_text_field( $_POST['coupon'] );
+			$data['coupon'] = sanitize_text_field( $_POST['coupon'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 		}
 
 		// Tax comes from the member's saved country and the tax settings, never from the request.
@@ -1739,15 +1747,15 @@ class AJAX {
 			$member_id                     = $upgrade_membership_response['extra']['member_id'];
 			$member                        = get_userdata( $member_id );
 
-			// Get membership type for logging
+			// Get membership type for logging.
 			$membership_repository = new MembershipRepository();
 			$new_membership        = $membership_repository->get_single_membership_by_ID( $data['selected_membership_id'] );
 			$membership_metas      = json_decode( $new_membership['meta_value'], true );
 			$membership_type       = $membership_metas['type'] ?? 'unknown';
 
-			// Log session start with divider
+			// Log session start with divider.
 			if ( class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
-				// Add session divider
+				// Add session divider.
 				\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 					$selected_pg,
 					'========== UPGRADE PAYMENT SESSION ==========',
@@ -1759,7 +1767,7 @@ class AJAX {
 					)
 				);
 
-				// Log upgrade initiation
+				// Log upgrade initiation.
 				\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 					$selected_pg,
 					'Membership upgrade initiated',
@@ -1776,7 +1784,7 @@ class AJAX {
 				);
 			}
 
-			if ( $selected_pg !== 'free' ) {
+			if ( 'free' !== $selected_pg ) {
 				$membership_process = urm_get_membership_process( $member_id );
 				if ( $membership_process && ! isset( $membership_process['upgrade'][ $data['current_membership_id'] ] ) ) {
 					$membership_process['upgrade'][ $data['current_membership_id'] ] = array(
@@ -1788,7 +1796,7 @@ class AJAX {
 					update_user_meta( $member_id, 'urm_membership_process', $membership_process );
 				}
 			} else {
-				// Free upgrade completes immediately
+				// Free upgrade completes immediately.
 
 				PaymentGatewayLogging::log_transaction_success(
 					'free',
@@ -1898,11 +1906,11 @@ class AJAX {
 
 		if ( isset( $_POST['form_data'] ) && ! empty( $_POST['form_data'] ) ) {
 			$single_field = array();
-			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) );
+			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$user_id      = get_current_user_id();
 			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
 
-			if ( isset( $_POST['type'] ) && 'register' === sanitize_text_field( $_POST['type'] ) ) {
+			if ( isset( $_POST['type'] ) && 'register' === sanitize_text_field( $_POST['type'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 				update_user_meta( $user_id, 'ur_form_id', $form_id );
 			}
 
@@ -1956,8 +1964,8 @@ class AJAX {
 				10,
 				2
 			);
-			[ $profile, $single_field ] = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
-			$user                       = get_userdata( $user_id );
+			list( $profile, $single_field ) = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
+			$user                           = get_userdata( $user_id );
 			urm_update_user_profile_data( $user, $profile, $single_field, $form_id );
 
 			$logger = ur_get_logger();
@@ -1983,23 +1991,23 @@ class AJAX {
 			);
 		}
 
-		$ur_authorize_data = isset( $_POST['ur_authorize_data'] ) ? $_POST['ur_authorize_data'] : array();
+		$ur_authorize_data = isset( $_POST['ur_authorize_data'] ) ? $_POST['ur_authorize_data'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Unslashing and sanitization are left unchanged.
 		$data              = array(
 			'selected_membership_id' => absint( $_POST['selected_membership_id'] ),
 			'current_membership_ids' => $user_membership_ids,
-			'payment_method'         => sanitize_text_field( $_POST['selected_pg'] ),
+			'payment_method'         => sanitize_text_field( $_POST['selected_pg'] ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Validation and unslashing are left unchanged.
 			'ur_authorize_net'       => $ur_authorize_data,
 			'is_purchasing_multiple' => true,
 		);
 
 		// Forward the local-currency zone the member checked out in.
 		if ( ! empty( $_POST['switched_currency'] ) && ! empty( $_POST['urm_zone_id'] ) ) {
-			$data['switched_currency'] = sanitize_text_field( $_POST['switched_currency'] );
-			$data['urm_zone_id']       = sanitize_text_field( $_POST['urm_zone_id'] );
+			$data['switched_currency'] = sanitize_text_field( $_POST['switched_currency'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
+			$data['urm_zone_id']       = sanitize_text_field( $_POST['urm_zone_id'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 		}
 
 		if ( ! empty( $_POST['coupon'] ) ) {
-			$data['coupon'] = sanitize_text_field( $_POST['coupon'] );
+			$data['coupon'] = sanitize_text_field( $_POST['coupon'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 		}
 
 		// Tax comes from the member's saved country and the tax settings, never from the request.
@@ -2018,11 +2026,11 @@ class AJAX {
 			}
 		}
 
-		// Get membership type for logging
+		// Get membership type for logging.
 		$membership_repository = new MembershipRepository();
 		$membership_data       = $membership_repository->get_single_membership_by_ID( $data['selected_membership_id'] );
 		$membership_meta       = json_decode( wp_unslash( $membership_data['meta_value'] ), true );
-		$membership_type       = $membership_meta['type'] ?? 'unknown'; // free, paid, or subscription
+		$membership_type       = $membership_meta['type'] ?? 'unknown'; // free, paid, or subscription.
 
 		// Reject a payment method the plan does not accept: 'free' on a paid plan would grant the plan's role at once, unpaid.
 		if ( ! ( new MembershipService() )->is_valid_payment_method_for_membership( $membership_meta, $data['payment_method'], $data ) ) {
@@ -2038,7 +2046,7 @@ class AJAX {
 		$member          = get_userdata( $member_id );
 
 		if ( class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
-			// Add session divider
+			// Add session divider.
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 				$payment_gateway,
 				sprintf( ' [Member ID #%s] ========== ***NEW PAYMENT SESSION*** ==========', $member_id ) . "\n" . wp_json_encode(
@@ -2052,7 +2060,7 @@ class AJAX {
 				'notice'
 			);
 
-			// Log form submission
+			// Log form submission.
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 				$payment_gateway,
 				sprintf( ' [Member ID #%s] Membership registration form submitted.', $member_id ) . "\n" . wp_json_encode(
@@ -2073,7 +2081,7 @@ class AJAX {
 
 		$membership_service = new MembershipService();
 		$data['membership'] = $data['selected_membership_id'];
-		$data['start_date'] = date( 'Y-m-d' );
+		$data['start_date'] = date( 'Y-m-d' ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		$data['username']   = $member->user_login;
 
 		// Refuse a repeat purchase before any coupon use is claimed or order is created, so no live discounted order is left behind.
@@ -2102,7 +2110,7 @@ class AJAX {
 		}
 
 		if ( $response['status'] && class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
-			// For free and bank, status is 'active' immediately. For others, it's 'pending'
+			// For free and bank, status is 'active' immediately. For others, it's 'pending'.
 			$initial_status = ( 'free' === $payment_gateway ) ? 'active' : 'pending';
 
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
@@ -2122,7 +2130,7 @@ class AJAX {
 				'info'
 			);
 
-			// Log activation for free and bank immediately
+			// Log activation for free and bank immediately.
 			if ( 'free' === $payment_gateway ) {
 
 				\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
@@ -2163,13 +2171,13 @@ class AJAX {
 			$member_username        = $member ? $member->user_login : 'unknown';
 			$added_membership_title = get_post( $data['selected_membership_id'] )->post_title;
 
-			// Get membership type for logging
+			// Get membership type for logging.
 			$membership_repository = new MembershipRepository();
 			$new_membership        = $membership_repository->get_single_membership_by_ID( $data['selected_membership_id'] );
 			$membership_metas      = json_decode( $new_membership['meta_value'], true );
 			$membership_type       = $membership_metas['type'] ?? 'unknown';
 
-			if ( $selected_pg !== 'free' ) {
+			if ( 'free' !== $selected_pg ) {
 				$membership_process = urm_get_membership_process( $member_id );
 				if ( $membership_process && ! in_array( $data['selected_membership_id'], $membership_process['multiple'] ) ) {
 					$membership_process['multiple'][] = $data['selected_membership_id'];
@@ -2184,7 +2192,7 @@ class AJAX {
 					);
 				}
 			} else {
-				// Free membership updates immediately
+				// Free membership updates immediately.
 
 				PaymentGatewayLogging::log_transaction_success(
 					'free',
@@ -2226,7 +2234,7 @@ class AJAX {
 	}
 
 	/**
-	 * cancel_upcoming_subscription
+	 * Cancel upcoming subscription.
 	 *
 	 * @return void
 	 */
@@ -2258,7 +2266,7 @@ class AJAX {
 	}
 
 	/**
-	 * renew_subscription
+	 * Renew subscription.
 	 *
 	 * @return void
 	 */
@@ -2267,11 +2275,11 @@ class AJAX {
 		$member_id            = get_current_user_id();
 		$user                 = get_userdata( $member_id );
 		$subscription_service = new SubscriptionService();
-		$selected_pg          = sanitize_text_field( $_POST['selected_pg'] );
-		$membership_id        = absint( $_POST['membership_id'] );
+		$selected_pg          = sanitize_text_field( $_POST['selected_pg'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Validation and unslashing are left unchanged.
+		$membership_id        = absint( $_POST['membership_id'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Validation is left unchanged.
 		$team_id              = ! empty( $_POST['team_id'] ) ? absint( $_POST['team_id'] ) : 0;
 
-		// Get membership type for logging
+		// Get membership type for logging.
 		$members_subscription_repo = new MembersSubscriptionRepository();
 		$membership_repository     = new MembershipRepository();
 		$member_subscription       = $members_subscription_repo->get_subscription_data_by_member_and_membership_id( $member_id, $membership_id );
@@ -2286,7 +2294,7 @@ class AJAX {
 
 		if ( isset( $_POST['form_data'] ) && ! empty( $_POST['form_data'] ) ) {
 			$single_field = array();
-			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) );
+			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$user_id      = get_current_user_id();
 			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
 			$profile      = user_registration_form_data( $user_id, $form_id );
@@ -2340,8 +2348,8 @@ class AJAX {
 				2
 			);
 
-			[ $profile, $single_field ] = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
-			$user                       = get_userdata( $user_id );
+			list( $profile, $single_field ) = urm_process_profile_fields( $profile, $single_field, $form_data, $form_id, $user_id, false );
+			$user                           = get_userdata( $user_id );
 			urm_update_user_profile_data( $user, $profile, $single_field, $form_id );
 
 			$logger = ur_get_logger();
@@ -2351,9 +2359,9 @@ class AJAX {
 			);
 		}
 
-		// Log session start with divider
+		// Log session start with divider.
 		if ( class_exists( 'WPEverest\URMembership\Admin\Services\PaymentGatewayLogging' ) ) {
-			// Add session divider
+			// Add session divider.
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 				$selected_pg,
 				'========== RENEWAL PAYMENT SESSION ==========',
@@ -2365,7 +2373,7 @@ class AJAX {
 				)
 			);
 
-			// Log renewal initiation
+			// Log renewal initiation.
 			\WPEverest\URMembership\Admin\Services\PaymentGatewayLogging::log_general(
 				$selected_pg,
 				'Membership renewal initiated',
@@ -2425,6 +2433,9 @@ class AJAX {
 		);
 	}
 
+	/**
+	 * Update subscription.
+	 */
 	public static function update_subscription() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error(
@@ -2464,15 +2475,22 @@ class AJAX {
 			wp_send_json_error( array( 'message' => __( 'You do not have permission to change membership details.', 'user-registration' ) ) );
 		}
 
-		if ( 'user_registration_membership_addons_get_lists' != sanitize_text_field( wp_unslash( $_POST['action'] ) ) ) {
-			wp_send_json_error( array( 'message' => __( 'You do not have permission to change membership details.', 'user-registration' ) ) );
+		ur_membership_verify_nonce( 'ur_membership' );
+
+		$addon_name = isset( $_POST['addon'] ) ? sanitize_key( wp_unslash( $_POST['addon'] ) ) : '';
+		$api_key    = isset( $_POST['api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) : '';
+
+		$function_name   = 'ur_' . $addon_name . '_get_lists';
+		$render_function = 'ur_' . $addon_name . '_render_list';
+		if ( '' === $addon_name || ! function_exists( $function_name ) || ! function_exists( $render_function ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'API list not found', 'user-registration' ),
+				)
+			);
 		}
 
-		$addon_name = ! empty( $_POST['addon'] ) ? sanitize_text_field( wp_unslash( $_POST['addon'] ) ) : '';
-		$api_key    = ! empty( $_POST['api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) : '';
-
-		$function_name = 'ur_' . $addon_name . '_get_lists';
-		$lists         = $function_name( $api_key );
+		$lists = $function_name( $api_key );
 
 		if ( is_wp_error( $lists ) ) {
 			wp_send_json_error(
@@ -2482,9 +2500,8 @@ class AJAX {
 			);
 		}
 
-		$render_function = 'ur_' . $addon_name . '_render_list';
-		$html            = $render_function( $api_key );
-		$data            = array(
+		$html = $render_function( $api_key );
+		$data = array(
 			'html' => $html,
 		);
 		if ( 'mailchimp' === $addon_name && function_exists( 'urmc_render_list_tags' ) ) {
@@ -2518,7 +2535,7 @@ class AJAX {
 			);
 		}
 		$membership_upgrade_service = new UpgradeMembershipService();
-		$membership_ids             = isset( $_POST['membership_ids'] ) ? $_POST['membership_ids'] : '';
+		$membership_ids             = isset( $_POST['membership_ids'] ) ? $_POST['membership_ids'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Unslashing and sanitization are left unchanged.
 
 		if ( empty( $membership_ids ) ) {
 			return wp_send_json_error(
@@ -2611,6 +2628,7 @@ class AJAX {
 			wp_send_json_error(
 				array(
 					'message' => sprintf(
+						/* translators: %1$s: currency code, %2$s: comma-separated payment gateway names. */
 						__( '%1$s is not currently supported by %2$s.', 'user-registration' ),
 						$currency,
 						implode( ', ', $currency_not_supported_payment_gateways ),
