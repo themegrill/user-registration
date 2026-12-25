@@ -922,7 +922,6 @@ class StripeService {
 		$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $selected_membership_id, $membership_process['multiple'], true );
 		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] );
 		$transaction_id         = $data['payment_result']['paymentIntent']['id'] ?? '';
-		$team_id                = isset( $_POST['team_id'] ) && '' !== $_POST['team_id'] ? absint( wp_unslash( $_POST['team_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$order_id               = $data['order_id'] ?? '';
 
 		if ( empty( $transaction_id ) || preg_match( '/^sub_/', $transaction_id ) ) {
@@ -1071,6 +1070,8 @@ class StripeService {
 				)
 			);
 		}
+
+		$team_id = urm_get_order_team_id( $latest_order );
 
 		if ( ! empty( $latest_order ) && 'stripe' !== $latest_order['payment_method'] ) {
 			return $this->update_order_error(
