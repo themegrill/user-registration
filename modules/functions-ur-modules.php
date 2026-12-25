@@ -736,7 +736,7 @@ add_filter( 'urcr_restrict_page', 'urwc_handle_shop_restriction', 10, 3 );
 
 if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 	/**
-	 * Handle WooCommerce shop page content restriction.
+	 * Handle WooCommerce shop page and product archive content restriction.
 	 *
 	 * @since x.x.x
 	 *
@@ -747,8 +747,9 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 	 * @return bool
 	 */
 	function urwc_handle_shop_restriction( $handled, $access_rule, $post ) {
+		static $applied = false;
 
-		if ( ! function_exists( 'is_shop' ) || ( ! is_shop() && ! is_post_type_archive( 'product' ) ) ) {
+		if ( ! function_exists( 'is_shop' ) || ( ! is_shop() && ! is_post_type_archive( 'product' ) && ! is_product_taxonomy() ) ) {
 			return $handled;
 		}
 
@@ -789,6 +790,12 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 			}
 		}
 
+		// A redirect exits above, so it still wins; Whole Site and Shop page message rules can both land here, queue it once.
+		if ( $applied ) {
+			return true;
+		}
+		$applied = true;
+
 		global $wp_query;
 		if ( $wp_query instanceof WP_Query ) {
 			$wp_query->posts         = array();
@@ -806,7 +813,8 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 		remove_all_actions( 'woocommerce_after_shop_loop_item' );
 		remove_all_actions( 'woocommerce_after_shop_loop' );
 
-		add_action( 'woocommerce_no_products_found', 'ob_start', 0 );
+		// Seen on Astra: the hook passes an empty string, which ob_start() would take as its output callback.
+		add_action( 'woocommerce_no_products_found', 'ob_start', 0, 0 );
 		add_action( 'woocommerce_no_products_found', 'ob_end_clean', PHP_INT_MAX, 0 );
 
 		add_action(
