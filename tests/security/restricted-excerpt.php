@@ -119,7 +119,15 @@ $GLOBALS['is_singular']       = true;
 $GLOBALS['is_main_query']     = true;
 $GLOBALS['queried_object_id'] = 1;
 $GLOBALS['post']              = $GLOBALS['posts'][1];
+$GLOBALS['wp_query']          = (object) array( 'post' => $GLOBALS['post'] );
 security_assert( 'Rule custom form' === URCR_Syndication_Restriction::filter_content( 'Rule custom form' ), 'Single main post skips filter_content' );
+
+// A second loop over the same page holds its own copy, which nothing rewrote.
+$GLOBALS['post'] = new WP_Post( 1 );
+security_assert(
+	false !== strpos( URCR_Syndication_Restriction::filter_content( 'Secret body' ), 'Members only.' ),
+	'A second loop over the restricted page is restricted too'
+);
 
 // A secondary query inside a singular public page still restricts restricted posts.
 $GLOBALS['is_singular']       = true;
