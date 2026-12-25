@@ -6224,6 +6224,47 @@ if ( ! function_exists( 'ur_is_registration_rate_limited' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_is_cross_site_submission' ) ) {
+	/**
+	 * Whether a browser posted this request from another site.
+	 *
+	 * A request with no origin information is not treated as cross-site.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return bool
+	 */
+	function ur_is_cross_site_submission() {
+		$fetch_site = isset( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ? sanitize_key( wp_unslash( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ) : '';
+
+		if ( 'same-origin' === $fetch_site ) {
+			return false;
+		}
+
+		$origin = isset( $_SERVER['HTTP_ORIGIN'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_ORIGIN'] ) ) : '';
+
+		if ( '' === $origin ) {
+			return 'cross-site' === $fetch_site;
+		}
+
+		$allowed = array();
+
+		// The home and admin origins, plus any a site adds through core's `allowed_http_origins` filter.
+		foreach ( get_allowed_http_origins() as $url ) {
+			$allowed[] = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		}
+
+		if ( isset( $_SERVER['HTTP_HOST'] ) ) {
+			$allowed[] = strtolower( (string) wp_parse_url( '//' . sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ), PHP_URL_HOST ) );
+		}
+
+		// A sandboxed frame sends "null", which has no host and so is refused.
+		$host = strtolower( (string) wp_parse_url( $origin, PHP_URL_HOST ) );
+
+		return '' === $host || ! in_array( $host, $allowed, true );
+	}
+}
+
 if ( ! function_exists( 'ur_process_registration' ) ) {
 	/**
 	 * Process Registration.
@@ -6280,6 +6321,25 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 					'message' => __( 'You are already logged in.', 'user-registration' ),
 				)
 			);
+		}
+
+		if ( ur_is_cross_site_submission() ) {
+			$logger->warning(
+				sprintf( '[Form #%d] Registration posted from another site was rejected.', $form_id ),
+				array(
+					'source'  => 'form-submission',
+					'form_id' => $form_id,
+				)
+			);
+
+			$cross_site_message = __( 'This form can only be submitted from this website.', 'user-registration' );
+
+			if ( empty( $_POST['ur_fallback_submit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				wp_send_json_error( array( 'message' => $cross_site_message ) );
+			}
+
+			set_transient( 'ur_form_errors_' . $form_id . '_' . wp_create_nonce( 'ur_form_errors' ), array( $cross_site_message ), 60 );
+			return;
 		}
 
 		if ( ! is_user_logged_in() && ur_is_registration_rate_limited() ) {
