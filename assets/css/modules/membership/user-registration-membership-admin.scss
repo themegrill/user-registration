@@ -1573,6 +1573,22 @@
 			}
 
 			&#user-registration-members-list-form {
+				// Narrower tables, or ones with a Team column, have no spare width to give away.
+				@media (min-width: 1200px) {
+					.wp-list-table:not(:has(th.column-team)) th {
+						&.column-username {
+							width: 22%;
+						}
+
+						&.column-email {
+							width: 26%;
+						}
+
+						&.column-user_registered {
+							width: 17.5%;
+						}
+					}
+				}
 
 				.tablenav {
 					display: flex;
