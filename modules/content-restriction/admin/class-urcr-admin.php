@@ -68,6 +68,96 @@ class URCR_Admin {
 		 * AJAX handler to get membership rule data
 		 */
 		add_action( 'wp_ajax_urcr_get_membership_rule', array( $this, 'ajax_get_membership_rule' ) );
+
+		/**
+		 * Let the admin choose how Restrict rules that do not match a visitor are handled.
+		 */
+		add_action( 'admin_notices', array( __CLASS__, 'user_registration_restrict_rules_notice' ) );
+		add_action( 'admin_post_urcr_set_restrict_rules', array( __CLASS__, 'set_restrict_rules' ) );
+	}
+
+	/**
+	 * Ask the admin of a site on the old Restrict rule handling to review the rules and switch.
+	 *
+	 * The user_registration_ prefix keeps the notice on the settings and rules pages, which remove other notices.
+	 *
+	 * @since 5.3.6
+	 *
+	 * @return void
+	 */
+	public static function user_registration_restrict_rules_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$mode          = get_option( 'urcr_legacy_restrict_rules', 'yes' );
+		$page          = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$is_rules_page = 'user-registration-content-restriction' === $page;
+
+		if ( 'no' === $mode ) {
+			if ( isset( $_GET['restrict-rules-updated'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				printf(
+					'<div class="notice notice-success"><p>%1$s</p><p><a class="button" href="%2$s">%3$s</a></p></div>',
+					esc_html__( 'Restrict rules now protect your content together. If you use a page cache, clear it, then check your restricted pages as a visitor and as a member.', 'user-registration' ),
+					esc_url( self::restrict_rules_url( 'keep' ) ),
+					esc_html__( 'Undo', 'user-registration' )
+				);
+			}
+
+			return;
+		}
+
+		// Once the admin chose to keep the old handling, remind them only where the rules are managed.
+		if ( 'keep' === $mode && ! $is_rules_page ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-warning"><p><strong>%1$s</strong></p><p>%2$s</p><p>%3$s</p><p><a class="button button-primary" href="%4$s">%5$s</a> %6$s</p></div>',
+			esc_html__( 'User Registration & Membership: some restricted content may be open to visitors', 'user-registration' ),
+			esc_html__( 'When two rules cover the same content, a Restrict rule that does not match a visitor lets that visitor in, even if another rule should keep them out. We fixed this, but left your site unchanged because the fix can block people who get in today.', 'user-registration' ),
+			esc_html__( 'Before you switch, review content covered by more than one rule. To let a group in, use an Access rule for that group.', 'user-registration' ),
+			esc_url( self::restrict_rules_url( 'no' ) ),
+			esc_html__( 'Apply the fix', 'user-registration' ),
+			'keep' === $mode ? '' : sprintf( '<a class="button" href="%1$s">%2$s</a>', esc_url( self::restrict_rules_url( 'keep' ) ), esc_html__( 'Keep as it is', 'user-registration' ) )
+		);
+	}
+
+	/**
+	 * Link that saves how Restrict rules are handled.
+	 *
+	 * @since 5.3.6
+	 *
+	 * @param string $mode 'no' for the fixed handling, 'keep' for the old one.
+	 * @return string
+	 */
+	private static function restrict_rules_url( $mode ) {
+		return wp_nonce_url( admin_url( 'admin-post.php?action=urcr_set_restrict_rules&mode=' . $mode ), 'urcr_set_restrict_rules' );
+	}
+
+	/**
+	 * Save how Restrict rules are handled.
+	 *
+	 * @since 5.3.6
+	 *
+	 * @return void
+	 */
+	public static function set_restrict_rules() {
+		check_admin_referer( 'urcr_set_restrict_rules' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to do this.', 'user-registration' ), 403 );
+		}
+
+		$mode = isset( $_GET['mode'] ) && 'no' === $_GET['mode'] ? 'no' : 'keep';
+
+		update_option( 'urcr_legacy_restrict_rules', $mode );
+
+		// Not always the rules page: it does not exist while the module is off, but saved rules still apply.
+		$referer = wp_get_referer();
+
+		wp_safe_redirect( add_query_arg( 'restrict-rules-updated', 1, $referer ? $referer : admin_url() ) );
+		exit;
 	}
 
 	/**

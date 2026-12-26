@@ -198,6 +198,33 @@ function urcr_get_access_rule_posts() {
 }
 
 /**
+ * See if a rule has no say for the current user: a Restrict rule whose conditions the user does not match.
+ *
+ * Before 5.3.6 such a rule let the user in and cancelled every other rule on the same content. Sites that may rely
+ * on that keep it until an admin switches, see UR_Install::maybe_keep_legacy_restrict_rules().
+ *
+ * @since 5.3.6
+ *
+ * @param bool   $is_matched     Whether the user matches the rule conditions.
+ * @param string $access_control Either 'access' or 'restrict'.
+ * @return bool
+ */
+function urcr_is_rule_neutral( $is_matched, $access_control ) {
+	return 'restrict' === $access_control && ! $is_matched && ! urcr_uses_legacy_restrict_rules();
+}
+
+/**
+ * See if this site still lets a Restrict rule that does not match cancel the other rules.
+ *
+ * @since 5.3.6
+ *
+ * @return bool
+ */
+function urcr_uses_legacy_restrict_rules() {
+	return 'no' !== get_option( 'urcr_legacy_restrict_rules', 'yes' );
+}
+
+/**
  * Work out which content access rule decides whether the current user sees a post.
  *
  * A matching rule that lets the user in always wins. Otherwise the newest matching rule that keeps them out decides
@@ -233,6 +260,10 @@ function urcr_find_deciding_rule( $access_rule_posts, $post ) {
 
 		$should_allow_access = urcr_is_allow_access( $access_rule['logic_map'], $post );
 		$access_control      = ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
+
+		if ( urcr_is_rule_neutral( $should_allow_access, $access_control ) ) {
+			continue;
+		}
 
 		if ( ( true === $should_allow_access && 'access' === $access_control ) || ( false == $should_allow_access && 'restrict' === $access_control ) ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- Same check as before; the logic can return a falsy non-boolean.
 			$result['access_granted'] = true;
@@ -1991,6 +2022,10 @@ function urcr_resolve_access_rules( $target_post ) {
 
 		$should_allow_access = urcr_is_allow_access( $access_rule['logic_map'], $target_post );
 		$access_control      = ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
+
+		if ( urcr_is_rule_neutral( $should_allow_access, $access_control ) ) {
+			continue;
+		}
 
 		if ( ( $should_allow_access && 'access' === $access_control ) || ( ! $should_allow_access && 'restrict' === $access_control ) ) {
 			$resolved[ $pass ]['granted'] = true;
