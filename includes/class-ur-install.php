@@ -162,6 +162,7 @@ class UR_Install {
 		}
 
 		self::maybe_keep_abilities_for_existing_site();
+		self::maybe_keep_legacy_restrict_rules();
 
 		self::create_files();
 		self::update_ur_version();
@@ -258,6 +259,48 @@ class UR_Install {
 		if ( $is_existing_site ) {
 			add_option( 'user_registration_enable_abilities', 'yes' );
 		}
+	}
+
+	/**
+	 * Keep the old handling of Restrict rules on sites that may rely on it.
+	 *
+	 * A Restrict rule the visitor did not match used to cancel the other rules on the same content. Only a site with
+	 * two or more rules, one of them a Restrict rule, can be affected. Decided once per site.
+	 *
+	 * @since 5.3.6
+	 *
+	 * @return void
+	 */
+	private static function maybe_keep_legacy_restrict_rules() {
+		if ( null !== get_option( 'urcr_legacy_restrict_rules', null ) ) {
+			return;
+		}
+
+		$rules = array();
+
+		// The old handling came with 5.0 (Pro 6.0), so a site that never ran those versions cannot rely on it.
+		if ( version_compare( get_option( 'user_registration_migration_version', '0' ), '5.0', '>=' ) ) {
+			$rules = get_posts(
+				array(
+					'numberposts' => -1,
+					'post_status' => 'publish',
+					'post_type'   => 'urcr_access_rule',
+				)
+			);
+		}
+
+		$has_restrict_rule = false;
+
+		foreach ( $rules as $rule_post ) {
+			$rule = json_decode( $rule_post->post_content, true );
+
+			if ( isset( $rule['actions'][0]['access_control'] ) && 'restrict' === $rule['actions'][0]['access_control'] ) {
+				$has_restrict_rule = true;
+				break;
+			}
+		}
+
+		add_option( 'urcr_legacy_restrict_rules', $has_restrict_rule && count( $rules ) > 1 ? 'yes' : 'no' );
 	}
 
 	/**
@@ -386,6 +429,7 @@ class UR_Install {
 
 		// An update does not run install(), so decide here, before the new version is saved.
 		self::maybe_keep_abilities_for_existing_site();
+		self::maybe_keep_legacy_restrict_rules();
 
 		// Finish any leftover ≤1.6.2 background callbacks / stuck DB version first.
 		self::sync_legacy_db_updates();

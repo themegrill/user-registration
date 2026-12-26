@@ -270,6 +270,10 @@ class URCR_Frontend {
 
 						$access_control = isset( $access_rule['actions'][0]['access_control'] ) && ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
 
+						if ( urcr_is_rule_neutral( $should_allow_access, $access_control ) ) {
+							continue;
+						}
+
 						if ( ( true === $should_allow_access && 'access' === $access_control ) || ( false == $should_allow_access && 'restrict' === $access_control ) ) {
 							$access_granted = true;
 						} elseif ( null === $restriction_rule && ( ( true === $should_allow_access && 'restrict' === $access_control ) || ( false == $should_allow_access && 'access' === $access_control ) ) ) {
@@ -313,6 +317,10 @@ class URCR_Frontend {
 						$should_allow_access = urcr_is_allow_access( $access_rule['logic_map'], $post );
 
 						$access_control = isset( $access_rule['actions'][0]['access_control'] ) && ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
+
+						if ( urcr_is_rule_neutral( $should_allow_access, $access_control ) ) {
+							continue;
+						}
 
 						if ( ( true === $should_allow_access && 'access' === $access_control ) || ( false == $should_allow_access && 'restrict' === $access_control ) ) {
 							return $template;
