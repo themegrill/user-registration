@@ -37,7 +37,9 @@ if ( preg_match( '#^https://[a-z0-9-]+\.trycloudflare\.com$#', $qa_tunnel ) ) {
 	add_filter( 'pre_option_siteurl', $qa_tunnel_address );
 
 	// WordPress sets WP_CONTENT_URL before this file loads, so asset addresses need changing separately.
-	$qa_tunnel_own   = '#^https?://' . preg_quote( wp_parse_url( WP_CONTENT_URL, PHP_URL_HOST ), '#' ) . '(?=/|$)#';
+	$qa_tunnel_host  = wp_parse_url( WP_CONTENT_URL, PHP_URL_HOST );
+	$qa_tunnel_port  = wp_parse_url( WP_CONTENT_URL, PHP_URL_PORT );
+	$qa_tunnel_own   = '#^https?://' . preg_quote( $qa_tunnel_host . ( $qa_tunnel_port ? ':' . $qa_tunnel_port : '' ), '#' ) . '(?=/|$)#';
 	$qa_tunnel_asset = static function ( $url ) use ( $qa_tunnel, $qa_tunnel_own ) {
 		return preg_replace( $qa_tunnel_own, $qa_tunnel, $url );
 	};

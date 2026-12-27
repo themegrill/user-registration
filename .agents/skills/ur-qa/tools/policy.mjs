@@ -57,7 +57,7 @@ export function gate(r,current,proof=()=>true,retired=new Set(),unverified=new S
     if(c.result==='PASS'&&(!planned||!proven||(c.required!==false&&!valid))) unverified.add(c);
     if(c.result==='FAIL' && c.required===false && c.confirmed===true && valid && filled(c.reason)
       && filled(c.finding) && r.findings?.some(f=>f.key===c.finding && nonBlocking(f,found))) continue;
-    if(c.result==='FAIL'&&c.confirmed===true&&valid) failures.push(name);
+    if(c.result==='FAIL'&&c.confirmed===true&&valid) { failures.push(name); continue; }
     if(c.required===false && c.result!=='FAIL') {
       check(filled(c.reason),name+' missing optional rationale');
       if(c.result==='PASS') check(proven,name+' PASS without evidence');
@@ -110,7 +110,7 @@ export function actions(r,current,proof=()=>true,result=gate(r,current,proof)) {
     if(!filled(f.key)||seen.has(f.key)||f.build!==current||f.confirmed!==true) continue;
     seen.add(f.key);
     if(['regression','ui-blocker'].includes(f.type)) out.push({action:'child',key:f.key});
-    if(['existing','suggestion'].includes(f.type)) out.push({action:'independent',key:f.key});
+    if(nonBlocking(f,proof.found??proof)) out.push({action:'independent',key:f.key});
   }
   out.push({action:'parent-report',verdict:result.verdict});
   out.push({action:'project',status:({FAIL:'In progress',PASS:'Ready To Merge',INCOMPLETE:'QA review'})[result.verdict]});

@@ -7,9 +7,15 @@ import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gate, actions, report} from './policy.mjs';
-import {project, parseManifest} from './project-pro.mjs';
+import {project, parseManifest, synced} from './project-pro.mjs';
 import {claim, create, free, install, listSites, parseEnvrc, release, reset, take, wp} from './site.mjs';
-test('Free-only PR projects eligible changes and preserves Pro and excluded assets',()=>{
+test('sync excludes directories on path boundaries',()=>{
+  const header='themegrill/user-registration-pro@develop:\n    - ';
+  const rules=parseManifest(header+'source: assets\n      exclude: |\n        js');
+  assert.ok(!synced('assets/js/a',rules)&&synced('assets/json/a',rules));
+  assert.throws(()=>parseManifest(header+'assets\n        js'),/Unsupported/);
+});
+test('Free projection preserves Pro and excluded assets',()=>{
   const rules=parseManifest('themegrill/user-registration-pro@develop:\n    - source: assets\n      exclude: |\n        js/private.js\n    - includes\n');
   const base=new Map([['includes/form.php','old']]);
   const head=new Map([['includes/form.php','new'],['includes/extra.php','added'],['assets/js/private.js','free'],['user-registration.php','free']]);
@@ -69,9 +75,10 @@ test('an optional pass needs evidence too',()=>{
   for(const change of [{evidence:''},{evidence:'gone'},{actual:''},{build:'b'}]) assert.equal(verdict({...optional,...change}),'INCOMPLETE');
   assert.equal(verdict({...optional,result:'NOT TESTED',evidence:''}),'PASS');
 });
-test('confirmed current failure beats gaps, old failure is historical',()=>{
+test('only current failures override gaps',()=>{
   const r=run(); r.cases[0].result='FAIL'; r.cases[0].confirmed=true; r.products.push('Pro');
   assert.equal(gate(r,'a').verdict,'FAIL');
+  assert.ok(!gate(r,'a').gaps.some(g=>g.startsWith('A FAIL')));
   assert.equal(gate(r,'b').verdict,'INCOMPLETE');
 });
 test('major release needs approval, fresh, upgrade and actual sync',()=>{
@@ -152,8 +159,10 @@ test('private or uncertain cases suppress remote suggestions',()=>{
   r.findings=[{key:'restricted',type:'existing',security:true,confirmed:true,build:'a'}];
   assert.equal(gate(r,'a').verdict,'FAIL');
 });
-test('an existing bug needs base-build proof, and then blocks nothing even when private or found earlier',()=>{
+test('existing bugs need base proof before filing',()=>{
   const bug={type:'existing',key:'OLD',confirmed:true,build:'a',baseEvidence:'base/fail.png'};
+  const missing=actions({...run(),findings:[bug]},'a',e=>e!==bug.baseEvidence);
+  assert.ok(!missing.some(a=>a.action==='independent'));
   const verdict=over=>{const r=run(); r.findings=[{...bug,...over}]; return gate(r,'a').verdict;};
   assert.equal(verdict({}),'PASS');
   assert.equal(verdict({security:true}),'PASS');
@@ -180,7 +189,7 @@ test('an add-on only change does not need a Pro sync',()=>{
   r.products.push('Klaviyo');
   assert.equal(gate(r,'a').verdict,'INCOMPLETE');
 });
-test('the gate command explains private runs and checks evidence files',()=>{
+test('CLI checks privacy and evidence',()=>{
   const dir=mkdtempSync(join(tmpdir(),'ur-qa-')), file=join(dir,'ledger.json');
   const cli=(r,id="a")=>{writeFileSync(file,JSON.stringify(r)); const p=spawnSync(process.execPath,[fileURLToPath(new URL('./qa.mjs',import.meta.url)),'gate',file,id],{encoding:'utf8'}); return {code:p.status,...JSON.parse(p.stdout)};};
   try {
@@ -272,7 +281,7 @@ test('an unknown result word never passes',()=>{
   const r=run(); r.cases.push({...r.cases[0],id:'B',required:false,reason:'extra',result:'fail',confirmed:true});
   assert.equal(gate(r,'a').verdict,'INCOMPLETE');
 });
-test('only a site handed to QA can be changed, and never a working copy',()=>{
+test('QA ownership and working copy guards',()=>{
   const dir=mkdtempSync(join(tmpdir(),'ur-qa-')), site=join(dir,'app/public'), plugins=join(site,'wp-content/plugins'), build=join(dir,'build');
   const plugin=join(plugins,'user-registration'), read=()=>readFileSync(join(plugin,'user-registration.php'),'utf8');
   try {
@@ -301,7 +310,7 @@ test('only a site handed to QA can be changed, and never a working copy',()=>{
     assert.throws(()=>install(site,'user-registration',build),/working copy/i);
   } finally { rmSync(dir,{recursive:true}); }
 });
-test('only QA names can be created, and never over an existing site',async()=>{
+test('create only new QA sites',async()=>{
   const sites=[{name:'QA2',site:'x',qa:true}];
   for(const name of [undefined,'shop','qa-shop','../qa3','QA3']) await assert.rejects(create(name,'subdir',sites),/Name it qa/);
   await assert.rejects(create('qa2','subdir',sites),/already exists/);
@@ -368,12 +377,15 @@ test('the stable site holds released versions only',()=>{
     assert.throws(()=>release(paths.qa,[]),/not the stable site/);
   } finally { rmSync(dir,{recursive:true}); }
 });
-test('the site settings Local writes are read with their Windows paths intact',()=>{
+test('unquoted CRLF exports',()=>{
+  assert.deepEqual(parseEnvrc('export X=php\r\nexport PATH=C:/bin:$PATH\r\n'),{env:{X:'php'},dirs:['C:/bin']});
+});
+test('quoted Windows paths in Local exports',()=>{
   const {env,dirs}=parseEnvrc('# note\nexport PHPRC="C:/run/php"\r\nexport PATH="C:/mysql/bin:$PATH"\nexport PATH="C:/php 8/bin:$PATH"\n');
   assert.deepEqual(env,{PHPRC:'C:/run/php'});
   assert.deepEqual(dirs,['C:/php 8/bin','C:/mysql/bin']);
 });
-test('the skill stays small however many PRs it tests',()=>{
+test('skill size budget',()=>{
   const skill=fileURLToPath(new URL('..',import.meta.url)), MAX_FILES=30, MAX_BYTES=150_000, MAX_KNOWLEDGE_BYTES=50_000;
   const files=readdirSync(skill,{recursive:true}).map(f=>join(skill,f)).filter(f=>statSync(f).isFile());
   const bytes=files.reduce((sum,f)=>sum+statSync(f).size,0), knowledge=statSync(join(skill,'../../../.themegrill-qa/knowledge.md')).size;

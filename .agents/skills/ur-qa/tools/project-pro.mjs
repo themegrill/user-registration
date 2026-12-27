@@ -12,7 +12,8 @@ function safe(path) {
 }
 export function parseManifest(body){
   const rows=body.split(/\r?\n/).filter(s=>s.trim()&&!s.trim().startsWith('#'));
-  if(rows.shift()!=='themegrill/user-registration-pro@develop:') throw Error('Review changed sync target');
+  const target=rows.shift();
+  if(target!=='themegrill/user-registration-pro@develop:') throw Error('Review changed sync target');
   const paths=[], exclusions=[];
   while(rows.length){
     const m=rows.shift().match(/^    - (source: )?([\w./-]+)$/);
@@ -24,14 +25,17 @@ export function parseManifest(body){
     }
   }
   if(!paths.length)throw Error('Empty sync manifest');
-  return {paths,exclusions};
+  return {target,paths,exclusions};
+}
+export function synced(p,rules){
+  const matches=prefix=>p===prefix||p.startsWith(prefix+'/');
+  return rules.paths.some(matches)&&!rules.exclusions.some(matches);
 }
 export function project(base,head,pro,rules){
   const tree=new Map(pro),applied=[],excluded=[],drift=[],already=[];
   for(const p of new Set([...base.keys(),...head.keys()])){
     const old=base.get(p),next=head.get(p),existing=pro.get(p);
-    const matches=prefix=>p===prefix||p.startsWith(prefix+'/');
-    if(!rules.paths.some(matches)||rules.exclusions.some(matches)){
+    if(!synced(p,rules)){
       if(old!==next)excluded.push(p);
       continue;
     }

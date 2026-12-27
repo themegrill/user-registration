@@ -183,7 +183,7 @@ export function release(site,slugs) {
 /** Turns the environment file Local writes for each site into variables and program folders. */
 export function parseEnvrc(text) {
   const env={}, dirs=[];
-  for(const [,key,value] of text.matchAll(/^export (\w+)="?([^"\n]*)"?\r?$/gm)) {
+  for(const [,key,value] of text.matchAll(/^export (\w+)="?([^"\r\n]*)"?\r?$/gm)) {
     if(key==='PATH') dirs.unshift(value.replace(/:\$PATH$/,''));
     else env[key]=value;
   }

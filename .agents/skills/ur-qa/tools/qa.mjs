@@ -3,6 +3,7 @@ import {readFileSync,readdirSync,existsSync,realpathSync,statSync} from 'node:fs
 import {resolve,join,basename,dirname,relative,isAbsolute} from 'node:path';
 import {createHash} from 'node:crypto';
 import {gate,actions,privateRun,report} from './policy.mjs';
+import {parseManifest,synced} from './project-pro.mjs';
 const [cmd,a,b,c]=process.argv.slice(2);
 const json=p=>JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const output=o=>console.log(JSON.stringify(o,null,2));
@@ -22,19 +23,9 @@ function inventory(dir) {
 }
 function compare(root,pro) {
   const manifest=readFileSync(join(root,'.github/sync-file-list.yml'),'utf8');
-  const paths=[], exclude=[];
-  let source, target;
-  for(const raw of lines(manifest)){
-    const s=raw.trim();
-    if(!s||s.startsWith('#')||s==='exclude: |')continue;
-    if(/^themegrill\/user-registration-pro@[\w./-]+:$/.test(s)){target=s;continue;}
-    const m=s.match(/^- (?:source: )?([\w./-]+)$/);
-    if(m){source=m[1];paths.push(source);}
-    else if(source&&/^[\w./-]+$/.test(s))exclude.push(source+'/'+s);
-    else throw Error('Unsupported sync rule, inspect manually: '+s);
-  }
-  if(!target||!paths.length)throw Error('Verify sync target and manifest');
-  const files=lines(git(root,'ls-files','--',...paths)).filter(p=>!exclude.includes(p));
+  const rules=parseManifest(manifest);
+  const {target,paths,exclusions:exclude}=rules;
+  const files=git(root,'ls-files','-z','--',...paths).split('\0').filter(p=>p&&synced(p,rules));
   if(!files.length)throw Error('No shared files found');
   const missing=[],different=[];
   for(const p of files){
