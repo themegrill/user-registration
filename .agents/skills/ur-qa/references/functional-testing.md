@@ -23,38 +23,29 @@ Before the first run, tell the user how many cases and build switches you plan. 
 
 ## Prepare the site
 
-**Test on the QA site.** It is a local site that belongs to QA and stays from one run to the next, so plans, forms and sandbox gateway settings are entered once. There can be several, such as `qa`, `qa2` and `qa3`. Find them with `node .agents/skills/ur-qa/tools/site.mjs list`.
+**Use persistent QA sites.** Check `node .agents/skills/ur-qa/tools/site.mjs list`. Reuse plans, forms and sandbox settings.
+- Reserve an idle QA site with `site.mjs take RUN` (e.g. PR-1554). Announce the site and use the returned SITE@RUN for commands. Always finish with `site.mjs free SITE@RUN`.
+- If none is marked for QA, ask and wait for a choice. Recommend `site.mjs create qa` with Local running. Alternatives are Playground or an approved disposable site (`site.mjs claim NAME`, then take). Never claim working copies. Outside Local use the WordPress path. Windows needs UR_QA_WP_CLI pointing to wp-cli.phar.
+- One agent, site and reservation per concurrent PR. If busy, announce and create qa2 then qa3 as needed, then wait. Never share or release someone else's site.
 
-- **At least one has `qa: true`:** run `site.mjs take RUN`, with a name such as `PR-1554`. It reserves an idle site and prints `SITE@RUN`, such as `qa@PR-1554`. Every other command needs that, and refuses a site another run holds. Say "Using qa" and start. Do not ask again. Run `site.mjs free SITE@RUN` when you finish.
-- **None has it:** ask the user which they want, and wait for the answer:
-  1. A new site only for QA (recommended). With Local by Flywheel open, `site.mjs create qa` makes and claims it.
-  2. A site they already have and no longer need for anything else.
-  3. Playground for this run.
-
-  For 2, run `site.mjs claim NAME`. Then `take`. It refuses a site that holds someone's working copy. If they do not use Local, give the WordPress folder instead of a name. On Windows, also set `UR_QA_WP_CLI` to a `wp-cli.phar`.
-
-**Several PRs at once:** one agent, one site and one run name per PR. If every site is busy, run `site.mjs create qa2` (then `qa3`), tell the user, and go on. Three is enough for one computer; after that, wait for a free one. Never share a site, and never free another run's site without asking.
-
-On the QA site you may install, activate, deactivate and delete plugins, and change any user, member, order or setting, without asking. You do not need to clean it up. Do these instead:
+On QA only, manage plugins, users, members, orders and settings freely. Leave reusable fixtures in place.
 
 - Install a build with `site.mjs install SITE@RUN PLUGIN_FOLDER BUILD_DIR`, or a release ZIP through wp-admin.
 - Use new people in every run, and set each option the case depends on. Never assume what the last run left behind.
 - For a fresh install, a first-run screen, or a failure that leftover data could explain, run `site.mjs reset SITE@RUN`. It takes seconds and wipes that site's database.
 - When a sandbox key is missing, follow [payment setup](payments-setup.md). Never print keys or ask for them in chat.
-- **To see what customers have now,** use the stable site: `site.mjs take RUN stable`, then `site.mjs release SITE@RUN`. It installs the latest released Free and Pro, or the plugins you name, such as `user-registration-mollie`, and refuses any other build. If there is none yet, run `site.mjs create qa-stable`. Use it to say whether a defect is already in the released version. It does not replace the base build, because the base may be newer than the release. To test an update, install the release ZIP and then the new build on a normal QA site.
+- **Released baseline:** create `qa-stable` once if absent. Use `site.mjs take RUN stable` then `site.mjs release SITE@RUN` for Free and Pro, or append only needed slugs. Free installs from WordPress.org and activates after deactivating Pro. Pro and add-ons use their own GitHub releases. Activate Pro separately to test it and verify the running edition. Compare failures on the PR base too. Run upgrades on a normal QA site.
 - When the case needs HTTPS, run `site.mjs https SITE@RUN`. Local's certificate is its own, so open the browser with `ignoreHTTPSErrors` or `curl -k`, and never change the computer's trusted certificates. A tunnel address has a real one.
 - When the case needs multisite, run `site.mjs take RUN multisite`. If there is none, `site.mjs create qa-ms` makes one with subfolders; add `subdomain` for subdomains. For a fresh start there, add a sub-site with `site.mjs wp SITE@RUN site create --slug=NEW`. Test network activation and activation on one sub-site when the change touches install, options, users or roles.
 - Still close what lives outside the site: tunnels, gateway webhooks and sandbox subscriptions. `site.mjs close SITE@RUN` does this for PayPal.
 
-**If the user names another site,** it is not yours. Get a yes before the first change, never switch, stash, reset or build in a plugin folder that is a working copy, and put settings back afterwards.
+**Other sites:** get consent before changes, protect working copies and restore settings.
 
-**Use a temporary live site** ([TasteWP](https://tastewp.com/), or try.new, which opens ZipWP) when the case needs real hosting: a public address without a tunnel, a different server, or a link for someone else to look at. Copy the evidence out before it expires. It is someone else's server, so upload only a public Free build. Ask the user before uploading Pro, an add-on or an unreleased fix, and before entering any sandbox key.
+Use [TasteWP](https://tastewp.com/) or try.new for temporary hosting when necessary. Retain evidence before expiry. Only upload public Free unless approved. Ask before sharing any sandbox key.
 
-**Use WordPress Playground for what the QA site cannot do:** another PHP version, or no local site at all. It needs only Node, but it uses SQLite, cannot receive webhooks and is slower.
+Use Playground for other PHP versions or when Local is unavailable. It uses Node and SQLite and cannot receive webhooks. Ask only for missing resources, never live keys. Continue unblocked tests.
 
-**If neither fits,** ask for exactly what is missing, such as a Stripe sandbox key, a public webhook address, a license or an older ZIP. Never ask for live keys. Keep testing everything else.
-
-**Start only the sites you need.** A small change needs only the QA site: run the PR build, and install the base build once to reproduce the reported bug and compare any failures. Add Pro when the change reaches it, and another PHP version when the changed code could behave differently there. Fewer sites never means dropping a required case.
+Start sites by impact. Compare base and candidate, adding Pro or PHP versions as needed. Preserve required coverage.
 
 ### Playground
 

@@ -156,13 +156,24 @@ export function install(site,slug,build) {
   return {installed:target,from:build};
 }
 
-/** Brings the stable site to the latest release of each plugin, from its GitHub release. */
-export function release(site,slugs) {
+/** Free from WordPress.org, Pro and add-ons from GitHub releases. */
+export function release(site,slugs,run=wp) {
   mine(site);
   if(!isStable(site)) throw Error('This is not the stable site. Reserve it with: take RUN stable');
-  const has=JSON.parse(wp(site,['plugin','list','--fields=name,version','--format=json'])), versions={};
+  const plugin=(...args)=>run(site,['plugin',...args]).trim();
+  const has=JSON.parse(plugin('list','--fields=name,version,status','--format=json')), versions={};
   for(const slug of slugs.length?slugs:['user-registration','user-registration-pro']) {
     if(!SLUG.test(slug)) throw Error('Give plugin folder names, such as user-registration-mollie');
+    if(isWorkingCopy(pluginDir(site,slug))) throw Error('Refusing to replace a working copy');
+    if(slug==='user-registration'){
+      plugin('install',slug,'--force');
+      const pro='user-registration-pro';
+      if(has.some(p=>p.name===pro&&p.status==='active')) plugin('deactivate',pro);
+      plugin('activate',slug);
+      plugin('is-active',slug);
+      versions[slug]=plugin('get',slug,'--field=version');
+      continue;
+    }
     const gh=(...args)=>execFileSync('gh',['release',...args,'--repo','themegrill/'+slug],{encoding:'utf8',windowsHide:true});
     const latest=gh('view','--json','tagName','--jq','.tagName').trim(), version=latest.replace(/^v/,'');
     if(has.find(p=>p.name===slug)?.version!==version) {
@@ -171,10 +182,10 @@ export function release(site,slugs) {
         gh('download',latest,'--pattern','*.zip','--dir',dir);
         const zips=readdirSync(dir);
         if(zips.length!==1) throw Error('Expected one ZIP in the release of '+slug+', found '+zips.length);
-        wp(site,['plugin','install',join(dir,zips[0]),'--force']);
+        plugin('install',join(dir,zips[0]),'--force');
       } finally {rmSync(dir,{recursive:true,force:true});}
     }
-    versions[slug]=wp(site,['plugin','get',slug,'--field=version']).trim();
+    versions[slug]=plugin('get',slug,'--field=version');
     if(versions[slug]!==version) throw Error(slug+' '+latest+' was released, but the site has '+versions[slug]);
   }
   return versions;

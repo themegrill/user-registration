@@ -375,6 +375,13 @@ test('the stable site holds released versions only',()=>{
     assert.equal(take('PR-2','stable',sites).use,'qa-stable@PR-2');
     assert.throws(()=>install(paths['qa-stable'],'user-registration',build),/released versions only/);
     assert.throws(()=>release(paths.qa,[]),/not the stable site/);
+    const calls=[], slug='user-registration';
+    const run=(_,args)=>{
+      calls.push(args.slice(1).join(' '));
+      return args[1]==='list'?'[{"name":"user-registration-pro","status":"active"}]':'5.0';
+    };
+    assert.equal(release(paths['qa-stable'],[slug],run)[slug],'5.0');
+    assert.deepEqual(calls.slice(1),['install '+slug+' --force','deactivate '+slug+'-pro','activate '+slug,'is-active '+slug,'get '+slug+' --field=version']);
   } finally { rmSync(dir,{recursive:true}); }
 });
 test('unquoted CRLF exports',()=>{
