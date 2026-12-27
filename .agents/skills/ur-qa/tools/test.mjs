@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,statSync,writeFileSync} from 'node:fs';
@@ -47,6 +48,19 @@ test('every behavior needs a pass in every affected edition',()=>{
   assert.equal(gate({...r,cases:[...r.cases,excluded]},'a').verdict,'PASS');
   assert.equal(gate({...r,cases:[...r.cases,{...excluded,evidence:''}]},'a').verdict,'INCOMPLETE');
   assert.equal(gate({...r,cases:[...r.cases,{...base,id:'C',product:'Pro'}]},'a').verdict,'PASS');
+});
+test('stale exclusions and broken replacements cannot erase coverage',()=>{
+  const r=run();
+  r.cases.push(row({id:'B',required:false,result:'N/A',reason:'unused',build:'old'}));
+  assert.equal(gate(r,'a').verdict,'INCOMPLETE');
+  r.cases[1]=row({id:'B',result:'FAIL',confirmed:true,supersededBy:'missing'});
+  assert.match(report(r,'a'),/1 failed/);
+});
+test('unverified retests leave the original failure visible',()=>{
+  const r=run();
+  r.cases.push(row({id:'old',build:'old',result:'FAIL',supersededBy:'A'}));
+  const text=report(r,'a',{found:()=>true,verifyPass:()=> 'snapshot mismatch'});
+  assert.match(text,/1 unverified, 1 failed/);
 });
 test('an optional pass needs evidence too',()=>{
   const optional={...run().cases[0],id:'B',required:false,reason:'extra check'}, verdict=c=>gate({...run(),cases:[run().cases[0],c]},'a',e=>e!=='gone').verdict;
@@ -110,7 +124,7 @@ test('projected sync needs observed Pro coverage',()=>{
   assert.equal(gate(r,'a').verdict,'PASS');
 });
 test('an unrelated scenario cannot clear a failed case',()=>{
-  for(const change of [{steps:'other'},{expected:'other'}]){
+  for(const change of [{method:'cli'},{steps:'other'},{expected:'other'}]){
     const r=run(); r.cases.push(row({id:'old',build:'previous',result:'FAIL',supersededBy:'A',...change}));
     assert.notEqual(gate(r,'a').verdict,'PASS');
   }
@@ -168,11 +182,52 @@ test('an add-on only change does not need a Pro sync',()=>{
 });
 test('the gate command explains private runs and checks evidence files',()=>{
   const dir=mkdtempSync(join(tmpdir(),'ur-qa-')), file=join(dir,'ledger.json');
-  const cli=r=>{writeFileSync(file,JSON.stringify(r)); const p=spawnSync(process.execPath,[fileURLToPath(new URL('./qa.mjs',import.meta.url)),'gate',file,'a'],{encoding:'utf8'}); return {code:p.status,...JSON.parse(p.stdout)};};
+  const cli=(r,id="a")=>{writeFileSync(file,JSON.stringify(r)); const p=spawnSync(process.execPath,[fileURLToPath(new URL('./qa.mjs',import.meta.url)),'gate',file,id],{encoding:'utf8'}); return {code:p.status,...JSON.parse(p.stdout)};};
   try {
     assert.equal(cli(run()).verdict,'INCOMPLETE');
     writeFileSync(join(dir,'shot-1'),'x');
-    assert.equal(cli(run()).code,0);
+    const r=run();
+    const plugin={file:'user-registration/main.php',code:'a'.repeat(64)};
+    Object.assign(r,{target:'PR',requirements:'save',plugins:{Free:plugin},review:'review.txt'});
+    const save=(name,data)=>writeFileSync(join(dir,name),JSON.stringify(data));
+    save('plan.json',r);
+    const hash=createHash('sha256').update(JSON.stringify(r)).digest('hex');
+    r.before=r.after=hash;
+    Object.assign(r.cases[0],{build:hash,before:'before.json',after:'after.json',actual:'saved'});
+    save('review.txt','checked');
+    const snap={plugins:{[plugin.file]:{active:true,code:plugin.code}}};
+    for(const name of ['before.json','after.json']) save(name,snap);
+    const check=()=>cli(r,hash).verdict;
+    assert.equal(check(),'PASS');
+    const extra={...r.cases[0],id:'retry',scope:['retry'],steps:'submit twice'};
+    const more={...r,scope:['retry','form']};
+    assert.equal(cli(more,hash).verdict,'INCOMPLETE');
+    more.cases=[...r.cases,extra];
+    assert.equal(cli(more,hash).verdict,'PASS');
+    assert.equal(cli({...more,scope:['retry']},hash).verdict,'INCOMPLETE');
+    assert.equal(cli({...r,cases:[{...r.cases[0],id:'other'}]},hash).verdict,'INCOMPLETE');
+    assert.equal(cli({...r,review:'absent.md'},hash).verdict,'INCOMPLETE');
+    for(const change of [{actual:'lost'},{after:'before.json'},{expected:'lost',actual:'lost'},{evidence:'.'},{evidence:'https://example.invalid'},{evidence:'shot-1,missing'}]){
+      const original=r.cases[0];
+      r.cases[0]={...original,...change};
+      assert.equal(check(),'INCOMPLETE');
+      r.cases[0]=original;
+    }
+    assert.equal(cli({...r,mode:'release',major:false},hash).verdict,'HOLD');
+    save('after.json',{plugins:{[plugin.file]:{active:true,code:'b'.repeat(64)}}});
+    assert.equal(check(),'INCOMPLETE');
+    save('after.json',snap);
+    save('plan.json',{...r,target:'other'});
+    assert.equal(check(),'INCOMPLETE');
+    const release={...r,mode:'release',major:true,previous:{Free:'1'},approval:'approved',
+      cases:[{...r.cases[0],kind:'fresh'},{...r.cases[0],id:'B',kind:'upgrade',from:'1'}]};
+    save('plan.json',release);
+    const id=createHash('sha256').update(JSON.stringify(release)).digest('hex');
+    release.before=release.after=release.approvedBuild=id;
+    for(const c of release.cases) c.build=id;
+    assert.equal(cli(release,id).verdict,'GO');
+    assert.equal(cli({...release,scope:more.scope,cases:[...release.cases,{...extra,build:id}]},id).verdict,'HOLD');
+    assert.equal(cli({...release,major:false,approval:''},id).verdict,'HOLD');
     const hidden=cli({...run(),security:'uncertain'});
     assert.equal(hidden.doNotPublish,true);
     assert.ok(hidden.gaps.includes('Resolve private review'));
@@ -195,7 +250,7 @@ test('proposed actions use the same evidence check as the verdict',()=>{
   const none=()=>false;
   assert.equal(gate(run(),'a',none).verdict,'INCOMPLETE');
   assert.equal(actions(run(),'a',none).at(-1).status,'QA review');
-  assert.match(readFileSync(new URL('./qa.mjs',import.meta.url),'utf8'),/actions\(r,b,found\)/);
+  assert.match(readFileSync(new URL('./qa.mjs',import.meta.url),'utf8'),/actions\(r,b,proof,result\)/);
 });
 test('proof for an old bug and for an exclusion must exist too',()=>{
   const found=e=>e==='shot-1', bug={...run(),findings:[{key:'OLD',type:'existing',confirmed:true,build:'a',baseEvidence:'nope.png'}]};

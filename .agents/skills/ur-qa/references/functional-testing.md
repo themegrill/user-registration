@@ -15,17 +15,9 @@ Choose by risk, not by combining everything. Put first what could lock out a pay
 
 ## Keep it fast
 
-Most of the time goes to browser runs and site switches, and most of the tokens go to code read early and carried through every later step. None of these rules lowers what a PASS needs.
-
-1. **Main journey first.** From the issue and the diff alone, get the main journey of each PR running before you study the code. Read more only when a result needs explaining. Search for the function and read that part, not whole files.
-2. **Tell the user about the first confirmed defect at once,** then carry on.
-3. **Do not test through a broken step.** Once the main journey fails on the PR and works on the base build, the verdict is FAIL. Still run the cases that take another route. Mark the ones that depend on the broken step NOT TESTED with "waits for the fix", and run them in the retest.
-4. **One base run per symptom.** Do not repeat it for every case that shows the same symptom.
-5. **Switch builds as few times as possible.** Group the cases by installed build, and run the base cases together.
-6. **Test several PRs one at a time, each in a fresh context:** a separate agent if you have one, otherwise a new session. Pass on only the site notes, the case list and the ledger. Agents may run side by side only on separate sites.
-7. **Scripts prepare, you test.** Use [the ready tools](payments-setup.md) for the site, build, tunnel, sandbox login and paid members. Do the changed behavior yourself in the browser and look at each changed screen, because a script sees only what it was told to check. A script that stops is never a defect until you repeat the step yourself. Any script you write for one PR stays in the run folder. Wait for a page or message to appear, never a fixed number of seconds.
-8. **Print little.** Return the few values that decide the case. Look at one screenshot of each screen the change touches. Elsewhere, open one only when text cannot decide it.
-9. **Leave CI failures and coding standards to the code review.**
+- Prioritize the main journey. Report confirmed defects promptly. Continue independent cases and mark dependent ones NOT TESTED with a reason. Reproduce once on base per symptom and group cases by build.
+- Use a fresh context per PR and separate sites for parallel runs. Keep one-off scripts in the run folder. Use [setup tools](payments-setup.md), then exercise the changed behavior in a browser. Wait for observable state and inspect each changed screen. Reproduce tool errors before attributing them to the product.
+- Keep output small. Leave CI and coding standards to review.
 
 Before the first run, tell the user how many cases and build switches you plan. If they ask for a **quick check,** run only the main journey of each PR and edition. A quick check ends in FAIL or INCOMPLETE, never PASS.
 
@@ -108,10 +100,9 @@ npx @wp-playground/cli@3.1.53 server --port=FREE_PORT --blueprint=blueprint.json
 
 - **Use a real browser for what a user does.** Use Playwright (`@playwright/test` is in this repo), the browser tool you have, or both. WP-CLI, the API and the database are for setup and checking, not for doing the step under test.
 - Use a separate browser context for each person: visitor, member, admin.
-- **Check three layers:** what the screen says, what is stored after a reload, and what another person or system sees (access, email, gateway).
-- For a rejection, prove that nothing was created, sent, charged or unlocked.
-- Watch the console, network errors and the PHP log during every flow.
-- For UI changes also check a phone width, keyboard use, focus, labels and long or translated text.
+- Verify UI after reload/re-login, DB deltas including untouched fields, and external effects (mail with resolved tags, gateway, access). Check source for leaks and logs for PHP/DB errors, warnings, console and HTTP failures. On rejection verify no write, charge, grant or email.
+- Test keyboard, focus, labels, phone width and translations for UI. Explore double clicks, back/refresh/abandon and retry, zero prices, escaping, timezone, conflicting settings, duplicate jobs and races as relevant.
+- Seed legacy data on base before switching builds. Exercise upgraded customer accounts including deleted references and disabled add-ons per [upgrades](../playbooks/upgrades.md).
 - On a failure, repeat it from clean data, then run the same steps on the base build. That tells you whether the PR caused it.
 - For a flaky result, keep the first failure and find the cause. A lucky retry is not a pass.
 - If you are blocked, ask for the exact resource, or give a person short steps, the expected result and the evidence to send back. Mark that case as tested by them.
@@ -123,30 +114,32 @@ npx @wp-playground/cli@3.1.53 server --port=FREE_PORT --blueprint=blueprint.json
 3. Open your evidence. Does it show the expected result, or only that a page loaded?
 4. Confirm the build did not change while you were testing.
 
-For payments, access, migrations and releases, have someone fresh list the cases from the issue alone, before they see your plan or verdict. Use a separate agent if you can. Otherwise do it yourself and say in the report that it was a self-check. Run any case you had missed.
+For payments, access, migrations, cross-addon changes and releases, run a fresh cold challenger (`urm-devil-advocate` or a fresh subagent) to derive break scenarios independently from the issue and diff *before* seeing your ledger or verdict. Otherwise do a skeptical self-check and note it in the report. Run every real gap it surfaces.
 
 ## Verdict gate
 
 `node .agents/skills/ur-qa/tools/qa.mjs gate LEDGER.json CURRENT_BUILD_ID`
 
-The build ID is one string for everything under test, such as a hash of all commits and ZIP hashes. Exit code 2 means not passed.
+Before execution, save the planned ledger as plan.json beside the working ledger. Pin target commits and ZIP hashes, requirements, products, sync mode, scope, release major flag and previous versions, case IDs, required flags, method and expected values. Map each product in plugins to its exact plugin file key and code digest from wordpress.php on an independently verified candidate install. Use the SHA-256 from `qa.mjs hash PATH/plan.json` as CURRENT_BUILD_ID. Preserve the original plan. Add discoveries to the working ledger as new cases. Add new behaviors to scope and cover each edition. Expanded major release scope requires a newly approved plan. For a changed candidate start a new plan and append prior failures only to the working ledger. Exit 2 means not passed.
+
+For each PASS, case before and after name distinct wordpress.php JSON snapshots bracketing the batch on that installation with the candidate active. For upgrades bracket the post-upgrade checks and separately retain the previous state and transition evidence. Record one case per observable state transition (role, initial state, action, expected state and forbidden side effects). Use a control that demonstrably fails with the wrong build or feature disabled. Save the coverage challenge, reviewer, gaps and their disposition in the file named by review. Missing required challenge means reviewed stays false. Old ledgers need new proof before passing.
 
 | Field | Rule |
 | --- | --- |
 | `test` | A short name for the case, as the report's reader would say it |
-| `actual` | What happened, in a few plain words. The report prints it. |
+| `actual` | Record the observed value independently in the same units as expected. PASS requires exact equality. Split complex assertions and retain raw proof. Never copy expected to force a match. |
 | `before`, `after`, each case's `build` | Equal the current build ID. After a new commit, rerun a passed case and update its row. |
 | `scope`, `products` | Every affected behavior, and every affected edition and add-on by name. Each behavior needs a passed case in each product. Where one does not apply, add an `N/A` case with the product, scope, reason and evidence. One case may cover several behaviors. |
 | `sync` | `unaffected` with `syncReason`, `projected` with `syncEvidence` and `followUp`, or `actual` with `syncEvidence` |
 | `method` | `browser`, `sandbox`, `manual-live`, `api` or `cli`. `mock` never satisfies a required case. |
 | `real` | `true` for a journey through an outside service. Then `api` and `cli` are not enough. |
-| `evidence` | Files beside the ledger, or URLs, separated by commas. At least one must exist. |
+| `evidence` | Comma-separated nonempty local files under the run folder. Keep URLs as context only. |
 | `required: false` | Needs a `reason`. If it says PASS, it needs evidence like any other case. |
 | `result: FAIL` | Add `confirmed: true` once reproduced, and `finding` with the finding's key |
-| Failure from an earlier build | Keep the row. Set `supersededBy` to the current case with the same product, scope, steps and expected result. |
+| Failure from an earlier build | Keep the row. Set `supersededBy` to the current case with the same method, product, scope, steps and expected result. |
 | `findings` | `key`, `type`, `confirmed`, `build`. Types: `regression`, `incomplete`, `ui-blocker`, `security`, `existing`, `suggestion`. |
-| `type: existing` | Needs `baseEvidence`, a file or URL showing the base build fails the same way. Without it, the finding blocks. Its case needs `required: false`, a `reason` and `finding`. A failed required case always blocks, whoever caused it. |
+| `type: existing` | Needs `baseEvidence`, a local file showing the base build fails the same way. Without it, the finding blocks. Its case needs `required: false`, a `reason` and `finding`. A failed required case always blocks, whoever caused it. |
 | `security` | `true` or `"uncertain"` on the run, case or finding. Any value except `false` counts as private. Nothing is proposed for GitHub and the output must stay private. |
 | `reviewed` | `true` only after the four checks above |
 
-The gate checks that the ledger is complete and consistent, using only what you typed into it. `notRun` and `nonBlocking` list what a pass leaves open. Put both in the report. It cannot tell whether evidence is true or whether you forgot a case. Actions it prints are suggestions, not permission.
+The CLI compares the plan, local files, recorded values and active code hashes. `notRun` and `nonBlocking` list what a pass leaves open. Put both in the report. It cannot tell whether evidence is true or whether you forgot a case. Actions it prints are suggestions, not permission.

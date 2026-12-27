@@ -31,7 +31,8 @@ When the docs and the product disagree, report it as a finding: either the docs 
 2. Find consumers in Free, Pro and every add-on. No caller in Free does not mean unused.
 3. List each affected workflow, edition, add-on and role, with the reason. For anything you exclude, give evidence.
 4. For each affected add-on, check activation, its saved settings and the customer's end result, with the add-on on and off.
-5. Repeat when a new commit or finding changes the picture.
+5. **Hunt twin entry points.** Whenever one path changed, find and test its siblings: AJAX vs POST, shortcode vs block vs builder vs WooCommerce, URM user vs non-URM/deleted-form user, browser redirect vs webhook vs cron/backfill, singular vs archive/search/REST/feed, global vs per-form/per-post override, and Free vs Pro.
+6. Repeat when a new commit or finding changes the picture.
 
 Run from the Free repository root with Node 20 or later. None of these change a repository.
 

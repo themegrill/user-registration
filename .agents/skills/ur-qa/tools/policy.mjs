@@ -8,8 +8,10 @@ const results = ['PASS','FAIL','BLOCKED','NOT TESTED','NEEDS CLARIFICATION','N/A
 const unsettled = item => ![undefined,null,false,true].includes(item.security);
 const sensitive = item => item.security===true || unsettled(item) || item.type==='security';
 export const privateRun = r => sensitive(r) || (r.cases||[]).some(sensitive) || (r.findings||[]).some(sensitive);
-export function gate(r,current,found=()=>true) {
-  const gaps=[], notRun=[], release=r.mode==='release';
+export function gate(r,current,proof=()=>true,retired=new Set(),unverified=new Set()) {
+  const found=proof.found??proof;
+  const gaps=proof.verifyPlan?.(r,current)??[], notRun=[], release=r.mode==='release';
+  const planned=gaps.length===0;
   const check=(ok,msg)=>{ if(!ok) gaps.push(msg); };
   const stable=filled(current) && current===r.before && current===r.after;
   check(stable,'Recheck the installed and current build identities');
@@ -33,21 +35,26 @@ export function gate(r,current,found=()=>true) {
       const replacement=r.cases.find(x=>x.id===c.supersededBy);
       if(replacement?.build===current && replacement.required===true && replacement.product===c.product
         && list(c.scope) && list(replacement.scope) && c.scope.every(s=>replacement.scope.includes(s))
-        && replacement.steps===c.steps && replacement.expected===c.expected
+        && replacement.method===c.method && replacement.steps===c.steps && replacement.expected===c.expected
         && replacement.kind===c.kind && replacement.from===c.from && (!c.real || replacement.real)) {
         replacements.set(c,replacement);
         continue;
       }
     }
+    check(!c.supersededBy,name+' invalid replacement');
     if(c.result==='N/A') {
+      check(stable&&c.build===current&&filled(c.product)&&list(c.scope),name+' stale or incomplete exclusion');
       const verified=filled(c.reason)&&filled(c.evidence)&&found(c.evidence)&&c.required===false;
       check(verified,name+' needs verified exclusion');
       if(verified&&list(c.scope)) excluded.push(c);
       continue;
     }
-    const proven=stable&&c.build===current&&[c.expected,c.steps,c.actual,c.evidence,c.method,c.product].every(filled)&&found(c.evidence)&&list(c.scope);
+    const problem=c.result==='PASS'&&proof.verifyPass?.(r,c);
+    if(problem) gaps.push(name+' '+problem);
+    const proven=!problem&&stable&&c.build===current&&[c.expected,c.steps,c.actual,c.evidence,c.method,c.product].every(filled)&&found(c.evidence)&&list(c.scope);
     const valid=proven&&['browser','sandbox','manual-live','cli','api'].includes(c.method)
       &&(!c.real||['browser','sandbox','manual-live'].includes(c.method));
+    if(c.result==='PASS'&&(!planned||!proven||(c.required!==false&&!valid))) unverified.add(c);
     if(c.result==='FAIL' && c.required===false && c.confirmed===true && valid && filled(c.reason)
       && filled(c.finding) && r.findings?.some(f=>f.key===c.finding && nonBlocking(f,found))) continue;
     if(c.result==='FAIL'&&c.confirmed===true&&valid) failures.push(name);
@@ -79,24 +86,26 @@ export function gate(r,current,found=()=>true) {
     check(filled(f.key)&&f.confirmed===true&&stable&&f.build===current&&blockers.includes(f.type),'Resolve finding '+f.key);
     if(stable&&f.build===current&&f.confirmed===true&&blockers.includes(f.type)) failures.push(f.key);
   }
+  if(planned) for(const [prev,next] of replacements) if(passed.includes(next)) retired.add(prev);
   const verdict=failures.length?(release?'NO-GO':'FAIL'):gaps.length?(release?'HOLD':'INCOMPLETE'):(release?'GO':'PASS');
   return {verdict,gaps,failures:[...new Set(failures)],notRun,nonBlocking:(r.findings||[]).filter(f=>nonBlocking(f,found)).map(f=>f.type+': '+f.key)};
 }
-const labels={PASS:['✅ Pass','passed'],FAIL:['❌ Fail','failed'],BLOCKED:['⛔ Blocked','blocked'],'NOT TESTED':['⚪ Not tested','not tested'],'NEEDS CLARIFICATION':['❓ Needs an answer','waiting for an answer'],'N/A':['➖ Does not apply','not applicable']};
+const labels={UNVERIFIED:['⚠️ Unverified','unverified'],PASS:['✅ Pass','passed'],FAIL:['❌ Fail','failed'],BLOCKED:['⛔ Blocked','blocked'],'NOT TESTED':['⚪ Not tested','not tested'],'NEEDS CLARIFICATION':['❓ Needs an answer','waiting for an answer'],'N/A':['➖ Does not apply','not applicable']};
 const cell=text=>String(text||'').replace(/\s+/g,' ').replaceAll('|','\\|').trim();
 /** Result line, counts and one table row for every case, so a report cannot leave out what passed or failed. */
 export function report(r,current,found=()=>true) {
-  const {verdict}=gate(r,current,found), icon={PASS:'✅',GO:'✅',FAIL:'❌','NO-GO':'❌'}[verdict]||'⚠️';
-  const cases=(r.cases||[]).filter(c=>!c.supersededBy), many=new Set(cases.map(c=>c.product)).size>1;
-  const label=c=>labels[c.result]||labels['NOT TESTED'];
+  const retired=new Set(), unverified=new Set();
+  const {verdict}=gate(r,current,found,retired,unverified), icon={PASS:'✅',GO:'✅',FAIL:'❌','NO-GO':'❌'}[verdict]||'⚠️';
+  const cases=(r.cases||[]).filter(c=>!retired.has(c)), many=new Set(cases.map(c=>c.product)).size>1;
+  const label=c=>unverified.has(c)?labels.UNVERIFIED:labels[c.result]||labels['NOT TESTED'];
   const counts=Object.values(labels).map(([,word])=>[cases.filter(c=>label(c)[1]===word).length,word]).filter(([n])=>n).map(([n,word])=>n+' '+word);
   const row=cells=>'| '+cells.join(' | ')+' |', head=['#','Test',...(many?['Edition']:[]),'Result','What happened'];
   return [`**QA result: ${icon} ${verdict}**`,'',`**${cases.length} test${cases.length===1?'':'s'}:** ${counts.join(', ')}`,'',row(head),row(head.map(()=>'---')),
     ...cases.map((c,i)=>row([i+1,cell(c.test||c.steps),...(many?[cell(c.product)]:[]),label(c)[0],cell(c.result==='PASS'||c.result==='FAIL'?c.actual:c.reason||c.actual)]))].join('\n');
 }
-export function actions(r,current,found=()=>true) {
+export function actions(r,current,proof=()=>true,result=gate(r,current,proof)) {
   if(privateRun(r)||r.mode!=='formal'||r.codeReview!==true||!filled(current)||current!==r.before||current!==r.after) return [];
-  const result=gate(r,current,found), out=[], seen=new Set();
+  const out=[], seen=new Set();
   for(const f of r.findings||[]) {
     if(!filled(f.key)||seen.has(f.key)||f.build!==current||f.confirmed!==true) continue;
     seen.add(f.key);

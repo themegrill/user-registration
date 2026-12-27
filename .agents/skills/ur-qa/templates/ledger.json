@@ -4,6 +4,11 @@
   "security": false,
   "target": "Issue, PRs, base and head commits, companion revisions",
   "environment": "",
+  "review": "review.md",
+  "plugins": {
+    "Free": {"file": "", "code": ""},
+    "Pro": {"file": "", "code": ""}
+  },
   "requirements": "Where the expected results come from",
   "scope": ["registration-confirmation"],
   "excluded": "What was left out, and the evidence for that",
@@ -26,6 +31,8 @@
       "expected": "",
       "method": "browser",
       "build": "",
+      "before": "free-before.json",
+      "after": "free-after.json",
       "result": "NOT TESTED",
       "actual": "",
       "evidence": ""

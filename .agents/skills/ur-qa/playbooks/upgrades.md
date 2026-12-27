@@ -10,11 +10,11 @@
 ## The upgrade test
 
 1. Install the previous released ZIP. Not a branch with the version number changed.
-2. Seed it through the UI: two forms with different settings, a filled profile, active, expired and canceled members, a payment, an access rule and changed email text.
-3. Record settings, user meta and row counts.
-4. Install the candidate ZIP over it and load one admin page and one public page.
-5. Compare with step 3, then walk through the main journeys as the users who already existed.
-6. Load pages again. Migrations must not run twice.
+2. **Design and seed a realistic pre-upgrade customer world tailored to this change** — never rely on a generic static fixture alone, because every PR or release threatens different stored data. Always cover the core archetypes (two forms with conflicting global vs per-form login/captcha settings, a filled custom profile, a user linked to a deleted form, active, trial, canceled-still-in-paid-period, expired-with-prior-paid-order and pending members, a modern access rule, a legacy `urcr_meta_override_global_settings` per-post override, and customized email text), **plus** the exact options, legacy flags (`urm_is_legacy_*`), gateways, and add-on records (`woocommerce`, `conditional-logic`, `multi-part`, `customize-my-account`, `stripe`, etc.) that this change touches.
+3. Snapshot the pre-upgrade state relevant to the change (DB rows/schemas, options, user/post meta, cron schedule, and access decisions).
+4. Install the candidate ZIP over it and load one admin page and one public page so `UR_Install::install()` runs naturally.
+5. Diff against step 3, check `debug.log` for new warnings/errors, and **exercise day-2 lifecycle actions as the pre-existing seeded users** — login, edit profile without wiping old fields, restricted access, renewal/expiry/backfill crons, upgrade/cancel plan, and submit pre-existing forms with add-ons active — not only newly created records.
+6. Reload pages and re-run affected cron jobs twice to prove migrations and jobs are idempotent.
 
 ## What must stay true
 
