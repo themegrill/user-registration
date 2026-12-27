@@ -47,7 +47,7 @@ In this order:
 ## 4. Run the checks that match
 
 - Changes to ur-qa tooling or instructions require `node --test .agents/skills/ur-qa/tools/test.mjs`. Exercise any affected CLI with both passing and rejected fixtures. Distinguish fixture results from product QA.
-- **Behavior.** Reproduce the reported bug, or exercise the changed behavior, before calling the work done. Record what you ran and what you saw.
+- **Behavior.** When authoring or finishing a change, reproduce the reported bug or exercise the changed behavior and record what you ran and what you saw. During a **Code Review** (`ur-code-review`), do not boot Local sites, Playground, browsers, or tunnels for this step — verify behavior statically and with fast isolated or CLI tests, and hand live runtime verification to `ur-qa`.
 - Changed `src/**/*.{js,jsx,ts,tsx}` or any `*.scss`: `pnpm exec prettier --check` on those files (`pnpm prettier` checks the same set). Changed `*.ts` or `*.tsx`: `pnpm typecheck`.
 - Changed `assets/**/*.js`: `pnpm exec grunt js`. Changed an `.scss` file that has a sibling `.css`: `pnpm exec grunt css`. Commit the `.css` and `-rtl.css` files grunt writes next to the SCSS. Do not commit `*.min.js` or `*.min.css`; release builds regenerate them. Never hand-edit generated files.
 - `php vendor/bin/phpcs -s -p` on changed PHP files only (if `vendor/bin/phpcs` is missing, run `composer install` first). Do not run `phpcbf` across a whole legacy file. Pre-existing violations on untouched lines are not part of this review; say so.
