@@ -1553,6 +1553,11 @@ class NewPaypalService {
 		if ( $is_renewing && ! empty( $member_subscription ) ) {
 			$subscription_service = new SubscriptionService();
 			$subscription_service->update_subscription_data_for_renewal( $member_subscription, $membership_metas );
+
+			// Paid as a one-time order: any automatic PayPal subscription left on this row would bill again.
+			if ( ! empty( $order_token ) && empty( $paypal_subscription_id ) ) {
+				$this->cancel_replaced_subscription( $member_id, $member_subscription );
+			}
 		}
 
 		// Deferred downgrades are unbilled until the switch-over date; send receipt only on real payment.
@@ -2623,6 +2628,11 @@ class NewPaypalService {
 	 * @return bool
 	 */
 	private function is_current_paypal_subscription( $member_subscription, $member_id, $paypal_subscription_id, $event_type ) {
+		// Cancelled by us after a manual renewal: its events must not cancel the renewed membership.
+		if ( $this->is_replaced_subscription( $member_id, $paypal_subscription_id ) ) {
+			return false;
+		}
+
 		$row_paypal_id   = (string) ( $member_subscription['subscription_id'] ?? '' );
 		$is_new_and_live = 'BILLING.SUBSCRIPTION.ACTIVATED' === $event_type
 			&& $paypal_subscription_id !== $row_paypal_id
@@ -3446,6 +3456,10 @@ class NewPaypalService {
 	 * @return array
 	 */
 	public function cancel_subscription( $order, $subscription, $force_cancel = false ) {
+		if ( ! empty( $subscription['user_id'] ) && $this->is_replaced_subscription( $subscription['user_id'], $subscription['subscription_id'] ?? '' ) ) {
+			return array( 'status' => true );
+		}
+
 		if ( empty( $subscription['subscription_id'] ) ) {
 			$message = esc_html__( 'PayPal subscription ID not present.', 'user-registration' );
 			return array(
@@ -3951,6 +3965,47 @@ class NewPaypalService {
 			$payload,
 			$paypal_options
 		);
+	}
+
+	/**
+	 * Stop the automatic subscription a manual renewal replaced.
+	 *
+	 * @param int   $member_id           Member ID.
+	 * @param array $member_subscription Local subscription row.
+	 */
+	private function cancel_replaced_subscription( $member_id, $member_subscription ) {
+		$paypal_id = (string) ( $member_subscription['subscription_id'] ?? '' );
+		if ( 0 !== strpos( $paypal_id, 'I-' ) || $this->is_replaced_subscription( $member_id, $paypal_id ) ) {
+			return;
+		}
+
+		// Recorded first, because PayPal can send the cancelled event before this request returns.
+		add_user_meta( $member_id, 'urm_paypal_replaced_subscription_id', $paypal_id );
+
+		$response = $this->cancel_paypal_subscription(
+			$paypal_id,
+			array( 'reason' => 'Membership renewed manually' ),
+			$this->get_paypal_rest_credentials()
+		);
+
+		if ( is_wp_error( $response ) ) {
+			delete_user_meta( $member_id, 'urm_paypal_replaced_subscription_id', $paypal_id );
+			PaymentGatewayLogging::log_error(
+				'paypal',
+				sprintf( '[Member ID #%1$s] Could not cancel PayPal subscription %2$s after a manual renewal. Cancel it in PayPal if it is still active. %3$s', $member_id, $paypal_id, $response->get_error_message() )
+			);
+		}
+	}
+
+	/**
+	 * Whether this PayPal subscription was cancelled because the member renewed manually.
+	 *
+	 * @param int    $member_id Member ID.
+	 * @param string $paypal_id PayPal subscription ID.
+	 * @return bool
+	 */
+	private function is_replaced_subscription( $member_id, $paypal_id ) {
+		return in_array( (string) $paypal_id, get_user_meta( $member_id, 'urm_paypal_replaced_subscription_id' ), true );
 	}
 
 	private function cancel_paypal_subscription( $subscription_id, $payload, $paypal_options ) {
@@ -4893,6 +4948,10 @@ class NewPaypalService {
 			$user_id      = $subscription['user_id'];
 			$local_status = $subscription['status'];
 			if ( 'active' === $paypal_status && get_user_meta( $user_id, self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id, true ) ) {
+				++$count_skipped;
+				continue;
+			}
+			if ( $this->is_replaced_subscription( $user_id, $paypal_subscription_id ) ) {
 				++$count_skipped;
 				continue;
 			}
