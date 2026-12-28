@@ -8,7 +8,7 @@
  */
 
 // Test doubles and fixture inputs intentionally bypass production-only conventions.
-// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.FunctionComment.MissingParamTag, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Files.FileName.InvalidClassFileName, WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.WP.AlternativeFunctions.json_encode_json_encode, Generic.Files.OneObjectStructurePerFile.MultipleFound, Generic.Classes.OpeningBraceSameLine.BraceOnNewLine, PEAR.NamingConventions.ValidClassName.Invalid, WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid, Universal.Files.SeparateFunctionsFromOO.Mixed, Universal.Namespaces.DisallowCurlyBraceSyntax.Forbidden, Universal.Namespaces.OneDeclarationPerFile.MultipleFound
+// phpcs:disable Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.FunctionComment.MissingParamTag, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Files.FileName.InvalidClassFileName, WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.WP.AlternativeFunctions.json_encode_json_encode, Generic.Files.OneObjectStructurePerFile.MultipleFound, Generic.Classes.OpeningBraceSameLine.BraceOnNewLine, PEAR.NamingConventions.ValidClassName.Invalid, WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid, Universal.Files.SeparateFunctionsFromOO.Mixed, Universal.Namespaces.DisallowCurlyBraceSyntax.Forbidden, Universal.Namespaces.OneDeclarationPerFile.MultipleFound, Universal.Namespaces.DisallowDeclarationWithoutName.Forbidden, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 
 namespace WPEverest\URMembership\Admin\Services {
 	class PaymentGatewayLogging {
@@ -22,6 +22,7 @@ namespace WPEverest\URMembership\Admin\Services {
 
 namespace {
 	require __DIR__ . '/bootstrap.php';
+	define( 'DAY_IN_SECONDS', 86400 );
 
 	function wp_json_encode( $value ) {
 		return json_encode( $value ); }
@@ -92,6 +93,8 @@ namespace {
 				'order_type'     => 'subscription',
 				'payment_method' => 'paypal',
 			); }
+		public function retrieve() {
+			return $GLOBALS['row']; }
 		public function get_member_orders() {
 			return array(); }
 		public function get_pending_order_for_item() {
@@ -105,7 +108,7 @@ namespace {
 		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; class PaypalHarness { public $members_subscription_repository, $members_orders_repository, $orders_repository, $membership_repository; private $backfill_failed = false;'
 		. 'const SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT = 10; const TERMINAL_STATUSES = array( "canceled", "expired" ); const SCHEDULED_SUBSCRIPTION_META_PREFIX = "urm_scheduled_paypal_subscription_"; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; const SUBSCRIPTION_ROW_LOCK_PREFIX = "urm_paypal_subscription_webhook_"; const FAILED_NOTICE_META_PREFIX = "urm_paypal_failed_notice_";'
 		. 'public function __construct() { $this->members_subscription_repository = $this->members_orders_repository = $this->orders_repository = $this->membership_repository = new \Rows(); }'
-		. 'public function cancel_suspended_subscription() {} private function get_paypal_rest_credentials() { return array(); } private function get_paypal_subscription() { return $GLOBALS["remote"]; } private function has_rest_credentials() { return $GLOBALS["credentials"]; } public function retry_subscription() {} private function backfill_window_start() { return 0; }'
+		. 'public function cancel_suspended_subscription() {} private function get_paypal_rest_credentials() { return array(); } private function get_paypal_subscription() { ++$GLOBALS["lookups"]; return $GLOBALS["remote"]; } private function has_rest_credentials() { return $GLOBALS["credentials"]; } public function retry_subscription() {} private function backfill_window_start() { return 0; }'
 		. 'private function get_paypal_webhook_events( $type ) { return $type === $GLOBALS["listed"][0] ? array( array( "event_type" => $type, "resource" => array( "id" => "I-SUB", "status" => $GLOBALS["listed"][1], "billing_info" => array( "failed_payments_count" => 3 ) ) ) ) : array(); }'
 		. security_function( $paypal, 'handle_subscription_webhook_event' )
 		. security_function( $paypal, 'process_subscription_webhook_event' )
@@ -126,14 +129,24 @@ namespace {
 	);
 	$service = 'modules/membership/includes/Admin/Services/SubscriptionService.php';
 	eval(
-		'namespace WPEverest\URMembership\Admin\Services; use WPEverest\URMembership\Admin\Services\Paypal\PaypalHarness as NewPaypalService; class CronHarness { public $members_subscription_repository, $orders_repository;'
+		'namespace WPEverest\URMembership\Admin\Services; use WPEverest\URMembership\Admin\Services\Paypal\PaypalHarness as NewPaypalService; class CronHarness { public $members_subscription_repository, $orders_repository; private $paypal_retrying = array();'
+		. security_constant( $service, 'PAYPAL_RETRY_WINDOW_DAYS' )
 		. 'public function __construct() { $this->members_subscription_repository = $this->orders_repository = new \Rows(); }'
 		. 'public function run_daily_delayed_membership_subscriptions() {}'
 		. security_function( $service, 'daily_membership_expiration_check' )
+		. security_function( $service, 'is_held_for_paypal_retry' )
 		. security_function( $service, 'failed_payment_retry_callback' )
 		. security_function( $service, 'daily_membership_ended_check' )
 		. '}'
 	);
+
+	/** The named class constant as declared in a production file, so the case follows its value. */
+	function security_constant( $relative, $name ) {
+		preg_match( '/const ' . $name . ' = [^;]+;/', file_get_contents( dirname( __DIR__, 2 ) . '/' . $relative ), $found );
+		return $found[0]; }
+
+	function days_ago( $days ) {
+		return gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ); }
 
 	/** Member 9 pays for row 3 through PayPal; PayPal has declined one renewal and will retry it. */
 	function state( $status = 'active', $user_status = 'active', $enabled = 'yes' ) {
@@ -141,6 +154,7 @@ namespace {
 		$GLOBALS['user_meta']   = array();
 		$GLOBALS['write_fails'] = false;
 		$GLOBALS['events']      = array();
+		$GLOBALS['lookups']     = 0;
 		$GLOBALS['credentials'] = true;
 		$GLOBALS['listed']      = array( 'BILLING.SUBSCRIPTION.UPDATED', 'ACTIVE' );
 		$GLOBALS['options']     = array(
@@ -154,6 +168,7 @@ namespace {
 			'status'          => $status,
 			'billing_cycle'   => 'month',
 			'subscription_id' => 'I-SUB',
+			'expiry_date'     => days_ago( 1 ),
 		);
 		$GLOBALS['remote']      = array(
 			'status'       => 'ACTIVE',
@@ -204,6 +219,17 @@ namespace {
 	$declined['last_failed_payment']['time'] = '2026-02-06T00:00:00Z';
 	webhook( 'BILLING.SUBSCRIPTION.PAYMENT.FAILED', $declined );
 	security_assert( 2 === count( $GLOBALS['mails'] ), 'The next decline is announced' );
+
+	// PayPal may count the failure only after the cycle's last retry.
+	$uncounted = array(
+		'failed_payments_count' => 0,
+		'last_payment'          => array( 'time' => '2026-01-01T00:00:00Z' ),
+		'last_failed_payment'   => array( 'time' => '2026-02-01T00:00:00Z' ),
+	);
+	state( 'active', 'expired' );
+	$GLOBALS['remote']['billing_info'] = $uncounted;
+	webhook( 'BILLING.SUBSCRIPTION.PAYMENT.FAILED', $uncounted );
+	security_assert( 'expired' === row_status() && array( 'payment_retry_failed' ) === $GLOBALS['mails'], 'A first decline PayPal has not counted yet is not ignored' );
 
 	// The retry succeeded before this older failure was delivered.
 	state( 'active', 'expired' );
@@ -257,6 +283,15 @@ namespace {
 	$cron->daily_membership_expiration_check();
 	security_assert( 'active' === row_status(), 'Expiry is held while PayPal retries' );
 	foreach ( array(
+		10 => 'active',
+		12 => 'expired',
+	) as $days => $expected ) {
+		state();
+		$GLOBALS['row']['expiry_date'] = days_ago( $days );
+		$cron->daily_membership_expiration_check();
+		security_assert( row_status() === $expected, "{$days} days after the billing date the membership is {$expected}" );
+	}
+	foreach ( array(
 		'the setting is "Expired"'   => array( 'options', 'user_registration_payment_retry_user_status', 'expired' ),
 		'Payment Retry is off'       => array( 'options', 'user_registration_payment_retry_enabled', 'no' ),
 		'PayPal suspended it'        => array( 'remote', 'status', 'SUSPENDED' ),
@@ -283,10 +318,28 @@ namespace {
 	);
 	security_assert( ! isset( $GLOBALS['user_meta']['urm_is_payment_retrying'] ), 'The retry job does not count against a payment PayPal is retrying' );
 
-	$backfill = new WPEverest\URMembership\Admin\Services\Paypal\PaypalHarness();
+	// The retry query returns one row per order, whichever gateway took it.
 	state( 'expired', 'expired' );
-	$backfill->run_missed_subscription_backfill( 0, 1 );
-	security_assert( 'expired' === row_status(), 'The backfill keeps "Expired" while PayPal retries' );
+	$job = new WPEverest\URMembership\Admin\Services\CronHarness();
+	foreach ( array( 'paypal', 'stripe', 'bank' ) as $gateway ) {
+		$job->failed_payment_retry_callback(
+			array(
+				'payment_method' => $gateway,
+				'sub_id'         => 'I-SUB',
+				'member_id'      => 9,
+			)
+		);
+	}
+	security_assert( ! isset( $GLOBALS['user_meta']['urm_is_payment_retrying'] ), 'An older order from another gateway does not get a retried PayPal subscription counted' );
+	security_assert( 1 === $GLOBALS['lookups'], 'PayPal is asked once per subscription, not once per order' );
+
+	$backfill = new WPEverest\URMembership\Admin\Services\Paypal\PaypalHarness();
+	foreach ( array( 'expired', 'active' ) as $user_status ) {
+		// With "Active" the row is "expired" only once the hold has run out.
+		state( 'expired', $user_status );
+		$backfill->run_missed_subscription_backfill( 0, 1 );
+		security_assert( 'expired' === row_status(), "The backfill does not restore access while PayPal retries (setting: {$user_status})" );
+	}
 	state( 'expired', 'expired' );
 	$GLOBALS['remote']['billing_info']['failed_payments_count'] = 0;
 	$backfill->run_missed_subscription_backfill( 0, 1 );
@@ -304,13 +357,13 @@ namespace {
 	) as $case ) {
 		state( 'expired' );
 		$GLOBALS['remote'] = new WP_Error( $case[0] );
-		$cron->failed_payment_retry_callback( $retry_row );
+		( new WPEverest\URMembership\Admin\Services\CronHarness() )->failed_payment_retry_callback( $retry_row );
 		security_assert( isset( $GLOBALS['user_meta']['urm_is_payment_retrying'] ) === $case[1], 'Retry job: ' . $case[2] );
 	}
 	state( 'expired' );
 	$GLOBALS['credentials'] = false;
 	$GLOBALS['remote']      = new WP_Error();
-	$cron->failed_payment_retry_callback( $retry_row );
+	( new WPEverest\URMembership\Admin\Services\CronHarness() )->failed_payment_retry_callback( $retry_row );
 	security_assert( isset( $GLOBALS['user_meta']['urm_is_payment_retrying'] ), 'A site without REST credentials keeps its retry job' );
 
 	state( 'expired', 'expired' );
@@ -325,6 +378,10 @@ namespace {
 	$GLOBALS['remote']['status'] = 'SUSPENDED';
 	$cron->daily_membership_ended_check();
 	security_assert( array( 'membership_ended' ) === $GLOBALS['mails'], 'The ended email goes out once PayPal has given up' );
+	state( 'expired', 'expired' );
+	$GLOBALS['remote'] = new WP_Error( 401 );
+	$cron->daily_membership_ended_check();
+	security_assert( array( 'membership_ended' ) === $GLOBALS['mails'], 'A PayPal error does not suppress the ended email' );
 
 	// The SUSPENDED webhook was missed and the backfill finds it.
 	state();

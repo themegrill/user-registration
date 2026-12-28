@@ -21,6 +21,16 @@ use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 
 class SubscriptionService {
 
+	/** Days after the billing date that PayPal's retries within the cycle are over: two, 5 days apart, plus a day to report. */
+	const PAYPAL_RETRY_WINDOW_DAYS = 11;
+
+	/**
+	 * PayPal subscription ID => answer of is_retrying_payment() during this run.
+	 *
+	 * @var array
+	 */
+	private $paypal_retrying = array();
+
 	protected $members_subscription_repository, $members_orders_repository, $membership_repository, $orders_repository, $subscription_repository;
 
 	public function __construct() {
@@ -1573,7 +1583,7 @@ class SubscriptionService {
 				continue;
 			}
 			// PayPal may still collect a renewal it is retrying, so that membership has not ended yet.
-			if ( false !== ( new NewPaypalService() )->is_retrying_payment( $subscription['gateway_subscription_id'] ?? '' ) ) {
+			if ( true === ( new NewPaypalService() )->is_retrying_payment( $subscription['gateway_subscription_id'] ?? '' ) ) {
 				continue;
 			}
 			$email_service->send_email( $subscription, 'membership_ended' );
@@ -1659,8 +1669,8 @@ class SubscriptionService {
 				}
 			}
 
-			// A declined PayPal renewal stays open while PayPal retries it; hold expiry if members stay active meanwhile.
-			if ( ! $pending_cancel_meta && 'paypal' === ( $order['payment_method'] ?? '' ) && 'active' === get_option( 'user_registration_payment_retry_user_status', 'active' ) && true === ( new NewPaypalService() )->is_retrying_payment( $subscription['gateway_subscription_id'] ?? '' ) ) {
+			// A declined PayPal renewal is retried by PayPal; hold expiry meanwhile if members stay active.
+			if ( ! $pending_cancel_meta && $this->is_held_for_paypal_retry( $subscription_id ) ) {
 				ur_get_logger()->notice(
 					sprintf( '[Member ID #%d] Expiration held - PayPal is still retrying the renewal payment', $user_id ),
 					array( 'source' => 'urm-membership-expiration' )
@@ -1731,6 +1741,30 @@ class SubscriptionService {
 
 
 	/**
+	 * Whether an Active member is kept past the billing date while PayPal retries the declined renewal.
+	 *
+	 * Bounded by PayPal's retries within the billing cycle: it keeps the subscription open for further cycles.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $subscription_id Local subscription row ID.
+	 *
+	 * @return bool
+	 */
+	public function is_held_for_paypal_retry( $subscription_id ) {
+		if ( 'active' !== get_option( 'user_registration_payment_retry_user_status', 'active' ) ) {
+			return false;
+		}
+
+		$subscription = $this->members_subscription_repository->retrieve( $subscription_id );
+
+		return ! empty( $subscription )
+			&& 'active' === ( $subscription['status'] ?? '' )
+			&& strtotime( (string) ( $subscription['expiry_date'] ?? '' ) ) > time() - self::PAYPAL_RETRY_WINDOW_DAYS * DAY_IN_SECONDS
+			&& true === ( new NewPaypalService() )->is_retrying_payment( $subscription['subscription_id'] ?? '' );
+	}
+
+	/**
 	 * Callback for payment retry check.
 	 */
 	public function daily_payment_retry_check() {
@@ -1755,7 +1789,12 @@ class SubscriptionService {
 	 */
 	public function failed_payment_retry_callback( $subscription ) {
 		// PayPal retries a declined renewal by itself; the plugin's retry count must not cancel it first.
-		if ( 'paypal' === ( $subscription['payment_method'] ?? '' ) && false !== ( new NewPaypalService() )->is_retrying_payment( $subscription['sub_id'] ?? '' ) ) {
+		// Asked once per subscription: the retry query returns a row for every order, whichever gateway took it.
+		$paypal_id = (string) ( $subscription['sub_id'] ?? '' );
+		if ( ! isset( $this->paypal_retrying[ $paypal_id ] ) ) {
+			$this->paypal_retrying[ $paypal_id ] = ( new NewPaypalService() )->is_retrying_payment( $paypal_id );
+		}
+		if ( false !== $this->paypal_retrying[ $paypal_id ] ) {
 			return;
 		}
 

@@ -2794,7 +2794,10 @@ class NewPaypalService {
 	/**
 	 * Whether PayPal still has a declined payment open and will charge it again itself (Payment Retry enabled).
 	 *
-	 * PayPal keeps such a subscription ACTIVE and counts consecutive failures until it suspends it.
+	 * PayPal keeps such a subscription ACTIVE. It may count the failure only after the cycle's last retry,
+	 * so a decline newer than the last successful payment is open as well.
+	 *
+	 * @since x.x.x
 	 *
 	 * @param string $paypal_subscription_id PayPal subscription ID.
 	 *
@@ -2817,12 +2820,18 @@ class NewPaypalService {
 			return 404 === (int) ( $error_data['status'] ?? 0 ) ? false : $remote;
 		}
 
+		$billing_info = $remote['billing_info'] ?? array();
+		$declined_at  = strtotime( (string) ( $billing_info['last_failed_payment']['time'] ?? '' ) );
+		$paid_at      = strtotime( (string) ( $billing_info['last_payment']['time'] ?? '' ) );
+
 		return 'ACTIVE' === strtoupper( (string) ( $remote['status'] ?? '' ) )
-			&& ! empty( $remote['billing_info']['failed_payments_count'] );
+			&& ( ! empty( $billing_info['failed_payments_count'] ) || ( $declined_at && $declined_at > $paid_at ) );
 	}
 
 	/**
 	 * Whether a failed payment is a renewal of a paid membership that PayPal will retry (Payment Retry enabled).
+	 *
+	 * @since x.x.x
 	 *
 	 * @param array  $member_subscription    Local subscription row.
 	 * @param string $paypal_subscription_id PayPal subscription the event is about.
@@ -2839,6 +2848,8 @@ class NewPaypalService {
 
 	/**
 	 * Apply "User Status During Retry" to a failed renewal and email the member. Never restores lost access.
+	 *
+	 * @since x.x.x
 	 *
 	 * @param int   $member_id           Member ID.
 	 * @param array $member_subscription Local subscription row.
@@ -2899,6 +2910,8 @@ class NewPaypalService {
 	/**
 	 * Send the final notice when PayPal suspends a subscription over failed payments (Payment Retry enabled).
 	 *
+	 * @since x.x.x
+	 *
 	 * @param int   $member_id           Member ID.
 	 * @param array $member_subscription Local subscription row as it was before the suspension was saved.
 	 * @param array $billing_info        The event's billing_info.
@@ -2918,6 +2931,8 @@ class NewPaypalService {
 
 	/**
 	 * Send one of the Payment Retry emails for a subscription.
+	 *
+	 * @since x.x.x
 	 *
 	 * @param string $email_type          'payment_retry_failed' or 'payment_retry_cancel'.
 	 * @param int    $member_id           Member ID.
@@ -5225,7 +5240,7 @@ class NewPaypalService {
 			}
 
 			// PayPal stays ACTIVE while it retries, so a listed ACTIVE must not undo "expired" during that time.
-			if ( 'expired' === $local_status && 'active' === $paypal_status && 'expired' === get_option( 'user_registration_payment_retry_user_status', 'active' ) ) {
+			if ( 'expired' === $local_status && 'active' === $paypal_status ) {
 				$retrying = $this->is_retrying_payment( $paypal_subscription_id );
 				if ( is_wp_error( $retrying ) ) {
 					$this->backfill_failed = true;
