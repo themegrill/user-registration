@@ -154,6 +154,9 @@ namespace {
 	}
 
 	class OrderRows {
+		public function delete( $id ) {
+			$GLOBALS['deleted_order'] = $id;
+			return 1; }
 		public function retrieve() {
 			return $GLOBALS['named_order'] ?? $GLOBALS['order']; }
 		public function get_order_id_by_meta( $key, $value ) {
@@ -1366,22 +1369,24 @@ namespace {
 	security_assert( true === $stopped( 'stopped' ), 'An upgrade goes on when Stripe no longer has the old subscription' );
 	security_assert( false === $stopped( 'live' ), 'An upgrade waits while the old Stripe subscription still bills' );
 
-	// Closing a checkout an admin canceled.
-	$close = function ( $cancel, $remote ) {
+	// Removing the unpaid order of a checkout an admin canceled.
+	$close = function ( $cancel, $remote, $status = 'pending' ) {
 		upgrade_state();
 		$GLOBALS['cancel_result']                                      = array( 'status' => $cancel );
 		$GLOBALS['remote_status']                                      = $remote;
 		$GLOBALS['paypal_canceled']                                    = array();
+		$GLOBALS['deleted_order']                                      = 0;
+		$GLOBALS['order']['status']                                    = $status;
 		$GLOBALS['checkout_meta']['urm_paypal_subscription_paypal_id'] = 'I-NEW';
 		$GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW']     = 6;
-		$upgrade                            = new WPEverest\URMembership\Admin\Services\Paypal\UpgradeHarness();
-		$upgrade->members_orders_repository = new OrderRows();
-		$upgrade->orders_repository         = new OrderRows();
+		$upgrade                    = new WPEverest\URMembership\Admin\Services\Paypal\UpgradeHarness();
+		$upgrade->orders_repository = new OrderRows();
 		return $upgrade->cancel_checkout( $GLOBALS['order'] );
 	};
-	security_assert( $close( true, 'ACTIVE' ) && array( 'I-NEW' ) === $GLOBALS['paypal_canceled'] && 'failed' === $GLOBALS['order']['status'] && ! isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'A canceled checkout is closed and no longer awaited' );
-	security_assert( $close( false, 'CANCELLED' ) && 'failed' === $GLOBALS['order']['status'], 'A checkout PayPal already ended is closed too' );
-	security_assert( false === $close( false, 'ACTIVE' ) && 'pending' === $GLOBALS['order']['status'] && isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'A checkout PayPal did not cancel stays open' );
+	security_assert( $close( true, 'ACTIVE' ) && array( 'I-NEW' ) === $GLOBALS['paypal_canceled'] && 6 === $GLOBALS['deleted_order'] && ! isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'A canceled checkout loses its unpaid order and is no longer awaited' );
+	security_assert( $close( false, 'CANCELLED' ) && 6 === $GLOBALS['deleted_order'], 'A checkout PayPal already ended is removed too' );
+	security_assert( false === $close( false, 'ACTIVE' ) && 0 === $GLOBALS['deleted_order'] && isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'A checkout PayPal did not cancel stays open' );
+	security_assert( false === $close( true, 'ACTIVE', 'completed' ) && 0 === $GLOBALS['deleted_order'], 'An order paid in the meantime is not removed' );
 
 	// The upgrade is refused before the member is sent to PayPal.
 	eval( 'function get_post_meta() { throw new \RuntimeException( "went on" ); }' );

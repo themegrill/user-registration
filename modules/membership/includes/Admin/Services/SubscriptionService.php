@@ -2319,7 +2319,7 @@ class SubscriptionService {
 		}
 
 		// This screen leaves the gateway alone, but a payment still clearing would turn a canceled membership active again.
-		if ( 'canceled' === ( $update_data['status'] ?? '' ) && ! $this->cancel_clearing_paypal_checkouts( $subscription_id, (string) ( $existing_subscription['subscription_id'] ?? '' ) ) ) {
+		if ( 'canceled' === ( $update_data['status'] ?? '' ) && 'canceled' !== ( $existing_subscription['status'] ?? '' ) && ! $this->cancel_clearing_paypal_checkouts( $subscription_id, (string) ( $existing_subscription['subscription_id'] ?? '' ) ) ) {
 			return new \WP_Error( 'ur_subscription_update_failed', self::clearing_cancel_failed_message(), array( 'status' => 500 ) );
 		}
 

@@ -1482,13 +1482,13 @@ class NewPaypalService {
 	}
 
 	/**
-	 * Cancel at PayPal a checkout that is still clearing and close its order, so that its payment is no longer applied.
+	 * Cancel at PayPal a checkout that is still clearing and remove its unpaid order, so that its payment is no longer applied.
 	 *
 	 * @since x.x.x
 	 *
 	 * @param array $order Pending local order.
 	 *
-	 * @return bool False when the checkout could not be canceled or closed.
+	 * @return bool False when the checkout could not be canceled or its order was paid in the meantime.
 	 */
 	public function cancel_checkout( $order ) {
 		$paypal_subscription_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' );
@@ -1497,11 +1497,13 @@ class NewPaypalService {
 			return false;
 		}
 
-		if ( false === $this->members_orders_repository->update( $order['ID'], array( 'status' => 'failed' ) ) ) {
+		// Removed rather than marked failed, so that login and later cancels read the last paid order again.
+		$current = $this->orders_repository->retrieve( $order['ID'] );
+		if ( 'pending' !== ( $current['status'] ?? '' ) || ! $this->orders_repository->delete( $order['ID'] ) ) {
 			return false;
 		}
 		delete_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id );
-		PaymentGatewayLogging::log_general( 'paypal', sprintf( '[Member ID #%s] Order %s was closed because an admin canceled the membership while PayPal subscription %s was clearing. Refund any payment PayPal still collects for it.', $order['user_id'], $order['ID'], $paypal_subscription_id ), 'notice' );
+		PaymentGatewayLogging::log_general( 'paypal', sprintf( '[Member ID #%s] Unpaid order %s was removed because an admin canceled the membership while PayPal subscription %s was clearing. Refund any payment PayPal still collects for it.', $order['user_id'], $order['ID'], $paypal_subscription_id ), 'notice' );
 
 		return true;
 	}
