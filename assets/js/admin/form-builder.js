@@ -4487,6 +4487,8 @@
 			 *
 			 * Runs on the panel's clone only, because every field on the canvas holds its own copy of these inputs.
 			 *
+			 * @since x.x.x
+			 *
 			 * @param Object general_setting Cloned general settings block.
 			 */
 			link_general_setting_labels: function (general_setting) {
