@@ -422,6 +422,12 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 
 							$userids = array_diff( $userids, array( get_current_user_id() ) );
 
+							// Checked before the content redirect, which would hand the deletion to the WordPress screen.
+							if ( UR_Admin_User_Manager::users_created_orders_for_others( $userids ) ) {
+								$this->errors[] = new WP_Error( 'edit_users', __( 'One or more selected members created orders for other members, so they cannot be deleted.', 'user-registration' ) );
+								break;
+							}
+
 							$users_have_content = UR_Admin_User_Manager::users_have_content( $userids );
 
 							if ( $users_have_content ) {
@@ -759,9 +765,8 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				if ( ! empty( $this->errors ) ) {
 					foreach ( $this->errors as $error ) {
 						$this->notice_data = array(
-							'type'    => 'error',
-							'error'   => $error,
-							'message' => $message,
+							'type'  => 'error',
+							'error' => $error,
 						);
 						add_action( 'admin_notices', array( $this, 'user_registration_show_admin_notice' ) );
 					}

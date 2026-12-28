@@ -500,9 +500,7 @@ class AJAX {
 			);
 		}
 
-		$members_repository = new MembersRepository();
-
-		if ( $members_repository->has_orders_created_for_others( $members_ids ) ) {
+		if ( \UR_Admin_User_Manager::users_created_orders_for_others( $members_ids ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'One or more selected members created orders for other members, so they cannot be deleted.', 'user-registration' ),
@@ -511,7 +509,8 @@ class AJAX {
 			);
 		}
 
-		$deleted = $members_repository->delete_multiple( implode( ',', $members_ids ) );
+		$members_repository = new MembersRepository();
+		$deleted            = $members_repository->delete_multiple( implode( ',', $members_ids ) );
 		if ( count( $members_ids ) === $deleted ) {
 			wp_send_json_success(
 				array(
