@@ -25,7 +25,7 @@ UR_QA_EVIDENCE=RUN_FOLDER node $QA/browser.mjs member $SITE NEWNAME PLAN_ID   # 
 node $QA/site.mjs close $SITE     # at the end: cancels sandbox subscriptions, removes the webhook, stops the tunnel
 ```
 
-- Run `setup` after every tunnel start, because the address changes and PayPal must learn the new one. Running it again keeps your members and most settings. It puts the two QA plans back, turns on the membership and content restriction modules, registration and PayPal test mode, and sets the thank-you page again.
+- Run `setup` after every tunnel start, because the address changes and PayPal must learn the new one. Running it again keeps your members and most settings. It puts the two QA plans and their members-only rule back, turns on the membership and content restriction modules, registration and PayPal test mode, and sets the thank-you page again.
 - `browser.mjs member` prepares a member who paid with PayPal, for cases that start from one. It is setup, not a test. When signup or payment itself is what changed, do that signup yourself.
 - In your own browser steps, import `open`, `payWithPayPal` and `PASSWORD` from `browser.mjs`, so you never handle the sandbox login. Do renewals, cancellations, upgrades and everything else in the plugin yourself.
 - `site.mjs wp $SITE eval-file "$PWD/$QA/qa-member.php" NAME due` makes a subscription due in two days, for a renewal test.

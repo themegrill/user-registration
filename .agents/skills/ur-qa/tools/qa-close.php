@@ -19,7 +19,7 @@ if ( 'webhook' !== ( $args[0] ?? '' ) ) {
 	$qa_ids = array_unique(
 		array_merge(
 			// Every subscription this site created, even when a renewal or upgrade replaced its ID.
-			(array) get_option( 'ur_qa_created', array() ),
+			$wpdb->get_col( "SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE 'ur\_qa\_created\_%'" ),
 			$wpdb->get_col( "SELECT subscription_id FROM {$wpdb->prefix}ur_membership_subscriptions WHERE subscription_id LIKE 'I-%'" ),
 			// A scheduled downgrade waits here until its switch-over day.
 			$wpdb->get_col( "SELECT meta_value FROM {$wpdb->usermeta} WHERE meta_key LIKE 'urm\_scheduled\_paypal\_subscription\_%' AND meta_value LIKE 'I-%'" )

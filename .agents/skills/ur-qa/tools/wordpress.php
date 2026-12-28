@@ -20,9 +20,7 @@ $qa_files_hash = static function ( $dir ) {
 		}
 	);
 	foreach ( new RecursiveIteratorIterator( $tree ) as $item ) {
-		if ( in_array( $item->getExtension(), array( 'php', 'js', 'css' ), true ) ) {
-			$hashes[] = substr( $item->getPathname(), strlen( $dir ) ) . hash_file( 'sha256', $item->getPathname() );
-		}
+		$hashes[] = substr( $item->getPathname(), strlen( $dir ) ) . hash_file( 'sha256', $item->getPathname() );
 	}
 	sort( $hashes );
 	return hash( 'sha256', implode( "\n", $hashes ) );
@@ -39,7 +37,7 @@ $qa_snapshot = static function () use ( $qa_files_hash ) {
 			'version' => $data['Version'],
 			'active'  => is_plugin_active( $file ),
 			'network' => is_plugin_active_for_network( $file ),
-			// One hash over all code, so two builds with the same version still differ.
+			// One hash over all files, so two builds with the same version still differ.
 			'code'    => is_plugin_active( $file ) && 0 === strpos( $file, 'user-registration' ) ? $qa_files_hash( WP_PLUGIN_DIR . '/' . dirname( $file ) ) : null,
 		);
 	}

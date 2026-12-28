@@ -16,7 +16,8 @@ add_filter(
 		if ( 'POST' === $args['method'] && preg_match( '#sandbox\.paypal\.com/v1/billing/subscriptions/?$#', $url ) ) {
 			$created = json_decode( wp_remote_retrieve_body( $response ), true );
 			if ( ! empty( $created['id'] ) ) {
-				update_option( 'ur_qa_created', array_merge( (array) get_option( 'ur_qa_created', array() ), array( $created['id'] ) ), false );
+				// One option each, so requests running together cannot overwrite each other's ID.
+				add_option( 'ur_qa_created_' . md5( $created['id'] ), $created['id'], '', false );
 			}
 		}
 		return $response;

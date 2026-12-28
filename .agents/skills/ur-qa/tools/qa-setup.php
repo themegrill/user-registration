@@ -159,49 +159,50 @@ if ( false === strpos( $qa_form->post_content, '"field_key":"membership"' ) ) {
 }
 
 $qa_members = $qa_page( 'qa-members-page', 'QA Members Page', 'SECRET-MEMBER-CONTENT' );
-if ( ! get_page_by_path( 'qa-members-only', OBJECT, 'urcr_access_rule' ) ) {
-	$qa_rule = array(
-		'enabled'         => true,
-		'access_control'  => 'access',
-		'logic_map'       => array(
-			'type'       => 'group',
-			'id'         => 'x1',
-			'logic_gate' => 'AND',
-			'conditions' => array(
-				array(
-					'type'  => 'membership',
-					'id'    => 'x2',
-					'value' => array( (string) $qa_monthly, (string) $qa_trial ),
-				),
-			),
-		),
-		'target_contents' => array(
+// Written on every setup, so it follows plans or a page that were deleted and made again.
+$qa_old  = get_page_by_path( 'qa-members-only', OBJECT, 'urcr_access_rule' );
+$qa_rule = array(
+	'enabled'         => true,
+	'access_control'  => 'access',
+	'logic_map'       => array(
+		'type'       => 'group',
+		'id'         => 'x1',
+		'logic_gate' => 'AND',
+		'conditions' => array(
 			array(
-				'id'    => 'x3',
-				'type'  => 'wp_pages',
-				'value' => array( (string) $qa_members ),
+				'type'  => 'membership',
+				'id'    => 'x2',
+				'value' => array( (string) $qa_monthly, (string) $qa_trial ),
 			),
 		),
-		'actions'         => array(
-			array(
-				'id'             => 'x4',
-				'type'           => 'message',
-				'label'          => 'Show Message',
-				'message'        => 'RESTRICTED-MSG',
-				'access_control' => 'access',
-			),
-		),
-	);
-	wp_insert_post(
+	),
+	'target_contents' => array(
 		array(
-			'post_type'    => 'urcr_access_rule',
-			'post_status'  => 'publish',
-			'post_name'    => 'qa-members-only',
-			'post_title'   => 'QA members only',
-			'post_content' => wp_slash( wp_json_encode( $qa_rule ) ),
-		)
-	);
-}
+			'id'    => 'x3',
+			'type'  => 'wp_pages',
+			'value' => array( (string) $qa_members ),
+		),
+	),
+	'actions'         => array(
+		array(
+			'id'             => 'x4',
+			'type'           => 'message',
+			'label'          => 'Show Message',
+			'message'        => 'RESTRICTED-MSG',
+			'access_control' => 'access',
+		),
+	),
+);
+wp_insert_post(
+	array(
+		'ID'           => $qa_old ? $qa_old->ID : 0,
+		'post_type'    => 'urcr_access_rule',
+		'post_status'  => 'publish',
+		'post_name'    => 'qa-members-only',
+		'post_title'   => 'QA members only',
+		'post_content' => wp_slash( wp_json_encode( $qa_rule ) ),
+	)
+);
 
 $qa_webhook = 'no tunnel open, so PayPal cannot report back';
 if ( '.trycloudflare.com' === substr( (string) wp_parse_url( home_url(), PHP_URL_HOST ), -18 ) && $qa_client && $qa_secret ) {
