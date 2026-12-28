@@ -27,6 +27,7 @@ use WPEverest\URMembership\Admin\Services\MembershipService;
 use WPEverest\URMembership\Admin\Services\MembersService;
 use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging;
 use WPEverest\URMembership\Admin\Services\PaymentService;
+use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService;
 use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 use WPEverest\URMembership\Admin\Services\UpgradeMembershipService;
@@ -2239,6 +2240,16 @@ class AJAX {
 		$last_order               = $members_order_repository->get_member_orders( $member_id );
 		$order_detail             = $order_repository->get_order_metas( $last_order['ID'] );
 		if ( ! empty( $order_detail ) ) {
+			// Deleting a paid change would lose the payment, and the old subscription is already stopped.
+			$capture = $order_repository->get_order_meta_by_order_id_and_meta_key( $last_order['ID'], NewPaypalService::SCHEDULED_CAPTURE_META );
+			if ( ! empty( $capture['meta_value'] ) ) {
+				wp_send_json_error(
+					array(
+						'message' => __( 'This plan change is already paid. Please contact the site administrator to cancel it.', 'user-registration' ),
+					)
+				);
+			}
+
 			$order_repository->delete( $last_order['ID'] );
 			delete_user_meta( $member_id, 'urm_next_subscription_data' );
 			delete_user_meta( $member_id, 'urm_previous_subscription_data' );

@@ -120,6 +120,11 @@ class NewPaypalService {
 	const PLAN_SWITCHED_META = 'urm_paypal_plan_switched';
 
 	/**
+	 * Order meta holding the capture that paid a one-time change before its switch date.
+	 */
+	const SCHEDULED_CAPTURE_META = 'urm_paypal_scheduled_capture_id';
+
+	/**
 	 * PayPal's issue code for a capture that was already made.
 	 */
 	const ALREADY_CAPTURED_ISSUE = 'ORDER_ALREADY_CAPTURED';
@@ -1761,26 +1766,35 @@ class NewPaypalService {
 		// A switched plan is only recorded, so nothing that happened to the membership since is overwritten.
 		$switched     = '' !== $this->get_order_checkout_meta( $order['ID'], self::PLAN_SWITCHED_META );
 		$is_upgrade   = ! empty( $row['ID'] ) && $this->is_upgrade_order( $order, $row, '' );
+		$is_scheduled = '' !== $this->get_order_checkout_meta( $order['ID'], 'delayed_until' );
 		$previous_row = array();
 
 		if ( ! $switched && ! empty( $row['ID'] ) ) {
-			$previous_row = array_intersect_key( $row, array_flip( array( 'status', 'start_date' ) ) );
-			$activated    = $this->members_subscription_repository->update(
-				$row['ID'],
-				array(
-					'status'     => 'active',
-					'start_date' => gmdate( 'Y-m-d 00:00:00' ),
-				)
-			);
-			if ( false === $activated ) {
-				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'Order %d is paid but membership %d could not be activated.', $order['ID'], $row['ID'] ) );
-				return false;
+			// A scheduled change is paid now, but the member keeps the current plan until its date.
+			if ( ! $is_scheduled ) {
+				$previous_row = array_intersect_key( $row, array_flip( array( 'status', 'start_date' ) ) );
+				$activated    = $this->members_subscription_repository->update(
+					$row['ID'],
+					array(
+						'status'     => 'active',
+						'start_date' => gmdate( 'Y-m-d 00:00:00' ),
+					)
+				);
+				if ( false === $activated ) {
+					PaymentGatewayLogging::log_error( 'paypal', sprintf( 'Order %d is paid but membership %d could not be activated.', $order['ID'], $row['ID'] ) );
+					return false;
+				}
 			}
 
 			// Switched before the order is completed, so a failed switch is tried again.
 			if ( $is_upgrade ) {
+				if ( $is_scheduled && ! $this->set_order_checkout_meta( $order['ID'], self::SCHEDULED_CAPTURE_META, $transaction_id ) ) {
+					return false;
+				}
 				if ( ! $this->handle_upgrade_for_paypal( $member_id, $row['ID'], true ) ) {
-					$this->restore_row( $row['ID'], $previous_row );
+					if ( $previous_row ) {
+						$this->restore_row( $row['ID'], $previous_row );
+					}
 					return false;
 				}
 				$this->set_order_checkout_meta( $order['ID'], self::PLAN_SWITCHED_META, time() );
@@ -5294,17 +5308,24 @@ class NewPaypalService {
 	 * @return bool|WP_Error Whether cancellation is expected, or verification failed.
 	 */
 	private function is_expected_scheduled_cancellation( $member_id, $row_id, $paypal_id ) {
-		$marker   = get_user_meta( $member_id, self::SCHEDULED_SUBSCRIPTION_META_PREFIX . $row_id, true );
 		$expected = get_user_meta( $member_id, self::EXPECTED_CANCEL_META_PREFIX . $paypal_id, true );
 		$next     = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
-		if ( empty( $marker ) || ! is_array( $expected )
-			|| ( $expected['replacement_id'] ?? '' ) !== $marker
+		if ( ! is_array( $expected )
 			|| empty( $expected['order_id'] )
 			|| (int) ( $next['order_id'] ?? 0 ) !== (int) $expected['order_id']
 			|| (int) ( $next['subscription_id'] ?? 0 ) !== (int) $row_id
 			|| (int) ( $expected['expires_at'] ?? 0 ) < time()
 		) {
 			return false;
+		}
+		$checkout = $this->orders_repository->retrieve( $expected['order_id'] );
+		$marker   = $this->get_scheduled_replacement_id( $checkout, $member_id, $row_id );
+		if ( '' === $marker || ( $expected['replacement_id'] ?? '' ) !== $marker ) {
+			return false;
+		}
+		// A paid one-time plan has no PayPal subscription left to confirm.
+		if ( 'paid' === ( $checkout['order_type'] ?? '' ) ) {
+			return true;
 		}
 		$replacement = $this->get_scheduled_subscription_details( $marker );
 		if ( is_wp_error( $replacement ) ) {
@@ -5314,6 +5335,34 @@ class NewPaypalService {
 			return new WP_Error( 'paypal_missing_status', 'PayPal replacement status could not be verified.' );
 		}
 		return 'ACTIVE' === strtoupper( $replacement['status'] );
+	}
+
+	/**
+	 * PayPal reference of what replaces the plan in a scheduled change, empty while there is none.
+	 *
+	 * A subscription plan is replaced by the PayPal subscription created for it, a one-time plan by its paid PayPal order.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $checkout  Local order of the scheduled change.
+	 * @param int   $member_id Member ID.
+	 * @param int   $row_id    Local subscription ID.
+	 *
+	 * @return string
+	 */
+	private function get_scheduled_replacement_id( $checkout, $member_id, $row_id ) {
+		if ( 'paid' !== ( $checkout['order_type'] ?? '' ) ) {
+			return (string) get_user_meta( $member_id, self::SCHEDULED_SUBSCRIPTION_META_PREFIX . $row_id, true );
+		}
+
+		$status = $checkout['status'] ?? '';
+		// A captured order still pending counts, unless that capture has since been refunded or held for review.
+		$is_paid = 'completed' === $status
+			|| ( 'pending' === $status
+				&& '' !== $this->get_order_checkout_meta( $checkout['ID'], self::SCHEDULED_CAPTURE_META )
+				&& '' === $this->get_order_checkout_meta( $checkout['ID'], self::CAPTURE_REVIEW_META ) );
+
+		return $is_paid ? $this->get_order_checkout_meta( $checkout['ID'], 'urm_paypal_order_id' ) : '';
 	}
 
 	/** Show actionable cancellation failures to site administrators. */
@@ -5366,17 +5415,17 @@ class NewPaypalService {
 			$next     = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
 			$old      = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
 			$order    = json_decode( get_user_meta( $member_id, 'urm_previous_order_data', true ), true );
-			$marker   = get_user_meta( $member_id, self::SCHEDULED_SUBSCRIPTION_META_PREFIX . $subscription_id, true );
 			$row      = $this->subscription_repository->retrieve( $subscription_id );
 			$checkout = $this->orders_repository->retrieve( $next['order_id'] ?? 0 );
-			if ( empty( $marker ) || empty( $next['delayed_until'] ) || empty( $checkout )
+			$marker   = $this->get_scheduled_replacement_id( $checkout, $member_id, $subscription_id );
+			if ( '' === $marker || empty( $next['delayed_until'] ) || empty( $checkout )
 				|| (int) ( $row['user_id'] ?? 0 ) !== (int) $member_id
 				|| (int) ( $next['subscription_id'] ?? 0 ) !== (int) $subscription_id
 				|| (int) ( $checkout['subscription_id'] ?? 0 ) !== (int) $subscription_id
 				|| (int) ( $checkout['user_id'] ?? 0 ) !== (int) $member_id
 				|| (int) ( $checkout['item_id'] ?? 0 ) !== (int) ( $next['membership'] ?? 0 )
 				|| 'paypal' !== ( $checkout['payment_method'] ?? '' )
-				|| ! $this->is_paypal_subscription_active( $marker )
+				|| ( 'paid' !== ( $checkout['order_type'] ?? '' ) && ! $this->is_paypal_subscription_active( $marker ) )
 			) {
 				return false;
 			}

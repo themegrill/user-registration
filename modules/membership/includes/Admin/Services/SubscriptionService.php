@@ -1171,13 +1171,18 @@ class SubscriptionService {
 					// Only for a PayPal scheduled downgrade — the marker is PayPal-specific and must not touch a Stripe/bank switch.
 					$is_paypal_delayed_checkout = 'paypal' === ( isset( $decoded_data['payment_method'] ) ? $decoded_data['payment_method'] : '' );
 					$scheduled_meta_key         = NewPaypalService::SCHEDULED_SUBSCRIPTION_META_PREFIX . $subscription_id;
-					$new_paypal_subscription_id = $is_paypal_delayed_checkout ? get_user_meta( $user->ID, $scheduled_meta_key, true ) : '';
+					$checkout                   = $this->orders_repository->retrieve( $data['order_id'] );
+					// A one-time plan replaces the old subscription with no new one; any stored ID is from an earlier, abandoned change.
+					$is_paypal_one_time         = $is_paypal_delayed_checkout && 'paid' === ( $checkout['order_type'] ?? '' );
+					$new_paypal_subscription_id = $is_paypal_delayed_checkout && ! $is_paypal_one_time ? get_user_meta( $user->ID, $scheduled_meta_key, true ) : '';
 
 					$paypal_service = new NewPaypalService();
 					// A missing marker or failed verification cannot authorize a switch.
 					if ( $is_paypal_delayed_checkout && ! $paypal_service->cancel_scheduled_subscription_on_approval( $user->ID, $subscription_id ) ) {
 						ur_get_logger()->notice(
-							sprintf( 'Scheduled downgrade for user #%d skipped: PayPal subscription %s is not active yet.', $user->ID, $new_paypal_subscription_id ),
+							$is_paypal_one_time
+								? sprintf( 'Scheduled change for user #%d skipped: order #%d is not paid, or the old subscription could not be stopped.', $user->ID, $data['order_id'] )
+								: sprintf( 'Scheduled downgrade for user #%d skipped: PayPal subscription %s is not active yet.', $user->ID, $new_paypal_subscription_id ),
 							array( 'source' => 'urm-membership-crons' )
 						);
 						continue;
@@ -1231,7 +1236,7 @@ class SubscriptionService {
 					// Gateway calls can overlap a newer checkout. Never apply its predecessor's snapshot.
 					wp_cache_delete( $user->ID, 'user_meta' );
 					if ( get_user_meta( $user->ID, 'urm_next_subscription_data', true ) !== $schedule_snapshot
-						|| ( $is_paypal_delayed_checkout && get_user_meta( $user->ID, $scheduled_meta_key, true ) !== $new_paypal_subscription_id ) ) {
+						|| ( '' !== $new_paypal_subscription_id && get_user_meta( $user->ID, $scheduled_meta_key, true ) !== $new_paypal_subscription_id ) ) {
 						continue;
 					}
 					$row_updated = $this->members_subscription_repository->update_if_subscription_id_matches( $subscription_id, $subscription_data, $current_row['subscription_id'] ?? '' );
