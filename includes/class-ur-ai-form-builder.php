@@ -132,11 +132,22 @@ class UR_AI_Form_Builder {
 			);
 		}
 
+		// The AI writes its answer before the site is checked, so it can claim a connection that was not made.
+		$unconnected = $email_plan['missing'] ? $email_plan['missing'] : ( $email_plan['left_out'] ? $email_plan['label'] : '' );
+
+		if ( $unconnected ) {
+			$data['summary'] = sprintf(
+				/* translators: %s: email marketing tool name. */
+				__( '%s is not connected. See the notice for what to set up first. The rest of your request is done.', 'user-registration' ),
+				$unconnected
+			);
+		}
+
 		if ( $email_plan['left_out'] ) {
 			$left_out[] = $email_plan['left_out'];
 		}
 
-		$rows = self::build_rows( $items, $left_out, $no_logic, isset( $data['row_conditions'] ) ? (array) $data['row_conditions'] : array(), $row_data, 0, ! empty( $form_settings['auto_password'] ), UR_AI_Memberships::selected_ids( isset( $data['membership_source'] ) ? $data['membership_source'] : '', isset( $data['existing_memberships'] ) ? $data['existing_memberships'] : array() ) );
+		$rows = self::build_rows( $items, $left_out, $no_logic, isset( $data['row_conditions'] ) ? (array) $data['row_conditions'] : array(), $row_data, ! empty( $form_settings['auto_password'] ), UR_AI_Memberships::selected_ids( isset( $data['membership_source'] ) ? $data['membership_source'] : '', isset( $data['existing_memberships'] ) ? $data['existing_memberships'] : array() ) );
 
 		if ( self::$bad_triggers ) {
 			$needs[] = array(
@@ -809,17 +820,14 @@ class UR_AI_Form_Builder {
 		$left       = array();
 		$none       = false;
 		$data       = array();
-		$group      = 0;
 		$made       = array();
 
 		if ( ! empty( $preview['new_memberships'] ) ) {
-			$made = UR_AI_Memberships::create( $preview['new_memberships'], $title );
+			$made = UR_AI_Memberships::create( $preview['new_memberships'] );
 
 			if ( is_wp_error( $made ) ) {
 				return $made;
 			}
-
-			$group = $made['group_id'];
 		}
 
 		if ( ! empty( $preview['membership_access'] ) ) {
@@ -837,7 +845,7 @@ class UR_AI_Form_Builder {
 
 		$auto = ! empty( $preview['form_settings']['auto_password'] );
 
-		$rows = self::build_rows( $preview['fields'], $left, $none, $preview['row_conditions'], $data, $group, $auto, $preview['existing_ids'] );
+		$rows = self::build_rows( $preview['fields'], $left, $none, $preview['row_conditions'], $data, $auto, $made ? $made['plan_ids'] : $preview['existing_ids'] );
 		$ids  = wp_json_encode( array_map( 'strval', array_keys( $rows ) ) );
 
 		$form_id = UR()->form->create( $title, 'blank' );
@@ -946,7 +954,7 @@ class UR_AI_Form_Builder {
 	 */
 	private static function undo_memberships( $made ) {
 		if ( ! empty( $made['plan_ids'] ) ) {
-			UR_AI_Memberships::remove( $made['plan_ids'], isset( $made['group_id'] ) ? $made['group_id'] : 0 );
+			UR_AI_Memberships::remove( $made['plan_ids'] );
 		}
 	}
 
@@ -960,12 +968,11 @@ class UR_AI_Form_Builder {
 	 * @param bool  $no_logic Set to true when conditions were asked for but the site has no conditional logic.
 	 * @param array $row_conditions Show or hide rules for whole rows, each with a row number and a condition.
 	 * @param array $row_data Filled with the row settings that carry a condition.
-	 * @param int   $membership_group Group the membership field lists, 0 to list every membership.
 	 * @param bool  $auto_password True when the form makes the password itself, so it has no password fields.
-	 * @param int[] $membership_ids Memberships the membership field lists when it has no group, empty to list every membership.
+	 * @param int[] $membership_ids Memberships the membership field lists, empty to list every membership.
 	 * @return array Rows of grids of fields. Empty when email or password is missing.
 	 */
-	private static function build_rows( $fields, &$left_out = array(), &$no_logic = false, $row_conditions = array(), &$row_data = array(), $membership_group = 0, $auto_password = false, $membership_ids = array() ) {
+	private static function build_rows( $fields, &$left_out = array(), &$no_logic = false, $row_conditions = array(), &$row_data = array(), $auto_password = false, $membership_ids = array() ) {
 		$list           = array();
 		$taken          = array();
 		$pending        = array();
@@ -985,7 +992,10 @@ class UR_AI_Form_Builder {
 				continue;
 			}
 
-			$known = ( in_array( $type, ur_get_registered_form_fields(), true ) && ! self::needs_license( $type ) ) || ( 'membership' === $type && function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) );
+			// Without a licence the AI is not offered the phone field, so it asks for a text field with that name.
+			$stand_in = 'text' === $type && ! empty( $item['label'] ) && is_string( $item['label'] ) && preg_match( '/\b(phone|mobile number)\b/i', $item['label'] ) && self::needs_license( 'phone' );
+
+			$known = ( ! $stand_in && in_array( $type, ur_get_registered_form_fields(), true ) && ! self::needs_license( $type ) ) || ( 'membership' === $type && function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) );
 			$field = $known ? UR_Abilities_Forms::new_field( $type, $taken ) : null;
 
 			if ( ! $field || is_wp_error( $field ) ) {
@@ -1038,8 +1048,8 @@ class UR_AI_Form_Builder {
 			if ( 'membership' === $type ) {
 				$has_membership = true;
 
-				$field->general_setting->membership_listing_option     = $membership_group ? 'group' : ( $membership_ids ? 'selected' : 'all' );
-				$field->general_setting->membership_group              = (string) (int) $membership_group;
+				$field->general_setting->membership_listing_option     = $membership_ids ? 'selected' : 'all';
+				$field->general_setting->membership_group              = '0';
 				$field->general_setting->membership_active_memberships = array_map( 'strval', $membership_ids );
 			}
 

@@ -248,7 +248,8 @@ class UR_Form_Templates {
 		$preview = is_wp_error( $data ) ? $data : UR_AI_Form_Builder::preview( $data['form'] );
 
 		if ( is_wp_error( $preview ) ) {
-			$preview->add_data( array( 'status' => 502 ) );
+			// Not 502: proxies such as Cloudflare replace that body, and the admin never sees the reason.
+			$preview->add_data( array( 'status' => 422 ) );
 
 			return $preview;
 		}
@@ -292,7 +293,8 @@ class UR_Form_Templates {
 		$data = UR_AI_Gateway::choices( $prompt, $label, $existing );
 
 		if ( is_wp_error( $data ) ) {
-			$data->add_data( array( 'status' => 502 ) );
+			// Not 502: proxies such as Cloudflare replace that body, and the admin never sees the reason.
+			$data->add_data( array( 'status' => 422 ) );
 
 			return $data;
 		}

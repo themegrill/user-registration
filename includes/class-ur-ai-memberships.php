@@ -434,17 +434,16 @@ class UR_AI_Memberships {
 	}
 
 	/**
-	 * Create the plans and put them in a new group, so a form can show only them.
+	 * Create the plans, so a form can show only them.
 	 *
 	 * Uses the same code as the Memberships screen, through the abilities. A name that is taken gets a number added.
 	 *
 	 * @since 5.3.5
 	 *
 	 * @param array[] $plans Clean plans.
-	 * @param string  $title Form title, used to name the group.
-	 * @return array|WP_Error The new group's ID and the plan IDs, or an error when no plan could be made.
+	 * @return array|WP_Error The plan IDs, or an error when a plan could not be made.
 	 */
-	public static function create( $plans, $title ) {
+	public static function create( $plans ) {
 		$ids     = array();
 		$map     = array();
 		$message = '';
@@ -478,7 +477,7 @@ class UR_AI_Memberships {
 
 		if ( count( $ids ) < count( $plans ) ) {
 			// Do not make a form that shows only some of the plans that were asked for.
-			self::remove( $ids, 0 );
+			self::remove( $ids );
 
 			return new WP_Error( 'ur_ai_memberships_failed', '' !== $message ? $message : __( 'The memberships could not be created.', 'user-registration' ) );
 		}
@@ -487,37 +486,21 @@ class UR_AI_Memberships {
 			return new WP_Error( 'ur_ai_memberships_failed', '' !== $message ? $message : __( 'The memberships could not be created.', 'user-registration' ) );
 		}
 
-		$group = UR_Abilities_Plans::create_membership_group(
-			array(
-				'name'     => self::free_name( sprintf( /* translators: %s: form title. */ __( '%s plans', 'user-registration' ), $title ), 'ur_membership_groups' ),
-				'enabled'  => true,
-				'mode'     => 'single',
-				'plan_ids' => $ids,
-			)
-		);
-
-		if ( is_wp_error( $group ) || empty( $group['id'] ) ) {
-			self::remove( $ids, 0 );
-
-			return new WP_Error( 'ur_ai_memberships_group_failed', is_wp_error( $group ) ? wp_strip_all_tags( $group->get_error_message() ) : __( 'The membership group could not be created.', 'user-registration' ) );
-		}
-
+		// No plan group: a plan can only be in one group, and the form field can list these plans by themselves.
 		return array(
-			'group_id' => (int) $group['id'],
 			'plan_ids' => $ids,
 			'plan_map' => $map,
 		);
 	}
 
 	/**
-	 * Delete plans made by create(), their group and their access rules, so a failed form leaves nothing behind.
+	 * Delete plans made by create() and their access rules, so a failed form leaves nothing behind.
 	 *
 	 * @since 5.3.5
 	 *
 	 * @param int[] $plan_ids Plan IDs.
-	 * @param int   $group_id Group ID, 0 when there is none.
 	 */
-	public static function remove( $plan_ids, $group_id ) {
+	public static function remove( $plan_ids ) {
 		foreach ( $plan_ids as $plan_id ) {
 			$rules = get_posts(
 				array(
@@ -535,10 +518,6 @@ class UR_AI_Memberships {
 			}
 
 			wp_delete_post( (int) $plan_id, true );
-		}
-
-		if ( $group_id ) {
-			wp_delete_post( (int) $group_id, true );
 		}
 	}
 
