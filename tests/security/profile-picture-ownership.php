@@ -53,6 +53,8 @@ function get_post_meta( $id, $key, $single ) {
 	return isset( $GLOBALS['attachments'][ $id ][2] ) ? $GLOBALS['attachments'][ $id ][2] : ''; }
 function untrailingslashit( $p ) {
 	return rtrim( $p, '/\\' ); }
+function wp_basename( $p ) {
+	return basename( $p ); }
 function wp_delete_file( $file ) {
 	if ( is_file( $file ) ) {
 		unlink( $file );

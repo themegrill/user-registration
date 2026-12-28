@@ -4242,14 +4242,14 @@ if ( ! function_exists( 'ur_delete_attachment_with_files' ) ) {
 			$metadata = get_post_meta( $attachment_id, '_wp_attachment_metadata', true );
 			$metadata = is_array( $metadata ) ? $metadata : array();
 			$files    = isset( $metadata['sizes'] ) && is_array( $metadata['sizes'] ) ? array_column( $metadata['sizes'], 'file' ) : array();
-			$files[]  = basename( $main_file );
+			$files[]  = wp_basename( $main_file );
 
 			if ( ! empty( $metadata['original_image'] ) ) {
 				$files[] = $metadata['original_image'];
 			}
 
 			foreach ( array_unique( $files ) as $file ) {
-				$file_path = trailingslashit( dirname( $main_file ) ) . basename( $file );
+				$file_path = trailingslashit( dirname( $main_file ) ) . wp_basename( $file );
 
 				if ( file_exists( $file_path ) ) {
 					wp_delete_file( $file_path );
@@ -5154,7 +5154,6 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 					'guid'           => $file_path,
 					'post_mime_type' => $filetype['type'],
 					'post_title'     => preg_replace( '/\.[^.]+$/', '', sanitize_file_name( $file_name ) ),
-					'post_author'    => $user_id,
 					'post_content'   => '',
 					'post_status'    => 'inherit',
 				),
