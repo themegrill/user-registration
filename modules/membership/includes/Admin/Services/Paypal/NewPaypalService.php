@@ -15,6 +15,7 @@ use DateTime;
 use DateTimeZone;
 use Exception;
 use WP_Error;
+use WPEverest\URM\Mollie\Services\PaymentService as MollieService;
 use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
 use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository;
 use WPEverest\URMembership\Admin\Repositories\MembersRepository;
@@ -26,6 +27,7 @@ use WPEverest\URMembership\Admin\Services\EmailService;
 use WPEverest\URMembership\Admin\Services\MembersService;
 use WPEverest\URMembership\Admin\Services\OrderService;
 use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging;
+use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 use WPEverest\URMembership\TableList;
@@ -96,6 +98,9 @@ class NewPaypalService {
 
 	/** Live sale states that are final and unpaid; any other state is unknown and retried. */
 	const UNSETTLED_SALE_STATES = array( 'pending', 'refunded', 'denied', 'reversed', 'canceled' );
+
+	/** Subscription transaction statuses that show the buyer's money is on its way or has arrived. */
+	const APPROVED_PAYMENT_STATUSES = array( 'PENDING', 'COMPLETED', 'PARTIALLY_REFUNDED' );
 
 	/** User meta prefix for a PayPal subscription that was approved but still awaits its first successful charge. */
 	const AWAITING_PAYMENT_META_PREFIX = 'urm_paypal_awaiting_payment_';
@@ -1584,8 +1589,9 @@ class NewPaypalService {
 
 		$payment = $this->find_first_payment( $response, $order );
 		if ( empty( $payment ) ) {
-			// A listed payment that is not completed yet means the buyer approved, so the checkout gets the longer wait.
-			if ( ! empty( $response['transactions'] ) ) {
+			$statuses = array_map( 'strtoupper', array_column( $response['transactions'] ?? array(), 'status' ) );
+			// A payment on its way means the buyer approved, so the checkout gets the longer wait; a declined attempt does not.
+			if ( array_intersect( $statuses, self::APPROVED_PAYMENT_STATUSES ) ) {
 				$this->hold_checkout( $order['ID'], $paypal_subscription_id );
 			}
 			// A subscription that ended unpaid must not keep the member from starting over.
@@ -1593,7 +1599,7 @@ class NewPaypalService {
 				delete_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id );
 			}
 			// A completed payment that was not accepted above does not cover the order, and never will.
-			return in_array( 'COMPLETED', array_map( 'strtoupper', array_column( $response['transactions'] ?? array(), 'status' ) ), true ) ? 'review' : 'approved';
+			return in_array( 'COMPLETED', $statuses, true ) ? 'review' : 'approved';
 		}
 
 		$amount = array(
@@ -2629,7 +2635,7 @@ class NewPaypalService {
 
 				try {
 					$cancel_subscription = $subscription_service->cancel_subscription( $gateway_order, $get_user_old_subscription, true );
-				} catch ( \Exception $e ) {
+				} catch ( \Throwable $e ) {
 					// Mollie's SDK throws when a cancel fails; a strict caller has to be able to undo its own writes, and a leftover ID must not end the request.
 					if ( ! $strict && $gateway_order === $get_user_old_order ) {
 						throw $e;
@@ -2768,7 +2774,52 @@ class NewPaypalService {
 		}
 
 		// A free, admin-assigned or one-time plan bills nothing; the ID on its row is a leftover of an earlier plan.
-		return in_array( $old_order['payment_method'] ?? '', array( '', 'free' ), true ) || 'subscription' !== ( $old_order['order_type'] ?? 'subscription' );
+		if ( in_array( $old_order['payment_method'] ?? '', array( '', 'free' ), true ) || 'subscription' !== ( $old_order['order_type'] ?? 'subscription' ) ) {
+			return true;
+		}
+
+		return 'stripe' === $old_order['payment_method'] && 'stopped' === ( new StripeService() )->get_subscription_state( $old_subscription['subscription_id'] );
+	}
+
+	/**
+	 * Whether the subscription an upgrade replaces can be stopped once the new plan is paid, so that no payment is taken for a switch that cannot be made.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array       $old_subscription Replaced subscription.
+	 * @param array|false $stored_order     The member's newest order.
+	 *
+	 * @return bool False while the gateway that bills it cannot be asked, or its add-on is not active.
+	 */
+	public function can_stop_replaced_subscription( $old_subscription, $stored_order ) {
+		$old_id = (string) ( $old_subscription['subscription_id'] ?? '' );
+		if ( '' === $old_id ) {
+			return true;
+		}
+
+		$order  = $this->get_gateway_order( $old_subscription, $this->get_replaced_order( $old_subscription, $stored_order ) );
+		$method = $order['payment_method'] ?? '';
+
+		if ( 'paypal' === $method ) {
+			$remote = $this->get_paypal_subscription( $old_id, $this->get_paypal_rest_credentials() );
+
+			return ! is_wp_error( $remote ) || \WP_Http::NOT_FOUND === ( $remote->get_error_data()['status'] ?? 0 );
+		}
+
+		// Nothing bills a free, admin-assigned, bank or one-time plan.
+		if ( in_array( $method, array( '', 'free', 'bank', 'manual' ), true ) || 'subscription' !== ( $order['order_type'] ?? 'subscription' ) ) {
+			return true;
+		}
+
+		if ( 'stripe' === $method ) {
+			return 'unknown' !== ( new StripeService() )->get_subscription_state( $old_id );
+		}
+
+		if ( 'mollie' === $method ) {
+			return class_exists( MollieService::class );
+		}
+
+		return false !== has_filter( 'user_registration_membership_cancel_subscription' );
 	}
 
 	/**
@@ -4008,6 +4059,25 @@ class NewPaypalService {
 	}
 
 	/**
+	 * The row's pending PayPal order for a plan that a payment of this PayPal subscription may complete.
+	 *
+	 * An order that stored another subscription waits for that one's payment.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int|string $row_id                 Local subscription row ID.
+	 * @param int|string $item_id                Membership post ID the order must be for.
+	 * @param string     $paypal_subscription_id PayPal subscription ID the payment belongs to.
+	 *
+	 * @return array Empty when none matches.
+	 */
+	private function get_pending_order_of_subscription( $row_id, $item_id, $paypal_subscription_id ) {
+		$order = $this->orders_repository->get_pending_order_for_item( $row_id, $item_id );
+
+		return ! empty( $order ) && $this->is_checkout_subscription( $order, $paypal_subscription_id ) ? $order : array();
+	}
+
+	/**
 	 * Handle PAYMENT.SALE.COMPLETED webhook for subscription payments.
 	 * Stores the real PayPal sale/transaction ID, replacing any subscription-ID placeholder.
 	 *
@@ -4121,7 +4191,7 @@ class NewPaypalService {
 		}
 
 		// Query the pending order for the current plan to avoid picking an abandoned order for another plan.
-		$pending_order = $this->orders_repository->get_pending_order_for_item( $local_sub_id, $membership_subscription['item_id'] );
+		$pending_order = $this->get_pending_order_of_subscription( $local_sub_id, $membership_subscription['item_id'], $paypal_subscription_id );
 		if ( ! empty( $pending_order ) ) {
 			$pending_order_updated = $this->orders_repository->update(
 				$pending_order['ID'],
@@ -6175,7 +6245,7 @@ class NewPaypalService {
 
 			// Complete a zero-dollar or trial order; paid orders remain pending until run_missed_payment_backfill supplies the real sale ID.
 			if ( 'active' === $paypal_status && 'active' !== $local_status ) {
-				$pending_order = $this->orders_repository->get_pending_order_for_item( $local_sub_id, $subscription['item_id'] );
+				$pending_order = $this->get_pending_order_of_subscription( $local_sub_id, $subscription['item_id'], $paypal_subscription_id );
 				$is_free_order = ! empty( $pending_order ) && ( (float) ( $pending_order['total_amount'] ?? 0 ) <= 0 || 'on' === ( $pending_order['trial_status'] ?? '' ) );
 				if ( $is_free_order ) {
 					$order_prev_status = $pending_order['status'];
@@ -6450,7 +6520,7 @@ class NewPaypalService {
 			}
 
 			// Query the pending order for the current plan to avoid picking an abandoned order for another plan.
-			$existing_pending = $this->orders_repository->get_pending_order_for_item( $local_sub_id, $membership_subscription['item_id'] );
+			$existing_pending = $this->get_pending_order_of_subscription( $local_sub_id, $membership_subscription['item_id'], $paypal_subscription_id );
 			if ( ! empty( $existing_pending ) ) {
 				$pending_completed = $this->orders_repository->update(
 					$existing_pending['ID'],

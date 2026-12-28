@@ -622,7 +622,7 @@ class SubscriptionService {
 			return array(
 				'response' => array(
 					'status'  => false,
-					'message' => __( 'Your last PayPal payment for this membership is still being processed. Please wait until it is confirmed.', 'user-registration' ),
+					'message' => self::clearing_payment_message(),
 				),
 			);
 		}
@@ -692,6 +692,25 @@ class SubscriptionService {
 			return array(
 				'response' => $upgrade_details,
 			);
+		}
+
+		// A paid upgrade is applied only once the old subscription is stopped, so that has to be possible before the member pays.
+		$takes_paypal_payment = 'paypal' === $payment_method
+			&& ! empty( $upgrade_details['chargeable_amount'] )
+			&& empty( $upgrade_details['delayed_until'] )
+			&& 'on' !== ( $upgrade_details['trial_status'] ?? '' );
+		if ( $takes_paypal_payment ) {
+			$paypal_service = new NewPaypalService();
+			if ( $paypal_service->has_rest_credentials() && ! $paypal_service->can_stop_replaced_subscription( $subscription, $this->members_orders_repository->get_member_orders( $user->ID ) ) ) {
+				$this->release_upgrade_guard( $user->ID, $data['current_membership_id'] );
+
+				return array(
+					'response' => array(
+						'status'  => false,
+						'message' => __( 'Your current subscription cannot be canceled automatically, so you have not been charged. Please contact the site administrator.', 'user-registration' ),
+					),
+				);
+			}
 		}
 
 		$members_data = array(
@@ -1363,7 +1382,7 @@ class SubscriptionService {
 	 *
 	 * @return bool
 	 */
-	private function has_clearing_paypal_payment( $subscription_id ) {
+	public function has_clearing_paypal_payment( $subscription_id ) {
 		$paypal_service = new NewPaypalService();
 		foreach ( $this->orders_repository->get_pending_paypal_orders_by_subscription( absint( $subscription_id ) ) as $order ) {
 			if ( $paypal_service->is_checkout_approved( $order ) ) {
@@ -1372,6 +1391,17 @@ class SubscriptionService {
 		}
 
 		return false;
+	}
+
+	/**
+	 * What a member is told when a change has to wait for their last PayPal payment.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string
+	 */
+	public static function clearing_payment_message() {
+		return __( 'Your last PayPal payment for this membership is still being processed. Please wait until it is confirmed.', 'user-registration' );
 	}
 
 	public function renew_membership( $user, $selected_pg, $membership_id, $team_id ) {
@@ -1383,7 +1413,7 @@ class SubscriptionService {
 				'extra'    => array(),
 				'response' => array(
 					'status'  => false,
-					'message' => __( 'Your last PayPal payment for this membership is still being processed. Please wait until it is confirmed.', 'user-registration' ),
+					'message' => self::clearing_payment_message(),
 				),
 			);
 		}
