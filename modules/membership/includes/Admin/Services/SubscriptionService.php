@@ -1378,14 +1378,15 @@ class SubscriptionService {
 	 *
 	 * @since x.x.x
 	 *
-	 * @param int $subscription_id Local subscription row ID.
+	 * @param int    $subscription_id  Local subscription row ID.
+	 * @param string $except_paypal_id PayPal subscription ID whose checkout does not count.
 	 *
 	 * @return bool
 	 */
-	public function has_clearing_paypal_payment( $subscription_id ) {
+	public function has_clearing_paypal_payment( $subscription_id, $except_paypal_id = '' ) {
 		$paypal_service = new NewPaypalService();
 		foreach ( $this->orders_repository->get_pending_paypal_orders_by_subscription( absint( $subscription_id ) ) as $order ) {
-			if ( $paypal_service->is_checkout_approved( $order ) ) {
+			if ( $paypal_service->is_checkout_approved( $order, $except_paypal_id ) ) {
 				return true;
 			}
 		}

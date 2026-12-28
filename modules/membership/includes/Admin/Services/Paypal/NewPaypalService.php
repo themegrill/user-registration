@@ -99,9 +99,6 @@ class NewPaypalService {
 	/** Live sale states that are final and unpaid; any other state is unknown and retried. */
 	const UNSETTLED_SALE_STATES = array( 'pending', 'refunded', 'denied', 'reversed', 'canceled' );
 
-	/** Subscription transaction statuses that show the buyer's money is on its way or has arrived. */
-	const APPROVED_PAYMENT_STATUSES = array( 'PENDING', 'COMPLETED', 'PARTIALLY_REFUNDED' );
-
 	/** User meta prefix for a PayPal subscription that was approved but still awaits its first successful charge. */
 	const AWAITING_PAYMENT_META_PREFIX = 'urm_paypal_awaiting_payment_';
 
@@ -1208,7 +1205,7 @@ class NewPaypalService {
 	/**
 	 * Build custom id.
 	 *
-	 * @param array $context
+	 * @param array $context Checkout context.
 	 *
 	 * @return string
 	 */
@@ -1219,7 +1216,7 @@ class NewPaypalService {
 	/**
 	 * Extract PayPal approval URL from response.
 	 *
-	 * @param array|WP_Error $response
+	 * @param array|WP_Error $response PayPal API response.
 	 *
 	 * @return string|WP_Error
 	 */
@@ -1489,18 +1486,19 @@ class NewPaypalService {
 	 *
 	 * @since x.x.x
 	 *
-	 * @param array $order Local order.
+	 * @param array  $order            Local order.
+	 * @param string $except_paypal_id PayPal subscription ID to leave out of the question.
 	 *
 	 * @return bool
 	 */
-	public function is_checkout_approved( $order ) {
+	public function is_checkout_approved( $order, $except_paypal_id = '' ) {
 		if ( 'pending' !== ( $order['status'] ?? '' ) || $this->get_checkout_age( $order ) >= self::APPROVED_CHECKOUT_WINDOW ) {
 			return false;
 		}
 
 		$paypal_subscription_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' );
 
-		return '' !== $paypal_subscription_id && (bool) get_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id, true );
+		return ! in_array( $paypal_subscription_id, array( '', $except_paypal_id ), true ) && (bool) get_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id, true );
 	}
 
 	/**
@@ -1589,9 +1587,8 @@ class NewPaypalService {
 
 		$payment = $this->find_first_payment( $response, $order );
 		if ( empty( $payment ) ) {
-			$statuses = array_map( 'strtoupper', array_column( $response['transactions'] ?? array(), 'status' ) );
-			// A payment on its way means the buyer approved, so the checkout gets the longer wait; a declined attempt does not.
-			if ( array_intersect( $statuses, self::APPROVED_PAYMENT_STATUSES ) ) {
+			// A listed payment that is not completed yet means the buyer approved; PayPal retries a declined one.
+			if ( ! empty( $response['transactions'] ) ) {
 				$this->hold_checkout( $order['ID'], $paypal_subscription_id );
 			}
 			// A subscription that ended unpaid must not keep the member from starting over.
@@ -1599,7 +1596,7 @@ class NewPaypalService {
 				delete_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id );
 			}
 			// A completed payment that was not accepted above does not cover the order, and never will.
-			return in_array( 'COMPLETED', $statuses, true ) ? 'review' : 'approved';
+			return in_array( 'COMPLETED', array_map( 'strtoupper', array_column( $response['transactions'] ?? array(), 'status' ) ), true ) ? 'review' : 'approved';
 		}
 
 		$amount = array(
@@ -2773,12 +2770,24 @@ class NewPaypalService {
 			return $this->is_paypal_subscription_stopped( $old_subscription['subscription_id'] );
 		}
 
-		// A free, admin-assigned or one-time plan bills nothing; the ID on its row is a leftover of an earlier plan.
-		if ( in_array( $old_order['payment_method'] ?? '', array( '', 'free' ), true ) || 'subscription' !== ( $old_order['order_type'] ?? 'subscription' ) ) {
+		if ( $this->bills_nothing( $old_order ) ) {
 			return true;
 		}
 
 		return 'stripe' === $old_order['payment_method'] && 'stopped' === ( new StripeService() )->get_subscription_state( $old_subscription['subscription_id'] );
+	}
+
+	/**
+	 * Whether a replaced plan is free, admin-assigned or one-time, so any gateway ID on its row is a leftover of an earlier plan.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array|false $order Replaced order.
+	 *
+	 * @return bool
+	 */
+	private function bills_nothing( $order ) {
+		return in_array( $order['payment_method'] ?? '', array( '', 'free' ), true ) || 'subscription' !== ( $order['order_type'] ?? 'subscription' );
 	}
 
 	/**
@@ -2797,13 +2806,20 @@ class NewPaypalService {
 			return true;
 		}
 
-		$order  = $this->get_gateway_order( $old_subscription, $this->get_replaced_order( $old_subscription, $stored_order ) );
+		$replaced  = $this->get_replaced_order( $old_subscription, $stored_order );
+		$is_paypal = 0 === strpos( $old_id, 'I-' );
+		if ( ! $is_paypal && $this->bills_nothing( $replaced ) ) {
+			return true;
+		}
+
+		$order  = $this->get_gateway_order( $old_subscription, $replaced );
 		$method = $order['payment_method'] ?? '';
 
 		if ( 'paypal' === $method ) {
 			$remote = $this->get_paypal_subscription( $old_id, $this->get_paypal_rest_credentials() );
 
-			return ! is_wp_error( $remote ) || \WP_Http::NOT_FOUND === ( $remote->get_error_data()['status'] ?? 0 );
+			// Only for such an ID does "not found" count as stopped after the payment too.
+			return ! is_wp_error( $remote ) || ( $is_paypal && \WP_Http::NOT_FOUND === ( $remote->get_error_data()['status'] ?? 0 ) );
 		}
 
 		// Nothing bills a free, admin-assigned, bank or one-time plan.
@@ -2819,7 +2835,8 @@ class NewPaypalService {
 			return class_exists( MollieService::class );
 		}
 
-		return false !== has_filter( 'user_registration_membership_cancel_subscription' );
+		// Core also hooks the cancel filter, so only the add-on's class shows that something will cancel it.
+		return 'authorize' !== $method || class_exists( 'User_Registration_Authorize_Net_Service' );
 	}
 
 	/**

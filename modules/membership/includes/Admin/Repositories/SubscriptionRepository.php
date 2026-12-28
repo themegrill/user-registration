@@ -72,8 +72,8 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			);
 		}
 
-		// A cancel now would miss the new PayPal subscription, which is not on the membership until its payment arrives.
-		if ( ! $is_upgrade && ! $force_cancel && $subscription_service->has_clearing_paypal_payment( $subscription_id ) ) {
+		// A member's own cancel would miss a new PayPal subscription that is not on the membership until its payment arrives.
+		if ( ! $is_upgrade && ! $force_cancel && get_current_user_id() === (int) $subscription['user_id'] && $subscription_service->has_clearing_paypal_payment( $subscription_id, (string) ( $subscription['subscription_id'] ?? '' ) ) ) {
 			return array(
 				'status'  => false,
 				'message' => esc_html( SubscriptionService::clearing_payment_message() ),
@@ -444,7 +444,7 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 		$needs_gateway_cancel = is_array( $subscription ) && ! empty( $subscription['subscription_id'] ) && 'canceled' !== ( $subscription['status'] ?? '' );
 
 		// Asked before the delete, which removes what the answer is read from.
-		$has_clearing_payment = ( new SubscriptionService() )->has_clearing_paypal_payment( $id );
+		$has_clearing_payment = ( new SubscriptionService() )->has_clearing_paypal_payment( $id, (string) ( $subscription['subscription_id'] ?? '' ) );
 
 		// Cancel at the gateway first (force for PayPal/Stripe) so delete does not leave live billing.
 		// send_email=false: admin cleanup should not email members. A failed cancel does not block the
