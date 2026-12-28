@@ -1,0 +1,350 @@
+<?php
+/**
+ * Ability callbacks that put a registration form to use: publish it, trash it, or add it to a page.
+ *
+ * @package UserRegistration
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/** Ability callbacks that publish, trash and embed registration forms. */
+class UR_Abilities_Form_Actions {
+	/**
+	 * Publish a form, or turn it back into a draft.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	public static function set_form_status( $input ) {
+		$post = self::form( $input['form_id'] );
+
+		if ( is_wp_error( $post ) ) {
+			return $post;
+		}
+
+		if ( $post->post_status !== $input['status'] ) {
+			// The fields are JSON in the post content, which the HTML filter for the AI user would break.
+			UR_Abilities_Common::save_without_html_filter(
+				function () use ( $post, $input ) {
+					wp_update_post(
+						array(
+							'ID'          => $post->ID,
+							'post_status' => $input['status'],
+						)
+					);
+				}
+			);
+		}
+
+		return self::summary( get_post( $post->ID ) );
+	}
+
+	/**
+	 * Say what turning a form into a draft would do.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $input Validated input.
+	 * @return string|WP_Error
+	 */
+	public static function preview_set_form_status( $input ) {
+		$post = self::form( $input['form_id'] );
+
+		if ( is_wp_error( $post ) ) {
+			return $post;
+		}
+
+		return sprintf(
+			/* translators: %s: form title. */
+			__( 'Turn the %s form into a draft. Pages that show it stop accepting new sign-ups until it is published again.', 'user-registration' ),
+			$post->post_title
+		);
+	}
+
+	/**
+	 * Say what trashing a form would do.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $input Validated input.
+	 * @return string|WP_Error
+	 */
+	public static function preview_trash_form( $input ) {
+		$post = self::trashable_form( $input['form_id'] );
+
+		if ( is_wp_error( $post ) ) {
+			return $post;
+		}
+
+		return sprintf(
+			/* translators: %s: form title. */
+			__( 'Move the %s form to the trash. It can be restored from the trash on the forms screen. Members who signed up with it are kept.', 'user-registration' ),
+			$post->post_title
+		);
+	}
+
+	/**
+	 * Move a form to the trash. It is never deleted for good.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	public static function trash_form( $input ) {
+		$post = self::trashable_form( $input['form_id'] );
+
+		if ( is_wp_error( $post ) ) {
+			return $post;
+		}
+
+		$trashed = false;
+
+		UR_Abilities_Common::save_without_html_filter(
+			function () use ( $post, &$trashed ) {
+				$trashed = wp_trash_post( $post->ID );
+			}
+		);
+
+		return $trashed ? self::summary( get_post( $post->ID ) ) : UR_Abilities_Error::failed( 'ur_abilities_update_failed', __( 'Something went wrong, please try again later', 'user-registration' ) );
+	}
+
+	/**
+	 * List published pages a form can be added to.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $input Validated input.
+	 * @return array
+	 */
+	public static function list_embed_pages( $input ) {
+		$page             = UR_Abilities_Common::page( $input );
+		$query            = new WP_Query(
+			array(
+				'post_type'      => 'page',
+				'post_status'    => 'publish',
+				'posts_per_page' => $page['per_page'] + 1,
+				'offset'         => ( $page['page'] - 1 ) * $page['per_page'],
+				'orderby'        => 'ID',
+				'order'          => 'ASC',
+				'no_found_rows'  => true,
+			)
+		);
+		$page['has_more'] = count( $query->posts ) > $page['per_page'];
+
+		foreach ( array_slice( $query->posts, 0, $page['per_page'] ) as $post ) {
+			$page['items'][] = self::page_item( $post );
+		}
+
+		return $page;
+	}
+
+	/**
+	 * Say which page would change.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $input Validated input.
+	 * @return string|WP_Error
+	 */
+	public static function preview_embed_form( $input ) {
+		$target = self::embed_target( $input );
+
+		if ( is_wp_error( $target ) ) {
+			return $target;
+		}
+
+		return $target['page']
+			/* translators: 1: form title, 2: page title. */
+			? sprintf( __( 'Add the %1$s form to the end of the published page %2$s. Visitors see it at once.', 'user-registration' ), $target['form']->post_title, $target['page']->post_title )
+			/* translators: 1: page title, 2: form title. */
+			: sprintf( __( 'Publish a new page called %1$s with the %2$s form on it.', 'user-registration' ), $target['title'], $target['form']->post_title );
+	}
+
+	/**
+	 * Add a form to an existing page, or to a new page.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	public static function embed_form( $input ) {
+		$target = self::embed_target( $input );
+
+		if ( is_wp_error( $target ) ) {
+			return $target;
+		}
+
+		$page      = $target['page'];
+		$content   = $page ? $page->post_content : '';
+		$shortcode = sprintf( '[user_registration_form id="%d"]', $target['form']->ID );
+
+		if ( ! $page || has_blocks( $content ) ) {
+			$shortcode = "<!-- wp:shortcode -->\n" . $shortcode . "\n<!-- /wp:shortcode -->";
+		}
+
+		$data    = array(
+			'post_content' => wp_slash( '' === $content ? $shortcode : $content . "\n\n" . $shortcode ),
+		);
+		$page_id = 0;
+
+		// Only the shortcode is new. Filtering the save for the AI user would rewrite what was already on the page.
+		UR_Abilities_Common::save_without_html_filter(
+			function () use ( $page, $target, $data, &$page_id ) {
+				$page_id = $page
+					? wp_update_post( array( 'ID' => $page->ID ) + $data )
+					: wp_insert_post(
+						array(
+							'post_type'   => 'page',
+							'post_status' => 'publish',
+							'post_title'  => wp_slash( $target['title'] ),
+						) + $data
+					);
+			}
+		);
+
+		return $page_id ? self::page_item( get_post( $page_id ) ) : UR_Abilities_Error::failed( 'ur_abilities_update_failed', __( 'Something went wrong, please try again later', 'user-registration' ) );
+	}
+
+	/**
+	 * Check an embed request.
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error form, page (null for a new one) and title.
+	 */
+	private static function embed_target( $input ) {
+		$form = self::form( $input['form_id'] );
+
+		if ( is_wp_error( $form ) ) {
+			return $form;
+		}
+
+		if ( 'publish' !== $form->post_status ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_invalid_form', __( 'Publish the form first, with set-form-status.', 'user-registration' ) );
+		}
+
+		$title = sanitize_text_field( $input['page_title'] ?? '' );
+
+		if ( empty( $input['page_id'] ) === ( '' === $title ) ) {
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'Give either page_id for an existing page, or page_title for a new page.', 'user-registration' ) );
+		}
+
+		if ( empty( $input['page_id'] ) ) {
+			return current_user_can( 'publish_pages' )
+				? array(
+					'form'  => $form,
+					'page'  => null,
+					'title' => $title,
+				)
+				: UR_Abilities_Error::forbidden( 'ur_abilities_forbidden', __( 'You do not have permission to create pages.', 'user-registration' ) );
+		}
+
+		$page = get_post( $input['page_id'] );
+
+		if ( ! $page || 'page' !== $page->post_type || 'publish' !== $page->post_status || ! current_user_can( 'edit_post', $page->ID ) ) {
+			return UR_Abilities_Common::not_found();
+		}
+
+		if ( self::shows_form( $page->post_content, $form->ID ) ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_no_change', __( 'This page already shows that form.', 'user-registration' ) );
+		}
+
+		return array(
+			'form'  => $form,
+			'page'  => $page,
+			'title' => $page->post_title,
+		);
+	}
+
+	/**
+	 * Find a form that is safe to trash: not the default one and not shown anywhere.
+	 *
+	 * @param int $id Form ID.
+	 * @return WP_Post|WP_Error
+	 */
+	private static function trashable_form( $id ) {
+		global $wpdb;
+
+		$post = self::form( $id );
+
+		if ( is_wp_error( $post ) ) {
+			return $post;
+		}
+
+		if ( (int) get_option( 'user_registration_default_form_page_id' ) === $post->ID ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_form_in_use', __( 'This is the default registration form, so it cannot be trashed.', 'user-registration' ) );
+		}
+
+		// The LIKE only narrows the list; shows_form() decides, so form 1 does not match form 12.
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT post_title, post_content FROM {$wpdb->posts} WHERE post_status IN ( 'publish', 'private' ) AND post_type <> 'revision' AND ( post_content LIKE %s OR post_content LIKE %s )",
+				'%' . $wpdb->esc_like( 'user_registration_form' ) . '%',
+				'%' . $wpdb->esc_like( 'user-registration/registration-form' ) . '%'
+			)
+		);
+
+		foreach ( $rows as $row ) {
+			if ( self::shows_form( $row->post_content, $post->ID ) ) {
+				/* translators: %s: page title. */
+				return UR_Abilities_Error::conflict( 'ur_abilities_form_in_use', sprintf( __( 'This form is shown on "%s". Take it off that page first.', 'user-registration' ), $row->post_title ) );
+			}
+		}
+
+		return $post;
+	}
+
+	/**
+	 * Whether content shows a form, by shortcode or by the form block.
+	 *
+	 * @param string $content Post content.
+	 * @param int    $id      Form ID.
+	 * @return bool
+	 */
+	private static function shows_form( $content, $id ) {
+		return 1 === preg_match( '/(\[user_registration_form\s+id=["\']?|wp:user-registration\/registration-form\s+\{[^}]*"formId":"?)' . (int) $id . '(?!\d)/', $content );
+	}
+
+	/**
+	 * Find a registration form that is not in the trash.
+	 *
+	 * @param int $id Form ID.
+	 * @return WP_Post|WP_Error
+	 */
+	private static function form( $id ) {
+		$post = get_post( $id );
+
+		return $post && 'user_registration' === $post->post_type && 'trash' !== $post->post_status ? $post : UR_Abilities_Common::not_found();
+	}
+
+	/**
+	 * Form identity.
+	 *
+	 * @param WP_Post $post Form.
+	 * @return array
+	 */
+	private static function summary( $post ) {
+		return array(
+			'id'     => (int) $post->ID,
+			'title'  => wp_strip_all_tags( $post->post_title ),
+			'status' => $post->post_status,
+		);
+	}
+
+	/**
+	 * Page identity.
+	 *
+	 * @param WP_Post $post Page.
+	 * @return array
+	 */
+	private static function page_item( $post ) {
+		return array(
+			'id'    => (int) $post->ID,
+			'title' => wp_strip_all_tags( $post->post_title ),
+			'url'   => (string) get_permalink( $post ),
+		);
+	}
+}

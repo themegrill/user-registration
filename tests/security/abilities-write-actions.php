@@ -153,6 +153,12 @@ $changing = array_filter(
 	}
 );
 security_assert( isset( $levels['user-registration/create-content-rule'], $levels['user-registration/update-setting'], $levels['user-registration/set-form-layout'] ), 'The new areas and abilities are part of the registration' );
+security_assert( isset( $levels['user-registration/set-form-status'], $levels['user-registration/embed-form'], $levels['user-registration/set-field-conditional-logic'] ) && 'delete' === $levels['user-registration/trash-form'][1], 'Forms can be published, added to a page, given conditional logic and trashed' );
+
+// A form shown on a page is not trashed, so form 1 must not be read as form 12.
+$shows = new ReflectionMethod( 'UR_Abilities_Form_Actions', 'shows_form' );
+$shows->setAccessible( true );
+security_assert( $shows->invoke( null, '[user_registration_form id="12"]', 12 ) && ! $shows->invoke( null, '[user_registration_form id="12"]', 1 ) && $shows->invoke( null, '<!-- wp:user-registration/registration-form {"formId":"7"} /-->', 7 ), 'A form is found by its exact id in a shortcode or a block' );
 
 // Allow changes hides every changing ability until it is on.
 $at_off    = register_at( 'off' );
