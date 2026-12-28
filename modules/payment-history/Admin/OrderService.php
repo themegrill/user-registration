@@ -234,8 +234,10 @@ class OrderService {
 				$subscription_data      = array( 'status' => 'active' );
 				$prev_subscription_data = json_decode( get_user_meta( $user_id, 'urm_previous_subscription_data', true ), true );
 				$membership_process     = urm_get_membership_process( $user_id );
+				$order_membership_id    = absint( $order['post_id'] ?? 0 );
 				$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $prev_subscription_data['item_id'] ] );
-				$is_renewing            = ! empty( $membership_process['renew'] ) && in_array( $order['item_id'], $membership_process['renew'] );
+				// get_order_detail() returns the membership ID as post_id, not item_id.
+				$is_renewing = $order_membership_id > 0 && ! empty( $membership_process['renew'] ) && in_array( $order_membership_id, array_map( 'absint', $membership_process['renew'] ), true );
 
 				if ( $is_upgrading ) {
 					$next_subscription_data      = json_decode( get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );

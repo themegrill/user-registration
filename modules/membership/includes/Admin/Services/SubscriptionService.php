@@ -1486,11 +1486,16 @@ class SubscriptionService {
 
 		$membership_process = urm_get_membership_process( $member_subscription['user_id'] );
 
-		if ( ! empty( $membership_process ) && in_array( $member_subscription['item_id'], $membership_process['renew'] ) ) {
-			unset( $membership_process['renew'][ array_search( $member_subscription['item_id'], $membership_process['renew'], true ) ] );
-			update_user_meta( $member_subscription['user_id'], 'urm_membership_process', $membership_process );
+		if ( ! empty( $membership_process['renew'] ) ) {
+			$item_id   = absint( $member_subscription['item_id'] );
+			$renew_ids = array_map( 'absint', $membership_process['renew'] );
+			// Normalize IDs so string item_id values from wpdb match int IDs stored in renew.
+			if ( $item_id > 0 && in_array( $item_id, $renew_ids, true ) ) {
+				$membership_process['renew'] = array_values( array_diff( $renew_ids, array( $item_id ) ) );
+				update_user_meta( $member_subscription['user_id'], 'urm_membership_process', $membership_process );
 
-			do_action( 'user_registration_membership_renewed', $member_subscription['user_id'], $member_subscription['item_id'] );
+				do_action( 'user_registration_membership_renewed', $member_subscription['user_id'], $member_subscription['item_id'] );
+			}
 		}
 	}
 
