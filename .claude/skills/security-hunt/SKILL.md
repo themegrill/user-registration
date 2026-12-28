@@ -1,6 +1,6 @@
 ---
 name: security-hunt
-description: Defensive first-party security audit of one User Registration workflow to catch business-logic regressions and confirm each finding with an isolated test. Usage is /security-hunt with a workflow name or all. Never edits production code.
+description: First-party security hunt for exploitable authorization, business-logic, state-machine, input-validation, and output-escaping flaws in User Registration. Use for /security-hunt or a requested bug hunt; never edits production code or posts findings externally.
 ---
 
 Read and follow `.agents/skills/security-hunt/SKILL.md`.
