@@ -585,7 +585,7 @@ class PaypalService {
 	 * Whether a recurring IPN belongs to the PayPal subscription already stored on this membership.
 	 *
 	 * An empty stored id only matches while the checkout order is still pending, because PayPal may send the first payment before the signup notice.
-	 * An upgrade the site started may carry a different id only while its order is still pending; the caller applies that exception.
+	 * A checkout that is still pending (upgrade or renewal) may carry a different id; the caller applies that exception.
 	 *
 	 * @since x.x.x
 	 *
@@ -961,6 +961,12 @@ class PaypalService {
 				$ipn_error = esc_html__( 'Payment failed: payment amounts do not match ', 'user-registration' );
 			}
 
+			$incoming_paypal_id = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
+			// Stored before the order completes, so a payment handled in between never finds a completed order without the id.
+			if ( empty( $ipn_error ) && 'subscr_signup' === $txn_type && '' !== $incoming_paypal_id ) {
+				$this->members_subscription_repository->update( $subscription_id, array( 'subscription_id' => $incoming_paypal_id ) );
+			}
+
 			// Two IPNs can both pass the checks above; only the one that moves the order out of pending fulfils it.
 			if ( empty( $ipn_error ) && ! $this->members_orders_repository->complete_pending_order( $latest_order['ID'], sanitize_text_field( $data['txn_id'] ?? '' ) ) ) {
 				return;
@@ -1024,16 +1030,9 @@ class PaypalService {
 					)
 				);
 			} else {
-				$incoming_paypal_id = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
-				$signup_update      = array();
-				// Reached only while the checkout order is still pending, so this binds the id for that checkout (including an upgrade) and cannot rewrite an already completed membership.
-				if ( '' !== $incoming_paypal_id ) {
-					$signup_update['subscription_id'] = $incoming_paypal_id;
-				}
-				$signup_update['start_date'] = date( 'Y-m-d 00:00:00' );
 				$this->members_subscription_repository->update(
 					$subscription_id,
-					$signup_update
+					array( 'start_date' => date( 'Y-m-d 00:00:00' ) )
 				);
 
 				PaymentGatewayLogging::log_general(
@@ -1067,9 +1066,10 @@ class PaypalService {
 			return;
 		}
 		// Signup, one-time and cancel notices returned above, so any other type must belong to this membership's PayPal subscription, whatever its payment date.
-		// An upgrade may carry a new id only while its order is still pending. Once that order is completed, the incoming id has to match the stored one.
-		$upgrade_may_bind_new_id = $upgrade_bound && self::is_pending_paypal_subscription_order( $latest_order );
-		if ( ! $upgrade_may_bind_new_id && ! $this->recurring_payment_uses_stored_paypal_id( $subscription, $data, $latest_order ) ) {
+		// A new id is accepted only for a checkout still pending: an upgrade, or the payment naming its own order, as a renewal does.
+		$may_bind_new_id = ( $upgrade_bound && self::is_pending_paypal_subscription_order( $latest_order ) )
+			|| ( 'subscr_payment' === $txn_type && self::is_pending_paypal_subscription_order( $bound_order ) );
+		if ( ! $may_bind_new_id && ! $this->recurring_payment_uses_stored_paypal_id( $subscription, $data, $latest_order ) ) {
 			PaymentGatewayLogging::log_error(
 				'paypal',
 				'IPN ignored: PayPal subscription ID does not match this membership',
@@ -1144,9 +1144,9 @@ class PaypalService {
 				'status'     => 'active',
 				'start_date' => date( 'Y-m-d 00:00:00' ),
 			);
-			$incoming_paypal_id = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
-			// Bind a new id for a first payment before signup, or for an upgrade whose order is still pending. A completed order keeps the id it already stored.
-			if ( '' !== $incoming_paypal_id && ( $upgrade_may_bind_new_id || empty( $subscription['subscription_id'] ) ) ) {
+			$incoming_paypal_id   = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
+			// A first payment may arrive before the signup notice that would store the id.
+			if ( '' !== $incoming_paypal_id && ( $may_bind_new_id || empty( $subscription['subscription_id'] ) ) ) {
 				$first_payment_update['subscription_id'] = $incoming_paypal_id;
 			}
 			$this->members_subscription_repository->update( $subscription_id, $first_payment_update );
@@ -1159,12 +1159,12 @@ class PaypalService {
 				)
 			);
 
-			if ( $settles_checkout ) {
-				$this->send_checkout_emails( $email_service, $email_data, $latest_order['ID'], $member_id );
-			}
-
 			if ( $upgrade_bound ) {
 				$this->handle_upgrade_for_paypal( $member_id, $subscription_id );
+			}
+
+			if ( $settles_checkout ) {
+				$this->send_checkout_emails( $email_service, $email_data, $latest_order['ID'], $member_id );
 			}
 
 			return;

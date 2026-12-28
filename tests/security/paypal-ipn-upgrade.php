@@ -17,7 +17,8 @@ namespace WPEverest\URMembership\Admin\Services {
 	}
 	class EmailService {
 		public function send_email( $data, $type ) {
-			$GLOBALS['emails'][] = $type; }
+			$GLOBALS['emails'][]   = $type;
+			$GLOBALS['sequence'][] = 'email'; }
 	}
 }
 
@@ -48,8 +49,11 @@ namespace {
 	class DoubleRepo {
 		public function __call( $name, $args ) {
 			if ( 'update' === $name ) {
-				$GLOBALS['updates'][] = $args;
+				$GLOBALS['updates'][]  = $args;
+				$GLOBALS['sequence'][] = isset( $args[1]['subscription_id'] ) ? 'store_id' : 'update';
 				return 1; }
+			if ( 'complete_pending_order' === $name ) {
+				$GLOBALS['sequence'][] = 'claim'; }
 			return $GLOBALS['repo'][ $name ] ?? array();
 		}
 	}
@@ -57,7 +61,7 @@ namespace {
 	eval(
 		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; class IpnHarness { public $members_orders_repository, $members_subscription_repository, $membership_repository, $orders_repository;'
 		. 'public function validate_ipn( $mode ) { return true; }'
-		. 'public function handle_upgrade_for_paypal( $member_id, $subscription_id ) { $GLOBALS["upgraded"][] = array( $member_id, $subscription_id ); }'
+		. 'public function handle_upgrade_for_paypal( $member_id, $subscription_id ) { $GLOBALS["upgraded"][] = array( $member_id, $subscription_id ); $GLOBALS["sequence"][] = "upgrade"; }'
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'handle_membership_paypal_ipn' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'get_merchant_email' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'send_checkout_emails' )
@@ -90,6 +94,7 @@ namespace {
 		$GLOBALS['upgraded']                      = array();
 		$GLOBALS['log_codes']                     = array();
 		$GLOBALS['emails']                        = array();
+		$GLOBALS['sequence']                      = array();
 		$GLOBALS['actions']                       = array();
 		$GLOBALS['process']                       = $override['process'] ?? array(
 			'upgrade' => array(
@@ -102,7 +107,7 @@ namespace {
 		);
 		$GLOBALS['repo']                          = array(
 			'retrieve'                                 => $order,
-			'get_member_orders'                        => $order,
+			'get_member_orders'                        => $override['latest'] ?? $order,
 			// False once another notice has already moved the order out of pending.
 			'complete_pending_order'                   => $override['claim'] ?? 'pending' === $order['status'],
 			'get_single_membership_by_ID'              => array(
@@ -151,11 +156,9 @@ namespace {
 
 	$writes = deliver_ipn( $signup );
 	security_assert( ! in_array( 'IPN_CUSTOM_MISMATCH', $GLOBALS['log_codes'], true ), 'The signup IPN of an upgrade the site started is accepted' );
-	$stored = array(
-		'subscription_id' => 'I-NEW',
-		'start_date'      => date( 'Y-m-d 00:00:00' ),
-	);
-	security_assert( in_array( array( '3', $stored ), $writes, true ), 'The upgrade signup IPN stores the new PayPal subscription ID' );
+	security_assert( in_array( array( '3', array( 'subscription_id' => 'I-NEW' ) ), $writes, true ), 'The upgrade signup IPN stores the new PayPal subscription ID' );
+	// A payment handled in between must not find a completed order that has no id yet.
+	security_assert( array( 'store_id', 'claim' ) === array_slice( $GLOBALS['sequence'], 0, 2 ), 'The signup IPN stores the PayPal subscription ID before it completes the order' );
 	security_assert( array() === $GLOBALS['upgraded'], 'The upgrade signup IPN does not switch the plan before a payment' );
 
 	// The signup IPN already stored the new id and completed the order; the payment for that id must still be accepted.
@@ -255,6 +258,59 @@ namespace {
 			deliver_ipn( $fields, $settled );
 			security_assert( array() === $GLOBALS['emails'] && array() === $GLOBALS['actions'], "The second notice of a {$label} sends nothing again: {$type}" );
 		}
+	}
+
+	// The plan is switched before the emails, so a failing mail or hook cannot leave the upgrade unapplied.
+	deliver_ipn( $payment );
+	security_assert( array_search( 'upgrade', $GLOBALS['sequence'], true ) < array_search( 'email', $GLOBALS['sequence'], true ), 'An upgrade payment IPN switches the plan before it sends the emails' );
+
+	// A renewal starts a new PayPal subscription on a row that still holds the old id, and the payment may arrive first.
+	$renewal = array(
+		'custom'  => '7-9-0-3-6',
+		'order'   => array( 'item_id' => 7 ),
+		'process' => array(
+			'upgrade' => array(),
+			'renew'   => array( 7 ),
+		),
+	);
+	$writes  = deliver_ipn( $payment, $renewal );
+	$renewed = array(
+		'status'          => 'active',
+		'start_date'      => date( 'Y-m-d 00:00:00' ),
+		'subscription_id' => 'I-NEW',
+	);
+	security_assert( in_array( array( '3', $renewed ), $writes, true ), 'A renewal payment that arrives before the signup IPN activates the membership with the new PayPal subscription ID' );
+
+	// Only the payment for the pending checkout it names may bring a new id.
+	$pending_renewal = array(
+		'ID'              => 6,
+		'status'          => 'pending',
+		'user_id'         => 9,
+		'subscription_id' => 3,
+		'item_id'         => 7,
+		'total_amount'    => '15',
+		'payment_method'  => 'paypal',
+		'order_type'      => 'subscription',
+	);
+	$unbound         = array(
+		'a payment naming a completed order' => array(
+			$payment,
+			array(
+				'custom' => '7-9-0-3-4',
+				'order'  => array(
+					'ID'      => 4,
+					'item_id' => 7,
+					'status'  => 'completed',
+				),
+				'latest' => $pending_renewal,
+			) + $renewal,
+		),
+		'a payment naming no order'          => array( $payment, array( 'custom' => '7-9-0-3' ) + $renewal ),
+		'a failure notice'                   => array( array( 'txn_type' => 'subscr_failed' ) + $payment, $renewal ),
+	);
+	foreach ( $unbound as $label => $case ) {
+		$writes = deliver_ipn( $case[0], $case[1] );
+		security_assert( array() === $writes && in_array( 'IPN_SUBSCR_ID_MISMATCH', $GLOBALS['log_codes'], true ), "A different PayPal subscription is ignored: {$label}" );
 	}
 
 	// An ordinary first payment on the plan the row already carries does not run the upgrade.
