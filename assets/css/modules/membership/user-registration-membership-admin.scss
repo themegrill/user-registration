@@ -1584,6 +1584,11 @@
 							width: 26%;
 						}
 
+						// WordPress fixes Role at 15%, which left User Status too narrow for one word.
+						&.column-role {
+							width: auto;
+						}
+
 						// Fixed, padding included, so the 19-character date stays on one line.
 						&.column-user_registered {
 							width: 192px;
