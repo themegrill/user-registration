@@ -233,21 +233,54 @@ class OrderService {
 			if ( $approve_order ) {
 				$subscription_data      = array( 'status' => 'active' );
 				$prev_subscription_data = json_decode( get_user_meta( $user_id, 'urm_previous_subscription_data', true ), true );
+				$next_subscription_data = json_decode( get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );
 				$membership_process     = urm_get_membership_process( $user_id );
 				$order_membership_id    = absint( $order['post_id'] ?? 0 );
-				$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $prev_subscription_data['item_id'] ] );
 				// get_order_detail() returns the membership ID as post_id, not item_id.
-				$is_renewing = $order_membership_id > 0 && ! empty( $membership_process['renew'] ) && in_array( $order_membership_id, array_map( 'absint', $membership_process['renew'] ), true );
+				$is_renewing  = $order_membership_id > 0 && ! empty( $membership_process['renew'] ) && in_array( $order_membership_id, array_map( 'absint', $membership_process['renew'] ), true );
+				$prev_item_id = absint( $prev_subscription_data['item_id'] ?? 0 );
+				$next_item_id = absint( $next_subscription_data['membership'] ?? 0 );
+				// Match the pending upgrade target so a stale abandoned upgrade cannot overwrite a renewal.
+				$is_upgrading = ! $is_renewing
+					&& $order_membership_id > 0
+					&& $prev_item_id > 0
+					&& $next_item_id === $order_membership_id
+					&& ! empty( $membership_process['upgrade'] )
+					&& isset( $membership_process['upgrade'][ $prev_item_id ] );
 
 				if ( $is_upgrading ) {
-					$next_subscription_data      = json_decode( get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );
 					$subscription_data           = $subscription_service->prepare_upgrade_subscription_data( $next_subscription_data['membership'], $next_subscription_data['member_id'], $next_subscription_data );
 					$subscription_data['status'] = 'active';
 				}
 				$approve_order = $this->orders_repository->get_order_detail( $order_id );
-				if ( 'on' === $approve_order['trial_status'] ) {
+				// Renewals continue an existing subscription rather than starting a new trial period.
+				if ( ! $is_renewing && 'on' === $approve_order['trial_status'] ) {
 					$subscription_data['status'] = 'trial';
 				}
+				if ( $is_renewing ) {
+					$subscription_data['start_date'] = date( 'Y-m-d 00:00:00' );
+				}
+
+				$updated_subscription = $this->subscription_repository->update( $subscription_id, $subscription_data );
+				if ( false === $updated_subscription ) {
+					$this->orders_repository->wpdb()->query( 'ROLLBACK' );
+					PaymentGatewayLogging::log_error(
+						'bank',
+						'Failed to update subscription during bank payment approval',
+						array(
+							'error_code'      => 'SUBSCRIPTION_UPDATE_FAILED',
+							'order_id'        => $order_id,
+							'subscription_id' => $subscription_id,
+							'member_id'       => $user_id,
+						)
+					);
+
+					$this->response['status']  = false;
+					$this->response['message'] = __( 'Something went wrong while updating payment status', 'user-registration' );
+
+					return $this->response;
+				}
+
 				if ( $is_renewing ) {
 					$members_subscription_repo      = new MembersSubscriptionRepository();
 					$membership_repository          = new MembershipRepository();
@@ -256,10 +289,7 @@ class OrderService {
 					$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
 					$membership_metas['post_title'] = $membership['post_title'];
 					$subscription_service->update_subscription_data_for_renewal( $member_subscription, $membership_metas );
-					$subscription_data['start_date'] = date( 'Y-m-d 00:00:00' );
 				}
-
-				$this->subscription_repository->update( $subscription_id, $subscription_data );
 
 				PaymentGatewayLogging::log_general(
 					'bank',
@@ -309,12 +339,11 @@ class OrderService {
 				$this->orders_repository->wpdb()->query( 'COMMIT' );
 				$this->response['message'] = __( 'Order has been approved successfully.', 'user-registration' );
 
-				if ( ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $prev_subscription_data['item_id'] ] ) ) {
-					unset( $membership_process['upgrade'][ $prev_subscription_data['item_id'] ] );
+				if ( $is_upgrading ) {
+					unset( $membership_process['upgrade'][ $prev_item_id ] );
 					update_user_meta( $user_id, 'urm_membership_process', $membership_process );
+					delete_user_meta( $user_id, 'urm_next_subscription_data' );
 				}
-
-				delete_user_meta( $user_id, 'urm_next_subscription_data' );
 				$this->response['member_id'] = $user_id;
 				return $this->response;
 

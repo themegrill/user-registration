@@ -1,10 +1,11 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Multiple WordPress test doubles share this fixture.
 /**
  * Isolated regression: approving a Bank Transfer renewal must extend the subscription's billing/expiry dates,
- * and clearing the renewal marker must remove only the renewed plan even when item_id is a string from wpdb.
+ * keep status active even for trial-enabled plans, ignore stale abandoned upgrade markers, roll back on
+ * subscription update failure, and clear only the renewed plan when item_id is a string from wpdb.
  *
- * Runs the real `OrderService::approve_payment_status()` and `SubscriptionService::update_subscription_data_for_renewal()`;
- * no live site or database is loaded.
+ * Runs the real `OrderService::approve_payment_status()`, `Membership\OrderService::prepare_orders_data()`,
+ * and `SubscriptionService::update_subscription_data_for_renewal()`; no live site or database is loaded.
  *
  * @package UserRegistration/Tests
  */
@@ -15,14 +16,23 @@
 namespace {
 	require __DIR__ . '/bootstrap.php';
 
-	$GLOBALS['umeta']         = array();
-	$GLOBALS['actions']       = array();
-	$GLOBALS['sub_updates']   = array();
-	$GLOBALS['subscriptions'] = array();
-	$GLOBALS['memberships']   = array();
-	$GLOBALS['order_details'] = array();
-	$GLOBALS['order_updates'] = array();
-	$GLOBALS['db_queries']    = array();
+	$GLOBALS['umeta']             = array();
+	$GLOBALS['actions']           = array();
+	$GLOBALS['sub_updates']       = array();
+	$GLOBALS['subscriptions']     = array();
+	$GLOBALS['memberships']       = array();
+	$GLOBALS['order_details']     = array();
+	$GLOBALS['order_updates']     = array();
+	$GLOBALS['db_queries']        = array();
+	$GLOBALS['fail_sub_update']   = false;
+	$GLOBALS['upgrade_sub_calls'] = 0;
+
+	if ( ! defined( 'ARRAY_A' ) ) {
+		define( 'ARRAY_A', 'ARRAY_A' );
+	}
+	if ( ! defined( 'UR_PRO_ACTIVE' ) ) {
+		define( 'UR_PRO_ACTIVE', false );
+	}
 
 	function get_user_meta( $user_id, $key, $single = false ) {
 		return $GLOBALS['umeta'][ $user_id ][ $key ] ?? '';
@@ -37,6 +47,28 @@ namespace {
 	}
 	function do_action( $hook, ...$args ) {
 		$GLOBALS['actions'][] = array( $hook, $args );
+	}
+	function wp_get_current_user() {
+		return (object) array(
+			'ID'    => 11,
+			'roles' => array( 'subscriber' ),
+		);
+	}
+	function get_post( $id, $output = ARRAY_A ) {
+		$membership = $GLOBALS['memberships'][ (int) $id ] ?? null;
+		return $membership ? array(
+			'ID'         => (int) $id,
+			'post_title' => $membership['post_title'],
+		) : array();
+	}
+	function get_post_meta( $id, $key, $single = false ) {
+		return $GLOBALS['memberships'][ (int) $id ]['meta_value'] ?? '';
+	}
+	function wp_generate_uuid4() {
+		return '00000000-0000-4000-8000-000000000001';
+	}
+	function ur_check_module_activation( $slug ) {
+		return '' === $slug;
 	}
 	function urm_get_membership_process( $user_id ) {
 		$process = get_user_meta( $user_id, 'urm_membership_process', true );
@@ -80,6 +112,9 @@ namespace WPEverest\URMembership\Payment\Admin {
 
 	class SubscriptionRepoDouble {
 		public function update( $subscription_id, $data ) {
+			if ( ! empty( $GLOBALS['fail_sub_update'] ) ) {
+				return false;
+			}
 			$GLOBALS['sub_updates'][] = array( $subscription_id, $data );
 			if ( isset( $GLOBALS['subscriptions'][ $subscription_id ] ) ) {
 				$GLOBALS['subscriptions'][ $subscription_id ] = array_merge( $GLOBALS['subscriptions'][ $subscription_id ], $data );
@@ -114,7 +149,7 @@ namespace WPEverest\URMembership\Payment\Admin {
 	}
 
 	eval(
-		'namespace WPEverest\URMembership\Payment\Admin; class SubscriptionService { public $members_subscription_repository; public function __construct() { $this->members_subscription_repository = new MembersSubscriptionRepository(); } public '
+		'namespace WPEverest\URMembership\Payment\Admin; class SubscriptionService { public $members_subscription_repository; public function __construct() { $this->members_subscription_repository = new MembersSubscriptionRepository(); } public function prepare_upgrade_subscription_data( $membership_id, $member_id, $extra_data ) { ++$GLOBALS["upgrade_sub_calls"]; return array( "user_id" => $member_id, "item_id" => $membership_id, "expiry_date" => "2030-01-01 00:00:00", "next_billing_date" => "2030-01-01 00:00:00", "billing_amount" => 25, "billing_cycle" => "month", "status" => "active" ); } public '
 		. \security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'update_subscription_data_for_renewal' )
 		. ' }'
 	);
@@ -122,6 +157,14 @@ namespace WPEverest\URMembership\Payment\Admin {
 	eval(
 		'namespace WPEverest\URMembership\Payment\Admin; class OrderServiceRunner { public $orders_repository; public $subscription_repository; public $response = array( "status" => true ); public '
 		. \security_function( 'modules/payment-history/Admin/OrderService.php', 'approve_payment_status' )
+		. ' }'
+	);
+}
+
+namespace WPEverest\URMembership\Admin\Services {
+	eval(
+		'namespace WPEverest\URMembership\Admin\Services; class OrderPrepRunner { public '
+		. \security_function( 'modules/membership/includes/Admin/Services/OrderService.php', 'prepare_orders_data' )
 		. ' }'
 	);
 }
@@ -142,6 +185,8 @@ namespace {
 		'meta_value' => json_encode(
 			array(
 				'type'         => 'subscription',
+				'amount'       => '10',
+				'trial_status' => 'off',
 				'subscription' => array(
 					'value'    => 1,
 					'duration' => 'week',
@@ -154,9 +199,25 @@ namespace {
 		'meta_value' => json_encode(
 			array(
 				'type'         => 'subscription',
+				'amount'       => '25',
+				'trial_status' => 'off',
 				'subscription' => array(
 					'value'    => 1,
 					'duration' => 'month',
+				),
+			)
+		),
+	);
+	$GLOBALS['memberships'][77] = array(
+		'post_title' => 'Trial Weekly Plan',
+		'meta_value' => json_encode(
+			array(
+				'type'         => 'subscription',
+				'amount'       => '10',
+				'trial_status' => 'on',
+				'subscription' => array(
+					'value'    => 1,
+					'duration' => 'week',
 				),
 			)
 		),
@@ -318,4 +379,186 @@ namespace {
 	);
 	security_assert( array( 0, 'invalid' ) === $GLOBALS['umeta'][10]['urm_membership_process']['renew'], 'Invalid item_id (0) does not mutate urm_membership_process[renew]' );
 	security_assert( 0 === count( $GLOBALS['actions'] ), 'Invalid item_id (0) in update_subscription_data_for_renewal does not fire user_registration_membership_renewed' );
+
+	// Case 5: Bank Transfer renewal of a trial-enabled plan keeps subscription status active even if the order still has trial_status=on.
+	$GLOBALS['umeta']              = array(
+		11 => array(
+			'urm_membership_process' => array(
+				'renew'   => array( 77 ),
+				'upgrade' => array(),
+			),
+		),
+	);
+	$GLOBALS['subscriptions'][105] = array(
+		'ID'                => '105',
+		'user_id'           => '11',
+		'item_id'           => '77',
+		'status'            => 'active',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$GLOBALS['order_details'][505] = array(
+		'order_id'        => '505',
+		'post_id'         => '77',
+		'user_id'         => '11',
+		'subscription_id' => '105',
+		'payment_method'  => 'bank',
+		'status'          => 'pending',
+		'trial_status'    => 'on',
+		'total_amount'    => '0.00',
+	);
+
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][505], '105' );
+	security_assert( 'active' === $GLOBALS['subscriptions'][105]['status'], 'Renewing a trial-enabled plan sets subscription status to active instead of trial' );
+	security_assert( $expected_extended === $GLOBALS['subscriptions'][105]['next_billing_date'], 'Renewing a trial-enabled plan still advances next_billing_date' );
+
+	// Case 6: prepare_orders_data() charges full recurring price and sets trial_status=off on renewals of trial-enabled plans.
+	$prep_runner   = new \WPEverest\URMembership\Admin\Services\OrderPrepRunner();
+	$renewal_order = $prep_runner->prepare_orders_data(
+		array(
+			'context'         => 'frontend',
+			'membership_data' => array(
+				'membership'     => 77,
+				'payment_method' => 'bank',
+			),
+		),
+		11,
+		array( 'ID' => 105 ),
+		array(),
+		true
+	);
+	$signup_order  = $prep_runner->prepare_orders_data(
+		array(
+			'context'         => 'frontend',
+			'membership_data' => array(
+				'membership'     => 77,
+				'payment_method' => 'bank',
+			),
+		),
+		11,
+		array( 'ID' => 105 ),
+		array(),
+		false
+	);
+	security_assert( '10.00' === $renewal_order['orders_data']['total_amount'], 'Renewal order for a trial-enabled plan charges the full recurring price' );
+	security_assert( 'off' === $renewal_order['orders_data']['trial_status'], 'Renewal order for a trial-enabled plan sets trial_status to off' );
+	security_assert( '0.00' === $signup_order['orders_data']['total_amount'] && 'on' === $signup_order['orders_data']['trial_status'], 'Initial signup order for a trial-enabled plan keeps trial pricing and trial_status=on' );
+
+	// Case 7: Stale abandoned upgrade marker must not hijack a Bank Transfer renewal or wipe upgrade meta.
+	$GLOBALS['upgrade_sub_calls']  = 0;
+	$GLOBALS['umeta']              = array(
+		12 => array(
+			'urm_membership_process'         => array(
+				'renew'   => array( 42 ),
+				'upgrade' => array( 42 => array( 'to' => 99 ) ),
+			),
+			'urm_previous_subscription_data' => json_encode( array( 'item_id' => 42 ) ),
+			'urm_next_subscription_data'     => json_encode(
+				array(
+					'membership' => 99,
+					'member_id'  => 12,
+				)
+			),
+		),
+	);
+	$GLOBALS['subscriptions'][106] = array(
+		'ID'                => '106',
+		'user_id'           => '12',
+		'item_id'           => '42',
+		'status'            => 'active',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$GLOBALS['order_details'][506] = array(
+		'order_id'        => '506',
+		'post_id'         => '42',
+		'user_id'         => '12',
+		'subscription_id' => '106',
+		'payment_method'  => 'bank',
+		'status'          => 'pending',
+		'trial_status'    => 'off',
+		'total_amount'    => '10.00',
+	);
+
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][506], '106' );
+	security_assert( 0 === $GLOBALS['upgrade_sub_calls'], 'Stale upgrade marker does not run upgrade preparation during a renewal' );
+	security_assert( '42' === $GLOBALS['subscriptions'][106]['item_id'], 'Stale upgrade marker does not overwrite the renewed plan ID' );
+	security_assert( $expected_extended === $GLOBALS['subscriptions'][106]['next_billing_date'], 'Stale upgrade marker does not overwrite the extended next_billing_date' );
+	security_assert( isset( $GLOBALS['umeta'][12]['urm_membership_process']['upgrade'][42] ) && isset( $GLOBALS['umeta'][12]['urm_next_subscription_data'] ), 'Renewal approval leaves unrelated pending upgrade metadata intact' );
+
+	// Case 8: Legitimate upgrade order matching the pending target still runs upgrade preparation and clears upgrade meta.
+	$GLOBALS['upgrade_sub_calls']  = 0;
+	$GLOBALS['umeta']              = array(
+		13 => array(
+			'urm_membership_process'         => array(
+				'renew'   => array(),
+				'upgrade' => array( 42 => array( 'to' => 99 ) ),
+			),
+			'urm_previous_subscription_data' => json_encode( array( 'item_id' => 42 ) ),
+			'urm_next_subscription_data'     => json_encode(
+				array(
+					'membership' => 99,
+					'member_id'  => 13,
+				)
+			),
+		),
+	);
+	$GLOBALS['subscriptions'][107] = array(
+		'ID'                => '107',
+		'user_id'           => '13',
+		'item_id'           => '42',
+		'status'            => 'pending',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$GLOBALS['order_details'][507] = array(
+		'order_id'        => '507',
+		'post_id'         => '99',
+		'user_id'         => '13',
+		'subscription_id' => '107',
+		'payment_method'  => 'bank',
+		'status'          => 'pending',
+		'trial_status'    => 'off',
+		'total_amount'    => '25.00',
+	);
+
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][507], '107' );
+	security_assert( 1 === $GLOBALS['upgrade_sub_calls'] && 99 === $GLOBALS['subscriptions'][107]['item_id'], 'Legitimate upgrade matching the pending target still updates the subscription plan' );
+	security_assert( empty( $GLOBALS['umeta'][13]['urm_membership_process']['upgrade'] ) && ! isset( $GLOBALS['umeta'][13]['urm_next_subscription_data'] ), 'Legitimate upgrade clears upgrade process metadata after approval' );
+
+	// Case 9: Subscription DB update failure rolls back before clearing renew or firing user_registration_membership_renewed.
+	$GLOBALS['fail_sub_update']    = true;
+	$GLOBALS['db_queries']         = array();
+	$GLOBALS['actions']            = array();
+	$GLOBALS['umeta']              = array(
+		14 => array(
+			'urm_membership_process' => array(
+				'renew'   => array( 42 ),
+				'upgrade' => array(),
+			),
+		),
+	);
+	$GLOBALS['subscriptions'][108] = array(
+		'ID'                => '108',
+		'user_id'           => '14',
+		'item_id'           => '42',
+		'status'            => 'active',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$GLOBALS['order_details'][508] = array(
+		'order_id'        => '508',
+		'post_id'         => '42',
+		'user_id'         => '14',
+		'subscription_id' => '108',
+		'payment_method'  => 'bank',
+		'status'          => 'pending',
+		'trial_status'    => 'off',
+		'total_amount'    => '10.00',
+	);
+
+	$fail_result                = make_runner()->approve_payment_status( $GLOBALS['order_details'][508], '108' );
+	$GLOBALS['fail_sub_update'] = false;
+	security_assert( false === $fail_result['status'] && in_array( 'ROLLBACK', $GLOBALS['db_queries'], true ), 'Subscription update failure rolls back and returns false' );
+	security_assert( array( 42 ) === $GLOBALS['umeta'][14]['urm_membership_process']['renew'] && 0 === count( $GLOBALS['actions'] ), 'Subscription update failure does not clear renew or fire user_registration_membership_renewed' );
 }

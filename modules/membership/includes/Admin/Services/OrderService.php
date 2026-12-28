@@ -73,7 +73,8 @@ class OrderService {
 		$base_amount = (float) $total;
 
 		$coupon_discount_amount = 0;
-		$has_trial              = isset( $membership_meta['trial_status'] ) && 'on' == $membership_meta['trial_status'];
+		// Renewals charge the recurring amount rather than granting a new trial period.
+		$has_trial = ! $is_renewal && isset( $membership_meta['trial_status'] ) && 'on' === $membership_meta['trial_status'];
 
 		if ( $has_trial ) {
 			$total = 0;
@@ -144,7 +145,7 @@ class OrderService {
 			// gateway step, so complete it immediately like a free plan.
 			'status'          => ( 'free' === $membership_meta['type'] || $is_admin || ( 'free' === ( $data['membership_data']['payment_method'] ?? '' ) && 0.0 === (float) $total && $coupon_discount_amount > 0 ) ) ? 'completed' : 'pending',
 			'order_type'      => $order_type,
-			'trial_status'    => ( ! empty( $upgrade_details ) && ( 'on' === $upgrade_details['trial_status'] ) ) ? 'on' : ( isset( $membership_meta['trial_status'] ) ? sanitize_text_field( $membership_meta['trial_status'] ) : 'off' ),
+			'trial_status'    => $is_renewal ? 'off' : ( ( ! empty( $upgrade_details ) && ( 'on' === $upgrade_details['trial_status'] ) ) ? 'on' : ( isset( $membership_meta['trial_status'] ) ? sanitize_text_field( $membership_meta['trial_status'] ) : 'off' ) ),
 			'notes'           => $note,
 		);
 
