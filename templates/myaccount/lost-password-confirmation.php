@@ -28,6 +28,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 			ur_print_notice( apply_filters( 'ur_password_reset_change_message', __( 'Password reset email has been sent.', 'user-registration' ) ) );
 		?>
 
+		<?php // The plugin stylesheet hides every br here; this message keeps its line breaks. ?>
+		<style>.ur-message-content br { display: inline !important; }</style>
 		<div class="ur-message-content">
 			<?php
 			$custom_message  = trim( (string) get_option( 'user_registration_lost_password_confirmation_message', '' ) );
@@ -42,7 +44,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 			 */
 			$message = apply_filters( 'user_registration_lost_password_message', '' !== $custom_message ? $custom_message : $default_message );
 
-			echo nl2br( wp_kses_post( $message ) );
+			// wpautop only for multi-line text, so a one-line message keeps its plain markup.
+			echo wp_kses_post( false === strpos( $message, "\n" ) ? $message : wpautop( $message ) );
 			?>
 	</div>
 </div>
