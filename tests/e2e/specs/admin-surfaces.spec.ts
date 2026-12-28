@@ -190,4 +190,27 @@ test.describe("admin surfaces @fresh", () => {
     await expect(popup).toContainText("Invitation Code is available on the Plus Plan and above.");
     await expect(popup).not.toContainText(/agency|professional/i);
   });
+
+  /**
+   * @area    admin
+   * @tier    fresh
+   * @guards  themegrill/user-registration-pro#2488
+   * @why     A percentage width for Registered On wrapped the date on laptop screens.
+   */
+  test("members list keeps Registered On on one line at 1200px @fresh @admin", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await gotoAdminPage(page, "user-registration-users");
+    const dates = page.locator("#user-registration-members-list-form tbody td.column-user_registered");
+    await expect(dates.first()).toBeVisible();
+
+    const wrapped = await dates.evaluateAll(
+      (cells) =>
+        cells.filter((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1;
+        }).length,
+    );
+    expect(wrapped).toBe(0);
+  });
 });

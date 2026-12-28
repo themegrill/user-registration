@@ -1598,7 +1598,7 @@
     width: 26%;
   }
   .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#user-registration-members-list-form .wp-list-table:not(:has(th.column-team)) th.column-user_registered {
-    width: 17.5%;
+    width: 192px;
   }
 }
 .user-registration #user-registration-base-list-table-page .user-registration-base-list-table-form#user-registration-members-list-form .tablenav {

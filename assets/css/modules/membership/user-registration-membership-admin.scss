@@ -1584,8 +1584,9 @@
 							width: 26%;
 						}
 
+						// Fixed, padding included, so the 19-character date stays on one line.
 						&.column-user_registered {
-							width: 17.5%;
+							width: 192px;
 						}
 					}
 				}
