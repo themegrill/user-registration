@@ -695,7 +695,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			$data['email']    = $member->user_email;
 
 			// Stripe validation
-			if ( 'stripe' === $data['payment_method'] ) {
+			if ( 'stripe' === ( $data['payment_method'] ?? '' ) ) {
 				if ( ! empty( $data['stripe_pm_error'] ) ) {
 					wp_delete_user( absint( $member_id ) );
 					wp_send_json_error( array( 'message' => sanitize_text_field( $data['stripe_pm_error'] ) ) );
