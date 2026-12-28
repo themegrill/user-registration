@@ -584,7 +584,7 @@ class PaypalService {
 	/**
 	 * Whether a recurring IPN belongs to the PayPal subscription already stored on this membership.
 	 *
-	 * An empty stored id only matches while the checkout order is still pending, because PayPal may send the first payment before the signup notice.
+	 * An empty stored id only matches a payment while the checkout order is still pending, because PayPal may send the first payment before the signup notice.
 	 * A checkout that is still pending (upgrade or renewal) may carry a different id; the caller applies that exception.
 	 *
 	 * @since x.x.x
@@ -602,7 +602,11 @@ class PaypalService {
 			return false;
 		}
 
-		return $incoming === $stored || ( '' === $stored && self::is_pending_paypal_subscription_order( $order ) );
+		if ( $incoming === $stored ) {
+			return true;
+		}
+
+		return '' === $stored && 'subscr_payment' === ( $data['txn_type'] ?? '' ) && self::is_pending_paypal_subscription_order( $order );
 	}
 
 	/**
@@ -1066,9 +1070,9 @@ class PaypalService {
 			return;
 		}
 		// Signup, one-time and cancel notices returned above, so any other type must belong to this membership's PayPal subscription, whatever its payment date.
-		// A new id is accepted only for a checkout still pending: an upgrade, or the payment naming its own order, as a renewal does.
-		$may_bind_new_id = ( $upgrade_bound && self::is_pending_paypal_subscription_order( $latest_order ) )
-			|| ( 'subscr_payment' === $txn_type && self::is_pending_paypal_subscription_order( $bound_order ) );
+		// Only a payment may bring a new id, and only for a checkout still pending: an upgrade, or its own order, as a renewal does.
+		$may_bind_new_id = 'subscr_payment' === $txn_type
+			&& ( ( $upgrade_bound && self::is_pending_paypal_subscription_order( $latest_order ) ) || self::is_pending_paypal_subscription_order( $bound_order ) );
 		if ( ! $may_bind_new_id && ! $this->recurring_payment_uses_stored_paypal_id( $subscription, $data, $latest_order ) ) {
 			PaymentGatewayLogging::log_error(
 				'paypal',

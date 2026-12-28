@@ -307,10 +307,13 @@ namespace {
 		),
 		'a payment naming no order'          => array( $payment, array( 'custom' => '7-9-0-3' ) + $renewal ),
 		'a failure notice'                   => array( array( 'txn_type' => 'subscr_failed' ) + $payment, $renewal ),
+		// Only a payment may use the pending checkout exceptions.
+		'a change notice during an upgrade'  => array( array( 'txn_type' => 'subscr_modify' ) + $payment, array() ),
+		'a failure notice with no stored id' => array( array( 'txn_type' => 'subscr_failed' ) + $payment, array( 'paypal_id' => '' ) + $renewal ),
 	);
 	foreach ( $unbound as $label => $case ) {
 		$writes = deliver_ipn( $case[0], $case[1] );
-		security_assert( array() === $writes && in_array( 'IPN_SUBSCR_ID_MISMATCH', $GLOBALS['log_codes'], true ), "A different PayPal subscription is ignored: {$label}" );
+		security_assert( array() === $writes && array() === $GLOBALS['upgraded'] && in_array( 'IPN_SUBSCR_ID_MISMATCH', $GLOBALS['log_codes'], true ), "A different PayPal subscription is ignored: {$label}" );
 	}
 
 	// An ordinary first payment on the plan the row already carries does not run the upgrade.
