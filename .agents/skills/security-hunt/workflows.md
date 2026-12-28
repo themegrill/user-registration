@@ -56,4 +56,4 @@ REST, AJAX, abilities, AI Connect, builders, shortcodes, list tables, settings n
 
 ## all
 
-Run the six workflows above in **separate subagents or sessions** (one per workflow) so context never exhausts. File a cross-workflow bug under the workflow whose entry point performs the write.
+Process the six workflows above independently and keep a compact coverage ledger. Use separate sessions only when needed to keep context bounded; avoid repeating source checks. File a cross-workflow bug under the workflow whose entry point performs the write.

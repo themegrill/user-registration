@@ -20,7 +20,7 @@ Read matching sections of [review paths](references/review-paths.md) by heading.
 - **Existing installations and migrations** — verify old data without re-saving, deleted references, public overrides and repeatable migrations in both editions.
 - **PHP and WordPress behavior** — check platform floors, strict types, falsey values, multisite, cache and time boundaries.
 - **Timing and partial failure** — trace retries, reordering, duplicate events and recovery after external effects.
-- **Trust boundaries** — apply ur-security and its matching reference. Keep security findings private.
+- **Trust boundaries** — use `SECURITY.md` for reportability, and apply ur-security and its matching reference. Keep security findings private.
 
 ## Verify independently
 

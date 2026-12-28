@@ -29,6 +29,8 @@ Then set the parent status: FAIL to `In progress`, PASS to `Ready To Merge`, INC
 
 ## Security defects
 
+`SECURITY.md` decides what is reportable.
+
 A defect is a security defect when someone can see, change, get or skip something they should not: another member's data, a restricted page, a price or plan, an approval, a payment, a role, or code running in someone's browser. If you are not sure, treat it as one.
 
 1. Set `security` in the ledger before running the gate.
