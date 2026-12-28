@@ -290,6 +290,32 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		}
 
 		/**
+		 * Returns how AI access is set up and how often each ability ran.
+		 *
+		 * @since x.x.x
+		 *
+		 * @return array
+		 */
+		public function get_ai_usage() {
+			if ( ! $this->is_usage_allowed() || ! class_exists( 'UR_Abilities_Connect' ) ) {
+				return array();
+			}
+
+			$user  = UR_Abilities_Connect::ai_user();
+			$usage = get_option( UR_Abilities_Activity::USAGE_OPTION );
+			$usage = is_array( $usage ) ? $usage : array();
+
+			return array(
+				'enabled'            => ur_option_checked( 'user_registration_enable_abilities', false ),
+				'connections'        => $user ? count( WP_Application_Passwords::get_user_application_passwords( $user->ID ) ) : 0,
+				'mcp_adapter_active' => is_plugin_active( UR_Abilities_Connect::ADAPTER_FILE ),
+				'calls'              => $usage['calls'] ?? array(),
+				'failed_calls'       => $usage['failed'] ?? array(),
+				'counted_since'      => (int) ( $usage['since'] ?? 0 ),
+			);
+		}
+
+		/**
 		 * Returns list of all active plugins.
 		 *
 		 * @return array
@@ -480,6 +506,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			if ( ! ur_string_to_bool( $value ) ) {
 				delete_option( 'user_registration_stats_last_data' );
 				delete_option( 'user_registration_email_health_stats' );
+				delete_option( 'user_registration_ai_usage' );
 			}
 
 			if ( $value !== $old_value && $value && ( false === get_option( self::LAST_RUN_STAMP ) ) ) {
@@ -686,6 +713,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 				'settings'          => array_merge( $this->get_global_settings(), $this->get_form_settings() ),
 				'onboarding'        => $this->get_onboarding_data(),
 				'email_health'      => $this->get_email_health_data(),
+				'ai_usage'          => $this->get_ai_usage(),
 			);
 
 			// Only the cron run builds the full report; module and opt-in saves send an empty payment health block.

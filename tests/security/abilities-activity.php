@@ -26,6 +26,23 @@ function is_wp_error( $thing ) {
 require dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-activity.php';
 require __DIR__ . '/abilities-activity-stubs.php';
 
+function ur_option_checked( $name ) {
+	return 'yes' === ( $GLOBALS['options'][ $name ] ?? '' );
+}
+
+// Usage counting: nothing without consent, then one running total per ability, failures apart, previews left out.
+UR_Abilities_Activity::record( array( 'ability' => 'list-forms' ) );
+security_assert( ! isset( $GLOBALS['writes'][ UR_Abilities_Activity::USAGE_OPTION ] ), 'Nothing is counted while tracking is not allowed' );
+$GLOBALS['options']['user_registration_allow_usage_tracking'] = 'yes';
+foreach ( array( 'success', 'success', 'refused', 'error', 'preview' ) as $outcome ) {
+	UR_Abilities_Activity::record( array( 'ability' => 'list-forms', 'outcome' => $outcome ) );
+	$GLOBALS['options'][ UR_Abilities_Activity::USAGE_OPTION ] = $GLOBALS['writes'][ UR_Abilities_Activity::USAGE_OPTION ] ?? false;
+}
+$usage = $GLOBALS['options'][ UR_Abilities_Activity::USAGE_OPTION ];
+security_assert( 2 === $usage['calls']['list-forms'] && 2 === $usage['failed']['list-forms'] && $usage['since'] > 0, 'Finished calls and failed calls are counted apart and previews are not counted' );
+unset( $GLOBALS['options']['user_registration_allow_usage_tracking'] );
+ur_get_logger()->lines = array();
+
 function last_line() {
 	$lines = ur_get_logger()->lines;
 	return end( $lines );
