@@ -65,6 +65,15 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 		$order = $this->orders_repository->get_order_by_subscription( $subscription_id );
 
 		$subscription_service = new SubscriptionService();
+		// An admin's cancel also ends a PayPal checkout that is still clearing, or its payment would undo the cancel.
+		$is_admin = current_user_can( 'manage_options' );
+		if ( ! $is_upgrade && $is_admin && ! $subscription_service->cancel_clearing_paypal_checkouts( $subscription_id, (string) ( $subscription['subscription_id'] ?? '' ) ) ) {
+			return array(
+				'status'  => false,
+				'message' => esc_html( SubscriptionService::clearing_cancel_failed_message() ),
+			);
+		}
+
 		if ( 'canceled' === $subscription['status'] ) {
 			return array(
 				'status'  => false,
@@ -443,9 +452,6 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 		$subscription         = $this->retrieve( $id );
 		$needs_gateway_cancel = is_array( $subscription ) && ! empty( $subscription['subscription_id'] ) && 'canceled' !== ( $subscription['status'] ?? '' );
 
-		// Asked before the delete, which removes what the answer is read from.
-		$has_clearing_payment = ( new SubscriptionService() )->has_clearing_paypal_payment( $id, (string) ( $subscription['subscription_id'] ?? '' ) );
-
 		// Cancel at the gateway first (force for PayPal/Stripe) so delete does not leave live billing.
 		// send_email=false: admin cleanup should not email members. A failed cancel does not block the
 		// local delete (already-canceled / bank / unconfigured gateway rows must stay removable), but it is
@@ -455,6 +461,9 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 		} catch ( \Exception $e ) {
 			$result = array( 'status' => false );
 		}
+
+		// Asked before the delete, which removes what the answer is read from.
+		$has_clearing_payment = ( new SubscriptionService() )->has_clearing_paypal_payment( $id, (string) ( $subscription['subscription_id'] ?? '' ) );
 
 		$this->delete( $id );
 

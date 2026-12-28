@@ -1482,6 +1482,31 @@ class NewPaypalService {
 	}
 
 	/**
+	 * Cancel at PayPal a checkout that is still clearing and close its order, so that its payment is no longer applied.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $order Pending local order.
+	 *
+	 * @return bool False when the checkout could not be canceled or closed.
+	 */
+	public function cancel_checkout( $order ) {
+		$paypal_subscription_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' );
+		$result                 = $this->cancel_subscription( $order, array( 'subscription_id' => $paypal_subscription_id ), true );
+		if ( empty( $result['status'] ) && ! $this->is_paypal_subscription_stopped( $paypal_subscription_id ) ) {
+			return false;
+		}
+
+		if ( false === $this->members_orders_repository->update( $order['ID'], array( 'status' => 'failed' ) ) ) {
+			return false;
+		}
+		delete_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id );
+		PaymentGatewayLogging::log_general( 'paypal', sprintf( '[Member ID #%s] Order %s was closed because an admin canceled the membership while PayPal subscription %s was clearing. Refund any payment PayPal still collects for it.', $order['user_id'], $order['ID'], $paypal_subscription_id ), 'notice' );
+
+		return true;
+	}
+
+	/**
 	 * Whether the buyer approved a checkout at PayPal and its first payment is still clearing.
 	 *
 	 * @since x.x.x

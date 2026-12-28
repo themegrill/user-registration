@@ -1395,6 +1395,39 @@ class SubscriptionService {
 	}
 
 	/**
+	 * Cancel every PayPal checkout of a membership that is still clearing.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $subscription_id  Local subscription row ID.
+	 * @param string $except_paypal_id PayPal subscription ID whose checkout is left alone.
+	 *
+	 * @return bool False when one of them could not be canceled.
+	 */
+	public function cancel_clearing_paypal_checkouts( $subscription_id, $except_paypal_id = '' ) {
+		$paypal_service = new NewPaypalService();
+		$all_canceled   = true;
+		foreach ( $this->orders_repository->get_pending_paypal_orders_by_subscription( absint( $subscription_id ) ) as $order ) {
+			if ( $paypal_service->is_checkout_approved( $order, $except_paypal_id ) && ! $paypal_service->cancel_checkout( $order ) ) {
+				$all_canceled = false;
+			}
+		}
+
+		return $all_canceled;
+	}
+
+	/**
+	 * What an admin is told when a clearing PayPal checkout could not be canceled.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string
+	 */
+	public static function clearing_cancel_failed_message() {
+		return __( 'The PayPal payment that is still being processed for this membership could not be canceled. Please try again.', 'user-registration' );
+	}
+
+	/**
 	 * What a member is told when a change has to wait for their last PayPal payment.
 	 *
 	 * @since x.x.x
@@ -2283,6 +2316,11 @@ class SubscriptionService {
 			if ( $new_expiry_normalized !== $old_expiry_normalized ) {
 				$expiry_date_changed = true;
 			}
+		}
+
+		// This screen leaves the gateway alone, but a payment still clearing would turn a canceled membership active again.
+		if ( 'canceled' === ( $update_data['status'] ?? '' ) && ! $this->cancel_clearing_paypal_checkouts( $subscription_id, (string) ( $existing_subscription['subscription_id'] ?? '' ) ) ) {
+			return new \WP_Error( 'ur_subscription_update_failed', self::clearing_cancel_failed_message(), array( 'status' => 500 ) );
 		}
 
 		if ( false === $subscription_repository->update( $subscription_id, $update_data ) ) {

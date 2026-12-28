@@ -33,6 +33,12 @@ namespace WPEverest\URMembership\Admin\Services {
 		public function has_clearing_paypal_payment( $id = 0, $except = '' ) {
 			$GLOBALS['clearing_except'] = $except;
 			return ! empty( $GLOBALS['clearing'] ); }
+		public function cancel_clearing_paypal_checkouts( $id, $except = '' ) {
+			$GLOBALS['checkouts_canceled'][] = $except;
+			$GLOBALS['clearing']             = ! empty( $GLOBALS['checkout_cancel_fails'] );
+			return ! $GLOBALS['clearing']; }
+		public static function clearing_cancel_failed_message() {
+			return 'could not be canceled'; }
 		public static function clearing_payment_message() {
 			return 'Your last PayPal payment for this membership is still being processed.'; }
 		public function is_user_membership_expired() {
@@ -271,7 +277,7 @@ namespace {
 	);
 
 	eval(
-		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\SubscriptionService; use WPEverest\URMembership\Admin\Services\Stripe\StripeService; use WPEverest\URM\Mollie\Services\PaymentService as MollieService; class UpgradeHarness { public $subscription_repository, $orders_repository;'
+		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\SubscriptionService; use WPEverest\URMembership\Admin\Services\Stripe\StripeService; use WPEverest\URM\Mollie\Services\PaymentService as MollieService; class UpgradeHarness { public $subscription_repository, $orders_repository; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_";'
 		. 'private function get_paypal_rest_credentials() { return array(); }'
 		. 'private function get_paypal_subscription() { return is_object( $GLOBALS["remote_status"] ) ? $GLOBALS["remote_status"] : array( "status" => $GLOBALS["remote_status"] ); }'
 		. security_function( $source, 'is_paypal_subscription_stopped' )
@@ -282,6 +288,9 @@ namespace {
 		. security_function( $source, 'get_gateway_order' )
 		. security_function( $source, 'can_stop_replaced_subscription' )
 		. security_function( $source, 'bills_nothing' )
+		. security_function( $source, 'get_order_checkout_meta' )
+		. 'public $members_orders_repository; private function cancel_subscription( $order, $subscription ) { $GLOBALS["paypal_canceled"][] = $subscription["subscription_id"]; return $GLOBALS["cancel_result"]; } public '
+		. security_function( $source, 'cancel_checkout' )
 		. '}'
 	);
 
@@ -1357,6 +1366,23 @@ namespace {
 	security_assert( true === $stopped( 'stopped' ), 'An upgrade goes on when Stripe no longer has the old subscription' );
 	security_assert( false === $stopped( 'live' ), 'An upgrade waits while the old Stripe subscription still bills' );
 
+	// Closing a checkout an admin canceled.
+	$close = function ( $cancel, $remote ) {
+		upgrade_state();
+		$GLOBALS['cancel_result']                                      = array( 'status' => $cancel );
+		$GLOBALS['remote_status']                                      = $remote;
+		$GLOBALS['paypal_canceled']                                    = array();
+		$GLOBALS['checkout_meta']['urm_paypal_subscription_paypal_id'] = 'I-NEW';
+		$GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW']     = 6;
+		$upgrade                            = new WPEverest\URMembership\Admin\Services\Paypal\UpgradeHarness();
+		$upgrade->members_orders_repository = new OrderRows();
+		$upgrade->orders_repository         = new OrderRows();
+		return $upgrade->cancel_checkout( $GLOBALS['order'] );
+	};
+	security_assert( $close( true, 'ACTIVE' ) && array( 'I-NEW' ) === $GLOBALS['paypal_canceled'] && 'failed' === $GLOBALS['order']['status'] && ! isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'A canceled checkout is closed and no longer awaited' );
+	security_assert( $close( false, 'CANCELLED' ) && 'failed' === $GLOBALS['order']['status'], 'A checkout PayPal already ended is closed too' );
+	security_assert( false === $close( false, 'ACTIVE' ) && 'pending' === $GLOBALS['order']['status'] && isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'A checkout PayPal did not cancel stays open' );
+
 	// The upgrade is refused before the member is sent to PayPal.
 	eval( 'function get_post_meta() { throw new \RuntimeException( "went on" ); }' );
 	eval(
@@ -1412,14 +1438,16 @@ namespace {
 		. security_function( 'modules/membership/includes/Admin/Repositories/SubscriptionRepository.php', 'cancel_subscription_by_id' )
 		. security_function( 'modules/membership/includes/Admin/Repositories/SubscriptionRepository.php', 'delete_and_cancel_at_gateway' ) . '}'
 	);
-	$cancel_probe = function ( $clearing, $owner = 9 ) {
+	$cancel_probe = function ( $clearing, $owner = 9, $is_admin = false ) {
 		upgrade_state();
-		$GLOBALS['row']['user_id']   = $owner;
-		$GLOBALS['clearing']         = $clearing;
-		$GLOBALS['cancel_result']    = array( 'status' => true );
-		$GLOBALS['canceled_through'] = '';
-		$probe                       = new WPEverest\URMembership\Admin\Repositories\CancelProbe();
-		$probe->orders_repository    = new OrderRows();
+		$GLOBALS['caps']               = $is_admin ? array( 'manage_options' ) : array();
+		$GLOBALS['checkouts_canceled'] = array();
+		$GLOBALS['row']['user_id']     = $owner;
+		$GLOBALS['clearing']           = $clearing;
+		$GLOBALS['cancel_result']      = array( 'status' => true );
+		$GLOBALS['canceled_through']   = '';
+		$probe                         = new WPEverest\URMembership\Admin\Repositories\CancelProbe();
+		$probe->orders_repository      = new OrderRows();
 		return $probe;
 	};
 	$probe        = $cancel_probe( true );
@@ -1428,13 +1456,27 @@ namespace {
 	$probe  = $cancel_probe( false );
 	$answer = $probe->cancel_subscription_by_id( 3, false );
 	security_assert( true === $answer['status'] && 'paypal' === $GLOBALS['canceled_through'], 'A cancel goes through when nothing is clearing' );
+	$answer = $cancel_probe( true, 4, true )->cancel_subscription_by_id( 3, false );
+	security_assert( true === $answer['status'] && array( 'I-OLD' ) === $GLOBALS['checkouts_canceled'], 'An admin cancel also ends the checkout that is still clearing' );
+	$answer = $cancel_probe( true, 9, true )->cancel_subscription_by_id( 3, false );
+	security_assert( true === $answer['status'], 'An admin canceling their own membership, such as a team delete, is not held up' );
 	$answer = $cancel_probe( true, 4 )->cancel_subscription_by_id( 3, false );
-	security_assert( true === $answer['status'], 'Someone else canceling for the member, such as a team delete, is not held up' );
+	security_assert( true === $answer['status'], 'A scheduled job is not held up' );
+	$GLOBALS['checkout_cancel_fails']  = true;
+	$probe                             = $cancel_probe( true, 4, true );
+	$GLOBALS['row']['subscription_id'] = '';
+	security_assert( true === $probe->delete_and_cancel_at_gateway( 3 ), 'A delete from a free plan that could not end the checkout still warns' );
+	$probe  = $cancel_probe( true, 4, true );
+	$answer = $probe->cancel_subscription_by_id( 3, false );
+	security_assert( false === $answer['status'] && '' === $GLOBALS['canceled_through'] && array() === $probe->updated, 'A cancel is not reported as done while the clearing checkout cannot be canceled' );
+	security_assert( true === $cancel_probe( true, 4, true )->delete_and_cancel_at_gateway( 3 ), 'A delete that could not end the checkout tells the admin to check the gateway' );
+	unset( $GLOBALS['checkout_cancel_fails'] );
 	$cancel_probe( true )->cancel_subscription_by_id( 3, false );
+	security_assert( array() === $GLOBALS['checkouts_canceled'], 'A member cancel does not cancel a checkout' );
 	security_assert( 'I-OLD' === $GLOBALS['clearing_except'], 'The checkout the cancel reaches anyway does not count' );
-	security_assert( true === $cancel_probe( true )->delete_and_cancel_at_gateway( 3 ) && 'paypal' === $GLOBALS['canceled_through'], 'A delete still cancels the old subscription and tells the admin to check the gateway' );
+	security_assert( false === $cancel_probe( true, 4, true )->delete_and_cancel_at_gateway( 3 ) && 'paypal' === $GLOBALS['canceled_through'] && array( 'I-OLD' ) === $GLOBALS['checkouts_canceled'], 'A delete cancels both subscriptions and has nothing to report' );
 	security_assert( false === $cancel_probe( false )->delete_and_cancel_at_gateway( 3 ), 'A delete with nothing clearing reports nothing to check' );
-	unset( $GLOBALS['clearing'] );
+	unset( $GLOBALS['clearing'], $GLOBALS['caps'] );
 
 	// What Stripe answers about a subscription.
 	eval( 'namespace Stripe\Exception; class ApiErrorException extends \Exception { public $stripe_code = ""; public function getStripeCode() { return $this->stripe_code; } }' );
