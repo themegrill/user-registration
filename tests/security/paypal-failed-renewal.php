@@ -103,7 +103,7 @@ namespace {
 	$paypal = 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php';
 	eval(
 		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; class PaypalHarness { public $members_subscription_repository, $members_orders_repository, $orders_repository, $membership_repository; private $backfill_failed = false;'
-		. 'const SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT = 10; const TERMINAL_STATUSES = array( "canceled", "expired" ); const SCHEDULED_SUBSCRIPTION_META_PREFIX = "urm_scheduled_paypal_subscription_"; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; const SUBSCRIPTION_ROW_LOCK_PREFIX = "urm_paypal_subscription_webhook_";'
+		. 'const SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT = 10; const TERMINAL_STATUSES = array( "canceled", "expired" ); const SCHEDULED_SUBSCRIPTION_META_PREFIX = "urm_scheduled_paypal_subscription_"; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; const SUBSCRIPTION_ROW_LOCK_PREFIX = "urm_paypal_subscription_webhook_"; const FAILED_NOTICE_META_PREFIX = "urm_paypal_failed_notice_";'
 		. 'public function __construct() { $this->members_subscription_repository = $this->members_orders_repository = $this->orders_repository = $this->membership_repository = new \Rows(); }'
 		. 'public function cancel_suspended_subscription() {} private function get_paypal_rest_credentials() { return array(); } private function get_paypal_subscription() { return $GLOBALS["remote"]; } private function has_rest_credentials() { return $GLOBALS["credentials"]; } public function retry_subscription() {} private function backfill_window_start() { return 0; }'
 		. 'private function get_paypal_webhook_events( $type ) { return $type === $GLOBALS["listed"][0] ? array( array( "event_type" => $type, "resource" => array( "id" => "I-SUB", "status" => $GLOBALS["listed"][1], "billing_info" => array( "failed_payments_count" => 3 ) ) ) ) : array(); }'
@@ -191,6 +191,27 @@ namespace {
 	security_assert( array( 'expired' ) === $GLOBALS['events'], 'The expiry is announced like any other' );
 	webhook();
 	security_assert( 'expired' === row_status() && 2 === count( $GLOBALS['mails'] ), 'A later attempt keeps the status and emails again' );
+
+	$declined = array(
+		'failed_payments_count' => 1,
+		'last_payment'          => array( 'time' => '2026-01-01T00:00:00Z' ),
+		'last_failed_payment'   => array( 'time' => '2026-02-01T00:00:00Z' ),
+	);
+	state();
+	webhook( 'BILLING.SUBSCRIPTION.PAYMENT.FAILED', $declined );
+	webhook( 'BILLING.SUBSCRIPTION.PAYMENT.FAILED', $declined );
+	security_assert( 1 === count( $GLOBALS['mails'] ), 'A redelivered failure is announced once' );
+	$declined['last_failed_payment']['time'] = '2026-02-06T00:00:00Z';
+	webhook( 'BILLING.SUBSCRIPTION.PAYMENT.FAILED', $declined );
+	security_assert( 2 === count( $GLOBALS['mails'] ), 'The next decline is announced' );
+
+	// The retry succeeded before this older failure was delivered.
+	state( 'active', 'expired' );
+	$GLOBALS['remote']['billing_info']['failed_payments_count'] = 0;
+	security_assert( true === webhook() && 'active' === row_status() && array() === $GLOBALS['mails'], 'A late failure does not undo a payment that has since succeeded' );
+	state( 'active', 'expired' );
+	$GLOBALS['remote'] = new WP_Error( 500 );
+	security_assert( false === webhook() && 'active' === row_status(), 'Without an answer from PayPal nothing changes and the event is redelivered' );
 
 	state( 'expired' );
 	webhook();

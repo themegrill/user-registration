@@ -70,6 +70,9 @@ class NewPaypalService {
 	/** Replacement approved, but still awaiting its first successful charge. */
 	const AWAITING_PAYMENT_META_PREFIX = 'urm_paypal_awaiting_payment_';
 
+	/** User-meta key prefix (plus the local subscription row ID) holding the time of the last announced decline. */
+	const FAILED_NOTICE_META_PREFIX = 'urm_paypal_failed_notice_';
+
 	/** Lock name prefix for serializing subscription row writes across webhook, checkout, and cron. */
 	const SUBSCRIPTION_ROW_LOCK_PREFIX = 'urm_paypal_subscription_webhook_';
 
@@ -2839,10 +2842,20 @@ class NewPaypalService {
 	 *
 	 * @param int   $member_id           Member ID.
 	 * @param array $member_subscription Local subscription row.
+	 * @param array $billing_info        The event's billing_info.
 	 *
-	 * @return bool False when the status could not be saved, so PayPal delivers the event again.
+	 * @return bool False when PayPal cannot be asked or the status not saved, so the event is delivered again.
 	 */
-	private function handle_failed_renewal( $member_id, $member_subscription ) {
+	private function handle_failed_renewal( $member_id, $member_subscription, $billing_info ) {
+		// Events can arrive late or out of order, so only PayPal's current answer may change access.
+		$retrying = $this->is_retrying_payment( $member_subscription['subscription_id'] );
+		if ( is_wp_error( $retrying ) ) {
+			return false;
+		}
+		if ( ! $retrying ) {
+			return true;
+		}
+
 		$status = $member_subscription['status'];
 
 		if ( 'active' === $status && 'expired' === get_option( 'user_registration_payment_retry_user_status', 'active' ) ) {
@@ -2871,7 +2884,14 @@ class NewPaypalService {
 			sprintf( '[Member ID #%s] PayPal renewal payment failed and will be retried; membership status during retry: %s.', $member_id, $status ),
 			'notice'
 		);
-		$this->send_payment_retry_email( 'payment_retry_failed', $member_id, $member_subscription );
+
+		// A redelivered event describes the same decline, so it is not announced twice.
+		$notice_key  = self::FAILED_NOTICE_META_PREFIX . $member_subscription['ID'];
+		$declined_at = sanitize_text_field( $billing_info['last_failed_payment']['time'] ?? '' );
+		if ( '' === $declined_at || get_user_meta( $member_id, $notice_key, true ) !== $declined_at ) {
+			$this->send_payment_retry_email( 'payment_retry_failed', $member_id, $member_subscription );
+			update_user_meta( $member_id, $notice_key, $declined_at );
+		}
 
 		return true;
 	}
@@ -2995,7 +3015,7 @@ class NewPaypalService {
 		}
 
 		if ( 'BILLING.SUBSCRIPTION.PAYMENT.FAILED' === $event_type && $this->is_retried_renewal( $member_subscription, $paypal_subscription_id, $billing_info ) ) {
-			return $this->handle_failed_renewal( $member_id, $member_subscription );
+			return $this->handle_failed_renewal( $member_id, $member_subscription, $billing_info );
 		}
 
 		$status_map = array(
