@@ -3,19 +3,20 @@
 # THIS IS THE ONLY PR CHECK MOST PRODUCTS NEED. No ANTHROPIC_API_KEY, no agent,
 # runner minutes only.
 #
-# It works without AI because the developer already wrote the spec: they ran
-# /claudegrill:verify-fix locally, write-spec added a @fresh spec to their
-# branch, and they committed it with the fix. By the time CI sees the PR the
-# regression is already a deterministic assertion.
+# It works without AI because the specs are already written. QA analyse the
+# change, run /claudegrill:write-spec themselves (giving it context), and push
+# the specs to the PR where they are needed. The developer writes none.
 #
-# It runs once when a PR opens, and after that ON REQUEST. Pushing a commit does
-# NOT re-run it. To run it against the PR's current head, comment:
+# It runs ON REQUEST, after QA have written and pushed the specs. Opening a PR,
+# or pushing to one, starts nothing. A manual run (workflow_dispatch) is the one
+# other way in, and is deliberately not gated on a comment. To run it against the
+# PR's current head, comment:
 #
 #     @claudegrill suite
 #
 # 👀 means it started; 🚀 or 😕 means it finished, and the result comment on the
 # PR is edited in place. Only owners, members and collaborators can trigger it,
-# and never on a PR from a fork: close and reopen that PR instead.
+# and never on a PR from a fork.
 #
 # A comment does nothing until THIS FILE IS ON THE DEFAULT BRANCH, because
 # GitHub reads `issue_comment` workflows from there and never from the PR.
@@ -38,9 +39,6 @@
 name: QA suite
 
 on:
-  pull_request:
-    # No `synchronize`: a push does not spend runner minutes.
-    types: [opened, reopened, ready_for_review]
   issue_comment:
     types: [created]
   workflow_dispatch:

@@ -1,298 +1,1008 @@
 <?php
 /**
- * Allowlisted read models for the native abilities API.
+ * Ability callbacks for the native abilities API.
+ *
+ * The work lives in one class per area (members, plans, subscriptions, forms, modules, settings). This class only hands each
+ * call to the class that owns it, so callbacks registered as UR_Abilities_Data::name keep working.
  *
  * @package UserRegistration
  */
 
 defined( 'ABSPATH' ) || exit;
 
-/** Read-only callbacks. Input validation and authorization belong to WP_Ability. */
+/** Ability callbacks. Input validation and authorization belong to WP_Ability. */
 class UR_Abilities_Data {
 	/**
-	 * List a bounded page of forms.
+	 * Run the list forms ability.
 	 *
-	 * @param array $input Validated input.
-	 * @return array
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::list_forms()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
 	 */
-	public static function list_forms( $input ) {
-		$page             = self::page( $input );
-		$query            = new WP_Query(
-			array(
-				'post_type'      => 'user_registration',
-				'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
-				'posts_per_page' => $page['per_page'] + 1,
-				'offset'         => ( $page['page'] - 1 ) * $page['per_page'],
-				'orderby'        => 'ID',
-				'order'          => 'ASC',
-				'no_found_rows'  => true,
-			)
-		);
-		$page['has_more'] = count( $query->posts ) > $page['per_page'];
-		foreach ( array_slice( $query->posts, 0, $page['per_page'] ) as $post ) {
-			if ( current_user_can( 'edit_post', $post->ID ) ) {
-				$page['items'][] = self::form( $post );
-			}
-		}
-		return $page;
+	public static function list_forms( ...$args ) {
+		return UR_Abilities_Forms::list_forms( ...$args );
 	}
 
 	/**
-	 * Read field definitions, never arbitrary field settings or defaults.
+	 * Run the get form ability.
 	 *
-	 * @param array $input Validated input.
-	 * @return array|WP_Error
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::get_form()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
 	 */
-	public static function get_form( $input ) {
-		$post = get_post( $input['id'] );
-		if ( ! $post || 'user_registration' !== $post->post_type || in_array( $post->post_status, array( 'trash', 'auto-draft' ), true ) ) {
-			return self::not_found();
-		}
-		$result           = self::form( $post );
-		$result['fields'] = array();
-		foreach ( ur_get_form_fields( $post->ID ) as $name => $field ) {
-			$settings           = isset( $field->general_setting ) ? $field->general_setting : new stdClass();
-			$result['fields'][] = array(
-				'name'     => (string) $name,
-				'type'     => isset( $field->field_key ) ? (string) $field->field_key : '',
-				'label'    => isset( $settings->label ) ? wp_strip_all_tags( (string) $settings->label ) : '',
-				'required' => isset( $settings->required ) && ur_string_to_bool( $settings->required ),
-			);
-		}
-		return $result;
+	public static function get_form( ...$args ) {
+		return UR_Abilities_Forms::get_form( ...$args );
 	}
 
 	/**
-	 * List members on this site only, including registration-only members.
+	 * Run the set form layout ability.
 	 *
-	 * @param array $input Validated input.
-	 * @return array
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::set_form_layout()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
 	 */
-	public static function list_members( $input ) {
-		$page             = self::page( $input );
-		$query            = new WP_User_Query(
-			self::member_query( $input ) + array(
-				'number' => $page['per_page'] + 1,
-				'offset' => ( $page['page'] - 1 ) * $page['per_page'],
-			)
-		);
-		$users            = $query->get_results();
-		$page['has_more'] = count( $users ) > $page['per_page'];
-		foreach ( array_slice( $users, 0, $page['per_page'] ) as $user ) {
-			$page['items'][] = self::member( $user );
-		}
-		return $page;
+	public static function set_form_layout( ...$args ) {
+		return UR_Abilities_Forms::set_form_layout( ...$args );
 	}
 
 	/**
-	 * Read a member's identity and membership subscriptions.
+	 * Run the list members ability.
 	 *
-	 * @param array $input Validated input.
-	 * @return array|WP_Error
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Members::list_members()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
 	 */
-	public static function get_member( $input ) {
-		$query = new WP_User_Query(
-			self::member_query( array() ) + array(
-				'include' => array( $input['id'] ),
-				'number'  => 1,
-			)
-		);
-		$users = $query->get_results();
-		if ( ! $users ) {
-			return self::not_found();
-		}
-		$result                         = self::member( $users[0] );
-		$result['membership_available'] = ur_check_module_activation( 'membership' ) && class_exists( '\WPEverest\URMembership\Admin\Repositories\MembersRepository' );
-		$result['subscriptions']        = array();
-		if ( $result['membership_available'] ) {
-			$repository    = new \WPEverest\URMembership\Admin\Repositories\MembersRepository();
-			$subscriptions = $repository->get_member_membership_by_id( $users[0]->ID );
-			foreach ( (array) $subscriptions as $subscription ) {
-				$result['subscriptions'][] = array(
-					'id'            => (int) $subscription['subscription_id'],
-					'membership_id' => (int) $subscription['post_id'],
-					'name'          => wp_strip_all_tags( $subscription['post_title'] ),
-					'status'        => (string) $subscription['status'],
-					'start_date'    => (string) $subscription['start_date'],
-					'expiry_date'   => (string) $subscription['expiry_date'],
-				);
-			}
-		}
-		return $result;
+	public static function list_members( ...$args ) {
+		return UR_Abilities_Members::list_members( ...$args );
 	}
 
 	/**
-	 * Count registrations using the same status resolver as member administration.
+	 * Run the list memberships ability.
 	 *
-	 * @param array $input Validated input.
-	 * @return array|WP_Error
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::list_memberships()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
 	 */
-	public static function get_registration_stats( $input ) {
-		$from  = isset( $input['date_from'] ) ? $input['date_from'] : gmdate( 'Y-m-d', strtotime( '-29 days' ) );
-		$to    = isset( $input['date_to'] ) ? $input['date_to'] : gmdate( 'Y-m-d' );
-		$start = DateTimeImmutable::createFromFormat( '!Y-m-d', $from, new DateTimeZone( 'UTC' ) );
-		$end   = DateTimeImmutable::createFromFormat( '!Y-m-d', $to, new DateTimeZone( 'UTC' ) );
-		if ( ! $start || ! $end || $start->format( 'Y-m-d' ) !== $from || $end->format( 'Y-m-d' ) !== $to || $end < $start || $start->diff( $end )->days > 92 ) {
-			return new WP_Error( 'ur_abilities_date_range', __( 'Use valid dates in ascending order spanning at most 93 days.', 'user-registration' ) );
-		}
-		$args = self::member_query( $input );
-		// Statistics count form registrations, excluding membership-only accounts.
-		$args['meta_query']  = array(
-			array(
-				'key'     => 'ur_form_id',
-				'value'   => isset( $input['form_id'] ) ? $input['form_id'] : 0,
-				'compare' => isset( $input['form_id'] ) ? '=' : '>',
-				'type'    => 'NUMERIC',
-			),
-		);
-		$args['date_query']  = array(
-			array(
-				'after'     => $from . ' 00:00:00',
-				'before'    => $to . ' 23:59:59',
-				'inclusive' => true,
-			),
-		);
-		$args['number']      = 1;
-		$args['count_total'] = true;
-		$query               = new WP_User_Query( $args );
-		$total               = (int) $query->get_total();
-		if ( $total > 10000 ) {
-			return new WP_Error( 'ur_abilities_stats_limit', __( 'More than 10000 registrations match. Narrow the dates or specify a form.', 'user-registration' ) );
-		}
-		$groups              = array();
-		$args['number']      = 500;
-		$args['count_total'] = false;
-		for ( $offset = 0; $offset < $total; $offset += 500 ) {
-			$args['offset'] = $offset;
-			$query          = new WP_User_Query( $args );
-			foreach ( $query->get_results() as $user ) {
-				$form_id = (int) get_user_meta( $user->ID, 'ur_form_id', true );
-				$status  = self::status( $user );
-				$date    = substr( $user->user_registered, 0, 10 );
-				$key     = $date . ':' . $form_id . ':' . $status;
-				if ( ! isset( $groups[ $key ] ) ) {
-					$groups[ $key ] = array(
-						'date'    => $date,
-						'form_id' => $form_id,
-						'status'  => $status,
-						'count'   => 0,
-					);
-				}
-				++$groups[ $key ]['count'];
-			}
-		}
-		ksort( $groups );
-		return array(
-			'date_from' => $from,
-			'date_to'   => $to,
-			'timezone'  => 'UTC',
-			'total'     => array_sum( array_column( $groups, 'count' ) ),
-			'groups'    => array_values( $groups ),
-		);
+	public static function list_memberships( ...$args ) {
+		return UR_Abilities_Plans::list_memberships( ...$args );
 	}
 
 	/**
-	 * Restrict user reads to registration members on the current site.
+	 * Run the list subscriptions ability.
 	 *
-	 * @param array $input Validated input.
-	 * @return array
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Subscriptions::list_subscriptions()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
 	 */
-	private static function member_query( $input ) {
-		$forms = array(
-			'key'     => 'ur_form_id',
-			'value'   => isset( $input['form_id'] ) ? $input['form_id'] : 0,
-			'compare' => isset( $input['form_id'] ) ? '=' : '>',
-			'type'    => 'NUMERIC',
-		);
-		return array(
-			'blog_id'     => get_current_blog_id(),
-			'orderby'     => 'ID',
-			'order'       => 'ASC',
-			'count_total' => false,
-			'meta_query'  => isset( $input['form_id'] ) ? array( $forms ) : array(
-				'relation' => 'OR',
-				$forms,
-				array(
-					'key'   => 'ur_registration_source',
-					'value' => 'membership',
-				),
-			),
-		);
+	public static function list_subscriptions( ...$args ) {
+		return UR_Abilities_Subscriptions::list_subscriptions( ...$args );
 	}
 
 	/**
-	 * Serialize non-sensitive form identity.
+	 * Run the list orders ability.
 	 *
-	 * @param WP_Post $post Form.
-	 * @return array
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Subscriptions::list_orders()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
 	 */
-	private static function form( $post ) {
-		return array(
-			'id'     => (int) $post->ID,
-			'title'  => wp_strip_all_tags( $post->post_title ),
-			'status' => $post->post_status,
-		);
+	public static function list_orders( ...$args ) {
+		return UR_Abilities_Subscriptions::list_orders( ...$args );
 	}
 
 	/**
-	 * Serialize only documented member fields.
+	 * Run the get order ability.
 	 *
-	 * @param WP_User $user Member.
-	 * @return array
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Subscriptions::get_order()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
 	 */
-	private static function member( $user ) {
-		$email_status = get_user_meta( $user->ID, 'ur_confirm_email', true );
-		return array(
-			'id'                  => (int) $user->ID,
-			'username'            => $user->user_login,
-			'email'               => $user->user_email,
-			'display_name'        => $user->display_name,
-			'registered_at'       => str_replace( ' ', 'T', $user->user_registered ) . 'Z',
-			'form_id'             => (int) get_user_meta( $user->ID, 'ur_form_id', true ),
-			'registration_status' => self::status( $user ),
-			'email_verified'      => '' === $email_status ? null : '1' === (string) $email_status,
-		);
+	public static function get_order( ...$args ) {
+		return UR_Abilities_Subscriptions::get_order( ...$args );
 	}
 
 	/**
-	 * Resolve current status without changing approval or triggering emails.
+	 * Run the get revenue summary ability.
 	 *
-	 * @param WP_User $user Member.
-	 * @return string
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Subscriptions::get_revenue_summary()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
 	 */
-	private static function status( $user ) {
-		$manager = new UR_Admin_User_Manager( $user );
-		$result  = $manager->get_user_status();
-		$value   = is_array( $result ) ? $result['user_status'] : $result;
-		$labels  = array(
-			'1'  => 'approved',
-			'0'  => 'pending',
-			'-1' => 'denied',
-		);
-		return isset( $labels[ (string) $value ] ) ? $labels[ (string) $value ] : 'unknown';
+	public static function get_revenue_summary( ...$args ) {
+		return UR_Abilities_Subscriptions::get_revenue_summary( ...$args );
 	}
 
 	/**
-	 * Initialize a page response.
+	 * Run the get member ability.
 	 *
-	 * @param array $input Validated input.
-	 * @return array
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Members::get_member()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
 	 */
-	private static function page( $input ) {
-		return array(
-			'items'    => array(),
-			'page'     => isset( $input['page'] ) ? $input['page'] : 1,
-			'per_page' => isset( $input['per_page'] ) ? $input['per_page'] : 20,
-			'has_more' => false,
-		);
+	public static function get_member( ...$args ) {
+		return UR_Abilities_Members::get_member( ...$args );
 	}
 
 	/**
-	 * Return a uniform missing-record error.
+	 * Run the preview approve member ability.
 	 *
-	 * @return WP_Error
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Members::preview_approve_member()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
 	 */
-	private static function not_found() {
-		return new WP_Error( 'ur_abilities_not_found', __( 'Registration record not found.', 'user-registration' ) );
+	public static function preview_approve_member( ...$args ) {
+		return UR_Abilities_Members::preview_approve_member( ...$args );
+	}
+
+	/**
+	 * Run the approve member ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Members::approve_member()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function approve_member( ...$args ) {
+		return UR_Abilities_Members::approve_member( ...$args );
+	}
+
+	/**
+	 * Run the preview deny member ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Members::preview_deny_member()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_deny_member( ...$args ) {
+		return UR_Abilities_Members::preview_deny_member( ...$args );
+	}
+
+	/**
+	 * Run the deny member ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Members::deny_member()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function deny_member( ...$args ) {
+		return UR_Abilities_Members::deny_member( ...$args );
+	}
+
+	/**
+	 * Run the resend verification email ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Members::resend_verification_email()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function resend_verification_email( ...$args ) {
+		return UR_Abilities_Members::resend_verification_email( ...$args );
+	}
+
+	/**
+	 * Run the get registration stats ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Members::get_registration_stats()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function get_registration_stats( ...$args ) {
+		return UR_Abilities_Members::get_registration_stats( ...$args );
+	}
+
+	/**
+	 * Run the preview assign membership ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Subscriptions::preview_assign_membership()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_assign_membership( ...$args ) {
+		return UR_Abilities_Subscriptions::preview_assign_membership( ...$args );
+	}
+
+	/**
+	 * Run the assign membership ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Subscriptions::assign_membership()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function assign_membership( ...$args ) {
+		return UR_Abilities_Subscriptions::assign_membership( ...$args );
+	}
+
+	/**
+	 * Run the preview extend subscription ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Subscriptions::preview_extend_subscription()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_extend_subscription( ...$args ) {
+		return UR_Abilities_Subscriptions::preview_extend_subscription( ...$args );
+	}
+
+	/**
+	 * Run the extend subscription ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Subscriptions::extend_subscription()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function extend_subscription( ...$args ) {
+		return UR_Abilities_Subscriptions::extend_subscription( ...$args );
+	}
+
+	/**
+	 * Run the preview cancel subscription ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Subscriptions::preview_cancel_subscription()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_cancel_subscription( ...$args ) {
+		return UR_Abilities_Subscriptions::preview_cancel_subscription( ...$args );
+	}
+
+	/**
+	 * Run the cancel subscription ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Subscriptions::cancel_subscription()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function cancel_subscription( ...$args ) {
+		return UR_Abilities_Subscriptions::cancel_subscription( ...$args );
+	}
+
+	/**
+	 * Run the preview delete member ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Members::preview_delete_member()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_delete_member( ...$args ) {
+		return UR_Abilities_Members::preview_delete_member( ...$args );
+	}
+
+	/**
+	 * Run the delete member ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Members::delete_member()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function delete_member( ...$args ) {
+		return UR_Abilities_Members::delete_member( ...$args );
+	}
+
+	/**
+	 * Run the preview delete membership ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::preview_delete_membership()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_delete_membership( ...$args ) {
+		return UR_Abilities_Plans::preview_delete_membership( ...$args );
+	}
+
+	/**
+	 * Run the delete membership ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::delete_membership()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function delete_membership( ...$args ) {
+		return UR_Abilities_Plans::delete_membership( ...$args );
+	}
+
+	/**
+	 * Run the preview delete membership group ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::preview_delete_membership_group()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_delete_membership_group( ...$args ) {
+		return UR_Abilities_Plans::preview_delete_membership_group( ...$args );
+	}
+
+	/**
+	 * Run the delete membership group ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::delete_membership_group()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function delete_membership_group( ...$args ) {
+		return UR_Abilities_Plans::delete_membership_group( ...$args );
+	}
+
+	/**
+	 * Run the preview delete subscription ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Subscriptions::preview_delete_subscription()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_delete_subscription( ...$args ) {
+		return UR_Abilities_Subscriptions::preview_delete_subscription( ...$args );
+	}
+
+	/**
+	 * Run the delete subscription ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Subscriptions::delete_subscription()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function delete_subscription( ...$args ) {
+		return UR_Abilities_Subscriptions::delete_subscription( ...$args );
+	}
+
+	/**
+	 * Run the get membership ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::get_membership()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function get_membership( ...$args ) {
+		return UR_Abilities_Plans::get_membership( ...$args );
+	}
+
+	/**
+	 * Run the preview create membership ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::preview_create_membership()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_create_membership( ...$args ) {
+		return UR_Abilities_Plans::preview_create_membership( ...$args );
+	}
+
+	/**
+	 * Run the create membership ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::create_membership()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function create_membership( ...$args ) {
+		return UR_Abilities_Plans::create_membership( ...$args );
+	}
+
+	/**
+	 * Run the preview update membership ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::preview_update_membership()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_update_membership( ...$args ) {
+		return UR_Abilities_Plans::preview_update_membership( ...$args );
+	}
+
+	/**
+	 * Run the update membership ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::update_membership()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function update_membership( ...$args ) {
+		return UR_Abilities_Plans::update_membership( ...$args );
+	}
+
+	/**
+	 * Run the list membership groups ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::list_membership_groups()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function list_membership_groups( ...$args ) {
+		return UR_Abilities_Plans::list_membership_groups( ...$args );
+	}
+
+	/**
+	 * Run the get membership group ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::get_membership_group()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function get_membership_group( ...$args ) {
+		return UR_Abilities_Plans::get_membership_group( ...$args );
+	}
+
+	/**
+	 * Run the preview create membership group ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::preview_create_membership_group()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_create_membership_group( ...$args ) {
+		return UR_Abilities_Plans::preview_create_membership_group( ...$args );
+	}
+
+	/**
+	 * Run the create membership group ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::create_membership_group()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function create_membership_group( ...$args ) {
+		return UR_Abilities_Plans::create_membership_group( ...$args );
+	}
+
+	/**
+	 * Run the preview update membership group ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::preview_update_membership_group()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_update_membership_group( ...$args ) {
+		return UR_Abilities_Plans::preview_update_membership_group( ...$args );
+	}
+
+	/**
+	 * Run the update membership group ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Plans::update_membership_group()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function update_membership_group( ...$args ) {
+		return UR_Abilities_Plans::update_membership_group( ...$args );
+	}
+
+	/**
+	 * Run the list form templates ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::list_form_templates()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function list_form_templates( ...$args ) {
+		return UR_Abilities_Forms::list_form_templates( ...$args );
+	}
+
+	/**
+	 * Run the create form ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::create_form()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function create_form( ...$args ) {
+		return UR_Abilities_Forms::create_form( ...$args );
+	}
+
+	/**
+	 * Run the add form field ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::add_form_field()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function add_form_field( ...$args ) {
+		return UR_Abilities_Forms::add_form_field( ...$args );
+	}
+
+	/**
+	 * Run the list invite codes ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::list_invite_codes()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function list_invite_codes( ...$args ) {
+		return UR_Abilities_Forms::list_invite_codes( ...$args );
+	}
+
+	/**
+	 * Run the create invite code ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::create_invite_code()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function create_invite_code( ...$args ) {
+		return UR_Abilities_Forms::create_invite_code( ...$args );
+	}
+
+	/**
+	 * Run the generate invite codes ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::generate_invite_codes()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function generate_invite_codes( ...$args ) {
+		return UR_Abilities_Forms::generate_invite_codes( ...$args );
+	}
+
+	/**
+	 * Run the link invite code ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::link_invite_code()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function link_invite_code( ...$args ) {
+		return UR_Abilities_Forms::link_invite_code( ...$args );
+	}
+
+	/**
+	 * Run the update invite code ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::update_invite_code()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function update_invite_code( ...$args ) {
+		return UR_Abilities_Forms::update_invite_code( ...$args );
+	}
+
+	/**
+	 * Run the preview delete invite codes ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::preview_delete_invite_codes()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_delete_invite_codes( ...$args ) {
+		return UR_Abilities_Forms::preview_delete_invite_codes( ...$args );
+	}
+
+	/**
+	 * Run the delete invite codes ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::delete_invite_codes()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function delete_invite_codes( ...$args ) {
+		return UR_Abilities_Forms::delete_invite_codes( ...$args );
+	}
+
+	/**
+	 * Run the import invite codes ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::import_invite_codes()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function import_invite_codes( ...$args ) {
+		return UR_Abilities_Forms::import_invite_codes( ...$args );
+	}
+
+	/**
+	 * Run the update form field ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::update_form_field()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function update_form_field( ...$args ) {
+		return UR_Abilities_Forms::update_form_field( ...$args );
+	}
+
+	/**
+	 * Run the preview remove form field ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::preview_remove_form_field()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_remove_form_field( ...$args ) {
+		return UR_Abilities_Forms::preview_remove_form_field( ...$args );
+	}
+
+	/**
+	 * Run the remove form field ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::remove_form_field()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function remove_form_field( ...$args ) {
+		return UR_Abilities_Forms::remove_form_field( ...$args );
+	}
+
+	/**
+	 * Run the move form field ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::move_form_field()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function move_form_field( ...$args ) {
+		return UR_Abilities_Forms::move_form_field( ...$args );
+	}
+
+	/**
+	 * Run the get form settings ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::get_form_settings()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function get_form_settings( ...$args ) {
+		return UR_Abilities_Forms::get_form_settings( ...$args );
+	}
+
+	/**
+	 * Run the preview update form settings ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::preview_update_form_settings()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_update_form_settings( ...$args ) {
+		return UR_Abilities_Forms::preview_update_form_settings( ...$args );
+	}
+
+	/**
+	 * Run the update form settings ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Forms::update_form_settings()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function update_form_settings( ...$args ) {
+		return UR_Abilities_Forms::update_form_settings( ...$args );
+	}
+
+	/**
+	 * Run the list modules ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Modules::list_modules()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function list_modules( ...$args ) {
+		return UR_Abilities_Modules::list_modules( ...$args );
+	}
+
+	/**
+	 * Run the enable module ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Modules::enable_module()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function enable_module( ...$args ) {
+		return UR_Abilities_Modules::enable_module( ...$args );
+	}
+
+	/**
+	 * Tell whether turning on a module needs a confirmation.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Modules::enable_module_needs_confirmation()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function enable_module_needs_confirmation( ...$args ) {
+		return UR_Abilities_Modules::enable_module_needs_confirmation( ...$args );
+	}
+
+	/**
+	 * Run the preview enable module ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Modules::preview_enable_module()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_enable_module( ...$args ) {
+		return UR_Abilities_Modules::preview_enable_module( ...$args );
+	}
+
+	/**
+	 * Run the preview disable module ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Modules::preview_disable_module()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_disable_module( ...$args ) {
+		return UR_Abilities_Modules::preview_disable_module( ...$args );
+	}
+
+	/**
+	 * Run the disable module ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Modules::disable_module()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function disable_module( ...$args ) {
+		return UR_Abilities_Modules::disable_module( ...$args );
+	}
+
+	/**
+	 * Run the list settings ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Site_Settings::list_settings()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function list_settings( ...$args ) {
+		return UR_Abilities_Site_Settings::list_settings( ...$args );
+	}
+
+	/**
+	 * Run the get setting ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Site_Settings::get_setting()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function get_setting( ...$args ) {
+		return UR_Abilities_Site_Settings::get_setting( ...$args );
+	}
+
+	/**
+	 * Run the setting needs confirmation ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Site_Settings::setting_needs_confirmation()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function setting_needs_confirmation( ...$args ) {
+		return UR_Abilities_Site_Settings::setting_needs_confirmation( ...$args );
+	}
+
+	/**
+	 * Run the get site assistant ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Site_Settings::get_site_assistant()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function get_site_assistant( ...$args ) {
+		return UR_Abilities_Site_Settings::get_site_assistant( ...$args );
+	}
+
+	/**
+	 * Run the preview update setting ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Site_Settings::preview_update_setting()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function preview_update_setting( ...$args ) {
+		return UR_Abilities_Site_Settings::preview_update_setting( ...$args );
+	}
+
+	/**
+	 * Run the update setting ability.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @see UR_Abilities_Site_Settings::update_setting()
+	 *
+	 * @param mixed ...$args Arguments of the ability callback.
+	 * @return mixed
+	 */
+	public static function update_setting( ...$args ) {
+		return UR_Abilities_Site_Settings::update_setting( ...$args );
 	}
 }

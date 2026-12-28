@@ -70,7 +70,7 @@ class RegistrationFormModule implements DependencyInterface {
 			$user_id      = get_current_user_id();
 			$user         = get_user_by( 'ID', $user_id );
 			$current_url  = home_url( add_query_arg( array(), $wp->request ) );
-			$display_name = ! empty( $user->data->display_name ) ? $user->data->display_name : $user->data->user_email;
+			$display_name = ur_escape_shortcodes( ! empty( $user->data->display_name ) ? $user->data->display_name : $user->data->user_email );
 			/* translators: 1: display name link 2: logout link */
 			return apply_filters(
 				'ur_register_pre_form_message',

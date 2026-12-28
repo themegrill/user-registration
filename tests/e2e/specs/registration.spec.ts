@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { ensureFirstRun, firstFormId, registerOn, registrationPageFor } from "../support/urm";
-import { deleteUserByEmail, loginAsAdmin, newVisitor } from "../support/wp";
+import { deleteUserByEmail, ensurePage, loginAsAdmin, newVisitor } from "../support/wp";
 
 /**
  * Ported from UR-Automation `02__form_settings` — "Validate User Approval and
@@ -85,6 +85,63 @@ test.describe("registration @fresh", () => {
       return (lighter + 0.05) / (darker + 0.05);
     });
     expect(ratio, "asterisk contrast against its background").toBeGreaterThanOrEqual(4.5);
+    await visitor.close();
+  });
+
+  /**
+   * @area    registration
+   * @tier    fresh
+   * @guards  user-registration-pro#2111
+   * @source  write-spec 2026-11-30
+   * @why     Input masks were applied to every .ur-masked-input on the page and
+   *          imported every data-inputmask* option, so markup in page content could
+   *          switch on colorMask and inject its mask string as HTML. Asserts that no
+   *          colormask wrapper or injected node appears, that a plain mask in a form
+   *          still applies, and that a hostile input inside a form is not coloured.
+   *          Deliberately does not pin which elements the plugin masks beyond that.
+   */
+  test("page content cannot switch on color masks or inject markup through input masks @fresh @registration", async ({ page, browser }) => {
+    await loginAsAdmin(page);
+    await ensureFirstRun(page);
+    const formId = await firstFormId(page);
+    const hostile = (flag: string) => `&lt;img src=x onerror=window.${flag}=1&gt;`;
+    const url = await ensurePage(page, {
+      slug: "qa-input-mask-markup",
+      title: "QA Input Mask Markup",
+      content: [
+        `<!-- wp:shortcode -->[user_registration_form id="${formId}"]<!-- /wp:shortcode -->`,
+        "<!-- wp:html -->",
+        `<textarea id="qa-mask-outside" class="ur-masked-input" data-inputmask="'mask': '${hostile("__qaMaskOutside")}'" data-inputmask-colormask="true">x</textarea>`,
+        `<div class="ur-frontend-form"><form onsubmit="return false">`,
+        `<input type="text" id="qa-mask-plain" class="ur-masked-input" data-inputmask="'mask':'(999) 999-9999'">`,
+        `<input type="text" id="qa-mask-hostile" class="ur-masked-input" data-inputmask="'mask': '${hostile("__qaMaskInside")}'" data-inputmask-colormask="true">`,
+        `</form></div>`,
+        "<!-- /wp:html -->",
+      ].join("\n"),
+    });
+
+    const visitor = await newVisitor(browser);
+    const guest = await visitor.newPage();
+    await guest.goto(url);
+    await expect(guest.locator("#qa-mask-plain")).toBeVisible();
+    // The injected image's onerror fires asynchronously, so give it time to run.
+    await guest.waitForTimeout(1000);
+
+    const state = await guest.evaluate(() => {
+      const masked = (id: string) => Boolean((document.getElementById(id) as any)?.inputmask);
+      return {
+        colorMasks: document.querySelectorAll(".im-colormask").length,
+        injectedImages: document.querySelectorAll('img[src="x"]').length,
+        executed: ["__qaMaskOutside", "__qaMaskInside"].filter((flag) => (window as any)[flag]),
+        outsideMasked: masked("qa-mask-outside"),
+        plainMasked: masked("qa-mask-plain"),
+      };
+    });
+    expect(state.executed, "mask strings from page content ran script").toEqual([]);
+    expect(state.colorMasks, "color mask wrappers created from page content").toBe(0);
+    expect(state.injectedImages, "mask string written into the page as markup").toBe(0);
+    expect(state.outsideMasked, "a field outside the plugin's forms was masked").toBe(false);
+    expect(state.plainMasked, "a plain mask inside a form stopped applying").toBe(true);
     await visitor.close();
   });
 });

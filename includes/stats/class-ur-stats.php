@@ -30,6 +30,8 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 
 		const OPTION_ONBOARDING_SNAPSHOT = 'urm_onboarding_snapshot';
 
+		const ONBOARDING_REPORT_EVENT = 'user_registration_send_onboarding_report';
+
 		/**
 		 * Constructor of the class.
 		 */
@@ -39,6 +41,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			}
 			add_action( 'init', array( $this, 'init_usage' ), 4 );
 			add_action( 'update_option_user_registration_allow_usage_tracking', array( $this, 'run_on_save' ), 10, 3 );
+			add_action( 'user_registration_getting_started_completed', array( $this, 'schedule_onboarding_report' ) );
 			add_filter( 'user_registration_logger_data', array( $this, 'get_logger_data' ) );
 
 			/**
@@ -267,6 +270,26 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		}
 
 		/**
+		 * Returns how many registration forms an AI assistant created, published or not.
+		 *
+		 * @since 5.3.4
+		 *
+		 * @return int
+		 */
+		public function get_ai_form_count() {
+			global $wpdb;
+
+			return (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(DISTINCT p.ID) FROM $wpdb->posts p INNER JOIN $wpdb->postmeta m ON m.post_id = p.ID WHERE p.post_type = %s AND p.post_status <> %s AND m.meta_key = %s",
+					'user_registration',
+					'trash',
+					'_ur_created_by_ai'
+				)
+			);
+		}
+
+		/**
 		 * Returns list of all active plugins.
 		 *
 		 * @return array
@@ -288,6 +311,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 					'is_premium'               => $is_premium,
 					'license_key'              => $is_premium ? $license_key : '',
 					'total_form_count'         => $this->get_form_count(),
+					'ai_form_count'            => $this->get_ai_form_count(),
 					'total_user_count'         => $this->get_user_count(),
 					'membership_form_users'    => $form_wise_users['membership_form_users'],
 					'normal_form_users'        => $form_wise_users['normal_form_users'],
@@ -438,6 +462,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		public function init_usage() {
 			if ( wp_doing_cron() ) {
 				add_action( 'user_registration_usage_stats_scheduled_events', array( $this, 'process' ) );
+				add_action( self::ONBOARDING_REPORT_EVENT, array( $this, 'send_onboarding_report' ) );
 			}
 		}
 
@@ -451,9 +476,10 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		 * @return mixed
 		 */
 		public function run_on_save( $old_value, $value, $option ) {
-			// Opting out removes the stored copy of the last report.
+			// Opting out removes the stored copy of the last report and Email Health usage counters.
 			if ( ! ur_string_to_bool( $value ) ) {
 				delete_option( 'user_registration_stats_last_data' );
+				delete_option( 'user_registration_email_health_stats' );
 			}
 
 			if ( $value !== $old_value && $value && ( false === get_option( self::LAST_RUN_STAMP ) ) ) {
@@ -461,6 +487,33 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			}
 
 			return $value;
+		}
+
+		/**
+		 * Queue a report for when the setup wizard finishes, outside the 14-day limit, so the complete onboarding data is not held back.
+		 * It runs on cron so the finish request does not wait on the tracking API and the report is the full one.
+		 *
+		 * @since x.x.x
+		 *
+		 * @return void
+		 */
+		public function schedule_onboarding_report() {
+			if ( $this->is_usage_allowed() ) {
+				wp_schedule_single_event( time(), self::ONBOARDING_REPORT_EVENT );
+			}
+		}
+
+		/**
+		 * Send the queued onboarding report if tracking is still allowed.
+		 *
+		 * @since x.x.x
+		 *
+		 * @return void
+		 */
+		public function send_onboarding_report() {
+			if ( $this->is_usage_allowed() ) {
+				$this->call_api();
+			}
 		}
 
 		/**
@@ -578,6 +631,21 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			return $onboarding;
 		}
 
+		/**
+		 * Get non-PII Email Health usage and SMTP snapshot data.
+		 *
+		 * @since 5.3.4
+		 *
+		 * @return array<string, mixed>
+		 */
+		public function get_email_health_data() {
+			if ( ! class_exists( 'UR_Email_Health' ) ) {
+				return array();
+			}
+
+			return UR_Email_Health::get_tracking_stats();
+		}
+
 
 		/**
 		 * Call API.
@@ -617,6 +685,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 				'product_info'      => $this->get_plugin_lists(),
 				'settings'          => array_merge( $this->get_global_settings(), $this->get_form_settings() ),
 				'onboarding'        => $this->get_onboarding_data(),
+				'email_health'      => $this->get_email_health_data(),
 			);
 
 			// Only the cron run builds the full report; module and opt-in saves send an empty payment health block.

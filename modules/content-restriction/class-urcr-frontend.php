@@ -55,10 +55,49 @@ class URCR_Frontend {
 
 		add_action( 'elementor/frontend/before_render', array( $this, 'urcr_elementor_before_section_render' ) );
 		add_action( 'elementor/frontend/after_render', array( $this, 'urcr_elementor_after_section_render' ) );
+		add_action( 'elementor/document/after_save', array( $this, 'strip_restricted_sections_from_saved_content' ) );
 
 		if ( shortcode_exists( 'urcr_restrict' ) ) {
 			$this->disable_elementor_element_cache();
 		}
+	}
+
+	/**
+	 * Rebuild the plain text Elementor stores in post_content without the restricted sections.
+	 *
+	 * Elementor writes every section into post_content when it saves, so a restricted section would otherwise
+	 * sit in the database in the clear for anything that reads post_content.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param \Elementor\Core\Base\Document $document Document that was just saved.
+	 */
+	public function strip_restricted_sections_from_saved_content( $document ) {
+		if ( ! class_exists( '\Elementor\Plugin' ) || ! is_object( $document ) || ! $document->get_post() ) {
+			return;
+		}
+
+		$elements = $document->get_elements_data();
+
+		if ( ! urcr_elementor_has_restricted_section( $elements ) ) {
+			return;
+		}
+
+		// Same parsing mode Elementor uses for its own plain text, so dynamic tags are not resolved into the copy.
+		$dynamic_tags = \Elementor\Plugin::$instance->dynamic_tags;
+		$parsing_mode = $dynamic_tags->get_parsing_mode();
+		$dynamic_tags->set_parsing_mode( \Elementor\Core\DynamicTags\Manager::MODE_REMOVE );
+
+		$plain_text = \Elementor\Plugin::$instance->db->get_plain_text_from_data( urcr_elementor_without_restricted_sections( $elements ) );
+
+		$dynamic_tags->set_parsing_mode( $parsing_mode );
+
+		wp_update_post(
+			array(
+				'ID'           => $document->get_post()->ID, // The saved post itself, as Elementor does, so an autosave never rewrites the live page.
+				'post_content' => $plain_text,
+			)
+		);
 	}
 
 	/**
@@ -67,14 +106,7 @@ class URCR_Frontend {
 	 * @return array List of access rule posts.
 	 */
 	private function get_all_access_rules() {
-		global $wpdb;
-		return $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT * FROM {$wpdb->posts} WHERE post_type = %s AND post_status = %s",
-				'urcr_access_rule',
-				'publish'
-			)
-		);
+		return urcr_get_access_rule_posts();
 	}
 
 	/**
@@ -240,8 +272,8 @@ class URCR_Frontend {
 
 						if ( ( true === $should_allow_access && 'access' === $access_control ) || ( false == $should_allow_access && 'restrict' === $access_control ) ) {
 							$access_granted = true;
-						} elseif ( ( true === $should_allow_access && 'restrict' === $access_control ) || ( false == $should_allow_access && 'access' === $access_control ) ) {
-
+						} elseif ( null === $restriction_rule && ( ( true === $should_allow_access && 'restrict' === $access_control ) || ( false == $should_allow_access && 'access' === $access_control ) ) ) {
+							// Rules come newest first, so the first one that keeps the visitor out decides what they see.
 							$restriction_rule = $access_rule;
 						}
 					}
@@ -325,13 +357,11 @@ class URCR_Frontend {
 	 * urcr_apply_content_restriction() flow to mutate.
 	 *
 	 * @param array $restriction_rule The matched restriction rule.
+	 * @param int   $post_id          ID of the page the rule targets, so the same-page redirect guard works. -1 when there is none.
 	 */
-	/**
-	 * Replace post content/excerpt with the restriction message on non-singular loops.
-	 */
-	private function apply_loop_content_restriction( $restriction_rule ) {
+	private function apply_loop_content_restriction( $restriction_rule, $post_id = -1 ) {
 		$placeholder = (object) array(
-			'ID'             => -1,
+			'ID'             => $post_id,
 			'post_title'     => '',
 			'post_content'   => '',
 			'post_excerpt'   => '',
@@ -344,7 +374,33 @@ class URCR_Frontend {
 
 		urcr_apply_content_restriction( $restriction_rule['actions'], $placeholder );
 
-		$styled_content = $placeholder->post_content;
+		$this->replace_loop_content( $placeholder->post_content );
+	}
+
+	/**
+	 * Apply the Posts page's own restriction settings to the blog index loop.
+	 *
+	 * @param mixed   $template  Template.
+	 * @param WP_Post $blog_page The page set as the Posts page.
+	 * @return mixed
+	 */
+	private function apply_loop_basic_restriction( $template, $blog_page ) {
+		$page               = clone $blog_page;
+		$page->post_content = '';
+
+		$template = $this->basic_restrictions_templates( $template, $page );
+
+		$this->replace_loop_content( $page->post_content );
+
+		return $template;
+	}
+
+	/**
+	 * Replace every loop post's content and excerpt with the restriction message.
+	 *
+	 * @param string $styled_content Restriction message. Nothing happens when empty.
+	 */
+	private function replace_loop_content( $styled_content ) {
 		if ( '' === $styled_content ) {
 			return;
 		}
@@ -440,9 +496,8 @@ class URCR_Frontend {
 				return $template;
 			}
 
-			$template = $this->basic_restrictions_templates( $template, $blog_page );
-
-			return $template;
+			// The blog index renders the loop posts, never the Posts page's own content.
+			return $this->apply_loop_basic_restriction( $template, $blog_page );
 		} else {
 			$template_class   = array( 'page-id-' . $blog_page->ID );
 			$custom_templates = apply_filters( 'user_registration_restrict_custom_templates', $template_class );
@@ -612,7 +667,12 @@ class URCR_Frontend {
 							$restriction_handled = apply_filters( 'urcr_restrict_page', false, $access_rule, $post );
 
 							if ( ! $restriction_handled ) {
-								urcr_apply_content_restriction( $access_rule['actions'], $post );
+								// The blog index renders the loop posts, never the Posts page's own content.
+								if ( is_home() && absint( get_option( 'page_for_posts' ) ) === $post_id ) {
+									$this->apply_loop_content_restriction( $access_rule, $post_id );
+								} else {
+									urcr_apply_content_restriction( $access_rule['actions'], $post );
+								}
 							}
 
 							do_action( 'urcr_post_content_restriction_applied', $access_rule, $post );
@@ -1103,42 +1163,10 @@ class URCR_Frontend {
 				continue;
 			}
 
-			$access_granted   = false;
-			$restriction_rule = null;
+			$decision         = urcr_find_deciding_rule( $access_rule_posts, $post );
+			$access_granted   = $decision['access_granted'];
+			$restriction_rule = $decision['restriction_rule'];
 
-			foreach ( $access_rule_posts as $access_rule_post ) {
-				$access_rule = json_decode( $access_rule_post->post_content, true );
-
-				// Verify if required params are available.
-				if ( empty( $access_rule['logic_map'] ) || empty( $access_rule['target_contents'] ) || empty( $access_rule['actions'] ) ) {
-					continue;
-				}
-				// Check if the logic map data is in array format.
-				if ( ! is_array( $access_rule['logic_map'] ) ) {
-					continue;
-				}
-				// Validate against empty variables.
-				if ( empty( $access_rule['logic_map']['conditions'] ) || empty( $access_rule['logic_map']['conditions'] ) ) {
-					continue;
-				}
-
-				if ( urcr_is_access_rule_enabled( $access_rule ) && urcr_is_action_specified( $access_rule ) ) {
-
-					$is_target = urcr_is_target_post( $access_rule['target_contents'], $post );
-
-					if ( true === $is_target ) {
-						$should_allow_access = urcr_is_allow_access( $access_rule['logic_map'], $post );
-
-						$access_control = isset( $access_rule['actions'][0]['access_control'] ) && ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
-
-						if ( ( true === $should_allow_access && 'access' === $access_control ) || ( false == $should_allow_access && 'restrict' === $access_control ) ) {
-							$access_granted = true;
-						} elseif ( ( true === $should_allow_access && 'restrict' === $access_control ) || ( false == $should_allow_access && 'access' === $access_control ) ) {
-							$restriction_rule = $access_rule;
-						}
-					}
-				}
-			}
 			if ( $access_granted ) {
 				continue;
 			}

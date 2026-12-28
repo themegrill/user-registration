@@ -241,6 +241,11 @@ class UR_Frontend_Form_Handler {
 				)
 			);
 
+			// Core's login and reset flows hash the slashed password, so slash it here to match.
+			if ( isset( $userdata['user_pass'] ) ) {
+				$userdata['user_pass'] = wp_slash( $userdata['user_pass'] );
+			}
+
 			$user_id = wp_insert_user( $userdata ); // Insert user data in users table.
 
 			if ( is_wp_error( $user_id ) ) {
@@ -355,6 +360,7 @@ class UR_Frontend_Form_Handler {
 					}
 				} elseif ( 'auto_login' === $login_option ) {
 					delete_transient( 'urm_pending_login_' . $user_id );
+					ur_clear_pending_member_session( $user_id );
 					wp_clear_auth_cookie();
 					$remember = apply_filters( 'user_registration_autologin_remember_user', false );
 					wp_set_auth_cookie( $user_id, $remember );
@@ -414,7 +420,7 @@ class UR_Frontend_Form_Handler {
 				$success_params = apply_filters( 'user_registration_success_params_before_send_json', $success_params, self::$valid_form_data, $form_id, $user_id );
 
 				$logger->debug(
-					sprintf( '[Form #%d] Success params:', $form_id ) . "\n" . wp_json_encode( $success_params, JSON_PRETTY_PRINT ),
+					sprintf( '[Form #%d] Success params:', $form_id ) . "\n" . wp_json_encode( array_diff_key( $success_params, array( 'checkout_token' => true ) ), JSON_PRETTY_PRINT ),
 					array(
 						'source'  => 'form-submission',
 						'form_id' => $form_id,
@@ -483,6 +489,10 @@ class UR_Frontend_Form_Handler {
 		foreach ( $post_content_array as $row_index => $row ) {
 			foreach ( $row as $grid_index => $grid ) {
 				foreach ( $grid as $field_index => $field ) {
+					// A blank slot saved in the form content is not a field, and callers read field_key unchecked.
+					if ( empty( $field->field_key ) ) {
+						continue;
+					}
 					$field_name = isset( $field->advance_setting->field_name ) ? $field->advance_setting->field_name : ( isset( $field->general_setting->field_name ) ? $field->general_setting->field_name : '' );
 					if ( 'confirm_user_pass' != $field_name ) {
 						array_push( $form_field_data_array, $field );
@@ -543,16 +553,18 @@ class UR_Frontend_Form_Handler {
 		$login_option = ur_get_user_login_option( $user_id );
 		update_user_meta( $user_id, 'ur_login_option', $login_option );
 
-		// Server-side payment-gate flag so login fails closed even if the client omits membership signals. UR-4811.
+		// Arm the payment gate from the saved form, not the request, so omitting the membership field cannot skip it. UR-4811.
 		if ( 'payment' === $login_option && function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) ) {
-			$hidden_fields = isset( $_POST['urcl_hide_fields'] ) ? (array) json_decode( wp_unslash( $_POST['urcl_hide_fields'] ), true ) : array();
-			foreach ( $valid_form_data as $field ) {
-				if ( isset( $field->extra_params['field_key'] ) && 'membership' === $field->extra_params['field_key'] ) {
-					if ( ! in_array( $field->field_name, $hidden_fields, true ) ) {
-						update_user_meta( $user_id, 'ur_requires_payment', 'yes' );
-					}
-					break;
+			foreach ( ur_get_form_fields( $form_id ) as $form_field ) {
+				if ( 'membership' !== $form_field->field_key ) {
+					continue;
 				}
+
+				// Only a membership field with conditional logic (its own or its row's) can be hidden, which leaves a plain account with nothing to pay.
+				if ( ! ur_is_field_hidden_by_conditional_logic( $form_field, $form_id ) ) {
+					update_user_meta( $user_id, 'ur_requires_payment', 'yes' );
+				}
+				break;
 			}
 		}
 
@@ -562,13 +574,8 @@ class UR_Frontend_Form_Handler {
 		$login_option = ur_get_user_login_option( $user_id );
 
 		if ( ! empty( $_POST['membership_type'] ) ) {
-			$hash = hash_hmac(
-				'sha256',
-				(string) $user_id,
-				wp_salt( 'auth' )
-			);
+			$hash = ur_start_pending_member_session( $user_id );
 
-			set_transient( 'urm_pending_login_' . $user_id, $hash, 2 * HOUR_IN_SECONDS );
 			// Bind the pending nopriv payment/auto-login flow to this browser session.
 			setcookie(
 				'urm_pending_login_' . $user_id,
