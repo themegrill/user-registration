@@ -74,8 +74,11 @@ if ( ! get_option( 'permalink_structure' ) ) {
 
 global $wpdb;
 wp_set_current_user( 1 );
-// This route overwrites a tester's settings, so it runs only on a site's first setup.
-if ( ! get_option( 'ur_qa_bootstrapped' ) ) {
+// This route overwrites a tester's settings, so it runs only on first setup or to remake a missing form or page.
+$qa_ready = get_option( 'ur_qa_bootstrapped' )
+	&& get_post( (int) get_option( 'user_registration_default_form_page_id' ) )
+	&& 'publish' === get_post_status( (int) get_option( 'user_registration_registration_page_id' ) );
+if ( ! $qa_ready ) {
 	$qa_response = rest_do_request( new WP_REST_Request( 'GET', '/user-registration/v1/getting-started' ) );
 	if ( $qa_response->is_error() ) {
 		WP_CLI::error( $qa_response->as_error()->get_error_message() );
@@ -129,7 +132,7 @@ $qa_trial   = $qa_plan(
 
 $qa_form = get_post( (int) get_option( 'user_registration_default_form_page_id' ) );
 if ( ! $qa_form ) {
-	WP_CLI::error( 'No default registration form. Reset the site, then run setup again.' );
+	WP_CLI::error( 'Setup could not create the default registration form. Check that user 1 is an administrator.' );
 }
 if ( false === strpos( $qa_form->post_content, '"field_key":"membership"' ) ) {
 	$qa_rows   = json_decode( $qa_form->post_content );
