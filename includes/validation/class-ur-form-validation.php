@@ -288,13 +288,14 @@ class UR_Form_Validation extends UR_Validation {
 			switch ( $field_key ) {
 				case 'user_email':
 				case 'email':
-					$form_data->value = sanitize_email( $form_data->value );
+					// A crafted request can send an array, which these sanitizers cannot take.
+					$form_data->value = is_scalar( $form_data->value ) ? sanitize_email( $form_data->value ) : '';
 					break;
 				case 'user_login':
 					$form_data->value = sanitize_user( $form_data->value );
 					break;
 				case 'user_url':
-					$form_data->value = esc_url_raw( $form_data->value );
+					$form_data->value = is_scalar( $form_data->value ) ? esc_url_raw( $form_data->value ) : '';
 					break;
 				case 'textarea':
 				case 'description':
@@ -321,7 +322,9 @@ class UR_Form_Validation extends UR_Validation {
 					$form_data->value = isset( $form_data->value ) ? $form_data->value : '';
 					break;
 				case 'checkbox':
-					$form_data->value = isset( $form_data->value ) ? wp_kses_post( $form_data->value ) : '';
+					$value = isset( $form_data->value ) ? $form_data->value : '';
+					// The browser sends a JSON string. An array is crafted, so hand the validator a value it rejects.
+					$form_data->value = is_scalar( $value ) ? wp_kses_post( $value ) : '[[]]';
 			}
 		}
 		/**
