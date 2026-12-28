@@ -1510,7 +1510,7 @@ class UR_Admin_Settings {
 								case 'local_currency':
 									ob_start();
 									CoreFunctions::render_local_currencies_table();
-									$settings .= '<div' . $display_condition_attrs . $display_condition_style . '>' . ob_get_clean() . '</div>';
+									$settings .= ob_get_clean();
 									break;
 
 								case 'tax_table':

@@ -816,7 +816,14 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 				return;
 			}
 
-			wp_safe_redirect( admin_url( 'admin.php?page=user-registration-settings&tab=' . $moved[ $tab ][0] . '&section=' . $moved[ $tab ][1] ) );
+			$url = admin_url( 'admin.php?page=user-registration-settings&tab=' . $moved[ $tab ][0] . '&section=' . $moved[ $tab ][1] );
+
+			// The Customize My Account add-on returns from the customizer to its Advanced Settings part.
+			if ( 'user-registration-customize-my-account' === $tab && isset( $_GET['section'] ) && 'advance-settings' === sanitize_key( wp_unslash( $_GET['section'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				$url .= '&part=advance-settings';
+			}
+
+			wp_safe_redirect( $url );
 			exit;
 		}
 
