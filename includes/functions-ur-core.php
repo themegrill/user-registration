@@ -10645,7 +10645,7 @@ if ( ! function_exists( 'get_login_form_settings' ) ) {
 								'css'               => '',
 								'default'           => '',
 								'display_condition' => array(
-									'field'    => 'user_registration_login_options_redirect_after_login',
+									'field'    => 'user_registration_login_options_redirect_after_logout',
 									'operator' => 'equals',
 									'value'    => 'internal-page',
 								),

@@ -86,7 +86,7 @@ if ( ! class_exists( 'UR_Settings_Payment' ) ) {
 		public function get_settings_callback( $settings ) {
 			global $current_section;
 			if ( ! in_array( $current_section, array( 'payment-method', 'store', 'tax-vat', 'invoices', 'payment-retry' ) ) ) {
-				return;
+				return $settings;
 			}
 			$general_settings       = $this->get_general_settings();
 			$paypal_settings        = $this->get_paypal_settings();

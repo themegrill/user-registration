@@ -395,6 +395,14 @@ if ( ! class_exists( 'UR_Settings_Email' ) ) :
 
 			$settings .= '<tr valign="top">';
 			$settings .= '<td class="ur_emails_wrapper" colspan="2">';
+			if ( ur_string_to_bool( get_option( 'user_registration_email_setting_disable_email', false ) ) ) {
+				$settings .= '<span class="ur-settings-notice ur-settings-notice--info">' . sprintf(
+					/* translators: 1: opening link tag, 2: closing link tag. */
+					esc_html__( 'All emails are turned off, so the switches below have no effect. %1$sTurn emails on%2$s', 'user-registration' ),
+					'<a href="' . esc_url( admin_url( 'admin.php?page=user-registration-settings&tab=email&section=general' ) ) . '">',
+					'</a>'
+				) . '</span>';
+			}
 			$settings .= '<table class="ur_emails widefat" cellspacing="0">';
 			$settings .= '<thead>';
 			$settings .= '<tr>';
