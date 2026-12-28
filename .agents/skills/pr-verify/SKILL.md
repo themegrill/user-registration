@@ -5,6 +5,8 @@ description: Mandatory cold, multi-file verification before creating a pull requ
 
 # PR verify
 
+For isolated low-risk work as defined in AGENTS.md, inspect the exact change and direct consumers, apply relevant file checks from section 4 and verify the outcome. Stop there if conclusive. No fetch, delegation or full checklist is needed unless scope or risk expands.
+
 Use this when creating or reviewing a PR. Form your own view from the code. Ignore the author's explanation of why the change is correct. When running `pr-verify` right after writing code in the same session, delegate it to a **fresh read-only subagent** (if your tool supports subagents) so it reviews cold without inheriting your reasoning.
 
 Do not inspect only added diff lines. Read each changed function in full, then search callers and callees.
@@ -19,11 +21,11 @@ git diff --name-only origin/develop...HEAD
 git status --porcelain
 ```
 
-Include uncommitted files. Then read those files. For a security-sensitive path, also read the functions they call.
+Include uncommitted files. Then read those files. For a security-sensitive path, also read the functions they call. For cross-repo review apply `.agents/skills/ur-code-review/SKILL.md` in the same pass. If already running it, return the checks to that review without restarting either skill. Keep the independent challenge separate.
 
 ## 2. Load the matching security notes
 
-Read `.agents/skills/ur-security/SKILL.md`. Then open only the references that match:
+Read `SECURITY.md` when present for reportability and `.agents/skills/ur-security/SKILL.md` for implementation pointers. Open each reference that matches the changed boundaries:
 
 | Changed paths | Also read |
 | --- | --- |
@@ -36,7 +38,7 @@ Read `.agents/skills/ur-security/SKILL.md`. Then open only the references that m
 In this order:
 
 - **Security.** Who can reach the code (logged out, which capability)? Input sanitized, output escaped late, `$wpdb->prepare()`, object ownership, `hash_equals()`, webhook verification before state changes, server-side price and plan, fail closed on gateway refusal. Match the change against the Patchstack catalog in the security skill.
-- **Contracts.** Renamed, removed, or re-signed hook, function, option, meta key, table, route, AJAX action, shortcode, or template `$args`. Dynamic hook names are in the contracts reference. Pro and add-ons are not in this checkout. Say so instead of guessing.
+- **Contracts.** Renamed, removed, or re-signed hook, function, option, meta key, table, route, AJAX action, shortcode, or template `$args`. Dynamic hook names are in the contracts reference. When sibling checkouts (`../user-registration-pro`, `../user-registration-*`) exist beside this repo, search them directly with `git grep` / `rg` (including indirect hooks and shared data shapes); list any missing or dirty repos honestly instead of guessing.
 - **Migrations.** A stored-value change without a versioned callback in `includes/class-ur-install.php`. A migration that is not idempotent.
 - **PHP 7.4 / WordPress 5.5.** Follow the compatibility floor in `AGENTS.md`.
 - **Generated files.** A hand-edit of `vendor/`, `*.min.js`, compiled CSS that has a sibling `.scss`, or `languages/*.pot`.
@@ -44,11 +46,13 @@ In this order:
 
 ## 4. Run the checks that match
 
-- **Behavior.** Reproduce the reported bug, or exercise the changed behavior, before calling the work done. Record what you ran and what you saw.
+- Changes to ur-qa tooling or instructions require `node --test .agents/skills/ur-qa/tools/test.mjs`. Exercise any affected CLI with both passing and rejected fixtures. Distinguish fixture results from product QA.
+- **Behavior.** Exercise the changed behavior through its normal entry point. For a trust-boundary change, select relevant allowed and denied cases by caller, resource ownership, feature state, and persisted data. Where a mutation can be retried or run concurrently, verify the resulting records and side effects. Record what ran and what happened. During a **Code Review** (`ur-code-review`), do not boot Local sites, Playground, browsers, or tunnels for this step — verify behavior statically and with fast isolated or CLI tests, and hand live runtime verification to `ur-qa`.
+- **Policy and skills.** For a documentation-only change, verify that referenced paths and regression names resolve and that the instructions match current code. When changing `SECURITY.md`, check each changed statement against the code it describes.
 - Changed `src/**/*.{js,jsx,ts,tsx}` or any `*.scss`: `pnpm exec prettier --check` on those files (`pnpm prettier` checks the same set). Changed `*.ts` or `*.tsx`: `pnpm typecheck`.
 - Changed `assets/**/*.js`: `pnpm exec grunt js`. Changed an `.scss` file that has a sibling `.css`: `pnpm exec grunt css`. Commit the `.css` and `-rtl.css` files grunt writes next to the SCSS. Do not commit `*.min.js` or `*.min.css`; release builds regenerate them. Never hand-edit generated files.
 - `php vendor/bin/phpcs -s -p` on changed PHP files only (if `vendor/bin/phpcs` is missing, run `composer install` first). Do not run `phpcbf` across a whole legacy file. Pre-existing violations on untouched lines are not part of this review; say so.
-- For each changed handler, `git grep -l <symbol> -- tests/security tests/e2e/specs` and run every matching case: `php tests/security/<case>.php`.
+- Search `git grep -l <symbol> -- tests/security tests/e2e/specs`, then check relevant tests named after the flow or denial condition. Run selected isolated PHP cases with their documented arguments and selected runtime specs with Playwright. Use runtime checks when the behavior depends on browser, WordPress, or integration state.
 - **A check that could not run means the gate is not passed.** Do not report "clean" if `phpcs`, a matching security test, prettier, typecheck, or a grunt rebuild was skipped or missing. If an existing `tests/security/` case already crashes on `origin/develop` from an outdated test double (pre-existing test rot, not caused by this PR), verify it fails identically on `origin/develop`, record it under **Not checked**, and do not mistake it for a PR regression.
 - Do not run the full Playwright suite unless asked. A spec that only wraps an isolated PHP case is `pnpm exec playwright test tests/e2e/specs/<file>`.
 
@@ -60,5 +64,7 @@ End with:
 
 - **Checked** — files, commands, and results you actually produced.
 - **Not checked** — Pro and add-on consumers, live e2e, or anything you did not run.
+
+If review or QA found a mistake in this change, fix it, then follow [learning](../ur-qa/references/learning.md).
 
 If you find nothing, say so and still give both lists. An unrelated vulnerability goes in its own section. Do not fold it into the change.
