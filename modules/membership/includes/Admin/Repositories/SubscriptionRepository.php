@@ -62,8 +62,6 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			);
 		}
 
-		$order = $this->orders_repository->get_order_by_subscription( $subscription_id );
-
 		$subscription_service = new SubscriptionService();
 		// An admin's cancel also ends a PayPal checkout that is still clearing, or its payment would undo the cancel.
 		$is_admin = current_user_can( 'manage_options' );
@@ -73,6 +71,9 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 				'message' => esc_html( SubscriptionService::clearing_cancel_failed_message() ),
 			);
 		}
+
+		// Read only now, because the step above can remove the newest order.
+		$order = $this->orders_repository->get_order_by_subscription( $subscription_id );
 
 		if ( 'canceled' === $subscription['status'] ) {
 			return array(

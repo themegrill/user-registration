@@ -35,7 +35,9 @@ namespace WPEverest\URMembership\Admin\Services {
 			return ! empty( $GLOBALS['clearing'] ); }
 		public function cancel_clearing_paypal_checkouts( $id, $except = '' ) {
 			$GLOBALS['checkouts_canceled'][] = $except;
-			$GLOBALS['clearing']             = ! empty( $GLOBALS['checkout_cancel_fails'] );
+			if ( isset( $GLOBALS['order_after_removal'] ) ) {
+				$GLOBALS['latest_order'] = $GLOBALS['order_after_removal']; }
+			$GLOBALS['clearing'] = ! empty( $GLOBALS['checkout_cancel_fails'] );
 			return ! $GLOBALS['clearing']; }
 		public static function clearing_cancel_failed_message() {
 			return 'could not be canceled'; }
@@ -1476,6 +1478,16 @@ namespace {
 	security_assert( false === $answer['status'] && '' === $GLOBALS['canceled_through'] && array() === $probe->updated, 'A cancel is not reported as done while the clearing checkout cannot be canceled' );
 	security_assert( true === $cancel_probe( true, 4, true )->delete_and_cancel_at_gateway( 3 ), 'A delete that could not end the checkout tells the admin to check the gateway' );
 	unset( $GLOBALS['checkout_cancel_fails'] );
+	$probe                          = $cancel_probe( true, 4, true );
+	$GLOBALS['order_after_removal'] = array(
+		'ID'             => 5,
+		'payment_method' => 'stripe',
+		'order_type'     => 'subscription',
+		'status'         => 'completed',
+	);
+	$probe->cancel_subscription_by_id( 3, false );
+	security_assert( 'stripe' === $GLOBALS['canceled_through'], 'A cancel is sent to the gateway of the order left after the checkout is removed' );
+	unset( $GLOBALS['order_after_removal'], $GLOBALS['latest_order'] );
 	$cancel_probe( true )->cancel_subscription_by_id( 3, false );
 	security_assert( array() === $GLOBALS['checkouts_canceled'], 'A member cancel does not cancel a checkout' );
 	security_assert( 'I-OLD' === $GLOBALS['clearing_except'], 'The checkout the cancel reaches anyway does not count' );
