@@ -1572,6 +1572,10 @@ class SubscriptionService {
 			if ( get_user_meta( $subscription['member_id'], $sent_key, true ) ) {
 				continue;
 			}
+			// PayPal may still collect a renewal it is retrying, so that membership has not ended yet.
+			if ( false !== ( new NewPaypalService() )->is_retrying_payment( $subscription['gateway_subscription_id'] ?? '' ) ) {
+				continue;
+			}
 			$email_service->send_email( $subscription, 'membership_ended' );
 			update_user_meta( $subscription['member_id'], $sent_key, $subscription['expiry_date'] );
 		}
@@ -1653,6 +1657,15 @@ class SubscriptionService {
 					);
 					continue;
 				}
+			}
+
+			// A declined PayPal renewal stays open while PayPal retries it; hold expiry if members stay active meanwhile.
+			if ( ! $pending_cancel_meta && 'paypal' === ( $order['payment_method'] ?? '' ) && 'active' === get_option( 'user_registration_payment_retry_user_status', 'active' ) && true === ( new NewPaypalService() )->is_retrying_payment( $subscription['gateway_subscription_id'] ?? '' ) ) {
+				ur_get_logger()->notice(
+					sprintf( '[Member ID #%d] Expiration held - PayPal is still retrying the renewal payment', $user_id ),
+					array( 'source' => 'urm-membership-expiration' )
+				);
+				continue;
 			}
 
 			// A pending-cancel subscription reaching its date is a cancellation, not a natural expiry.
@@ -1741,6 +1754,11 @@ class SubscriptionService {
 	 * Payment retry callback for a failed attempt.
 	 */
 	public function failed_payment_retry_callback( $subscription ) {
+		// PayPal retries a declined renewal by itself; the plugin's retry count must not cancel it first.
+		if ( 'paypal' === ( $subscription['payment_method'] ?? '' ) && false !== ( new NewPaypalService() )->is_retrying_payment( $subscription['sub_id'] ?? '' ) ) {
+			return;
+		}
+
 		$retry_count     = (int) get_user_meta( $subscription['member_id'], 'urm_is_payment_retrying', true );
 		$max_retry_count = (int) get_option( 'user_registration_payment_retry_count', 3 );
 

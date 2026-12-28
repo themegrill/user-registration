@@ -14,6 +14,8 @@ themegrill/user-registration-pro@develop:
     - uninstall.php
     - wpml-config.xml
     - tests/e2e
+    # The PHP case the synced PayPal failed-renewal spec runs.
+    - tests/security/paypal-failed-renewal.php
     # The PHP tests the synced abilities specs run. Listed one by one: Pro keeps its own tests/security/bootstrap.php.
     - tests/security/abilities-access.php
     - tests/security/abilities-activity-stubs.php
