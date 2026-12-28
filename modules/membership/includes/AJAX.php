@@ -468,7 +468,8 @@ class AJAX {
 		}
 		ur_membership_verify_nonce( 'ur_members' );
 		$members_ids = isset( $_POST['members_ids'] ) && is_string( $_POST['members_ids'] ) ? json_decode( wp_unslash( $_POST['members_ids'] ), true ) : null;
-		$members_ids = array_unique( array_filter( array_map( 'absint', (array) $members_ids ) ) );
+		// Numeric values only, because absint() would turn true or a nested array into user ID 1.
+		$members_ids = array_unique( array_filter( array_map( 'absint', array_filter( (array) $members_ids, 'is_numeric' ) ) ) );
 
 		if ( empty( $members_ids ) ) {
 			wp_send_json_error(

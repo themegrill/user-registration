@@ -150,6 +150,9 @@ $GLOBALS['can_delete'] = array( 7, 8 );
 $response = security_delete_members( array( 0, 'abc' ) );
 security_assert( ! $response->success && 422 === $response->status && array() === $GLOBALS['deleted'], 'Non-numeric IDs are rejected as missing' );
 
+$response = security_delete_members( array( true, array( 7 ) ) );
+security_assert( ! $response->success && 422 === $response->status && array() === $GLOBALS['deleted'], 'A boolean or nested value is not read as user ID 1' );
+
 $response = security_post_members( array( '7' ) );
 security_assert( ! $response->success && 422 === $response->status, 'An array posted as members_ids is rejected, not decoded' );
 
@@ -207,6 +210,27 @@ $GLOBALS['has_content'] = true;
 $screen->handle_actions();
 security_assert( 1 === count( $screen->errors ) && false !== strpos( $screen->errors[0]->get_error_message(), 'created orders' ) && array() === $GLOBALS['deleted'], 'The Members screen refuses the whole selection with a message' );
 $GLOBALS['has_content'] = false;
+
+class UR_Abilities_Error {
+	public static function conflict( $code, $message ) {
+		return new WP_Error( $code, $message ); }
+}
+class UR_Abilities_Common {
+	public static function not_found() {
+		return new WP_Error( 'missing', 'missing' ); }
+}
+class UR_Abilities_Guard {
+	public static function assert_not_protected_user( $user, $action ) {
+		return true; }
+}
+class WP_User_Query {
+	public function __construct( $args ) {}
+	public function get_results() {
+		return array( (object) array( 'ID' => 7 ) ); }
+}
+eval( 'class AbilityUnderTest { private static function member_query( $input ) { return array(); } public static ' . security_function( 'includes/class-ur-abilities-members.php', 'member_deletion' ) . '}' );
+$result = AbilityUnderTest::member_deletion( array( 'id' => 7 ) );
+security_assert( is_wp_error( $result ) && false !== strpos( $result->get_error_message(), 'created orders' ), 'The delete preview refuses instead of promising a delete' );
 
 $GLOBALS['multisite'] = true;
 security_assert( true === ( new UR_Admin_User_Manager( 7 ) )->delete(), 'Multisite keeps the user row, so removal from the site is not refused' );
