@@ -707,7 +707,7 @@ class SubscriptionService {
 				return array(
 					'response' => array(
 						'status'  => false,
-						'message' => __( 'Your current subscription cannot be canceled automatically, so you have not been charged. Please contact the site administrator.', 'user-registration' ),
+						'message' => __( 'Your current subscription cannot be canceled automatically right now, so you have not been charged. Please try again later or contact the site administrator.', 'user-registration' ),
 					),
 				);
 			}
