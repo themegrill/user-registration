@@ -8,7 +8,7 @@ import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gate, actions, report} from './policy.mjs';
 import {project, parseManifest, synced} from './project-pro.mjs';
-import {claim, create, free, install, listSites, parseEnvrc, release, reset, take, wp} from './site.mjs';
+import {claim, create, free, install, listSites, overview, parseEnvrc, release, reservation, reset, runningFirst, spare, states, take, wp} from './site.mjs';
 test('sync excludes directories on path boundaries',()=>{
   const header='themegrill/user-registration-pro@develop:\n    - ';
   const rules=parseManifest(header+'source: assets\n      exclude: |\n        js');
@@ -255,6 +255,27 @@ test('the report shows a result for every case',()=>{
   assert.equal(text.split('\n').filter(l=>/^\| \d/.test(l)).length,4);
   assert.match(report(run(),'a'),/QA result: ✅ PASS[^]*\| # \| Test \| Result \| What happened \|/);
 });
+test('the report answers fixed, regression and merge, marks old bugs and leaves out proven exclusions',()=>{
+  const base=run().cases[0], reported={...base,reported:true};
+  const ready=report({...run(),cases:[reported]},'a');
+  assert.match(ready,/Reported bug fixed:\*\* Yes[^]*New regression:\*\* None found[^]*Ready to merge:\*\* Yes/);
+  assert.doesNotMatch(report(run(),'a'),/Reported bug fixed/);
+  const unfixed=report({...run(),cases:[{...reported,result:'FAIL',confirmed:true,reason:'Still charges'}]},'a');
+  assert.match(unfixed,/Reported bug fixed:\*\* No[^]*Ready to merge:\*\* No[^]*Still charges \(seen: saved after reload\)/);
+  const broke=report({...run(),findings:[{key:'lost-form',type:'regression',confirmed:true,build:'a'}]},'a');
+  assert.match(broke,/New regression:\*\* Yes: lost-form/);
+  const r={...run(),products:['Free','Pro'],findings:[{key:'OLD',type:'existing',confirmed:true,baseEvidence:'base'}],
+    cases:[reported,{...base,id:'B',product:'Pro'},row(old),{...base,id:'C',product:'Free',scope:['form'],required:false,result:'N/A',reason:'Needs Pro'}]};
+  const text=report(r,'a');
+  assert.match(text,/1 failed \(old bug\)/);
+  assert.match(text,/⚠️ Old bug \| fails on base too \(seen: saved after reload\)/);
+  assert.doesNotMatch(text,/Needs Pro|Does not apply/);
+  assert.match(report({...run(),mode:'pre'},'a'),/Ready to send to code review:/);
+  const unproven=report({...run(),cases:[{...reported,result:'FAIL'}]},'a');
+  assert.match(unproven,/Reported bug fixed:\*\* Not proven/);
+  assert.match(report({...run(),cases:[{...base,result:'FAIL',confirmed:true}]},'a'),/New regression:\*\* Not determined/);
+  assert.match(text,/Tests for this change[^]*\| 1 \|[^]*Older bugs[^]*\| 3 \|/);
+});
 test('proposed actions use the same evidence check as the verdict',()=>{
   const none=()=>false;
   assert.equal(gate(run(),'a',none).verdict,'INCOMPLETE');
@@ -360,6 +381,25 @@ test('only the run that reserved a site can work on it',()=>{
     assert.equal(install(site+'@PR-1').status,0);
     assert.equal(cli('free',site+'@PR-1').status,0);
     assert.throws(()=>take('two words','normal',[{name:'qa',site,qa:true,kind:'normal'}]),/Name the run/);
+  } finally { rmSync(dir,{recursive:true}); }
+});
+test('list shows who holds a site, running sites go first and a free one is reused',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'ur-qa-'));
+  try {
+    const sites=['qa','qa2'].map(name=>{const site=join(dir,name);mkdirSync(join(site,'wp-content/plugins'),{recursive:true});writeFileSync(join(site,'wp-load.php'),'');claim(site);return {id:name,name,site,qa:true,kind:'normal'};});
+    const status={qa:'halted',qa2:'running'};
+    assert.deepEqual(runningFirst(sites,status).map(s=>s.name),['qa2','qa']);
+    take('PR-1','normal',runningFirst(sites,status));
+    const [qa,qa2]=overview(sites,status);
+    assert.equal(qa.use,'free');
+    assert.equal(qa.state,'halted');
+    assert.equal(qa2.use.run,'PR-1');
+    assert.equal(qa2.use.stale,false);
+    assert.equal(overview(sites)[0].state,'unknown');
+    assert.equal(reservation(sites[1].site,Date.now()+5*3_600_000).stale,true);
+    assert.equal(spare('qa3',sites).name,'qa');
+    assert.equal(spare('qa-ms',sites),undefined);
+    assert.deepEqual(await states(async()=>{throw Error('closed');}),{});
   } finally { rmSync(dir,{recursive:true}); }
 });
 test('the stable site holds released versions only',()=>{

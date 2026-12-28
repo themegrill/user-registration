@@ -66,7 +66,7 @@ function verifyPlan(r,current) {
     if(!item?.id||ids.has(item.id)) return ['Invalid planned case ID'];
     ids.add(item.id);
     const c=r.cases?.find(x=>x.id===item.id);
-    if(!c||c.supersededBy||['required','product','scope','steps','expected','method','real','kind','from'].some(k=>
+    if(!c||c.supersededBy||['required','product','scope','steps','expected','method','real','kind','from','reported'].some(k=>
       JSON.stringify(item[k])!==JSON.stringify(c[k]))) gaps.push('Plan changed: '+item.id);
   }
   return gaps;

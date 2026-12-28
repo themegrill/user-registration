@@ -46,6 +46,10 @@ If the mode is unclear, stay read-only on GitHub and ask before any write.
 - **INCOMPLETE:** no confirmed defect, but a required case is blocked, untested or unclear.
 - **PASS:** every required case passed on the exact current build, in every affected edition.
 
+Mark a case `required` only for what the issue, its acceptance criteria, the reviewer or a playbook's "must stay true" list ask. A check you add from your own reading is `required: false`; it still fails the run when the candidate breaks what works on base.
+
+Give one answer. Never write a merge recommendation that differs from the report's "Ready to merge" line.
+
 Release QA uses NO-GO, HOLD and GO. A deadline or a human accepting the risk does not change the verdict.
 
 ## Hard rules

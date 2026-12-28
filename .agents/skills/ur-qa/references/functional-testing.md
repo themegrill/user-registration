@@ -23,10 +23,10 @@ Before the first run, tell the user how many cases and build switches you plan. 
 
 ## Prepare the site
 
-**Use persistent QA sites.** Check `node .agents/skills/ur-qa/tools/site.mjs list`. Reuse plans, forms and sandbox settings.
-- Reserve an idle QA site with `site.mjs take RUN` (e.g. PR-1554). Announce the site and use the returned SITE@RUN for commands. Always finish with `site.mjs free SITE@RUN`.
+**Use persistent QA sites.** `node .agents/skills/ur-qa/tools/site.mjs list` shows each as running or halted and who holds it. Reuse plans, forms and sandbox settings. Use them only through `site.mjs`, which cannot see other use.
+- Reserve an idle QA site with `site.mjs take RUN` (e.g. PR-1554). Announce the site and use the returned SITE@RUN for commands. `take` gives a running site first and starts a halted one. Always finish with `site.mjs free SITE@RUN`; nothing frees it for you. A stale reservation may be a crashed run: ask the user before freeing it with that run's name.
 - If none is marked for QA, ask and wait for a choice. Recommend `site.mjs create qa` with Local running. Alternatives are Playground or an approved disposable site (`site.mjs claim NAME`, then take). Never claim working copies. Outside Local use the WordPress path. Windows needs UR_QA_WP_CLI pointing to wp-cli.phar.
-- One agent, site and reservation per concurrent PR. If busy, announce and create qa2 then qa3 as needed, then wait. Never share or release someone else's site.
+- One agent, site and reservation per concurrent PR. If busy, announce and create qa2 then qa3 as needed, then wait. `create` refuses while a site of that kind is free. Never share or release someone else's site.
 
 On QA only, manage plugins, users, members, orders and settings freely. Leave reusable fixtures in place.
 
@@ -94,7 +94,7 @@ npx @wp-playground/cli@3.1.53 server --port=FREE_PORT --blueprint=blueprint.json
 - Verify UI after reload/re-login, DB deltas including untouched fields, and external effects (mail with resolved tags, gateway, access). Check source for leaks and logs for PHP/DB errors, warnings, console and HTTP failures. On rejection verify no write, charge, grant or email.
 - Test keyboard, focus, labels, phone width and translations for UI. Explore double clicks, back/refresh/abandon and retry, zero prices, escaping, timezone, conflicting settings, duplicate jobs and races as relevant.
 - Seed legacy data on base before switching builds. Exercise upgraded customer accounts including deleted references and disabled add-ons per [upgrades](../playbooks/upgrades.md).
-- On a failure, repeat it from clean data, then run the same steps on the base build. That tells you whether the PR caused it.
+- On a failure, repeat it from clean data, then run the same steps on the base build and the released version (`qa-stable`). That tells you whether the PR caused it and whether users already have it. Do the same before you expect behaviour the issue does not state.
 - For a flaky result, keep the first failure and find the cause. A lucky retry is not a pass.
 - If you are blocked, ask for the exact resource, or give a person short steps, the expected result and the evidence to send back. Mark that case as tested by them.
 
@@ -104,6 +104,7 @@ npx @wp-playground/cli@3.1.53 server --port=FREE_PORT --blueprint=blueprint.json
 2. Name the most likely thing you missed: an old site, a second plan, another language, a module switched off, another edition. Test it.
 3. Open your evidence. Does it show the expected result, or only that a page loaded?
 4. Confirm the build did not change while you were testing.
+5. For a bug, run the reported case on `qa-stable` and say whether the released version has it.
 
 For payments, access, migrations, cross-addon changes and releases, run a fresh cold challenger (`urm-devil-advocate` or a fresh subagent) to derive break scenarios independently from the issue and diff *before* seeing your ledger or verdict. Otherwise do a skeptical self-check and note it in the report. Run every real gap it surfaces.
 
@@ -118,6 +119,8 @@ For each PASS, case before and after name distinct wordpress.php JSON snapshots 
 | Field | Rule |
 | --- | --- |
 | `test` | A short name for the case, as the report's reader would say it |
+| `reported` | `true` on the cases that reproduce the reported bug. The report's "fixed" answer comes from them. |
+| `note` | One plain sentence for the report: what happened and why. Write it for every case that did not pass. |
 | `actual` | Record the observed value independently in the same units as expected. PASS requires exact equality. Split complex assertions and retain raw proof. Never copy expected to force a match. |
 | `before`, `after`, each case's `build` | Equal the current build ID. After a new commit, rerun a passed case and update its row. |
 | `scope`, `products` | Every affected behavior, and every affected edition and add-on by name. Each behavior needs a passed case in each product. Where one does not apply, add an `N/A` case with the product, scope, reason and evidence. One case may cover several behaviors. |

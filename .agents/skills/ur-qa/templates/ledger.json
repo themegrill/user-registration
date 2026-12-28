@@ -22,6 +22,8 @@
   "cases": [
     {
       "id": "REG-1",
+      "reported": false,
+      "note": "",
       "test": "Register and confirm by email",
       "scope": ["registration-confirmation"],
       "product": "Free",

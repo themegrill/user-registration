@@ -8,6 +8,9 @@ import {basename,delimiter,join,resolve} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const CREATE_SECONDS=300;
+const START_SECONDS=120;
+const STALE_HOURS=4;
+const MS_PER_HOUR=3_600_000;
 const DNS_ATTEMPTS=45;
 const MARKER='wp-content/ur-qa-site.json';
 const SKIP=['.git','node_modules'];
@@ -29,7 +32,7 @@ export function listSites(file=localSites()) {
   if(!existsSync(file)) return [];
   return Object.values(JSON.parse(readFileSync(file,'utf8'))).map(s=>{
     const site=join(s.path.replace(/^~/,()=>homedir()),'app/public');
-    return {name:s.name,url:'https://'+s.domain,site,qa:existsSync(join(site,MARKER)),kind:isStable(site)?'stable':isMultisite(site)?'multisite':'normal'};
+    return {id:s.id,name:s.name,url:'https://'+s.domain,site,qa:existsSync(join(site,MARKER)),kind:isStable(site)?'stable':isMultisite(site)?'multisite':'normal'};
   });
 }
 
@@ -72,6 +75,52 @@ export async function create(name,kind='subdir',sites=listSites()) {
   throw Error('Local is still creating '+name+'. Look at the Local app.');
 }
 
+/** The reservation on a site, or null when it is free. Stale means no command used it for STALE_HOURS. */
+export function reservation(site,now=Date.now()) {
+  const file=join(site,BUSY);
+  if(!existsSync(file)) return null;
+  const busy=JSON.parse(readFileSync(file,'utf8')), used=busy.used||busy.since;
+  return {...busy,used,stale:now-Date.parse(used)>STALE_HOURS*MS_PER_HOUR};
+}
+
+/** Each site's status as Local reports it. Empty when the Local app is closed, so it shows as unknown. */
+export async function states(ask=local) {
+  try {return Object.fromEntries((await ask('{sites{id status}}')).sites.map(s=>[s.id,s.status]));}
+  catch {return {};}
+}
+
+/** What list prints: every QA site with its status and who holds it. */
+export const overview=(sites,status={},now=Date.now())=>sites.map(({id,...s})=>s.qa?{...s,state:status[id]||'unknown',use:reservation(s.site,now)||'free'}:s);
+
+/** Running sites first, so a run takes one that already answers. */
+export const runningFirst=(sites,status)=>[...sites].sort((a,b)=>(status[b.id]==='running')-(status[a.id]==='running'));
+
+/** A free QA site that could serve instead of a new one with this name. */
+export function spare(name,sites) {
+  const kind=name.startsWith('qa-ms')?'multisite':name.startsWith('qa-stable')?'stable':'normal';
+  return sites.find(s=>s.qa&&s.kind===kind&&!reservation(s.site));
+}
+
+/** Starts a stopped site in Local and waits until it runs. */
+async function start(id) {
+  await local('mutation($id:ID!){startSite(id:$id){id}}',{id});
+  for(let second=0;second<START_SECONDS;second++) {
+    await sleep(1000);
+    if((await states())[id]==='running') return;
+  }
+  throw Error('Local did not start the site. Start it in the Local app.');
+}
+
+/** Reserves a site with take() and starts it when Local has it stopped. */
+async function takeRunning(run,kind) {
+  const sites=listSites(), status=await states(), taken=take(run,kind,runningFirst(sites,status));
+  const {id}=sites.find(s=>s.site===taken.site);
+  if(!status[id]||status[id]==='running') return taken;
+  try {await start(id);}
+  catch(error) {rmSync(join(taken.site,BUSY),{force:true});throw error;}
+  return {...taken,started:true};
+}
+
 /** Reserves the first idle QA site for one run, so two runs never change the same site. */
 export function take(run,kind='normal',sites=listSites()) {
   if(!RUN.test(run||'')) throw Error('Name the run without spaces, such as PR-1554');
@@ -85,8 +134,8 @@ export function take(run,kind='normal',sites=listSites()) {
       return {use:s.name+'@'+run,site:s.site};
     } catch(error) {
       if(error.code!=='EEXIST') throw error;
-      const busy=JSON.parse(readFileSync(file,'utf8'));
-      taken.push(s.name+' is used by '+busy.run+' since '+busy.since);
+      const busy=reservation(s.site);
+      taken.push(s.name+' is used by '+busy.run+' since '+busy.since+(busy.stale?' (unused for '+STALE_HOURS+' hours or more: ask the user before freeing it)':''));
     }
   }
   throw Error('Every QA site is busy: '+taken.join('; ')+'. Create the next one, or wait.');
@@ -274,6 +323,10 @@ export function reserved(name='') {
   if(!existsSync(file)) throw Error('Reserve it first: site.mjs take RUN');
   const busy=JSON.parse(readFileSync(file,'utf8'));
   if(busy.run!==run) throw Error('This site is used by '+busy.run+'. Name your own as SITE@RUN.');
+  // Rename so a parallel list or take never reads a half-written file.
+  const next=file+'.'+process.pid;
+  writeFileSync(next,JSON.stringify({...busy,used:new Date().toISOString()}));
+  renameSync(next,file);
   return site;
 }
 
@@ -287,12 +340,16 @@ if(import.meta.url===pathToFileURL(process.argv[1]||'').href) {
   const [cmd,name,...rest]=process.argv.slice(2);
   const print=value=>console.log(JSON.stringify(value,null,2));
   const run={
-    list:()=>print(listSites()),
-    create:async()=>print(await create(name,rest[0])),
+    list:async()=>print(overview(listSites(),await states())),
+    create:async()=>{
+      const idle=spare(name||'',listSites());
+      if(idle&&!rest.includes('--new')) throw Error(idle.name+' is free. Reserve it with take RUN. To create another anyway, add --new.');
+      print(await create(name,rest.find(a=>a!=='--new')));
+    },
     claim:()=>print(claim(find(name),rest[0]==='stable')),
     release:()=>print(release(reserved(name),rest)),
     install:()=>print(install(reserved(name),rest[0],rest[1]&&resolve(rest[1]))),
-    take:()=>print(take(name,rest[0])),
+    take:async()=>print(await takeRunning(name,rest[0])),
     free:()=>print(free(reserved(name))),
     reset:()=>print(reset(reserved(name))),
     https:()=>print(https(reserved(name))),
@@ -301,7 +358,7 @@ if(import.meta.url===pathToFileURL(process.argv[1]||'').href) {
     wp:()=>process.stdout.write(wp(reserved(name),rest)),
     tunnel:()=>tunnel(reserved(name)),
   }[cmd];
-  if(!run) throw Error('Use list, create qa2|qa-ms [subdomain]|qa-stable, claim SITE [stable] or take RUN [multisite|stable]. Then, with the SITE@RUN that take prints: install SITE@RUN PLUGIN_FOLDER BUILD_DIR, release SITE@RUN [PLUGIN_FOLDER...], or setup, tunnel, close, https, reset, free or wp SITE@RUN ARGS');
+  if(!run) throw Error('Use list, create qa2|qa-ms [subdomain]|qa-stable [--new], claim SITE [stable] or take RUN [multisite|stable]. Then, with the SITE@RUN that take prints: install SITE@RUN PLUGIN_FOLDER BUILD_DIR, release SITE@RUN [PLUGIN_FOLDER...], or setup, tunnel, close, https, reset, free or wp SITE@RUN ARGS');
   try {await run();}
   catch(error) {console.error(String(error.stderr||'').trim()||'Error: '+error.message);process.exitCode=1;}
 }
