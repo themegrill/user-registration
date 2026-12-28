@@ -235,18 +235,27 @@ class OrderService {
 				$prev_subscription_data = json_decode( get_user_meta( $user_id, 'urm_previous_subscription_data', true ), true );
 				$next_subscription_data = json_decode( get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );
 				$membership_process     = urm_get_membership_process( $user_id );
-				$order_membership_id    = absint( $order['post_id'] ?? 0 );
 				// get_order_detail() returns the membership ID as post_id, not item_id.
-				$is_renewing  = $order_membership_id > 0 && ! empty( $membership_process['renew'] ) && in_array( $order_membership_id, array_map( 'absint', $membership_process['renew'] ), true );
-				$prev_item_id = absint( $prev_subscription_data['item_id'] ?? 0 );
-				$next_item_id = absint( $next_subscription_data['membership'] ?? 0 );
-				// Match the pending upgrade target so a stale abandoned upgrade cannot overwrite a renewal.
-				$is_upgrading = ! $is_renewing
-					&& $order_membership_id > 0
+				$order_membership_id   = absint( $order['post_id'] ?? 0 );
+				$prev_item_id          = absint( $prev_subscription_data['item_id'] ?? 0 );
+				$next_item_id          = absint( $next_subscription_data['membership'] ?? 0 );
+				$next_order_id         = absint( $next_subscription_data['order_id'] ?? 0 );
+				$matches_upgrade_order = 0 === $next_order_id || $next_order_id === absint( $order_id );
+				// Check the pending upgrade order before renewals so a stale renew marker cannot block an upgrade.
+				$is_upgrading              = $order_membership_id > 0
 					&& $prev_item_id > 0
 					&& $next_item_id === $order_membership_id
+					&& $matches_upgrade_order
 					&& ! empty( $membership_process['upgrade'] )
 					&& isset( $membership_process['upgrade'][ $prev_item_id ] );
+				$members_subscription_repo = new MembersSubscriptionRepository();
+				$member_subscription       = $is_upgrading ? false : $members_subscription_repo->get_subscription_data_by_subscription_id( $subscription_id );
+				$sub_item_id               = absint( $member_subscription['item_id'] ?? 0 );
+				$is_renewing               = ! $is_upgrading
+					&& $order_membership_id > 0
+					&& $sub_item_id === $order_membership_id
+					&& ! empty( $membership_process['renew'] )
+					&& in_array( $order_membership_id, array_map( 'absint', $membership_process['renew'] ), true );
 
 				if ( $is_upgrading ) {
 					$subscription_data           = $subscription_service->prepare_upgrade_subscription_data( $next_subscription_data['membership'], $next_subscription_data['member_id'], $next_subscription_data );
@@ -282,9 +291,7 @@ class OrderService {
 				}
 
 				if ( $is_renewing ) {
-					$members_subscription_repo      = new MembersSubscriptionRepository();
 					$membership_repository          = new MembershipRepository();
-					$member_subscription            = $members_subscription_repo->get_subscription_data_by_subscription_id( $subscription_id );
 					$membership                     = $membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
 					$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
 					$membership_metas['post_title'] = $membership['post_title'];

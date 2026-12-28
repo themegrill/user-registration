@@ -115,6 +115,11 @@ namespace WPEverest\URMembership\Payment\Admin {
 			if ( ! empty( $GLOBALS['fail_sub_update'] ) ) {
 				return false;
 			}
+			if ( isset( $GLOBALS['sub_update_return'] ) ) {
+				$ret = $GLOBALS['sub_update_return'];
+				unset( $GLOBALS['sub_update_return'] );
+				return $ret;
+			}
 			$GLOBALS['sub_updates'][] = array( $subscription_id, $data );
 			if ( isset( $GLOBALS['subscriptions'][ $subscription_id ] ) ) {
 				$GLOBALS['subscriptions'][ $subscription_id ] = array_merge( $GLOBALS['subscriptions'][ $subscription_id ], $data );
@@ -561,4 +566,124 @@ namespace {
 	$GLOBALS['fail_sub_update'] = false;
 	security_assert( false === $fail_result['status'] && in_array( 'ROLLBACK', $GLOBALS['db_queries'], true ), 'Subscription update failure rolls back and returns false' );
 	security_assert( array( 42 ) === $GLOBALS['umeta'][14]['urm_membership_process']['renew'] && 0 === count( $GLOBALS['actions'] ), 'Subscription update failure does not clear renew or fire user_registration_membership_renewed' );
+
+	// Case 10: Stale abandoned renew marker for Plan 99 must not block a legitimate Bank Transfer upgrade 42 -> 99.
+	$GLOBALS['upgrade_sub_calls']  = 0;
+	$GLOBALS['actions']            = array();
+	$GLOBALS['umeta']              = array(
+		15 => array(
+			'urm_membership_process'         => array(
+				'renew'   => array( 99 ),
+				'upgrade' => array( 42 => array( 'to' => 99 ) ),
+			),
+			'urm_previous_subscription_data' => json_encode( array( 'item_id' => 42 ) ),
+			'urm_next_subscription_data'     => json_encode(
+				array(
+					'membership' => 99,
+					'member_id'  => 15,
+					'order_id'   => 509,
+				)
+			),
+		),
+	);
+	$GLOBALS['subscriptions'][109] = array(
+		'ID'                => '109',
+		'user_id'           => '15',
+		'item_id'           => '42',
+		'status'            => 'active',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$GLOBALS['order_details'][509] = array(
+		'order_id'        => '509',
+		'post_id'         => '99',
+		'user_id'         => '15',
+		'subscription_id' => '109',
+		'payment_method'  => 'bank',
+		'status'          => 'pending',
+		'trial_status'    => 'off',
+		'total_amount'    => '25.00',
+	);
+
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][509], '109' );
+	security_assert( 1 === $GLOBALS['upgrade_sub_calls'] && 99 === $GLOBALS['subscriptions'][109]['item_id'], 'Stale renew marker for target plan does not block a legitimate upgrade' );
+	security_assert( empty( $GLOBALS['umeta'][15]['urm_membership_process']['upgrade'] ) && ! isset( $GLOBALS['umeta'][15]['urm_next_subscription_data'] ), 'Upgrade with stale renew marker still clears upgrade process metadata' );
+	security_assert( 0 === count( $GLOBALS['actions'] ), 'Upgrade with stale renew marker does not fire user_registration_membership_renewed' );
+
+	// Case 11: Stale upgrade 42 -> 99 (order 500) must not block a genuine renewal of Plan 99 (order 510).
+	$GLOBALS['upgrade_sub_calls']  = 0;
+	$GLOBALS['actions']            = array();
+	$GLOBALS['umeta']              = array(
+		16 => array(
+			'urm_membership_process'         => array(
+				'renew'   => array( 99 ),
+				'upgrade' => array( 42 => array( 'to' => 99 ) ),
+			),
+			'urm_previous_subscription_data' => json_encode( array( 'item_id' => 42 ) ),
+			'urm_next_subscription_data'     => json_encode(
+				array(
+					'membership' => 99,
+					'member_id'  => 16,
+					'order_id'   => 500,
+				)
+			),
+		),
+	);
+	$GLOBALS['subscriptions'][110] = array(
+		'ID'                => '110',
+		'user_id'           => '16',
+		'item_id'           => '99',
+		'status'            => 'active',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$GLOBALS['order_details'][510] = array(
+		'order_id'        => '510',
+		'post_id'         => '99',
+		'user_id'         => '16',
+		'subscription_id' => '110',
+		'payment_method'  => 'bank',
+		'status'          => 'pending',
+		'trial_status'    => 'off',
+		'total_amount'    => '25.00',
+	);
+	$expected_month_extended       = ( new DateTime( $future_next_billing ) )->modify( '+1 month' )->format( 'Y-m-d 00:00:00' );
+
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][510], '110' );
+	security_assert( 0 === $GLOBALS['upgrade_sub_calls'] && $expected_month_extended === $GLOBALS['subscriptions'][110]['next_billing_date'], 'Stale upgrade with a different order_id does not hijack a genuine renewal of the same target plan' );
+	security_assert( array() === $GLOBALS['umeta'][16]['urm_membership_process']['renew'], 'Genuine renewal clears its plan from renew even when a stale upgrade shares the plan ID' );
+
+	// Case 12: Zero-row no-op update (0, not false) on a same-day renewal still commits and extends dates.
+	$GLOBALS['sub_update_return']  = 0;
+	$GLOBALS['db_queries']         = array();
+	$GLOBALS['umeta']              = array(
+		17 => array(
+			'urm_membership_process' => array(
+				'renew'   => array( 42 ),
+				'upgrade' => array(),
+			),
+		),
+	);
+	$GLOBALS['subscriptions'][111] = array(
+		'ID'                => '111',
+		'user_id'           => '17',
+		'item_id'           => '42',
+		'status'            => 'active',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$GLOBALS['order_details'][511] = array(
+		'order_id'        => '511',
+		'post_id'         => '42',
+		'user_id'         => '17',
+		'subscription_id' => '111',
+		'payment_method'  => 'bank',
+		'status'          => 'pending',
+		'trial_status'    => 'off',
+		'total_amount'    => '10.00',
+	);
+
+	$noop_result = make_runner()->approve_payment_status( $GLOBALS['order_details'][511], '111' );
+	security_assert( true === $noop_result['status'] && in_array( 'COMMIT', $GLOBALS['db_queries'], true ), 'Zero-row subscription update does not roll back a valid renewal' );
+	security_assert( $expected_extended === $GLOBALS['subscriptions'][111]['next_billing_date'], 'Zero-row subscription update still advances next_billing_date' );
 }
