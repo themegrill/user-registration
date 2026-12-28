@@ -7,7 +7,9 @@ const results = ['PASS','FAIL','BLOCKED','NOT TESTED','NEEDS CLARIFICATION','N/A
 // Fail closed: a value other than false or true is an unsettled suspicion.
 const unsettled = item => ![undefined,null,false,true].includes(item.security);
 const sensitive = item => item.security===true || unsettled(item) || item.type==='security';
+/** True when any part of the run must stay off public GitHub. */
 export const privateRun = r => sensitive(r) || (r.cases||[]).some(sensitive) || (r.findings||[]).some(sensitive);
+/** Returns the verdict for a ledger and the reasons it cannot pass. */
 export function gate(r,current,proof=()=>true,retired=new Set(),unverified=new Set()) {
   const found=proof.found??proof;
   const gaps=proof.verifyPlan?.(r,current)??[], notRun=[], release=r.mode==='release';
@@ -103,6 +105,7 @@ export function report(r,current,found=()=>true) {
   return [`**QA result: ${icon} ${verdict}**`,'',`**${cases.length} test${cases.length===1?'':'s'}:** ${counts.join(', ')}`,'',row(head),row(head.map(()=>'---')),
     ...cases.map((c,i)=>row([i+1,cell(c.test||c.steps),...(many?[cell(c.product)]:[]),label(c)[0],cell(c.result==='PASS'||c.result==='FAIL'?c.actual:c.reason||c.actual)]))].join('\n');
 }
+/** Lists the GitHub writes a finished run still needs. */
 export function actions(r,current,proof=()=>true,result=gate(r,current,proof)) {
   if(privateRun(r)||r.mode!=='formal'||r.codeReview!==true||!filled(current)||current!==r.before||current!==r.after) return [];
   const out=[], seen=new Set();

@@ -369,6 +369,7 @@ test('the stable site holds released versions only',()=>{
     const paths={};
     for(const name of ['qa','qa-stable']) {const site=paths[name]=join(dir,name,'app/public');mkdirSync(join(site,'wp-content/plugins'),{recursive:true});writeFileSync(join(site,'wp-load.php'),'');claim(site,name==='qa-stable');}
     writeFileSync(local,JSON.stringify(Object.fromEntries(Object.keys(paths).map(name=>[name,{name,domain:name+'.local',path:join(dir,name)}]))));
+    claim(paths['qa-stable']);
     const sites=listSites(local);
     assert.equal(take('PR-1','normal',sites).use,'qa@PR-1');
     assert.throws(()=>take('PR-2','normal',sites),/busy/);

@@ -10,6 +10,7 @@ function safe(path) {
     throw Error('Unsupported tree path '+path);
   return path;
 }
+/** Reads the Free to Pro sync rules from the manifest text. */
 export function parseManifest(body){
   const rows=body.split(/\r?\n/).filter(s=>s.trim()&&!s.trim().startsWith('#'));
   const target=rows.shift();
@@ -27,10 +28,12 @@ export function parseManifest(body){
   if(!paths.length)throw Error('Empty sync manifest');
   return {target,paths,exclusions};
 }
+/** Tells whether the sync rules copy a path. */
 export function synced(p,rules){
   const matches=prefix=>p===prefix||p.startsWith(prefix+'/');
   return rules.paths.some(matches)&&!rules.exclusions.some(matches);
 }
+/** Builds a temporary Pro copy with the Free changes applied. */
 export function project(base,head,pro,rules){
   const tree=new Map(pro),applied=[],excluded=[],drift=[],already=[];
   for(const p of new Set([...base.keys(),...head.keys()])){

@@ -74,14 +74,21 @@ if ( ! get_option( 'permalink_structure' ) ) {
 
 global $wpdb;
 wp_set_current_user( 1 );
-rest_do_request( new WP_REST_Request( 'GET', '/user-registration/v1/getting-started' ) );
+// This route overwrites a tester's settings, so it runs only on a site's first setup.
+if ( ! get_option( 'ur_qa_bootstrapped' ) ) {
+	$qa_response = rest_do_request( new WP_REST_Request( 'GET', '/user-registration/v1/getting-started' ) );
+	if ( $qa_response->is_error() ) {
+		WP_CLI::error( $qa_response->as_error()->get_error_message() );
+	}
+	update_option( 'user_registration_payment_currency', 'USD' );
+	update_option( 'ur_qa_bootstrapped', 1 );
+}
 
 $qa_modules = array_merge( (array) get_option( 'user_registration_enabled_features', array() ), array( 'user-registration-membership', 'user-registration-content-restriction' ) );
 $qa_options = array(
 	'user_registration_enabled_features'           => array_values( array_unique( $qa_modules ) ),
 	'user_registration_content_restriction_enable' => 'yes',
 	'user_registration_global_paypal_mode'         => 'test',
-	'user_registration_payment_currency'           => 'USD',
 	'user_registration_thank_you_page_id'          => $qa_page( 'thank-you', 'Thank You', '[user_registration_membership_thank_you]' ),
 	'users_can_register'                           => 1,
 );
@@ -120,17 +127,11 @@ $qa_trial   = $qa_plan(
 	)
 );
 
-$qa_form = current(
-	get_posts(
-		array(
-			'post_type'   => 'user_registration',
-			'numberposts' => 1,
-			'orderby'     => 'ID',
-			'order'       => 'ASC',
-		)
-	)
-);
-if ( $qa_form && false === strpos( $qa_form->post_content, '"field_key":"membership"' ) ) {
+$qa_form = get_post( (int) get_option( 'user_registration_default_form_page_id' ) );
+if ( ! $qa_form ) {
+	WP_CLI::error( 'No default registration form. Reset the site, then run setup again.' );
+}
+if ( false === strpos( $qa_form->post_content, '"field_key":"membership"' ) ) {
 	$qa_rows   = json_decode( $qa_form->post_content );
 	$qa_rows[] = array(
 		array(

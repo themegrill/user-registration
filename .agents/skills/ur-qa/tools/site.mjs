@@ -38,7 +38,7 @@ export function claim(site,stable=false) {
   if(!existsSync(join(site,'wp-load.php'))) throw Error('Not a WordPress folder: '+site);
   const copies=readdirSync(pluginDir(site)).filter(name=>isWorkingCopy(pluginDir(site,name)));
   if(copies.length) throw Error('This site holds a working copy of '+copies.join(', ')+'. Pick or create another site.');
-  writeFileSync(join(site,MARKER),JSON.stringify({purpose:'UR QA site. Anything here may be changed or deleted by QA.',stable,claimed:new Date().toISOString()},null,2)+'\n');
+  writeFileSync(join(site,MARKER),JSON.stringify({purpose:'UR QA site. Anything here may be changed or deleted by QA.',stable:stable||isStable(site),claimed:new Date().toISOString()},null,2)+'\n');
   return {site,qa:true};
 }
 
