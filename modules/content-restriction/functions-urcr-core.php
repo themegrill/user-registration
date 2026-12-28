@@ -831,43 +831,12 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 				}
 			}
 
-			$is_whole_site_restriction    = false;
-			$whole_site_access_restricted = ur_string_to_bool( get_option( 'user_registration_content_restriction_whole_site_access', false ) );
-
-			if ( $whole_site_access_restricted ) {
-				$is_whole_site_restriction = true;
-			} else {
-				$access_rule_posts = get_posts(
-					array(
-						'numberposts' => - 1,
-						'post_status' => 'publish',
-						'post_type'   => 'urcr_access_rule',
-					)
-				);
-
-				foreach ( $access_rule_posts as $access_rule_post ) {
-					$access_rule = json_decode( $access_rule_post->post_content, true );
-					if ( urcr_is_access_rule_enabled( $access_rule ) && ! empty( $access_rule['target_contents'] ) && is_array( $access_rule['target_contents'] ) ) {
-						$types = wp_list_pluck( $access_rule['target_contents'], 'type' );
-						if ( in_array( 'whole_site', $types, true ) ) {
-							$is_whole_site_restriction = true;
-							break;
-						}
-					}
-				}
-			}
+			$is_whole_site_restriction = urcr_is_whole_site_restricted();
 
 			$preview = '';
 			if ( 'preview' === $paywall['style'] && ! $is_whole_site_restriction && $target_post->ID > 0 ) {
 				if ( ! urcr_is_main_singular( $target_post->ID ) ) {
-					ob_start();
-					urcr_get_template(
-						'paywall-list-teaser.php',
-						array(
-							'teaser' => urcr_get_paywall_preview( $target_post, 1 ),
-						)
-					);
-					$target_post->post_content = ob_get_clean();
+					$target_post->post_content = urcr_build_paywall_teaser( $target_post );
 					$target_post->post_excerpt = '';
 					urcr_paywall_teaser_posts( $target_post->ID, $target_post->post_content );
 
@@ -2349,8 +2318,8 @@ function urcr_get_paywall_settings( $action ) {
  * Another block or loop on the same page can load its own copy of the post with the full text, so lists must
  * output the teaser kept here and never the text they were given.
  *
- * @param int    $post_id Post ID to remember. Leave empty to only read.
- * @param string $teaser  Teaser markup.
+ * @param int         $post_id Post ID to remember. Leave empty to only read.
+ * @param string|null $teaser  Teaser markup, or null when the post has none.
  *
  * @return array Teasers, keyed by blog and post ID.
  * @since x.x.x
@@ -2366,9 +2335,10 @@ function urcr_paywall_teaser_posts( $post_id = 0, $teaser = '' ) {
 }
 
 /**
- * Get the list teaser of a restricted post.
+ * Get the list teaser of a restricted post, whichever list on the page shows it.
  *
  * Feeds and REST responses never get it, so the syndication restriction keeps blanking those.
+ * A post viewed on its own page has the full paywall instead, and a password protected post shows nothing.
  *
  * @param int $post_id Post ID.
  *
@@ -2376,10 +2346,84 @@ function urcr_paywall_teaser_posts( $post_id = 0, $teaser = '' ) {
  * @since x.x.x
  */
 function urcr_get_paywall_teaser( $post_id ) {
-	$teasers = urcr_paywall_teaser_posts();
-	$key     = get_current_blog_id() . ':' . absint( $post_id );
+	$post_id = absint( $post_id );
 
-	return isset( $teasers[ $key ] ) && ! is_feed() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ? $teasers[ $key ] : null;
+	if ( ! $post_id || is_feed() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || urcr_is_main_singular( $post_id ) || post_password_required( $post_id ) ) {
+		return null;
+	}
+
+	$key     = get_current_blog_id() . ':' . $post_id;
+	$teasers = urcr_paywall_teaser_posts();
+
+	if ( ! array_key_exists( $key, $teasers ) ) {
+		// Saved as "none" first, so a block inside the teaser that asks for the same post cannot loop.
+		urcr_paywall_teaser_posts( $post_id, null );
+		$teasers = urcr_paywall_teaser_posts( $post_id, urcr_find_paywall_teaser( $post_id ) );
+	}
+
+	return $teasers[ $key ];
+}
+
+/**
+ * Work out the list teaser of a post that is not part of the main query, such as a post list on a normal page.
+ *
+ * @param int $post_id Post ID.
+ *
+ * @return string|null Teaser markup, or null when no rule shows this visitor a preview of the post.
+ * @since x.x.x
+ */
+function urcr_find_paywall_teaser( $post_id ) {
+	$post = get_post( $post_id );
+
+	// Restriction settings saved on the post itself replace the rules, and those have no preview.
+	if ( ! $post instanceof WP_Post || ur_string_to_bool( get_post_meta( $post_id, 'urcr_meta_override_global_settings', true ) ) ) {
+		return null;
+	}
+
+	$decision = urcr_find_deciding_rule( urcr_get_published_access_rules(), $post );
+
+	if ( $decision['access_granted'] || null === $decision['restriction_rule'] ) {
+		return null;
+	}
+
+	$action  = $decision['restriction_rule']['actions'][0];
+	$paywall = urcr_get_paywall_settings( $action );
+
+	if ( empty( $action['type'] ) || 'message' !== $action['type'] || 'preview' !== $paywall['style'] || urcr_is_whole_site_restricted() || urcr_is_content_access_granted( $post ) ) {
+		return null;
+	}
+
+	return urcr_build_paywall_teaser( $post );
+}
+
+/**
+ * Build the list teaser of a restricted post: its first paragraph.
+ *
+ * @param WP_Post $post Restricted post.
+ *
+ * @return string
+ * @since x.x.x
+ */
+function urcr_build_paywall_teaser( $post ) {
+	ob_start();
+	urcr_get_template(
+		'paywall-list-teaser.php',
+		array(
+			'teaser' => urcr_get_paywall_preview( $post, 1 ),
+		)
+	);
+
+	return ob_get_clean();
+}
+
+/**
+ * Whether the whole site is restricted, by the global setting or by a rule. Previews are off then.
+ *
+ * @return bool
+ * @since x.x.x
+ */
+function urcr_is_whole_site_restricted() {
+	return ur_string_to_bool( get_option( 'user_registration_content_restriction_whole_site_access', false ) ) || urcr_has_whole_site_access_rule();
 }
 
 /**
@@ -2698,7 +2742,7 @@ function urcr_prepend_locked_icon( $html ) {
  * @since x.x.x
  */
 function urcr_add_locked_icon_to_excerpt( $excerpt ) {
-	if ( wp_is_block_theme() || null === urcr_get_paywall_teaser( get_the_ID() ) ) {
+	if ( ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) || null === urcr_get_paywall_teaser( get_the_ID() ) ) {
 		return $excerpt;
 	}
 

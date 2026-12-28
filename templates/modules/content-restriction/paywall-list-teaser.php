@@ -14,4 +14,4 @@ $teaser = isset( $teaser ) ? $teaser : '';
 
 $teaser = wp_kses_post( $teaser );
 
-echo wp_is_block_theme() ? $teaser : urcr_prepend_locked_icon( $teaser ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above, the icon is escaped inside.
+echo function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ? $teaser : urcr_prepend_locked_icon( $teaser ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above, the icon is escaped inside.

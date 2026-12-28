@@ -70,7 +70,26 @@ function get_queried_object_id() {
 	return $GLOBALS['queried_object_id'] ?? 0; }
 
 eval( security_function( 'modules/content-restriction/functions-urcr-core.php', 'urcr_is_allow_access' ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
-foreach ( array( 'urcr_paywall_teaser_posts', 'urcr_get_paywall_teaser', 'urcr_get_paywall_teaser_excerpt' ) as $name ) {
+function ur_string_to_bool( $value ) {
+	return in_array( $value, array( true, '1', 'yes', 'on', 'true' ), true ); }
+function post_password_required( $post ) {
+	return in_array( (int) $post, $GLOBALS['password_posts'] ?? array(), true ); }
+function get_post_meta( $id, $key, $single ) {
+	return $GLOBALS['override'][ $id ] ?? ''; }
+function urcr_get_published_access_rules() {
+	return array(); }
+function urcr_find_deciding_rule( $rules, $post ) {
+	return array(
+		'access_granted'   => false,
+		'restriction_rule' => $GLOBALS['rules'][ $post->ID ] ?? null,
+	); }
+function urcr_is_whole_site_restricted() {
+	return ! empty( $GLOBALS['whole_site'] ); }
+function urcr_build_paywall_teaser( $post ) {
+	// A block inside the teaser can ask for the same post again.
+	urcr_get_paywall_teaser( $post->ID );
+	return "<p>Teaser {$post->ID}.</p>"; }
+foreach ( array( 'urcr_paywall_teaser_posts', 'urcr_get_paywall_teaser', 'urcr_find_paywall_teaser', 'urcr_get_paywall_settings', 'urcr_is_main_singular', 'urcr_get_paywall_teaser_excerpt' ) as $name ) {
 	eval( security_function( 'modules/content-restriction/functions-urcr-core.php', $name ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 }
 require dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-syndication-restriction.php';
@@ -150,6 +169,61 @@ security_assert(
 	false !== strpos( URCR_Syndication_Restriction::filter_content( 'Secret body' ), 'Members only.' ),
 	'Secondary query inside a singular page still restricts inaccessible posts'
 );
+
+// A list on a normal page or static homepage: no main query ever built a teaser for these posts.
+$preview_rule = array(
+	'actions' => array(
+		array(
+			'type'    => 'message',
+			'paywall' => array( 'style' => 'preview' ),
+		),
+	),
+);
+$card_rule    = array( 'actions' => array( array( 'type' => 'message' ) ) );
+$redirect     = $preview_rule;
+
+$redirect['actions'][0]['type'] = 'redirect';
+
+$GLOBALS['blog_id']        = 4;
+$GLOBALS['restricted'][4]  = array( 11, 12, 13, 14, 15, 17 );
+$GLOBALS['rules']          = array(
+	11 => $preview_rule,
+	12 => $card_rule,
+	13 => $redirect,
+	14 => $preview_rule,
+	15 => $preview_rule,
+	16 => $preview_rule,
+	17 => $preview_rule,
+);
+$GLOBALS['override']       = array( 14 => '1' );
+$GLOBALS['password_posts'] = array( 15 );
+foreach ( range( 11, 17 ) as $id ) {
+	$GLOBALS['posts'][ $id ] = new WP_Post( $id );
+}
+$list_content = static function ( $id ) {
+	$GLOBALS['post'] = $GLOBALS['posts'][ $id ];
+	return URCR_Syndication_Restriction::filter_content( 'Secret body' );
+};
+security_assert( 'Teaser 11.' === URCR_Syndication_Restriction::filter_excerpt( 'Secret excerpt', 11 ), 'A list on a normal page shows the teaser as excerpt' );
+security_assert( '<p>Teaser 11.</p>' === $list_content( 11 ), 'A list on a normal page shows the teaser as content' );
+foreach ( array(
+	12 => 'A rule without a preview',
+	13 => 'A redirect rule',
+	14 => 'A post with its own restriction settings',
+	15 => 'A password protected post',
+) as $id => $name ) {
+	security_assert( '' === URCR_Syndication_Restriction::filter_excerpt( 'Secret excerpt', $id ), "$name has no teaser excerpt" );
+	security_assert( false !== strpos( $list_content( $id ), 'Members only.' ), "$name keeps the restriction message" );
+}
+security_assert( 'Secret body' === $list_content( 16 ), 'A visitor with access gets the full post in a list' );
+$GLOBALS['whole_site'] = true;
+security_assert( '' === URCR_Syndication_Restriction::filter_excerpt( 'Secret excerpt', 17 ), 'No teaser while the whole site is restricted' );
+$GLOBALS['whole_site']        = false;
+$GLOBALS['queried_object_id'] = 11;
+security_assert( null === urcr_get_paywall_teaser( 11 ), 'A post on its own page has no list teaser' );
+$GLOBALS['queried_object_id'] = 2;
+$GLOBALS['blog_id']           = 1;
+$GLOBALS['post']              = $GLOBALS['posts'][1];
 
 // Re-entry while building the restriction message returns empty without recursing.
 $inner_result                = null;
