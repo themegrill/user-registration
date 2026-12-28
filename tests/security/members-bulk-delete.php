@@ -180,6 +180,12 @@ $response                = security_delete_members( array( 7, 8 ) );
 security_assert( ! $response->success && 409 === $response->status && array() === $GLOBALS['deleted'], 'Members who created orders for others are not deleted' );
 security_assert( 1 === count( $wpdb->lookups ) && false !== strpos( $wpdb->lookups[0], 'created_by IN( 7,8 ) AND user_id <> created_by' ), 'The order lookup covers every selected member' );
 
+// The content message points at the WordPress Users screen, so an order creator must get the order message first.
+$GLOBALS['has_content'] = true;
+$response               = security_delete_members( array( 7, 8 ) );
+security_assert( ! $response->success && false !== strpos( $response->data['message'], 'created orders' ), 'An order creator who also owns content is not sent to the Users screen' );
+$GLOBALS['has_content'] = false;
+
 // Other callers of the repository get the same protection as the AJAX handler.
 $GLOBALS['actions'] = array();
 $repository         = new \SecurityMembers\MembersRepository();

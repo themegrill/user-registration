@@ -491,20 +491,20 @@ class AJAX {
 			}
 		}
 
-		// Deleting a user also deletes their posts and links, so leave that choice to the Users screen.
-		if ( \UR_Admin_User_Manager::users_have_content( $members_ids ) ) {
+		if ( \UR_Admin_User_Manager::users_created_orders_for_others( $members_ids ) ) {
 			wp_send_json_error(
 				array(
-					'message' => __( 'One or more selected members own posts or links. Delete them from the Users screen to choose what happens to that content.', 'user-registration' ),
+					'message' => __( 'One or more selected members created orders for other members, so they cannot be deleted.', 'user-registration' ),
 				),
 				409
 			);
 		}
 
-		if ( \UR_Admin_User_Manager::users_created_orders_for_others( $members_ids ) ) {
+		// Deleting a user also deletes their posts and links, so leave that choice to the Users screen.
+		if ( \UR_Admin_User_Manager::users_have_content( $members_ids ) ) {
 			wp_send_json_error(
 				array(
-					'message' => __( 'One or more selected members created orders for other members, so they cannot be deleted.', 'user-registration' ),
+					'message' => __( 'One or more selected members own posts or links. Delete them from the Users screen to choose what happens to that content.', 'user-registration' ),
 				),
 				409
 			);
