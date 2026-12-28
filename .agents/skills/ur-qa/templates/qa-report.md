@@ -1,24 +1,22 @@
 # QA report
 
-Written for developers and the product owner. Lead with the result, use plain words, and leave out ledger terms. Keep the parts below in this order. `qa.mjs report LEDGER.json CURRENT_BUILD_ID` prints the result line, the counts and the table from the ledger. Paste them as they are, so every test shows whether it passed.
+Written for developers and the product owner. Lead with the result, use plain words, and leave out ledger terms. Keep the parts below in this order. `qa.mjs report LEDGER.json CURRENT_BUILD_ID` prints the result line, the three answers, the counts, any blocking problems and the tables from the ledger. Paste them as they are. Write each case's `note` first: it is what the reader sees. Give each older bug its issue number there. Separate verified candidate results, base reproduction and released impact. Keep improvements separate from defects.
 
 ```markdown
 <!-- ur-qa-report: assignment identifier -->
 **QA result: ❌ FAIL** for #PR at `commit`
 
-One or two sentences: does the change do what the issue asks, and what is the most serious problem?
+**Reported bug fixed:** Yes
 
-**9 tests:** 6 passed, 2 failed, 1 not tested
+**New regression:** Yes, duplicate order after retry
 
-| # | Test | Result | What happened |
-| --- | --- | --- | --- |
-| 1 | Sign up with PayPal, manual renewal | ❌ Fail | Paid $10, stays Pending. #123 |
-| 2 | Sign up with PayPal, automatic renewal | ✅ Pass | Active, content opens |
+**Ready to merge:** No
+
+One or two sentences: the most serious problem.
+
+The counts and tables from `qa.mjs report`: tests for this change, older bugs and open questions.
 
 Screenshots of the failures, or of the main result when all passed.
-
-### Older bugs found on the way
-Numbered, one line each with its issue. The base build does the same, so they do not block this change. Leave the section out when there are none.
 
 ### Not tested
 What was not covered and why. Never leave this out. If everything planned ran, name the nearest thing you did not cover.
@@ -28,6 +26,7 @@ What was not covered and why. Never leave this out. If everything planned ran, n
 **Next:** what happens now, such as the card's new status, and that a new commit needs a retest.
 ```
 
+- **Show it, do not only say it.** Every failure a person can see gets a screenshot in the report and in its issue, with the base build beside it for a regression. Upload with `gh issue comment NUMBER --attach './file.png#what it shows'` (`issue create` takes it too), then reread the post and check the image is there. Hide names, emails, site addresses and keys. A failure with nothing to see, such as billing, gets the record or log lines instead. If an upload fails, say so in the report.
 - Several PRs or gateways: start with a table of PR, tested commit, passed and failed, then one test table for each.
 - Releases use GO, NO-GO or HOLD.
 - Do not invent coverage percentages. If a person accepts a known risk, say who did. It is not a pass.
