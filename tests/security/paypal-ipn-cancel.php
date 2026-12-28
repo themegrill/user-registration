@@ -66,6 +66,7 @@ namespace {
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'is_pending_paypal_subscription_order' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'recurring_payment_uses_stored_paypal_id' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'get_merchant_email' )
+		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'send_checkout_emails' )
 		. '}'
 	);
 
@@ -90,6 +91,7 @@ namespace {
 		$GLOBALS['repo']                          = array(
 			'get_member_orders'                        => $order,
 			'retrieve'                                 => $order,
+			'complete_pending_order'                   => 'pending' === $order['status'],
 			'get_single_membership_by_ID'              => array(
 				'meta_value' => json_encode(
 					array(

@@ -606,6 +606,34 @@ class PaypalService {
 	}
 
 	/**
+	 * Send the payment emails and, once per member, the registration emails for a settled checkout.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param EmailService $email_service Email service.
+	 * @param array        $email_data    Data gathered from the IPN's subscription and membership.
+	 * @param int|string   $order_id      Order the checkout settled.
+	 * @param int|string   $member_id     Member who checked out.
+	 * @return void
+	 */
+	private function send_checkout_emails( $email_service, $email_data, $order_id, $member_id ) {
+		$order_detail = $this->orders_repository->get_order_detail( $order_id );
+		if ( ! empty( $order_detail['coupon'] ) ) {
+			$order_detail['coupon_discount']      = get_user_meta( $order_detail['user_id'], 'ur_coupon_discount', true );
+			$order_detail['coupon_discount_type'] = get_user_meta( $order_detail['user_id'], 'ur_coupon_discount_type', true );
+		}
+		$email_data['order'] = $order_detail;
+		$email_service->send_email( $email_data, 'payment_successful' );
+		$email_service->send_email( $email_data, 'payment_successful_admin' );
+
+		$reg_data = get_user_meta( $member_id, 'ur_membership_registration_data', true );
+		if ( ! empty( $reg_data ) && empty( get_user_meta( $member_id, 'ur_membership_welcome_email_sent', true ) ) ) {
+			do_action( 'urm_member_registered', $reg_data, $member_id );
+			update_user_meta( $member_id, 'ur_membership_welcome_email_sent', true );
+		}
+	}
+
+	/**
 	 * Handle membership paypal ipn
 	 *
 	 * @param $data
@@ -933,8 +961,8 @@ class PaypalService {
 				$ipn_error = esc_html__( 'Payment failed: payment amounts do not match ', 'user-registration' );
 			}
 
-			// Two identical IPNs can both pass the checks above; only the one that moves the order out of pending fulfils it.
-			if ( empty( $ipn_error ) && 'web_accept' === $txn_type && ! $this->members_orders_repository->complete_pending_order( $latest_order['ID'], sanitize_text_field( $data['txn_id'] ?? '' ) ) ) {
+			// Two IPNs can both pass the checks above; only the one that moves the order out of pending fulfils it.
+			if ( empty( $ipn_error ) && ! $this->members_orders_repository->complete_pending_order( $latest_order['ID'], sanitize_text_field( $data['txn_id'] ?? '' ) ) ) {
 				return;
 			}
 
@@ -1020,14 +1048,7 @@ class PaypalService {
 					)
 				);
 			}
-			$order_detail = $this->orders_repository->get_order_detail( $latest_order['ID'] );
-			if ( ! empty( $order_detail['coupon'] ) ) {
-				$order_detail['coupon_discount']      = get_user_meta( $order_detail['user_id'], 'ur_coupon_discount', true );
-				$order_detail['coupon_discount_type'] = get_user_meta( $order_detail['user_id'], 'ur_coupon_discount_type', true );
-
-			}
-			$email_data ['order'] = $order_detail;
-			$email_service->send_email( $email_data, 'payment_successful' );
+			$this->send_checkout_emails( $email_service, $email_data, $latest_order['ID'], $member_id );
 
 			PaymentGatewayLogging::log_transaction_success(
 				'paypal',
@@ -1037,14 +1058,6 @@ class PaypalService {
 					'subscription_id' => $subscription_id,
 				)
 			);
-
-			$email_service->send_email( $email_data, 'payment_successful_admin' );
-
-			$reg_data = get_user_meta( $member_id, 'ur_membership_registration_data', true );
-			if ( ! empty( $reg_data ) && empty( get_user_meta( $member_id, 'ur_membership_welcome_email_sent', true ) ) ) {
-				do_action( 'urm_member_registered', $reg_data, $member_id );
-				update_user_meta( $member_id, 'ur_membership_welcome_email_sent', true );
-			}
 
 			// A one-time upgrade is paid in full here; a subscription upgrade waits for its first payment.
 			if ( $upgrade_bound && 'web_accept' === $txn_type ) {
@@ -1117,6 +1130,8 @@ class PaypalService {
 
 				return;
 			}
+			// True only when the signup notice has not settled this checkout, so its emails are still owed.
+			$settles_checkout = $this->members_orders_repository->complete_pending_order( $latest_order['ID'], sanitize_text_field( $data['txn_id'] ?? '' ) );
 			// Recording the transaction lets a replay of this IPN be recognised.
 			$this->members_orders_repository->update(
 				$latest_order['ID'],
@@ -1143,6 +1158,10 @@ class PaypalService {
 					'subscription_id' => $subscription_id,
 				)
 			);
+
+			if ( $settles_checkout ) {
+				$this->send_checkout_emails( $email_service, $email_data, $latest_order['ID'], $member_id );
+			}
 
 			if ( $upgrade_bound ) {
 				$this->handle_upgrade_for_paypal( $member_id, $subscription_id );

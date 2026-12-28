@@ -16,7 +16,8 @@ namespace WPEverest\URMembership\Admin\Services {
 			$GLOBALS['log_codes'][] = $args[2]['error_code'] ?? $name; }
 	}
 	class EmailService {
-		public function __call( $name, $args ) {}
+		public function send_email( $data, $type ) {
+			$GLOBALS['emails'][] = $type; }
 	}
 }
 
@@ -33,11 +34,12 @@ namespace {
 		return 'https://site.test/login'; }
 	function esc_html__( $s ) {
 		return $s; }
-	function get_user_meta() {
-		return ''; }
+	function get_user_meta( $user_id, $key ) {
+		return 'ur_membership_registration_data' === $key ? array( 'member_id' => $user_id ) : ''; }
 	function update_user_meta() {}
 	function delete_transient() {}
-	function do_action() {}
+	function do_action( $hook ) {
+		$GLOBALS['actions'][] = $hook; }
 	function urm_get_membership_process() {
 		return $GLOBALS['process']; }
 
@@ -58,6 +60,7 @@ namespace {
 		. 'public function handle_upgrade_for_paypal( $member_id, $subscription_id ) { $GLOBALS["upgraded"][] = array( $member_id, $subscription_id ); }'
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'handle_membership_paypal_ipn' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'get_merchant_email' )
+		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'send_checkout_emails' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'is_pending_paypal_subscription_order' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'recurring_payment_uses_stored_paypal_id' )
 		. '}'
@@ -86,6 +89,8 @@ namespace {
 		$GLOBALS['updates']                       = array();
 		$GLOBALS['upgraded']                      = array();
 		$GLOBALS['log_codes']                     = array();
+		$GLOBALS['emails']                        = array();
+		$GLOBALS['actions']                       = array();
 		$GLOBALS['process']                       = $override['process'] ?? array(
 			'upgrade' => array(
 				7 => array(
@@ -98,7 +103,8 @@ namespace {
 		$GLOBALS['repo']                          = array(
 			'retrieve'                                 => $order,
 			'get_member_orders'                        => $order,
-			'complete_pending_order'                   => true,
+			// False once another notice has already moved the order out of pending.
+			'complete_pending_order'                   => $override['claim'] ?? 'pending' === $order['status'],
 			'get_single_membership_by_ID'              => array(
 				'meta_value' => json_encode(
 					array(
@@ -220,6 +226,34 @@ namespace {
 		foreach ( array( $signup, $payment ) as $fields ) {
 			$writes = deliver_ipn( $fields, $override );
 			security_assert( array() === $writes && array() === $GLOBALS['upgraded'] && in_array( 'IPN_CUSTOM_MISMATCH', $GLOBALS['log_codes'], true ), "Rejected ({$label}): {$fields['txn_type']}" );
+		}
+	}
+
+	// Whichever notice settles the checkout sends its emails, once.
+	$checkouts = array(
+		'new signup' => array(
+			'custom'    => '7-9-0-3-6',
+			'order'     => array( 'item_id' => 7 ),
+			'process'   => array( 'upgrade' => array() ),
+			'paypal_id' => '',
+		),
+		'upgrade'    => array(),
+	);
+	foreach ( $checkouts as $label => $checkout ) {
+		foreach ( array( $signup, $payment ) as $fields ) {
+			$type = $fields['txn_type'];
+			deliver_ipn( $fields, $checkout );
+			security_assert( array( 'payment_successful', 'payment_successful_admin' ) === $GLOBALS['emails'] && array( 'urm_member_registered' ) === $GLOBALS['actions'], "The first notice of a {$label} sends the checkout emails: {$type}" );
+
+			// Both notices read the order as pending, but the other one claimed it first.
+			deliver_ipn( $fields, $checkout + array( 'claim' => false ) );
+			security_assert( array() === $GLOBALS['emails'] && array() === $GLOBALS['actions'], "A {$label} notice that lost the race sends nothing: {$type}" );
+
+			$settled              = $checkout;
+			$settled['order']     = array_merge( $checkout['order'] ?? array(), array( 'status' => 'completed' ) );
+			$settled['paypal_id'] = 'I-NEW';
+			deliver_ipn( $fields, $settled );
+			security_assert( array() === $GLOBALS['emails'] && array() === $GLOBALS['actions'], "The second notice of a {$label} sends nothing again: {$type}" );
 		}
 	}
 
