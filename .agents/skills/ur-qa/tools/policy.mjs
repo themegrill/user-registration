@@ -44,12 +44,13 @@ export function gate(r,current,proof=()=>true,retired=new Set(),unverified=new S
       }
     }
     check(!c.supersededBy,name+' invalid replacement');
+    check(!c.reported||c.required===true,name+' reported case must be required');
     if(c.result==='N/A') {
       check(stable&&c.build===current&&filled(c.product)&&list(c.scope),name+' stale or incomplete exclusion');
       const verified=filled(c.reason)&&filled(c.evidence)&&found(c.evidence)&&c.required===false;
       check(verified,name+' needs verified exclusion');
       if(verified&&list(c.scope)) excluded.push(c);
-      if(verified&&stable&&c.build===current) settled.set(c,'skip');
+      if(verified&&stable&&c.build===current) settled.set(c,'skip'); else unverified.add(c);
       continue;
     }
     const problem=c.result==='PASS'&&proof.verifyPass?.(r,c);
@@ -61,7 +62,7 @@ export function gate(r,current,proof=()=>true,retired=new Set(),unverified=new S
     const excuse=c.result==='FAIL' && c.required===false && c.confirmed===true && valid && filled(c.reason)
       && filled(c.finding) && r.findings?.find(f=>f.key===c.finding && nonBlocking(f,found));
     if(excuse) { if(excuse.type==='existing') settled.set(c,'old'); continue; }
-    if(c.result==='FAIL'&&c.confirmed===true&&valid) { failures.push(name); continue; }
+    if(c.result==='FAIL'&&c.confirmed===true&&valid) { failures.push(name); settled.set(c,'failed'); continue; }
     if(c.required===false && c.result!=='FAIL') {
       check(filled(c.reason),name+' missing optional rationale');
       if(c.result==='PASS') check(proven,name+' PASS without evidence');
@@ -97,13 +98,14 @@ export function gate(r,current,proof=()=>true,retired=new Set(),unverified=new S
 const labels={UNVERIFIED:['⚠️ Unverified','unverified'],PASS:['✅ Pass','passed'],FAIL:['❌ Fail','failed'],OLD:['⚠️ Old bug','failed (old bug)'],BLOCKED:['⛔ Blocked','blocked'],'NOT TESTED':['⚪ Not tested','not tested'],'NEEDS CLARIFICATION':['❓ Needs an answer','waiting for an answer'],'N/A':['➖ Does not apply','do not apply']};
 const cell=text=>String(text||'').replace(/\s+/g,' ').replaceAll('|','\\|').trim();
 /** The three answers a reader wants first. All come from the ledger, so they cannot disagree with the verdict. */
-function answers(r,current,{verdict,failures},cases,unverified) {
+function answers(r,current,{verdict,failures},cases,unverified,settled) {
   const reported=cases.filter(c=>c.reported===true);
-  const fixed=reported.some(c=>failures.includes(c.id))?'No':reported.every(c=>c.result==='PASS'&&!unverified.has(c))?'Yes':'Not proven';
+  const fixed=reported.some(c=>settled.get(c)==='failed')?'No':reported.every(c=>c.result==='PASS'&&!unverified.has(c))?'Yes':'Not proven';
   const broken=(r.findings||[]).filter(f=>f.confirmed===true&&f.build===current&&['regression','ui-blocker'].includes(f.type)).map(f=>cell(f.key));
+  const ran=cases.some(c=>['PASS','FAIL'].includes(c.result));
   const go={PASS:'Yes',GO:'Yes',FAIL:'No','NO-GO':'No'}[verdict]||'Not yet';
   return [...(reported.length?['**Reported bug fixed:** '+fixed]:[]),
-    '**New regression:** '+(broken.length?'Yes: '+broken.join(', '):failures.length?'Not determined, see the failed tests':'None found in the tests that ran'),
+    '**New regression:** '+(broken.length?'Yes: '+broken.join(', '):failures.length?'Not determined, see the failed tests':!ran?'Not determined, no test ran':'None found in the tests that ran'),
     `**Ready to ${{release:'release',pre:'send to code review'}[r.mode]||'merge'}:** ${go}`];
 }
 /** Plain words for one row: the note if written, else what was seen or why it was not. */
@@ -120,7 +122,7 @@ export function report(r,current,proof=()=>true) {
   const icon={PASS:'✅',GO:'✅',FAIL:'❌','NO-GO':'❌'}[verdict]||'⚠️';
   // A proven exclusion is bookkeeping: the reader has nothing to do with it.
   const cases=(r.cases||[]).filter(c=>!retired.has(c)&&settled.get(c)!=='skip'), many=new Set(cases.map(c=>c.product)).size>1;
-  const group=c=>unverified.has(c)?'tests':settled.get(c)||(c.result==='NEEDS CLARIFICATION'?'ask':'tests');
+  const group=c=>unverified.has(c)?'tests':settled.get(c)==='old'?'old':c.result==='NEEDS CLARIFICATION'?'ask':'tests';
   const label=c=>unverified.has(c)?labels.UNVERIFIED:group(c)==='old'?labels.OLD:labels[c.result]||labels['NOT TESTED'];
   const counts=Object.values(labels).map(([,word])=>[cases.filter(c=>label(c)[1]===word).length,word]).filter(([n])=>n).map(([n,word])=>n+' '+word);
   const row=cells=>'| '+cells.join(' | ')+' |', head=['#','Test',...(many?['Edition']:[]),'Result','What happened'];
@@ -128,7 +130,7 @@ export function report(r,current,proof=()=>true) {
     const rows=cases.flatMap((c,i)=>group(c)===name?[row([i+1,cell(c.test||c.steps),...(many?[cell(c.product)]:[]),label(c)[0],cell(happened(c))])]:[]);
     return rows.length?['','### '+title,'',row(head),row(head.map(()=>'---')),...rows]:[];
   };
-  return [`**QA result: ${icon} ${verdict}**`,'',...answers(r,current,result,cases,unverified).flatMap(line=>[line,'']),`**${cases.length} test${cases.length===1?'':'s'}:** ${counts.join(', ')}`,
+  return [`**QA result: ${icon} ${verdict}**`,'',...answers(r,current,result,cases,unverified,settled).flatMap(line=>[line,'']),`**${cases.length} test${cases.length===1?'':'s'}:** ${counts.join(', ')}`,
     ...section('tests','Tests for this change'),...section('old','Older bugs (they happen without this change too)'),
     ...section('ask','Open questions (not a pass or a fail)')].join('\n');
 }

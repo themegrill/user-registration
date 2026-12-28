@@ -271,6 +271,10 @@ test('the report answers fixed, regression and merge, marks old bugs and leaves 
   assert.match(text,/⚠️ Old bug \| fails on base too \(seen: saved after reload\)/);
   assert.doesNotMatch(text,/Needs Pro|Does not apply/);
   assert.match(report({...run(),mode:'pre'},'a'),/Ready to send to code review:/);
+  assert.match(report(r,'a',()=>false),/Unverified \| Needs Pro/);
+  assert.match(report({...run(),cases:[reported],findings:[{key:reported.id,type:'incomplete',confirmed:true,build:'a'}]},'a'),/fixed:\*\* Yes/);
+  assert.match(report({...run(),cases:[row({result:'NOT TESTED'})]},'a'),/regression:\*\* Not determined/);
+  assert.match(gate({...run(),cases:[{...reported,required:false}]},'a').gaps.join(),/reported case must be required/);
   const unproven=report({...run(),cases:[{...reported,result:'FAIL'}]},'a');
   assert.match(unproven,/Reported bug fixed:\*\* Not proven/);
   assert.match(report({...run(),cases:[{...base,result:'FAIL',confirmed:true}]},'a'),/New regression:\*\* Not determined/);
@@ -399,6 +403,10 @@ test('list shows who holds a site, running sites go first and a free one is reus
     assert.equal(reservation(sites[1].site,Date.now()+5*3_600_000).stale,true);
     assert.equal(spare('qa3',sites).name,'qa');
     assert.equal(spare('qa-ms',sites),undefined);
+    writeFileSync(join(sites[0].site,'wp-config.php'),"define('SUBDOMAIN_INSTALL',true);");
+    const ms=[{...sites[0],kind:'multisite'}];
+    assert.equal(spare('qa-ms',ms),undefined);
+    assert.equal(spare('qa-ms',ms,'subdomain').site,sites[0].site);
     assert.deepEqual(await states(async()=>{throw Error('closed');}),{});
   } finally { rmSync(dir,{recursive:true}); }
 });

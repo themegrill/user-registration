@@ -1,6 +1,6 @@
 // Finds the QA site, hands a site to QA, swaps the plugin build on it, and runs WP-CLI and a tunnel for it.
 import {execFileSync,spawn} from 'node:child_process';
-import {copyFileSync,cpSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,rmSync,writeFileSync} from 'node:fs';
+import {copyFileSync,cpSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,rmSync,statSync,utimesSync,writeFileSync} from 'node:fs';
 import {randomBytes} from 'node:crypto';
 import {Resolver} from 'node:dns/promises';
 import {homedir,platform,tmpdir} from 'node:os';
@@ -24,6 +24,7 @@ const exe=name=>platform()==='win32'?name+'.exe':name;
 const mine=site=>{if(!existsSync(join(site,MARKER))) throw Error('This is not the QA site: '+site);};
 const CLOSE=fileURLToPath(new URL('./qa-close.php',import.meta.url));
 const isMultisite=site=>existsSync(join(site,'wp-config.php'))&&/^\s*define\(\s*['"]MULTISITE['"]\s*,\s*true/mi.test(readFileSync(join(site,'wp-config.php'),'utf8'));
+const isSubdomain=site=>/['"]SUBDOMAIN_INSTALL['"]\s*,\s*true/i.test(readFileSync(join(site,'wp-config.php'),'utf8'));
 const isStable=site=>existsSync(join(site,MARKER))&&JSON.parse(readFileSync(join(site,MARKER),'utf8')).stable===true;
 const isWorkingCopy=dir=>existsSync(dir)&&(lstatSync(dir).isSymbolicLink()||existsSync(join(dir,'.git')));
 
@@ -79,7 +80,8 @@ export async function create(name,kind='subdir',sites=listSites()) {
 export function reservation(site,now=Date.now()) {
   const file=join(site,BUSY);
   if(!existsSync(file)) return null;
-  const busy=JSON.parse(readFileSync(file,'utf8')), used=busy.used||busy.since;
+  const busy=JSON.parse(readFileSync(file,'utf8'));
+  const used=new Date(Math.max(Date.parse(busy.since),statSync(file).mtimeMs)).toISOString();
   return {...busy,used,stale:now-Date.parse(used)>STALE_HOURS*MS_PER_HOUR};
 }
 
@@ -96,9 +98,9 @@ export const overview=(sites,status={},now=Date.now())=>sites.map(({id,...s})=>s
 export const runningFirst=(sites,status)=>[...sites].sort((a,b)=>(status[b.id]==='running')-(status[a.id]==='running'));
 
 /** A free QA site that could serve instead of a new one with this name. */
-export function spare(name,sites) {
+export function spare(name,sites,layout='subdir') {
   const kind=name.startsWith('qa-ms')?'multisite':name.startsWith('qa-stable')?'stable':'normal';
-  return sites.find(s=>s.qa&&s.kind===kind&&!reservation(s.site));
+  return sites.find(s=>s.qa&&s.kind===kind&&(kind!=='multisite'||isSubdomain(s.site)===(layout==='subdomain'))&&!reservation(s.site));
 }
 
 /** Starts a stopped site in Local and waits until it runs. */
@@ -117,7 +119,7 @@ async function takeRunning(run,kind) {
   const {id}=sites.find(s=>s.site===taken.site);
   if(!status[id]||status[id]==='running') return taken;
   try {await start(id);}
-  catch(error) {rmSync(join(taken.site,BUSY),{force:true});throw error;}
+  catch(error) {if(reservation(taken.site)?.run===run) rmSync(join(taken.site,BUSY),{force:true});throw error;}
   return {...taken,started:true};
 }
 
@@ -285,7 +287,7 @@ export async function publicIp(host) {
 /** Opens a public address for the QA site until the process stops, and prints it once it can be reached. */
 export function tunnel(site) {
   mine(site);
-  if(isMultisite(site)&&/['"]SUBDOMAIN_INSTALL['"]\s*,\s*true/i.test(readFileSync(join(site,'wp-config.php'),'utf8'))) throw Error('A tunnel cannot reach sub-sites on subdomains. Use a multisite with subfolders.');
+  if(isMultisite(site)&&isSubdomain(site)) throw Error('A tunnel cannot reach sub-sites on subdomains. Use a multisite with subfolders.');
   const own=join(homedir(),'.ur-qa',exe('cloudflared')), file=join(site,TUNNEL);
   // A tunnel that was killed leaves its address behind, and the site would still answer with it.
   rmSync(file,{force:true});
@@ -323,10 +325,8 @@ export function reserved(name='') {
   if(!existsSync(file)) throw Error('Reserve it first: site.mjs take RUN');
   const busy=JSON.parse(readFileSync(file,'utf8'));
   if(busy.run!==run) throw Error('This site is used by '+busy.run+'. Name your own as SITE@RUN.');
-  // Rename so a parallel list or take never reads a half-written file.
-  const next=file+'.'+process.pid;
-  writeFileSync(next,JSON.stringify({...busy,used:new Date().toISOString()}));
-  renameSync(next,file);
+  const now=new Date();
+  utimesSync(file,now,now);
   return site;
 }
 
@@ -342,9 +342,9 @@ if(import.meta.url===pathToFileURL(process.argv[1]||'').href) {
   const run={
     list:async()=>print(overview(listSites(),await states())),
     create:async()=>{
-      const idle=spare(name||'',listSites());
+      const layout=rest.find(a=>a!=='--new'), idle=spare(name||'',listSites(),layout);
       if(idle&&!rest.includes('--new')) throw Error(idle.name+' is free. Reserve it with take RUN. To create another anyway, add --new.');
-      print(await create(name,rest.find(a=>a!=='--new')));
+      print(await create(name,layout));
     },
     claim:()=>print(claim(find(name),rest[0]==='stable')),
     release:()=>print(release(reserved(name),rest)),
