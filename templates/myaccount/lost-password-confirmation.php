@@ -42,7 +42,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			 * @param string message content for user registration lost password.
 			 * @return string message content of user registration lost password.
 			 */
-			$message = apply_filters( 'user_registration_lost_password_message', '' !== $custom_message ? $custom_message : $default_message );
+			$message = (string) apply_filters( 'user_registration_lost_password_message', '' !== $custom_message ? $custom_message : $default_message );
 
 			// wpautop only for multi-line text, so a one-line message keeps its plain markup.
 			echo wp_kses_post( false === strpos( $message, "\n" ) ? $message : wpautop( $message ) );
