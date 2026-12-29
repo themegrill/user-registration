@@ -51,7 +51,7 @@ async function raiseFieldEvent(
 				$(".ur-selected-inputs")
 					.first()
 					.append(
-						'<div data-field-key="membership" class="ur-qa-membership"></div>'
+						'<div data-field-key="membership" class="ur-field ur-qa-membership"></div>'
 					);
 				$(document).trigger(event);
 			} else {
@@ -94,6 +94,43 @@ test.describe("form role setting with a Membership field @fresh", () => {
 		await raiseFieldEvent(page, "ur_field_removed", "membership");
 		await expect(page.locator(ROLE_NOTICE)).toBeHidden();
 		await expect(page.locator(ROLE_SELECT)).toBeEnabled();
+	});
+
+	test("notice hides when the row holding the Membership field is deleted @fresh @membership", async ({
+		page
+	}) => {
+		await openBuilder(page, await firstFormId(page));
+		await page
+			.locator('.ur-tab-lists a[href="#ur-tab-registered-fields"]')
+			.click();
+		await page.locator(".ur-add-new-row").first().click();
+
+		const row = page
+			.locator(".ur-input-grids .ur-single-row:visible")
+			.last();
+		await row
+			.locator(".ur-grid-list-item")
+			.first()
+			.evaluate((cell) => {
+				cell.insertAdjacentHTML(
+					"beforeend",
+					'<div class="ur-selected-item"><div class="ur-field" data-field-key="membership"></div></div>'
+				);
+			});
+		// The same event a real field drop raises.
+		await page.evaluate(() => {
+			const $ = (window as unknown as { jQuery: BuilderJQuery }).jQuery;
+			$(document).trigger("ur_new_field_created");
+		});
+		await expect(page.locator(ROLE_NOTICE)).not.toHaveCSS(
+			"display",
+			"none"
+		);
+
+		await row.hover();
+		await row.locator(".ur-remove-row").click();
+		await page.locator(".swal2-confirm").click();
+		await expect(page.locator(ROLE_NOTICE)).toHaveCSS("display", "none");
 	});
 
 	test("a non-default role survives save and reload @fresh @membership", async ({
