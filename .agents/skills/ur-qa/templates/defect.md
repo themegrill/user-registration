@@ -11,6 +11,6 @@ Reproduction steps:
 Expected result (requirement source):
 Actual result:
 Baseline vs candidate (same setup):
-Evidence: sanitized screenshots/logs/trace, reproducible IDs
+Evidence: attached screenshot of anything visibly wrong (see qa-report.md), sanitized logs/trace, reproducible IDs
 Scope / affected combinations:
 Retest success criteria:

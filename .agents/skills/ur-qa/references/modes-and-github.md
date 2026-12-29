@@ -16,9 +16,10 @@ Who wrote the PR does not choose the mode. Pre-QA writes nothing to GitHub: no i
 | Finding | Action |
 | --- | --- |
 | Confirmed regression from the PR | One native sub-issue per distinct defect under the parent |
-| Original issue still not fixed, or criteria incomplete | Say so in the parent report. No sub-issue for work that was already asked for. |
+| Reported bug still not fixed | One native sub-issue under the parent per finding, whatever the number of tests, editions or gateways: what still fails and how to reproduce it. Keep the finding key on a retest and reuse its sub-issue. |
+| Other requested criteria incomplete | Say so in the parent report. No sub-issue for work that was already asked for. |
 | New UI problem that stops intended use | Native sub-issue, same place |
-| Unrelated bug, proven to fail on the base build too | Separate backlog issue in the owning repo. It does not block this PR. |
+| Unrelated bug, proven to fail on the base build too | Separate issue in the owning repo, on the board in Backlog, unless one already exists. It does not block this PR. |
 | Improvement idea | Separate suggestion. It does not block. |
 | Suspected, not reproduced | Record as a gap and keep investigating. Do not file it. |
 | Security defect | See below |

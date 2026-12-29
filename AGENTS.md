@@ -39,6 +39,10 @@ Follow evidence beyond playbooks and tools. Keep implementation scoped and prese
 - Load the relevant skills once per context and follow references by impact. Start with diff stats, file names and symbol searches. Read full changed functions and expand whenever callers, failures or uncertainty warrant it.
 - Combine independent lookups. Keep raw logs private and return decisive lines, counts and locations. Reuse verified facts within this run only while revisions, local changes, dependencies and environment match. Recheck after changes. Never reuse a verdict, skip required checks or prime a cold reviewer.
 
+## Writing for people
+
+Reports, reviews, issues and comments are read by people who did not do the work, many of them not native English speakers. Use everyday words and short sentences. Start with the result (pass, fail or not finished), then what happened, then what to do next. Explain a technical term or leave it out, and say what each screenshot or log shows.
+
 ## Implementation
 
 1. Confirm issue, decisions, acceptance criteria, base and local changes. Resolve material ambiguity. Map each requirement to actor, initial state, action, outcome and forbidden side effects. Reproduce bugs on base and identify cause. Compare feature options with existing patterns.
@@ -58,6 +62,10 @@ Apply these gates by impact. For low-risk work use the focused path in pr-verify
 Run `.agents/skills/security-hunt/SKILL.md` when someone asks for a security audit, or when a change to membership, payments, webhooks, content restriction, or auth adds or rewrites an entry point, a state transition, or an authorization check. The hunt is read-only. An ordinary bugfix uses gates 1 to 4.
 
 `tests/security/` is tracked, but `.gitignore` (`/tests/*`) hides it from default search. Use `git grep` or `rg --no-ignore` there. Default search still sees `tests/e2e/`.
+
+## Shared review and QA instructions
+
+Use this repository as the source of truth across agents. Read the referenced Markdown directly if native skill discovery is unavailable. Use equivalent local commands where needed. If a required tool or independent reviewer is unavailable, identify the missing evidence and continue unaffected checks. Never claim a self-review is independent.
 
 ## Code Review
 
