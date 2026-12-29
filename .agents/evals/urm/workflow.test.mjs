@@ -46,7 +46,10 @@ test('skill links and repository pointers resolve', () => {
   }
 });
 
-const verified = {authorized:true, hold:false, targetVerified:true, currentRevision:true, evidenceComplete:true};
+const revision = {base:'a'.repeat(40), head:'b'.repeat(40)};
+const delivery = {authorized:true, hold:false, targetVerified:true, currentRevision:true,
+  evidenceComplete:true, checked:revision, live:{...revision}, draft:false, ci:'passed'};
+const verified = {...delivery, published:true};
 test('issue through release readiness, review rejection and QA return', () => {
   const run = (status, event) => transition({...verified, status, event});
   const dev = run('intake', 'developer:start');
@@ -62,8 +65,8 @@ test('issue through release readiness, review rejection and QA return', () => {
 });
 
 test('no transition on missing proof, holds, read-only requests, stale or ambiguous inputs', () => {
-  const input = {...verified, status:'In progress', event:'developer:verified'};
-  for (const key of Object.keys(verified)) {
+  const input = {...delivery, status:'In progress', event:'developer:verified'};
+  for (const key of Object.keys(delivery)) {
     assert.equal(transition({...input,[key]:undefined}),null);
     assert.equal(transition({...input,[key]:!verified[key]}),null);
   }
@@ -73,6 +76,29 @@ test('no transition on missing proof, holds, read-only requests, stale or ambigu
   assert.equal(good.stdout.trim(),'Code Review');
   assert.equal(cli('{}').status,1);
   assert.equal(cli('{').status,2);
+});
+
+test('forward transitions require the exact tested base and head, ready PR and applicable CI', () => {
+  for (const [status,event] of [['In progress','developer:verified'],['Code Review','review:APPROVE FOR QA'],['QA review','qa:PASS']]) {
+    const input = {...verified,status,event};
+    for (const key of ['base','head']) {
+      assert.equal(transition({...input,live:{...revision,[key]:'c'.repeat(40)}}),null);
+      const invalid = {...revision,[key]:'abc'};
+      assert.equal(transition({...input,checked:invalid,live:invalid}),null);
+    }
+    for (const ci of ['pending','failed','skipped',null]) assert.equal(transition({...input,ci}),null);
+    assert.equal(transition({...input,draft:true}),null);
+    assert.ok(transition({...input,ci:'not-required'}));
+  }
+});
+
+test('publication is required for reviews and QA, even on rejection', () => {
+  for (const [status,event] of [['Code Review','review:APPROVE FOR QA'],['Code Review','review:CHANGES REQUESTED'],['QA review','qa:PASS'],['QA review','qa:FAIL']]) {
+    assert.equal(transition({...delivery,status,event}),null);
+  }
+  assert.equal(transition({...verified,status:'QA review',event:'qa:FAIL',ci:'failed'}),'In progress');
+  assert.equal(transition({authorized:true,hold:false,targetVerified:true,currentRevision:true,
+    status:'intake',event:'developer:start'}),'In progress');
 });
 
 test('round marker supplements the stable QA assignment marker', () => {

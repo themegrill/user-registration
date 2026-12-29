@@ -17,13 +17,19 @@ An explicit assignment to the developer to work an issue through delivery includ
 
 ## Offline preflight
 
-Before changing Status, pass one JSON object on stdin to `node .agents/skills/urm-github-workflow/transition.mjs`. It never accesses GitHub. Example for an authorized developer handoff:
+Before changing Status, pass one JSON object on stdin to `node .agents/skills/urm-github-workflow/transition.mjs`. It never accesses GitHub. Example for starting an assigned issue:
 
 ```json
-{"event":"developer:verified","status":"In progress","authorized":true,"hold":false,"targetVerified":true,"currentRevision":true,"evidenceComplete":true}
+{"event":"developer:start","status":"intake","authorized":true,"hold":false,"targetVerified":true,"currentRevision":true}
 ```
 
 Use live evidence for each field. Set authorized only for this specific transition, targetVerified only for one verified parent, and currentRevision only after refreshing all relevant inputs. Set evidenceComplete only after the required actions for that outcome (including publication) succeeded. A confirmed defect may justify FAIL or CHANGES REQUESTED despite other coverage gaps. For developer:start only, map a verified intake column to "intake" and check the issue revision. Never map a later stage to intake.
+
+For every event after start include these additional fields:
+
+- `checked` and `live` each contain `base` and `head` as full lowercase Git SHAs. Take checked from the actual verification record and live from a fresh PR read. Never fill both from one read. For multi-repo work currentRevision also requires unchanged companion revisions.
+- `evidenceComplete` must be true. For review and QA set `published` true only after reading back the required review or report on this revision.
+- To advance, supply `draft: false` and `ci` equal to `passed` or `not-required` (only when no checks apply). A pending or failed build does not prevent returning a confirmed defect to development.
 
 Events are developer:start, developer:verified, review:CHANGES REQUESTED, review:APPROVE FOR QA, qa:FAIL and qa:PASS. Only exit 0 with the expected destination permits proceeding. Exit 1 means no change and exit 2 means invalid input. If unavailable, leave the transition pending. Recheck live values before applying the result.
 
@@ -38,6 +44,6 @@ Events are developer:start, developer:verified, review:CHANGES REQUESTED, review
 | Formal QA publishes FAIL | QA review | In progress |
 | Formal QA publishes PASS | QA review | Ready To Merge |
 
-BLOCKED, INCOMPLETE, pending required checks or a hold leave status unchanged. A skipped job is not a passed check. Check which jobs actually apply. Do not advance if a required review cannot be submitted, including self-approval. Never substitute another identity.
+BLOCKED, INCOMPLETE or a hold leave status unchanged. Pending required checks prevent advancement. A skipped job is not a passed check. Check which jobs actually apply. Do not advance if a required review cannot be submitted, including self-approval. Never substitute another identity.
 
 Put authorized code reviews on the PR and QA reports on the issue. Keep sensitive details private per [QA publication rules](../urm-qa/references/modes-and-github.md#security-defects). Check for existing writes before retrying. Change status last with gh project item-edit --id ITEM_ID --project-id PROJECT_ID --field-id STATUS_FIELD_ID --single-select-option-id OPTION_ID or equivalent. Read back the item after linking and after each change. Report the actual result, failed action and outstanding work separately from the technical verdict.

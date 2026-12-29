@@ -16,7 +16,17 @@ export function transition(input) {
       input.targetVerified !== true || input.currentRevision !== true) return null;
   const route = routes.get(input.event);
   if (!route || input.status !== route[0]) return null;
-  if (input.event !== 'developer:start' && input.evidenceComplete !== true) return null;
+  if (input.event === 'developer:start') return route[1];
+  if (input.evidenceComplete !== true) return null;
+  // Compare the evidence with a separate live read, including the target branch.
+  for (const field of ['base', 'head']) {
+    const sha = input.checked?.[field];
+    if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha) ||
+        sha !== input.live?.[field]) return null;
+  }
+  const forward = ['developer:verified', 'review:APPROVE FOR QA', 'qa:PASS'].includes(input.event);
+  if (forward && (input.draft !== false || !['passed', 'not-required'].includes(input.ci))) return null;
+  if (input.event !== 'developer:verified' && input.published !== true) return null;
   return route[1];
 }
 

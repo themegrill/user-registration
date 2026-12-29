@@ -48,15 +48,10 @@ Reports, reviews, issues and comments are read by people who did not do the work
 Use the canonical skills under `.agents/skills/urm-*/`. Older slash commands are compatibility pointers. Keep plugin identifiers, QA site markers, credentials and report markers unchanged. For AI tooling changes run `node --test .agents/evals/urm/workflow.test.mjs` plus affected tool tests.
 
 - Issue implementation: follow [.agents/skills/urm-development/SKILL.md](.agents/skills/urm-development/SKILL.md). Load coding standards, regression and UI/UX guidance according to impact.
-- Before any GitHub action apply [.agents/skills/urm-github-workflow/SKILL.md](.agents/skills/urm-github-workflow/SKILL.md). Assign one writer. Never broaden the user's requested actions.
+- Before GitHub writes apply [.agents/skills/urm-github-workflow/SKILL.md](.agents/skills/urm-github-workflow/SKILL.md). Assign one writer. Never broaden the user's requested actions.
 - When a worker cannot launch another agent, the coordinator runs required fresh checks separately. Workers report evidence and outstanding gates. The coordinator verifies the final revision and handles any authorized handoff.
 
-## Implementation
-
-1. Confirm issue, decisions, acceptance criteria, base and local changes. Resolve material ambiguity. Map each requirement to actor, initial state, action, outcome and forbidden side effects. Reproduce bugs on base and identify cause. Compare feature options with existing patterns.
-2. Trace entry points, validation, writes, external effects, sync ownership and consumers. Consider old data without re-saving, disabled modules, deleted references, rejected transitions, retries and migration recovery.
-3. Plan checks by risk. Prefer a failing regression or negative control. Implement incrementally in the owning subsystem. Revisit assumptions as evidence changes.
-4. Verify adjacent paths. For user-facing changes on the full path run urm-qa pre-QA with fresh sessions on the candidate and verify persisted or external effects. For tooling exercise the CLI, invalid inputs and exit codes. Run urm-pr-verify on the final diff. Report each requirement with result, evidence and gaps. Separate implementation, review and QA.
+For local-only work and read-only questions skip project lookups. Load the GitHub workflow for assignments involving publication or board actions. For a focused fix use the short path above, retaining all applicable gates. For tooling exercise valid and invalid CLI inputs and exit codes.
 
 ## Mandatory workflow gates
 
