@@ -146,7 +146,11 @@ switch(cmd){
       if(valid(r.assignmentId)&&valid(r.roundId)) {
         console.log('<!-- ur-qa-report: '+r.assignmentId+' -->');
         console.log('<!-- urm-qa-round: '+r.roundId+' -->');
-      } else console.error('Do not publish: set assignmentId and roundId to safe identifiers first.');
+      } else {
+        console.error('Do not publish: set assignmentId and roundId to safe identifiers first.');
+        process.exitCode=2;
+        break;
+      }
     }
     console.log(text);break;
   }

@@ -247,7 +247,7 @@ test('CLI checks privacy and evidence',()=>{
     assert.equal(fatal(true),'FAIL');
     off('f'.repeat(64));
     assert.equal(fatal(true),'INCOMPLETE');
-    const bug={...r,base:'b'.repeat(40),cases:[{...r.cases[0],reported:true,baseEvidence:'base.json'}]};
+    const bug={...r,assignmentId:'URM-123',roundId:'round-1',base:'b'.repeat(40),cases:[{...r.cases[0],reported:true,baseEvidence:'base.json'}]};
     const build=pin(bug);
     bug.before=bug.after=bug.cases[0].build=build;
     const checkBug=()=>cli(bug,build).code;

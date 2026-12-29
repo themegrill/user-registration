@@ -18,7 +18,7 @@ The first two lines of a public formal report look like this. Use the generated 
 <!-- urm-qa-round: unique round identifier -->
 ```
 
-Run `qa.mjs gate` then `qa.mjs report LEDGER.json CURRENT_BUILD_ID`. Use both generated markers first on formal reports. Keep the generated result, answers, counts and all outcome groups. Add one sentence on the biggest user impact before the tables. Keep failed and incomplete cases visible. Passing details expand on demand. For long runs group by edition or journey and keep all cases accessible. Never turn an unverified result into a pass.
+Missing or invalid formal public identifiers cause report generation to exit 2 with no report. Correct the ledger before retrying. Run `qa.mjs gate` then `qa.mjs report LEDGER.json CURRENT_BUILD_ID`. Use both generated markers first on formal reports. Keep the generated result, answers, counts and all outcome groups. Add one sentence on the biggest user impact before the tables. Keep failed and incomplete cases visible. Passing details expand on demand. For long runs group by edition or journey and keep all cases accessible. Never turn an unverified result into a pass.
 
 Finish with these short sections:
 

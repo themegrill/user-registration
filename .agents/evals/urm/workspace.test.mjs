@@ -75,9 +75,15 @@ test('foreground cleanup runs for success, test failure and unavailable program'
 test('formal QA report markers survive retry, rotate on retest and stay off private reports',t=>{
   const file=join(fixture(t),'ledger.json');
   const ledger=JSON.parse(readFileSync(join(qa,'templates/ledger.json'),'utf8'));
-  const report=(roundId,security=false)=>{
-    writeFileSync(file,JSON.stringify({...ledger,mode:'formal',assignmentId:'URM-123',roundId,security}));
+  const report=(roundId,security=false,assignmentId='URM-123')=>{
+    writeFileSync(file,JSON.stringify({...ledger,mode:'formal',assignmentId,roundId,security}));
     const p=spawnSync(process.execPath,[join(qa,'tools/qa.mjs'),'report',file,'build'],{encoding:'utf8'});
+    if (!assignmentId || !roundId || roundId==='invalid-->') {
+      assert.equal(p.status,2);
+      assert.match(p.stderr,/Do not publish/);
+      assert.equal(p.stdout,'');
+      return [];
+    }
     assert.equal(p.status,0,p.stderr);
     return p.stdout.split(/\r?\n/).slice(0,2);
   };
@@ -85,7 +91,7 @@ test('formal QA report markers survive retry, rotate on retest and stay off priv
   assert.deepEqual(first,['<!-- ur-qa-report: URM-123 -->','<!-- urm-qa-round: run-a -->']);
   assert.deepEqual(report('run-a'),first);
   assert.notDeepEqual(report('run-b'),first);
-  for (const lines of [report('run-a',true),report('invalid-->')]) assert.doesNotMatch(lines.join(''),/<!--/);
+  for (const lines of [report('run-a',true),report('invalid-->'),report(''),report('run-a',false,'')]) assert.doesNotMatch(lines.join(''),/<!--/);
 });
 
 test('a broken site is reported without retrying it as contention',async()=>{
@@ -93,4 +99,30 @@ test('a broken site is reported without retrying it as contention',async()=>{
   const take=async()=>{calls++;throw Error('Every QA site is busy or unusable');};
   await assert.rejects(acquire({list:()=>[],take,wait:0.05}),/unusable/);
   assert.equal(calls,1);
+});
+
+test('foreground cancellation stops the child, releases once and removes listeners',async()=>{
+  for (const [signal,status] of [['SIGINT',130],['SIGTERM',143]]) {
+    const before=process.listenerCount(signal);
+    const released=[];
+    const done=withSite(process.execPath,['-e','setTimeout(()=>{},1000)'],
+      async()=>({use:'qa@cancel',site:'test'}),handle=>released.push(handle));
+    await new Promise(resolve=>setImmediate(resolve));
+    process.emit(signal);
+    process.emit(signal);
+    assert.deepEqual(released,[]);
+    assert.equal(await done,status);
+    assert.deepEqual(released,['qa@cancel']);
+    assert.equal(process.listenerCount(signal),before);
+  }
+});
+
+test('cancellation during reservation never starts a command',async()=>{
+  const released=[];
+  const code=await withSite('must-not-run',[],async()=>{
+    process.emit('SIGINT');
+    return {use:'qa@startup',site:'test'};
+  },handle=>released.push(handle));
+  assert.equal(code,130);
+  assert.deepEqual(released,['qa@startup']);
 });

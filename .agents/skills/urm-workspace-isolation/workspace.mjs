@@ -49,17 +49,33 @@ export async function acquire({limit=setting('URM_QA_MAX_SITES',3,1),
 
 export async function withSite(command,args,claim=acquire,release=handle=>reserved(handle,true)) {
   if (!command) throw Error('Expected a foreground program');
-  const site=await claim();
+  let site, child, cancelled;
+  function cancel(signal) {
+    if (cancelled) return;
+    cancelled=signal;
+    // Never make the site available while the foreground child is still running.
+    if (child && child.exitCode===null && child.signalCode===null) child.kill(signal);
+  }
+  const interrupt=()=>cancel('SIGINT'), terminate=()=>cancel('SIGTERM');
+  process.on('SIGINT',interrupt);
+  process.on('SIGTERM',terminate);
   try {
+    site=await claim();
     console.error(JSON.stringify(site));
-    return await new Promise((resolve,reject)=>{
-      const child=spawn(command,args,{stdio:'inherit',windowsHide:true,
+    const status=cancelled ? null : await new Promise((resolve,reject)=>{
+      child=spawn(command,args,{stdio:'inherit',windowsHide:true,
         env:{...process.env,URM_QA_HANDLE:site.use,URM_QA_SITE:site.site}});
-      child.once('error',reject);
+      child.on('error',error=>{
+        if (!child.pid) reject(error);
+        else console.error(error.message);
+      });
       child.once('close',code=>resolve(code ?? 1));
     });
+    return cancelled ? (cancelled==='SIGINT' ? 130 : 143) : status;
   } finally {
-    release(site.use);
+    process.off('SIGINT',interrupt);
+    process.off('SIGTERM',terminate);
+    if (site) release(site.use);
   }
 }
 

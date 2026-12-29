@@ -135,3 +135,15 @@ test('trust-boundary path lists agree across clients', () => {
   for (const path of ['.agents/rules/trust-boundaries.md','.cursor/rules/trust-boundaries.mdc'])
     assert.deepEqual(globs(path),paths);
 });
+
+test('payment vocabulary is distinct from merge holds',()=>{
+  const apply=(title,labels=[])=>transition({...delivery,status:'In progress',event:'developer:verified',
+    live:{...delivery.live,title,labels}});
+  for (const title of ['Fix - Hold membership expiry while Stripe retries failed renewal',
+    'Fix WooCommerce on-hold order membership activation','Hold expiry while collecting'])
+    assert.equal(apply(title),'Code Review',title);
+  for (const title of ['[HOLD] Fix checkout','HOLD: Fix checkout','ON HOLD - Checkout',
+    'Fix checkout [on-hold]','(HOLD) Fix checkout','Fix checkout (ON HOLD)','Fix checkout - HOLD','WIP Checkout','DNM','Checkout (do not merge)',"Don't merge yet"])
+    assert.equal(apply(title),null,title);
+  assert.equal(apply('Fix checkout',[{name:'On hold'}]),null);
+});

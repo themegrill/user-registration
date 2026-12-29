@@ -13,10 +13,12 @@ const routes = new Map([
 ]);
 
 const normalize = value => typeof value==='string' ? value.trim().replace(/\s+/g,' ').toLowerCase() : '';
-const held = /(?:^|[^a-z])(?:on[ -]?)?hold\b|\b(?:do not merge|don't merge|dnm|wip)\b/i;
+const heldLabel = /(?:^|[^a-z])(?:on[ -]?)?hold\b|\b(?:do not merge|don't merge|dnm|wip)\b/i;
+// "Hold expiry" and WooCommerce "on-hold" are normal product language.
+const heldTitle = /^(?:on[ -]?)?hold(?:\s*[:\-]|\s*$)|[\[(]\s*(?:on[ -]?)?hold\s*[\])]|(?:\s[-\u2013\u2014:|]|:)\s*(?:on[ -]?)?hold$|\b(?:do not merge|don['\u2019]t merge|dnm|wip)\b/i;
 function matches(checked, live, forward) {
-  if (!live || !Array.isArray(live.labels) || !normalize(live.title) || held.test(live.title) ||
-      live.labels.some(label=>!normalize(label?.name) || held.test(label.name))) return false;
+  if (!live || !Array.isArray(live.labels) || !normalize(live.title) || heldTitle.test(normalize(live.title)) ||
+      live.labels.some(label=>!normalize(label?.name) || heldLabel.test(normalize(label.name)))) return false;
   if (forward && live.isDraft!==false) return false;
   const valid = sha => typeof sha==='string' && /^[0-9a-f]{40}$/.test(sha);
   return valid(checked?.base) && valid(checked?.head) && checked.base!==checked.head &&
