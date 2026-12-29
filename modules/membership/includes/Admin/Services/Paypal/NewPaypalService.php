@@ -5624,6 +5624,10 @@ class NewPaypalService {
 			}
 			$options = $this->get_paypal_rest_credentials();
 			$details = $this->get_paypal_subscription( $old['subscription_id'], $options );
+			// The check before payment counts "not found" as stopped, so this has to as well.
+			if ( is_wp_error( $details ) && 0 === strpos( $old['subscription_id'], 'I-' ) && \WP_Http::NOT_FOUND === ( $details->get_error_data()['status'] ?? 0 ) ) {
+				return true;
+			}
 			if ( is_wp_error( $details ) || empty( $details['status'] ) ) {
 				return false;
 			}

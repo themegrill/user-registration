@@ -1571,7 +1571,7 @@ namespace {
 		. 'public function has_rest_credentials() { return true; }'
 		. 'private function get_paypal_order_details() { return $GLOBALS["paypal_order"]; }'
 		. 'private function capture_paypal_order( $id ) { $GLOBALS["captured"][] = $id; return $GLOBALS["capture_result"]; }'
-		. 'private function get_paypal_subscription() { return array( "status" => "ACTIVE" ); }'
+		. 'private function get_paypal_subscription() { return $GLOBALS["old_remote"] ?? array( "status" => "ACTIVE" ); }'
 		. 'private function is_paypal_subscription_active() { return false; }'
 		. 'private function get_scheduled_subscription_details() { return array( "status" => "APPROVAL_PENDING" ); }'
 		. 'private function cancel_subscription( $order, $subscription ) { $GLOBALS["stopped"][] = $subscription["subscription_id"]; return $GLOBALS["cancel_result"]; }'
@@ -1688,6 +1688,15 @@ namespace {
 	$GLOBALS['order']['status']                      = 'completed';
 	$GLOBALS['user_meta']['urm_previous_order_data'] = json_encode( array( 'payment_method' => 'bank' ) );
 	security_assert( true === $scheduled_harness()->cancel_scheduled_subscription_on_approval( 9, 3 ) && array( 'I-OLD' ) === $GLOBALS['stopped'], 'A newer order on another gateway does not leave the PayPal subscription billing' );
+
+	// An old subscription PayPal no longer has bills nothing, as the check before payment assumed.
+	foreach ( array( 404 => true, 500 => false ) as $code => $goes_on ) {
+		$scheduled_one_time();
+		$GLOBALS['order']['status'] = 'completed';
+		$GLOBALS['old_remote']      = new WP_Error( 'x', '', array( 'status' => $code ) );
+		security_assert( $goes_on === $scheduled_harness()->cancel_scheduled_subscription_on_approval( 9, 3 ) && array() === $GLOBALS['stopped'], "PayPal answering {$code} for the old subscription" );
+		unset( $GLOBALS['old_remote'] );
+	}
 
 	// A payment refunded or held for review after its capture no longer pays for the change.
 	$scheduled_one_time();
