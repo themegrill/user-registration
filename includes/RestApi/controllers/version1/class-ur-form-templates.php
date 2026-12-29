@@ -131,6 +131,12 @@ class UR_Form_Templates {
 
 		$change  = sanitize_textarea_field( wp_unslash( (string) $request->get_param( 'change' ) ) );
 		$current = $request->get_param( 'form' );
+		$asked   = '' !== $change ? $change : $prompt;
+		$before  = null;
+
+		if ( UR_AI_Form_Builder::wants_existing_form( $asked ) ) {
+			return new WP_Error( 'ur_ai_existing_form', __( 'I can only build new forms here. Open the existing form in the form builder to change it.', 'user-registration' ), array( 'status' => 422 ) );
+		}
 
 		if ( '' !== $change ) {
 			$current = is_array( $current ) ? UR_AI_Form_Builder::preview( $current ) : null;
@@ -138,6 +144,8 @@ class UR_Form_Templates {
 			if ( ! is_array( $current ) ) {
 				return new WP_Error( 'invalid_form', __( 'There is no form to change.', 'user-registration' ), array( 'status' => 400 ) );
 			}
+
+			$before = $current;
 
 			unset( $current['notes'], $current['editor'], $current['summary'] );
 		}
@@ -245,6 +253,10 @@ class UR_Form_Templates {
 			$data['form'] = UR_AI_Form_Builder::ensure_membership( $data['form'], $prompt );
 		}
 
+		if ( ! is_wp_error( $data ) ) {
+			$data['form'] = UR_AI_Form_Builder::ask_plan_details( $data['form'], $asked );
+		}
+
 		$preview = is_wp_error( $data ) ? $data : UR_AI_Form_Builder::preview( $data['form'] );
 
 		if ( is_wp_error( $preview ) ) {
@@ -253,6 +265,8 @@ class UR_Form_Templates {
 
 			return $preview;
 		}
+
+		$preview = UR_AI_Form_Builder::honest_reply( $preview, $asked, $before );
 
 		return rest_ensure_response(
 			array(

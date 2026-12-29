@@ -221,10 +221,11 @@ class UR_AI_Addons {
 				continue;
 			}
 
-			try {
-				ur_install_extensions( $names[ $slug ], $slug );
-			} catch ( Exception $e ) {
-				$failed[] = $names[ $slug ] . ': ' . wp_strip_all_tags( $e->getMessage() );
+			// It reports a failure in its result instead of throwing.
+			$result = ur_install_extensions( $names[ $slug ], $slug );
+
+			if ( empty( $result['success'] ) ) {
+				$failed[] = $names[ $slug ] . ': ' . wp_strip_all_tags( (string) ( $result['message'] ?? '' ) );
 				continue;
 			}
 

@@ -721,6 +721,8 @@ const AiGenerate = ({ asTile = true }) => {
 										{item.fields &&
 											item.fields.length > 0 && (
 												<Text
+													as="span"
+													display="block"
 													m="0 0 4px"
 													fontSize="11px"
 													color={

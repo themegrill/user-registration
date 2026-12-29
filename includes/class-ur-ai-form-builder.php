@@ -304,6 +304,130 @@ class UR_AI_Form_Builder {
 	}
 
 	/**
+	 * Whether the request is about changing a form that is already saved, which this cannot do.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param string $request What the admin asked for.
+	 * @return bool
+	 */
+	public static function wants_existing_form( $request ) {
+		return (bool) preg_match( '/\b(edit|update|change|modify|add\b.{0,80}?\bto)\b.{0,60}?\b(form\s*(with\s+)?(id\s*|#)\s*\d+|(my|the|an)\s+existing\s+(\w+\s+){0,2}form)\b/is', $request );
+	}
+
+	/**
+	 * Ask for plan details when new memberships are wanted but none were described.
+	 *
+	 * The AI does not always ask, and would leave an empty Membership field.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array  $form    Form from the gateway.
+	 * @param string $request What the admin asked for.
+	 * @return array
+	 */
+	public static function ask_plan_details( $form, $request ) {
+		if ( ! preg_match( '/\b(create|make|add|set\s?up)\b.{0,30}?\bnew\b.{0,20}?\b(memberships?|plans?)\b/i', $request ) || preg_match( '/\d|\bfree\b/i', $request ) ) {
+			return $form;
+		}
+
+		$form = self::ensure_membership( $form, $request );
+
+		unset( $form['new_memberships'], $form['existing_memberships'] );
+
+		$form['membership_source'] = 'details';
+		$form['summary']           = __( 'I need a few details before I can create the memberships.', 'user-registration' );
+
+		return $form;
+	}
+
+	/**
+	 * Make the reply match what the form really holds.
+	 *
+	 * The AI writes its answer before the plugin checks it, so it can claim a change that was not made.
+	 *
+	 * @since 5.3.5
+	 *
+	 * @param array      $preview Preview of the new form.
+	 * @param string     $request What the admin asked for.
+	 * @param array|null $before  Preview of the form before this change. Null on the first request.
+	 * @return array Preview with the reply and the left out list corrected.
+	 */
+	public static function honest_reply( $preview, $request, $before = null ) {
+		$fields = $preview['fields'];
+		$types  = array_column( $fields, 'type' );
+		$labels = array_map( 'strtolower', array_column( $fields, 'label' ) );
+		$there  = $labels;
+
+		foreach ( array(
+			'user_email' => array( 'email', 'user_email', 'user email' ),
+			'user_pass'  => array( 'password', 'user_pass', 'user password' ),
+			'user_login' => array( 'username', 'user_login' ),
+		) as $type => $names ) {
+			if ( in_array( $type, $types, true ) ) {
+				$there = array_merge( $there, $names );
+			}
+		}
+
+		// A field that is in the form was not left out, and is not a Pro field.
+		$left_out            = array_values(
+			array_filter(
+				$preview['left_out'],
+				function ( $name ) use ( $there ) {
+					return ! in_array( strtolower( $name ), $there, true );
+				}
+			)
+		);
+		$preview['left_out'] = $left_out;
+
+		$failed = array();
+
+		foreach ( $preview['needs'] as $need ) {
+			if ( 'addon_failed' === $need['type'] ) {
+				$failed[] = $need['detail'];
+			}
+		}
+
+		$removing = preg_match( '/\b(remove|delete|drop|without)\b[^.]*?\b(e-?mail|password)\b/i', $request, $asked );
+		$kept     = $removing ? ( 'password' === strtolower( $asked[2] ) ? 'user_pass' : 'user_email' ) : '';
+
+		// Which left out field the reply or the request talks about, by any longer word of its name.
+		$mentioned = function ( $text ) use ( $left_out ) {
+			foreach ( $left_out as $name ) {
+				foreach ( preg_split( '/\W+/', strtolower( $name ), -1, PREG_SPLIT_NO_EMPTY ) as $word ) {
+					if ( strlen( $word ) > 3 && 'number' !== $word && false !== stripos( $text, $word ) ) {
+						return true;
+					}
+				}
+			}
+
+			return false;
+		};
+
+		if ( $kept && in_array( $kept, $types, true ) ) {
+			$preview['summary'] = __( 'WordPress needs an email and a password to register a user, so I kept them. To skip the password, ask for passwordless registration.', 'user-registration' );
+		} elseif ( preg_match( '/\b([4-9]|four|five|six)[\s-]*columns?\b/i', $request ) ) {
+			/* translators: %d: number of columns used. */
+			$preview['summary'] = sprintf( __( 'A row holds at most 3 columns. The form uses %d.', 'user-registration' ), max( array_merge( array( 1 ), array_column( $fields, 'column' ) ) ) );
+		} elseif ( $failed ) {
+			/* translators: %s: addon name and why it could not be turned on. */
+			$preview['summary'] = sprintf( __( 'I could not turn on an add-on. %s', 'user-registration' ), implode( ' ', $failed ) );
+		} elseif ( $left_out && null !== $before ) {
+			$gained = array_diff( $labels, array_map( 'strtolower', array_column( $before['fields'], 'label' ) ) );
+
+			if ( ! $gained && ( preg_match( '/\badd(ed)?\b/i', $preview['summary'] ) || $mentioned( $request ) ) ) {
+				/* translators: %s: names of the fields. */
+				$preview['summary'] = sprintf( __( 'I could not add %s. See the notice for why.', 'user-registration' ), implode( ', ', $left_out ) );
+			}
+		} elseif ( $left_out && ( $mentioned( $preview['summary'] ) || preg_match( '/\b\d+\s+fields?\b/i', $preview['summary'] ) ) ) {
+			/* translators: 1: number of fields, 2: names of the fields left out. */
+			$preview['summary'] = sprintf( __( 'Created a form with %1$d fields. Not added: %2$s.', 'user-registration' ), count( $fields ), implode( ', ', $left_out ) );
+		}
+
+		return $preview;
+	}
+
+	/**
 	 * Build a page that shows the fields the way the form builder shows them.
 	 *
 	 * @since 5.3.5
@@ -379,6 +503,11 @@ class UR_AI_Form_Builder {
 						}
 					} catch ( Exception $e ) {
 						$template = '';
+					}
+
+					// The builder adds the required mark with a script this page does not run.
+					if ( ur_string_to_bool( $field->general_setting->required ?? false ) && false === strpos( $template, '>*</span>' ) ) {
+						$template = preg_replace( '#(<div class="ur-label">\s*<label[^>]*>.*?)(</label>)#s', '$1<span style="color:red">*</span>$2', $template, 1 );
 					}
 
 					$html .= '<div class="ur-selected-item" data-ai-index="' . esc_attr( $index ) . '">' . $template . '</div>';
@@ -993,7 +1122,7 @@ class UR_AI_Form_Builder {
 			}
 
 			// Without a licence the AI is not offered the phone field, so it asks for a text field with that name.
-			$stand_in = 'text' === $type && ! empty( $item['label'] ) && is_string( $item['label'] ) && preg_match( '/\b(phone|mobile number)\b/i', $item['label'] ) && self::needs_license( 'phone' );
+			$stand_in = 'text' === $type && ! empty( $item['label'] ) && is_string( $item['label'] ) && preg_match( '/\b(phone|telephone|whats ?app|contact (number|no)\b|mobile( (number|no)\b)?$)/i', trim( $item['label'] ) ) && self::needs_license( 'phone' );
 
 			$known = ( ! $stand_in && in_array( $type, ur_get_registered_form_fields(), true ) && ! self::needs_license( $type ) ) || ( 'membership' === $type && function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) );
 			$field = $known ? UR_Abilities_Forms::new_field( $type, $taken ) : null;
