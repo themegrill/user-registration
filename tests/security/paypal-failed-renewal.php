@@ -94,6 +94,18 @@ namespace {
 				'order_type'     => 'subscription',
 				'payment_method' => 'paypal',
 			); }
+		public function wpdb() {
+			return new class() {
+				public $last_error = '';
+				public function prepare( $sql, ...$values ) {
+					return array( $sql, $values ); }
+				public function query( $query ) {
+					if ( false !== strpos( $query[0], "status = 'active'" ) ) {
+						$GLOBALS['row']['status'] = 'active'; }
+					$GLOBALS['row']['expiry_date'] = $query[1][0];
+					return 1; }
+			};
+		}
 		public function retrieve() {
 			return $GLOBALS['row']; }
 		public function get_member_orders() {
@@ -106,7 +118,7 @@ namespace {
 
 	$paypal = 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php';
 	eval(
-		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; class PaypalHarness { public $members_subscription_repository, $members_orders_repository, $orders_repository, $membership_repository; private $backfill_failed = false;'
+		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; class TableList { public static function subscriptions_table() { return "subscriptions"; } } class PaypalHarness { public $members_subscription_repository, $members_orders_repository, $orders_repository, $membership_repository; private $backfill_failed = false;'
 		. 'const SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT = 10; const TERMINAL_STATUSES = array( "canceled", "expired" ); const SCHEDULED_SUBSCRIPTION_META_PREFIX = "urm_scheduled_paypal_subscription_"; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; const SUBSCRIPTION_ROW_LOCK_PREFIX = "urm_paypal_subscription_webhook_"; const FAILED_NOTICE_META_PREFIX = "urm_paypal_failed_notice_";'
 		. 'public function __construct() { $this->members_subscription_repository = $this->members_orders_repository = $this->orders_repository = $this->membership_repository = new \Rows(); }'
 		. 'public function cancel_suspended_subscription() {} private function get_paypal_rest_credentials() { return array(); } private function get_paypal_subscription() { ++$GLOBALS["lookups"]; return $GLOBALS["remote"]; } private function has_rest_credentials() { return $GLOBALS["credentials"]; } public function retry_subscription() {} private function backfill_window_start() { return 0; }'
@@ -118,6 +130,12 @@ namespace {
 		. security_function( $paypal, 'has_pending_paypal_checkout' )
 		. security_function( $paypal, 'parse_custom_id' )
 		. security_function( $paypal, 'is_retrying_payment' )
+		. security_function( $paypal, 'has_unpaid_decline' )
+		. security_function( $paypal, 'sync_subscription_from_paypal' )
+		. security_function( $paypal, 'count_completed_cycles' )
+		. security_function( $paypal, 'renewal_min_completed_cycles' )
+		. security_function( $paypal, 'later_date' )
+		. security_constant( $paypal, 'RENEWAL_MIN_COMPLETED_CYCLES' )
 		. security_function( $paypal, 'is_retried_renewal' )
 		. security_function( $paypal, 'handle_failed_renewal' )
 		. security_function( $paypal, 'send_payment_retry_email' )
@@ -417,4 +435,49 @@ namespace {
 	$GLOBALS['remote']['status'] = 'SUSPENDED';
 	$backfill->run_missed_subscription_backfill( 0, 1 );
 	security_assert( 'canceled' === row_status() && array( 'payment_retry_cancel' ) === $GLOBALS['mails'], 'The backfill sends the final notice too' );
+
+	// A redelivered sale re-syncs the row; an older payment must not undo a later decline.
+	$sync    = static function () {
+		$method = new ReflectionMethod( 'WPEverest\URMembership\Admin\Services\Paypal\PaypalHarness', 'sync_subscription_from_paypal' );
+		$method->setAccessible( true );
+		return $method->invoke( new WPEverest\URMembership\Admin\Services\Paypal\PaypalHarness(), 'I-SUB' );
+	};
+	$renewal = static function ( $paid, $declined ) {
+		return array(
+			'status'       => 'ACTIVE',
+			'billing_info' => array(
+				'last_payment'        => array( 'time' => $paid ),
+				'last_failed_payment' => array( 'time' => $declined ),
+				'next_billing_time'   => gmdate( 'Y-m-d\TH:i:s\Z', time() + 5 * DAY_IN_SECONDS ),
+				'cycle_executions'    => array(
+					array(
+						'tenure_type'      => 'REGULAR',
+						'cycles_completed' => 2,
+					),
+				),
+			),
+		);
+	};
+	foreach ( array( 'expired', 'active' ) as $status ) {
+		state( $status, $status );
+		$due               = $GLOBALS['row']['expiry_date'];
+		$GLOBALS['remote'] = $renewal( '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z' );
+		security_assert( true === $sync() && row_status() === $status && $GLOBALS['row']['expiry_date'] === $due, "A replayed sale changes nothing while a later renewal is declined ({$status})" );
+	}
+	state( 'expired', 'expired' );
+	$GLOBALS['remote'] = $renewal( '2026-02-06T00:00:00Z', '2026-02-01T00:00:00Z' );
+	security_assert( true === $sync() && 'active' === row_status(), 'A payment collected after the decline restores access' );
+	state( 'expired', 'expired', 'no' );
+	$GLOBALS['remote'] = $renewal( '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z' );
+	security_assert( true === $sync() && 'active' === row_status(), 'With Payment Retry off the sale sync is unchanged' );
+
+	// A redelivered activation is the other way back in.
+	state( 'expired', 'expired' );
+	security_assert( true === webhook( 'BILLING.SUBSCRIPTION.ACTIVATED' ) && 'expired' === row_status(), 'A redelivered activation does not undo a decline' );
+	state( 'expired', 'expired' );
+	$GLOBALS['remote'] = new WP_Error( 500 );
+	security_assert( false === webhook( 'BILLING.SUBSCRIPTION.ACTIVATED' ) && 'expired' === row_status(), 'An activation is redelivered when PayPal cannot be asked' );
+	state( 'expired', 'expired' );
+	$GLOBALS['remote']['billing_info']['failed_payments_count'] = 0;
+	security_assert( true === webhook( 'BILLING.SUBSCRIPTION.ACTIVATED' ) && 'active' === row_status(), 'An activation with nothing declined still activates' );
 }

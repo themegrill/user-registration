@@ -2821,11 +2821,24 @@ class NewPaypalService {
 		}
 
 		$billing_info = $remote['billing_info'] ?? array();
-		$declined_at  = strtotime( (string) ( $billing_info['last_failed_payment']['time'] ?? '' ) );
-		$paid_at      = strtotime( (string) ( $billing_info['last_payment']['time'] ?? '' ) );
 
 		return 'ACTIVE' === strtoupper( (string) ( $remote['status'] ?? '' ) )
-			&& ( ! empty( $billing_info['failed_payments_count'] ) || ( $declined_at && $declined_at > $paid_at ) );
+			&& ( ! empty( $billing_info['failed_payments_count'] ) || $this->has_unpaid_decline( $billing_info ) );
+	}
+
+	/**
+	 * Whether PayPal reports a declined payment newer than the last successful one.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $billing_info A PayPal subscription's billing_info.
+	 *
+	 * @return bool
+	 */
+	private function has_unpaid_decline( $billing_info ) {
+		$declined_at = strtotime( (string) ( $billing_info['last_failed_payment']['time'] ?? '' ) );
+
+		return $declined_at && $declined_at > strtotime( (string) ( $billing_info['last_payment']['time'] ?? '' ) );
 	}
 
 	/**
@@ -3084,6 +3097,15 @@ class NewPaypalService {
 					'notice'
 				);
 				return true;
+			}
+		}
+
+		// A redelivered activation must not restore access while PayPal is still retrying a declined renewal.
+		if ( 'BILLING.SUBSCRIPTION.ACTIVATED' === $event_type && 'expired' === $current_status && ! $is_new_subscription ) {
+			$retrying = $this->is_retrying_payment( $paypal_subscription_id );
+			if ( false !== $retrying ) {
+				// An unanswered lookup asks PayPal to deliver the event again.
+				return ! is_wp_error( $retrying );
 			}
 		}
 
@@ -3553,6 +3575,11 @@ class NewPaypalService {
 				)
 			);
 			return false;
+		}
+
+		// A replayed or late-recorded older sale must not undo a decline PayPal reports after the last payment.
+		if ( ur_string_to_bool( get_option( 'user_registration_payment_retry_enabled', 'no' ) ) && $this->has_unpaid_decline( $remote['billing_info'] ?? array() ) ) {
+			return true;
 		}
 
 		$awaiting_payment = get_user_meta( $membership_subscription['user_id'], self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id, true );
