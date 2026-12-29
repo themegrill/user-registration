@@ -367,8 +367,8 @@ security_assert( 3 === substr_count( $urcr_tags, '{{sign_up}} and {{log_in}}' ) 
 function get_post_meta( $id, $key ) {
 	return $GLOBALS['post_meta'][ $key ] ?? '';
 }
-function get_posts() {
-	return array( 2 );
+function get_posts( $args = array() ) {
+	return 'ur_pro_popup' === ( $args['post_type'] ?? '' ) ? ( $GLOBALS['popups'] ?? array() ) : array( 2 );
 }
 if ( ! function_exists( 'sanitize_text_field' ) ) {
 	function sanitize_text_field( $value ) {
@@ -437,3 +437,15 @@ $GLOBALS['wpdb']    = new class() {
 $GLOBALS['options'] = array( 'widget_block' => array( 2 => array( 'content' => '[user_registration_form id="1"]' ) ) );
 $used               = Form_Guard_Harness::unused_form( (object) array( 'ID' => 1 ) );
 security_assert( is_wp_error( $used ) && 'ur_abilities_form_in_use' === $used->get_error_code(), 'A form shown in a widget is in use' );
+
+$GLOBALS['options'] = array();
+$GLOBALS['popups']  = array(
+	(object) array(
+		'post_title'   => 'Join popup',
+		'post_content' => '{"popup_type":"registration","popup_status":"1","form":"1"}',
+	),
+);
+$used               = Form_Guard_Harness::unused_form( (object) array( 'ID' => 1 ) );
+security_assert( is_wp_error( $used ) && 'ur_abilities_form_in_use' === $used->get_error_code(), 'A form used by a popup is in use' );
+security_assert( ! is_wp_error( Form_Guard_Harness::unused_form( (object) array( 'ID' => 4 ) ) ), 'A popup for another form does not block' );
+

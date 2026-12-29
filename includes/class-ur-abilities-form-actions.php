@@ -351,6 +351,24 @@ class UR_Abilities_Form_Actions {
 			}
 		}
 
+		// A popup keeps the form ID as data and builds the shortcode when the page renders.
+		$popups = get_posts(
+			array(
+				'post_type'   => 'ur_pro_popup',
+				'post_status' => 'publish',
+				'numberposts' => -1,
+			)
+		);
+
+		foreach ( $popups as $popup ) {
+			$data = json_decode( $popup->post_content );
+
+			if ( isset( $data->popup_type, $data->popup_status, $data->form ) && 'registration' === $data->popup_type && ur_string_to_bool( $data->popup_status ) && (int) $data->form === $post->ID ) {
+				/* translators: %s: popup title. */
+				return UR_Abilities_Error::conflict( 'ur_abilities_form_in_use', sprintf( __( 'This form is used by the popup "%s". Turn that popup off first.', 'user-registration' ), $popup->post_title ) );
+			}
+		}
+
 		return $post;
 	}
 
