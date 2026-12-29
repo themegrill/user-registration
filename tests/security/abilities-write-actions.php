@@ -363,3 +363,78 @@ security_assert( false !== strpos( $urcr_src, "wp_kses_post( \$action['message']
 // Buttons in a restriction message are the existing smart tags, not links.
 $urcr_tags = str_replace( "\r\n", "\n", file_get_contents( dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-abilities.php' ) );
 security_assert( 3 === substr_count( $urcr_tags, '{{sign_up}} and {{log_in}}' ) && false !== strpos( $urcr_tags, 'text="Join now"' ), 'The message field and both rule abilities point to the sign up and log in smart tags and say not to write links' );
+
+// Form guards: no conditional logic on the account fields, no shortcode on builder pages, widgets count as "in use".
+
+function get_post_meta( $id, $key ) {
+	return $GLOBALS['post_meta'][ $key ] ?? '';
+}
+function get_posts() {
+	return array( 2 );
+}
+if ( ! function_exists( 'sanitize_text_field' ) ) {
+	function sanitize_text_field( $value ) {
+		return (string) $value;
+	}
+}
+
+$forms_file   = 'includes/class-ur-abilities-forms.php';
+$actions_file = 'includes/class-ur-abilities-form-actions.php';
+
+// phpcs:ignore Squiz.PHP.Eval.Discouraged
+eval(
+	'class UserRegistrationConditionalLogic {}'
+	. 'class Form_Guard_Harness {'
+	. 'private static function form_layout() { return array( "rows" => array( array( array( (object) array( "field_key" => $GLOBALS["field_key"] ) ) ) ) ); }'
+	. 'private static function find_field() { return array( 0, 0, 0 ); }'
+	. 'private static function field_names() { return array( "other" ); }'
+	. 'private static function form() { return (object) array( "ID" => 1, "post_status" => "publish" ); }'
+	. 'private static function shows_form( $content ) { return "" !== $content; }'
+	. 'public static ' . security_function( $forms_file, 'conditional_logic_change' )
+	. 'public static ' . security_function( $actions_file, 'embed_target' )
+	. 'public static ' . security_function( $actions_file, 'unused_form' )
+	. '}'
+);
+
+$rule = array(
+	'form_id'    => 1,
+	'field_name' => 'target',
+	'rules'      => array(
+		array(
+			'field_name' => 'other',
+			'operator'   => 'not_empty',
+		),
+	),
+);
+foreach ( array( 'user_email', 'user_pass', 'user_login', 'user_confirm_password' ) as $field_key ) {
+	$GLOBALS['field_key'] = $field_key;
+	security_assert( is_wp_error( Form_Guard_Harness::conditional_logic_change( $rule ) ), $field_key . ' takes no conditional logic' );
+}
+$GLOBALS['field_key'] = 'text';
+security_assert( ! is_wp_error( Form_Guard_Harness::conditional_logic_change( $rule ) ), 'Another field takes conditional logic' );
+
+$GLOBALS['rule_posts'][5] = (object) array(
+	'ID'          => 5,
+	'post_type'   => 'page',
+	'post_status' => 'publish',
+	'post_title'  => 'Join',
+);
+$GLOBALS['caps']          = array( 'edit_post' );
+$GLOBALS['post_meta']     = array( '_elementor_edit_mode' => 'builder' );
+$embed                    = array(
+	'form_id' => 1,
+	'page_id' => 5,
+);
+$refused                  = Form_Guard_Harness::embed_target( $embed );
+security_assert( is_wp_error( $refused ) && 'ur_abilities_page_builder' === $refused->get_error_code(), 'A page builder page is refused' );
+
+// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test double.
+$GLOBALS['wpdb']    = new class() {
+	public $posts = 'wp_posts';
+	public function __call( $name, $args ) {
+		return 'get_results' === $name ? array() : $args[0];
+	}
+};
+$GLOBALS['options'] = array( 'widget_block' => array( 2 => array( 'content' => '[user_registration_form id="1"]' ) ) );
+$used               = Form_Guard_Harness::unused_form( (object) array( 'ID' => 1 ) );
+security_assert( is_wp_error( $used ) && 'ur_abilities_form_in_use' === $used->get_error_code(), 'A form shown in a widget is in use' );

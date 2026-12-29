@@ -557,6 +557,14 @@ class UR_Abilities_Forms {
 			return self::field_not_found();
 		}
 
+		$field = $form['rows'][ $at[0] ][ $at[1] ][ $at[2] ];
+		$key   = isset( $field->field_key ) ? (string) $field->field_key : '';
+
+		// The builder never offers logic on the account fields, and a hidden one stops people signing up.
+		if ( $input['rules'] && in_array( $key, array( 'user_login', 'user_email', 'user_confirm_email', 'user_pass', 'user_confirm_password' ), true ) ) {
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'The username, email and password fields always have to be shown, so they cannot have conditional logic.', 'user-registration' ) );
+		}
+
 		$names = self::field_names( $form['rows'] );
 		$rules = array();
 
@@ -583,7 +591,7 @@ class UR_Abilities_Forms {
 
 		return array(
 			'form'  => $form,
-			'field' => $form['rows'][ $at[0] ][ $at[1] ][ $at[2] ],
+			'field' => $field,
 			'rules' => $rules,
 		);
 	}

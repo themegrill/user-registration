@@ -259,6 +259,11 @@ class UR_Abilities_Form_Actions {
 			return UR_Abilities_Common::not_found();
 		}
 
+		// These builders draw the page from their own data, so a shortcode added to the content would never show.
+		if ( 'builder' === get_post_meta( $page->ID, '_elementor_edit_mode', true ) || 'bricks' === get_post_meta( $page->ID, '_bricks_editor_mode', true ) || get_post_meta( $page->ID, '_fl_builder_enabled', true ) ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_page_builder', __( 'This page is built with a page builder. Add the form in the builder, or create a new page instead.', 'user-registration' ) );
+		}
+
 		if ( self::shows_form( $page->post_content, $form->ID ) ) {
 			return UR_Abilities_Error::conflict( 'ur_abilities_no_change', __( 'This page already shows that form.', 'user-registration' ) );
 		}
@@ -333,6 +338,16 @@ class UR_Abilities_Form_Actions {
 			if ( self::shows_form( $row->post_content, $post->ID ) ) {
 				/* translators: %s: page title. */
 				return UR_Abilities_Error::conflict( 'ur_abilities_form_in_use', sprintf( __( 'This form is shown on "%s". Take it off that page first.', 'user-registration' ), $row->post_title ) );
+			}
+		}
+
+		foreach ( array( 'widget_block', 'widget_text', 'widget_custom_html' ) as $option ) {
+			foreach ( (array) get_option( $option, array() ) as $widget ) {
+				$content = is_array( $widget ) ? (string) ( $widget['content'] ?? $widget['text'] ?? '' ) : '';
+
+				if ( self::shows_form( $content, $post->ID ) ) {
+					return UR_Abilities_Error::conflict( 'ur_abilities_form_in_use', __( 'This form is shown in a widget. Remove that widget first.', 'user-registration' ) );
+				}
 			}
 		}
 
