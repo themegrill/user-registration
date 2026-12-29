@@ -48,6 +48,10 @@ namespace WPEverest\URMembership\Admin\Services {
 namespace {
 	require __DIR__ . '/bootstrap.php';
 
+	function urm_apply_renewal_trial_rule( $details ) {
+		return $details;
+	}
+
 	function get_current_user_id() {
 		return 5; }
 

@@ -10,6 +10,10 @@
 
 require __DIR__ . '/bootstrap.php';
 
+function urm_apply_renewal_trial_rule( $details ) {
+	return $details;
+}
+
 function is_user_logged_in() {
 	return true; }
 function is_customize_preview() {

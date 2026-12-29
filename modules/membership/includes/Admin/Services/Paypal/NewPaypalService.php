@@ -1459,9 +1459,13 @@ class NewPaypalService {
 			update_user_meta( $member_id, 'urm_paypal_order_capture_response', wp_json_encode( $capture_response ) );
 
 			$transaction_id = $this->extract_capture_id_from_order_response( $capture_response );
-			// The webhook may have completed the order first. It only marks the order and subscription, so the follow-up steps below still belong to this redirect.
-			if ( ! $this->members_orders_repository->complete_pending_order( $member_order['ID'], $transaction_id ) && ! $this->is_local_order_completed( $member_order['ID'] ) ) {
-				return;
+			// The webhook may have completed the order first. The follow-up steps below still belong to this redirect,
+			// except the renewal, which the webhook has already applied.
+			if ( ! $this->members_orders_repository->complete_pending_order( $member_order['ID'], $transaction_id ) ) {
+				if ( ! $this->is_local_order_completed( $member_order['ID'] ) ) {
+					return;
+				}
+				$renewed_by_webhook = true;
 			}
 
 			if ( ! empty( $member_subscription ) ) {
@@ -1642,7 +1646,7 @@ class NewPaypalService {
 		// Reload local subscription after any update.
 		$member_subscription = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $member_order['subscription_id'] );
 
-		if ( $is_renewing && ! empty( $member_subscription ) ) {
+		if ( $is_renewing && empty( $renewed_by_webhook ) && ! empty( $member_subscription ) ) {
 			$subscription_service = new SubscriptionService();
 			$subscription_service->update_subscription_data_for_renewal( $member_subscription, $membership_metas );
 
@@ -2891,6 +2895,17 @@ class NewPaypalService {
 
 		$new_status     = isset( $status_map[ $event_type ] ) ? $status_map[ $event_type ] : ( isset( $member_subscription['status'] ) ? $member_subscription['status'] : 'pending' );
 		$current_status = isset( $member_subscription['status'] ) ? $member_subscription['status'] : '';
+
+		// A checkout the member has not approved yet must not touch the plan they already have.
+		if ( 'BILLING.SUBSCRIPTION.CREATED' === $event_type && in_array( $current_status, array( 'active', 'trial' ), true ) ) {
+			return true;
+		}
+
+		// A one-cycle subscription expires at PayPal right after its charge. The local expiry date decides when access ends.
+		if ( 'BILLING.SUBSCRIPTION.EXPIRED' === $event_type
+			&& ( 'manual' === get_option( 'user_registration_renewal_behaviour', 'automatic' ) || strtotime( (string) ( $member_subscription['expiry_date'] ?? '' ) ) > time() ) ) {
+			return true;
+		}
 		if ( 'active' === $new_status && get_user_meta( $member_id, self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id, true ) ) {
 			return true; // Only a recorded sale can activate this scheduled replacement.
 		}
@@ -4233,7 +4248,21 @@ class NewPaypalService {
 	 */
 	public function is_paypal_subscription_active( $subscription_id ) {
 		$details = $this->get_paypal_subscription( $subscription_id, $this->get_paypal_rest_credentials() );
-		return ! is_wp_error( $details ) && 'ACTIVE' === strtoupper( isset( $details['status'] ) ? $details['status'] : '' );
+		return ! is_wp_error( $details ) && $this->is_usable_paypal_subscription( $details );
+	}
+
+	/**
+	 * Whether PayPal subscription details are good enough to switch a member to it.
+	 *
+	 * A one-cycle subscription reports EXPIRED once its only charge is taken.
+	 *
+	 * @param array $details PayPal subscription details.
+	 * @return bool
+	 */
+	public function is_usable_paypal_subscription( $details ) {
+		$status = strtoupper( $details['status'] ?? '' );
+		return 'ACTIVE' === $status
+			|| ( 'EXPIRED' === $status && (float) ( $details['billing_info']['last_payment']['amount']['value'] ?? 0 ) > 0 );
 	}
 
 	/**

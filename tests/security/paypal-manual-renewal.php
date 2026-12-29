@@ -51,6 +51,9 @@ namespace {
 		. security_function( $service, 'build_url' )
 		. security_function( $service, 'cancel_subscription' )
 		. security_function( $service, 'reactivate_subscription' )
+		. security_function( $service, 'is_usable_paypal_subscription' )
+		. str_replace( 'private function', 'public function', 'private function ' . substr( security_function( $service, 'process_subscription_webhook_event' ), strlen( 'function ' ) ) )
+		. 'private function is_current_paypal_subscription() { return true; }'
 		. str_replace( 'private function', 'public function', 'private function ' . substr( security_function( $service, 'apply_webhook_renewal' ), strlen( 'function ' ) ) )
 		. '}'
 	);
@@ -118,4 +121,20 @@ namespace {
 	$GLOBALS['renew'] = array( 7 );
 	$harness->apply_webhook_renewal( $row );
 	security_assert( array( 3 ) === $GLOBALS['extended'], 'A renewal completed by webhook moves the dates' );
+
+	// Neither of these may reach the status write, which this harness cannot run.
+	$paid_row = array(
+		'ID'          => 3,
+		'status'      => 'active',
+		'expiry_date' => '2000-01-01',
+	);
+	security_assert( true === $harness->process_subscription_webhook_event( 'BILLING.SUBSCRIPTION.CREATED', 9, 3, 'I-NEW', $paid_row ), 'An unapproved checkout does not change a running plan' );
+	security_assert( true === $harness->process_subscription_webhook_event( 'BILLING.SUBSCRIPTION.EXPIRED', 9, 3, 'I-NEW', $paid_row ), 'A one-cycle subscription expiring does not expire the member' );
+
+	$spent = array(
+		'status'       => 'EXPIRED',
+		'billing_info' => array( 'last_payment' => array( 'amount' => array( 'value' => '5.00' ) ) ),
+	);
+	security_assert( true === $harness->is_usable_paypal_subscription( $spent ), 'A charged one-cycle subscription can still be switched to' );
+	security_assert( false === $harness->is_usable_paypal_subscription( array( 'status' => 'EXPIRED' ) ), 'An uncharged expired subscription cannot' );
 }

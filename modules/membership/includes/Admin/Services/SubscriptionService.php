@@ -1190,7 +1190,7 @@ class SubscriptionService {
 					if ( ! empty( $new_paypal_subscription_id ) ) {
 						$subscription_data['subscription_id'] = $new_paypal_subscription_id;
 						$remote                               = $paypal_service->get_scheduled_subscription_details( $new_paypal_subscription_id );
-						if ( is_wp_error( $remote ) || 'ACTIVE' !== ( $remote['status'] ?? '' ) ) {
+						if ( is_wp_error( $remote ) || ! $paypal_service->is_usable_paypal_subscription( $remote ) ) {
 							continue;
 						}
 						$paid_at = strtotime( $remote['billing_info']['last_payment']['time'] ?? '' );
@@ -1206,9 +1206,12 @@ class SubscriptionService {
 								continue;
 							}
 						}
-						$next_billing                           = strtotime( $remote['billing_info']['next_billing_time'] ?? '' );
-						$subscription_data['expiry_date']       = $paid && $next_billing ? gmdate( 'Y-m-d H:i:s', $next_billing ) : '';
-						$subscription_data['next_billing_date'] = $next_billing ? gmdate( 'Y-m-d H:i:s', $next_billing ) : '';
+						$next_billing = strtotime( $remote['billing_info']['next_billing_time'] ?? '' );
+						// A paid one-cycle subscription has no next billing time, so the dates worked out above stand.
+						if ( $next_billing || ! $paid ) {
+							$subscription_data['expiry_date']       = $paid ? gmdate( 'Y-m-d H:i:s', $next_billing ) : '';
+							$subscription_data['next_billing_date'] = $next_billing ? gmdate( 'Y-m-d H:i:s', $next_billing ) : '';
+						}
 					}
 					// Gateway calls can overlap a newer checkout. Never apply its predecessor's snapshot.
 					wp_cache_delete( $user->ID, 'user_meta' );
@@ -1417,20 +1420,22 @@ class SubscriptionService {
 			$data['urm_zone_id']       = $switched_zone_id;
 		}
 
+		if ( $team_id ) {
+			// Saved before the gateway runs, because some gateways end the request there.
+			$this->orders_repository->update_order_meta(
+				array(
+					'order_id'   => $order['ID'],
+					'meta_key'   => 'urm_team_id',
+					'meta_value' => $team_id,
+				)
+			);
+		}
+
 		$renew_response           = $payment_service->build_response( $data );
 		$renew_response['status'] = false;
 
 		if ( isset( $renew_response['payment_url'] ) || isset( $renew_response['data'] ) || 'stripe' === $selected_pg ) {
 			$renew_response['status'] = true;
-			if ( $team_id ) {
-				$this->orders_repository->update_order_meta(
-					array(
-						'order_id'   => $order['ID'],
-						'meta_key'   => 'urm_team_id',
-						'meta_value' => $team_id,
-					)
-				);
-			}
 		} else {
 			$this->orders_repository->delete( $order['ID'] );
 
