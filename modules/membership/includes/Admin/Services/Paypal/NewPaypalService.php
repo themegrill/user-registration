@@ -3439,9 +3439,8 @@ class NewPaypalService {
 			: (string) ( $membership_subscription['next_billing_date'] ?? '' );
 		$table        = TableList::subscriptions_table();
 
-		// Only flip status to active when PayPal itself reports ACTIVE and the computed expiry is genuinely in the future.
-		$paypal_status     = strtoupper( (string) ( $remote['status'] ?? '' ) );
-		$should_activate   = 'ACTIVE' === $paypal_status && strtotime( $expiry_date ) > time();
+		// Only flip status to active when PayPal reports a paid-up subscription and the computed expiry is genuinely in the future.
+		$should_activate   = $this->is_usable_paypal_subscription( $remote ) && strtotime( $expiry_date ) > time();
 		$status_assign_sql = $should_activate ? "status = 'active', " : '';
 
 		// Conditional on status and subscription_id, since either could have changed while PayPal was being asked.

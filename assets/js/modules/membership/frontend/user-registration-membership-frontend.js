@@ -2220,6 +2220,12 @@
 						{ data: {} }
 					);
 					break;
+				case "authorize":
+					ur_membership_frontend_utils.show_success_message(
+						response.data.message
+					);
+					window.location.replace(response.data.redirect);
+					break;
 				default:
 					ur_membership_ajax_utils.show_bank_response(
 						response,

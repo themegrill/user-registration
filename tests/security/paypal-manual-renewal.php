@@ -10,6 +10,13 @@
 // Test doubles intentionally bypass production-only conventions.
 // phpcs:disable Squiz.Commenting, Squiz.PHP.Eval.Discouraged, Generic.Files.OneObjectStructurePerFile.MultipleFound, Generic.Classes.OpeningBraceSameLine.BraceOnNewLine, WordPress.WP.AlternativeFunctions.json_encode_json_encode, WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
 
+namespace WPEverest\URMembership\Admin\Services\Paypal {
+	class TableList {
+		public static function subscriptions_table() {
+			return 'subs'; }
+	}
+}
+
 namespace WPEverest\URMembership\Admin\Services {
 	class PaymentGatewayLogging {
 		public static function __callStatic( $name, $args ) {}
@@ -137,4 +144,50 @@ namespace {
 	);
 	security_assert( true === $harness->is_usable_paypal_subscription( $spent ), 'A charged one-cycle subscription can still be switched to' );
 	security_assert( false === $harness->is_usable_paypal_subscription( array( 'status' => 'EXPIRED' ) ), 'An uncharged expired subscription cannot' );
+
+	// A downgrade switched before PayPal charged sits pending; the sale has to activate it once the one cycle is EXPIRED.
+	function get_user_meta() {
+		return '1'; }
+	function delete_user_meta() {}
+
+	eval(
+		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging;'
+		. 'class SyncHarness { const AWAITING_PAYMENT_META_PREFIX = "x_"; public $members_subscription_repository;'
+		. 'private function get_paypal_rest_credentials() { return array(); }'
+		. 'private function get_paypal_subscription() { return $GLOBALS["remote"]; }'
+		. 'public ' . security_function( $service, 'is_usable_paypal_subscription' )
+		. 'private ' . security_function( $service, 'later_date' )
+		. 'public ' . security_function( $service, 'sync_subscription_from_paypal' )
+		. '}'
+	);
+	$sync = new WPEverest\URMembership\Admin\Services\Paypal\SyncHarness();
+
+	$sync->members_subscription_repository = new class() {
+		public $query      = '';
+		public $last_error = '';
+		public function wpdb() {
+			return $this; }
+		public function get_subscription_by_subscription_id_meta() {
+			return array(
+				'ID'            => 3,
+				'user_id'       => 9,
+				'status'        => 'pending',
+				'billing_cycle' => 'day',
+			); }
+		public function prepare( $sql ) {
+			return $sql; }
+		public function query( $sql ) {
+			$this->query = $sql;
+			return 1; }
+	};
+	$GLOBALS['remote'] = array(
+		'status'       => 'EXPIRED',
+		'billing_info' => array(
+			'next_billing_time' => '2035-01-01T00:00:00Z',
+			'last_payment'      => array( 'amount' => array( 'value' => '5.00' ) ),
+		),
+	);
+	$sync->sync_subscription_from_paypal( 'I-NEW' );
+	security_assert( false !== strpos( $sync->members_subscription_repository->query, "status = 'active'" ), 'A charged one-cycle downgrade is activated by its sale' );
 }
+
