@@ -3146,7 +3146,6 @@ class NewPaypalService {
 		}
 
 		// An activation collects no declined renewal, whatever status earlier events have left on the row.
-		$is_unpaid = false;
 		if ( 'BILLING.SUBSCRIPTION.ACTIVATED' === $event_type && 'active' === $new_status && 'active' !== $current_status && ! $is_new_subscription ) {
 			$unpaid_status = $this->get_unpaid_activation_status( $member_subscription, $paypal_subscription_id );
 			if ( is_wp_error( $unpaid_status ) ) {
@@ -3157,7 +3156,6 @@ class NewPaypalService {
 			}
 			if ( null !== $unpaid_status ) {
 				$new_status = $unpaid_status;
-				$is_unpaid  = true;
 			}
 		}
 
@@ -3203,8 +3201,7 @@ class NewPaypalService {
 			}
 		}
 
-		// Keeping access during the retry days does not pay an open order.
-		if ( 'active' === $new_status && ! $is_unpaid ) {
+		if ( 'active' === $new_status ) {
 			$member_order = $this->members_orders_repository->get_member_orders( $member_id );
 			// get_member_orders() is member-wide, not scoped to this subscription — refuse to act on someone else's plan/gateway.
 			if ( ! empty( $member_order ) && ( (int) ( $member_order['item_id'] ?? 0 ) !== (int) ( $member_subscription['item_id'] ?? 0 ) || 'paypal' !== ( $member_order['payment_method'] ?? '' ) ) ) {
@@ -3261,6 +3258,15 @@ class NewPaypalService {
 						);
 					}
 				} else {
+					// Keeping access while a renewal is retried does not pay its open order, whatever the row says.
+					$billing_info = $this->get_retrying_billing_info( $paypal_subscription_id );
+					if ( is_wp_error( $billing_info ) ) {
+						return false;
+					}
+					if ( ! empty( $billing_info['last_payment'] ) ) {
+						return true;
+					}
+
 					// Redirect was missed — webhook acting as fallback to complete the order.
 					PaymentGatewayLogging::log_general(
 						'paypal',
@@ -5490,7 +5496,7 @@ class NewPaypalService {
 			}
 
 			// Complete a zero-dollar or trial order; paid orders remain pending until run_missed_payment_backfill supplies the real sale ID.
-			if ( 'active' === $paypal_status && 'active' !== $local_status ) {
+			if ( 'active' === $paypal_status && 'active' !== $local_status && ! $is_unpaid ) {
 				$pending_order = $this->orders_repository->get_pending_order_for_item( $local_sub_id, $subscription['item_id'] );
 				$is_free_order = ! empty( $pending_order ) && ( (float) ( $pending_order['total_amount'] ?? 0 ) <= 0 || 'on' === ( $pending_order['trial_status'] ?? '' ) );
 				if ( $is_free_order ) {

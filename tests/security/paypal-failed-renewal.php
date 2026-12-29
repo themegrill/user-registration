@@ -114,7 +114,7 @@ namespace {
 		public function get_member_orders() {
 			return $GLOBALS['order']; }
 		public function get_pending_order_for_item() {
-			return array(); }
+			return $GLOBALS['order']; }
 		public function get_single_membership_by_ID() {
 			return false; }
 	}
@@ -146,6 +146,7 @@ namespace {
 		. security_function( $paypal, 'send_payment_retry_email' )
 		. security_function( $paypal, 'maybe_send_final_notice' )
 		. security_function( $paypal, 'get_live_local_status' )
+		. security_function( $paypal, 'backfill_write_succeeded' )
 		. security_function( $paypal, 'has_backfill_failure' )
 		. security_function( $paypal, 'run_missed_subscription_backfill' )
 		. security_function( $paypal, 'map_paypal_subscription_status' )
@@ -534,6 +535,7 @@ namespace {
 			'item_id'        => 7,
 			'payment_method' => 'paypal',
 			'status'         => 'pending',
+			'total_amount'   => 10,
 		);
 	};
 	foreach ( $signals as $source => $signal ) {
@@ -560,5 +562,28 @@ namespace {
 		$GLOBALS['remote'] = new WP_Error( 500 );
 		$signal();
 		security_assert( 'pending' === row_status(), "Nothing is activated while PayPal cannot be asked ({$source})" );
+	}
+
+	// The row can already read "active", and a further report must still not mark the open order paid.
+	foreach ( array( 'BILLING.SUBSCRIPTION.ACTIVATED', 'BILLING.SUBSCRIPTION.UPDATED' ) as $type ) {
+		$late( 'active', 'active', 1, $paid_before );
+		security_assert( true === webhook( $type ) && 'pending' === $GLOBALS['order']['status'], "{$type} on an active row marks nothing paid while a renewal is declined" );
+	}
+	$late( 'active', 'active', 1, $paid_before );
+	$GLOBALS['remote'] = new WP_Error( 500 );
+	security_assert( false === webhook( 'BILLING.SUBSCRIPTION.ACTIVATED' ) && 'pending' === $GLOBALS['order']['status'], 'An open order waits while PayPal cannot be asked' );
+	$late( 'pending', 'active', 1, array( 'failed_payments_count' => 1 ) );
+	webhook( 'BILLING.SUBSCRIPTION.ACTIVATED' );
+	security_assert( 'completed' === $GLOBALS['order']['status'], 'A first checkout order is completed as before' );
+
+	// A trial plan's renewal order looks free to the backfill.
+	foreach ( array(
+		array( $paid_before, 'pending' ),
+		array( array( 'failed_payments_count' => 0 ), 'completed' ),
+	) as $case ) {
+		$late( 'canceled', 'active', 1, $case[0] );
+		$GLOBALS['order']['trial_status'] = 'on';
+		$signals['backfill']();
+		security_assert( 'active' === row_status() && $GLOBALS['order']['status'] === $case[1], "Backfill leaves a trial plan's order {$case[1]}" );
 	}
 }
