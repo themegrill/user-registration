@@ -21,8 +21,9 @@ namespace {
 
 	function wp_json_encode( $value ) {
 		return json_encode( $value ); }
-	function get_user_meta( $user_id, $key ) {
-		return $GLOBALS['user_meta'][ $key ] ?? ''; }
+	function get_user_meta( $user_id, $key, $single = false ) {
+		$value = $GLOBALS['user_meta'][ $key ] ?? '';
+		return $single ? $value : array_filter( (array) $value ); }
 	function urm_get_membership_process() {
 		return $GLOBALS['process']; }
 
@@ -70,6 +71,7 @@ namespace {
 		. security_function( $source, 'handle_subscription_webhook_event' )
 		. security_function( $source, 'process_subscription_webhook_event' )
 		. security_function( $source, 'is_current_paypal_subscription' )
+		. security_function( $source, 'is_replaced_subscription' )
 		. security_function( $source, 'is_recurring_row' )
 		. security_function( $source, 'has_pending_paypal_checkout' )
 		. security_function( $source, 'is_pending_upgrade' )
