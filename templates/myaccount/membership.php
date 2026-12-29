@@ -238,7 +238,9 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 
 												<?php
 												// A pending renewal hides the button, unless the payment retry engine has used up its attempts.
-												if ( ( ! $is_renewing || $subscription_service->has_exhausted_payment_retries( $user_id ) ) && $subscription_service->can_member_renew( $user_id, $membership['post_id'] ) ) {
+												$is_row_open = 'canceled' !== $membership['status'] && ! $pending_cancel_date;
+
+												if ( $is_row_open && ( ! $is_renewing || $subscription_service->has_exhausted_payment_retries( $user_id ) ) && $subscription_service->can_member_renew( $user_id, $membership['post_id'] ) ) {
 													$redirect_link_builder['action'] = 'renew';
 													$redirect_page_url              .= $concatenator . http_build_query(
 														$redirect_link_builder
