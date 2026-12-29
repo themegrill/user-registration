@@ -1,5 +1,7 @@
 {
   "mode": "pre",
+  "assignmentId": "",
+  "roundId": "",
   "codeReview": false,
   "security": false,
   "target": "Issue, PRs, base and head commits, companion revisions",
@@ -29,6 +31,9 @@
       "material": false,
       "note": "",
       "test": "Register and confirm by email",
+      "purpose": "",
+      "evidenceCaption": "",
+      "evidenceUrl": "",
       "scope": ["registration-confirmation"],
       "product": "Free",
       "required": true,

@@ -2,7 +2,7 @@
 
 ## Plan
 
-Copy [ledger.json](../templates/ledger.json) to a folder outside the repository. Keep screenshots, logs and traces beside it.
+Copy [ledger.json](../templates/ledger.json) to a folder outside the repository. For formal QA set assignmentId to a stable identifier such as URM-1739 and roundId to a fresh workspace.mjs id for each round. Keep both on publication retries. Keep screenshots, logs and traces beside it.
 
 Write each case with its expected result before running it. Include:
 
@@ -37,9 +37,9 @@ Before the first run, tell the user how many cases and build switches you plan. 
 ## Prepare the site
 
 **Use persistent QA sites.** `node .agents/skills/urm-qa/tools/site.mjs list` shows each as running or halted and who holds it. Reuse plans, forms and sandbox settings. Use them only through `site.mjs`, which cannot see other use.
-- Reserve an idle QA site with `site.mjs take RUN` (e.g. PR-1554). Announce the site and use the returned SITE@RUN for commands. `take` gives a running site first and starts a halted one. Unknown status requires a successful WP-CLI probe. If warned, verify HTTP before UI work. A short-lived reservation lock protects updates. `take` passes over a site that is locked, unreadable, does not start, fails its check or has a broken QA marker, and lists it in `skipped`: report it. No command repairs a marker. Never edit or delete its reservation or lock until you have verified no command owns it. `take` stops when it cannot confirm its own reservation or lock was released; report that as printed. Always finish with `site.mjs free SITE@RUN`; nothing frees it for you. A stale reservation may be a crashed run: ask the user before freeing it with that run's name.
+- For normal sites use [workspace isolation](../../urm-workspace-isolation/SKILL.md) and its `workspace.mjs take` wrapper. For special pools use `site.mjs take RUN KIND` with a unique run ID. Announce the site and use the returned SITE@RUN for commands. `take` gives a running site first and starts a halted one. Unknown status requires a successful WP-CLI probe. If warned, verify HTTP before UI work. A short-lived reservation lock protects updates. `take` passes over a site that is locked, unreadable, does not start, fails its check or has a broken QA marker, and lists it in `skipped`: report it. No command repairs a marker. Never edit or delete its reservation or lock until you have verified no command owns it. `take` stops when it cannot confirm its own reservation or lock was released; report that as printed. Always finish with `site.mjs free SITE@RUN`; nothing frees it for you. A stale reservation may be a crashed run: ask the user before freeing it with that run's name.
 - If none is marked for QA, ask and wait for a choice. Recommend `site.mjs create qa` with Local running. Alternatives are Playground or an approved disposable site (`site.mjs claim NAME`, then take). Never claim working copies. Outside Local use the WordPress path. Windows needs UR_QA_WP_CLI pointing to wp-cli.phar.
-- One agent, site and reservation per concurrent PR. If busy, announce and create qa2 then qa3 as needed, then wait. `create` refuses while a site of that kind is free. Never share or release someone else's site.
+- One site per concurrent test session, even on the same PR. Respect the shared pool limit and bounded wait. Never auto-create extra sites on contention. `create` refuses while a site of that kind is free. Never share or release someone else's site.
 
 On QA only, manage plugins, users, members, orders and settings freely. Leave reusable fixtures in place. A plan, form, field, member or setting a case needs but the site lacks is not a missing resource: create it, such as a free plan or a gateway in test mode. `setup` makes paid plans only. NOT TESTED is for what only a person can give, such as a key or license; say what you tried.
 
@@ -119,7 +119,7 @@ npx @wp-playground/cli@3.1.53 server --port=FREE_PORT --blueprint=blueprint.json
 4. Confirm the build did not change while you were testing.
 5. For a bug, run the reported case on `qa-stable` and say whether the released version has it.
 
-For payments, access, migrations, cross-addon changes and releases, run a fresh cold challenger (`urm-devil-advocate` or a fresh subagent) to derive break scenarios independently from the issue and diff *before* seeing your ledger or verdict. Otherwise do a skeptical self-check and note it in the report. Run every real gap it surfaces.
+For delegated QA the parent supplies the challenger with scope, base/head IDs, candidate path and the full diff or a readable patch file. Return any missing challenge to the parent. For payments, access, migrations, cross-addon changes and releases, run a fresh cold challenger (`urm-devil-advocate` or a fresh subagent) to derive break scenarios independently from the issue and diff *before* seeing your ledger or verdict. Otherwise do a skeptical self-check and note it in the report. Run every real gap it surfaces.
 
 ## Prove the comparison
 
@@ -142,6 +142,8 @@ For each PASS and FAIL, case before and after name distinct wordpress.php JSON s
 | --- | --- |
 | `test` | A short name for the case, as the report's reader would say it |
 | `reported` | `true` on the cases that reproduce the reported bug. The report's "fixed" answer comes from them. |
+| `purpose` | Explain the user risk in one sentence. Use public-safe steps and observations, with no customer data or keys. |
+| `evidenceCaption` and `evidenceUrl` | Say what the local proof shows. Optionally link a redacted, approved GitHub attachment. Never substitute a URL for local evidence. |
 | `note` | One plain sentence for the report: what happened and why. Write it for every case that did not pass. |
 | `actual` | Record the observed value independently in the same units as expected. PASS requires exact equality, and a FAIL whose values are equal is rejected. Split complex assertions and retain raw proof. Never copy expected to force a match. |
 | `before`, `after`, each case's `build` | Equal the current build ID. After a new commit, rerun a passed case and update its row. |

@@ -8,7 +8,7 @@ Who wrote the PR does not choose the mode. Pre-QA writes nothing to GitHub: no i
 
 1. Find the parent issue, even when you were given a PR. If there is none, or several could be it, ask before any write.
 2. Read the issue timeline, companion PRs in other repos, holds, and current head and base SHAs:
-   `gh pr view N --repo OWNER/REPO --json headRefOid,baseRefOid,closingIssuesReferences,isDraft,url`
+   Use the complete PR query and hold checks in [GitHub workflow](../../urm-github-workflow/SKILL.md#resolve-before-writing).
 3. Read the live board fields with `gh project field-list N --owner OWNER --format json`. Use the exact status names it returns. On the URM board these were `In progress`, `Code Review`, `QA review` and `Ready To Merge` on 2026-12-25.
 
 ## What to do with each finding
@@ -37,7 +37,7 @@ A defect is a security defect when someone can see, change, get or skip somethin
 1. Set `security` in the ledger before running the gate.
 2. In pre-QA, tell only the requester, in chat. In formal or release mode, file it in the private `themegrill/user-registration-pro`, after `gh repo view themegrill/user-registration-pro --json isPrivate` returns `true`. `themegrill/user-registration` is public.
 3. Never link it from a public issue or PR, and never make it a sub-issue of a public parent.
-4. On anything public, leave it out completely: no hint, steps, route, evidence or `security` label. If it blocks this change, say only that QA is blocked. If it does not, publish the normal report without it and tell the requester privately.
+4. On anything public, leave it out completely: no hint, steps, route, evidence or `security` label. When the gate returns doNotPublish, suppress the entire public report, all public actions and the board transition. Notify the requester privately. Never override the gate by manually redacting a private report.
 5. A confirmed defect caused by the change fails QA. One that the base build also has is reported privately and does not block. A suspicion you cannot settle keeps QA INCOMPLETE.
 6. Playbooks and `.themegrill-qa` are public too. Never record an unfixed security defect there.
 
@@ -49,7 +49,7 @@ A defect is a security defect when someone can see, change, get or skip somethin
    `gh api repos/OWNER/REPO/issues/CHILD --jq .id`
    `gh api --method POST repos/OWNER/REPO/issues/PARENT/sub_issues -F sub_issue_id=CHILD_ID`
    Read it back with a GET on the same path, and check that PARENT is the main issue.
-4. Assign a unique round ID before publishing. Persist it with the external ledger and reuse it on retries. A retest gets a new ID even on the same SHA. Keep the assignment marker first and add the round marker from the template immediately after it. Check all parent comments for both exact markers from the authorized author before posting, including after a timeout. If the same round is already published, verify it and resume at the next unfinished step. If publication is uncertain, reconcile before retrying. Post a new report on the parent for every QA round, retests included, in the shape of the [report template](../templates/qa-report.md) with the table from `qa.mjs report`, starting with its `<!-- ur-qa-report: ... -->` marker so the latest one can be found. Never edit an earlier report to carry a new result, only to fix a typo or a broken link. Leave other people's comments alone.
+4. Assign a unique round ID before publishing. Persist it with the external ledger and reuse it on retries. A retest gets a new ID even on the same SHA. Use both markers emitted by qa.mjs report exactly once. If missing, populate assignmentId and roundId in the ledger and regenerate before publishing. Check all parent comments for both exact markers from the authorized author before posting, including after a timeout. If the same round is already published, verify it and resume at the next unfinished step. If publication is uncertain, reconcile before retrying. Post a new report on the parent for every QA round, retests included, in the shape of the [report template](../templates/qa-report.md) with the table from `qa.mjs report`, starting with its `<!-- ur-qa-report: ... -->` marker so the latest one can be found. Never edit an earlier report to carry a new result, only to fix a typo or a broken link. Leave other people's comments alone.
 5. Move the status last, then read it back. Linking a PR can move a card by itself, so check again at the end.
 
 If a write fails, retry only that write, and report exactly what is left to do. A GitHub failure never changes the test verdict. Attach only sanitized evidence: no keys, customer data or private repo details in public.

@@ -1,34 +1,29 @@
-# QA report
+# QA report for the issue owner
 
-Written for developers and the product owner. Lead with the result, use plain words, and leave out ledger terms. Keep the parts below in this order. `qa.mjs report LEDGER.json CURRENT_BUILD_ID` prints the result line, the three answers, the counts, any blocking problems and the tables from the ledger. Paste them as they are. Write each case's `note` first: it is what the reader sees. Give each older bug its issue number there. Separate verified candidate results, base reproduction and released impact. Keep improvements separate from defects.
+Write clear English a site owner can understand. Start with what the user can or cannot do. Use short, concrete sentences. Explain product impact before implementation details. Keep internal IDs, local paths, credentials, customer data and raw logs out of GitHub.
+
+## Before generating
+
+- Give every case a short action in `test` and a user consequence in `purpose`. Example: “Retry checkout” and “A second click must not charge the member twice.”
+- Write public-safe `steps`, `expected` and `actual`. Include the actor, starting state and decisive observation. Use counts when available. The `note` is the one-line table summary. Avoid “works fine”. Use `reason` for a blocker, omitted case or mismatch. Never guess a root cause.
+- Keep `evidence` as local files for the gate. Describe what the artifact proves in `evidenceCaption`. For every visible failure capture a screenshot showing the result. For a regression compare the same action on base and candidate. On a clean run capture the main successful journey. For invisible effects use a short, redacted record comparison, email, log excerpt or sandbox receipt.
+- Inspect and redact each artifact before authorized sharing. Use `evidenceUrl` only for an approved GitHub user-attachment link that the target audience can access. Check the rendered link after publication. If a link is unavailable, say what was checked and that the proof is local. Never attach private evidence to a public issue. A link cannot replace local proof. Do not publish anything marked doNotPublish.
+
+## Assemble the comment
+
+The first two lines of a public formal report look like this. Use the generated values, never the placeholders.
 
 ```markdown
 <!-- ur-qa-report: assignment identifier -->
 <!-- urm-qa-round: unique round identifier -->
-**QA result: ❌ FAIL** for #PR at `commit`
-
-**Reported bug fixed:** Yes
-
-**New regression:** Yes, duplicate order after retry
-
-**Ready to merge:** No
-
-One or two sentences: the most serious problem.
-
-The counts and tables from `qa.mjs report`: tests for this change, older bugs and open questions.
-
-Screenshots of the failures, or of the main result when all passed.
-
-### Not tested
-What was not covered and why. Never leave this out. If everything planned ran, name the nearest thing you did not cover.
-
-**Tested on:** exact plugin build, edition, WordPress, PHP, gateway mode, and whether the bug was reproduced on the base build first.
-
-**Next:** what happens now, such as the card's new status, and that a new commit needs a retest.
 ```
 
-- **Show it, do not only say it.** Every failure a person can see gets a screenshot in the report and in its issue, with the base build beside it for a regression. Upload with `gh issue comment NUMBER --attach './file.png#what it shows'` (`issue create` takes it too), then reread the post and check the image is there. Hide names, emails, site addresses and keys. A failure with nothing to see, such as billing, gets the record or log lines instead. If an upload fails, say so in the report.
-- Several PRs or gateways: start with a table of PR, tested commit, passed and failed, then one test table for each.
-- Releases use GO, NO-GO or HOLD.
-- Do not invent coverage percentages. If a person accepts a known risk, say who did. It is not a pass.
-- In chat, also say what you learned for the next run.
+Run `qa.mjs gate` then `qa.mjs report LEDGER.json CURRENT_BUILD_ID`. Use both generated markers first on formal reports. Keep the generated result, answers, counts and all outcome groups. Add one sentence on the biggest user impact before the tables. Keep failed and incomplete cases visible. Passing details expand on demand. For long runs group by edition or journey and keep all cases accessible. Never turn an unverified result into a pass.
+
+Finish with these short sections:
+
+- **Tested on** — PR link, exact commit, editions, WordPress, PHP and relevant browser or gateway mode. Include base reproduction separately.
+- **Not covered** — what remains uncertain and why. If all planned cases ran, state that without claiming every configuration was tested.
+- **Next** — who acts next and what needs to change or be retested. Link confirmed defects. Distinguish proposed status from a verified board update.
+
+For retests link the previous round, name the earlier failure and say what changed. Keep old reports intact. Follow [publication rules](../references/modes-and-github.md). For releases use GO, NO-GO or HOLD. Never infer coverage percentages.

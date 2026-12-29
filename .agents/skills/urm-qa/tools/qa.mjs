@@ -133,14 +133,22 @@ switch(cmd){
   case 'hash':output({file:basename(a),sha256:hash(a)});break;
   case 'gate': {
     const r=json(a),result=gate(r,b,proof);
-    output({...result,...(privateRun(r)&&{doNotPublish:true}),proposedActionsOnly:actions(r,b,proof,result)});
+    output({...result,doNotPublish:privateRun(r),proposedActionsOnly:actions(r,b,proof,result)});
     if(!['PASS','GO'].includes(result.verdict))process.exitCode=2;
     break;
   }
   case 'report': {
     const r=json(a);
     if(privateRun(r)) console.error('PRIVATE: contains a security case. Do not publish this.');
-    console.log(report(r,b,proof));break;
+    const text=report(r,b,proof);
+    if(r.mode==='formal'&&!privateRun(r)) {
+      const valid=value=>typeof value==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(value)&&!value.includes('--');
+      if(valid(r.assignmentId)&&valid(r.roundId)) {
+        console.log('<!-- ur-qa-report: '+r.assignmentId+' -->');
+        console.log('<!-- urm-qa-round: '+r.roundId+' -->');
+      } else console.error('Do not publish: set assignmentId and roundId to safe identifiers first.');
+    }
+    console.log(text);break;
   }
   default:throw Error('Use inventory, impact, sync, range, hash, gate or report. See references/discovery-and-impact.md.');
 }

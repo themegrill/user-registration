@@ -237,7 +237,9 @@ export function take(run,kind='normal',sites=listSites(),unready=new Map()) {
     if(!busy) return {use:s.name+'@'+run,site:s.site,token,...(skipped.length&&{skipped})};
     taken.push(s.name+' is used by '+busy.run+' since '+busy.since+(busy.stale?' (stale, ask before freeing)':''));
   }
-  throw Error('Every QA site is busy'+(skipped.length?' or unusable':'')+': '+[...skipped,...taken].join('; ')+'. Create the next one, or wait.');
+  const error=Error('Every QA site is busy'+(skipped.length?' or unusable':'')+': '+[...skipped,...taken].join('; ')+'. Create the next one, or wait.');
+  if(!skipped.length) error.code='URM_POOL_BUSY';
+  throw error;
 }
 
 /** Roll back only our own attempt when a delayed startup fails. */

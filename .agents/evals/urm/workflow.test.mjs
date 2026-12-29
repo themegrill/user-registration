@@ -20,7 +20,11 @@ test('canonical names, Claude pointers and compatibility commands agree', () => 
       const doc = read(dir + '/skills/' + name + '/SKILL.md');
       assert.equal(doc.split(/\r?\n/)[1], 'name: ' + name);
       if (dir === '.claude' || name !== target) assert.ok(doc.includes(skills + target + '/SKILL.md'), name);
-      if (name !== target) assert.match(doc, /disable-model-invocation: true/);
+      if (name !== target) {
+        assert.match(doc, /disable-model-invocation: true/);
+        assert.match(read(skills + name + '/agents/openai.yaml'), /allow_implicit_invocation: false/);
+      }
+      assert.equal(doc.split(/\r?\n/)[2], read(skills + name + '/SKILL.md').split(/\r?\n/)[2]);
     }
   }
   for (const role of ['developer','code-reviewer','qa-engineer','ecosystem-tracer','devil-advocate']) {
@@ -46,10 +50,10 @@ test('skill links and repository pointers resolve', () => {
   }
 });
 
-const revision = {base:'a'.repeat(40), head:'b'.repeat(40)};
+const revision = {url:'https://github.com/themegrill/user-registration/pull/1739',base:'a'.repeat(40), head:'b'.repeat(40)};
 const delivery = {authorized:true, hold:false, targetVerified:true, currentRevision:true,
-  evidenceComplete:true, checked:revision, live:{...revision}, draft:false, ci:'passed'};
-const verified = {...delivery, published:true};
+  evidenceComplete:true, checked:revision, live:{url:revision.url,baseRefOid:revision.base,headRefOid:revision.head,title:'Fix',labels:[],isDraft:false}, companions:[], ci:'passed'};
+const verified = {...delivery, published:true, doNotPublish:false};
 test('issue through release readiness, review rejection and QA return', () => {
   const run = (status, event) => transition({...verified, status, event});
   const dev = run('intake', 'developer:start');
@@ -82,27 +86,52 @@ test('forward transitions require the exact tested base and head, ready PR and a
   for (const [status,event] of [['In progress','developer:verified'],['Code Review','review:APPROVE FOR QA'],['QA review','qa:PASS']]) {
     const input = {...verified,status,event};
     for (const key of ['base','head']) {
-      assert.equal(transition({...input,live:{...revision,[key]:'c'.repeat(40)}}),null);
+      assert.equal(transition({...input,live:{...input.live,[key+'RefOid']:'c'.repeat(40)}}),null);
       const invalid = {...revision,[key]:'abc'};
-      assert.equal(transition({...input,checked:invalid,live:invalid}),null);
+      assert.equal(transition({...input,checked:invalid,live:{...input.live,[key+'RefOid']:'abc'}}),null);
     }
     for (const ci of ['pending','failed','skipped',null]) assert.equal(transition({...input,ci}),null);
-    assert.equal(transition({...input,draft:true}),null);
+    assert.equal(transition({...input,live:{...input.live,isDraft:true}}),null);
     assert.ok(transition({...input,ci:'not-required'}));
   }
 });
 
 test('publication is required for reviews and QA, even on rejection', () => {
   for (const [status,event] of [['Code Review','review:APPROVE FOR QA'],['Code Review','review:CHANGES REQUESTED'],['QA review','qa:PASS'],['QA review','qa:FAIL']]) {
-    assert.equal(transition({...delivery,status,event}),null);
+    assert.equal(transition({...delivery,status,event,doNotPublish:false}),null);
   }
   assert.equal(transition({...verified,status:'QA review',event:'qa:FAIL',ci:'failed'}),'In progress');
   assert.equal(transition({authorized:true,hold:false,targetVerified:true,currentRevision:true,
     status:'intake',event:'developer:start'}),'In progress');
 });
 
+test('live holds, identity, companion drift, empty ranges and private QA block handoff', () => {
+  const input={...verified,status:'  QA REVIEW ',event:'qa:PASS'};
+  assert.equal(transition(input),'Ready To Merge');
+  for (const changes of [{title:'[WIP] Feature'}, {labels:[{name:'on-hold'}]}, {title:'DNM'},
+    {labels:null}, {url:revision.url+'0'}]) {
+    assert.equal(transition({...input,live:{...input.live,...changes}}),null);
+  }
+  assert.equal(transition({...input,checked:{...revision,base:revision.head},live:{...input.live,baseRefOid:revision.head}}),null);
+  const url=revision.url+'1';
+  const companion={checked:{...revision,url},live:{...input.live,url},ci:'passed'};
+  assert.equal(transition({...input,companions:[companion]}),'Ready To Merge');
+  for (const bad of [null, input, {...companion,ci:'pending'}, {...companion,live:{...companion.live,headRefOid:'f'.repeat(40)}}])
+    assert.equal(transition({...input,companions:[bad]}),null);
+  for (const doNotPublish of [true,undefined])
+    assert.equal(transition({...input,event:'qa:FAIL',doNotPublish}),null);
+});
+
 test('round marker supplements the stable QA assignment marker', () => {
   const qa = skills + 'urm-qa/';
   assert.match(read(qa+'templates/qa-report.md'),/<!-- ur-qa-report: [^\n]+ -->\r?\n<!-- urm-qa-round: [^\n]+ -->/);
   assert.match(read(qa+'references/modes-and-github.md'),/Post a new report on the parent for every QA round/);
+});
+
+test('trust-boundary path lists agree across clients', () => {
+  const globs = path => read(path).match(/^globs: "(.+)"\r?$/m)[1].split(/,\s*/).map(g=>g.replace(/^\*\*\//,'')).sort();
+  const paths = [...read('.claude/rules/trust-boundaries.md').matchAll(/^  - "(.+)"\r?$/gm)].map(m=>m[1]).sort();
+  assert.ok(paths.length);
+  for (const path of ['.agents/rules/trust-boundaries.md','.cursor/rules/trust-boundaries.mdc'])
+    assert.deepEqual(globs(path),paths);
 });

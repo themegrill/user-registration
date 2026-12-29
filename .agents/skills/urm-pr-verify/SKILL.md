@@ -7,7 +7,7 @@ description: Mandatory cold, multi-file verification before creating a pull requ
 
 For isolated low-risk work as defined in AGENTS.md, inspect the exact change and direct consumers, apply relevant file checks from section 4 and verify the outcome. Stop there if conclusive. No fetch, delegation or full checklist is needed unless scope or risk expands.
 
-Use this when creating or reviewing a PR. Form your own view from the code. Ignore the author's explanation of why the change is correct. When running `urm-pr-verify` right after writing code in the same session, delegate it to a **fresh read-only subagent** (if your tool supports subagents) so it reviews cold without inheriting your reasoning.
+Use this when creating or reviewing a PR. Form your own view from the code. Ignore the author's explanation of why the change is correct. A coordinator launches this check once per pinned candidate. A worker returns missing checks to the parent and never recursively delegates. When running `urm-pr-verify` right after writing code in the same session, delegate it to a **fresh read-only subagent** (if your tool supports subagents) so it reviews cold without inheriting your reasoning.
 
 Do not inspect only added diff lines. Read each changed function in full, then search callers and callees.
 

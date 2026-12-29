@@ -176,7 +176,7 @@ export function gate(r,current,proof=()=>true,retired=new Set(),unverified=new S
   return {verdict,gaps,regressions:[...new Set(regressions)],newBlockers:[...new Set(newBlockers)],unfixed:[...new Set(unfixed)],disputed:[...disputed],unreproduced:[...unreproduced].map(c=>c.id),failures:[...new Set(failures)],notRun,separate:known.map(f=>f.key),nonBlocking:accepted.map(f=>(f.type==='existing'?'Older bug: ':'Suggestion: ')+(f.note||say.finding(f.key)))};
 }
 const labels={UNVERIFIED:['⚠️ Unverified','unverified'],PASS:['✅ Pass','passed'],FAIL:['❌ Fail','failed'],UNPROVEN:['❓ Old or new?','failed (old or new?)'],OLD:['⚠️ Old bug','failed (old bug)'],BLOCKED:['⛔ Blocked','blocked'],'NOT TESTED':['⚪ Not tested','not tested'],'NEEDS CLARIFICATION':['❓ Needs an answer','waiting for an answer'],'N/A':['➖ Does not apply','do not apply']};
-const cell=text=>String(text||'').replace(/\s+/g,' ').replaceAll('|','\\|').trim();
+const cell=text=>String(text??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replace(/\s+/g,' ').replaceAll('|','\\|').trim();
 /** The three answers a reader wants first. All come from the ledger, so they cannot disagree with the verdict. */
 function answers(mode,{verdict,failures,gaps,regressions,unreproduced},cases,unverified,settled) {
   const reported=cases.filter(c=>c.reported===true);
@@ -217,6 +217,31 @@ export function report(r,current,proof=()=>true) {
   const blocking=[...unshown.values()].map(f=>'- **'+blockerTitles[f.type]+':** '+(cell(f.note)||cell(f.key)+' (no explanation recorded)'));
   const counts=Object.values(labels).map(([,word])=>[cases.filter(c=>label(c)[1]===word).length,word]).filter(([n])=>n).map(([n,word])=>n+' '+word);
   const row=cells=>'| '+cells.join(' | ')+' |', head=['#','Test',...(many?['Edition']:[]),'Result','What happened'];
+  // Never print local artifact paths or accept a public URL as proof of a test.
+  const detail=text=>cell(text).replace(/([`*_[\]~])/g,'\\$1');
+  const shareable=!privateRun(r);
+  const evidence=c=>{
+    if(unverified.has(c)) return 'Result unverified. See the outstanding checks above.';
+    if(!['PASS','FAIL'].includes(c.result)) return 'No verified result.';
+    const found=proof.found??proof;
+    if(!filled(c.evidence)||!found(c.evidence)) return 'No supporting artifact verified.';
+    const caption=detail(c.evidenceCaption);
+    const attached=shareable&&typeof c.evidenceUrl==='string'&&
+      /^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(c.evidenceUrl);
+    if(attached&&caption) return '['+caption+']('+c.evidenceUrl+')';
+    return (caption?caption+' (local only)':'Saved locally. No attachment shared.');
+  };
+  const details=cases.flatMap((c,i)=>{
+    const passed=c.result==='PASS'&&!unverified.has(c);
+    const heading='#'+(i+1)+' '+detail(c.test||c.steps||'Test')+(many?' ('+detail(c.product)+')':'')+' · '+label(c)[0];
+    return ['',...(passed?['<details>','<summary>'+heading+'</summary>']:['#### '+heading]),'',
+      '- **Why:** '+(detail(c.purpose)||'Purpose not recorded.'),
+      '- **Steps:** '+(detail(c.steps)||'Steps missing.'),
+      '- **Expected:** '+(detail(c.expected)||'Expectation missing.'),
+      '- **Observed:** '+(detail(c.actual)||'No observation recorded.'),
+      ...(filled(c.reason)&&c.reason!==c.actual?['- **Reason:** '+detail(c.reason)]:[]),
+      '- **Evidence:** '+evidence(c),...(passed?['','</details>']:[])];
+  });
   const section=(name,title)=>{
     const rows=cases.flatMap((c,i)=>group(c)===name?[row([i+1,cell(c.test||c.steps),...(many?[cell(c.product)]:[]),label(c)[0],cell(happened(c))])]:[]);
     return rows.length?['','### '+title,'',row(head),row(head.map(()=>'---')),...rows]:[];
@@ -226,7 +251,8 @@ export function report(r,current,proof=()=>true) {
     ...(readable.gaps.length?['','### Still to check','',...readable.gaps.map(g=>'- '+cell(g))]:[]),
     ...(readable.nonBlocking.length?['','### Noted, does not block this change','',...readable.nonBlocking.map(g=>'- '+cell(g))]:[]),
     ...section('tests','Tests for this change'),...section('unproven','Failed, not yet shown to be old or new'),...section('old','Older bugs (they happen without this change too)'),
-    ...section('ask','Open questions (not a pass or a fail)')].join('\n');
+    ...section('ask','Open questions (not a pass or a fail)'),
+    ...(details.length?['','### Test details and evidence',...details]:[])].join('\n');
 }
 /** Lists the GitHub writes a finished run still needs. */
 export function actions(r,current,proof=()=>true,result=gate(r,current,proof)) {

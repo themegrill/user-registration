@@ -11,3 +11,9 @@ description: Apply URM conventions when writing or reviewing PHP, JS, React, sty
 - JS and React: reuse the app's state, components and translation helpers. Preserve saved data shapes. Handle stale requests, double submissions, effect cleanup and failure recovery. Edit source assets and run the matching build, lint and type checks from AGENTS.md.
 - Use the owning plugin's text domain, translatable complete strings and documented placeholders. Scope styles to the component. Follow [UI/UX](../urm-ui-ux/SKILL.md) for user-facing work.
 - For stored changes use the versioned migration mechanism. Test existing records without re-saving, fresh installs and a repeated or interrupted upgrade. Keep public identifiers stable, including legacy ur_ names.
+
+## Choose the smallest useful test
+
+- For registration and admin journeys extend the nearest `tests/e2e/specs/` scenario (for example `admin-surfaces.spec.ts`). Run the named spec and exercise a failure path.
+- For ordinary PHP logic use the nearest maintained test harness or a small isolated probe outside the checkout. Reserve `tests/security/` for the cases defined by `urm-security-test`.
+- For AI tooling extend the matching Node tests in `.agents/evals/urm/` or `urm-qa/tools/test.mjs`, including invalid input, failure status and cleanup.

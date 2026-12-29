@@ -223,6 +223,7 @@ test('CLI checks privacy and evidence',()=>{
   const cli=(r,id="a")=>{writeFileSync(file,JSON.stringify(r)); const p=qa('gate',id); return {code:p.status,...JSON.parse(p.stdout)};};
   try {
     assert.equal(cli(run()).verdict,'INCOMPLETE');
+    assert.equal(cli(run()).doNotPublish,false);
     writeFileSync(join(dir,'shot-1'),'x');
     const r=run();
     const plugin={file:'user-registration/main.php',code:'a'.repeat(64)};
@@ -832,4 +833,25 @@ test('skill files link correctly and carry valid frontmatter',()=>{
   assert.match(readFileSync(join(skill,'SKILL.md'),'utf8'),/^---\r?\nname: urm-qa\r?\ndescription: Use when .+\r?\n---/);
   for(const doc of docs) for(const [,link] of readFileSync(join(skill,doc),'utf8').matchAll(/\]\(([^)#]+)[^)]*\)/g))
     if(!/^https?:/.test(link)) assert.ok(existsSync(join(skill,dirname(doc),link)),doc+' -> '+link);
+});
+
+test('plain-language case details distinguish local, attached and missing evidence',()=>{
+  const r=run(), c=r.cases[0];
+  Object.assign(c,{test:'Save profile',purpose:'Members need their updates to persist.',
+    steps:'Save and reload',expected:'saved',actual:'saved',evidence:'private-path/shot.png',
+    evidenceCaption:'The new name survived reload'});
+  const local=report(r,'a');
+  assert.match(local,/<details>\n<summary>#1 Save profile/);
+  assert.match(local,/Why:\*\* Members need[^]*Steps:\*\* Save and reload[^]*Expected:\*\* saved[^]*Observed:\*\* saved/);
+  assert.match(local,/The new name survived reload \(local only\)/);
+  assert.doesNotMatch(local,/private-path/);
+  c.evidenceUrl='https://github.com/user-attachments/assets/12345678-aaaa-bbbb-cccc-123456789abc';
+  assert.ok(report(r,'a').includes('[The new name survived reload]('+c.evidenceUrl+')'));
+  assert.doesNotMatch(report({...r,security:true},'a'),/user-attachments/);
+  assert.doesNotMatch(report(r,'a',()=>false),/user-attachments|<details>/);
+  c.evidenceUrl='https://example.org/secret';
+  Object.assign(c,{result:'FAIL',actual:'lost',confirmed:true,reason:'The old value returned.'});
+  const failed=report(r,'a');
+  assert.match(failed,/#### #1 Save profile[^]*Observed:\*\* lost[^]*Reason:\*\* The old value returned/);
+  assert.doesNotMatch(failed,/example.org|<details>/);
 });
