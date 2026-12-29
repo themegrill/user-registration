@@ -581,8 +581,9 @@ class UR_Abilities_Forms {
 
 			$source = $form['rows'][ $trigger[0] ][ $trigger[1] ][ $trigger[2] ];
 
-			if ( in_array( $source->field_key ?? '', array( 'html', 'section_title' ), true ) ) {
-				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'HTML and section title fields hold no answer, so a rule cannot use them.', 'user-registration' ) );
+			// The same types the builder leaves out of its trigger list.
+			if ( in_array( $source->field_key ?? '', array( 'phone', 'file', 'profile_picture', 'single_item', 'section_title', 'html', 'wysiwyg', 'hidden', 'billing_address_title', 'shipping_address_title' ), true ) ) {
+				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'The form builder does not offer this kind of field for rules, so a rule cannot use it.', 'user-registration' ) );
 			}
 
 			if ( '' === $value && ! in_array( $operator, array( 'empty', 'not_empty' ), true ) ) {
@@ -624,16 +625,24 @@ class UR_Abilities_Forms {
 			return array( 'checked', 'unchecked' );
 		}
 
-		if ( 'country' === $key ) {
-			$class = ur_load_form_field_class( $key );
+		if ( in_array( $key, array( 'country', 'billing_country', 'shipping_country' ), true ) ) {
+			$class = ur_load_form_field_class( 'country' );
 			return array_keys( $class::get_instance()->get_country() );
 		}
 
-		if ( ! empty( $field->general_setting->image_choice ) && ur_string_to_bool( $field->general_setting->image_choice ) ) {
+		// The membership field sends the plan's ID.
+		if ( 'membership' === $key ) {
+			$service = '\WPEverest\URMembership\Admin\Services\MembershipService';
+			$plans   = class_exists( $service ) ? ( new $service() )->list_active_memberships() : array();
+			return array_map( 'strval', array_column( (array) $plans, 'ID' ) );
+		}
+
+		// Multiple Choice sends the price even when it shows images.
+		if ( 'multiple_choice' !== $key && ! empty( $field->general_setting->image_choice ) && ur_string_to_bool( $field->general_setting->image_choice ) ) {
 			return array_map( 'strval', array_keys( (array) ( $field->general_setting->image_options ?? array() ) ) );
 		}
 
-		$selling = ! empty( $field->advance_setting->selling_price ) && ur_string_to_bool( $field->advance_setting->selling_price );
+		$selling = ! empty( $field->general_setting->selling_price ) && ur_string_to_bool( $field->general_setting->selling_price );
 		$choices = array();
 
 		foreach ( (array) ( $field->general_setting->options ?? array() ) as $option ) {
@@ -643,6 +652,8 @@ class UR_Abilities_Forms {
 				$option = $selling ? ( $option['sell_value'] ?? '' ) : ( $option['value'] ?? '' );
 				// The form sends a price as a plain number, so 10.00 arrives as 10.
 				$option = is_numeric( $option ) ? abs( $option + 0 ) : $option;
+				// Subscription Plan drops the decimals of a selling price.
+				$option = $selling && 'subscription_plan' === $key ? absint( $option ) : $option;
 			}
 
 			if ( is_scalar( $option ) && '' !== (string) $option ) {

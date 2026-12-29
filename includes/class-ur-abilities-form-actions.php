@@ -447,7 +447,8 @@ class UR_Abilities_Form_Actions {
 	 */
 	private static function has_form_block( $blocks, $id ) {
 		foreach ( $blocks as $block ) {
-			$match = ( 'user-registration/registration-form' === $block['blockName'] && (int) ( $block['attrs']['formId'] ?? 0 ) === (int) $id )
+			// The second name is the older Form Selector block.
+			$match = ( in_array( $block['blockName'], array( 'user-registration/registration-form', 'user-registration/form-selector' ), true ) && (int) ( $block['attrs']['formId'] ?? 0 ) === (int) $id )
 				// The Divi 5 module.
 				|| ( 'urm/registration-form' === $block['blockName'] && (int) ( $block['attrs']['content']['innerContent']['desktop']['value']['formId'] ?? 0 ) === (int) $id );
 

@@ -503,3 +503,37 @@ $image = (object) array(
 security_assert( array( '0', '1' ) === Choices_Harness::choices( $image ), 'Image choices are listed by option number' );
 security_assert( array( 'checked', 'unchecked' ) === Choices_Harness::choices( (object) array( 'field_key' => 'privacy_policy' ) ), 'A consent box sends checked or unchecked' );
 
+if ( ! function_exists( 'absint' ) ) {
+	function absint( $value ) {
+		return abs( (int) $value );
+	}
+}
+$sale = static function ( $key ) {
+	return (object) array(
+		'field_key'       => $key,
+		'general_setting' => (object) array(
+			'selling_price' => '1',
+			'image_choice'  => 'multiple_choice' === $key ? '1' : '',
+			'options'       => array(
+				(object) array(
+					'label'      => 'Gold',
+					'value'      => '20',
+					'sell_value' => '9.99',
+				),
+			),
+		),
+	);
+};
+security_assert( array( '9.99' ) === Choices_Harness::choices( $sale( 'multiple_choice' ) ), 'Priced choices list the selling price, images or not' );
+security_assert( array( '9' ) === Choices_Harness::choices( $sale( 'subscription_plan' ) ), 'Subscription Plan drops the decimals' );
+
+eval( 'class Block_Harness { public static ' . security_function( $actions_file, 'has_form_block' ) . '}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Runs the real method body.
+$selector = array(
+	array(
+		'blockName'   => 'user-registration/form-selector',
+		'attrs'       => array( 'formId' => '5' ),
+		'innerBlocks' => array(),
+	),
+);
+security_assert( Block_Harness::has_form_block( $selector, 5 ), 'The Form Selector block counts as showing the form' );
+
