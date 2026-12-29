@@ -288,6 +288,9 @@ namespace {
 	deliver_ipn( $late, $late_renewal );
 	security_assert( array( 3 ) === $GLOBALS['renewed'], 'A renewal payment that settles the checkout moves the billing dates' );
 
+	$writes = deliver_ipn( $late, array( 'custom' => '7-9-0-3-0', 'paypal_id' => '' ) + $team );
+	security_assert( in_array( array( 6, $completed ), $writes, true ), 'A late first payment from the login payment link, which names no order, still settles the checkout' );
+
 	// Whichever notice settles the checkout sends its emails, once.
 	$checkouts = array(
 		'new signup' => array(
