@@ -123,7 +123,7 @@ namespace {
 			'get_subscription_data_by_subscription_id' => array(
 				'ID'              => 3,
 				'item_id'         => $override['row_item'] ?? 7,
-				'status'          => 'active',
+				'status'          => $override['row_status'] ?? 'active',
 				'subscription_id' => $override['paypal_id'] ?? 'I-OLD',
 			),
 		);
@@ -259,6 +259,9 @@ namespace {
 	);
 	security_assert( in_array( array( 6, $completed ), $writes, true ) && in_array( array( '3', $activated ), $writes, true ), 'A late first payment completes the pending checkout and activates the membership' );
 	security_assert( array( 'payment_successful', 'payment_successful_admin' ) === $GLOBALS['emails'], 'A late first payment sends the checkout emails' );
+
+	$writes = deliver_ipn( $late, array( 'paypal_id' => 'I-NEW', 'row_status' => 'canceled' ) + $team );
+	security_assert( array() === $writes && array() === $GLOBALS['emails'], 'A late first payment does not reactivate a canceled membership' );
 
 	// Whichever notice settles the checkout sends its emails, once.
 	$checkouts = array(
