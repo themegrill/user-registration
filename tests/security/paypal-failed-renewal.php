@@ -155,6 +155,7 @@ namespace {
 		. security_function( $service, 'daily_membership_expiration_check' )
 		. security_function( $service, 'is_held_for_paypal_retry' )
 		. security_function( $service, 'is_paypal_retry_open' )
+		. security_function( $service, 'get_reactivated_status' )
 		. security_function( $service, 'is_within_paypal_retry_window' )
 		. security_function( $service, 'failed_payment_retry_callback' )
 		. security_function( $service, 'daily_membership_ended_check' )
@@ -480,4 +481,29 @@ namespace {
 	state( 'expired', 'expired' );
 	$GLOBALS['remote']['billing_info']['failed_payments_count'] = 0;
 	security_assert( true === webhook( 'BILLING.SUBSCRIPTION.ACTIVATED' ) && 'active' === row_status(), 'An activation with nothing declined still activates' );
+
+	// Resuming a cancelled subscription collects nothing, so an open decline still limits access.
+	$resumed = static function ( $days ) {
+		return array(
+			'subscription_id' => 'I-SUB',
+			'expiry_date'     => days_ago( $days ),
+		);
+	};
+	foreach ( array(
+		array( 'expired', 1, null, 'expired' ),
+		array( 'active', 1, null, 'active' ),
+		array( 'active', 12, null, 'expired' ),
+		array( 'expired', 1, 0, 'active' ),
+		array( 'expired', -5, 500, 'active' ),
+		array( 'expired', 1, 500, 'expired' ),
+	) as $case ) {
+		list( $setting, $days, $change, $expected ) = $case;
+		state( 'canceled', $setting );
+		if ( 0 === $change ) {
+			$GLOBALS['remote']['billing_info']['failed_payments_count'] = 0;
+		} elseif ( $change ) {
+			$GLOBALS['remote'] = new WP_Error( $change );
+		}
+		security_assert( $cron->get_reactivated_status( $resumed( $days ) ) === $expected, "Reactivated as {$expected}: setting {$setting}, {$days} days past billing, PayPal case " . (int) $change );
+	}
 }

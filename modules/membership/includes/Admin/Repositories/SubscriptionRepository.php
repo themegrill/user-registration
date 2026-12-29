@@ -239,7 +239,7 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			}
 
 			// Restore to 'active' only when payment is completed; manual/bank orders stay 'pending'.
-			$reactivated_status = ( 'completed' === ( $order['status'] ?? '' ) ) ? 'active' : 'pending';
+			$reactivated_status = ( 'completed' === ( $order['status'] ?? '' ) ) ? $subscription_service->get_reactivated_status( $subscription ) : 'pending';
 
 			$result = $this->update(
 				$subscription_id,

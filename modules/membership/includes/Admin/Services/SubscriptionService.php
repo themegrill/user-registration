@@ -1799,6 +1799,27 @@ class SubscriptionService {
 	}
 
 	/**
+	 * Local status for a resumed subscription: resuming it does not collect a renewal that is still unpaid.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $subscription Local subscription row.
+	 *
+	 * @return string 'active', or 'expired' when the unpaid renewal no longer keeps access.
+	 */
+	public function get_reactivated_status( $subscription ) {
+		$expiry_date = (string) ( $subscription['expiry_date'] ?? '' );
+		$retrying    = ( new NewPaypalService() )->is_retrying_payment( $subscription['subscription_id'] ?? '' );
+
+		// An unanswered lookup keeps a member whose paid period has not ended yet.
+		if ( false === $retrying || ( is_wp_error( $retrying ) && strtotime( $expiry_date ) > time() ) ) {
+			return 'active';
+		}
+
+		return 'active' === get_option( 'user_registration_payment_retry_user_status', 'active' ) && $this->is_within_paypal_retry_window( $expiry_date ) ? 'active' : 'expired';
+	}
+
+	/**
 	 * Whether a billing date is recent enough for PayPal's retries within that cycle to still be running.
 	 *
 	 * @since x.x.x
