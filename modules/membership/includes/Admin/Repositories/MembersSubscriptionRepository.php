@@ -137,7 +137,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	 * Get members subscription by their ID and Membership ID
 	 *
 	 * A member can hold more than one row for a plan: the preferred row wins, then the newest one that is
-	 * neither canceled nor pending, then the newest pending one.
+	 * neither canceled nor a never-paid pending one. A paid row left pending by a failed renewal keeps its place.
 	 *
 	 * @param $member_id
 	 * @param $membership_id
@@ -151,7 +151,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 				"SELECT wums.* FROM $this->users_table wpu
 		         JOIN $this->table wums ON wpu.ID = wums.user_id
 		         WHERE wpu.ID = %d AND wums.item_id = %d
-		         ORDER BY ( wums.ID = %d ) DESC, ( wums.status = 'canceled' ) ASC, ( wums.status = 'pending' ) ASC, wums.ID DESC",
+		         ORDER BY ( wums.ID = %d ) DESC, ( wums.status = 'canceled' ) ASC, ( wums.status = 'pending' AND NOT EXISTS ( SELECT 1 FROM $this->orders_table o WHERE o.subscription_id = wums.ID AND o.status = 'completed' ) ) ASC, wums.ID DESC",
 				$member_id,
 				$membership_id,
 				$subscription_id

@@ -61,7 +61,12 @@ class RowsDatabase {
 		if ( isset( $GLOBALS['subscriptions'][ $member_id ][ $membership_id ] ) ) {
 			$rows[] = $GLOBALS['subscriptions'][ $member_id ][ $membership_id ];
 		}
-		preg_match_all( "/(?:\( wums\.(ID|status) = '?(\w+)'? \)|wums\.ID) (ASC|DESC)/", substr( $sql, (int) strpos( $sql, 'ORDER BY' ) ), $terms, PREG_SET_ORDER );
+		foreach ( $rows as &$row ) {
+			$row['never_paid'] = (int) ( 'pending' === $row['status'] && empty( $row['paid'] ) );
+		}
+		unset( $row );
+		$sql = preg_replace( "/\( wums\.status = 'pending' AND NOT EXISTS \( SELECT .*?o\.status = 'completed' \) \)/", "( wums.never_paid = '1' )", $sql );
+		preg_match_all( "/(?:\( wums\.(ID|status|never_paid) = '?(\w+)'? \)|wums\.ID) (ASC|DESC)/", substr( $sql, (int) strpos( $sql, 'ORDER BY' ) ), $terms, PREG_SET_ORDER );
 		usort(
 			$rows,
 			static function ( $a, $b ) use ( $terms ) {
@@ -84,6 +89,7 @@ eval(
 	'class MembersSubscriptionRepository {
 		private $users_table = "users";
 		private $table = "subscriptions";
+		private $orders_table = "orders";
 		private function wpdb() { return new RowsDatabase(); }
 		public ' . security_function( 'modules/membership/includes/Admin/Repositories/MembersSubscriptionRepository.php', 'get_subscription_data_by_member_and_membership_id' ) . '
 	}'
@@ -275,6 +281,11 @@ assert_allowed( 'an expired subscription with a later pending row' );
 
 $GLOBALS['subscriptions'][ MEMBER ][ PLAN ] = subscription( 70 );
 assert_refused( 'a subscription that is not due, with a later pending row' );
+
+reset_site();
+$GLOBALS['subscriptions'][ MEMBER ][ PLAN ] = subscription( 130, 'expired' );
+$GLOBALS['extra_rows']                      = array( array( 'paid' => true ) + pending_row() );
+security_assert( 5 === $repository->get_subscription_data_by_member_and_membership_id( MEMBER, PLAN )['ID'], 'A paid row left pending by a failed renewal wins over an older expired one' );
 
 reset_site();
 $GLOBALS['subscriptions'][ MEMBER ][ PLAN ] = subscription( 90, 'pending' );
