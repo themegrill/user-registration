@@ -69,8 +69,8 @@ class PaymentService {
 			}
 			$membership_meta['team_id'] = $data['team_id'];
 		}
-		// A renewal continues a paid plan, so no gateway may start the plan's free trial again.
-		if ( ! empty( $data['renewal'] ) ) {
+		// A renewal starts no new trial; the Mollie add-on still needs the plan's flag to match its return handler.
+		if ( ! empty( $data['renewal'] ) && 'mollie' !== $this->payment_method ) {
 			$membership_meta['trial_status'] = 'off';
 		}
 		return $membership_meta;

@@ -557,8 +557,8 @@ if ( ! class_exists( 'Admin' ) ) :
 		/**
 		 * Drop the price-driving keys a first registration must never take from the browser.
 		 *
-		 * A first registration is never an upgrade, and `team_id` is only ever set from the server
-		 * response, so none of these may reach `PaymentService::get_payment_data()` from `members_data`.
+		 * A first registration is never an upgrade or a renewal, and `team_id` is only ever set from the
+		 * server response, so none of these may reach `PaymentService::get_payment_data()` from `members_data`.
 		 *
 		 * @since 5.3.4
 		 *
@@ -566,7 +566,7 @@ if ( ! class_exists( 'Admin' ) ) :
 		 * @return array Data without the client-supplied price keys.
 		 */
 		private function remove_client_price_fields( $data ) {
-			unset( $data['upgrade'], $data['chargeable_amount'], $data['remaining_subscription_value'], $data['team_id'] );
+			unset( $data['upgrade'], $data['renewal'], $data['chargeable_amount'], $data['remaining_subscription_value'], $data['team_id'] );
 
 			return $data;
 		}

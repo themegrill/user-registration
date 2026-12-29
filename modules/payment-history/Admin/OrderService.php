@@ -197,6 +197,33 @@ class OrderService {
 	}
 
 	/**
+	 * Get the plan meta a renewal is billed by, using the billing period of the subscription's own team.
+	 *
+	 * @param int $order_id        Renewal order ID.
+	 * @param int $membership_id   Membership being renewed.
+	 * @param int $subscription_id Subscription being renewed.
+	 * @return array Membership meta with `post_title`.
+	 */
+	private function get_renewal_membership_metas( $order_id, $membership_id, $subscription_id ) {
+		$membership          = ( new MembershipRepository() )->get_single_membership_by_ID( $membership_id );
+		$metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
+		$metas['post_title'] = $membership['post_title'];
+
+		$team      = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'urm_team_id' );
+		$team_id   = empty( $team['meta_value'] ) ? 0 : absint( $team['meta_value'] );
+		$is_linked = $team_id && absint( get_post_meta( $team_id, 'urm_subscription_id', true ) ) === absint( $subscription_id );
+		$team_data = $is_linked ? get_post_meta( $team_id, 'urm_team_data', true ) : array();
+		if ( ! empty( $team_data['team_duration_value'] ) && ! empty( $team_data['team_duration_period'] ) ) {
+			$metas['subscription'] = array(
+				'value'    => $team_data['team_duration_value'],
+				'duration' => $team_data['team_duration_period'],
+			);
+		}
+
+		return $metas;
+	}
+
+	/**
 	 * Roll back a bank approval that cannot be completed, leaving the order pending.
 	 *
 	 * @param string $error_code      Log error code.
@@ -265,9 +292,9 @@ class OrderService {
 				$next_subscription_data = json_decode( get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );
 				$membership_process     = urm_get_membership_process( $user_id );
 				// get_order_detail() returns the membership ID as post_id, not item_id.
-				$order_membership_id   = absint( $order['post_id'] ?? 0 );
-				$prev_item_id          = absint( $prev_subscription_data['item_id'] ?? 0 );
-				$next_item_id          = absint( $next_subscription_data['membership'] ?? 0 );
+				$order_membership_id       = absint( $order['post_id'] ?? 0 );
+				$prev_item_id              = absint( $prev_subscription_data['item_id'] ?? 0 );
+				$next_item_id              = absint( $next_subscription_data['membership'] ?? 0 );
 				$next_order_id             = absint( $next_subscription_data['order_id'] ?? 0 );
 				$members_subscription_repo = new MembersSubscriptionRepository();
 				$member_subscription       = $members_subscription_repo->get_subscription_data_by_subscription_id( $subscription_id );
@@ -321,15 +348,22 @@ class OrderService {
 					$subscription_data['start_date'] = date( 'Y-m-d 00:00:00' );
 				}
 
-				$updated_subscription = $this->subscription_repository->update( $subscription_id, $subscription_data );
+				$renewal_metas = $is_renewing ? $this->get_renewal_membership_metas( $order_id, $member_subscription['item_id'], $subscription_id ) : array();
+				if ( $is_renewing && ( empty( $renewal_metas['subscription']['value'] ) || empty( $renewal_metas['subscription']['duration'] ) ) ) {
+					return $this->abort_approval(
+						'RENEWAL_PERIOD_MISSING',
+						__( 'The billing period for this renewal could not be found, so it cannot be approved.', 'user-registration' ),
+						$order_id,
+						$subscription_id,
+						$user_id
+					);
+				}
+
+				$updated_subscription  = $this->subscription_repository->update( $subscription_id, $subscription_data );
 				$is_subscription_saved = false !== $updated_subscription;
 
 				if ( $is_subscription_saved && $is_renewing ) {
-					$membership_repository          = new MembershipRepository();
-					$membership                     = $membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
-					$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
-					$membership_metas['post_title'] = $membership['post_title'];
-					$is_subscription_saved          = $subscription_service->update_subscription_data_for_renewal( $member_subscription, $membership_metas );
+					$is_subscription_saved = $subscription_service->update_subscription_data_for_renewal( $member_subscription, $renewal_metas );
 				}
 
 				if ( ! $is_subscription_saved ) {

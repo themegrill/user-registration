@@ -63,6 +63,12 @@ namespace {
 		) : array();
 	}
 	function get_post_meta( $id, $key, $single = false ) {
+		if ( 'urm_team_data' === $key ) {
+			return $GLOBALS['team_data'][ (int) $id ] ?? '';
+		}
+		if ( 'urm_subscription_id' === $key ) {
+			return $GLOBALS['team_subscriptions'][ (int) $id ] ?? '';
+		}
 		return $GLOBALS['memberships'][ (int) $id ]['meta_value'] ?? '';
 	}
 	function wp_generate_uuid4() {
@@ -108,6 +114,9 @@ namespace WPEverest\URMembership\Payment\Admin {
 		}
 		public function get_order_detail( $order_id ) {
 			return $GLOBALS['order_details'][ $order_id ] ?? array();
+		}
+		public function get_order_meta_by_order_id_and_meta_key( $order_id, $meta_key ) {
+			return $GLOBALS['order_meta'][ $order_id ][ $meta_key ] ?? null;
 		}
 	}
 
@@ -166,13 +175,15 @@ namespace WPEverest\URMembership\Payment\Admin {
 	eval(
 		'namespace WPEverest\URMembership\Payment\Admin; class OrderServiceRunner { public $orders_repository; public $subscription_repository; public $response = array( "status" => true ); private '
 		. \security_function( 'modules/payment-history/Admin/OrderService.php', 'abort_approval' )
+		. ' private '
+		. \security_function( 'modules/payment-history/Admin/OrderService.php', 'get_renewal_membership_metas' )
 		. ' public '
 		. \security_function( 'modules/payment-history/Admin/OrderService.php', 'approve_payment_status' )
 		. ' }'
 	);
 
 	eval(
-		'namespace WPEverest\URMembership\Payment\Admin; class PaymentDataRunner { public '
+		'namespace WPEverest\URMembership\Payment\Admin; class PaymentDataRunner { public $payment_method = "paypal"; public '
 		. \security_function( 'modules/membership/includes/Admin/Services/PaymentService.php', 'get_payment_data' )
 		. ' }'
 	);
@@ -800,4 +811,70 @@ namespace {
 	security_assert( 'on' === $first_data['trial_status'], 'A first purchase keeps the plan free trial' );
 	security_assert( false !== strpos( $renew_source, "'renewal'           => true" ), 'renew_membership() marks its payment data as a renewal' );
 	security_assert( false !== strpos( $checkout_source, '&& ! $is_renewal_order' ), 'create_subscription() sets no trial_end on a renewal order' );
+
+	// Case 17: Mollie keeps the plan's trial flag, because the add-on grants the trial from the plan on return.
+	$payment_data->payment_method = 'mollie';
+	$mollie_data                  = $payment_data->get_payment_data(
+		array(
+			'membership' => 77,
+			'renewal'    => true,
+		)
+	);
+	security_assert( 'on' === $mollie_data['trial_status'], 'A Mollie renewal keeps matching what the add-on charges' );
+
+	// Case 18: A team renewal is extended by the team's billing period, and is refused when no period exists.
+	$GLOBALS['memberships'][55]    = array(
+		'post_title' => 'Team Plan',
+		'meta_value' => json_encode( array( 'type' => 'paid' ) ),
+	);
+	$GLOBALS['team_data'][600]     = array(
+		'team_duration_value'  => 2,
+		'team_duration_period' => 'month',
+	);
+	$GLOBALS['umeta']              = array(
+		20 => array(
+			'urm_membership_process' => array(
+				'renew'   => array( 55 ),
+				'upgrade' => array(),
+			),
+		),
+	);
+	$GLOBALS['subscriptions'][114] = array(
+		'ID'                => '114',
+		'user_id'           => '20',
+		'item_id'           => '55',
+		'status'            => 'active',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$GLOBALS['order_details'][514] = array(
+		'order_id'        => '514',
+		'post_id'         => '55',
+		'user_id'         => '20',
+		'subscription_id' => '114',
+		'payment_method'  => 'bank',
+		'status'          => 'pending',
+		'trial_status'    => 'off',
+		'total_amount'    => '10.00',
+	);
+
+	$no_period = make_runner()->approve_payment_status( $GLOBALS['order_details'][514], '114' );
+	security_assert( false === $no_period['status'] && array( 55 ) === $GLOBALS['umeta'][20]['urm_membership_process']['renew'], 'A renewal with no billing period is refused instead of crashing' );
+
+	$GLOBALS['team_data'][601]                 = array(
+		'team_duration_value'  => 5,
+		'team_duration_period' => 'year',
+	);
+	$GLOBALS['team_subscriptions']             = array(
+		600 => '114',
+		601 => '999',
+	);
+	$GLOBALS['order_meta'][514]['urm_team_id'] = array( 'meta_value' => '601' );
+	$other_team                                = make_runner()->approve_payment_status( $GLOBALS['order_details'][514], '114' );
+	security_assert( false === $other_team['status'] && $future_next_billing === $GLOBALS['subscriptions'][114]['next_billing_date'], 'Only the team of the renewed subscription sets the billing period' );
+
+	$GLOBALS['order_meta'][514]['urm_team_id'] = array( 'meta_value' => '600' );
+	$team_result                               = make_runner()->approve_payment_status( $GLOBALS['order_details'][514], '114' );
+	$expected_team_date                        = ( new DateTime( $future_next_billing ) )->modify( '+2 month' )->format( 'Y-m-d 00:00:00' );
+	security_assert( true === $team_result['status'] && $expected_team_date === $GLOBALS['subscriptions'][114]['next_billing_date'], 'A team renewal is extended by the team billing period' );
 }
