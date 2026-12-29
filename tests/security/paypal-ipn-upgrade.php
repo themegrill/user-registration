@@ -55,6 +55,7 @@ namespace {
 	eval(
 		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; class IpnHarness { public $members_orders_repository, $members_subscription_repository, $membership_repository, $orders_repository;'
 		. 'public function validate_ipn( $mode ) { return true; }'
+		. 'public function get_merchant_email() { return MERCHANT; }'
 		. 'public function handle_upgrade_for_paypal( $member_id, $subscription_id ) { $GLOBALS["upgraded"][] = array( $member_id, $subscription_id ); }'
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'handle_membership_paypal_ipn' )
 		. '}'
@@ -162,6 +163,14 @@ namespace {
 	$web_accept = array_merge( $payment, array( 'txn_type' => 'web_accept' ) );
 	deliver_ipn( $web_accept, array( 'type' => 'paid' ) );
 	security_assert( array( array( '9', '3' ) ) === $GLOBALS['upgraded'], 'A one-time upgrade paid in full moves the member to the new plan' );
+
+	// Renew Manually pays a subscription plan with one `_xclick`: it activates the row and keeps the stored PayPal ID.
+	$writes = deliver_ipn( $web_accept );
+	$active = array(
+		'status'     => 'active',
+		'start_date' => date( 'Y-m-d 00:00:00' ),
+	);
+	security_assert( in_array( array( '3', $active ), $writes, true ), 'A one-time payment activates a subscription plan without touching its PayPal ID' );
 
 	// Anything the site did not start as this upgrade stays rejected.
 	$rejected = array(
