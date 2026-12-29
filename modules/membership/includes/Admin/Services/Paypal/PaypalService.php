@@ -1169,7 +1169,17 @@ class PaypalService {
 			if ( '' !== $incoming_paypal_id && ( $may_bind_new_id || empty( $subscription['subscription_id'] ) ) ) {
 				$first_payment_update['subscription_id'] = $incoming_paypal_id;
 			}
-			$this->members_subscription_repository->update( $subscription_id, $first_payment_update );
+			if ( $is_late_first_payment ) {
+				// A cancel can land while PayPal verifies this notice, so the write applies only if the status is unchanged.
+				$this->members_subscription_repository->update_if_status_matches( $subscription_id, $first_payment_update, $subscription['status'] ?? '' );
+			} else {
+				$this->members_subscription_repository->update( $subscription_id, $first_payment_update );
+			}
+			// A renewal paid here never reaches the recurring branch below, so its billing dates move here.
+			$is_renewing = ! empty( $membership_process['renew'] ) && in_array( $membership_id, $membership_process['renew'] );
+			if ( $is_renewing && ! empty( $membership_metas['subscription']['value'] ) ) {
+				( new SubscriptionService() )->update_subscription_data_for_renewal( $subscription, $membership_metas );
+			}
 			PaymentGatewayLogging::log_transaction_success(
 				'paypal',
 				'Subscriber first IPN successful',

@@ -15,6 +15,10 @@ namespace WPEverest\URMembership\Admin\Services {
 		public static function __callStatic( $name, $args ) {
 			$GLOBALS['log_codes'][] = $args[2]['error_code'] ?? $name; }
 	}
+	class SubscriptionService {
+		public function update_subscription_data_for_renewal( $subscription, $metas ) {
+			$GLOBALS['renewed'][] = $subscription['ID']; }
+	}
 	class EmailService {
 		public function send_email( $data, $type ) {
 			$GLOBALS['emails'][]   = $type;
@@ -48,7 +52,10 @@ namespace {
 
 	class DoubleRepo {
 		public function __call( $name, $args ) {
-			if ( 'update' === $name ) {
+			if ( 'update_if_status_matches' === $name ) {
+				$GLOBALS['guarded'][] = $args[2]; }
+			if ( 'update' === $name || 'update_if_status_matches' === $name ) {
+				$args = array_slice( $args, 0, 2 );
 				$GLOBALS['updates'][]  = $args;
 				$GLOBALS['sequence'][] = isset( $args[1]['subscription_id'] ) ? 'store_id' : 'update';
 				return 1; }
@@ -59,7 +66,7 @@ namespace {
 	}
 
 	eval(
-		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; class IpnHarness { public $members_orders_repository, $members_subscription_repository, $membership_repository, $orders_repository;'
+		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; use WPEverest\URMembership\Admin\Services\SubscriptionService; class IpnHarness { public $members_orders_repository, $members_subscription_repository, $membership_repository, $orders_repository;'
 		. 'public function validate_ipn( $mode ) { return true; }'
 		. 'public function handle_upgrade_for_paypal( $member_id, $subscription_id ) { $GLOBALS["upgraded"][] = array( $member_id, $subscription_id ); $GLOBALS["sequence"][] = "upgrade"; }'
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'handle_membership_paypal_ipn' )
@@ -95,6 +102,8 @@ namespace {
 		$GLOBALS['log_codes']                     = array();
 		$GLOBALS['emails']                        = array();
 		$GLOBALS['sequence']                      = array();
+		$GLOBALS['guarded']                       = array();
+		$GLOBALS['renewed']                       = array();
 		$GLOBALS['actions']                       = array();
 		$GLOBALS['process']                       = $override['process'] ?? array(
 			'upgrade' => array(
@@ -116,7 +125,7 @@ namespace {
 						'type'             => $override['type'] ?? 'subscription',
 						'amount'           => '20',
 						'payment_gateways' => array( 'paypal' => array( 'email' => MERCHANT ) ),
-					)
+					) + ( $override['metas'] ?? array() )
 				),
 				'post_title' => 'Gold',
 			),
@@ -262,6 +271,22 @@ namespace {
 
 	$writes = deliver_ipn( $late, array( 'paypal_id' => 'I-NEW', 'row_status' => 'canceled' ) + $team );
 	security_assert( array() === $writes && array() === $GLOBALS['emails'], 'A late first payment does not reactivate a canceled membership' );
+
+	deliver_ipn( $late, array( 'paypal_id' => 'I-NEW' ) + $team );
+	security_assert( array( 'active' ) === $GLOBALS['guarded'], 'A late activation applies only while the status is still the one read' );
+
+	// The plan's duration drives the next billing date, so a renewal paid late must still move it.
+	$late_renewal = array(
+		'custom'  => '7-9-0-3-6',
+		'order'   => array( 'item_id' => 7 ),
+		'process' => array(
+			'upgrade' => array(),
+			'renew'   => array( 7 ),
+		),
+		'metas'   => array( 'subscription' => array( 'value' => 1, 'duration' => 'month' ) ),
+	);
+	deliver_ipn( $late, $late_renewal );
+	security_assert( array( 3 ) === $GLOBALS['renewed'], 'A renewal payment that settles the checkout moves the billing dates' );
 
 	// Whichever notice settles the checkout sends its emails, once.
 	$checkouts = array(
