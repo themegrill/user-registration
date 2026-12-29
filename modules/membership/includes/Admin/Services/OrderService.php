@@ -73,7 +73,9 @@ class OrderService {
 		$base_amount = (float) $total;
 
 		$coupon_discount_amount = 0;
-		$has_trial              = isset( $membership_meta['trial_status'] ) && 'on' == $membership_meta['trial_status'];
+		// A renewal gets no second trial, and Renew Manually has no free trial at all.
+		$has_trial              = ! $is_renewal && 'automatic' === get_option( 'user_registration_renewal_behaviour', 'automatic' )
+			&& isset( $membership_meta['trial_status'] ) && 'on' == $membership_meta['trial_status'];
 
 		if ( $has_trial ) {
 			$total = 0;
