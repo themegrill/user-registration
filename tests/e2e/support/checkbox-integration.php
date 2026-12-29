@@ -119,6 +119,35 @@ try {
 	);
 	UR_Form_Validation::get_sanitize_value( $crafted );
 	$check( '' === $crafted->value, 'Array email is emptied without a fatal' );
+	$check( is_wp_error( UR_Validation::is_email( array( 'a@example.com' ) ) ), 'Array email is invalid' );
+
+	// The whole registration validator, as the form handler runs it.
+	$fields = array();
+	$sent   = array();
+	foreach ( array( 'user_email', 'user_confirm_email', 'user_pass', 'user_confirm_password' ) as $key ) {
+		$fields[] = (object) array(
+			'field_key'       => $key,
+			'general_setting' => (object) array(
+				'field_name' => $key,
+				'label'      => $key,
+				'required'   => '1',
+			),
+			'advance_setting' => (object) array(),
+		);
+		$sent[]   = (object) array(
+			'field_name'   => $key,
+			'value'        => array( 'a@example.com' ),
+			'extra_params' => array(
+				'field_key' => $key,
+				'label'     => $key,
+			),
+		);
+	}
+	$valid    = array();
+	$response = array();
+	$password = '';
+	apply_filters_ref_array( 'user_registration_validate_form_data', array( &$valid, $fields, $sent, 0, &$response, &$password ) );
+	$check( in_array( 'Invalid value submitted.', $response, true ), 'List values end in a validation error' );
 } finally {
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	wp_delete_user( $user_id ); }
