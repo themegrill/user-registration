@@ -96,9 +96,20 @@ class UR_Admin_Export_Users {
 		$from_date     = isset( $_POST['from_date'] ) ? sanitize_text_field( wp_unslash( $_POST['from_date'] ) ) : '';
 		$to_date       = isset( $_POST['to_date'] ) ? sanitize_text_field( wp_unslash( $_POST['to_date'] ) ) : '';
 		$export_format = isset( $_POST['export_format'] ) ? sanitize_text_field( wp_unslash( $_POST['export_format'] ) ) : 'csv';
-		// Ignore anything that is not a YYYY-MM-DD date so the query and the row filter agree.
-		$from_date = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from_date ) ? $from_date : '';
-		$to_date   = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to_date ) ? $to_date : '';
+
+		// Stop on an unreadable date: ignoring it would export every member instead of the picked range.
+		foreach ( array( $from_date, $to_date ) as $date ) {
+			if ( '' !== $date && ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+				wp_die(
+					esc_html__( 'The selected date range could not be read, so no members were exported. Please go back and pick the dates again.', 'user-registration' ),
+					'',
+					array(
+						'response'  => 400,
+						'back_link' => true,
+					)
+				);
+			}
+		}
 
 		// Build the meta_query to filter users by form ID properly.
 		$form_meta_query = array(
