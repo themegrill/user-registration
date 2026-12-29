@@ -320,7 +320,7 @@ class URCR_Syndication_Restriction {
 		}
 
 		$message = apply_filters( 'user_registration_process_smart_tags', $message );
-		$message = wp_kses_post( $message ); // Sanitise before shortcodes render, their markup is trusted.
+		$message = urcr_sanitize_restriction_message( $message ); // Before shortcodes render, their markup is trusted.
 
 		if ( function_exists( 'apply_shortcodes' ) ) {
 			$message = apply_shortcodes( $message );

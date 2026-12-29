@@ -14,5 +14,5 @@ test("restriction metadata permissions and legacy rendering @fresh @content-rest
     timeout: 60_000,
     env: { ...process.env, UR_SECURITY_DISPOSABLE: "1" },
   });
-  expect(result).toContain("32 assertions passed");
+  expect(result).toContain("34 assertions passed");
 });

@@ -778,6 +778,29 @@ function urcr_set_elementor_content_restricted() {
 }
 
 /**
+ * Sanitise a restriction message before its shortcodes render.
+ *
+ * Shortcodes used as a link or image address render first, kses would mangle their arguments.
+ *
+ * @param string $message Restriction message.
+ *
+ * @return string
+ * @since x.x.x
+ */
+function urcr_sanitize_restriction_message( $message ) {
+	$expanded = preg_replace_callback(
+		'/(\s(?:href|src|poster)=)(["\'])(\[.*?)\2/i',
+		function ( $match ) {
+			$url = do_shortcode( $match[3] );
+			return $url === $match[3] ? $match[0] : $match[1] . $match[2] . esc_url( $url ) . $match[2];
+		},
+		$message
+	);
+
+	return wp_kses_post( null === $expanded ? $message : $expanded );
+}
+
+/**
  * Apply content restriction to the current content.
  *
  * @param array       $actions Sequence of actions to run.
@@ -806,7 +829,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 		if ( 'message' === $action['type'] ) {
 			$message = ! empty( $action['message'] ) ? urldecode( $action['message'] ) : get_option( 'user_registration_content_restriction_message', '' );
 			$message = apply_filters( 'user_registration_process_smart_tags', $message );
-			$message = wp_kses_post( $message ); // Sanitise before shortcodes render, their markup is trusted.
+			$message = urcr_sanitize_restriction_message( $message ); // Before shortcodes render, their markup is trusted.
 			if ( function_exists( 'apply_shortcodes' ) ) {
 				$message = apply_shortcodes( $message );
 			} else {

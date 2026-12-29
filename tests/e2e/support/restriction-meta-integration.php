@@ -164,9 +164,29 @@ try {
 		$check( str_contains( $html, 'name="password"' ) && str_contains( $html, 'ur_qa_probe' ), $path . ' message shows the login form with the typed username' );
 		$check( 0 === $runs, $path . ' message keeps the typed username as text' );
 	}
+	// A shortcode used as a link address must render before kses, which mangles its arguments.
+	add_shortcode(
+		'ur_qa_url',
+		function ( $atts ) {
+			return $atts['to'];
+		}
+	);
+	$rule_post = get_post( $post_id );
+	urcr_apply_content_restriction(
+		array(
+			array(
+				'type'    => 'message',
+				'message' => '<a href="[ur_qa_url to=\'https://example.com/join\']">Join</a><a href="[ur_qa_url to=\'javascript:alert(1)\']">Bad</a>',
+			),
+		),
+		$rule_post
+	);
+	$check( str_contains( $rule_post->post_content, 'href="https://example.com/join"' ), 'Shortcode link address renders' );
+	$check( ! str_contains( $rule_post->post_content, 'javascript:' ), 'Shortcode link address cannot run script' );
 } finally {
 	unset( $_POST['username'] );
 	remove_shortcode( 'ur_qa_probe' );
+	remove_shortcode( 'ur_qa_url' );
 	wp_set_current_user( 0 );
 	false === $message_option ? delete_option( 'user_registration_content_restriction_message' ) : update_option( 'user_registration_content_restriction_message', $message_option );
 	wp_delete_post( $post_id, true );
