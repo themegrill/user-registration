@@ -366,6 +366,7 @@ security_assert( 3 === substr_count( $urcr_tags, '{{sign_up}} and {{log_in}}' ) 
 
 // Form guards: no conditional logic on the account fields, no shortcode on builder pages, widgets count as "in use".
 
+/** Test doubles for the guards. */
 function get_post_meta( $id, $key ) {
 	return $GLOBALS['post_meta'][ $key ] ?? '';
 }
