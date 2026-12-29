@@ -1978,6 +1978,10 @@ body {
 					border: $border_width solid $border-color;
 					border-radius: $border_radius_5;
 					overflow: hidden;
+
+					> .ur-settings-notice {
+						display: block;
+					}
 				}
 			}
 		}
