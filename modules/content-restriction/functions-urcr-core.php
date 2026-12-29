@@ -780,7 +780,8 @@ function urcr_set_elementor_content_restricted() {
 /**
  * Sanitise a restriction message before its shortcodes render.
  *
- * Shortcodes used as a link or image address render first, kses would mangle their arguments.
+ * Shortcodes inside HTML tags render first, kses would mangle their arguments. Core encodes any brackets
+ * left in those tags, so their output is not run again.
  *
  * @param string $message Restriction message.
  *
@@ -788,16 +789,9 @@ function urcr_set_elementor_content_restricted() {
  * @since x.x.x
  */
 function urcr_sanitize_restriction_message( $message ) {
-	$expanded = preg_replace_callback(
-		'/(\s(?:href|src|poster)=)(["\'])(\[.*?)\2/i',
-		function ( $match ) {
-			$url = do_shortcode( $match[3] );
-			return $url === $match[3] ? $match[0] : $match[1] . $match[2] . esc_url( $url ) . $match[2];
-		},
-		$message
-	);
+	global $shortcode_tags;
 
-	return wp_kses_post( null === $expanded ? $message : $expanded );
+	return wp_kses_post( do_shortcodes_in_html_tags( $message, false, array_keys( $shortcode_tags ) ) );
 }
 
 /**
