@@ -29,7 +29,7 @@ For newly discovered material risk, append a required case or promote the same o
 ## Keep it fast
 
 - Prioritize the main journey. Report confirmed defects promptly. Continue independent cases and mark dependent ones NOT TESTED with a reason. Reproduce once on base per symptom and group cases by build.
-- Reuse a verified baseline only within this run for identical build, dependencies, configuration, actors and initial data. Recheck after changes. Use a fresh context per PR and separate sites for parallel runs. Keep one-off scripts in the run folder. Use [setup tools](payments-setup.md), then exercise the changed behavior in a browser. Wait for observable state and inspect each changed screen. Reproduce tool errors before attributing them to the product.
+- Reuse a verified baseline only within this run for identical build, dependencies, configuration, actors and initial data. Recheck after changes. Use a fresh context per PR and separate sites for parallel runs. Keep one-off scripts in the external run folder (never write `.qa-*.mjs` or temporary scripts inside any repository). Use [setup tools](payments-setup.md), then exercise the changed behavior in a browser. Wait for observable state and inspect each changed screen. Reproduce tool errors before attributing them to the product.
 - Keep output small. Leave CI and coding standards to review.
 
 Before the first run, tell the user how many cases and build switches you plan. If they ask for a **quick check,** run only the main journey of each PR and edition. A quick check ends in FAIL or INCOMPLETE, never PASS.
@@ -102,7 +102,7 @@ npx @wp-playground/cli@3.1.53 server --port=FREE_PORT --blueprint=blueprint.json
 
 ## Execute
 
-- **Use a real browser for what a user does.** Use Playwright (`@playwright/test` is in this repo), the browser tool you have, or both. WP-CLI, the API and the database are for setup and checking, not for doing the step under test.
+- **Use a real browser for what a user does.** Use Playwright (`@playwright/test` is in this repo), the browser tool you have, or both. When running a one-off Playwright script from your external run folder with cwd at the Free root, load Playwright via `createRequire(join(process.cwd(), 'package.json'))('@playwright/test')` or import `open` from `browser.mjs` using an absolute `file://` URL — never place `.qa-*.mjs` inside the repository to resolve `node_modules`. WP-CLI, the API and the database are for setup and checking, not for doing the step under test.
 - Use a separate browser context for each person: visitor, member, admin.
 - Verify UI after reload/re-login, DB deltas including untouched fields, and external effects (mail with resolved tags, gateway, access). Check source for leaks and logs for PHP/DB errors, warnings, console and HTTP failures. On rejection verify no write, charge, grant or email.
 - Test keyboard, focus, labels, phone width and translations for UI. Explore double clicks, back/refresh/abandon and retry, zero prices, escaping, timezone, conflicting settings, duplicate jobs and races as relevant.

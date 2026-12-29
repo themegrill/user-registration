@@ -4,6 +4,8 @@
     "deny": [
       "Read(~/.ur-qa/**)",
       "Bash(git push * +*)",
+      "Edit(/.qa-*)",
+      "Write(/.qa-*)",
       "Read(/.env)",
       "Read(/.env.*)",
       "Read(**/.env)",

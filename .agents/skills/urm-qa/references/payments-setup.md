@@ -27,7 +27,7 @@ node $QA/site.mjs close $SITE     # at the end: cancels sandbox subscriptions, r
 
 - Run `setup` after every tunnel start, because the address changes and PayPal must learn the new one. Running it again keeps your members and most settings, unless the default form or registration page is gone, when it makes them again and resets the wizard settings. It puts the two QA plans and their members-only rule back, turns on the membership and content restriction modules, registration and PayPal test mode, and sets the thank-you page again.
 - `browser.mjs member` prepares a member who paid with PayPal, for cases that start from one. It is setup, not a test. When signup or payment itself is what changed, do that signup yourself.
-- In your own browser steps, import `open`, `payWithPayPal` and `PASSWORD` from `browser.mjs`, so you never handle the sandbox login. Do renewals, cancellations, upgrades and everything else in the plugin yourself.
+- Keep your own browser scripts in the external run folder (never inside the repository) and import `open`, `payWithPayPal` and `PASSWORD` from `browser.mjs` using an absolute `file://` URL (running with cwd at the Free root so `browser.mjs` resolves `@playwright/test`), so you never handle the sandbox login. Do renewals, cancellations, upgrades and everything else in the plugin yourself.
 - `site.mjs wp $SITE eval-file "$PWD/$QA/qa-member.php" NAME due` makes a subscription due in two days, for a renewal test.
 - Set the option under test first, for example `site.mjs wp $SITE option update user_registration_renewal_behaviour manual`.
 - Different members can run side by side on one build. Never switch the build while one is being prepared.
