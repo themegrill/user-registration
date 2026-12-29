@@ -61,7 +61,7 @@ foreach ( array( 'SubscriptionRepository', 'UpgradeMembershipService', 'MembersO
 
 $service_file = 'modules/membership/includes/Admin/Services/SubscriptionService.php';
 $methods      = '';
-foreach ( array( 'can_member_renew', 'get_renewal_opening_date', 'has_exhausted_payment_retries', 'get_renewal_plan_type' ) as $method ) {
+foreach ( array( 'can_member_renew', 'get_renewal_opening_date', 'has_exhausted_payment_retries', 'get_led_team_id', 'get_renewal_plan_type' ) as $method ) {
 	$methods .= ' public ' . security_function( $service_file, $method );
 }
 eval(
@@ -167,6 +167,7 @@ $GLOBALS['user_meta'][ MEMBER ]['urm_team_ids'] = array( TEAM );
 $GLOBALS['post_meta'][ TEAM ]                   = array(
 	'urm_team_leader_id'  => MEMBER,
 	'urm_subscription_id' => 3,
+	'urm_membership_id'   => PLAN,
 	'urm_team_data'       => array( 'team_plan_type' => 'subscription' ),
 );
 assert_allowed( 'a team leader renews a recurring team plan' );
@@ -178,6 +179,22 @@ assert_refused( 'the member does not lead the team behind the plan' );
 reset_site();
 $GLOBALS['post_meta'][ TEAM ]['urm_team_leader_id'] = OTHER;
 assert_refused( 'the posted team belongs to someone else', array( 'team_id' => TEAM ) );
+
+reset_site();
+$GLOBALS['user_meta'][ MEMBER ]['urm_team_ids'] = array( TEAM );
+$GLOBALS['post_meta'][ TEAM ]                   = array(
+	'urm_team_leader_id'  => MEMBER,
+	'urm_subscription_id' => 3,
+	'urm_membership_id'   => PLAN + 1,
+	'urm_team_data'       => array( 'team_plan_type' => 'one-time' ),
+);
+assert_allowed( 'a team left over from an earlier plan does not decide the type' );
+assert_refused( 'the posted team is from an earlier plan', array( 'team_id' => TEAM ) );
+
+$GLOBALS['post_meta'][ TEAM ]['urm_membership_id']   = PLAN;
+$GLOBALS['post_meta'][ TEAM ]['urm_subscription_id'] = 4;
+$GLOBALS['post_meta'][ TEAM ]['urm_team_data']       = array( 'team_plan_type' => 'subscription' );
+assert_refused( 'the posted team is behind another subscription', array( 'team_id' => TEAM ) );
 
 $checkout = new RenewCheckout();
 $intent   = array(
@@ -197,3 +214,6 @@ security_assert( false === $result['status'], 'The renew checkout is refused bef
 
 $template = (string) file_get_contents( dirname( __DIR__, 2 ) . '/templates/myaccount/membership.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 security_assert( false !== strpos( $template, 'can_member_renew(' ), 'The My Account Renew button follows the same rule' );
+
+$repository = security_function( 'modules/membership/includes/Admin/Repositories/MembersSubscriptionRepository.php', 'get_subscription_data_by_member_and_membership_id' );
+security_assert( false !== strpos( $repository, "ORDER BY ( wums.status = 'canceled' ) ASC, wums.ID DESC" ), 'The newest row that is not canceled is the one checked and renewed' );

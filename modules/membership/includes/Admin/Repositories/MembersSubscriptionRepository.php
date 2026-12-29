@@ -136,6 +136,8 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	/**
 	 * Get members subscription by their ID and Membership ID
 	 *
+	 * A member can hold more than one row for a plan, so the newest one that is not canceled wins.
+	 *
 	 * @param $member_id
 	 * @param $membership_id
 	 *
@@ -146,7 +148,8 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 			$this->wpdb()->prepare(
 				"SELECT wums.* FROM $this->users_table wpu
 		         JOIN $this->table wums ON wpu.ID = wums.user_id
-		         WHERE wpu.ID = %d AND wums.item_id = %d",
+		         WHERE wpu.ID = %d AND wums.item_id = %d
+		         ORDER BY ( wums.status = 'canceled' ) ASC, wums.ID DESC",
 				$member_id,
 				$membership_id
 			),

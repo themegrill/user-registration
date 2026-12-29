@@ -2272,7 +2272,7 @@ class AJAX {
 		$team_id              = ! empty( $_POST['team_id'] ) ? absint( $_POST['team_id'] ) : 0;
 
 		// Refuse before any profile field, order or renewal marker is written.
-		if ( ! $subscription_service->can_member_renew( $member_id, $membership_id ) || ( $team_id && (int) get_post_meta( $team_id, 'urm_team_leader_id', true ) !== $member_id ) ) {
+		if ( ! $subscription_service->can_member_renew( $member_id, $membership_id, $team_id ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'This membership cannot be renewed right now.', 'user-registration' ),

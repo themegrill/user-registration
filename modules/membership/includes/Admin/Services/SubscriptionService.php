@@ -1342,16 +1342,23 @@ class SubscriptionService {
 	 *
 	 * @param int $member_id     Member user ID.
 	 * @param int $membership_id Membership plan ID.
+	 * @param int $team_id       Team the renewal names, or 0 for none.
 	 * @return bool
 	 */
-	public function can_member_renew( $member_id, $membership_id ) {
+	public function can_member_renew( $member_id, $membership_id, $team_id = 0 ) {
 		$subscription = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership_id );
 
 		if ( empty( $subscription ) || 'canceled' === $subscription['status'] || get_user_meta( $member_id, 'urm_pending_cancel_' . $subscription['ID'], true ) ) {
 			return false;
 		}
 
-		if ( 'subscription' !== $this->get_renewal_plan_type( $member_id, $subscription ) || $this->get_renewal_opening_date( $subscription ) > gmdate( 'Y-m-d 00:00:00' ) ) {
+		$led_team_id = $this->get_led_team_id( $member_id, $subscription );
+
+		if ( $team_id && (int) $team_id !== $led_team_id ) {
+			return false;
+		}
+
+		if ( 'subscription' !== $this->get_renewal_plan_type( $subscription, $led_team_id ) || $this->get_renewal_opening_date( $subscription ) > gmdate( 'Y-m-d 00:00:00' ) ) {
 			return false;
 		}
 
@@ -1384,23 +1391,40 @@ class SubscriptionService {
 	}
 
 	/**
-	 * Plan type that decides renewal: the team's own type when the member leads a team on this subscription.
+	 * Team the member leads on this subscription and its current plan.
+	 *
+	 * A plan change keeps the subscription row, so a team of the earlier plan no longer counts.
 	 *
 	 * @param int   $member_id    Member user ID.
 	 * @param array $subscription Subscription row with ID and item_id.
+	 * @return int Team ID, or 0 when there is none.
+	 */
+	private function get_led_team_id( $member_id, $subscription ) {
+		foreach ( array_filter( (array) get_user_meta( $member_id, 'urm_team_ids', true ) ) as $team_id ) {
+			if (
+				(int) get_post_meta( $team_id, 'urm_team_leader_id', true ) === (int) $member_id
+				&& (int) get_post_meta( $team_id, 'urm_subscription_id', true ) === (int) $subscription['ID']
+				&& (int) get_post_meta( $team_id, 'urm_membership_id', true ) === (int) $subscription['item_id']
+			) {
+				return (int) $team_id;
+			}
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Plan type that decides renewal: the team's own type when there is a team, otherwise the plan's.
+	 *
+	 * @param array $subscription Subscription row with item_id.
+	 * @param int   $team_id      Team behind the subscription, or 0.
 	 * @return string
 	 */
-	private function get_renewal_plan_type( $member_id, $subscription ) {
-		foreach ( array_filter( (array) get_user_meta( $member_id, 'urm_team_ids', true ) ) as $team_id ) {
-			if ( (int) get_post_meta( $team_id, 'urm_team_leader_id', true ) !== (int) $member_id || (int) get_post_meta( $team_id, 'urm_subscription_id', true ) !== (int) $subscription['ID'] ) {
-				continue;
-			}
+	private function get_renewal_plan_type( $subscription, $team_id ) {
+		$team_data = $team_id ? get_post_meta( $team_id, 'urm_team_data', true ) : array();
 
-			$team_data = get_post_meta( $team_id, 'urm_team_data', true );
-
-			if ( ! empty( $team_data['team_plan_type'] ) ) {
-				return $team_data['team_plan_type'];
-			}
+		if ( ! empty( $team_data['team_plan_type'] ) ) {
+			return $team_data['team_plan_type'];
 		}
 
 		$membership       = $this->membership_repository->get_single_membership_by_ID( $subscription['item_id'] );
