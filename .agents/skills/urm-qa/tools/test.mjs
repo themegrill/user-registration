@@ -829,7 +829,7 @@ test('skill size budget',()=>{
 });
 test('skill files link correctly and carry valid frontmatter',()=>{
   const skill=fileURLToPath(new URL('..',import.meta.url)), docs=readdirSync(skill,{recursive:true}).filter(f=>f.endsWith('.md'));
-  assert.match(readFileSync(join(skill,'SKILL.md'),'utf8'),/^---\r?\nname: ur-qa\r?\ndescription: Use when .+\r?\n---/);
+  assert.match(readFileSync(join(skill,'SKILL.md'),'utf8'),/^---\r?\nname: urm-qa\r?\ndescription: Use when .+\r?\n---/);
   for(const doc of docs) for(const [,link] of readFileSync(join(skill,doc),'utf8').matchAll(/\]\(([^)#]+)[^)]*\)/g))
     if(!/^https?:/.test(link)) assert.ok(existsSync(join(skill,dirname(doc),link)),doc+' -> '+link);
 });

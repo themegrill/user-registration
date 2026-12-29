@@ -21,8 +21,8 @@ Propose a change with: root cause, how likely it is to recur, expected benefit, 
 | --- | --- |
 | A product fact: option, table, screen, limit, test-site trap | `.themegrill-qa/knowledge.md` in Free, or in Pro if it is Pro only |
 | A way to test, a trap, or a fixed bug worth repeating | One line in the matching [playbook](../playbooks/) |
-| Something review should check, or should stop flagging | `ur-code-review/SKILL.md` |
-| A hidden caller, contract or coding trap in the plugin | `ur-codebase`, or the matching `ur-security` reference at a trust boundary |
+| Something review should check, or should stop flagging | `urm-code-review/SKILL.md` |
+| A hidden caller, contract or coding trap in the plugin | `urm-codebase`, or the matching `urm-security` reference at a trust boundary |
 | A journey worth automating | Propose a spec in `tests/e2e/specs/` |
 | Setup that many PRs need and that is not the plugin's own screen, such as a sandbox login | The existing file in `tools/`. Extend it. |
 | Test runs, screenshots, logs, passed cases, scripts for a feature or PR | Nowhere. Keep them with the ledger. |
@@ -38,4 +38,4 @@ Propose a change with: root cause, how likely it is to recur, expected benefit, 
 - Never loosen a hard rule, verdict rule or permission without the owner's approval.
 - Never add an edit to the branch under test. Show it to the user, and with their yes put it on its own branch from `develop`.
 
-After an edit, run `node --test .agents/skills/ur-qa/tools/test.mjs`.
+After an edit, run `node --test .agents/skills/urm-qa/tools/test.mjs`.

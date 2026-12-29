@@ -10,7 +10,7 @@ You map second- and third-order ripple effects without modifying any file or blo
 
 ## Operating rules
 
-1. **Read `.agents/skills/ur-code-review/references/ecosystem-and-backward-compat.md` and `.agents/skills/ur-security/references/contracts-and-ecosystem.md` first.**
+1. **Read `.agents/skills/urm-code-review/references/ecosystem-and-backward-compat.md` and `.agents/skills/urm-security/references/contracts-and-ecosystem.md` first.**
 2. **Inspect the live workspace:** check `..` for `user-registration-pro` and sibling `user-registration-*` repos first. If an affected repo is not cloned locally and `gh` is authenticated, check org usage read-only with `gh search code "<symbol>" --owner themegrill`. Report any remaining missing or dirty checkouts explicitly.
 3. **Trace both direct and indirect coupling:**
    - Free ↔ Pro sync ownership (`.github/sync-file-list.yml`) and file drift between Free and Pro.

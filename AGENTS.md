@@ -48,18 +48,18 @@ Reports, reviews, issues and comments are read by people who did not do the work
 1. Confirm issue, decisions, acceptance criteria, base and local changes. Resolve material ambiguity. Map each requirement to actor, initial state, action, outcome and forbidden side effects. Reproduce bugs on base and identify cause. Compare feature options with existing patterns.
 2. Trace entry points, validation, writes, external effects, sync ownership and consumers. Consider old data without re-saving, disabled modules, deleted references, rejected transitions, retries and migration recovery.
 3. Plan checks by risk. Prefer a failing regression or negative control. Implement incrementally in the owning subsystem. Revisit assumptions as evidence changes.
-4. Verify adjacent paths. For user-facing changes on the full path run ur-qa pre-QA with fresh sessions on the candidate and verify persisted or external effects. For tooling exercise the CLI, invalid inputs and exit codes. Run pr-verify on the final diff. Report each requirement with result, evidence and gaps. Separate implementation, review and QA.
+4. Verify adjacent paths. For user-facing changes on the full path run urm-qa pre-QA with fresh sessions on the candidate and verify persisted or external effects. For tooling exercise the CLI, invalid inputs and exit codes. Run urm-pr-verify on the final diff. Report each requirement with result, evidence and gaps. Separate implementation, review and QA.
 
 ## Mandatory workflow gates
 
-Apply these gates by impact. For low-risk work use the focused path in pr-verify.
+Apply these gates by impact. For low-risk work use the focused path in urm-pr-verify.
 
-1. **Before navigating unfamiliar subsystems:** read `.agents/skills/ur-codebase/SKILL.md`.
-2. **Before editing any trust boundary** (membership, payments, webhooks, content restriction, auth, tokens, transients, uploads, crypto, AJAX, REST, abilities, shortcodes): read `.agents/skills/ur-security/SKILL.md` and the matching reference under `.agents/skills/ur-security/references/`.
-3. **Before opening a PR (via CLI, skill, or MCP) or declaring a code change done:** run `.agents/skills/pr-verify/SKILL.md`.
-4. **Writing security regressions:** follow `.agents/skills/security-test/SKILL.md` (including its anti-bloat rules).
+1. **Before navigating unfamiliar subsystems:** read `.agents/skills/urm-codebase/SKILL.md`.
+2. **Before editing any trust boundary** (membership, payments, webhooks, content restriction, auth, tokens, transients, uploads, crypto, AJAX, REST, abilities, shortcodes): read `.agents/skills/urm-security/SKILL.md` and the matching reference under `.agents/skills/urm-security/references/`.
+3. **Before opening a PR (via CLI, skill, or MCP) or declaring a code change done:** run `.agents/skills/urm-pr-verify/SKILL.md`.
+4. **Writing security regressions:** follow `.agents/skills/urm-security-test/SKILL.md` (including its anti-bloat rules).
 
-Run `.agents/skills/security-hunt/SKILL.md` when someone asks for a security audit, or when a change to membership, payments, webhooks, content restriction, or auth adds or rewrites an entry point, a state transition, or an authorization check. The hunt is read-only. An ordinary bugfix uses gates 1 to 4.
+Run `.agents/skills/urm-security-hunt/SKILL.md` when someone asks for a security audit, or when a change to membership, payments, webhooks, content restriction, or auth adds or rewrites an entry point, a state transition, or an authorization check. The hunt is read-only. An ordinary bugfix uses gates 1 to 4.
 
 `tests/security/` is tracked, but `.gitignore` (`/tests/*`) hides it from default search. Use `git grep` or `rg --no-ignore` there. Default search still sees `tests/e2e/`.
 
@@ -69,8 +69,8 @@ Use this repository as the source of truth across agents. Read the referenced Ma
 
 ## Code Review
 
-For PR code reviews, cross-addon dependency checks (across Pro and sibling `user-registration-*` repos), migrations, and backward compatibility, read `.agents/skills/ur-code-review/SKILL.md`.
+For PR code reviews, cross-addon dependency checks (across Pro and sibling `user-registration-*` repos), migrations, and backward compatibility, read `.agents/skills/urm-code-review/SKILL.md`.
 
 ## Functional QA
 
-For QA, functional or regression testing, pre-Code Review QA, QA Review, retesting or release QA, read `.agents/skills/ur-qa/SKILL.md`. QA is separate from code review. Keep ledgers, screenshots and logs outside the repository.
+For QA, functional or regression testing, pre-Code Review QA, QA Review, retesting or release QA, read `.agents/skills/urm-qa/SKILL.md`. QA is separate from code review. Keep ledgers, screenshots and logs outside the repository.

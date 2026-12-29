@@ -1,6 +1,7 @@
 ---
 name: ur-security
-description: Trust boundaries, Patchstack bug patterns, and payment, restriction, and Pro/addon contracts for User Registration & Membership. Use before editing membership, payments, webhooks, content restriction, auth, tokens, transients, uploads, crypto, AJAX, REST, abilities, or shortcodes.
+description: Compatibility alias for /urm-security. Use only when explicitly invoked as /ur-security.
+disable-model-invocation: true
 ---
 
-Read and follow .agents/skills/ur-security/SKILL.md
+Follow .agents/skills/urm-security/SKILL.md with the original arguments. Resolve tools and references from that canonical directory.

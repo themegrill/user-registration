@@ -1,6 +1,6 @@
 # Membership and payments
 
-Read `.agents/skills/ur-security/references/membership-payments.md` for the data model, state machine and gateway rules. This page covers how to test them.
+Read `.agents/skills/urm-security/references/membership-payments.md` for the data model, state machine and gateway rules. This page covers how to test them.
 
 ## Where to look
 

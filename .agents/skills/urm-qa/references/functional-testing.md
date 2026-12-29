@@ -36,7 +36,7 @@ Before the first run, tell the user how many cases and build switches you plan. 
 
 ## Prepare the site
 
-**Use persistent QA sites.** `node .agents/skills/ur-qa/tools/site.mjs list` shows each as running or halted and who holds it. Reuse plans, forms and sandbox settings. Use them only through `site.mjs`, which cannot see other use.
+**Use persistent QA sites.** `node .agents/skills/urm-qa/tools/site.mjs list` shows each as running or halted and who holds it. Reuse plans, forms and sandbox settings. Use them only through `site.mjs`, which cannot see other use.
 - Reserve an idle QA site with `site.mjs take RUN` (e.g. PR-1554). Announce the site and use the returned SITE@RUN for commands. `take` gives a running site first and starts a halted one. Unknown status requires a successful WP-CLI probe. If warned, verify HTTP before UI work. A short-lived reservation lock protects updates. `take` passes over a site that is locked, unreadable, does not start, fails its check or has a broken QA marker, and lists it in `skipped`: report it. No command repairs a marker. Never edit or delete its reservation or lock until you have verified no command owns it. `take` stops when it cannot confirm its own reservation or lock was released; report that as printed. Always finish with `site.mjs free SITE@RUN`; nothing frees it for you. A stale reservation may be a crashed run: ask the user before freeing it with that run's name.
 - If none is marked for QA, ask and wait for a choice. Recommend `site.mjs create qa` with Local running. Alternatives are Playground or an approved disposable site (`site.mjs claim NAME`, then take). Never claim working copies. Outside Local use the WordPress path. Windows needs UR_QA_WP_CLI pointing to wp-cli.phar.
 - One agent, site and reservation per concurrent PR. If busy, announce and create qa2 then qa3 as needed, then wait. `create` refuses while a site of that kind is free. Never share or release someone else's site.
@@ -132,7 +132,7 @@ Pin the full base revision or ZIP digest in plan and ledger `base`; when edition
 
 ## Verdict gate
 
-`node .agents/skills/ur-qa/tools/qa.mjs gate LEDGER.json CURRENT_BUILD_ID`
+`node .agents/skills/urm-qa/tools/qa.mjs gate LEDGER.json CURRENT_BUILD_ID`
 
 Before execution, save the planned ledger as plan.json beside the working ledger. Pin target commits and ZIP hashes, requirements, products, sync mode, scope, release major flag and previous versions, case IDs, required flags, method and expected values. Map each product in plugins to its exact plugin file key and code digest from wordpress.php on an independently verified candidate install. Use the SHA-256 from `qa.mjs hash PATH/plan.json` as CURRENT_BUILD_ID. Preserve the original plan. Add discoveries to the working ledger as new cases. Add new behaviors to scope and cover each edition. Expanded major release scope requires a newly approved plan. For a changed candidate start a new plan and append prior failures only to the working ledger. Exit 2 means not passed.
 

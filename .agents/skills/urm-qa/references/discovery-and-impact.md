@@ -37,7 +37,7 @@ When the docs and the product disagree, report it as a finding: either the docs 
 Run from the Free repository root with Node 20 or later. None of these change a repository.
 
 ```sh
-QA=.agents/skills/ur-qa/tools
+QA=.agents/skills/urm-qa/tools
 node $QA/qa.mjs inventory ..                            # checkouts beside Free, with uncommitted changes
 node $QA/qa.mjs range BASE_SHA HEAD_SHA .               # commits and files; use the merge base for a diverged PR
 node $QA/qa.mjs impact user_registration_some_hook ..   # who uses this name

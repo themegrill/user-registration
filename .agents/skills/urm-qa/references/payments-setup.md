@@ -16,7 +16,7 @@ If one of these is missing, ask for that one thing and test everything that does
 Run from the Free repository root. The browser steps need its `node_modules`.
 
 ```sh
-QA=.agents/skills/ur-qa/tools; SITE=qa@PR-1554    # what `take` printed
+QA=.agents/skills/urm-qa/tools; SITE=qa@PR-1554    # what `take` printed
 node $QA/site.mjs install $SITE user-registration BUILD_DIR
 node $QA/site.mjs wp $SITE plugin activate user-registration
 node $QA/site.mjs tunnel $SITE    # leave running in the background, wait for the address

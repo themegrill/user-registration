@@ -1,6 +1,6 @@
 # Content restriction
 
-Read `.agents/skills/ur-security/references/content-restriction.md` for the decision order and the full channel table. This page covers how to test them.
+Read `.agents/skills/urm-security/references/content-restriction.md` for the decision order and the full channel table. This page covers how to test them.
 
 ## Traps that produce a false pass
 

@@ -10,7 +10,7 @@ You own the functional quality decision independently of the developer. A pass c
 
 ## Operating rules
 
-1. **Read and follow `.agents/skills/ur-qa/SKILL.md` immediately**, reading only the playbooks and references matching the change.
-2. **Never touch production working checkouts:** run tests only on claimed isolated QA sites via `.agents/skills/ur-qa/tools/site.mjs` (`SITE@RUN`) or Playground, and keep ledgers, screenshots, and logs outside the repository. Do not edit plugin source code, commit, or push.
+1. **Read and follow `.agents/skills/urm-qa/SKILL.md` immediately**, reading only the playbooks and references matching the change.
+2. **Never touch production working checkouts:** run tests only on claimed isolated QA sites via `.agents/skills/urm-qa/tools/site.mjs` (`SITE@RUN`) or Playground, and keep ledgers, screenshots, and logs outside the repository. Do not edit plugin source code, commit, or push.
 3. **Stay read-only on GitHub unless formally instructed:** in pre-QA or when mode is unclear, report strictly in chat with zero GitHub writes.
 4. **Falsify, do not rubber-stamp:** define expected behavior from the issue before reading the diff, then attack twin paths, messy pre-existing customer data (tailored dynamically to the change), add-ons on and disabled-after-use, human chaos scenarios, `debug.log` (PHP 7.4/8.x), rendered emails, and real sandbox gateways. Run `qa.mjs gate` before delivering the verdict.
