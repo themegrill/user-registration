@@ -328,9 +328,7 @@ class UR_User_Approval {
 			}
 
 			return $user;
-		} elseif ( 'payment' === $login_option || ( $is_membership_active && 'yes' === get_user_meta( $user->ID, 'ur_requires_payment', true ) && ! ( new \WPEverest\URMembership\Admin\Repositories\MembersOrderRepository() )->has_completed_order( $user->ID ) ) ) {
-			// A membership form armed the payment gate at registration, so it holds whatever the login option (e.g. auto login).
-			// Outside Payment Before Login it only holds until the first payment, so a later failed renewal cannot lock a member out.
+		} elseif ( 'payment' === $login_option ) {
 
 			if ( $is_membership_active ) {
 				$members_repository       = new \WPEverest\URMembership\Admin\Repositories\MembersRepository();

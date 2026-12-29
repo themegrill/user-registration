@@ -5,18 +5,9 @@
  * @package UserRegistration/Tests
  */
 
-// Direct inserts are deliberate disposable regression fixtures.
-// phpcs:disable WordPress.DB.DirectDatabaseQuery
-
-use WPEverest\URMembership\TableList;
-
 if ( '1' !== getenv( 'UR_SECURITY_DISPOSABLE' ) ) {
 	throw new RuntimeException( 'Disposable install required.' );
 }
-
-global $wpdb;
-
-require_once ABSPATH . 'wp-admin/includes/user.php';
 
 $count = 0;
 $check = function ( $value, $message ) use ( &$count ) {
@@ -26,54 +17,48 @@ $check = function ( $value, $message ) use ( &$count ) {
 	++$count;
 };
 
-$login   = 'urgate' . wp_generate_password( 8, false );
-$user_id = wp_create_user( $login, wp_generate_password(), $login . '@example.com' );
-$table   = TableList::orders_table();
-$wpdb->insert(
-	TableList::subscriptions_table(),
+$form_id = wp_insert_post(
 	array(
-		'user_id' => $user_id,
-		'item_id' => 0,
-		'status'  => 'active',
+		'post_type'    => 'user_registration',
+		'post_status'  => 'publish',
+		'post_title'   => 'Plan required fixture',
+		'post_content' => '[[[{"field_key":"membership","general_setting":{"label":"Membership Field","field_name":"membership_field_1"},"advance_setting":{}}]]]',
 	)
 );
-$subscription_id = $wpdb->insert_id;
-$add_order       = function ( $status, $created_at ) use ( $wpdb, $table, $user_id, $subscription_id ) {
-	$wpdb->insert(
-		$table,
-		array(
-			'user_id'         => $user_id,
-			'item_id'         => 0,
-			'created_by'      => $user_id,
-			'subscription_id' => $subscription_id,
-			'status'          => $status,
-			'payment_method'  => 'stripe',
-			'created_at'      => $created_at,
-		)
-	);
-};
-$gate            = function () use ( $user_id ) {
-	return apply_filters( 'wp_authenticate_user', get_userdata( $user_id ), '' );
-};
-$blocked         = function () use ( $gate ) {
-	$result = $gate();
-	return is_wp_error( $result ) && 'user_payment_pending' === $result->get_error_code();
+
+// Turn the JSON error reply into an exception so the script survives it.
+add_filter( 'wp_doing_ajax', '__return_true' );
+add_filter(
+	'wp_die_ajax_handler',
+	function () {
+		return function () {
+			throw new LogicException( 'rejected' );
+		};
+	}
+);
+
+$rejected = function ( $form_data ) use ( $form_id ) {
+	ob_start();
+	try {
+		do_action( 'user_registration_before_register_user_action', $form_data, $form_id );
+		return false;
+	} catch ( LogicException $e ) {
+		return true;
+	} finally {
+		ob_end_clean();
+	}
 };
 
 try {
-	update_user_meta( $user_id, 'ur_login_option', 'default' );
-	update_user_meta( $user_id, 'ur_requires_payment', 'yes' );
+	$plan = (object) array(
+		'value'        => '12',
+		'extra_params' => array( 'field_key' => 'membership' ),
+	);
 
-	$add_order( 'pending', '2026-01-01 00:00:00' );
-	$check( $blocked(), 'A member who never paid must be blocked.' );
-
-	$add_order( 'completed', '2026-01-02 00:00:00' );
-	$add_order( 'failed', '2026-02-02 00:00:00' );
-	$check( ! $blocked(), 'A failed renewal must not lock out a member who has paid.' );
+	$check( $rejected( array() ), 'A membership signup with no plan must be rejected.' );
+	$check( ! $rejected( array( 'membership_field_1' => $plan ) ), 'A signup with a plan must pass.' );
 } finally {
-	$wpdb->delete( $table, array( 'user_id' => $user_id ) );
-	$wpdb->delete( TableList::subscriptions_table(), array( 'user_id' => $user_id ) );
-	wp_delete_user( $user_id );
+	wp_delete_post( $form_id, true );
 }
 
 echo (int) $count . " assertions passed\n";

@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
-test("a failed renewal does not lock out a member who has paid @fresh @membership", () => {
+test("a membership signup with no plan is rejected @fresh @membership", () => {
   const wordpress = process.env.UR_SECURITY_WP_PATH;
   test.skip(!wordpress, "Set UR_SECURITY_WP_PATH to a disposable WordPress install with this branch active.");
   const result = execFileSync("wp", [

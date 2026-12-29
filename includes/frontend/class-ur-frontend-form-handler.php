@@ -360,7 +360,7 @@ class UR_Frontend_Form_Handler {
 					// flow, which only logs in free/completed memberships. UR-4811.
 					if ( 'auto_login' === $login_option ) {
 						$success_params['auto_login']      = true;
-						$success_params['membership_type'] = isset( $_POST['membership_type'] ) ? $_POST['membership_type'] : '';
+						$success_params['membership_type'] = isset( $_POST['membership_type'] ) ? sanitize_text_field( wp_unslash( $_POST['membership_type'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 					}
 				} elseif ( 'auto_login' === $login_option ) {
 					delete_transient( 'urm_pending_login_' . $user_id );
@@ -557,8 +557,8 @@ class UR_Frontend_Form_Handler {
 		$login_option = ur_get_user_login_option( $user_id );
 		update_user_meta( $user_id, 'ur_login_option', $login_option );
 
-		// Arm the payment gate from the saved form, not the request, so omitting the membership field cannot skip it, whatever the login option.
-		if ( function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) ) {
+		// Arm the payment gate from the saved form, not the request, so omitting the membership field cannot skip it. UR-4811.
+		if ( 'payment' === $login_option && function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) ) {
 			foreach ( ur_get_form_fields( $form_id ) as $form_field ) {
 				if ( 'membership' !== $form_field->field_key ) {
 					continue;

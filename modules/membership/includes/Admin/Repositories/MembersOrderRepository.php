@@ -43,26 +43,6 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 	}
 
 	/**
-	 * Whether the member has ever had a completed order.
-	 *
-	 * @param int $member_id User ID.
-	 *
-	 * @return bool
-	 */
-	public function has_completed_order( $member_id ) {
-		// phpcs:disable WordPress.DB.PreparedSQL -- Bound by prepare(); the sniff trips on the internal table name.
-		$id = $this->wpdb()->get_var(
-			$this->wpdb()->prepare(
-				"SELECT ID FROM $this->table WHERE user_id = %d AND status = 'completed' LIMIT 1",
-				$member_id
-			)
-		);
-		// phpcs:enable WordPress.DB.PreparedSQL
-
-		return (bool) $id;
-	}
-
-	/**
 	 * Mark a pending order completed, only if nobody else has done so first.
 	 *
 	 * @param int    $order_id       Order ID.
