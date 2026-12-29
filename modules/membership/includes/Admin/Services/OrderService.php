@@ -73,6 +73,7 @@ class OrderService {
 		$base_amount = (float) $total;
 
 		$coupon_discount_amount = 0;
+		$membership_meta = urm_apply_renewal_trial_rule( $membership_meta );
 		$has_trial              = isset( $membership_meta['trial_status'] ) && 'on' == $membership_meta['trial_status'];
 
 		if ( $has_trial ) {

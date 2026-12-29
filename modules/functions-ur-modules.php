@@ -535,6 +535,25 @@ if ( ! function_exists( 'check_membership_field_in_form' ) ) {
 	}
 }
 
+if ( ! function_exists( 'urm_apply_renewal_trial_rule' ) ) {
+	/**
+	 * Plans have no free trial under Renew Manually, because nothing could charge the member when it ends.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $plan Plan details.
+	 *
+	 * @return array Plan details with the trial turned off when members renew manually.
+	 */
+	function urm_apply_renewal_trial_rule( $plan ) {
+		if ( is_array( $plan ) && 'manual' === get_option( 'user_registration_renewal_behaviour', 'automatic' ) ) {
+			$plan['trial_status'] = 'off';
+		}
+
+		return $plan;
+	}
+}
+
 if ( ! function_exists( 'urm_get_renewal_behaviour' ) ) {
 	/**
 	 * Get the renewal behaviour a subscription was created or last renewed under.

@@ -51,6 +51,7 @@ class PaymentService {
 			$membership_meta['remaining_subscription_value'] = $data['remaining_subscription_value'] ?? 0;
 			$membership_meta['trial_status']                 = ( isset( $data['trial_status'] ) && 'on' == ( $data['trial_status'] ) ) ? $data['trial_status'] : ( isset( $membership_meta['trial_status'] ) ? $membership_meta['trial_status'] : '' );
 		}
+		$membership_meta = urm_apply_renewal_trial_rule( $membership_meta );
 		if ( isset( $data['team_id'] ) && ! empty( $data['team_id'] ) ) {
 			$team_id    = $data['team_id'];
 			$team_data  = get_post_meta( $team_id, 'urm_team_data', true );

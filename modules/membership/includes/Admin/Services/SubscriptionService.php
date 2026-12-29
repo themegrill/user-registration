@@ -156,6 +156,7 @@ class SubscriptionService {
 			$subscription_data['coupon'] = $data['coupon_data']['coupon_code'];
 		}
 
+		$membership_meta = urm_apply_renewal_trial_rule( $membership_meta );
 		if ( isset( $membership_meta['trial_status'] ) && 'on' == $membership_meta['trial_status'] ) {
 
 			$trial_data = array(
@@ -751,6 +752,7 @@ class SubscriptionService {
 		$member_service = new MembersService();
 		$member_service->update_user_meta( $members_data, $user->ID );
 
+		$selected_membership_details = urm_apply_renewal_trial_rule( $selected_membership_details );
 		// Stripe/bank cancellation is deferred until payment is confirmed; other gateways cancel now, so a later order failure leaves the old one cancelled.
 		if ( isset( $data['upgrade'] ) && $data['upgrade'] && 'subscription' === $current_membership_details['type'] && 'bank' !== $payment_method && 'stripe' !== $payment_method && 'off' === $selected_membership_details['trial_status'] && ! isset( $upgrade_details['delayed_until'] ) ) {
 
@@ -894,6 +896,7 @@ class SubscriptionService {
 		$result['status'] = true;
 
 		// Does the NEW plan have a trial? Drives the order's trial_status field.
+		$selected_membership_details = urm_apply_renewal_trial_rule( $selected_membership_details );
 		$new_plan_has_trial = isset( $selected_membership_details['trial_status'] ) && 'on' === $selected_membership_details['trial_status'];
 
 		// Is the CURRENT subscription still actively in its trial period?
@@ -1014,6 +1017,7 @@ class SubscriptionService {
 		$membership                  = $this->membership_repository->get_single_membership_by_ID( $data['selected_membership_id'] );
 		$selected_membership_details = wp_unslash( json_decode( $membership['meta_value'], true ) );
 
+		$selected_membership_details = urm_apply_renewal_trial_rule( $selected_membership_details );
 		if ( isset( $selected_membership_details['trial_status'] ) && 'on' === $selected_membership_details['trial_status'] && ! empty( $subscription['trial_end_date'] ) && $subscription['trial_end_date'] < date( 'Y-m-d H:i:s' ) ) {
 			return array(
 				'status'  => false,
@@ -1316,6 +1320,7 @@ class SubscriptionService {
 			$subscription_data['coupon'] = $extra_data['coupon'];
 		}
 
+		$membership_meta = urm_apply_renewal_trial_rule( $membership_meta );
 		if ( isset( $membership_meta['trial_status'] ) && 'on' === $membership_meta['trial_status'] ) {
 			$remaining_trial_days          = $membership_meta['trial_data']['value'];
 			$dont_calculate_trial_end_date = ! empty( $current_subscription['trial_end_date'] ) && $current_subscription['trial_end_date'] > date( 'Y-m-d 00:00:00' );
