@@ -392,6 +392,7 @@ eval(
 	. 'private static function find_field() { return array( 0, 0, 0 ); }'
 	. 'private static function field_names() { return array( "other" ); }'
 	. 'private static function form() { return (object) array( "ID" => 1, "post_status" => "publish" ); }'
+	. 'private static function choices() { return $GLOBALS["choices"] ?? array(); }'
 	. 'private static function shows_form( $content ) { return "" !== $content; }'
 	. 'public static ' . security_function( $forms_file, 'conditional_logic_change' )
 	. 'public static ' . security_function( $actions_file, 'embed_target' )
@@ -415,6 +416,17 @@ foreach ( array( 'user_email', 'user_pass', 'user_login', 'user_confirm_password
 }
 $GLOBALS['field_key'] = 'text';
 security_assert( ! is_wp_error( Form_Guard_Harness::conditional_logic_change( $rule ) ), 'Another field takes conditional logic' );
+
+$GLOBALS['choices'] = array( 'NP', 'IN' );
+$country_rule       = $rule;
+
+$country_rule['rules'][0] = array(
+	'field_name' => 'other',
+	'operator'   => 'is',
+	'value'      => 'Nepal',
+);
+security_assert( is_wp_error( Form_Guard_Harness::conditional_logic_change( $country_rule ) ), 'A value the form never sends is refused' );
+unset( $GLOBALS['choices'] );
 
 $GLOBALS['rule_posts'][5] = (object) array(
 	'ID'          => 5,
@@ -482,4 +494,12 @@ $options = array(
 );
 $priced  = (object) array( 'general_setting' => (object) array( 'options' => $options ) );
 security_assert( array( '5', 'Plain' ) === Choices_Harness::choices( $priced ), 'Choices are the values the form submits' );
+$image = (object) array(
+	'general_setting' => (object) array(
+		'image_choice'  => '1',
+		'image_options' => array( array( 'label' => 'Cat' ), array( 'label' => 'Dog' ) ),
+	),
+);
+security_assert( array( '0', '1' ) === Choices_Harness::choices( $image ), 'Image choices are listed by option number' );
+security_assert( array( 'checked', 'unchecked' ) === Choices_Harness::choices( (object) array( 'field_key' => 'privacy_policy' ) ), 'A consent box sends checked or unchecked' );
 

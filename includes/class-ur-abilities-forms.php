@@ -579,12 +579,20 @@ class UR_Abilities_Forms {
 
 			$trigger = self::find_field( $form['rows'], $name );
 
-			if ( in_array( $form['rows'][ $trigger[0] ][ $trigger[1] ][ $trigger[2] ]->field_key ?? '', array( 'html', 'section_title' ), true ) ) {
+			$source = $form['rows'][ $trigger[0] ][ $trigger[1] ][ $trigger[2] ];
+
+			if ( in_array( $source->field_key ?? '', array( 'html', 'section_title' ), true ) ) {
 				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'HTML and section title fields hold no answer, so a rule cannot use them.', 'user-registration' ) );
 			}
 
 			if ( '' === $value && ! in_array( $operator, array( 'empty', 'not_empty' ), true ) ) {
 				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'This operator needs a value.', 'user-registration' ) );
+			}
+
+			$choices = self::choices( $source );
+
+			if ( $choices && ! in_array( $operator, array( 'empty', 'not_empty' ), true ) && ! in_array( $value, $choices, true ) ) {
+				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'Use one of the choices that get-form lists for that field.', 'user-registration' ) );
 			}
 
 			$rules[] = array(
@@ -609,6 +617,22 @@ class UR_Abilities_Forms {
 	 * @return array
 	 */
 	private static function choices( $field ) {
+		$key = isset( $field->field_key ) ? (string) $field->field_key : '';
+
+		// These send something other than what the field shows, and rules compare against what is sent.
+		if ( in_array( $key, array( 'privacy_policy', 'mailchimp', 'separate_shipping' ), true ) ) {
+			return array( 'checked', 'unchecked' );
+		}
+
+		if ( 'country' === $key ) {
+			$class = ur_load_form_field_class( $key );
+			return array_keys( $class::get_instance()->get_country() );
+		}
+
+		if ( ! empty( $field->general_setting->image_choice ) && ur_string_to_bool( $field->general_setting->image_choice ) ) {
+			return array_map( 'strval', array_keys( (array) ( $field->general_setting->image_options ?? array() ) ) );
+		}
+
 		$selling = ! empty( $field->advance_setting->selling_price ) && ur_string_to_bool( $field->advance_setting->selling_price );
 		$choices = array();
 
@@ -617,6 +641,8 @@ class UR_Abilities_Forms {
 			if ( is_object( $option ) || is_array( $option ) ) {
 				$option = (array) $option;
 				$option = $selling ? ( $option['sell_value'] ?? '' ) : ( $option['value'] ?? '' );
+				// The form sends a price as a plain number, so 10.00 arrives as 10.
+				$option = is_numeric( $option ) ? abs( $option + 0 ) : $option;
 			}
 
 			if ( is_scalar( $option ) && '' !== (string) $option ) {
