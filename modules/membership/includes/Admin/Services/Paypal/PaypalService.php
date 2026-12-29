@@ -971,6 +971,21 @@ class PaypalService {
 				$this->members_subscription_repository->update( $subscription_id, array( 'subscription_id' => $incoming_paypal_id ) );
 			}
 
+			// A signup is not a payment: while money is due, only the payment notice may settle the order.
+			if ( empty( $ipn_error ) && 'subscr_signup' === $txn_type && (float) ( $latest_order['total_amount'] ?? 0 ) > 0 ) {
+				PaymentGatewayLogging::log_general(
+					'paypal',
+					'Signup linked to the order, waiting for the payment',
+					'info',
+					array(
+						'event_type' => 'signup_awaiting_payment',
+						'member_id'  => $member_id,
+						'order_id'   => $latest_order['ID'],
+					)
+				);
+				return;
+			}
+
 			// Two IPNs can both pass the checks above; only the one that moves the order out of pending fulfils it.
 			if ( empty( $ipn_error ) && ! $this->members_orders_repository->complete_pending_order( $latest_order['ID'], sanitize_text_field( $data['txn_id'] ?? '' ) ) ) {
 				return;
@@ -1089,8 +1104,8 @@ class PaypalService {
 		$payment_date = \DateTime::createFromFormat( 'H:i:s M d, Y T', $data['payment_date'] ?? date( 'Y-m-d' ), new \DateTimeZone( 'PDT' ) );
 
 		$payment_date = $payment_date->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d' );
-		// handle first ipn of the day appart from the signup ipn.
-		if ( 'subscr_payment' === $txn_type && $payment_date == date( 'Y-m-d' ) ) {
+		// A pending checkout is settled by its payment on any day; otherwise only today's payment counts as a first one.
+		if ( 'subscr_payment' === $txn_type && ( gmdate( 'Y-m-d' ) === $payment_date || self::is_pending_paypal_subscription_order( $bound_order ) ) ) {
 			$first_payment_status = strtolower( $data['payment_status'] ?? '' );
 
 			if ( 'completed' !== $first_payment_status ) {
