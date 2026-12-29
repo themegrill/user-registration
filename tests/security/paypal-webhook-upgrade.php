@@ -30,6 +30,30 @@ namespace WPEverest\URMembership\Admin\Services {
 			return array( 'item_id' => 8 ); }
 		public function update_subscription_data_for_renewal() {
 			$GLOBALS['renewed'] = true; }
+		public function has_clearing_paypal_payment( $id = 0, $except = '' ) {
+			$GLOBALS['clearing_except'] = $except;
+			return ! empty( $GLOBALS['clearing'] ); }
+		public function cancel_clearing_paypal_checkouts( $id, $except = '' ) {
+			$GLOBALS['checkouts_canceled'][] = $except;
+			if ( isset( $GLOBALS['order_after_removal'] ) ) {
+				$GLOBALS['latest_order'] = $GLOBALS['order_after_removal']; }
+			$GLOBALS['clearing'] = ! empty( $GLOBALS['checkout_cancel_fails'] );
+			return ! $GLOBALS['clearing']; }
+		public static function clearing_cancel_failed_message() {
+			return 'could not be canceled'; }
+		public static function clearing_payment_message() {
+			return 'Your last PayPal payment for this membership is still being processed.'; }
+		public function is_user_membership_expired() {
+			return ! empty( $GLOBALS['membership_expired'] ); }
+		public function send_cancel_emails() {}
+	}
+}
+
+namespace WPEverest\URMembership\Admin\Services\Stripe {
+	class StripeService {
+		public function get_subscription_state() {
+			$GLOBALS['stripe_asked'] = true;
+			return $GLOBALS['stripe_state'] ?? 'live'; }
 	}
 }
 
@@ -102,12 +126,12 @@ namespace {
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'get_order_checkout_meta' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'get_checkout_age' )
 		. 'public ' . security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'is_checkout_approved' )
-		. 'public function resume_checkout() { return $GLOBALS["resumed"]; } public function cancel_scheduled_subscription_on_approval() { return true; } public function get_scheduled_subscription_details() { return array( "status" => "ACTIVE" ); } }'
+		. 'public function resume_checkout() { return $GLOBALS["resumed"]; } public function has_rest_credentials() { return true; } public function can_stop_replaced_subscription() { return $GLOBALS["can_stop"]; } public function cancel_scheduled_subscription_on_approval() { return true; } public function get_scheduled_subscription_details() { return array( "status" => "ACTIVE" ); } }'
 	);
 
 	class SubscriptionRows {
 		public function acquire_lock() {
-			return true; }
+			return empty( $GLOBALS['lock_refused'] ); }
 		public function release_lock() {}
 		public function get_subscription_data_by_subscription_id() {
 			return $GLOBALS['row']; }
@@ -115,6 +139,8 @@ namespace {
 			return $GLOBALS['row']; }
 		public function get_member_subscription() {
 			return $GLOBALS['row']; }
+		public function get_member_subscriptions() {
+			return $GLOBALS['subscriptions'] ?? array( $GLOBALS['row'] ); }
 		public function retrieve() {
 			return $GLOBALS['row']; }
 		public function cancel_subscription_by_id() {
@@ -131,6 +157,10 @@ namespace {
 	}
 
 	class OrderRows {
+		public function delete( $id ) {
+			$GLOBALS['deleted_order']    = $id;
+			$GLOBALS['deleted_orders'][] = $id;
+			return 1; }
 		public function retrieve() {
 			return $GLOBALS['named_order'] ?? $GLOBALS['order']; }
 		public function get_order_id_by_meta( $key, $value ) {
@@ -143,6 +173,8 @@ namespace {
 			return 'pending' === $GLOBALS['order']['status'] ? array( $GLOBALS['order'] ) : array(); }
 		public function get_latest_gateway_order() {
 			return $GLOBALS['gateway_order'] ?? array(); }
+		public function get_order_by_transaction_id() {
+			return array(); }
 		public function get_pending_order_for_item() {
 			return 'pending' === $GLOBALS['order']['status'] ? $GLOBALS['order'] : array(); }
 		public function get_pending_paypal_checkout_orders( $since, $after_id, $limit ) {
@@ -166,8 +198,6 @@ namespace {
 		public function delete_order_meta() {}
 		public function get_order_metas() {
 			return array( 'meta_key' => 'delayed_until' ); }
-		public function delete( $id ) {
-			$GLOBALS['deleted_orders'][] = $id; }
 		public function update_order_meta( $meta ) {
 			$GLOBALS['checkout_meta'][ $meta['meta_key'] ] = $meta['meta_value'];
 			return 1; }
@@ -250,6 +280,9 @@ namespace {
 		. security_function( $source, 'covers_first_charge' )
 		. security_function( $source, 'find_first_payment' )
 		. security_function( $source, 'fulfill_awaited_checkout' )
+		. 'public ' . security_function( $source, 'handle_subscription_sale_webhook_event' )
+		. security_function( $source, 'get_pending_order_of_subscription' )
+		. 'private function record_subscription_sale_once( $row, $transaction_id ) { $GLOBALS["recorded"][] = $transaction_id; return array( "ID" => 11 ); }'
 		. security_function( $source, 'handle_subscription_webhook_event' )
 		. security_function( $source, 'process_subscription_webhook_event' )
 		. security_function( $source, 'is_current_paypal_subscription' )
@@ -262,7 +295,7 @@ namespace {
 	);
 
 	eval(
-		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\SubscriptionService; class UpgradeHarness { public $subscription_repository, $orders_repository;'
+		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\SubscriptionService; use WPEverest\URMembership\Admin\Services\Stripe\StripeService; use WPEverest\URM\Mollie\Services\PaymentService as MollieService; class UpgradeHarness { public $subscription_repository, $orders_repository; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; const SUBSCRIPTION_ROW_LOCK_PREFIX = "urm_sub_row_"; const SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT = 5;'
 		. 'private function get_paypal_rest_credentials() { return array(); }'
 		. 'private function get_paypal_subscription() { return is_object( $GLOBALS["remote_status"] ) ? $GLOBALS["remote_status"] : array( "status" => $GLOBALS["remote_status"] ); }'
 		. security_function( $source, 'is_paypal_subscription_stopped' )
@@ -271,6 +304,13 @@ namespace {
 		. security_function( $source, 'is_old_subscription_stopped' )
 		. security_function( $source, 'get_replaced_order' )
 		. security_function( $source, 'get_gateway_order' )
+		. security_function( $source, 'can_stop_replaced_subscription' )
+		. security_function( $source, 'bills_nothing' )
+		. security_function( $source, 'get_order_checkout_meta' )
+		. 'public $members_orders_repository; private function cancel_subscription( $order, $subscription ) { $GLOBALS["paypal_canceled"][] = $subscription["subscription_id"]; return $GLOBALS["cancel_result"]; } public '
+		. security_function( $source, 'cancel_checkout' )
+		. security_function( $source, 'cancel_one_time_checkout' )
+		. security_function( $source, 'remove_canceled_checkout' )
 		. '}'
 	);
 
@@ -1147,7 +1187,8 @@ namespace {
 		'namespace WPEverest\URMembership\Admin\Services; use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService; class OrderService {} class SecondCheckout { public $orders_repository, $subscription_repository, $members_subscription_repository, $membership_repository; public $went_on = false; private function can_upgrade() { return array( "status" => true ); } public function __get( $name ) { $this->went_on = true; throw new \RuntimeException( "went on" ); } '
 		. 'public ' . security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'upgrade_membership_under_lock' )
 		. security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'renew_membership' )
-		. security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'has_clearing_paypal_payment' ) . '}'
+		. security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'has_clearing_paypal_payment' )
+		. security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'clearing_payment_message' ) . '}'
 	);
 	foreach ( array( 'renewal', 'upgrade' ) as $kind ) {
 		upgrade_state( $paid );
@@ -1167,6 +1208,7 @@ namespace {
 			? $second->renew_membership( get_userdata( 9 ), 'paypal', 7, 0 )
 			: $second->upgrade_membership_under_lock( array( 'current_subscription_id' => 3 ) );
 		security_assert( false === $answer['response']['status'] && false !== strpos( $answer['response']['message'], 'still being processed' ), "A {$kind} waits while the last PayPal payment is clearing" );
+		security_assert( false === $second->has_clearing_paypal_payment( 3, 'I-NEW' ) && true === $second->has_clearing_paypal_payment( 3, 'I-OLD' ), 'Only a checkout for another PayPal subscription counts against a cancel' );
 	}
 
 	// A one-time order is captured by the server when the buyer approved it and never came back.
@@ -1459,10 +1501,13 @@ namespace {
 			array( 'LoginPayment', 'LoginMembers' ),
 			preg_replace( '/^.*?function/s', 'function', security_function( 'includes/class-ur-user-approval.php', 'check_status_on_login' ) )
 		)
-		. security_function( 'includes/class-ur-user-approval.php', 'check_user_membership' ) . '}'
+		. security_function( 'includes/class-ur-user-approval.php', 'check_user_membership' )
+		. security_function( 'includes/class-ur-user-approval.php', 'has_running_membership' ) . '}'
 	);
-	$login = function ( $status, $url = '' ) use ( $paid ) {
+	$login = function ( $status, $url = '', $row_status = 'pending', $expired = false ) use ( $paid ) {
 		upgrade_state( $paid );
+		$GLOBALS['row']['status']                           = $row_status;
+		$GLOBALS['membership_expired']                      = $expired;
 		$GLOBALS['user_meta']['urm_next_subscription_data'] = '';
 		$GLOBALS['built']                                   = array();
 		$GLOBALS['resumed']                                 = array(
@@ -1479,6 +1524,14 @@ namespace {
 		security_assert( false === strpos( $login( $state ), 'href=' ) && array() === $GLOBALS['built'], "No link is shown while the checkout is {$state}" );
 	}
 	security_assert( 'logged in' === $login( 'paid' ), 'A member whose payment is found at login is let in' );
+	foreach ( array( 'active', 'trial' ) as $row_status ) {
+		foreach ( array( 'approved', 'open', 'unknown', 'review', 'none' ) as $state ) {
+			security_assert( 'logged in' === $login( $state, 'https://paypal.test/first', $row_status ) && array() === $GLOBALS['built'], "A member with a running {$row_status} membership logs in while another checkout is {$state}" );
+		}
+	}
+	security_assert( 'logged in' !== $login( 'approved', '', 'active', true ), 'An expired membership does not let a member in' );
+	security_assert( 'logged in' !== $login( 'approved', '', 'canceled' ), 'A canceled membership does not let a member in' );
+	unset( $GLOBALS['membership_expired'] );
 
 	// The frontend cleanup keeps an upgrade that is only waiting for its payment.
 	eval( 'namespace WPEverest\URMembership\Frontend; use WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository; use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository; use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService; class FrontendProbe {' . security_function( 'modules/membership/includes/Frontend/Frontend.php', 'clear_upgrade_data' ) . '}' );
@@ -1639,4 +1692,271 @@ namespace {
 	security_assert( false === $cancel_scheduled()->success && array() === $GLOBALS['deleted_orders'] && isset( $GLOBALS['user_meta']['urm_next_subscription_data'] ), 'A paid scheduled change is not deleted by the member' );
 	unset( $GLOBALS['checkout_meta']['urm_paypal_scheduled_capture_id'] );
 	security_assert( true === $cancel_scheduled()->success && array( 6 ) === $GLOBALS['deleted_orders'] && ! isset( $GLOBALS['user_meta']['urm_next_subscription_data'] ), 'An unpaid scheduled change can still be canceled' );
+
+	// PayPal retries a declined first payment, so that checkout must still be there when it goes through.
+	$check( 3600, false, $txn( 'DECLINED', '20.00' ) );
+	security_assert( 6 === ( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ?? 0 ), 'A declined first payment stays held for the retry' );
+
+	// A sale of the subscription the member already had does not pay an order that waits for another one.
+	$old_sale = function ( $checkout_id ) use ( $paid ) {
+		upgrade_state( $paid + array( 'checkout_id' => $checkout_id ) );
+		$GLOBALS['row']['item_id']        = 8;
+		$GLOBALS['order']['total_amount'] = 0;
+		$GLOBALS['recorded']              = array();
+		harness()->handle_subscription_sale_webhook_event(
+			array(
+				'id'                   => 'SALE9',
+				'billing_agreement_id' => 'I-OLD',
+				'amount'               => array(
+					'total'    => '5.00',
+					'currency' => 'USD',
+				),
+			)
+		);
+		return $GLOBALS['order']['status'];
+	};
+	security_assert( 'pending' === $old_sale( 'I-NEW' ) && array( 'SALE9' ) === $GLOBALS['recorded'], 'A sale of the old subscription is recorded as its own renewal, not against a held order' );
+	security_assert( 'completed' === $old_sale( '' ) && array() === $GLOBALS['recorded'], 'An order that stored no PayPal subscription still takes the sale' );
+
+	/** Core hooks the cancel filter itself, so this is true with every add-on off. */
+	function has_filter() {
+		return true; }
+
+	// Before the member pays, the old subscription must be one that can be stopped.
+	$can_stop = function ( $method, $old_id, $override = array() ) {
+		upgrade_state();
+		$GLOBALS['remote_status']   = $override['remote'] ?? 'ACTIVE';
+		$GLOBALS['stripe_state']    = $override['stripe'] ?? 'unknown';
+		$GLOBALS['stripe_asked']    = false;
+		$GLOBALS['gateway_order']   = $override['gateway'] ?? array();
+		$GLOBALS['replaced_order']  = array(
+			'payment_method' => $method,
+			'order_type'     => $override['order_type'] ?? 'subscription',
+		);
+		$upgrade                    = new WPEverest\URMembership\Admin\Services\Paypal\UpgradeHarness();
+		$upgrade->orders_repository = new OrderRows();
+		return $upgrade->can_stop_replaced_subscription(
+			array(
+				'ID'              => 3,
+				'item_id'         => 7,
+				'subscription_id' => $old_id,
+			),
+			array()
+		);
+	};
+	security_assert( false === $can_stop( 'stripe', 'sub_OLD' ), 'A Stripe subscription Stripe cannot be asked about blocks the upgrade' );
+	security_assert( $can_stop( 'stripe', 'sub_OLD', array( 'stripe' => 'live' ) ), 'A live Stripe subscription can be canceled' );
+	security_assert( $can_stop( 'stripe', 'sub_OLD', array( 'stripe' => 'stopped' ) ), 'A Stripe subscription that is gone does not block the upgrade' );
+	security_assert( $can_stop( 'stripe', 'sub_OLD', array( 'order_type' => 'paid' ) ), 'A one-time plan with a leftover ID does not block the upgrade' );
+	security_assert( $can_stop( 'free', '' ) && $can_stop( 'bank', 'x' ), 'A plan nothing bills does not block the upgrade' );
+	security_assert( $can_stop( 'paypal', 'I-OLD' ), 'A live PayPal subscription can be canceled' );
+	security_assert( $can_stop( 'paypal', 'I-OLD', array( 'remote' => new WP_Error( 'x', '', array( 'status' => 404 ) ) ) ), 'A PayPal subscription that is gone does not block the upgrade' );
+	security_assert( false === $can_stop( 'paypal', 'I-OLD', array( 'remote' => new WP_Error( 'x', '', array( 'status' => 500 ) ) ) ), 'PayPal that cannot be asked blocks the upgrade' );
+	$stripe_order = array(
+		'gateway' => array(
+			'payment_method' => 'stripe',
+			'order_type'     => 'subscription',
+		),
+	);
+	security_assert( $can_stop( 'free', 'sub_LEFT', $stripe_order ), 'A free plan with a leftover ID does not block the upgrade' );
+	security_assert( false === $can_stop( 'paypal', 'S-OLD', array( 'remote' => new WP_Error( 'x', '', array( 'status' => 404 ) ) ) ), 'An older PayPal ID that is not found blocks the upgrade before payment, as it would after' );
+	security_assert( false === $can_stop( 'authorize', '123' ), 'A gateway whose add-on is off blocks the upgrade' );
+	eval( 'class User_Registration_Authorize_Net_Service {}' );
+	security_assert( $can_stop( 'authorize', '123' ), 'An active Authorize.Net add-on can cancel' );
+	security_assert( false === $can_stop( 'mollie', 'sub_MOLLIE', array( 'stripe' => 'stopped' ) ) && false === $GLOBALS['stripe_asked'], 'A Mollie ID is not judged by asking Stripe' );
+	eval( 'namespace WPEverest\\URM\\Mollie\\Services; class PaymentService {}' );
+	security_assert( $can_stop( 'mollie', 'sub_MOLLIE' ), 'An active Mollie add-on can cancel' );
+
+	// The same Stripe answer after payment means nothing is left to stop.
+	$stopped = function ( $state ) {
+		$GLOBALS['stripe_state']  = $state;
+		$GLOBALS['cancel_result'] = array( 'status' => false );
+		upgrade_state();
+		$GLOBALS['replaced_order']                              = array(
+			'payment_method' => 'stripe',
+			'order_type'     => 'subscription',
+		);
+		$GLOBALS['user_meta']['urm_previous_subscription_data'] = json_encode(
+			array(
+				'ID'              => 3,
+				'item_id'         => 7,
+				'subscription_id' => 'sub_OLD',
+			)
+		);
+		$GLOBALS['user_meta']['urm_next_subscription_data']     = json_encode(
+			array(
+				'order_id'   => 6,
+				'membership' => 8,
+				'member_id'  => 9,
+			)
+		);
+		$upgrade                          = new WPEverest\URMembership\Admin\Services\Paypal\UpgradeHarness();
+		$upgrade->orders_repository       = new OrderRows();
+		$upgrade->subscription_repository = new SubscriptionRows();
+		return $upgrade->handle_upgrade_for_paypal( 9, 3, true );
+	};
+	security_assert( true === $stopped( 'stopped' ), 'An upgrade goes on when Stripe no longer has the old subscription' );
+	security_assert( false === $stopped( 'live' ), 'An upgrade waits while the old Stripe subscription still bills' );
+
+	// Removing the unpaid order of a checkout an admin canceled.
+	$close = function ( $cancel, $remote, $status = 'pending' ) {
+		upgrade_state();
+		$GLOBALS['cancel_result']                                      = array( 'status' => $cancel );
+		$GLOBALS['remote_status']                                      = $remote;
+		$GLOBALS['paypal_canceled']                                    = array();
+		$GLOBALS['deleted_order']                                      = 0;
+		$GLOBALS['order']['status']                                    = $status;
+		$GLOBALS['checkout_meta']['urm_paypal_subscription_paypal_id'] = 'I-NEW';
+		$GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW']     = 6;
+		$upgrade                    = new WPEverest\URMembership\Admin\Services\Paypal\UpgradeHarness();
+		$upgrade->orders_repository = new OrderRows();
+		return $upgrade->cancel_checkout( $GLOBALS['order'] );
+	};
+	security_assert( $close( true, 'ACTIVE' ) && array( 'I-NEW' ) === $GLOBALS['paypal_canceled'] && 6 === $GLOBALS['deleted_order'] && ! isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'A canceled checkout loses its unpaid order and is no longer awaited' );
+	security_assert( $close( false, 'CANCELLED' ) && 6 === $GLOBALS['deleted_order'], 'A checkout PayPal already ended is removed too' );
+	security_assert( false === $close( false, 'ACTIVE' ) && 0 === $GLOBALS['deleted_order'] && isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'A checkout PayPal did not cancel stays open' );
+	security_assert( false === $close( true, 'ACTIVE', 'completed' ) && 0 === $GLOBALS['deleted_order'], 'An order paid in the meantime is not removed' );
+
+	// A one-time checkout has no PayPal subscription to cancel; its order is removed under the row lock.
+	$close_one_time = function ( $status = 'pending' ) {
+		upgrade_state();
+		$GLOBALS['paypal_canceled']                                    = array();
+		$GLOBALS['deleted_order']                                      = 0;
+		$GLOBALS['order']['status']                                    = $status;
+		$GLOBALS['checkout_meta']['urm_paypal_subscription_paypal_id'] = '';
+		$GLOBALS['checkout_meta']['urm_paypal_order_id']               = 'PPORDER1';
+		$GLOBALS['user_meta']['urm_paypal_awaiting_payment_PPORDER1']  = 6;
+		$upgrade                          = new WPEverest\URMembership\Admin\Services\Paypal\UpgradeHarness();
+		$upgrade->orders_repository       = new OrderRows();
+		$upgrade->subscription_repository = new SubscriptionRows();
+		return $upgrade->cancel_checkout( $GLOBALS['order'] );
+	};
+	security_assert( $close_one_time() && array() === $GLOBALS['paypal_canceled'] && 6 === $GLOBALS['deleted_order'] && ! isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_PPORDER1'] ), 'A canceled one-time checkout loses its unpaid order without asking PayPal to cancel a subscription' );
+	security_assert( false === $close_one_time( 'completed' ) && 0 === $GLOBALS['deleted_order'], 'A one-time order paid in the meantime is not removed' );
+	$GLOBALS['lock_refused'] = true;
+	security_assert( false === $close_one_time() && 0 === $GLOBALS['deleted_order'], 'A one-time order is not removed while another run holds the membership' );
+	unset( $GLOBALS['lock_refused'] );
+
+	// The upgrade is refused before the member is sent to PayPal.
+	eval( 'function get_post_meta() { throw new \RuntimeException( "went on" ); }' );
+	eval(
+		'namespace WPEverest\URMembership\Admin\Services; use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService; class MembershipService { public function is_valid_payment_method_for_membership() { return true; } }'
+		. 'class PlanRows { public function get_single_membership_by_ID() { return array( "meta_value" => json_encode( array( "type" => $GLOBALS["plan_type"] ?? "subscription", "trial_status" => "off" ) ), "post_title" => "Plan" ); } }'
+		. 'class UpfrontCheck { public $orders_repository, $subscription_repository, $membership_repository, $members_orders_repository; private function can_upgrade() { return array( "status" => true ); } private function calculate_membership_upgrade_cost() { return $GLOBALS["cost"]; } public '
+		. security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'upgrade_membership_under_lock' )
+		. security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'has_clearing_paypal_payment' )
+		. security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'release_upgrade_guard' )
+		. security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'clearing_payment_message' ) . '}'
+	);
+	$upfront = function ( $gateway, $cost, $can_stop_old ) {
+		upgrade_state();
+		$GLOBALS['can_stop'] = $can_stop_old;
+		$GLOBALS['cost']     = $cost + array(
+			'status'            => true,
+			'chargeable_amount' => 20,
+			'trial_status'      => 'off',
+			'delayed_until'     => '',
+		);
+		unset( $GLOBALS['user_meta']['urm_membership_process'] );
+		$GLOBALS['process']               = array( 'upgrade' => array() );
+		$probe                            = new WPEverest\URMembership\Admin\Services\UpfrontCheck();
+		$probe->orders_repository         = new OrderRows();
+		$probe->subscription_repository   = new SubscriptionRows();
+		$probe->members_orders_repository = new OrderRows();
+		$probe->membership_repository     = new WPEverest\URMembership\Admin\Services\PlanRows();
+		try {
+			$answer = $probe->upgrade_membership_under_lock(
+				array(
+					'current_subscription_id' => 3,
+					'selected_membership_id'  => 8,
+					'selected_pg'             => $gateway,
+				)
+			);
+		} catch ( RuntimeException $e ) {
+			return 'went on';
+		}
+		return $answer['response']['message'];
+	};
+	security_assert( false !== strpos( $upfront( 'paypal', array(), false ), 'cannot be canceled' ) && empty( $GLOBALS['user_meta']['urm_membership_process']['upgrade'] ), 'A paid upgrade is refused before payment and leaves no upgrade in progress' );
+	security_assert( 'went on' === $upfront( 'paypal', array(), true ), 'A paid upgrade goes on when the old subscription can be stopped' );
+	security_assert( 'went on' === $upfront( 'paypal', array( 'trial_status' => 'on' ), false ), 'A trial upgrade charges nothing and is not held up' );
+	security_assert( 'went on' === $upfront( 'paypal', array( 'delayed_until' => '2099-01-01' ), false ), 'A scheduled change to a subscription is not held up' );
+	$GLOBALS['plan_type'] = 'paid';
+	security_assert( false !== strpos( $upfront( 'paypal', array( 'delayed_until' => '2099-01-01' ), false ), 'cannot be canceled' ), 'A scheduled change to a one-time plan is paid today, so it is refused before payment' );
+	unset( $GLOBALS['plan_type'] );
+	security_assert( 'went on' === $upfront( 'paypal', array( 'chargeable_amount' => 0 ), false ), 'A free change is not held up' );
+	security_assert( 'went on' === $upfront( 'bank', array(), false ), 'Other gateways keep their own checks' );
+
+	// A cancel cannot reach the new PayPal subscription while its payment clears.
+	// The bootstrap turns a missing function into a failure, so the few the cancel path needs are declared here.
+	eval( 'function esc_html__( $text ) { return $text; }' );
+	eval(
+		'namespace WPEverest\URMembership\Admin\Repositories; use WPEverest\URMembership\Admin\Services\SubscriptionService; class CancelProbe { public $orders_repository; public $updated = array(); private function retrieve() { return $GLOBALS["row"]; } private function update( $id, $data ) { $this->updated[] = $data; } private function delete() {} public '
+		. security_function( 'modules/membership/includes/Admin/Repositories/SubscriptionRepository.php', 'cancel_subscription_by_id' )
+		. security_function( 'modules/membership/includes/Admin/Repositories/SubscriptionRepository.php', 'delete_and_cancel_at_gateway' ) . '}'
+	);
+	$cancel_probe = function ( $clearing, $owner = 9, $is_admin = false ) {
+		upgrade_state();
+		$GLOBALS['caps']               = $is_admin ? array( 'manage_options' ) : array();
+		$GLOBALS['checkouts_canceled'] = array();
+		$GLOBALS['row']['user_id']     = $owner;
+		$GLOBALS['clearing']           = $clearing;
+		$GLOBALS['cancel_result']      = array( 'status' => true );
+		$GLOBALS['canceled_through']   = '';
+		$probe                         = new WPEverest\URMembership\Admin\Repositories\CancelProbe();
+		$probe->orders_repository      = new OrderRows();
+		return $probe;
+	};
+	$probe        = $cancel_probe( true );
+	$answer       = $probe->cancel_subscription_by_id( 3, false );
+	security_assert( false === $answer['status'] && false !== strpos( $answer['message'], 'still being processed' ) && '' === $GLOBALS['canceled_through'] && array() === $probe->updated, 'A cancel waits while the new PayPal payment is clearing' );
+	$probe  = $cancel_probe( false );
+	$answer = $probe->cancel_subscription_by_id( 3, false );
+	security_assert( true === $answer['status'] && 'paypal' === $GLOBALS['canceled_through'], 'A cancel goes through when nothing is clearing' );
+	$answer = $cancel_probe( true, 4, true )->cancel_subscription_by_id( 3, false );
+	security_assert( true === $answer['status'] && array( 'I-OLD' ) === $GLOBALS['checkouts_canceled'], 'An admin cancel also ends the checkout that is still clearing' );
+	$answer = $cancel_probe( true, 9, true )->cancel_subscription_by_id( 3, false );
+	security_assert( true === $answer['status'], 'An admin canceling their own membership, such as a team delete, is not held up' );
+	$answer = $cancel_probe( true, 4 )->cancel_subscription_by_id( 3, false );
+	security_assert( true === $answer['status'], 'A scheduled job is not held up' );
+	$GLOBALS['checkout_cancel_fails']  = true;
+	$probe                             = $cancel_probe( true, 4, true );
+	$GLOBALS['row']['subscription_id'] = '';
+	security_assert( true === $probe->delete_and_cancel_at_gateway( 3 ), 'A delete from a free plan that could not end the checkout still warns' );
+	$probe  = $cancel_probe( true, 4, true );
+	$answer = $probe->cancel_subscription_by_id( 3, false );
+	security_assert( false === $answer['status'] && '' === $GLOBALS['canceled_through'] && array() === $probe->updated, 'A cancel is not reported as done while the clearing checkout cannot be canceled' );
+	security_assert( true === $cancel_probe( true, 4, true )->delete_and_cancel_at_gateway( 3 ), 'A delete that could not end the checkout tells the admin to check the gateway' );
+	unset( $GLOBALS['checkout_cancel_fails'] );
+	$probe                          = $cancel_probe( true, 4, true );
+	$GLOBALS['order_after_removal'] = array(
+		'ID'             => 5,
+		'payment_method' => 'stripe',
+		'order_type'     => 'subscription',
+		'status'         => 'completed',
+	);
+	$probe->cancel_subscription_by_id( 3, false );
+	security_assert( 'stripe' === $GLOBALS['canceled_through'], 'A cancel is sent to the gateway of the order left after the checkout is removed' );
+	unset( $GLOBALS['order_after_removal'], $GLOBALS['latest_order'] );
+	$cancel_probe( true )->cancel_subscription_by_id( 3, false );
+	security_assert( array() === $GLOBALS['checkouts_canceled'], 'A member cancel does not cancel a checkout' );
+	security_assert( 'I-OLD' === $GLOBALS['clearing_except'], 'The checkout the cancel reaches anyway does not count' );
+	security_assert( false === $cancel_probe( true, 4, true )->delete_and_cancel_at_gateway( 3 ) && 'paypal' === $GLOBALS['canceled_through'] && array( 'I-OLD' ) === $GLOBALS['checkouts_canceled'], 'A delete cancels both subscriptions and has nothing to report' );
+	security_assert( false === $cancel_probe( false )->delete_and_cancel_at_gateway( 3 ), 'A delete with nothing clearing reports nothing to check' );
+	unset( $GLOBALS['clearing'], $GLOBALS['caps'] );
+
+	// What Stripe answers about a subscription.
+	eval( 'namespace Stripe\Exception; class ApiErrorException extends \Exception { public $stripe_code = ""; public function getStripeCode() { return $this->stripe_code; } }' );
+	eval( 'namespace Stripe; class Subscription { public static function retrieve() { $answer = $GLOBALS["stripe_answer"]; if ( $answer instanceof \Exception ) { throw $answer; } return (object) array( "status" => $answer ); } } class SubscriptionSchedule extends Subscription {}' );
+	eval( 'class StripeProbe { public ' . security_function( 'modules/membership/includes/Admin/Services/Stripe/StripeService.php', 'get_subscription_state' ) . '}' );
+	$stripe_state         = function ( $answer, $id = 'sub_OLD' ) {
+		$GLOBALS['stripe_answer'] = $answer;
+		return ( new StripeProbe() )->get_subscription_state( $id );
+	};
+	$missing              = new Stripe\Exception\ApiErrorException();
+	$missing->stripe_code = 'resource_missing';
+	security_assert( 'stopped' === $stripe_state( $missing ), 'A subscription Stripe does not have is stopped' );
+	security_assert( 'unknown' === $stripe_state( new Stripe\Exception\ApiErrorException() ), 'Any other Stripe error is unknown' );
+	security_assert( 'stopped' === $stripe_state( 'canceled' ) && 'stopped' === $stripe_state( 'incomplete_expired' ) && 'stopped' === $stripe_state( 'canceled', 'sub_sched_1' ), 'A canceled subscription or schedule is stopped' );
+	security_assert( 'live' === $stripe_state( 'active' ) && 'live' === $stripe_state( 'past_due' ) && 'live' === $stripe_state( 'not_started', 'sub_sched_1' ), 'A subscription that can still bill is live' );
 }

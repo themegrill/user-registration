@@ -16,6 +16,8 @@ Use this to locate the right files immediately instead of broad searching. Follo
 | Emails, approval & smart tags | `includes/class-ur-emailer.php`, `includes/class-ur-email-confirmation.php`, `includes/class-ur-email-approval.php`, `includes/class-ur-user-approval.php`, `includes/class-ur-smart-tags.php`, `includes/class-ur-email-health.php` |
 | Admin settings & menus | `includes/admin/class-ur-admin-menus.php`, `includes/admin/class-ur-admin-settings.php`, `includes/admin/settings/` |
 | REST API, Analytics & Abilities | `includes/RestApi/`, `includes/Analytics/Controllers/`, `includes/class-ur-abilities*.php` |
+| Guest sessions and cache handling | `includes/class-ur-session-handler.php`, `includes/class-ur-cache-helper.php` |
+| Packages, updates & release | `includes/class-ur-plugin-updater.php`, `includes/admin/updater/`, `includes/class-ur-abilities-connect.php`, `.github/workflows/` |
 | Core helpers & DB migrations | `includes/functions-ur-core.php`, `includes/Functions/`, `includes/class-ur-install.php`, `includes/functions-ur-update.php` |
 | Gutenberg blocks, builders & previews | `includes/blocks/`, `includes/class-ur-form-block.php`, `includes/class-ur-preview.php`, `includes/3rd-party/`, `src/blocks/` |
 | React / JS admin apps | `src/dashboard/`, `src/content-restriction/`, `src/form-templates/`, `src/welcome/`, `src/analytics/`, `src/widgets/` |

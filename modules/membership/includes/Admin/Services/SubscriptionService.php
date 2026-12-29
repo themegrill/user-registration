@@ -622,7 +622,7 @@ class SubscriptionService {
 			return array(
 				'response' => array(
 					'status'  => false,
-					'message' => __( 'Your last PayPal payment for this membership is still being processed. Please wait until it is confirmed.', 'user-registration' ),
+					'message' => self::clearing_payment_message(),
 				),
 			);
 		}
@@ -692,6 +692,26 @@ class SubscriptionService {
 			return array(
 				'response' => $upgrade_details,
 			);
+		}
+
+		// A paid upgrade is applied only once the old subscription is stopped, so that has to be possible before the member pays.
+		// A scheduled change to a one-time plan is paid today; a scheduled subscription change is not.
+		$takes_paypal_payment = 'paypal' === $payment_method
+			&& ! empty( $upgrade_details['chargeable_amount'] )
+			&& ( empty( $upgrade_details['delayed_until'] ) || 'paid' === ( $selected_membership_details['type'] ?? '' ) )
+			&& 'on' !== ( $upgrade_details['trial_status'] ?? '' );
+		if ( $takes_paypal_payment ) {
+			$paypal_service = new NewPaypalService();
+			if ( $paypal_service->has_rest_credentials() && ! $paypal_service->can_stop_replaced_subscription( $subscription, $this->members_orders_repository->get_member_orders( $user->ID ) ) ) {
+				$this->release_upgrade_guard( $user->ID, $data['current_membership_id'] );
+
+				return array(
+					'response' => array(
+						'status'  => false,
+						'message' => __( 'Your current subscription cannot be canceled automatically right now, so you have not been charged. Please try again later or contact the site administrator.', 'user-registration' ),
+					),
+				);
+			}
 		}
 
 		$members_data = array(
@@ -1364,19 +1384,64 @@ class SubscriptionService {
 	 *
 	 * @since x.x.x
 	 *
-	 * @param int $subscription_id Local subscription row ID.
+	 * @param int    $subscription_id  Local subscription row ID.
+	 * @param string $except_paypal_id PayPal subscription ID whose checkout does not count.
 	 *
 	 * @return bool
 	 */
-	private function has_clearing_paypal_payment( $subscription_id ) {
+	public function has_clearing_paypal_payment( $subscription_id, $except_paypal_id = '' ) {
 		$paypal_service = new NewPaypalService();
 		foreach ( $this->orders_repository->get_pending_paypal_orders_by_subscription( absint( $subscription_id ) ) as $order ) {
-			if ( $paypal_service->is_checkout_approved( $order ) ) {
+			if ( $paypal_service->is_checkout_approved( $order, $except_paypal_id ) ) {
 				return true;
 			}
 		}
 
 		return false;
+	}
+
+	/**
+	 * Cancel every PayPal checkout of a membership that is still clearing.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $subscription_id  Local subscription row ID.
+	 * @param string $except_paypal_id PayPal subscription ID whose checkout is left alone.
+	 *
+	 * @return bool False when one of them could not be canceled.
+	 */
+	public function cancel_clearing_paypal_checkouts( $subscription_id, $except_paypal_id = '' ) {
+		$paypal_service = new NewPaypalService();
+		$all_canceled   = true;
+		foreach ( $this->orders_repository->get_pending_paypal_orders_by_subscription( absint( $subscription_id ) ) as $order ) {
+			if ( $paypal_service->is_checkout_approved( $order, $except_paypal_id ) && ! $paypal_service->cancel_checkout( $order ) ) {
+				$all_canceled = false;
+			}
+		}
+
+		return $all_canceled;
+	}
+
+	/**
+	 * What an admin is told when a clearing PayPal checkout could not be canceled.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string
+	 */
+	public static function clearing_cancel_failed_message() {
+		return __( 'The PayPal payment that is still being processed for this membership could not be canceled. Please try again.', 'user-registration' );
+	}
+
+	/**
+	 * What a member is told when a change has to wait for their last PayPal payment.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string
+	 */
+	public static function clearing_payment_message() {
+		return __( 'Your last PayPal payment for this membership is still being processed. Please wait until it is confirmed.', 'user-registration' );
 	}
 
 	public function renew_membership( $user, $selected_pg, $membership_id, $team_id ) {
@@ -1388,7 +1453,7 @@ class SubscriptionService {
 				'extra'    => array(),
 				'response' => array(
 					'status'  => false,
-					'message' => __( 'Your last PayPal payment for this membership is still being processed. Please wait until it is confirmed.', 'user-registration' ),
+					'message' => self::clearing_payment_message(),
 				),
 			);
 		}
@@ -2257,6 +2322,11 @@ class SubscriptionService {
 			if ( $new_expiry_normalized !== $old_expiry_normalized ) {
 				$expiry_date_changed = true;
 			}
+		}
+
+		// This screen leaves the gateway alone, but a payment still clearing would turn a canceled membership active again.
+		if ( 'canceled' === ( $update_data['status'] ?? '' ) && 'canceled' !== ( $existing_subscription['status'] ?? '' ) && ! $this->cancel_clearing_paypal_checkouts( $subscription_id, (string) ( $existing_subscription['subscription_id'] ?? '' ) ) ) {
+			return new \WP_Error( 'ur_subscription_update_failed', self::clearing_cancel_failed_message(), array( 'status' => 500 ) );
 		}
 
 		if ( false === $subscription_repository->update( $subscription_id, $update_data ) ) {

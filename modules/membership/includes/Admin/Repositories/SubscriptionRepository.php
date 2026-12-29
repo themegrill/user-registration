@@ -62,13 +62,31 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			);
 		}
 
+		$subscription_service = new SubscriptionService();
+		// An admin's cancel also ends a PayPal checkout that is still clearing, or its payment would undo the cancel.
+		$is_admin = current_user_can( 'manage_options' );
+		if ( ! $is_upgrade && $is_admin && ! $subscription_service->cancel_clearing_paypal_checkouts( $subscription_id, (string) ( $subscription['subscription_id'] ?? '' ) ) ) {
+			return array(
+				'status'  => false,
+				'message' => esc_html( SubscriptionService::clearing_cancel_failed_message() ),
+			);
+		}
+
+		// Read only now, because the step above can remove the newest order.
 		$order = $this->orders_repository->get_order_by_subscription( $subscription_id );
 
-		$subscription_service = new SubscriptionService();
 		if ( 'canceled' === $subscription['status'] ) {
 			return array(
 				'status'  => false,
 				'message' => esc_html__( 'Subscription is already canceled.', 'user-registration' ),
+			);
+		}
+
+		// A member's own cancel would miss a new PayPal subscription that is not on the membership until its payment arrives.
+		if ( ! $is_upgrade && ! $force_cancel && get_current_user_id() === (int) $subscription['user_id'] && $subscription_service->has_clearing_paypal_payment( $subscription_id, (string) ( $subscription['subscription_id'] ?? '' ) ) ) {
+			return array(
+				'status'  => false,
+				'message' => esc_html( SubscriptionService::clearing_payment_message() ),
 			);
 		}
 
@@ -445,8 +463,11 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			$result = array( 'status' => false );
 		}
 
+		// Asked before the delete, which removes what the answer is read from.
+		$has_clearing_payment = ( new SubscriptionService() )->has_clearing_paypal_payment( $id, (string) ( $subscription['subscription_id'] ?? '' ) );
+
 		$this->delete( $id );
 
-		return $needs_gateway_cancel && empty( $result['status'] );
+		return $has_clearing_payment || ( $needs_gateway_cancel && empty( $result['status'] ) );
 	}
 }
