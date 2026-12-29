@@ -537,3 +537,33 @@ $selector = array(
 );
 security_assert( Block_Harness::has_form_block( $selector, 5 ), 'The Form Selector block counts as showing the form' );
 
+// The search itself has to return a Form Selector page, not only recognise one.
+// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test double.
+$GLOBALS['wpdb']         = new class() {
+	public $posts = 'wp_posts';
+	public function esc_like( $text ) {
+		return $text; }
+	public function prepare( $sql, ...$likes ) {
+		return $likes; }
+	public function get_results( $likes ) {
+		$content = '<!-- wp:user-registration/form-selector {"formId":"5"} /-->';
+
+		foreach ( $likes as $like ) {
+			if ( false !== strpos( $content, trim( $like, '%' ) ) ) {
+				return array(
+					(object) array(
+						'post_title'   => 'Old page',
+						'post_content' => $content,
+					),
+				);
+			}
+		}
+
+		return array();
+	}
+};
+$GLOBALS['options']      = array();
+$GLOBALS['popups']       = array();
+$GLOBALS['access_rules'] = array();
+security_assert( is_wp_error( Form_Guard_Harness::unused_form( (object) array( 'ID' => 5 ) ) ), 'A Form Selector page is found' );
+

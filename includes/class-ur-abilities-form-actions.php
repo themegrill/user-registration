@@ -359,9 +359,10 @@ class UR_Abilities_Form_Actions {
 		// The LIKE only narrows the list; shows_form() decides.
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				"SELECT post_title, post_content FROM {$wpdb->posts} WHERE post_status IN ( 'publish', 'private', 'future' ) AND post_type <> 'revision' AND ( post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s )",
+				"SELECT post_title, post_content FROM {$wpdb->posts} WHERE post_status IN ( 'publish', 'private', 'future' ) AND post_type <> 'revision' AND ( post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s )",
 				'%' . $wpdb->esc_like( 'user_registration_form' ) . '%',
 				'%' . $wpdb->esc_like( 'user-registration/registration-form' ) . '%',
+				'%' . $wpdb->esc_like( 'user-registration/form-selector' ) . '%',
 				'%' . $wpdb->esc_like( 'urm-registration-form' ) . '%',
 				'%' . $wpdb->esc_like( 'urm/registration-form' ) . '%'
 			)
