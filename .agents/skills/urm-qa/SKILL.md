@@ -16,9 +16,11 @@ Test realistic upgrades, parallel entry points, add-ons and user mistakes. Pin t
 | Mode | When | GitHub writes |
 | --- | --- | --- |
 | Developer pre-QA | "Test my PR", "is this ready for review", anything before Code Review | None. Report in chat. |
-| Formal QA | Explicit formal assignment, or the issue is in QA review, and Code Review is complete | Report, sub-issues and status, per [modes and GitHub](references/modes-and-github.md) |
+| Formal QA | Explicit formal assignment after Code Review is complete and the card is in QA review | Report, sub-issues and status, per [modes and GitHub](references/modes-and-github.md) |
 | Release QA | A release candidate | Per [release QA](references/release-qa.md) |
 | Retest | A new revision of something QA already tested | Same as the original mode |
+
+Apply [GitHub workflow](../urm-github-workflow/SKILL.md). A board column alone never authorizes publication. For interface changes include [UI/UX](../urm-ui-ux/SKILL.md) tasks in the plan.
 
 If the mode is unclear, stay read-only on GitHub and ask before any write.
 

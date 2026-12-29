@@ -2,7 +2,7 @@
 
 ## Authority
 
-Who wrote the PR does not choose the mode. Pre-QA writes nothing to GitHub: no issue, comment, review, label, status, push or merge. Formal QA needs Code Review to be finished. If it is not, do read-only pre-QA or ask. Never move an issue from Code Review to QA review yourself.
+Who wrote the PR does not choose the mode. Pre-QA writes nothing to GitHub: no issue, comment, review, label, status, push or merge. Formal QA needs an explicit assignment, completed Code Review and the parent in QA review. Apply [GitHub workflow](../../urm-github-workflow/SKILL.md) before writing. If it is not, do read-only pre-QA or ask. Never move an issue from Code Review to QA review yourself.
 
 ## Resolve the target
 
@@ -49,7 +49,7 @@ A defect is a security defect when someone can see, change, get or skip somethin
    `gh api repos/OWNER/REPO/issues/CHILD --jq .id`
    `gh api --method POST repos/OWNER/REPO/issues/PARENT/sub_issues -F sub_issue_id=CHILD_ID`
    Read it back with a GET on the same path, and check that PARENT is the main issue.
-4. Post a new report on the parent for every QA round, retests included, in the shape of the [report template](../templates/qa-report.md) with the table from `qa.mjs report`, starting with its `<!-- ur-qa-report: ... -->` marker so the latest one can be found. Never edit an earlier report to carry a new result, only to fix a typo or a broken link. Leave other people's comments alone.
+4. Assign a unique round ID before publishing. Persist it with the external ledger and reuse it on retries. A retest gets a new ID even on the same SHA. Keep the assignment marker first and add the round marker from the template immediately after it. Check all parent comments for both exact markers from the authorized author before posting, including after a timeout. If the same round is already published, verify it and resume at the next unfinished step. If publication is uncertain, reconcile before retrying. Post a new report on the parent for every QA round, retests included, in the shape of the [report template](../templates/qa-report.md) with the table from `qa.mjs report`, starting with its `<!-- ur-qa-report: ... -->` marker so the latest one can be found. Never edit an earlier report to carry a new result, only to fix a typo or a broken link. Leave other people's comments alone.
 5. Move the status last, then read it back. Linking a PR can move a card by itself, so check again at the end.
 
 If a write fails, retry only that write, and report exactly what is left to do. A GitHub failure never changes the test verdict. Attach only sanitized evidence: no keys, customer data or private repo details in public.

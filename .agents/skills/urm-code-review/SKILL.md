@@ -5,7 +5,7 @@ description: Review URM PRs, branches and local changes across Free, Pro and add
 
 # URM code review
 
-Stay read-only unless explicitly asked to post or fix. Derive expected behavior from the issue and base. Pin base/head and include staged, unstaged and untracked work for local reviews.
+Review workers remain read-only. The coordinator owns authorized publication. Route requested fixes separately through [development](../urm-development/SKILL.md). Derive expected behavior from the issue and base. Pin base/head and include staged, unstaged and untracked work for local reviews.
 
 For an isolated low-risk review follow the focused path in [urm-pr-verify](../urm-pr-verify/SKILL.md). Expand only if impact warrants it or a full review was requested.
 
@@ -14,6 +14,14 @@ For an isolated low-risk review follow the focused path in [urm-pr-verify](../ur
 State the customer outcome and what must remain unchanged before considering previous verdicts. Verify claims from authors, agents and reviewers independently. For each material concern trace a reachable trigger through guards to an observable consequence. Try the strongest contrary explanation, including upstream checks and alternative routes. Distinguish an introduced defect, existing behavior, uncertain requirement and optional improvement. Drop disproven findings. Zero defects is a valid result.
 
 On a revision, pin old and new heads. Inspect the delta and recheck each finding, new risks and affected callers against the full final diff. Reuse observations only within the same run with unchanged inputs. Changes to assumptions, dependencies or base reopen affected checks. Explain why disputed findings stand or were withdrawn.
+
+## Prove the finding
+
+For shared changes use [regression](../urm-regression/SKILL.md) to select affected paths. Check [coding standards](../urm-coding-standards/SKILL.md) and the static portion of [UI/UX](../urm-ui-ux/SKILL.md) where applicable. Start from the real caller. For changed strings and settings, follow interpolation, localization, rendering and consumption. A changed variable with no reader cannot deliver a fix.
+
+For each potential blocker compare the same actor, data and action on base and head. Identify the first differing decision and the observable outcome. Check upstream guards and a nearby unaffected control. Report the smallest decisive evidence. If the base already fails, distinguish an unmet issue requirement from an unrelated existing bug. Neither an unverified hypothesis nor a style preference is a confirmed regression.
+
+On re-review list each previous finding as resolved, still open, withdrawn with reason, or unverified. Separate new issues from that list. If the prior SHA is unavailable, inspect the full current change and disclose the comparison gap.
 
 ## Trace the change
 
@@ -51,9 +59,4 @@ If one of your findings proves wrong, or a defect you missed turns up, follow [l
 - Findings first, ordered `BLOCKER` → `MAJOR` → `MINOR`. For each: `repo:file:line`, **Confirmed** or **Suspected**, exact causal failure scenario (existing state / add-on → trigger → broken outcome), and minimal fix direction.
 - End with **Checked** (repos/files traced, commands run, exact results) and **Not checked** (missing repos, live browser/sandbox verification handed off to `.agents/skills/urm-qa/SKILL.md`). Never report "clean" if a required check or affected repo was skipped.
 - **For QA:** list what changed and, for nearby behaviour that did not change, what it does today, so QA does not expect something the product never did. Include entry conditions, affected editions, highest-impact counterexample and unverified assumptions. Keep implementation observations distinct from requirements. Give QA the original requirements first so it can derive independent expectations.
-- **GitHub & board handoff (ask before any write):**
-  - Normal (non-security) code review comments belong on the **PR**; board status updates and brief handoff notes belong on the **linked GitHub issue/card** (`QA review` or `In progress`).
-  - **Security findings must never be posted on a public PR or public issue.** Keep security details strictly in chat or on a verified private issue (`gh repo view OWNER/REPO --json isPrivate` returns `true`, e.g. `themegrill/user-registration-pro`).
-  - On **APPROVE FOR QA**, ask the user in chat: *"Code review looks good and is ready for QA review. Should I move the linked issue to `QA review` (and submit the PR approval)?"*
-  - On **CHANGES REQUESTED**, ask the user in chat whether to post the non-security review comments on the PR (putting any security details only on the private issue) and move the linked issue to `In progress` with a brief status note.
-  - Never post comments, submit reviews, or move cards until the user confirms.
+- **Handoff:** Return the verdict and pinned base/head to the coordinator. Follow [GitHub workflow](../urm-github-workflow/SKILL.md) for authorized publication and status. Keep security details out of public reviews, issues and links. A chat review never changes a card.

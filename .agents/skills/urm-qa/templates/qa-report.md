@@ -4,6 +4,7 @@ Written for developers and the product owner. Lead with the result, use plain wo
 
 ```markdown
 <!-- ur-qa-report: assignment identifier -->
+<!-- urm-qa-round: unique round identifier -->
 **QA result: ❌ FAIL** for #PR at `commit`
 
 **Reported bug fixed:** Yes

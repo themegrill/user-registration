@@ -16,8 +16,10 @@ Do not inspect only added diff lines. Read each changed function in full, then s
 From the plugin root:
 
 ```sh
-git fetch origin develop
-git diff --name-only origin/develop...HEAD
+# Resolve BASE to the verified target SHA first. Fetch missing refs if possible.
+git diff --name-only BASE...HEAD
+git diff --cached --name-only
+git diff --name-only
 git status --porcelain
 ```
 
@@ -46,14 +48,16 @@ In this order:
 
 ## 4. Run the checks that match
 
+Only developers install dependencies in the working checkout, modify source, regenerate tracked files or commit. Reviewers inspect the generated diff and run required builds in a disposable copy of the pinned candidate with trusted dependencies. Compare outputs without modifying the source checkout. Record missing evidence if unavailable.
+
 - Changes to urm-qa tooling or instructions require `node --test .agents/skills/urm-qa/tools/test.mjs`. Exercise any affected CLI with both passing and rejected fixtures. Distinguish fixture results from product QA.
 - **Behavior.** Exercise the changed behavior through its normal entry point. For a trust-boundary change, select relevant allowed and denied cases by caller, resource ownership, feature state, and persisted data. Where a mutation can be retried or run concurrently, verify the resulting records and side effects. Record what ran and what happened. During a **Code Review** (`urm-code-review`), do not boot Local sites, Playground, browsers, or tunnels for this step — verify behavior statically and with fast isolated or CLI tests, and hand live runtime verification to `urm-qa`.
 - **Policy and skills.** For a documentation-only change, verify that referenced paths and regression names resolve and that the instructions match current code. When changing `SECURITY.md`, check each changed statement against the code it describes.
 - Changed `src/**/*.{js,jsx,ts,tsx}` or any `*.scss`: `pnpm exec prettier --check` on those files (`pnpm prettier` checks the same set). Changed `*.ts` or `*.tsx`: `pnpm typecheck`.
 - Changed `assets/**/*.js`: `pnpm exec grunt js`. Changed an `.scss` file that has a sibling `.css`: `pnpm exec grunt css`. Commit the `.css` and `-rtl.css` files grunt writes next to the SCSS. Do not commit `*.min.js` or `*.min.css`; release builds regenerate them. Never hand-edit generated files.
 - `php vendor/bin/phpcs -s -p` on changed PHP files only (if `vendor/bin/phpcs` is missing, run `composer install` first). Do not run `phpcbf` across a whole legacy file. Pre-existing violations on untouched lines are not part of this review; say so.
-- Search `git grep -l <symbol> -- tests/security tests/e2e/specs`, then check relevant tests named after the flow or denial condition. Run selected isolated PHP cases with their documented arguments and selected runtime specs with Playwright. Use runtime checks when the behavior depends on browser, WordPress, or integration state.
-- **A check that could not run means the gate is not passed.** Do not report "clean" if `phpcs`, a matching security test, prettier, typecheck, or a grunt rebuild was skipped or missing. If an existing `tests/security/` case already crashes on `origin/develop` from an outdated test double (pre-existing test rot, not caused by this PR), verify it fails identically on `origin/develop`, record it under **Not checked**, and do not mistake it for a PR regression.
+- Search `git grep -l <symbol> -- tests/security tests/e2e/specs`, then check relevant tests named after the flow or denial condition. In Code Review run only the applicable isolated checks and hand runtime cases to QA. In development run selected isolated PHP cases with their documented arguments and selected runtime specs with Playwright. Use runtime checks when the behavior depends on browser, WordPress, or integration state.
+- **A required check for the current role that could not run means the gate is not passed.** Runtime checks assigned to QA are outside Code Review. Do not report "clean" if `phpcs`, a matching security test, prettier, typecheck, or a grunt rebuild was skipped or missing. If an existing `tests/security/` case already crashes on the pinned base from an outdated test double (pre-existing test rot, not caused by this PR), verify it fails identically on the pinned base, record it under **Not checked**, and do not mistake it for a PR regression.
 - Do not run the full Playwright suite unless asked. A spec that only wraps an isolated PHP case is `pnpm exec playwright test tests/e2e/specs/<file>`.
 
 ## 5. Report
@@ -65,6 +69,6 @@ End with:
 - **Checked** — files, commands, and results you actually produced.
 - **Not checked** — Pro and add-on consumers, live e2e, or anything you did not run.
 
-If review or QA found a mistake in this change, fix it, then follow [learning](../urm-qa/references/learning.md).
+If review or QA found a mistake, the developer fixes it. Reviewers and QA remain read-only on source. After correction, follow [learning](../urm-qa/references/learning.md).
 
 If you find nothing, say so and still give both lists. An unrelated vulnerability goes in its own section. Do not fold it into the change.

@@ -43,6 +43,14 @@ Follow evidence beyond playbooks and tools. Keep implementation scoped and prese
 
 Reports, reviews, issues and comments are read by people who did not do the work, many of them not native English speakers. Use everyday words and short sentences. Start with the result (pass, fail or not finished), then what happened, then what to do next. Explain a technical term or leave it out, and say what each screenshot or log shows.
 
+## Route the assignment
+
+Use the canonical skills under `.agents/skills/urm-*/`. Older slash commands are compatibility pointers. Keep plugin identifiers, QA site markers, credentials and report markers unchanged. For AI tooling changes run `node --test .agents/evals/urm/workflow.test.mjs` plus affected tool tests.
+
+- Issue implementation: follow [.agents/skills/urm-development/SKILL.md](.agents/skills/urm-development/SKILL.md). Load coding standards, regression and UI/UX guidance according to impact.
+- Before any GitHub action apply [.agents/skills/urm-github-workflow/SKILL.md](.agents/skills/urm-github-workflow/SKILL.md). Assign one writer. Never broaden the user's requested actions.
+- When a worker cannot launch another agent, the coordinator runs required fresh checks separately. Workers report evidence and outstanding gates. The coordinator verifies the final revision and handles any authorized handoff.
+
 ## Implementation
 
 1. Confirm issue, decisions, acceptance criteria, base and local changes. Resolve material ambiguity. Map each requirement to actor, initial state, action, outcome and forbidden side effects. Reproduce bugs on base and identify cause. Compare feature options with existing patterns.
