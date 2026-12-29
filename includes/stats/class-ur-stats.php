@@ -30,6 +30,8 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 
 		const OPTION_ONBOARDING_SNAPSHOT = 'urm_onboarding_snapshot';
 
+		const ONBOARDING_REPORT_EVENT = 'user_registration_send_onboarding_report';
+
 		/**
 		 * Constructor of the class.
 		 */
@@ -39,6 +41,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			}
 			add_action( 'init', array( $this, 'init_usage' ), 4 );
 			add_action( 'update_option_user_registration_allow_usage_tracking', array( $this, 'run_on_save' ), 10, 3 );
+			add_action( 'user_registration_getting_started_completed', array( $this, 'schedule_onboarding_report' ) );
 			add_filter( 'user_registration_logger_data', array( $this, 'get_logger_data' ) );
 
 			/**
@@ -459,6 +462,7 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 		public function init_usage() {
 			if ( wp_doing_cron() ) {
 				add_action( 'user_registration_usage_stats_scheduled_events', array( $this, 'process' ) );
+				add_action( self::ONBOARDING_REPORT_EVENT, array( $this, 'send_onboarding_report' ) );
 			}
 		}
 
@@ -483,6 +487,33 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			}
 
 			return $value;
+		}
+
+		/**
+		 * Queue a report for when the setup wizard finishes, outside the 14-day limit, so the complete onboarding data is not held back.
+		 * It runs on cron so the finish request does not wait on the tracking API and the report is the full one.
+		 *
+		 * @since x.x.x
+		 *
+		 * @return void
+		 */
+		public function schedule_onboarding_report() {
+			if ( $this->is_usage_allowed() ) {
+				wp_schedule_single_event( time(), self::ONBOARDING_REPORT_EVENT );
+			}
+		}
+
+		/**
+		 * Send the queued onboarding report if tracking is still allowed.
+		 *
+		 * @since x.x.x
+		 *
+		 * @return void
+		 */
+		public function send_onboarding_report() {
+			if ( $this->is_usage_allowed() ) {
+				$this->call_api();
+			}
 		}
 
 		/**

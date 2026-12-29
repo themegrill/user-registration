@@ -420,7 +420,7 @@ class UR_Frontend_Form_Handler {
 				$success_params = apply_filters( 'user_registration_success_params_before_send_json', $success_params, self::$valid_form_data, $form_id, $user_id );
 
 				$logger->debug(
-					sprintf( '[Form #%d] Success params:', $form_id ) . "\n" . wp_json_encode( $success_params, JSON_PRETTY_PRINT ),
+					sprintf( '[Form #%d] Success params:', $form_id ) . "\n" . wp_json_encode( array_diff_key( $success_params, array( 'checkout_token' => true ) ), JSON_PRETTY_PRINT ),
 					array(
 						'source'  => 'form-submission',
 						'form_id' => $form_id,

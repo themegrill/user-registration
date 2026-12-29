@@ -218,7 +218,7 @@ class PaypalService {
 		$return_url = esc_url_raw(
 			add_query_arg(
 				array(
-					'ur-membership-return' => base64_encode( $query_args ),
+					'urm_paypal_return' => base64_encode( $query_args ),
 				),
 				apply_filters( 'user_registration_paypal_return_url', $return_url, array() )
 			)
