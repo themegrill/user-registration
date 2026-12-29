@@ -65,4 +65,6 @@ End with:
 - **Checked** — files, commands, and results you actually produced.
 - **Not checked** — Pro and add-on consumers, live e2e, or anything you did not run.
 
+If review or QA found a mistake in this change, fix it, then follow [learning](../ur-qa/references/learning.md).
+
 If you find nothing, say so and still give both lists. An unrelated vulnerability goes in its own section. Do not fold it into the change.

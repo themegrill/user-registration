@@ -38,52 +38,77 @@ function compare(root,pro) {
 }
 // Only accept nonempty run-local files, including after resolving symlinks.
 function artifact(name) {
+  if(typeof name!=='string'||!name.trim()) return;
   try {
     const root=realpathSync(dirname(a)), file=realpathSync(resolve(root,name)), rel=relative(root,file);
     const stat=statSync(file);
     if(!isAbsolute(rel)&&!rel.startsWith('..')&&stat.isFile()&&stat.size&&file!==realpathSync(a)) return file;
   } catch { /* Missing or unreadable proof leaves a gap. */ }
 }
-const found=text=>text.split(',').every(e=>e.trim()&&artifact(e.trim()));
+const found=text=>typeof text==='string'&&text.split(',').every(e=>e.trim()&&artifact(e.trim()));
 function record(name) {
   try { return json(artifact(name)); } catch { return null; }
 }
-function verifyPlan(r,current) {
+function verifyPlan(r,current,say) {
   const gaps=[], plan=record('plan.json');
   if(!Array.isArray(plan?.cases)||!plan.cases.some(c=>c?.required===true)
-    ||hash(artifact('plan.json'))!==current) return ['Missing plan.json for this build'];
-  if(!artifact(r.review)||artifact(r.review)===artifact("plan.json")) gaps.push('Missing coverage review');
+    ||hash(artifact('plan.json'))!==current) return ['The test plan saved before testing is missing or is for another build'];
+  if(!artifact(r.review)||artifact(r.review)===artifact("plan.json")) gaps.push('Nobody else has checked that the tests cover enough');
   // New risks need coverage too. Major releases require approval for the expanded scope.
   if(!Array.isArray(plan.scope)||!plan.scope.length||!Array.isArray(r.scope)
     ||plan.scope.some(s=>!r.scope.includes(s))
-    ||(plan.major&&r.scope.some(s=>!plan.scope.includes(s)))) gaps.push('Verify planned scope');
+    ||(plan.major&&r.scope.some(s=>!plan.scope.includes(s)))) gaps.push('What was tested does not match the planned areas');
   for(const key of ['products','mode','target','requirements','plugins','sync'])
-    if(!plan[key]||JSON.stringify(plan[key])!==JSON.stringify(r[key])) gaps.push('Verify planned '+key);
+    if(!plan[key]||JSON.stringify(plan[key])!==JSON.stringify(r[key])) gaps.push('Differs from the test plan: '+key);
   if(r.mode==='release'&&(plan.major!==r.major||JSON.stringify(plan.previous)!==JSON.stringify(r.previous)))
-    gaps.push('Verify planned release');
+    gaps.push('Differs from the test plan: release details');
+  if(JSON.stringify(plan.base)!==JSON.stringify(r.base)) gaps.push('Differs from the test plan: the build compared against');
   const ids=new Set();
   for(const item of plan.cases) {
-    if(!item?.id||ids.has(item.id)) return ['Invalid planned case ID'];
+    if(!item?.id||ids.has(item.id)) return ['The test plan has a test with no ID or a repeated one'];
     ids.add(item.id);
     const c=r.cases?.find(x=>x.id===item.id);
-    if(!c||c.supersededBy||['required','product','scope','steps','expected','method','real','kind','from'].some(k=>
-      JSON.stringify(item[k])!==JSON.stringify(c[k]))) gaps.push('Plan changed: '+item.id);
+    const promoted=item.required===false&&c?.required===true&&c.material===true&&typeof c.reason==='string'&&c.reason.trim();
+    if(!c||c.supersededBy||(!promoted&&item.required!==c.required)||(item.material&&!c.material)||['product','scope','steps','expected','method','real','kind','from','reported'].some(k=>
+      JSON.stringify(item[k])!==JSON.stringify(c[k]))) gaps.push('Changed since the test plan: '+say.case(item.id,item.test));
   }
   return gaps;
 }
-function verifyPass(r,c) {
-  if(c.actual!==c.expected) return 'observed value differs from expected';
+function verifyInstall(r,c) {
   const plugin=r.plugins?.[c.product];
   const before=artifact(c.before), after=artifact(c.after);
   const slug={Free:'user-registration',Pro:'user-registration-pro'}[c.product];
-  if(slug&&!plugin?.file?.startsWith(slug+'/')) return 'wrong edition';
+  if(slug&&!plugin?.file?.startsWith(slug+'/')) return 'tested on the wrong edition';
+  // A build that will not activate must still be recordable as a failure: its files show which build it was.
+  const stayedOff=c.result==='FAIL'&&c.activationFailed===true;
   if(!before||!after||before===after||!plugin?.file||!/^[a-f0-9]{64}$/.test(plugin.code)
     ||![before,after].every(path=>{
       const active=record(path)?.plugins?.[plugin.file];
-      return active?.active===true&&active.code===plugin.code;
-    })) return 'verify active plugin snapshots';
+      return active?.code===plugin.code&&(active.active===true||stayedOff);
+    })) return 'could not confirm that this build was running on the site';
 }
-const proof={found,verifyPlan,verifyPass};
+function verifyPass(r,c) {
+  if(c.actual!==c.expected) return 'marked as passed, but what was seen differs from what was expected';
+  return verifyInstall(r,c);
+}
+// A baseline observation must describe the same journey on the pinned base.
+function verifyBase(r,c,result) {
+  const b=record(c.baseEvidence), base=typeof r.base==='object'?r.base?.[c.product]:r.base;
+  if(typeof base!=='string'||!/^([a-f0-9]{40}|[a-f0-9]{64})$/i.test(base)||base===c.build||
+    b?.build!==base||b.result!==result||typeof b.actual!=='string'||!b.actual.trim()||!found(b.evidence)) return false;
+  if(c.result==='FAIL'&&(c.actual===c.expected||verifyInstall(r,c))) return false;
+  if(result==='FAIL'&&c.result==='FAIL'&&b.actual!==c.actual) return false;
+  const same=['product','method','real','scope','steps','expected','kind','from'].every(k=>
+    JSON.stringify(c[k])===JSON.stringify(b[k]));
+  const candidate=new Set([r.review,'plan.json',...r.cases.flatMap(x=>[
+    x.before,x.after,...(typeof x.evidence==='string'?x.evidence.split(','):[])
+  ])].filter(v=>typeof v==='string'&&v.trim()).map(v=>artifact(v.trim())));
+  const baselineFiles=new Set(r.cases.map(x=>artifact(x.baseEvidence)));
+  const distinct=path=>!candidate.has(path)&&!baselineFiles.has(path);
+  return same&&(b.actual===c.expected)===(result==='PASS')&&!candidate.has(artifact(c.baseEvidence))&&
+    b.evidence.split(',').every(path=>distinct(artifact(path.trim())));
+}
+const proof={found,verifyPlan,verifyPass,verifyBase,verifyInstall};
 switch(cmd){
   case 'inventory': output(inventory(resolve(a||'..')));break;
   case 'impact': {
