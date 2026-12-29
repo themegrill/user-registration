@@ -1392,6 +1392,7 @@ class SubscriptionService {
 			'email'             => $user->user_email,
 			'transaction_id'    => $orders_data['orders_data']['transaction_id'],
 			'upgrade'           => false,
+			'renewal'           => true,
 			'subscription_data' => $member_subscription,
 			'order_id'          => $order['ID'],
 		);
@@ -1456,7 +1457,7 @@ class SubscriptionService {
 	 *
 	 * @param array $member_subscription Row from MembersSubscriptionRepository.
 	 * @param array $membership_metas    The membership's meta, including the subscription duration.
-	 * @return void
+	 * @return bool False when the subscription row could not be written, in which case nothing else changes.
 	 */
 	public function update_subscription_data_for_renewal( $member_subscription, $membership_metas ) {
 
@@ -1471,7 +1472,7 @@ class SubscriptionService {
 
 		$next_billing_date = $next_billing_date->modify( "+ $subscription_value $subscription_duration" )->format( 'Y-m-d 00:00:00' );
 
-		$this->members_subscription_repository->update(
+		$updated = $this->members_subscription_repository->update(
 			$member_subscription['ID'],
 			array(
 				'start_date'        => date( 'Y-m-d 00:00:00' ),
@@ -1479,6 +1480,9 @@ class SubscriptionService {
 				'expiry_date'       => $next_billing_date,
 			)
 		);
+		if ( false === $updated ) {
+			return false;
+		}
 		update_user_meta( $member_subscription['user_id'], 'urm_last_renewed_on', date( 'Y-m-d 00:00:00' ) );
 
 		// A recovered failure is over - a later, unrelated one must not inherit its count.
@@ -1497,6 +1501,8 @@ class SubscriptionService {
 				do_action( 'user_registration_membership_renewed', $member_subscription['user_id'], $member_subscription['item_id'] );
 			}
 		}
+
+		return true;
 	}
 
 	/**

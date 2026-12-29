@@ -69,6 +69,10 @@ class PaymentService {
 			}
 			$membership_meta['team_id'] = $data['team_id'];
 		}
+		// A renewal continues a paid plan, so no gateway may start the plan's free trial again.
+		if ( ! empty( $data['renewal'] ) ) {
+			$membership_meta['trial_status'] = 'off';
+		}
 		return $membership_meta;
 	}
 

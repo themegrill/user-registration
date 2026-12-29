@@ -197,6 +197,35 @@ class OrderService {
 	}
 
 	/**
+	 * Roll back a bank approval that cannot be completed, leaving the order pending.
+	 *
+	 * @param string $error_code      Log error code.
+	 * @param string $message         Reason shown to the admin and logged.
+	 * @param int    $order_id        Order ID.
+	 * @param int    $subscription_id Subscription ID.
+	 * @param int    $user_id         Member user ID.
+	 * @return array Failed response.
+	 */
+	private function abort_approval( $error_code, $message, $order_id, $subscription_id, $user_id ) {
+		$this->orders_repository->wpdb()->query( 'ROLLBACK' );
+		PaymentGatewayLogging::log_error(
+			'bank',
+			$message,
+			array(
+				'error_code'      => $error_code,
+				'order_id'        => $order_id,
+				'subscription_id' => $subscription_id,
+				'member_id'       => $user_id,
+			)
+		);
+
+		$this->response['status']  = false;
+		$this->response['message'] = $message;
+
+		return $this->response;
+	}
+
+	/**
 	 * approve_payment_status
 	 *
 	 * @param $order
@@ -239,23 +268,45 @@ class OrderService {
 				$order_membership_id   = absint( $order['post_id'] ?? 0 );
 				$prev_item_id          = absint( $prev_subscription_data['item_id'] ?? 0 );
 				$next_item_id          = absint( $next_subscription_data['membership'] ?? 0 );
-				$next_order_id         = absint( $next_subscription_data['order_id'] ?? 0 );
-				$matches_upgrade_order = 0 === $next_order_id || $next_order_id === absint( $order_id );
-				// Check the pending upgrade order before renewals so a stale renew marker cannot block an upgrade.
-				$is_upgrading              = $order_membership_id > 0
-					&& $prev_item_id > 0
-					&& $next_item_id === $order_membership_id
-					&& $matches_upgrade_order
-					&& ! empty( $membership_process['upgrade'] )
-					&& isset( $membership_process['upgrade'][ $prev_item_id ] );
+				$next_order_id             = absint( $next_subscription_data['order_id'] ?? 0 );
 				$members_subscription_repo = new MembersSubscriptionRepository();
-				$member_subscription       = $is_upgrading ? false : $members_subscription_repo->get_subscription_data_by_subscription_id( $subscription_id );
+				$member_subscription       = $members_subscription_repo->get_subscription_data_by_subscription_id( $subscription_id );
 				$sub_item_id               = absint( $member_subscription['item_id'] ?? 0 );
-				$is_renewing               = ! $is_upgrading
+				$has_pending_upgrade       = $prev_item_id > 0 && isset( $membership_process['upgrade'][ $prev_item_id ] );
+				// An older order for the same target plan still applies, unless the subscription is already on that plan.
+				$matches_upgrade_order = 0 === $next_order_id || absint( $order_id ) === $next_order_id || $sub_item_id !== $order_membership_id;
+				// Check the pending upgrade order before renewals so a stale renew marker cannot block an upgrade.
+				$is_upgrading = $has_pending_upgrade
+					&& $order_membership_id > 0
+					&& $next_item_id === $order_membership_id
+					&& $matches_upgrade_order;
+				$is_renewing  = ! $is_upgrading
 					&& $order_membership_id > 0
 					&& $sub_item_id === $order_membership_id
 					&& ! empty( $membership_process['renew'] )
 					&& in_array( $order_membership_id, array_map( 'absint', $membership_process['renew'] ), true );
+
+				// A newer upgrade to another plan replaced this order, so completing it would change nothing.
+				$is_superseded_upgrade = ! $is_upgrading
+					&& $has_pending_upgrade
+					&& $next_order_id > 0
+					&& absint( $order_id ) !== $next_order_id
+					&& absint( $next_subscription_data['subscription_id'] ?? 0 ) === absint( $subscription_id )
+					&& $sub_item_id !== $order_membership_id;
+
+				if ( $is_superseded_upgrade ) {
+					return $this->abort_approval(
+						'UPGRADE_ORDER_SUPERSEDED',
+						sprintf(
+							/* translators: %d: ID of the newer upgrade order */
+							__( 'A newer upgrade request (order #%d) replaced this one, so it cannot be approved.', 'user-registration' ),
+							$next_order_id
+						),
+						$order_id,
+						$subscription_id,
+						$user_id
+					);
+				}
 
 				if ( $is_upgrading ) {
 					$subscription_data           = $subscription_service->prepare_upgrade_subscription_data( $next_subscription_data['membership'], $next_subscription_data['member_id'], $next_subscription_data );
@@ -271,31 +322,24 @@ class OrderService {
 				}
 
 				$updated_subscription = $this->subscription_repository->update( $subscription_id, $subscription_data );
-				if ( false === $updated_subscription ) {
-					$this->orders_repository->wpdb()->query( 'ROLLBACK' );
-					PaymentGatewayLogging::log_error(
-						'bank',
-						'Failed to update subscription during bank payment approval',
-						array(
-							'error_code'      => 'SUBSCRIPTION_UPDATE_FAILED',
-							'order_id'        => $order_id,
-							'subscription_id' => $subscription_id,
-							'member_id'       => $user_id,
-						)
-					);
+				$is_subscription_saved = false !== $updated_subscription;
 
-					$this->response['status']  = false;
-					$this->response['message'] = __( 'Something went wrong while updating payment status', 'user-registration' );
-
-					return $this->response;
-				}
-
-				if ( $is_renewing ) {
+				if ( $is_subscription_saved && $is_renewing ) {
 					$membership_repository          = new MembershipRepository();
 					$membership                     = $membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
 					$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
 					$membership_metas['post_title'] = $membership['post_title'];
-					$subscription_service->update_subscription_data_for_renewal( $member_subscription, $membership_metas );
+					$is_subscription_saved          = $subscription_service->update_subscription_data_for_renewal( $member_subscription, $membership_metas );
+				}
+
+				if ( ! $is_subscription_saved ) {
+					return $this->abort_approval(
+						'SUBSCRIPTION_UPDATE_FAILED',
+						__( 'Something went wrong while updating payment status', 'user-registration' ),
+						$order_id,
+						$subscription_id,
+						$user_id
+					);
 				}
 
 				PaymentGatewayLogging::log_general(

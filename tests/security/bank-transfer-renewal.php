@@ -2,7 +2,8 @@
 /**
  * Isolated regression: approving a Bank Transfer renewal must extend the subscription's billing/expiry dates,
  * keep status active even for trial-enabled plans, ignore stale abandoned upgrade markers, roll back on
- * subscription update failure, and clear only the renewed plan when item_id is a string from wpdb.
+ * subscription write failure, refuse a replaced upgrade order, send gateways no trial on renewal, and
+ * clear only the renewed plan when item_id is a string from wpdb.
  *
  * Runs the real `OrderService::approve_payment_status()`, `Membership\OrderService::prepare_orders_data()`,
  * and `SubscriptionService::update_subscription_data_for_renewal()`; no live site or database is loaded.
@@ -133,6 +134,9 @@ namespace WPEverest\URMembership\Payment\Admin {
 			return $GLOBALS['subscriptions'][ $subscription_id ] ?? false;
 		}
 		public function update( $subscription_id, $data ) {
+			if ( ! empty( $GLOBALS['fail_renewal_write'] ) ) {
+				return false;
+			}
 			$GLOBALS['sub_updates'][] = array( $subscription_id, $data );
 			if ( isset( $GLOBALS['subscriptions'][ $subscription_id ] ) ) {
 				$GLOBALS['subscriptions'][ $subscription_id ] = array_merge( $GLOBALS['subscriptions'][ $subscription_id ], $data );
@@ -160,8 +164,16 @@ namespace WPEverest\URMembership\Payment\Admin {
 	);
 
 	eval(
-		'namespace WPEverest\URMembership\Payment\Admin; class OrderServiceRunner { public $orders_repository; public $subscription_repository; public $response = array( "status" => true ); public '
+		'namespace WPEverest\URMembership\Payment\Admin; class OrderServiceRunner { public $orders_repository; public $subscription_repository; public $response = array( "status" => true ); private '
+		. \security_function( 'modules/payment-history/Admin/OrderService.php', 'abort_approval' )
+		. ' public '
 		. \security_function( 'modules/payment-history/Admin/OrderService.php', 'approve_payment_status' )
+		. ' }'
+	);
+
+	eval(
+		'namespace WPEverest\URMembership\Payment\Admin; class PaymentDataRunner { public '
+		. \security_function( 'modules/membership/includes/Admin/Services/PaymentService.php', 'get_payment_data' )
 		. ' }'
 	);
 }
@@ -686,4 +698,106 @@ namespace {
 	$noop_result = make_runner()->approve_payment_status( $GLOBALS['order_details'][511], '111' );
 	security_assert( true === $noop_result['status'] && in_array( 'COMMIT', $GLOBALS['db_queries'], true ), 'Zero-row subscription update does not roll back a valid renewal' );
 	security_assert( $expected_extended === $GLOBALS['subscriptions'][111]['next_billing_date'], 'Zero-row subscription update still advances next_billing_date' );
+
+	// Case 13: A newer upgrade to another plan replaced this order, so approval is refused and nothing changes.
+	$GLOBALS['upgrade_sub_calls']  = 0;
+	$GLOBALS['actions']            = array();
+	$GLOBALS['db_queries']         = array();
+	$GLOBALS['sub_updates']        = array();
+	$GLOBALS['umeta']              = array(
+		18 => array(
+			'urm_membership_process'         => array(
+				'renew'   => array(),
+				'upgrade' => array( 42 => array( 'to' => 77 ) ),
+			),
+			'urm_previous_subscription_data' => json_encode( array( 'item_id' => 42 ) ),
+			'urm_next_subscription_data'     => json_encode(
+				array(
+					'membership'      => 77,
+					'member_id'       => 18,
+					'order_id'        => 520,
+					'subscription_id' => 112,
+				)
+			),
+		),
+	);
+	$GLOBALS['subscriptions'][112] = array(
+		'ID'                => '112',
+		'user_id'           => '18',
+		'item_id'           => '42',
+		'status'            => 'active',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$GLOBALS['order_details'][512] = array(
+		'order_id'        => '512',
+		'post_id'         => '99',
+		'user_id'         => '18',
+		'subscription_id' => '112',
+		'payment_method'  => 'bank',
+		'status'          => 'pending',
+		'trial_status'    => 'off',
+		'total_amount'    => '25.00',
+	);
+
+	$superseded = make_runner()->approve_payment_status( $GLOBALS['order_details'][512], '112' );
+	security_assert( false === $superseded['status'] && false !== strpos( $superseded['message'], '#520' ), 'A replaced upgrade order is refused and names the newer order' );
+	security_assert( in_array( 'ROLLBACK', $GLOBALS['db_queries'], true ) && array() === $GLOBALS['sub_updates'] && isset( $GLOBALS['umeta'][18]['urm_next_subscription_data'] ), 'A refused upgrade order rolls back and keeps the newer upgrade pending' );
+
+	// Case 14: An older order for the same target plan still applies the upgrade it paid for.
+	$GLOBALS['order_details'][512]['post_id'] = '77';
+	$same_plan                                = make_runner()->approve_payment_status( $GLOBALS['order_details'][512], '112' );
+	security_assert( true === $same_plan['status'] && 1 === $GLOBALS['upgrade_sub_calls'] && 77 === $GLOBALS['subscriptions'][112]['item_id'], 'An older order for the same target plan still upgrades the member' );
+
+	// Case 15: A failed renewal date write rolls back and leaves the renewal pending.
+	$GLOBALS['fail_renewal_write'] = true;
+	$GLOBALS['actions']            = array();
+	$GLOBALS['db_queries']         = array();
+	$GLOBALS['umeta']              = array(
+		19 => array(
+			'urm_membership_process' => array(
+				'renew'   => array( 42 ),
+				'upgrade' => array(),
+			),
+		),
+	);
+	$GLOBALS['subscriptions'][113] = array(
+		'ID'                => '113',
+		'user_id'           => '19',
+		'item_id'           => '42',
+		'status'            => 'active',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$GLOBALS['order_details'][513] = array(
+		'order_id'        => '513',
+		'post_id'         => '42',
+		'user_id'         => '19',
+		'subscription_id' => '113',
+		'payment_method'  => 'bank',
+		'status'          => 'pending',
+		'trial_status'    => 'off',
+		'total_amount'    => '10.00',
+	);
+
+	$date_failure                  = make_runner()->approve_payment_status( $GLOBALS['order_details'][513], '113' );
+	$GLOBALS['fail_renewal_write'] = false;
+	security_assert( false === $date_failure['status'] && in_array( 'ROLLBACK', $GLOBALS['db_queries'], true ), 'A failed renewal date write rolls the approval back' );
+	security_assert( array( 42 ) === $GLOBALS['umeta'][19]['urm_membership_process']['renew'] && 0 === count( $GLOBALS['actions'] ), 'A failed renewal date write keeps the renewal marker and fires no renewed hook' );
+
+	// Case 16: No gateway gets the plan's trial on a renewal; a first purchase still does.
+	$payment_data    = new \WPEverest\URMembership\Payment\Admin\PaymentDataRunner();
+	$renewal_data    = $payment_data->get_payment_data(
+		array(
+			'membership' => 77,
+			'renewal'    => true,
+		)
+	);
+	$first_data      = $payment_data->get_payment_data( array( 'membership' => 77 ) );
+	$renew_source    = security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'renew_membership' );
+	$checkout_source = security_function( 'modules/membership/includes/Admin/Services/Stripe/StripeService.php', 'create_subscription' );
+	security_assert( 'off' === $renewal_data['trial_status'], 'A renewal sends gateways no free trial' );
+	security_assert( 'on' === $first_data['trial_status'], 'A first purchase keeps the plan free trial' );
+	security_assert( false !== strpos( $renew_source, "'renewal'           => true" ), 'renew_membership() marks its payment data as a renewal' );
+	security_assert( false !== strpos( $checkout_source, '&& ! $is_renewal_order' ), 'create_subscription() sets no trial_end on a renewal order' );
 }
