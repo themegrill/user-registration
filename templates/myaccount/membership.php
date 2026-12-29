@@ -67,13 +67,10 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 						} else {
 							$membership_type = $membership['post_content']['type'];
 						}
-						$can_renew     = ! $is_renewing && isset( $membership['post_content']['type'] ) && 'automatic' !== $data['renewal_behaviour'] && 'subscription' == $membership_type;
 						$date_to_renew = '';
 
 						if ( 'subscription' == $membership_type ) {
-							$start_date    = $data['subscription_data']['start_date'];
-							$expiry_date   = $data['subscription_data']['expiry_date'];
-							$date_to_renew = urm_get_date_at_percent_interval( $start_date, $expiry_date, apply_filters( 'urm_show_membership_renewal_btn_in_percent', 80 ) ); // keeping this static for now can be changed to a setting in future
+							$date_to_renew = $subscription_service->get_renewal_opening_date( $data['subscription_data'] );
 						}
 
 						$currency = get_option( 'user_registration_payment_currency', 'USD' );
@@ -240,10 +237,8 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 												?>
 
 												<?php
-												// Provide manual renew in case of failed payment attempts exhausted via payment retry engine.
-												$can_renew = $can_renew || ( ur_string_to_bool( get_option( 'user_registration_payment_retry_enabled', false ) ) && intval( get_user_meta( $user_id, 'urm_is_payment_retrying', true ) ) >= intval( get_option( 'user_registration_payment_retry_count', 999 ) ) );
-
-												if ( $can_renew && $date_to_renew <= date( 'Y-m-d 00:00:00' ) && 'canceled' !== $membership['status'] && ! $pending_cancel_date ) {
+												// A pending renewal hides the button, unless the payment retry engine has used up its attempts.
+												if ( ( ! $is_renewing || $subscription_service->has_exhausted_payment_retries( $user_id ) ) && $subscription_service->can_member_renew( $user_id, $membership['post_id'] ) ) {
 													$redirect_link_builder['action'] = 'renew';
 													$redirect_page_url              .= $concatenator . http_build_query(
 														$redirect_link_builder
