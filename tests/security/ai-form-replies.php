@@ -96,3 +96,16 @@ security_assert( ! Reply_Harness::wants_existing_form( 'Add a phone field to the
 security_assert( ! Reply_Harness::wants_existing_form( 'change the existing form to two columns', true ), 'The preview can be changed' );
 security_assert( Reply_Harness::wants_existing_form( 'add a field to my existing form', true ), 'A saved form is still recognised in a follow up' );
 
+// "New membership form" describes the form, not a plan to create.
+foreach ( array(
+	'Create a new membership form',
+	'Create a new membership registration form with name and email',
+	'make a new membership signup form using my Gold and Silver plans',
+	'create a new membership sign-up page',
+) as $request ) {
+	security_assert( array() === Reply_Harness::ask_plan_details( array(), $request ), $request );
+}
+
+$held = array( 'new_memberships' => array( array( 'name' => 'Silver' ) ) );
+security_assert( Reply_Harness::ask_plan_details( $held, 'add a new plan called Platinum', $held ) === $held, 'Plans in the preview are kept' );
+

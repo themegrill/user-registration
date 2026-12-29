@@ -327,10 +327,16 @@ class UR_AI_Form_Builder {
 	 *
 	 * @param array  $form    Form from the gateway.
 	 * @param string $request What the admin asked for.
+	 * @param array  $current Form being changed, empty for a new one.
 	 * @return array
 	 */
-	public static function ask_plan_details( $form, $request ) {
-		if ( ! preg_match( '/\b(create|make|add|set\s?up)\s+((a|an|some|the|two|three|few)\s+)*new\s+(memberships?(\s+plans?)?|plans?|tiers?)\b(?!\s+(announcement|newsletter|update|alert|checkbox|field|option)s?\b)/i', $request ) || preg_match( '/\d|\bfree\b/i', $request ) ) {
+	public static function ask_plan_details( $form, $request, $current = array() ) {
+		// Plans already in the preview are never thrown away.
+		if ( ! empty( $current['new_memberships'] ) || ! empty( $current['existing_memberships'] ) ) {
+			return $form;
+		}
+
+		if ( ! preg_match( '/\b(create|make|add|set\s?up)\s+((a|an|some|the|two|three|few)\s+)*new\s+(memberships?(\s+plans?)?|plans?|tiers?)\b(?!\s+(announcement|newsletter|update|alert|checkbox|field|option|form|registration|sign[\s-]?up|page)s?\b)/i', $request ) || preg_match( '/\d|\bfree\b/i', $request ) ) {
 			return $form;
 		}
 

@@ -254,7 +254,7 @@ class UR_Form_Templates {
 		}
 
 		if ( ! is_wp_error( $data ) ) {
-			$data['form'] = UR_AI_Form_Builder::ask_plan_details( $data['form'], $asked );
+			$data['form'] = UR_AI_Form_Builder::ask_plan_details( $data['form'], $asked, '' !== $change && is_array( $current ) ? $current : array() );
 		}
 
 		$preview = is_wp_error( $data ) ? $data : UR_AI_Form_Builder::preview( $data['form'] );
