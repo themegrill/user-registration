@@ -88,9 +88,10 @@ class UR_Abilities_Form_Actions {
 		}
 
 		return sprintf(
-			/* translators: %s: form title. */
-			__( 'Move the %s form to the trash. It can be restored from the trash on the forms screen. Members who signed up with it are kept.', 'user-registration' ),
-			$post->post_title
+			/* translators: 1: form title, 2: number of days. */
+			__( 'Move the %1$s form to the trash. It can be restored from the forms screen for %2$d days, then WordPress deletes it for good. Members who signed up with it are kept, but lose the form\'s profile fields once it is deleted.', 'user-registration' ),
+			$post->post_title,
+			defined( 'EMPTY_TRASH_DAYS' ) ? EMPTY_TRASH_DAYS : 30
 		);
 	}
 
@@ -259,6 +260,13 @@ class UR_Abilities_Form_Actions {
 			return UR_Abilities_Common::not_found();
 		}
 
+		// WordPress and WooCommerce draw these pages from lists, so their own content is never shown.
+		$is_posts_page = 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_for_posts' ) === $page->ID;
+
+		if ( $is_posts_page || (int) get_option( 'woocommerce_shop_page_id' ) === $page->ID ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_invalid_input', __( 'This page does not show its own content. Choose another page, or create a new one.', 'user-registration' ) );
+		}
+
 		// These builders draw the page from their own data, so a shortcode added to the content would never show.
 		if ( 'builder' === get_post_meta( $page->ID, '_elementor_edit_mode', true ) || 'bricks' === get_post_meta( $page->ID, '_bricks_editor_mode', true ) || get_post_meta( $page->ID, '_fl_builder_enabled', true ) ) {
 			return UR_Abilities_Error::conflict( 'ur_abilities_page_builder', __( 'This page is built with a page builder. Add the form in the builder, or create a new page instead.', 'user-registration' ) );
@@ -325,12 +333,37 @@ class UR_Abilities_Form_Actions {
 			return UR_Abilities_Error::conflict( 'ur_abilities_form_in_use', __( 'The site needs at least one published registration form.', 'user-registration' ) );
 		}
 
+		if ( (int) get_option( 'user_registration_woocommerce_settings_form' ) === $post->ID ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_form_in_use', __( 'This form is used on the WooCommerce checkout. Choose another form there first.', 'user-registration' ) );
+		}
+
+		$rules = get_posts(
+			array(
+				'post_type'   => 'urcr_access_rule',
+				'post_status' => 'publish',
+				'numberposts' => -1,
+			)
+		);
+
+		foreach ( $rules as $rule ) {
+			$data = json_decode( $rule->post_content, true );
+
+			foreach ( (array) ( $data['actions'] ?? array() ) as $action ) {
+				if ( 'ur-form' === ( $action['type'] ?? '' ) && (int) ( $action['ur_form'] ?? 0 ) === $post->ID ) {
+					/* translators: %s: content rule title. */
+					return UR_Abilities_Error::conflict( 'ur_abilities_form_in_use', sprintf( __( 'This form is shown by the content rule "%s". Change that rule first.', 'user-registration' ), $rule->post_title ) );
+				}
+			}
+		}
+
 		// The LIKE only narrows the list; shows_form() decides.
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				"SELECT post_title, post_content FROM {$wpdb->posts} WHERE post_status IN ( 'publish', 'private', 'future' ) AND post_type <> 'revision' AND ( post_content LIKE %s OR post_content LIKE %s )",
+				"SELECT post_title, post_content FROM {$wpdb->posts} WHERE post_status IN ( 'publish', 'private', 'future' ) AND post_type <> 'revision' AND ( post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s OR post_content LIKE %s )",
 				'%' . $wpdb->esc_like( 'user_registration_form' ) . '%',
-				'%' . $wpdb->esc_like( 'user-registration/registration-form' ) . '%'
+				'%' . $wpdb->esc_like( 'user-registration/registration-form' ) . '%',
+				'%' . $wpdb->esc_like( 'urm-registration-form' ) . '%',
+				'%' . $wpdb->esc_like( 'urm/registration-form' ) . '%'
 			)
 		);
 
@@ -391,6 +424,17 @@ class UR_Abilities_Form_Actions {
 			}
 		}
 
+		// The Divi 4 module.
+		preg_match_all( '/' . get_shortcode_regex( array( 'urm-registration-form' ) ) . '/', $content, $divi );
+
+		foreach ( $divi[3] as $text ) {
+			$atts = (array) shortcode_parse_atts( $text );
+
+			if ( (int) ( $atts['form_id'] ?? 0 ) === (int) $id ) {
+				return true;
+			}
+		}
+
 		return has_blocks( $content ) && self::has_form_block( parse_blocks( $content ), $id );
 	}
 
@@ -403,7 +447,9 @@ class UR_Abilities_Form_Actions {
 	 */
 	private static function has_form_block( $blocks, $id ) {
 		foreach ( $blocks as $block ) {
-			$match = 'user-registration/registration-form' === $block['blockName'] && (int) ( $block['attrs']['formId'] ?? 0 ) === (int) $id;
+			$match = ( 'user-registration/registration-form' === $block['blockName'] && (int) ( $block['attrs']['formId'] ?? 0 ) === (int) $id )
+				// The Divi 5 module.
+				|| ( 'urm/registration-form' === $block['blockName'] && (int) ( $block['attrs']['content']['innerContent']['desktop']['value']['formId'] ?? 0 ) === (int) $id );
 
 			if ( $match || self::has_form_block( $block['innerBlocks'], $id ) ) {
 				return true;

@@ -60,7 +60,7 @@ class UR_Abilities_Forms {
 				'type'              => isset( $field->field_key ) ? (string) $field->field_key : '',
 				'label'             => isset( $settings->label ) ? wp_strip_all_tags( (string) $settings->label ) : '',
 				'required'          => isset( $settings->required ) && ur_string_to_bool( $settings->required ),
-				'choices'           => isset( $settings->options ) ? array_values( array_map( 'wp_strip_all_tags', array_filter( (array) $settings->options, 'is_scalar' ) ) ) : array(),
+				'choices'           => self::choices( $field ),
 				'conditional_logic' => self::conditional_logic( $field ),
 			);
 		}
@@ -577,6 +577,12 @@ class UR_Abilities_Forms {
 				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'Each rule must use another field of this form.', 'user-registration' ) );
 			}
 
+			$trigger = self::find_field( $form['rows'], $name );
+
+			if ( in_array( $form['rows'][ $trigger[0] ][ $trigger[1] ][ $trigger[2] ]->field_key ?? '', array( 'html', 'section_title' ), true ) ) {
+				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'HTML and section title fields hold no answer, so a rule cannot use them.', 'user-registration' ) );
+			}
+
 			if ( '' === $value && ! in_array( $operator, array( 'empty', 'not_empty' ), true ) ) {
 				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'This operator needs a value.', 'user-registration' ) );
 			}
@@ -594,6 +600,31 @@ class UR_Abilities_Forms {
 			'field' => $field,
 			'rules' => $rules,
 		);
+	}
+
+	/**
+	 * The values a choice field submits.
+	 *
+	 * @param object $field Field.
+	 * @return array
+	 */
+	private static function choices( $field ) {
+		$selling = ! empty( $field->advance_setting->selling_price ) && ur_string_to_bool( $field->advance_setting->selling_price );
+		$choices = array();
+
+		foreach ( (array) ( $field->general_setting->options ?? array() ) as $option ) {
+			// Multiple Choice saves a label with a price, and the price is what gets submitted.
+			if ( is_object( $option ) || is_array( $option ) ) {
+				$option = (array) $option;
+				$option = $selling ? ( $option['sell_value'] ?? '' ) : ( $option['value'] ?? '' );
+			}
+
+			if ( is_scalar( $option ) && '' !== (string) $option ) {
+				$choices[] = wp_strip_all_tags( (string) $option );
+			}
+		}
+
+		return $choices;
 	}
 
 	/**

@@ -368,7 +368,11 @@ function get_post_meta( $id, $key ) {
 	return $GLOBALS['post_meta'][ $key ] ?? '';
 }
 function get_posts( $args = array() ) {
-	return 'ur_pro_popup' === ( $args['post_type'] ?? '' ) ? ( $GLOBALS['popups'] ?? array() ) : array( 2 );
+	$type = $args['post_type'] ?? '';
+	if ( 'user_registration' === $type ) {
+		return array( 2 );
+	}
+	return 'ur_pro_popup' === $type ? ( $GLOBALS['popups'] ?? array() ) : ( $GLOBALS['access_rules'] ?? array() );
 }
 if ( ! function_exists( 'sanitize_text_field' ) ) {
 	function sanitize_text_field( $value ) {
@@ -448,4 +452,34 @@ $GLOBALS['popups']  = array(
 $used               = Form_Guard_Harness::unused_form( (object) array( 'ID' => 1 ) );
 security_assert( is_wp_error( $used ) && 'ur_abilities_form_in_use' === $used->get_error_code(), 'A form used by a popup is in use' );
 security_assert( ! is_wp_error( Form_Guard_Harness::unused_form( (object) array( 'ID' => 4 ) ) ), 'A popup for another form does not block' );
+
+$GLOBALS['popups']  = array();
+$GLOBALS['options'] = array( 'user_registration_woocommerce_settings_form' => 1 );
+$used               = Form_Guard_Harness::unused_form( (object) array( 'ID' => 1 ) );
+security_assert( is_wp_error( $used ), 'The WooCommerce checkout form is in use' );
+$GLOBALS['options']      = array();
+$GLOBALS['access_rules'] = array(
+	(object) array(
+		'post_title'   => 'Members only',
+		'post_content' => '{"actions":[{"type":"ur-form","ur_form":"1"}]}',
+	),
+);
+$used                    = Form_Guard_Harness::unused_form( (object) array( 'ID' => 1 ) );
+security_assert( is_wp_error( $used ), 'A form shown by a content rule is in use' );
+
+if ( ! function_exists( 'wp_strip_all_tags' ) ) {
+	function wp_strip_all_tags( $text ) {
+		return strip_tags( $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Test double.
+	}
+}
+eval( 'class Choices_Harness { public static ' . security_function( $forms_file, 'choices' ) . '}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Runs the real method body.
+$options = array(
+	(object) array(
+		'label' => 'Small',
+		'value' => '5',
+	),
+	'Plain',
+);
+$priced  = (object) array( 'general_setting' => (object) array( 'options' => $options ) );
+security_assert( array( '5', 'Plain' ) === Choices_Harness::choices( $priced ), 'Choices are the values the form submits' );
 

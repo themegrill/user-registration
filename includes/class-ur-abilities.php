@@ -950,7 +950,7 @@ class UR_Abilities {
 					),
 					'trash-form'                  => array(
 						'label'       => __( 'Trash registration form', 'user-registration' ),
-						'description' => __( 'Move a registration form to the trash, where it can be restored. The default form, the only published form and forms shown on a page or post by shortcode or block are refused. Page builder widgets are not checked.', 'user-registration' ),
+						'description' => __( 'Move a registration form to the trash, where it can be restored. The default form, the only published form and forms used by a page, post, widget, popup, content rule or checkout are refused. Page builder widgets are not checked.', 'user-registration' ),
 						'level'       => 'delete',
 						'input'       => array( 'form_id' => $id ),
 						'required'    => array( 'form_id' ),
@@ -1026,7 +1026,7 @@ class UR_Abilities {
 										'field_name' => $field_name,
 										'operator'   => array(
 											'type' => 'string',
-											'enum' => array( 'is', 'is_not', 'contains', 'empty', 'not_empty', 'greater_than', 'less_than' ),
+											'enum' => array( 'is', 'is_not', 'contains', 'empty', 'not_empty' ),
 										),
 										'value'      => array(
 											'type'      => 'string',
