@@ -59,7 +59,7 @@ It writes Pro with the Free change applied, plus any add-ons, to a new temporary
 1. FREE_HEAD must contain FREE_BASE. Include companion PR revisions through PRO_REF and the add-on arguments.
 2. Read `projection.json`. `drift` lists shared files where Pro was already behind Free. If it is not empty, move FREE_BASE back to the last Free commit Pro has received and run it again. Otherwise you test a mix that will never ship.
 3. If it stops on a deletion, conflict or changed sync rules, work that file out by hand or mark Pro BLOCKED. Do not skip it.
-4. Build assets and dependencies inside the copy, then install it on an isolated site. Never copy it over a checkout.
+4. Inside the copy run `pnpm install --frozen-lockfile && pnpm run qa-build`, then install `release/*.zip` on a QA site and record it with `qa.mjs hash`. Never copy it over a checkout. A Free change that shows only through Pro or an add-on is tested this way, not skipped as "needs Pro".
 5. Run the shared behavior, the Pro features that depend on it and the affected add-ons, on unchanged Pro and on projected Pro with the same data.
 
 If the change is already merged and synced, test the real thing instead: find the Pro commit that brought it in with `git log -S'NEW CODE' origin/develop -- PATH`, use its parent as the Pro base, and set `sync` to `actual`.
