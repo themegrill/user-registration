@@ -238,7 +238,9 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 
 												<?php
 												// A pending renewal hides the button, unless the payment retry engine has used up its attempts.
-												$is_row_open = 'canceled' !== $membership['status'] && ! $pending_cancel_date;
+												// Only the row a renewal would extend offers it, when the plan has more than one row.
+												$renewal_row = ( new \WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository() )->get_subscription_data_by_member_and_membership_id( $user_id, $membership['post_id'] );
+												$is_row_open = 'canceled' !== $membership['status'] && ! $pending_cancel_date && (int) ( $renewal_row['ID'] ?? 0 ) === (int) $membership['subscription_id'];
 
 												if ( $is_row_open && ( ! $is_renewing || $subscription_service->has_exhausted_payment_retries( $user_id ) ) && $subscription_service->can_member_renew( $user_id, $membership['post_id'] ) ) {
 													$redirect_link_builder['action'] = 'renew';

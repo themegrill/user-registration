@@ -919,7 +919,7 @@ class AJAX {
 				$subscription_service           = new SubscriptionService();
 				$members_subscription_repo      = new MembersSubscriptionRepository();
 				$membership_repository          = new MembershipRepository();
-				$member_subscription            = $members_subscription_repo->get_subscription_data_by_member_and_membership_id( $member_id, $current_membership_id );
+				$member_subscription            = $members_subscription_repo->get_subscription_data_by_member_and_membership_id( $member_id, $current_membership_id, $member_latest_order['subscription_id'] ?? 0 );
 				$membership                     = $membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
 				$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
 				$membership_metas['post_title'] = $membership['post_title'];

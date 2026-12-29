@@ -136,22 +136,25 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	/**
 	 * Get members subscription by their ID and Membership ID
 	 *
-	 * A member can hold more than one row for a plan, so the newest one that is not canceled wins.
+	 * A member can hold more than one row for a plan: the preferred row wins, then the newest one that is
+	 * neither canceled nor pending, then the newest pending one.
 	 *
 	 * @param $member_id
 	 * @param $membership_id
+	 * @param int $subscription_id Row an order was placed for, or 0 for none.
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
-	public function get_subscription_data_by_member_and_membership_id( $member_id, $membership_id ) {
+	public function get_subscription_data_by_member_and_membership_id( $member_id, $membership_id, $subscription_id = 0 ) {
 		$result = $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
 				"SELECT wums.* FROM $this->users_table wpu
 		         JOIN $this->table wums ON wpu.ID = wums.user_id
 		         WHERE wpu.ID = %d AND wums.item_id = %d
-		         ORDER BY ( wums.status = 'canceled' ) ASC, wums.ID DESC",
+		         ORDER BY ( wums.ID = %d ) DESC, ( wums.status = 'canceled' ) ASC, ( wums.status = 'pending' ) ASC, wums.ID DESC",
 				$member_id,
-				$membership_id
+				$membership_id,
+				$subscription_id
 			),
 			ARRAY_A
 		);

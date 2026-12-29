@@ -22,6 +22,7 @@ $GLOBALS['options']       = array();
 $GLOBALS['user_meta']     = array();
 $GLOBALS['post_meta']     = array();
 $GLOBALS['subscriptions'] = array();
+$GLOBALS['extra_rows']    = array();
 $GLOBALS['plan_type']     = 'subscription';
 $GLOBALS['renewals']      = 0;
 
@@ -43,10 +44,50 @@ function ur_membership_verify_nonce( $action ) {}
 
 eval( security_function( 'includes/Functions/CoreFunctions.php', 'urm_get_date_at_percent_interval' ) );
 
-class MembersSubscriptionRepository {
-	public function get_subscription_data_by_member_and_membership_id( $member_id, $membership_id ) {
-		return $GLOBALS['subscriptions'][ $member_id ][ $membership_id ] ?? false; }
+const ARRAY_A = 'ARRAY_A';
+
+/** Applies the ORDER BY of the real lookup to the fixture rows, so row selection runs without a database. */
+class RowsDatabase {
+	private static $args = array();
+
+	public function prepare( $sql, ...$args ) {
+		self::$args = $args;
+		return vsprintf( $sql, $args );
+	}
+
+	public function get_row( $sql ) {
+		list( $member_id, $membership_id ) = self::$args;
+		$rows                              = $GLOBALS['extra_rows'];
+		if ( isset( $GLOBALS['subscriptions'][ $member_id ][ $membership_id ] ) ) {
+			$rows[] = $GLOBALS['subscriptions'][ $member_id ][ $membership_id ];
+		}
+		preg_match_all( "/(?:\( wums\.(ID|status) = '?(\w+)'? \)|wums\.ID) (ASC|DESC)/", substr( $sql, (int) strpos( $sql, 'ORDER BY' ) ), $terms, PREG_SET_ORDER );
+		usort(
+			$rows,
+			static function ( $a, $b ) use ( $terms ) {
+				foreach ( $terms as $term ) {
+					$column = $term[1];
+					$left   = '' === $column ? $a['ID'] : (int) ( (string) $a[ $column ] === $term[2] );
+					$right  = '' === $column ? $b['ID'] : (int) ( (string) $b[ $column ] === $term[2] );
+					if ( $left !== $right ) {
+						return 'ASC' === $term[3] ? $left <=> $right : $right <=> $left;
+					}
+				}
+				return 0;
+			}
+		);
+		return $rows[0] ?? null;
+	}
 }
+
+eval(
+	'class MembersSubscriptionRepository {
+		private $users_table = "users";
+		private $table = "subscriptions";
+		private function wpdb() { return new RowsDatabase(); }
+		public ' . security_function( 'modules/membership/includes/Admin/Repositories/MembersSubscriptionRepository.php', 'get_subscription_data_by_member_and_membership_id' ) . '
+	}'
+);
 class MembershipRepository {
 	public function get_single_membership_by_ID( $id ) {
 		return array( 'meta_value' => json_encode( array( 'type' => $GLOBALS['plan_type'] ) ) ); } // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
@@ -100,7 +141,13 @@ function reset_site() {
 	$GLOBALS['user_meta']     = array();
 	$GLOBALS['post_meta']     = array();
 	$GLOBALS['subscriptions'] = array( MEMBER => array( PLAN => subscription( 90 ) ) );
+	$GLOBALS['extra_rows']    = array();
 	$GLOBALS['plan_type']     = 'subscription';
+}
+
+/** A later, unpaid row for the same plan. */
+function pending_row() {
+	return array( 'ID' => 5 ) + subscription( 0, 'pending' );
 }
 
 function renew_request( $extra = array() ) {
@@ -215,5 +262,25 @@ security_assert( false === $result['status'], 'The renew checkout is refused bef
 $template = (string) file_get_contents( dirname( __DIR__, 2 ) . '/templates/myaccount/membership.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 security_assert( false !== strpos( $template, 'can_member_renew(' ), 'The My Account Renew button follows the same rule' );
 
-$repository = security_function( 'modules/membership/includes/Admin/Repositories/MembersSubscriptionRepository.php', 'get_subscription_data_by_member_and_membership_id' );
-security_assert( false !== strpos( $repository, "ORDER BY ( wums.status = 'canceled' ) ASC, wums.ID DESC" ), 'The newest row that is not canceled is the one checked and renewed' );
+$repository = new MembersSubscriptionRepository();
+
+reset_site();
+$GLOBALS['extra_rows'] = array( pending_row() );
+assert_allowed( 'a due subscription with a later pending row' );
+security_assert( 3 === $repository->get_subscription_data_by_member_and_membership_id( MEMBER, PLAN )['ID'], 'The renewal order is placed on the due row, not the pending one' );
+security_assert( 5 === $repository->get_subscription_data_by_member_and_membership_id( MEMBER, PLAN, 5 )['ID'], 'A payment confirmation reads the row its order was placed for' );
+
+$GLOBALS['subscriptions'][ MEMBER ][ PLAN ] = subscription( 130, 'expired' );
+assert_allowed( 'an expired subscription with a later pending row' );
+
+$GLOBALS['subscriptions'][ MEMBER ][ PLAN ] = subscription( 70 );
+assert_refused( 'a subscription that is not due, with a later pending row' );
+
+reset_site();
+$GLOBALS['subscriptions'][ MEMBER ][ PLAN ] = subscription( 90, 'pending' );
+assert_allowed( 'a plan whose only row is pending follows the dates' );
+$GLOBALS['subscriptions'][ MEMBER ][ PLAN ] = subscription( 0, 'pending' );
+assert_refused( 'a plan whose only row is pending and not due' );
+
+$stripe = (string) file_get_contents( dirname( __DIR__, 2 ) . '/modules/membership/includes/Admin/Services/Stripe/StripeService.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+security_assert( 5 === preg_match_all( "/->get_subscription_data_by_member_and_membership_id\( [^;]*\['subscription_id'\] \?\? 0 \);/", $stripe ), 'Every Stripe confirmation lookup names the order\'s row' );
