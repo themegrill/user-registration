@@ -129,7 +129,44 @@ try {
 	$check( str_contains( $html, '<strong>Members</strong>' ) && ! str_contains( $html, 'SECRET' ), 'Post list shows the restriction message' );
 	$check( ! str_contains( $html, '<svg onload' ) && ! str_contains( $html, '<script>alert(1)' ), 'Post list message strips unsafe markup' );
 	$check( str_contains( $html, 'name="password"' ), 'Post list message keeps login form fields' );
+	// The card goes through do_shortcode() again with the page, so shortcode text in the form stays text.
+	$runs = 0;
+	add_shortcode(
+		'ur_qa_probe',
+		function () use ( &$runs ) {
+			++$runs;
+			return '';
+		}
+	);
+	$_POST['username'] = '[ur_qa_probe]';
+	$rule_post         = get_post( $post_id );
+	urcr_apply_content_restriction(
+		array(
+			array(
+				'type'    => 'message',
+				'message' => '[user_registration_login]',
+			),
+		),
+		$rule_post
+	);
+	update_post_meta( $post_id, 'urcr_meta_content', '[user_registration_login]' );
+	$frontend  = ( new ReflectionClass( 'URCR_Frontend' ) )->newInstanceWithoutConstructor();
+	$page_path = new ReflectionMethod( $frontend, 'urcr_apply_basic_restriction_template' );
+	$page_path->setAccessible( true );
+	$page_path->invoke( $frontend );
+	$messages = array(
+		'Rule'      => $rule_post->post_content,
+		'Per-page'  => $post->post_content,
+		'Post list' => apply_filters( 'the_content', 'SECRET' ),
+	);
+	foreach ( $messages as $path => $html ) {
+		$html = do_shortcode( $html );
+		$check( str_contains( $html, 'name="password"' ) && str_contains( $html, 'ur_qa_probe' ), $path . ' message shows the login form with the typed username' );
+		$check( 0 === $runs, $path . ' message keeps the typed username as text' );
+	}
 } finally {
+	unset( $_POST['username'] );
+	remove_shortcode( 'ur_qa_probe' );
 	wp_set_current_user( 0 );
 	false === $message_option ? delete_option( 'user_registration_content_restriction_message' ) : update_option( 'user_registration_content_restriction_message', $message_option );
 	wp_delete_post( $post_id, true );
