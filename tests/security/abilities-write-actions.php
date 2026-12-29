@@ -364,9 +364,6 @@ security_assert( false !== strpos( $urcr_src, "wp_kses_post( \$action['message']
 $urcr_tags = str_replace( "\r\n", "\n", file_get_contents( dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-abilities.php' ) );
 security_assert( 3 === substr_count( $urcr_tags, '{{sign_up}} and {{log_in}}' ) && false !== strpos( $urcr_tags, 'text="Join now"' ), 'The message field and both rule abilities point to the sign up and log in smart tags and say not to write links' );
 
-// Form guards: no conditional logic on the account fields, no shortcode on builder pages, widgets count as "in use".
-
-/** Test doubles for the guards. */
 function get_post_meta( $id, $key ) {
 	return $GLOBALS['post_meta'][ $key ] ?? '';
 }
@@ -379,6 +376,7 @@ if ( ! function_exists( 'sanitize_text_field' ) ) {
 	}
 }
 
+// Form guards: no conditional logic on the account fields, no shortcode on builder pages, widgets count as "in use".
 $forms_file   = 'includes/class-ur-abilities-forms.php';
 $actions_file = 'includes/class-ur-abilities-form-actions.php';
 
