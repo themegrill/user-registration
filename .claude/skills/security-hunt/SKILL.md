@@ -1,6 +1,7 @@
 ---
 name: security-hunt
-description: First-party security hunt for exploitable authorization, business-logic, state-machine, input-validation, and output-escaping flaws in User Registration. Use for /security-hunt or a requested bug hunt; never edits production code or posts findings externally.
+description: Compatibility alias for /urm-security-hunt. Use only when explicitly invoked as /security-hunt.
+disable-model-invocation: true
 ---
 
-Read and follow `.agents/skills/security-hunt/SKILL.md`.
+Follow .agents/skills/urm-security-hunt/SKILL.md with the original arguments. Resolve tools and references from that canonical directory.

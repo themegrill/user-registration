@@ -1,6 +1,7 @@
 ---
 name: ur-codebase
-description: Fast subsystem map for User Registration & Membership. Use when starting a GitHub issue, fixing a bug, building a feature, or locating files across forms, fields, login, My Account, emails, settings, React src/, blocks, or modules.
+description: Compatibility alias for /urm-codebase. Use only when explicitly invoked as /ur-codebase.
+disable-model-invocation: true
 ---
 
-Read and follow .agents/skills/ur-codebase/SKILL.md
+Follow .agents/skills/urm-codebase/SKILL.md with the original arguments. Resolve tools and references from that canonical directory.
