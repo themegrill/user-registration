@@ -79,12 +79,13 @@ namespace {
 					'gateway_subscription_id' => 'I-SUB',
 				),
 			) : array(); }
-		public function get_expired_subscriptions() {
+		public function get_expired_subscriptions( $check_date ) {
+			$GLOBALS['check_date'] = $check_date;
 			return array(
 				array(
 					'subscription_id'         => 3,
 					'member_id'               => 9,
-					'expiry_date'             => '2026-01-01 00:00:00',
+					'expiry_date'             => $GLOBALS['row']['expiry_date'],
 					'gateway_subscription_id' => $GLOBALS['row']['subscription_id'],
 				),
 			); }
@@ -135,6 +136,8 @@ namespace {
 		. 'public function run_daily_delayed_membership_subscriptions() {}'
 		. security_function( $service, 'daily_membership_expiration_check' )
 		. security_function( $service, 'is_held_for_paypal_retry' )
+		. security_function( $service, 'is_paypal_retry_open' )
+		. security_function( $service, 'is_within_paypal_retry_window' )
 		. security_function( $service, 'failed_payment_retry_callback' )
 		. security_function( $service, 'daily_membership_ended_check' )
 		. '}'
@@ -307,6 +310,22 @@ namespace {
 	$GLOBALS['remote'] = new WP_Error();
 	$cron->daily_membership_expiration_check();
 	security_assert( 'expired' === row_status(), 'An unreachable PayPal does not hold expiry' );
+	foreach ( array(
+		'this billing date' => array( 0, 'active' ),
+		'an earlier cycle'  => array( 30, 'expired' ),
+	) as $label => $case ) {
+		state();
+		$GLOBALS['user_meta']['urm_paypal_failed_notice_3'] = gmdate( 'Y-m-d\TH:i:s\Z', time() - ( 1 + $case[0] ) * DAY_IN_SECONDS );
+		$GLOBALS['remote']                                  = new WP_Error( 500 );
+		$cron->daily_membership_expiration_check();
+		security_assert( row_status() === $case[1], "PayPal unreachable, decline recorded for {$label}: {$case[1]}" );
+	}
+
+	// My Account keeps Cancel while PayPal will still charge the member.
+	state( 'expired', 'expired' );
+	security_assert( $cron->is_paypal_retry_open( 3 ), 'An expired member PayPal is retrying can still cancel' );
+	$GLOBALS['remote']['status'] = 'SUSPENDED';
+	security_assert( ! $cron->is_paypal_retry_open( 3 ), 'Nothing is left to cancel once PayPal has given up' );
 
 	state( 'expired', 'expired' );
 	$cron->failed_payment_retry_callback(
@@ -375,6 +394,15 @@ namespace {
 	state( 'expired', 'expired' );
 	$cron->daily_membership_ended_check();
 	security_assert( array() === $GLOBALS['mails'], 'No "membership ended" email while PayPal retries' );
+	security_assert( strtotime( $GLOBALS['check_date'] . ' UTC' ) < time() - 17 * DAY_IN_SECONDS, 'The ended check looks back past the retry window' );
+	state( 'expired', 'expired' );
+	$GLOBALS['row']['expiry_date'] = days_ago( 12 );
+	$cron->daily_membership_ended_check();
+	security_assert( array( 'membership_ended' ) === $GLOBALS['mails'], 'The ended email is due once the retry window has passed' );
+	state( 'expired', 'expired', 'no' );
+	$cron->daily_membership_ended_check();
+	security_assert( strtotime( $GLOBALS['check_date'] . ' UTC' ) > time() - 8 * DAY_IN_SECONDS, 'With Payment Retry off the lookback is unchanged' );
+	state( 'expired', 'expired' );
 	$GLOBALS['remote']['status'] = 'SUSPENDED';
 	$cron->daily_membership_ended_check();
 	security_assert( array( 'membership_ended' ) === $GLOBALS['mails'], 'The ended email goes out once PayPal has given up' );
