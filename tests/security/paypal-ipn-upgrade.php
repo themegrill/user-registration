@@ -272,6 +272,15 @@ namespace {
 	$writes = deliver_ipn( $late, array( 'paypal_id' => 'I-NEW', 'row_status' => 'canceled' ) + $team );
 	security_assert( array() === $writes && array() === $GLOBALS['emails'], 'A late first payment does not reactivate a canceled membership' );
 
+	// The upgrade itself cancels the old PayPal subscription before checkout, so its row reads canceled.
+	$upgrade_row = array(
+		'paypal_id'  => 'I-NEW',
+		'row_status' => 'canceled',
+	);
+	$writes      = deliver_ipn( $late, $upgrade_row );
+	security_assert( in_array( array( 6, $completed ), $writes, true ) && array( array( '9', '3' ) ) === $GLOBALS['upgraded'], 'A late upgrade payment completes the order although the old subscription was canceled' );
+	security_assert( array( 'payment_successful', 'payment_successful_admin' ) === $GLOBALS['emails'], 'A late upgrade payment sends the checkout emails' );
+
 	deliver_ipn( $late, array( 'paypal_id' => 'I-NEW' ) + $team );
 	security_assert( array( 'active' ) === $GLOBALS['guarded'], 'A late activation applies only while the status is still the one read' );
 

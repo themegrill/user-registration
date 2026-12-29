@@ -1104,9 +1104,9 @@ class PaypalService {
 		$payment_date = \DateTime::createFromFormat( 'H:i:s M d, Y T', $data['payment_date'] ?? date( 'Y-m-d' ), new \DateTimeZone( 'PDT' ) );
 
 		$payment_date = $payment_date->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d' );
-		// A late payment still settles a pending checkout, but must not reactivate a membership canceled meanwhile.
+		// A late payment settles a pending checkout but never revives a canceled membership, except the upgrade's own cancel.
 		// The login payment link names no order, so its checkout is the member's newest one.
-		$is_late_first_payment = self::is_pending_paypal_subscription_order( empty( $custom[4] ) ? $latest_order : $bound_order ) && 'canceled' !== ( $subscription['status'] ?? '' );
+		$is_late_first_payment = self::is_pending_paypal_subscription_order( empty( $custom[4] ) ? $latest_order : $bound_order ) && ( $upgrade_bound || 'canceled' !== ( $subscription['status'] ?? '' ) );
 		if ( 'subscr_payment' === $txn_type && ( gmdate( 'Y-m-d' ) === $payment_date || $is_late_first_payment ) ) {
 			$first_payment_status = strtolower( $data['payment_status'] ?? '' );
 
