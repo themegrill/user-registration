@@ -70,6 +70,9 @@ class NewPaypalService {
 	/** Replacement approved, but still awaiting its first successful charge. */
 	const AWAITING_PAYMENT_META_PREFIX = 'urm_paypal_awaiting_payment_';
 
+	/** User-meta key prefix (plus the local subscription row ID) holding the time of the last announced decline. */
+	const FAILED_NOTICE_META_PREFIX = 'urm_paypal_failed_notice_';
+
 	/** Lock name prefix for serializing subscription row writes across webhook, checkout, and cron. */
 	const SUBSCRIPTION_ROW_LOCK_PREFIX = 'urm_paypal_subscription_webhook_';
 
@@ -2789,6 +2792,227 @@ class NewPaypalService {
 	}
 
 	/**
+	 * Whether PayPal still has a declined payment open and will charge it again itself (Payment Retry enabled).
+	 *
+	 * PayPal keeps such a subscription ACTIVE. It may count the failure only after the cycle's last retry,
+	 * so a decline newer than the last successful payment is open as well.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $paypal_subscription_id PayPal subscription ID.
+	 *
+	 * @return bool|WP_Error WP_Error when PayPal could not be asked, so callers compare strictly.
+	 */
+	public function is_retrying_payment( $paypal_subscription_id ) {
+		$billing_info = $this->get_retrying_billing_info( $paypal_subscription_id );
+
+		return is_array( $billing_info ) ? true : $billing_info;
+	}
+
+	/**
+	 * PayPal's billing details for a subscription whose declined payment is still open.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $paypal_subscription_id PayPal subscription ID.
+	 *
+	 * @return array|false|WP_Error False when nothing is being retried, WP_Error when PayPal could not be asked.
+	 */
+	private function get_retrying_billing_info( $paypal_subscription_id ) {
+		if ( 0 !== strpos( (string) $paypal_subscription_id, 'I-' )
+			|| ! ur_string_to_bool( get_option( 'user_registration_payment_retry_enabled', 'no' ) )
+			|| ! $this->has_rest_credentials()
+		) {
+			return false;
+		}
+
+		$remote = $this->get_paypal_subscription( $paypal_subscription_id, $this->get_paypal_rest_credentials() );
+
+		if ( is_wp_error( $remote ) ) {
+			// PayPal does not know this subscription (a legacy or other-account ID), which is a clear "no".
+			$error_data = $remote->get_error_data();
+
+			return 404 === (int) ( $error_data['status'] ?? 0 ) ? false : $remote;
+		}
+
+		$billing_info = $remote['billing_info'] ?? array();
+
+		$is_open = 'ACTIVE' === strtoupper( (string) ( $remote['status'] ?? '' ) )
+			&& ( ! empty( $billing_info['failed_payments_count'] ) || $this->has_unpaid_decline( $billing_info ) );
+
+		return $is_open ? $billing_info : false;
+	}
+
+	/**
+	 * What an "active" report from PayPal may do to a membership that is not active while a payment is declined.
+	 *
+	 * Resuming collects nothing, and late events can leave the row canceled or pending by the time the report arrives.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array  $member_subscription    Local subscription row.
+	 * @param string $paypal_subscription_id PayPal subscription ID.
+	 *
+	 * @return string|null|WP_Error Null when nothing restricts it, '' to leave the row alone, else the status to write.
+	 */
+	private function get_unpaid_activation_status( $member_subscription, $paypal_subscription_id ) {
+		$billing_info = $this->get_retrying_billing_info( $paypal_subscription_id );
+		if ( is_wp_error( $billing_info ) ) {
+			return $billing_info;
+		}
+		if ( false === $billing_info ) {
+			return null;
+		}
+		if ( 'expired' === $member_subscription['status'] ) {
+			return '';
+		}
+
+		// A first payment that fails is not a renewal, so it is left as it was.
+		return empty( $billing_info['last_payment'] ) ? null : ( new SubscriptionService() )->get_reactivated_status( $member_subscription );
+	}
+
+	/**
+	 * Whether PayPal reports a declined payment newer than the last successful one.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $billing_info A PayPal subscription's billing_info.
+	 *
+	 * @return bool
+	 */
+	private function has_unpaid_decline( $billing_info ) {
+		$declined_at = strtotime( (string) ( $billing_info['last_failed_payment']['time'] ?? '' ) );
+
+		return $declined_at && $declined_at > strtotime( (string) ( $billing_info['last_payment']['time'] ?? '' ) );
+	}
+
+	/**
+	 * Whether a failed payment is a renewal of a paid membership that PayPal will retry (Payment Retry enabled).
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array  $member_subscription    Local subscription row.
+	 * @param string $paypal_subscription_id PayPal subscription the event is about.
+	 * @param array  $billing_info           The event's billing_info.
+	 *
+	 * @return bool
+	 */
+	private function is_retried_renewal( $member_subscription, $paypal_subscription_id, $billing_info ) {
+		return ur_string_to_bool( get_option( 'user_registration_payment_retry_enabled', 'no' ) )
+			&& (string) ( $member_subscription['subscription_id'] ?? '' ) === $paypal_subscription_id
+			&& in_array( $member_subscription['status'] ?? '', array( 'active', 'expired' ), true )
+			&& ! empty( $billing_info['last_payment'] );
+	}
+
+	/**
+	 * Apply "User Status During Retry" to a failed renewal and email the member. Never restores lost access.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int   $member_id           Member ID.
+	 * @param array $member_subscription Local subscription row.
+	 * @param array $billing_info        The event's billing_info.
+	 *
+	 * @return bool False when PayPal cannot be asked or the status not saved, so the event is delivered again.
+	 */
+	private function handle_failed_renewal( $member_id, $member_subscription, $billing_info ) {
+		// Events can arrive late or out of order, so only PayPal's current answer may change access.
+		$retrying = $this->is_retrying_payment( $member_subscription['subscription_id'] );
+		if ( is_wp_error( $retrying ) ) {
+			return false;
+		}
+		if ( ! $retrying ) {
+			return true;
+		}
+
+		$status = $member_subscription['status'];
+
+		if ( 'active' === $status && 'expired' === get_option( 'user_registration_payment_retry_user_status', 'active' ) ) {
+			$status = 'expired';
+			if ( false === $this->members_subscription_repository->update( $member_subscription['ID'], array( 'status' => $status ) ) ) {
+				PaymentGatewayLogging::log_error( 'paypal', sprintf( '[Member ID #%s] Failed renewal: could not write status %s.', $member_id, $status ), array( 'error_code' => 'SUBSCRIPTION_WRITE_FAILED' ) );
+				return false;
+			}
+
+			do_action(
+				'ur_membership_subscription_event_triggered',
+				array(
+					'subscription_id' => $member_subscription['ID'],
+					'member_id'       => $member_id,
+					'event_type'      => 'expired',
+					'meta'            => array(
+						'membership_id' => $member_subscription['item_id'],
+						'mode'          => 'expiry',
+					),
+				)
+			);
+		}
+
+		PaymentGatewayLogging::log_general(
+			'paypal',
+			sprintf( '[Member ID #%s] PayPal renewal payment failed and will be retried; membership status during retry: %s.', $member_id, $status ),
+			'notice'
+		);
+
+		// A redelivered event describes the same decline, so it is not announced twice.
+		$notice_key  = self::FAILED_NOTICE_META_PREFIX . $member_subscription['ID'];
+		$declined_at = sanitize_text_field( $billing_info['last_failed_payment']['time'] ?? '' );
+		if ( '' === $declined_at || get_user_meta( $member_id, $notice_key, true ) !== $declined_at ) {
+			$this->send_payment_retry_email( 'payment_retry_failed', $member_id, $member_subscription );
+			update_user_meta( $member_id, $notice_key, $declined_at );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Send the final notice when PayPal suspends a subscription over failed payments (Payment Retry enabled).
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int   $member_id           Member ID.
+	 * @param array $member_subscription Local subscription row as it was before the suspension was saved.
+	 * @param array $billing_info        The event's billing_info.
+	 *
+	 * @return void
+	 */
+	private function maybe_send_final_notice( $member_id, $member_subscription, $billing_info ) {
+		// A member's own cancellation also suspends at PayPal, so that one gets no payment-failure notice.
+		if ( 'canceled' !== ( $member_subscription['status'] ?? '' )
+			&& ! empty( $billing_info['failed_payments_count'] )
+			&& ur_string_to_bool( get_option( 'user_registration_payment_retry_enabled', 'no' ) )
+			&& ! get_user_meta( $member_id, 'urm_pending_cancel_' . $member_subscription['ID'], true )
+		) {
+			$this->send_payment_retry_email( 'payment_retry_cancel', $member_id, $member_subscription );
+		}
+	}
+
+	/**
+	 * Send one of the Payment Retry emails for a subscription.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $email_type          'payment_retry_failed' or 'payment_retry_cancel'.
+	 * @param int    $member_id           Member ID.
+	 * @param array  $member_subscription Local subscription row.
+	 *
+	 * @return void
+	 */
+	private function send_payment_retry_email( $email_type, $member_id, $member_subscription ) {
+		$membership = $this->membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
+
+		( new EmailService() )->send_email(
+			array(
+				'subscription'     => $member_subscription,
+				'order'            => $this->orders_repository->get_order_by_subscription( $member_subscription['ID'] ),
+				'membership_metas' => ! empty( $membership['meta_value'] ) ? (array) wp_unslash( json_decode( $membership['meta_value'], true ) ) : array(),
+				'member_id'        => $member_id,
+			),
+			$email_type
+		);
+	}
+
+	/**
 	 * Handle subscription-related REST webhook.
 	 *
 	 * @param string $event_type
@@ -2822,7 +3046,9 @@ class NewPaypalService {
 				return false;
 			}
 
-			return $this->process_subscription_webhook_event( $event_type, $member_id, $subscription_row_id, $paypal_subscription_id, $member_subscription, $parsed );
+			$billing_info = isset( $resource['billing_info'] ) && is_array( $resource['billing_info'] ) ? $resource['billing_info'] : array();
+
+			return $this->process_subscription_webhook_event( $event_type, $member_id, $subscription_row_id, $paypal_subscription_id, $member_subscription, $parsed, $billing_info );
 		} finally {
 			if ( true === $lock ) {
 				$this->members_subscription_repository->release_lock( $lock_name );
@@ -2839,10 +3065,11 @@ class NewPaypalService {
 	 * @param string $paypal_subscription_id PayPal subscription ID the event is about.
 	 * @param array  $member_subscription    Row data, freshly read under the lock.
 	 * @param array  $parsed                 The event's custom_id, parsed.
+	 * @param array  $billing_info           The event's billing_info.
 	 *
 	 * @return bool
 	 */
-	private function process_subscription_webhook_event( $event_type, $member_id, $subscription_row_id, $paypal_subscription_id, $member_subscription, $parsed = array() ) {
+	private function process_subscription_webhook_event( $event_type, $member_id, $subscription_row_id, $paypal_subscription_id, $member_subscription, $parsed = array(), $billing_info = array() ) {
 		if ( ! $this->is_current_paypal_subscription( $member_subscription, $member_id, $paypal_subscription_id, $event_type ) ) {
 			PaymentGatewayLogging::log_general(
 				'paypal',
@@ -2858,6 +3085,10 @@ class NewPaypalService {
 				'notice'
 			);
 			return true;
+		}
+
+		if ( 'BILLING.SUBSCRIPTION.PAYMENT.FAILED' === $event_type && $this->is_retried_renewal( $member_subscription, $paypal_subscription_id, $billing_info ) ) {
+			return $this->handle_failed_renewal( $member_id, $member_subscription, $billing_info );
 		}
 
 		$status_map = array(
@@ -2914,6 +3145,20 @@ class NewPaypalService {
 			}
 		}
 
+		// An activation collects no declined renewal, whatever status earlier events have left on the row.
+		if ( 'BILLING.SUBSCRIPTION.ACTIVATED' === $event_type && 'active' === $new_status && 'active' !== $current_status && ! $is_new_subscription ) {
+			$unpaid_status = $this->get_unpaid_activation_status( $member_subscription, $paypal_subscription_id );
+			if ( is_wp_error( $unpaid_status ) ) {
+				return false; // An unanswered lookup asks PayPal to deliver the event again.
+			}
+			if ( '' === $unpaid_status ) {
+				return true;
+			}
+			if ( null !== $unpaid_status ) {
+				$new_status = $unpaid_status;
+			}
+		}
+
 		// Only our confirmed cancellation is expected. An abandoned checkout or a suspension is not.
 		if ( ! $is_new_subscription && 'BILLING.SUBSCRIPTION.CANCELLED' === $event_type ) {
 			$expected = $this->is_expected_scheduled_cancellation( $member_id, $member_subscription['ID'], $paypal_subscription_id );
@@ -2935,6 +3180,10 @@ class NewPaypalService {
 		) ) {
 			PaymentGatewayLogging::log_error( 'paypal', sprintf( '[Member ID #%s] Subscription webhook: failed to write status %s.', $member_id, $new_status ), array( 'error_code' => 'SUBSCRIPTION_WRITE_FAILED' ) );
 			return false;
+		}
+
+		if ( 'BILLING.SUBSCRIPTION.SUSPENDED' === $event_type ) {
+			$this->maybe_send_final_notice( $member_id, $member_subscription, $billing_info );
 		}
 
 		// A buyer who never returns from PayPal leaves the upgrade to this event; only the checkout that created this PayPal subscription may finish it.
@@ -3009,6 +3258,15 @@ class NewPaypalService {
 						);
 					}
 				} else {
+					// Keeping access while a renewal is retried does not pay its open order, whatever the row says.
+					$billing_info = $this->get_retrying_billing_info( $paypal_subscription_id );
+					if ( is_wp_error( $billing_info ) ) {
+						return false;
+					}
+					if ( ! empty( $billing_info['last_payment'] ) ) {
+						return true;
+					}
+
 					// Redirect was missed — webhook acting as fallback to complete the order.
 					PaymentGatewayLogging::log_general(
 						'paypal',
@@ -3376,6 +3634,11 @@ class NewPaypalService {
 				)
 			);
 			return false;
+		}
+
+		// A replayed or late-recorded older sale must not undo a decline PayPal reports after the last payment.
+		if ( ur_string_to_bool( get_option( 'user_registration_payment_retry_enabled', 'no' ) ) && $this->has_unpaid_decline( $remote['billing_info'] ?? array() ) ) {
+			return true;
 		}
 
 		$awaiting_payment = get_user_meta( $membership_subscription['user_id'], self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id, true );
@@ -5062,6 +5325,25 @@ class NewPaypalService {
 				}
 			}
 
+			// PayPal stays ACTIVE while it retries, so a listed ACTIVE is not proof that the renewal was paid.
+			$is_unpaid = false;
+			if ( 'active' === $paypal_status && ! in_array( $local_status, array( 'active', 'trial' ), true ) ) {
+				$unpaid_status = $this->get_unpaid_activation_status( $subscription, $paypal_subscription_id );
+				if ( is_wp_error( $unpaid_status ) ) {
+					$this->backfill_failed = true;
+					++$count_errors;
+					continue;
+				}
+				if ( '' === $unpaid_status ) {
+					++$count_skipped;
+					continue;
+				}
+				if ( null !== $unpaid_status ) {
+					$paypal_status = $unpaid_status;
+					$is_unpaid     = true;
+				}
+			}
+
 			// A trial row is PayPal-active too; rewriting it to 'active' would drop the trial state and its dates.
 			if ( $paypal_status === $local_status || ( 'trial' === $local_status && 'active' === $paypal_status ) ) {
 				$logger->info(
@@ -5146,7 +5428,7 @@ class NewPaypalService {
 			$update_data       = array( 'status' => $paypal_status );
 			$next_billing_time = isset( $resource['billing_info']['next_billing_time'] ) ? $resource['billing_info']['next_billing_time'] : null;
 
-			if ( ! empty( $next_billing_time ) ) {
+			if ( ! empty( $next_billing_time ) && ! $is_unpaid ) {
 				try {
 					$dt        = new \DateTime( $next_billing_time );
 					$formatted = $dt->format( 'Y-m-d H:i:s' );
@@ -5208,8 +5490,13 @@ class NewPaypalService {
 				'success'
 			);
 
+			// A missed SUSPENDED webhook must still tell the member their payments failed.
+			if ( $rows_affected && 'SUSPENDED' === strtoupper( $paypal_raw_status ) ) {
+				$this->maybe_send_final_notice( $user_id, $subscription, (array) ( $resource['billing_info'] ?? array() ) );
+			}
+
 			// Complete a zero-dollar or trial order; paid orders remain pending until run_missed_payment_backfill supplies the real sale ID.
-			if ( 'active' === $paypal_status && 'active' !== $local_status ) {
+			if ( 'active' === $paypal_status && 'active' !== $local_status && ! $is_unpaid ) {
 				$pending_order = $this->orders_repository->get_pending_order_for_item( $local_sub_id, $subscription['item_id'] );
 				$is_free_order = ! empty( $pending_order ) && ( (float) ( $pending_order['total_amount'] ?? 0 ) <= 0 || 'on' === ( $pending_order['trial_status'] ?? '' ) );
 				if ( $is_free_order ) {

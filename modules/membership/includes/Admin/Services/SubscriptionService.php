@@ -21,6 +21,16 @@ use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 
 class SubscriptionService {
 
+	/** Days after the billing date that PayPal's retries within the cycle are over: two, 5 days apart, plus a day to report. */
+	const PAYPAL_RETRY_WINDOW_DAYS = 11;
+
+	/**
+	 * PayPal subscription ID => answer of is_retrying_payment() during this run.
+	 *
+	 * @var array
+	 */
+	private $paypal_retrying = array();
+
 	protected $members_subscription_repository, $members_orders_repository, $membership_repository, $orders_repository, $subscription_repository;
 
 	public function __construct() {
@@ -1560,6 +1570,10 @@ class SubscriptionService {
 		// Look back a window (not a single day) and dedupe per subscription, so a late status flip,
 		// cron-order drift, or a missed cron day can't permanently skip the ended email.
 		$lookback_days = (int) apply_filters( 'urm_ended_email_lookback_days', 7 );
+		// A PayPal renewal's ended email can be held for the retry window, so look back that much further.
+		if ( ur_string_to_bool( get_option( 'user_registration_payment_retry_enabled', 'no' ) ) ) {
+			$lookback_days += self::PAYPAL_RETRY_WINDOW_DAYS;
+		}
 		$check_date    = ( new \DateTime( "-{$lookback_days} days" ) )->format( 'Y-m-d H:i:s' );
 		$subscriptions = $this->members_subscription_repository->get_expired_subscriptions( $check_date );
 
@@ -1570,6 +1584,12 @@ class SubscriptionService {
 		foreach ( $subscriptions as $subscription ) {
 			$sent_key = 'urm_ended_email_sent_' . ( $subscription['subscription_id'] ?? '' );
 			if ( get_user_meta( $subscription['member_id'], $sent_key, true ) ) {
+				continue;
+			}
+			// PayPal may still collect a renewal it is retrying, so that membership has not ended yet.
+			if ( $this->is_within_paypal_retry_window( $subscription['expiry_date'] ?? '' )
+				&& true === ( new NewPaypalService() )->is_retrying_payment( $subscription['gateway_subscription_id'] ?? '' )
+			) {
 				continue;
 			}
 			$email_service->send_email( $subscription, 'membership_ended' );
@@ -1655,6 +1675,15 @@ class SubscriptionService {
 				}
 			}
 
+			// A declined PayPal renewal is retried by PayPal; hold expiry meanwhile if members stay active.
+			if ( ! $pending_cancel_meta && $this->is_held_for_paypal_retry( $subscription_id ) ) {
+				ur_get_logger()->notice(
+					sprintf( '[Member ID #%d] Expiration held - PayPal is still retrying the renewal payment', $user_id ),
+					array( 'source' => 'urm-membership-expiration' )
+				);
+				continue;
+			}
+
 			// A pending-cancel subscription reaching its date is a cancellation, not a natural expiry.
 			$new_status    = $pending_cancel_meta ? 'canceled' : 'expired';
 			$update_result = $this->members_subscription_repository->update( $subscription_id, array( 'status' => $new_status ) );
@@ -1718,6 +1747,92 @@ class SubscriptionService {
 
 
 	/**
+	 * Whether an Active member is kept past the billing date while PayPal retries the declined renewal.
+	 *
+	 * Bounded by PayPal's retries within the billing cycle: it keeps the subscription open for further cycles.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $subscription_id Local subscription row ID.
+	 *
+	 * @return bool
+	 */
+	public function is_held_for_paypal_retry( $subscription_id ) {
+		if ( 'active' !== get_option( 'user_registration_payment_retry_user_status', 'active' ) ) {
+			return false;
+		}
+
+		$subscription = $this->members_subscription_repository->retrieve( $subscription_id );
+
+		if ( empty( $subscription )
+			|| 'active' !== ( $subscription['status'] ?? '' )
+			|| ! $this->is_within_paypal_retry_window( $subscription['expiry_date'] ?? '' )
+		) {
+			return false;
+		}
+
+		$retrying = ( new NewPaypalService() )->is_retrying_payment( $subscription['subscription_id'] ?? '' );
+
+		if ( ! is_wp_error( $retrying ) ) {
+			return $retrying;
+		}
+
+		// PayPal cannot be asked: keep only a member it already reported a decline for on this billing date.
+		$declined_at = strtotime( (string) get_user_meta( $subscription['user_id'], NewPaypalService::FAILED_NOTICE_META_PREFIX . $subscription_id, true ) );
+
+		return $declined_at && $declined_at > strtotime( $subscription['expiry_date'] ) - DAY_IN_SECONDS;
+	}
+
+	/**
+	 * Whether PayPal still has a declined renewal open, so it will charge again unless the member cancels.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $subscription_id Local subscription row ID.
+	 *
+	 * @return bool
+	 */
+	public function is_paypal_retry_open( $subscription_id ) {
+		$subscription = $this->members_subscription_repository->retrieve( $subscription_id );
+
+		return true === ( new NewPaypalService() )->is_retrying_payment( $subscription['subscription_id'] ?? '' );
+	}
+
+	/**
+	 * Local status for a resumed subscription: resuming it does not collect a renewal that is still unpaid.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $subscription Local subscription row.
+	 *
+	 * @return string 'active', or 'expired' when the unpaid renewal no longer keeps access.
+	 */
+	public function get_reactivated_status( $subscription ) {
+		$expiry_date = (string) ( $subscription['expiry_date'] ?? '' );
+		$retrying    = ( new NewPaypalService() )->is_retrying_payment( $subscription['subscription_id'] ?? '' );
+
+		// An unanswered lookup keeps a member whose paid period has not ended yet.
+		if ( false === $retrying || ( is_wp_error( $retrying ) && strtotime( $expiry_date ) > time() ) ) {
+			return 'active';
+		}
+
+		return 'active' === get_option( 'user_registration_payment_retry_user_status', 'active' ) && $this->is_within_paypal_retry_window( $expiry_date ) ? 'active' : 'expired';
+	}
+
+	/**
+	 * Whether a billing date is recent enough for PayPal's retries within that cycle to still be running.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $expiry_date The subscription's billing date.
+	 *
+	 * @return bool
+	 */
+	private function is_within_paypal_retry_window( $expiry_date ) {
+		return strtotime( (string) $expiry_date ) > time() - self::PAYPAL_RETRY_WINDOW_DAYS * DAY_IN_SECONDS;
+	}
+
+	/**
 	 * Callback for payment retry check.
 	 */
 	public function daily_payment_retry_check() {
@@ -1741,6 +1856,16 @@ class SubscriptionService {
 	 * Payment retry callback for a failed attempt.
 	 */
 	public function failed_payment_retry_callback( $subscription ) {
+		// PayPal retries a declined renewal by itself; the plugin's retry count must not cancel it first.
+		// Asked once per subscription: the retry query returns a row for every order, whichever gateway took it.
+		$paypal_id = (string) ( $subscription['sub_id'] ?? '' );
+		if ( ! isset( $this->paypal_retrying[ $paypal_id ] ) ) {
+			$this->paypal_retrying[ $paypal_id ] = ( new NewPaypalService() )->is_retrying_payment( $paypal_id );
+		}
+		if ( false !== $this->paypal_retrying[ $paypal_id ] ) {
+			return;
+		}
+
 		$retry_count     = (int) get_user_meta( $subscription['member_id'], 'urm_is_payment_retrying', true );
 		$max_retry_count = (int) get_option( 'user_registration_payment_retry_count', 3 );
 

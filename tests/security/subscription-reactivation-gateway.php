@@ -23,6 +23,8 @@ function get_user_meta() {
 class SubscriptionService {
 	public function reactivate_subscription() {
 		return $GLOBALS['gateway_result']; }
+	public function get_reactivated_status() {
+		return $GLOBALS['reactivated_status'] ?? 'active'; }
 }
 
 class OrdersDouble {
@@ -85,3 +87,7 @@ security_assert( 'Failed to reactivate subscription with payment gateway.' === $
 
 list( $result, $updates ) = run_reactivation( new stdClass(), 'completed' );
 security_assert( false === $result['status'] && array() === $updates, 'A non-array gateway response is treated as a refusal' );
+
+$GLOBALS['reactivated_status'] = 'expired';
+list( $result, $updates )      = run_reactivation( array( 'status' => true ), 'completed' );
+security_assert( true === $result['status'] && 'expired' === $updates[0]['status'], 'A completed last order does not restore access the service says is unpaid' );

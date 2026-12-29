@@ -53,7 +53,7 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 						$is_delayed            = ! empty( $data['delayed_until'] );
 						$user_id               = get_current_user_id();
 						$is_renewing           = isset( $data['is_renewing'] ) ? $data['is_renewing'] : ur_string_to_bool( get_user_meta( $user_id, 'urm_is_member_renewing', true ) );
-						$is_membership_expired = $subscription_service->is_user_membership_expired( $user_id, $membership['subscription_id'] );
+						$is_membership_expired = $subscription_service->is_user_membership_expired( $user_id, $membership['subscription_id'] ) && ! $subscription_service->is_held_for_paypal_retry( $membership['subscription_id'] );
 						$pending_cancel_date   = get_user_meta( $user_id, 'urm_pending_cancel_' . $membership['subscription_id'], true );
 						$team_id               = '';
 						$is_user_team_member   = false;
@@ -259,7 +259,8 @@ $current_url = get_permalink( get_option( 'user_registration_myaccount_page_id' 
 											endif;
 											?>
 											<?php
-											if ( 'canceled' !== $membership['status'] && ! $pending_cancel_date && ! $is_membership_expired ) {
+											// An expired member PayPal is still retrying must be able to stop the next charge.
+											if ( 'canceled' !== $membership['status'] && ! $pending_cancel_date && ( ! $is_membership_expired || $subscription_service->is_paypal_retry_open( $membership['subscription_id'] ) ) ) {
 												$buttons[] = '<a class="ur-account-action-link membership-tab-btn cancel-membership-button" data-id="' . esc_attr( $membership['subscription_id'] ?? '' ) . '"><svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24">
   <path d="M18.05 4.335a1.143 1.143 0 1 1 1.615 1.616L5.951 19.665a1.143 1.143 0 1 1-1.616-1.616L18.049 4.335Z"/>
   <path d="M4.335 4.335a1.143 1.143 0 0 1 1.616 0l13.714 13.714a1.143 1.143 0 1 1-1.616 1.616L4.335 5.951a1.143 1.143 0 0 1 0-1.616Z"/>
