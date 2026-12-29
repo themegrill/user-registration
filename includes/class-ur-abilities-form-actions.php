@@ -25,6 +25,14 @@ class UR_Abilities_Form_Actions {
 		}
 
 		if ( $post->post_status !== $input['status'] ) {
+			if ( 'draft' === $input['status'] ) {
+				$unused = self::unused_form( $post );
+
+				if ( is_wp_error( $unused ) ) {
+					return $unused;
+				}
+			}
+
 			// The fields are JSON in the post content, which the HTML filter for the AI user would break.
 			UR_Abilities_Common::save_without_html_filter(
 				function () use ( $post, $input ) {
@@ -51,6 +59,7 @@ class UR_Abilities_Form_Actions {
 	 */
 	public static function preview_set_form_status( $input ) {
 		$post = self::form( $input['form_id'] );
+		$post = is_wp_error( $post ) ? $post : self::unused_form( $post );
 
 		if ( is_wp_error( $post ) ) {
 			return $post;
@@ -108,7 +117,9 @@ class UR_Abilities_Form_Actions {
 			}
 		);
 
-		return $trashed ? self::summary( get_post( $post->ID ) ) : UR_Abilities_Error::failed( 'ur_abilities_update_failed', __( 'Something went wrong, please try again later', 'user-registration' ) );
+		$after = get_post( $post->ID );
+
+		return $trashed && $after && 'trash' === $after->post_status ? self::summary( $after ) : UR_Abilities_Error::failed( 'ur_abilities_update_failed', __( 'Something went wrong, please try again later', 'user-registration' ) );
 	}
 
 	/**
@@ -260,28 +271,59 @@ class UR_Abilities_Form_Actions {
 	}
 
 	/**
-	 * Find a form that is safe to trash: not the default one and not shown anywhere.
+	 * Find a form that can be moved to the trash and restored.
 	 *
 	 * @param int $id Form ID.
 	 * @return WP_Post|WP_Error
 	 */
 	private static function trashable_form( $id ) {
-		global $wpdb;
-
 		$post = self::form( $id );
 
 		if ( is_wp_error( $post ) ) {
 			return $post;
 		}
 
-		if ( (int) get_option( 'user_registration_default_form_page_id' ) === $post->ID ) {
-			return UR_Abilities_Error::conflict( 'ur_abilities_form_in_use', __( 'This is the default registration form, so it cannot be trashed.', 'user-registration' ) );
+		// With the trash turned off, WordPress deletes for good instead.
+		if ( defined( 'EMPTY_TRASH_DAYS' ) && ! EMPTY_TRASH_DAYS ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_trash_disabled', __( 'The trash is turned off on this site, so the form would be deleted for good. Delete it on the forms screen instead.', 'user-registration' ) );
 		}
 
-		// The LIKE only narrows the list; shows_form() decides, so form 1 does not match form 12.
+		return self::unused_form( $post );
+	}
+
+	/**
+	 * Check that the site does not rely on a form: it is not the default one, not the only published one and not shown on a page or post.
+	 *
+	 * Page builder widgets are not checked.
+	 *
+	 * @param WP_Post $post Form.
+	 * @return WP_Post|WP_Error
+	 */
+	private static function unused_form( $post ) {
+		global $wpdb;
+
+		if ( (int) get_option( 'user_registration_default_form_page_id' ) === $post->ID || (int) get_option( 'user_registration_registration_form' ) === $post->ID ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_form_in_use', __( 'This is the default registration form, so it has to stay published.', 'user-registration' ) );
+		}
+
+		$others = get_posts(
+			array(
+				'post_type'   => 'user_registration',
+				'post_status' => 'publish',
+				'exclude'     => array( $post->ID ),
+				'numberposts' => 1,
+				'fields'      => 'ids',
+			)
+		);
+
+		if ( ! $others ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_form_in_use', __( 'The site needs at least one published registration form.', 'user-registration' ) );
+		}
+
+		// The LIKE only narrows the list; shows_form() decides.
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				"SELECT post_title, post_content FROM {$wpdb->posts} WHERE post_status IN ( 'publish', 'private' ) AND post_type <> 'revision' AND ( post_content LIKE %s OR post_content LIKE %s )",
+				"SELECT post_title, post_content FROM {$wpdb->posts} WHERE post_status IN ( 'publish', 'private', 'future' ) AND post_type <> 'revision' AND ( post_content LIKE %s OR post_content LIKE %s )",
 				'%' . $wpdb->esc_like( 'user_registration_form' ) . '%',
 				'%' . $wpdb->esc_like( 'user-registration/registration-form' ) . '%'
 			)
@@ -305,7 +347,37 @@ class UR_Abilities_Form_Actions {
 	 * @return bool
 	 */
 	private static function shows_form( $content, $id ) {
-		return 1 === preg_match( '/(\[user_registration_form\s+id=["\']?|wp:user-registration\/registration-form\s+\{[^}]*"formId":"?)' . (int) $id . '(?!\d)/', $content );
+		preg_match_all( '/' . get_shortcode_regex( array( 'user_registration_form' ) ) . '/', $content, $found );
+
+		foreach ( $found[3] as $text ) {
+			$atts = (array) shortcode_parse_atts( $text );
+
+			// Without an id the shortcode shows the form saved in this option.
+			if ( (int) ( ! empty( $atts['id'] ) ? $atts['id'] : get_option( 'user_registration_registration_form' ) ) === (int) $id ) {
+				return true;
+			}
+		}
+
+		return has_blocks( $content ) && self::has_form_block( parse_blocks( $content ), $id );
+	}
+
+	/**
+	 * Whether a list of blocks, or any block inside them, is the form block for a form.
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @param int   $id     Form ID.
+	 * @return bool
+	 */
+	private static function has_form_block( $blocks, $id ) {
+		foreach ( $blocks as $block ) {
+			$match = 'user-registration/registration-form' === $block['blockName'] && (int) ( $block['attrs']['formId'] ?? 0 ) === (int) $id;
+
+			if ( $match || self::has_form_block( $block['innerBlocks'], $id ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

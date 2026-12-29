@@ -260,3 +260,5 @@ security_assert( is_wp_error( $blocked ) && 'ur_ai_user_no_login' === $blocked->
 security_assert( $admin === UR_Abilities_Role::refuse_password_login( $admin ), 'Everyone else signs in as before' );
 $already = new WP_Error( 'wrong_password' );
 security_assert( $already === UR_Abilities_Role::refuse_password_login( $already ), 'A sign-in that already failed is left as it was' );
+
+security_assert( UR_Abilities_Role::is_lendable( 'edit_pages' ) && UR_Abilities_Role::is_lendable( 'publish_pages' ) && ! UR_Abilities_Role::is_lendable( 'delete_pages' ), 'Pages can be edited and published for embed-form, never deleted' );

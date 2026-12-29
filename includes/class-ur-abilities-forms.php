@@ -589,7 +589,7 @@ class UR_Abilities_Forms {
 	}
 
 	/**
-	 * Read a field's conditional logic.
+	 * Read a field's conditional logic, keeping how its rules are grouped.
 	 *
 	 * @param object $field Field.
 	 * @return array
@@ -602,30 +602,64 @@ class UR_Abilities_Forms {
 			'match'   => '',
 			'rules'   => array(),
 		);
-		$map     = $result['enabled'] && isset( $setting->cl_map ) ? json_decode( $setting->cl_map, true ) : null;
+
+		if ( ! $result['enabled'] ) {
+			return $result;
+		}
+
+		// Rules saved by older versions are converted the way the addon converts them.
+		if ( ! isset( $setting->cl_map ) && class_exists( 'URCL_Field_Settings' ) ) {
+			$setting = URCL_Field_Settings::migrate_to_logic_map_schema( (object) array( 'advance_setting' => clone $setting ) )->advance_setting;
+		}
+
+		$map = isset( $setting->cl_map ) ? json_decode( is_string( $setting->cl_map ) ? $setting->cl_map : wp_json_encode( $setting->cl_map ), true ) : null;
 
 		if ( empty( $map['logic_map']['conditions'] ) ) {
 			return $result;
 		}
 
-		$groups           = $map['logic_map']['conditions'];
-		$gate             = 1 === count( $groups ) ? ( $groups[0]['logic_gate'] ?? '' ) : '';
-		$result['action'] = (string) ( $map['action'] ?? '' );
-		// The builder allows nested groups; those are reported as mixed rather than flattened into one answer.
-		$result['match'] = count( $groups ) > 1 ? 'mixed' : ( 'AND' === $gate ? 'all' : 'any' );
+		$root = $map['logic_map'];
 
-		foreach ( $groups as $group ) {
-			foreach ( $group['conditions'] ?? array() as $rule ) {
-				$value             = $rule['value'] ?? '';
-				$result['rules'][] = array(
-					'field_name' => (string) ( $rule['triggerer_id'] ?? '' ),
-					'operator'   => (string) ( $rule['operator'] ?? '' ),
-					'value'      => wp_strip_all_tags( is_array( $value ) ? implode( ', ', $value ) : (string) $value ),
-				);
-			}
+		// The builder wraps a plain list of rules in one extra group.
+		if ( 1 === count( $root['conditions'] ) && isset( $root['conditions'][0]['conditions'] ) ) {
+			$root = $root['conditions'][0];
 		}
 
+		$group            = self::conditional_logic_group( $root );
+		$result['action'] = (string) ( $map['action'] ?? '' );
+		$result['match']  = $group['match'];
+		$result['rules']  = $group['rules'];
+
 		return $result;
+	}
+
+	/**
+	 * Read one group of conditional logic rules.
+	 *
+	 * @param array $group Group from the logic map.
+	 * @return array match, and rules that are each a field rule or another group.
+	 */
+	private static function conditional_logic_group( $group ) {
+		$rules = array();
+
+		foreach ( (array) ( $group['conditions'] ?? array() ) as $rule ) {
+			if ( isset( $rule['conditions'] ) ) {
+				$rules[] = self::conditional_logic_group( $rule );
+				continue;
+			}
+
+			$value   = $rule['value'] ?? '';
+			$rules[] = array(
+				'field_name' => (string) ( $rule['triggerer_id'] ?? '' ),
+				'operator'   => (string) ( $rule['operator'] ?? '' ),
+				'value'      => wp_strip_all_tags( is_array( $value ) ? implode( ', ', $value ) : (string) $value ),
+			);
+		}
+
+		return array(
+			'match' => 'AND' === ( $group['logic_gate'] ?? '' ) ? 'all' : 'any',
+			'rules' => $rules,
+		);
 	}
 
 	/**

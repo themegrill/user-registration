@@ -408,13 +408,6 @@ class UR_Abilities {
 			)
 		);
 		$detail                         = $form;
-		$rule                           = self::object_schema(
-			array(
-				'field_name' => $string,
-				'operator'   => $string,
-				'value'      => $string,
-			)
-		);
 		$detail['properties']['fields'] = array(
 			'type'  => 'array',
 			'items' => self::object_schema(
@@ -432,9 +425,10 @@ class UR_Abilities {
 							'enabled' => array( 'type' => 'boolean' ),
 							'action'  => $string,
 							'match'   => $string,
+							// Each item is a field rule, or a group with its own match and rules.
 							'rules'   => array(
 								'type'  => 'array',
-								'items' => $rule,
+								'items' => array( 'type' => 'object' ),
 							),
 						)
 					),
@@ -935,7 +929,7 @@ class UR_Abilities {
 					),
 					'set-form-status'             => array(
 						'label'       => __( 'Publish or unpublish form', 'user-registration' ),
-						'description' => __( 'Publish a registration form, or turn it back into a draft. Turning it into a draft asks for confirmation.', 'user-registration' ),
+						'description' => __( 'Publish a registration form, or turn it back into a draft. Turning it into a draft asks for confirmation, and is refused for a form the site relies on, like trash-form.', 'user-registration' ),
 						'level'       => 'write',
 						'idempotent'  => true,
 						'input'       => array(
@@ -956,7 +950,7 @@ class UR_Abilities {
 					),
 					'trash-form'                  => array(
 						'label'       => __( 'Trash registration form', 'user-registration' ),
-						'description' => __( 'Move a registration form to the trash, where it can be restored. The default form and forms shown on a page are refused.', 'user-registration' ),
+						'description' => __( 'Move a registration form to the trash, where it can be restored. The default form, the only published form and forms shown on a page or post by shortcode or block are refused. Page builder widgets are not checked.', 'user-registration' ),
 						'level'       => 'delete',
 						'input'       => array( 'form_id' => $id ),
 						'required'    => array( 'form_id' ),
