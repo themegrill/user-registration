@@ -291,11 +291,13 @@ class PaymentService {
 
 		$mollie = new MollieService();
 
-		// Renew Manually takes a one-time payment, so nothing bills again on its own. Trials and 100% coupons
-		// keep the subscription flow: they have nothing to charge today.
-		$is_automatic = 'automatic' === get_option( 'user_registration_renewal_behaviour', 'automatic' )
-			|| ( isset( $data['trial_status'] ) && ur_string_to_bool( $data['trial_status'] ) )
-			|| (float) $data['amount'] <= 0;
+		// Renew Manually takes a one-time payment, so nothing bills again on its own and there is no free trial.
+		// A 100% coupon keeps the subscription flow: it has nothing to charge today.
+		$renews_automatically = 'automatic' === get_option( 'user_registration_renewal_behaviour', 'automatic' );
+		if ( ! $renews_automatically ) {
+			$data['trial_status'] = 'off';
+		}
+		$is_automatic = $renews_automatically || (float) $data['amount'] <= 0;
 
 		if ( 'subscription' === $data['type'] && $is_automatic ) {
 			$success_params = $mollie->mollie_process_subscription_payment( $data, $member_id, $success_params, true, $response_data );
