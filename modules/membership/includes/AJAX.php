@@ -2382,7 +2382,10 @@ class AJAX {
 			);
 		}
 
-		$renew_membership = $subscription_service->renew_membership( $user, $selected_pg, $membership_id, $team_id );
+		// Nonce checked at the top of this handler.
+		$ur_authorize_data = isset( $_POST['ur_authorize_data'] ) ? array_map( 'sanitize_text_field', (array) wp_unslash( $_POST['ur_authorize_data'] ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+		$renew_membership = $subscription_service->renew_membership( $user, $selected_pg, $membership_id, $team_id, $ur_authorize_data );
 
 		$response = $renew_membership['response'];
 		if ( $response['status'] ) {

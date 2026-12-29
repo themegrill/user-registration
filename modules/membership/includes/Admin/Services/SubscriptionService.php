@@ -1338,7 +1338,17 @@ class SubscriptionService {
 		return $subscription_data;
 	}
 
-	public function renew_membership( $user, $selected_pg, $membership_id, $team_id ) {
+	/**
+	 * Create the renewal order for a membership and start its payment.
+	 *
+	 * @param \WP_User $user              Member renewing.
+	 * @param string   $selected_pg       Payment gateway.
+	 * @param int      $membership_id     Membership plan ID.
+	 * @param int      $team_id           Team ID, 0 when not a team.
+	 * @param array    $ur_authorize_data Authorize.Net card token.
+	 * @return array
+	 */
+	public function renew_membership( $user, $selected_pg, $membership_id, $team_id, $ur_authorize_data = array() ) {
 		$member_id                            = $user->ID;
 		$username                             = $user->user_login;
 		$member_subscription                  = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership_id );
@@ -1399,6 +1409,7 @@ class SubscriptionService {
 			'upgrade'           => false,
 			'subscription_data' => $member_subscription,
 			'order_id'          => $order['ID'],
+			'ur_authorize_net'  => $ur_authorize_data,
 		);
 
 		if ( ! empty( $switched_currency ) && ! empty( $switched_zone_id ) ) {
