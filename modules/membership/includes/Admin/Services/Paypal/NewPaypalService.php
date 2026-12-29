@@ -215,7 +215,7 @@ class NewPaypalService {
 		}
 
 		// Upgrade to a subscription plan: prorated first cycle, then full price (scheduled downgrades bill at delayed_until instead).
-		if ( $context['is_upgrading'] && ! empty( $context['response_data']['chargeable_amount'] ) && $context['is_subscription'] ) {
+		if ( $context['is_upgrading'] && ! empty( $context['response_data']['chargeable_amount'] ) && $context['is_subscription'] && ! empty( $context['is_automatic'] ) ) {
 			return $this->create_paypal_subscription_order( $context );
 		}
 
@@ -224,9 +224,9 @@ class NewPaypalService {
 			return $this->create_paypal_one_time_order( $context );
 		}
 
-		// Automatic subscriptions (and manual first signup) use the Billing Subscriptions API.
-		// Manual renewals are one-time orders — same as legacy `_xclick`.
-		if ( $context['is_subscription'] && ( ! empty( $context['is_automatic'] ) || empty( $context['is_renewing'] ) ) ) {
+		// Only automatic renewal uses the Billing Subscriptions API. Renew Manually pays with one-time orders, like legacy `_xclick`.
+		// A free first signup has nothing to capture, so it keeps the subscription.
+		if ( $context['is_subscription'] && ( ! empty( $context['is_automatic'] ) || ( empty( $context['is_renewing'] ) && (float) $context['final_amount'] <= 0 ) ) ) {
 			return $this->create_paypal_subscription_order( $context );
 		}
 

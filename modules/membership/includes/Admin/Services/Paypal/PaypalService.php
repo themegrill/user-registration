@@ -919,7 +919,12 @@ class PaypalService {
 				)
 			);
 
-			if ( 'paid' === $membership_metas['type'] ) {
+			$is_renewal_payment = 'web_accept' === $txn_type && ! empty( $membership_process['renew'] ) && in_array( $membership_id, $membership_process['renew'] );
+
+			if ( $is_renewal_payment ) {
+				( new SubscriptionService() )->update_subscription_data_for_renewal( $subscription, $membership_metas );
+			} elseif ( 'paid' === $membership_metas['type'] || 'web_accept' === $txn_type ) {
+				// A one-time payment is paid in full and carries no PayPal subscription ID, so it must not overwrite a stored one.
 				$this->members_subscription_repository->update(
 					$subscription_id,
 					array(
@@ -938,7 +943,7 @@ class PaypalService {
 						'new_status'      => 'active',
 						'subscription_id' => $subscription_id,
 						'member_id'       => $member_id,
-						'membership_type' => 'paid',
+						'membership_type' => $membership_metas['type'],
 					)
 				);
 			} else {
