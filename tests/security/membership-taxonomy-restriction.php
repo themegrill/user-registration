@@ -26,9 +26,9 @@ function is_shop() {
 function wc_get_page_id( $page ) {
 	return SHOP_PAGE_ID; }
 function get_post_taxonomies( $post ) {
-	return array( 'category', 'product_cat' ); }
+	return is_object( $post ) && 'page' === $post->post_type ? array() : array( 'category', 'product_cat' ); }
 function get_the_terms( $post, $taxonomy ) {
-	return array( (object) array( 'term_id' => 17 ) ); }
+	return 43 === $post->ID ? array() : array( (object) array( 'term_id' => 17 ) ); }
 function wp_list_pluck( $list, $field ) {
 	return array_column( $list, $field ); }
 function wp_strip_all_tags( $text ) {
@@ -103,6 +103,25 @@ foreach ( array( 'urcr_is_target_post', 'DripRunner::is_target_post' ) as $match
 	security_assert( true === $matcher( array( $nested ), $post ), $matcher . ' must match a nested target.' );
 	security_assert( false === $matcher( array( nested_target( 'category', array( '18' ) ) ), $post ), $matcher . ' must not match another term.' );
 	security_assert( false === $matcher( array( nested_target( 'category', array() ) ), $post ), $matcher . ' must not match an empty term list.' );
+
+	// A rule that does not cover this content must not claim it, or content drip would hold it back.
+	$page     = (object) array(
+		'ID'          => 44,
+		'post_type'   => 'page',
+		'post_status' => 'publish',
+	);
+	$no_terms = (object) array(
+		'ID'          => 43,
+		'post_type'   => 'post',
+		'post_status' => 'publish',
+	);
+	$by_id    = array(
+		'type'  => 'wp_pages',
+		'value' => array( '44' ),
+	);
+	security_assert( false === $matcher( array( $nested ), $page ), $matcher . ' must not match content without the taxonomy.' );
+	security_assert( false === $matcher( array( $nested ), $no_terms ), $matcher . ' must not match content without terms.' );
+	security_assert( true === $matcher( array( $nested, $by_id ), $page ), $matcher . ' must still check the targets after a taxonomy one.' );
 }
 
 // The shop query hides the chosen product categories.
