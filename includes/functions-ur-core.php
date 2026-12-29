@@ -5045,6 +5045,21 @@ if ( ! function_exists( 'ur_captcha_type_has_keys' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_get_effective_captcha_type' ) ) {
+	/**
+	 * Get the captcha type really used: the chosen one when it has keys, else the site-wide one.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string|null $type Captcha type chosen for a form or for login.
+	 *
+	 * @return string
+	 */
+	function ur_get_effective_captcha_type( $type ) {
+		return ur_captcha_type_has_keys( $type ) ? $type : get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
+	}
+}
+
 if ( ! function_exists( 'ur_check_captch_keys' ) ) {
 	/**
 	 * Check the site key and secret key for the selected captcha type, are valid or not.
@@ -6442,6 +6457,14 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 					)
 				);
 			}
+		} elseif ( $recaptcha_enabled ) {
+			$logger->warning(
+				sprintf( '[Form #%d] Captcha is switched on but its keys are missing, so it was not checked.', $form_id ),
+				array(
+					'source'  => 'form-submission',
+					'form_id' => $form_id,
+				)
+			);
 		}
 
 		if ( ! is_user_logged_in() && ! ur_users_can_register() ) {
@@ -9978,7 +10001,7 @@ add_action(
 	function ( $atts ) {
 
 		$form_id        = isset( $atts['id'] ) ? $atts['id'] : 0;
-		$recaptcha_type = ur_get_single_post_meta( $form_id, 'user_registration_form_setting_configured_captcha_type', 'v2' );
+		$recaptcha_type = ur_get_effective_captcha_type( ur_get_single_post_meta( $form_id, 'user_registration_form_setting_configured_captcha_type' ) );
 
 		add_filter(
 			'user_registration_params',
