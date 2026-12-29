@@ -7,6 +7,7 @@
 
 // Test doubles intentionally bypass production-only conventions.
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged
+// phpcs:disable WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 
 require __DIR__ . '/bootstrap.php';
 
@@ -123,3 +124,38 @@ $both  = V2_KEYS + V3_KEYS + array(
 security_assert( 'v2' === $reset( 'v3', $both ), 'Resetting the site-wide type moves to a provider that still has keys' );
 security_assert( null === $reset( 'v2', $both ), 'Resetting another type leaves the site-wide choice alone' );
 security_assert( null === $reset( 'v3', V3_KEYS + array( VERSION_OPTION => 'v3' ) ), 'Nothing to move to when no provider has keys' );
+
+function add_action( $hook, $callback ) {
+	$GLOBALS['actions'][ $hook ] = $callback; }
+function add_filter( $hook, $callback ) {
+	$GLOBALS['param_filters'][] = $callback; }
+function wp_create_nonce() {
+	return 'nonce'; }
+
+// The front-end script must be told the same provider the server renders and checks.
+$source = file_get_contents( dirname( __DIR__, 2 ) . '/' . $core );
+preg_match( "/add_action\(\s*'user_registration_form_shortcode_scripts'.*?^\);/ms", $source, $shortcode_hook );
+eval( $shortcode_hook[0] );
+eval( 'class SecurityCaptchaScripts { public static ' . security_function( 'includes/class-ur-frontend-scripts.php', 'get_script_data' ) . ' }' );
+
+$params_for         = function ( $form_id ) {
+	$GLOBALS['param_filters'] = array();
+	$GLOBALS['actions']['user_registration_form_shortcode_scripts']( array( 'id' => $form_id ) );
+	$data = array();
+	foreach ( $GLOBALS['param_filters'] as $filter ) {
+		$data = $filter( $data );
+	}
+	return $data;
+};
+$GLOBALS['options'] = V2_KEYS + array( VERSION_OPTION => 'v2' );
+$GLOBALS['meta']    = array(
+	1 => array(
+		$enable => '1',
+		$chosen => 'hCaptcha',
+	),
+	2 => array(),
+);
+security_assert( array( 'recaptcha_type' => 'v2' ) === $params_for( 1 ), 'Registration script gets the provider that is rendered' );
+security_assert( array() === $params_for( 2 ), 'A form without captcha does not override the type of another form on the page' );
+$GLOBALS['options']['user_registration_login_options_configured_captcha_type'] = 'hCaptcha';
+security_assert( 'v2' === SecurityCaptchaScripts::get_script_data( 'ur-login' )['recaptcha_type'], 'Login script gets the provider that is rendered' );

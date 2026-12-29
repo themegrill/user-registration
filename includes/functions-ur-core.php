@@ -10000,7 +10000,13 @@ add_action(
 	'user_registration_form_shortcode_scripts',
 	function ( $atts ) {
 
-		$form_id        = isset( $atts['id'] ) ? $atts['id'] : 0;
+		$form_id = isset( $atts['id'] ) ? $atts['id'] : 0;
+
+		// The script params are shared by every form on the page, so only a captcha form may set the type.
+		if ( ! ur_string_to_bool( ur_get_single_post_meta( $form_id, 'user_registration_form_setting_enable_recaptcha_support' ) ) ) {
+			return;
+		}
+
 		$recaptcha_type = ur_get_effective_captcha_type( ur_get_single_post_meta( $form_id, 'user_registration_form_setting_configured_captcha_type' ) );
 
 		add_filter(
