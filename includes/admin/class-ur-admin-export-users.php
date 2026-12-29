@@ -172,12 +172,13 @@ class UR_Admin_Export_Users {
 		);
 
 		// Filter by date in the query so users outside the range are never loaded.
+		// Plain dates: with a time, WordPress shifts midnight on days when the site timezone skips it.
 		$date_query = array();
 		if ( '' !== $from_date ) {
-			$date_query['after'] = $from_date . ' 00:00:00';
+			$date_query['after'] = $from_date;
 		}
 		if ( '' !== $to_date ) {
-			$date_query['before'] = $to_date . ' 23:59:59';
+			$date_query['before'] = $to_date;
 		}
 		if ( ! empty( $date_query ) ) {
 			$date_query['inclusive']       = true;
