@@ -1206,6 +1206,7 @@ class PaypalService {
 		if ( $is_renewing && 'completed' === $payment_status ) {
 			$subscription_service = new SubscriptionService();
 			$subscription_service->update_subscription_data_for_renewal( $subscription, $membership_metas );
+			$this->members_subscription_repository->update( $subscription_id, array( 'status' => 'active' ) );
 		}
 
 		// urm_is_payment_retrying is a counter, not a one-shot flag - notify on every failed attempt, never after a completed payment.

@@ -214,8 +214,11 @@ class NewPaypalService {
 			return $this->revise_paypal_subscription_for_upgrade( $context );
 		}
 
+		// A scheduled downgrade is paid on delayed_until, never today, so it needs a subscription even under Renew Manually.
+		$bills_by_subscription = ! empty( $context['is_automatic'] ) || ! empty( $context['response_data']['delayed_until'] );
+
 		// Upgrade to a subscription plan: prorated first cycle, then full price (scheduled downgrades bill at delayed_until instead).
-		if ( $context['is_upgrading'] && ! empty( $context['response_data']['chargeable_amount'] ) && $context['is_subscription'] && ! empty( $context['is_automatic'] ) ) {
+		if ( $context['is_upgrading'] && ! empty( $context['response_data']['chargeable_amount'] ) && $context['is_subscription'] && $bills_by_subscription ) {
 			return $this->create_paypal_subscription_order( $context );
 		}
 
@@ -226,7 +229,7 @@ class NewPaypalService {
 
 		// Only automatic renewal uses the Billing Subscriptions API. Renew Manually pays with one-time orders, like legacy `_xclick`.
 		// A free first signup has nothing to capture, so it keeps the subscription.
-		if ( $context['is_subscription'] && ( ! empty( $context['is_automatic'] ) || ( empty( $context['is_renewing'] ) && (float) $context['final_amount'] <= 0 ) ) ) {
+		if ( $context['is_subscription'] && ( $bills_by_subscription || ( empty( $context['is_renewing'] ) && (float) $context['final_amount'] <= 0 ) ) ) {
 			return $this->create_paypal_subscription_order( $context );
 		}
 
@@ -2069,6 +2072,7 @@ class NewPaypalService {
 							PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PAYMENT.CAPTURE.COMPLETED: failed to activate subscription %d.', $member_subscription['ID'] ), array( 'error_code' => 'SUBSCRIPTION_WRITE_FAILED' ) );
 							return false;
 						}
+						$this->apply_webhook_renewal( $member_subscription );
 					}
 
 					PaymentGatewayLogging::log_transaction_success(
@@ -2222,6 +2226,8 @@ class NewPaypalService {
 			if ( $this->is_pending_upgrade( $member_id, $parsed, $member_subscription ) ) {
 				$this->handle_upgrade_for_paypal( $member_id, $member_subscription['ID'] );
 			}
+
+			$this->apply_webhook_renewal( $member_subscription );
 		}
 
 		PaymentGatewayLogging::log_transaction_success(
@@ -3630,12 +3636,9 @@ class NewPaypalService {
 			return array( 'status' => true );
 		}
 
+		// A member who paid one time has no subscription at PayPal, so there is nothing to cancel there.
 		if ( empty( $subscription['subscription_id'] ) ) {
-			$message = esc_html__( 'PayPal subscription ID not present.', 'user-registration' );
-			return array(
-				'status'  => false,
-				'message' => $message,
-			);
+			return array( 'status' => true );
 		}
 
 		$paypal_options = $this->get_paypal_rest_credentials();
@@ -3708,6 +3711,13 @@ class NewPaypalService {
 	 * @return array
 	 */
 	public function reactivate_subscription( $subscription_id ) {
+		if ( 'automatic' !== get_option( 'user_registration_renewal_behaviour', 'automatic' ) ) {
+			return array(
+				'status'  => false,
+				'message' => esc_html__( 'Automatic billing is turned off. Renew the membership from My Account instead.', 'user-registration' ),
+			);
+		}
+
 		$paypal_options = $this->get_paypal_rest_credentials();
 
 		$response = $this->activate_paypal_subscription(
@@ -4165,6 +4175,24 @@ class NewPaypalService {
 				sprintf( '[Member ID #%1$s] Could not cancel PayPal subscription %2$s after a manual renewal. Cancel it in PayPal if it is still active. %3$s', $member_id, $paypal_id, $response->get_error_message() )
 			);
 		}
+	}
+
+	/**
+	 * Move the billing dates forward when the webhook, not the buyer's return, completed a renewal.
+	 *
+	 * @param array $member_subscription Subscription row.
+	 * @return void
+	 */
+	private function apply_webhook_renewal( $member_subscription ) {
+		$member_id = absint( $member_subscription['user_id'] ?? 0 );
+		$renewals  = urm_get_membership_process( $member_id )['renew'] ?? array();
+		if ( ! in_array( absint( $member_subscription['item_id'] ?? 0 ), array_map( 'absint', $renewals ), true ) ) {
+			return;
+		}
+
+		$membership = $this->membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
+		( new SubscriptionService() )->update_subscription_data_for_renewal( $member_subscription, json_decode( wp_unslash( $membership['meta_value'] ), true ) );
+		$this->cancel_replaced_subscription( $member_id, $member_subscription );
 	}
 
 	/**
