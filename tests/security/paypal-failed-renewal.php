@@ -66,6 +66,9 @@ namespace {
 		public function update( $id, $data ) {
 			if ( ! empty( $GLOBALS['write_fails'] ) ) {
 				return false; }
+			if ( 50 === $id ) {
+				$GLOBALS['order'] = array_merge( $GLOBALS['order'], $data );
+				return 1; }
 			$GLOBALS['row'] = array_merge( $GLOBALS['row'], $data );
 			return 1; }
 		public function update_if_subscription_id_matches( $id, $data ) {
@@ -109,7 +112,7 @@ namespace {
 		public function retrieve() {
 			return $GLOBALS['row']; }
 		public function get_member_orders() {
-			return array(); }
+			return $GLOBALS['order']; }
 		public function get_pending_order_for_item() {
 			return array(); }
 		public function get_single_membership_by_ID() {
@@ -118,11 +121,11 @@ namespace {
 
 	$paypal = 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php';
 	eval(
-		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; class TableList { public static function subscriptions_table() { return "subscriptions"; } } class PaypalHarness { public $members_subscription_repository, $members_orders_repository, $orders_repository, $membership_repository; private $backfill_failed = false;'
+		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; use WPEverest\URMembership\Admin\Services\CronHarness as SubscriptionService; class TableList { public static function subscriptions_table() { return "subscriptions"; } } class PaypalHarness { public $members_subscription_repository, $members_orders_repository, $orders_repository, $membership_repository; private $backfill_failed = false;'
 		. 'const SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT = 10; const TERMINAL_STATUSES = array( "canceled", "expired" ); const SCHEDULED_SUBSCRIPTION_META_PREFIX = "urm_scheduled_paypal_subscription_"; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; const SUBSCRIPTION_ROW_LOCK_PREFIX = "urm_paypal_subscription_webhook_"; const FAILED_NOTICE_META_PREFIX = "urm_paypal_failed_notice_";'
 		. 'public function __construct() { $this->members_subscription_repository = $this->members_orders_repository = $this->orders_repository = $this->membership_repository = new \Rows(); }'
 		. 'public function cancel_suspended_subscription() {} private function get_paypal_rest_credentials() { return array(); } private function get_paypal_subscription() { ++$GLOBALS["lookups"]; return $GLOBALS["remote"]; } private function has_rest_credentials() { return $GLOBALS["credentials"]; } public function retry_subscription() {} private function backfill_window_start() { return 0; }'
-		. 'private function get_paypal_webhook_events( $type ) { return $type === $GLOBALS["listed"][0] ? array( array( "event_type" => $type, "resource" => array( "id" => "I-SUB", "status" => $GLOBALS["listed"][1], "billing_info" => array( "failed_payments_count" => 3 ) ) ) ) : array(); }'
+		. 'private function get_paypal_webhook_events( $type ) { return $type === $GLOBALS["listed"][0] ? array( array( "event_type" => $type, "resource" => array( "id" => "I-SUB", "status" => $GLOBALS["listed"][1], "billing_info" => array( "failed_payments_count" => 3, "next_billing_time" => "2099-01-01T00:00:00Z" ) ) ) ) : array(); }'
 		. security_function( $paypal, 'handle_subscription_webhook_event' )
 		. security_function( $paypal, 'process_subscription_webhook_event' )
 		. security_function( $paypal, 'is_current_paypal_subscription' )
@@ -131,6 +134,8 @@ namespace {
 		. security_function( $paypal, 'parse_custom_id' )
 		. security_function( $paypal, 'is_retrying_payment' )
 		. security_function( $paypal, 'has_unpaid_decline' )
+		. security_function( $paypal, 'get_retrying_billing_info' )
+		. security_function( $paypal, 'get_unpaid_activation_status' )
 		. security_function( $paypal, 'sync_subscription_from_paypal' )
 		. security_function( $paypal, 'count_completed_cycles' )
 		. security_function( $paypal, 'renewal_min_completed_cycles' )
@@ -177,6 +182,7 @@ namespace {
 		$GLOBALS['write_fails'] = false;
 		$GLOBALS['events']      = array();
 		$GLOBALS['lookups']     = 0;
+		$GLOBALS['order']       = array();
 		$GLOBALS['credentials'] = true;
 		$GLOBALS['listed']      = array( 'BILLING.SUBSCRIPTION.UPDATED', 'ACTIVE' );
 		$GLOBALS['options']     = array(
@@ -505,5 +511,54 @@ namespace {
 			$GLOBALS['remote'] = new WP_Error( $change );
 		}
 		security_assert( $cron->get_reactivated_status( $resumed( $days ) ) === $expected, "Reactivated as {$expected}: setting {$setting}, {$days} days past billing, PayPal case " . (int) $change );
+	}
+
+	// Late events can leave the row canceled or pending by the time PayPal reports the subscription active.
+	$paid_before = array(
+		'failed_payments_count' => 1,
+		'last_payment'          => array( 'time' => '2026-01-01T00:00:00Z' ),
+	);
+	$signals     = array(
+		'webhook'  => static function () {
+			return webhook( 'BILLING.SUBSCRIPTION.ACTIVATED' ); },
+		'backfill' => static function () use ( $backfill ) {
+			$GLOBALS['listed'] = array( 'BILLING.SUBSCRIPTION.ACTIVATED', 'ACTIVE' );
+			$backfill->run_missed_subscription_backfill( 0, 1 ); },
+	);
+	$late        = static function ( $status, $setting, $days, $billing_info ) {
+		state( $status, $setting );
+		$GLOBALS['row']['expiry_date']     = days_ago( $days );
+		$GLOBALS['remote']['billing_info'] = $billing_info;
+		$GLOBALS['order']                  = array(
+			'ID'             => 50,
+			'item_id'        => 7,
+			'payment_method' => 'paypal',
+			'status'         => 'pending',
+		);
+	};
+	foreach ( $signals as $source => $signal ) {
+		foreach ( array( 'canceled', 'pending' ) as $status ) {
+			foreach ( array(
+				array( 'expired', 1, 'expired' ),
+				array( 'active', 1, 'active' ),
+				array( 'active', 12, 'expired' ),
+			) as $case ) {
+				list( $setting, $days, $expected ) = $case;
+				$late( $status, $setting, $days, $paid_before );
+				$due = $GLOBALS['row']['expiry_date'];
+				$signal();
+				security_assert( row_status() === $expected && $GLOBALS['row']['expiry_date'] === $due && 'pending' === $GLOBALS['order']['status'], "Unpaid {$status} row, {$source}, setting {$setting}, day {$days}: {$expected}, nothing marked paid" );
+			}
+		}
+		$late( 'pending', 'expired', 1, array( 'failed_payments_count' => 1 ) );
+		$signal();
+		security_assert( 'active' === row_status(), "A first payment that fails is handled as before ({$source})" );
+		$late( 'pending', 'expired', 1, array( 'failed_payments_count' => 0 ) );
+		$signal();
+		security_assert( 'active' === row_status(), "With nothing declined the activation still applies ({$source})" );
+		$late( 'pending', 'expired', 1, $paid_before );
+		$GLOBALS['remote'] = new WP_Error( 500 );
+		$signal();
+		security_assert( 'pending' === row_status(), "Nothing is activated while PayPal cannot be asked ({$source})" );
 	}
 }

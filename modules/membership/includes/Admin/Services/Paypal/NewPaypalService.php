@@ -2804,6 +2804,21 @@ class NewPaypalService {
 	 * @return bool|WP_Error WP_Error when PayPal could not be asked, so callers compare strictly.
 	 */
 	public function is_retrying_payment( $paypal_subscription_id ) {
+		$billing_info = $this->get_retrying_billing_info( $paypal_subscription_id );
+
+		return is_array( $billing_info ) ? true : $billing_info;
+	}
+
+	/**
+	 * PayPal's billing details for a subscription whose declined payment is still open.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $paypal_subscription_id PayPal subscription ID.
+	 *
+	 * @return array|false|WP_Error False when nothing is being retried, WP_Error when PayPal could not be asked.
+	 */
+	private function get_retrying_billing_info( $paypal_subscription_id ) {
 		if ( 0 !== strpos( (string) $paypal_subscription_id, 'I-' )
 			|| ! ur_string_to_bool( get_option( 'user_registration_payment_retry_enabled', 'no' ) )
 			|| ! $this->has_rest_credentials()
@@ -2822,8 +2837,38 @@ class NewPaypalService {
 
 		$billing_info = $remote['billing_info'] ?? array();
 
-		return 'ACTIVE' === strtoupper( (string) ( $remote['status'] ?? '' ) )
+		$is_open = 'ACTIVE' === strtoupper( (string) ( $remote['status'] ?? '' ) )
 			&& ( ! empty( $billing_info['failed_payments_count'] ) || $this->has_unpaid_decline( $billing_info ) );
+
+		return $is_open ? $billing_info : false;
+	}
+
+	/**
+	 * What an "active" report from PayPal may do to a membership that is not active while a payment is declined.
+	 *
+	 * Resuming collects nothing, and late events can leave the row canceled or pending by the time the report arrives.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array  $member_subscription    Local subscription row.
+	 * @param string $paypal_subscription_id PayPal subscription ID.
+	 *
+	 * @return string|null|WP_Error Null when nothing restricts it, '' to leave the row alone, else the status to write.
+	 */
+	private function get_unpaid_activation_status( $member_subscription, $paypal_subscription_id ) {
+		$billing_info = $this->get_retrying_billing_info( $paypal_subscription_id );
+		if ( is_wp_error( $billing_info ) ) {
+			return $billing_info;
+		}
+		if ( false === $billing_info ) {
+			return null;
+		}
+		if ( 'expired' === $member_subscription['status'] ) {
+			return '';
+		}
+
+		// A first payment that fails is not a renewal, so it is left as it was.
+		return empty( $billing_info['last_payment'] ) ? null : ( new SubscriptionService() )->get_reactivated_status( $member_subscription );
 	}
 
 	/**
@@ -3100,12 +3145,19 @@ class NewPaypalService {
 			}
 		}
 
-		// A redelivered activation must not restore access while PayPal is still retrying a declined renewal.
-		if ( 'BILLING.SUBSCRIPTION.ACTIVATED' === $event_type && 'expired' === $current_status && ! $is_new_subscription ) {
-			$retrying = $this->is_retrying_payment( $paypal_subscription_id );
-			if ( false !== $retrying ) {
-				// An unanswered lookup asks PayPal to deliver the event again.
-				return ! is_wp_error( $retrying );
+		// An activation collects no declined renewal, whatever status earlier events have left on the row.
+		$is_unpaid = false;
+		if ( 'BILLING.SUBSCRIPTION.ACTIVATED' === $event_type && 'active' === $new_status && 'active' !== $current_status && ! $is_new_subscription ) {
+			$unpaid_status = $this->get_unpaid_activation_status( $member_subscription, $paypal_subscription_id );
+			if ( is_wp_error( $unpaid_status ) ) {
+				return false; // An unanswered lookup asks PayPal to deliver the event again.
+			}
+			if ( '' === $unpaid_status ) {
+				return true;
+			}
+			if ( null !== $unpaid_status ) {
+				$new_status = $unpaid_status;
+				$is_unpaid  = true;
 			}
 		}
 
@@ -3151,7 +3203,8 @@ class NewPaypalService {
 			}
 		}
 
-		if ( 'active' === $new_status ) {
+		// Keeping access during the retry days does not pay an open order.
+		if ( 'active' === $new_status && ! $is_unpaid ) {
 			$member_order = $this->members_orders_repository->get_member_orders( $member_id );
 			// get_member_orders() is member-wide, not scoped to this subscription — refuse to act on someone else's plan/gateway.
 			if ( ! empty( $member_order ) && ( (int) ( $member_order['item_id'] ?? 0 ) !== (int) ( $member_subscription['item_id'] ?? 0 ) || 'paypal' !== ( $member_order['payment_method'] ?? '' ) ) ) {
@@ -5266,17 +5319,22 @@ class NewPaypalService {
 				}
 			}
 
-			// PayPal stays ACTIVE while it retries, so a listed ACTIVE must not undo "expired" during that time.
-			if ( 'expired' === $local_status && 'active' === $paypal_status ) {
-				$retrying = $this->is_retrying_payment( $paypal_subscription_id );
-				if ( is_wp_error( $retrying ) ) {
+			// PayPal stays ACTIVE while it retries, so a listed ACTIVE is not proof that the renewal was paid.
+			$is_unpaid = false;
+			if ( 'active' === $paypal_status && ! in_array( $local_status, array( 'active', 'trial' ), true ) ) {
+				$unpaid_status = $this->get_unpaid_activation_status( $subscription, $paypal_subscription_id );
+				if ( is_wp_error( $unpaid_status ) ) {
 					$this->backfill_failed = true;
 					++$count_errors;
 					continue;
 				}
-				if ( $retrying ) {
+				if ( '' === $unpaid_status ) {
 					++$count_skipped;
 					continue;
+				}
+				if ( null !== $unpaid_status ) {
+					$paypal_status = $unpaid_status;
+					$is_unpaid     = true;
 				}
 			}
 
@@ -5364,7 +5422,7 @@ class NewPaypalService {
 			$update_data       = array( 'status' => $paypal_status );
 			$next_billing_time = isset( $resource['billing_info']['next_billing_time'] ) ? $resource['billing_info']['next_billing_time'] : null;
 
-			if ( ! empty( $next_billing_time ) ) {
+			if ( ! empty( $next_billing_time ) && ! $is_unpaid ) {
 				try {
 					$dt        = new \DateTime( $next_billing_time );
 					$formatted = $dt->format( 'Y-m-d H:i:s' );
