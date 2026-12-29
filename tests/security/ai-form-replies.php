@@ -15,6 +15,8 @@ $file = 'includes/class-ur-ai-form-builder.php';
 eval(
 	'class Reply_Harness { public static '
 	. security_function( $file, 'wants_existing_form' )
+	. 'public static ' . security_function( $file, 'ask_plan_details' )
+	. 'public static function ensure_membership( $form ) { return $form; }'
 	. 'public static ' . security_function( $file, 'honest_reply' )
 	. '}'
 );
@@ -62,3 +64,35 @@ security_assert( false !== strpos( $reply['summary'], 'Advanced Fields: not foun
 
 security_assert( Reply_Harness::wants_existing_form( 'Edit my existing registration form with ID 8 and add a date of birth field' ), 'Editing a saved form is recognised' );
 security_assert( ! Reply_Harness::wants_existing_form( 'A sign up form that lets people pick an existing membership' ), 'A new form request is not refused' );
+
+// Ordinary requests must keep the AI's own reply.
+foreach ( array(
+	'A form with a drop down for country, email and password',
+	'Sign up form without a phone field, just email and password',
+	'remove the confirm email field',
+	'remove the confirm password field',
+	'remove the phone field and keep email',
+) as $request ) {
+	$reply = Reply_Harness::honest_reply( $form( 'Done.' ), $request, $form( '' ) );
+	security_assert( 'Done.' === $reply['summary'], $request );
+}
+
+$reply = Reply_Harness::honest_reply( $form( 'Removed the phone field.', array( 'Phone' ) ), 'remove the phone field', $form( '' ) );
+security_assert( 'Removed the phone field.' === $reply['summary'], 'A removal is not reported as a field that could not be added' );
+
+$reply = Reply_Harness::honest_reply( $form( 'Added a description.', array( 'Phone' ) ), 'add a description to the email field', $form( '' ) );
+security_assert( 'Added a description.' === $reply['summary'], 'An older left out field does not replace an unrelated reply' );
+
+foreach ( array(
+	'Make a form so we can add new people to our gym membership',
+	'Create a sign up form for new members with a membership plan',
+	'Add a newsletter checkbox for new plan announcements',
+) as $request ) {
+	security_assert( array() === Reply_Harness::ask_plan_details( array(), $request ), $request );
+}
+security_assert( 'details' === Reply_Harness::ask_plan_details( array(), 'create new memberships' )['membership_source'], 'New memberships without details are asked about' );
+
+security_assert( ! Reply_Harness::wants_existing_form( 'Add a phone field to the existing form', true ), 'The preview can be called the existing form' );
+security_assert( ! Reply_Harness::wants_existing_form( 'change the existing form to two columns', true ), 'The preview can be changed' );
+security_assert( Reply_Harness::wants_existing_form( 'add a field to my existing form', true ), 'A saved form is still recognised in a follow up' );
+

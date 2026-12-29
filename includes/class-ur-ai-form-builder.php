@@ -308,11 +308,14 @@ class UR_AI_Form_Builder {
 	 *
 	 * @since 5.3.5
 	 *
-	 * @param string $request What the admin asked for.
+	 * @param string $request  What the admin asked for.
+	 * @param bool   $changing Whether a preview is being changed, so "the form" means that preview.
 	 * @return bool
 	 */
-	public static function wants_existing_form( $request ) {
-		return (bool) preg_match( '/\b(edit|update|change|modify|add\b.{0,80}?\bto)\b.{0,60}?\b(form\s*(with\s+)?(id\s*|#)\s*\d+|(my|the|an)\s+existing\s+(\w+\s+){0,2}form)\b/is', $request );
+	public static function wants_existing_form( $request, $changing = false ) {
+		$owner = $changing ? 'my' : '(my|the|an)';
+
+		return (bool) preg_match( '/\b(edit|update|change|modify|add\b.{0,80}?\bto)\b.{0,60}?\b(form\s*(with\s+)?(id\s*|#)\s*\d+|' . $owner . '\s+existing\s+(\w+\s+){0,2}form)\b/is', $request );
 	}
 
 	/**
@@ -327,7 +330,7 @@ class UR_AI_Form_Builder {
 	 * @return array
 	 */
 	public static function ask_plan_details( $form, $request ) {
-		if ( ! preg_match( '/\b(create|make|add|set\s?up)\b.{0,30}?\bnew\b.{0,20}?\b(memberships?|plans?)\b/i', $request ) || preg_match( '/\d|\bfree\b/i', $request ) ) {
+		if ( ! preg_match( '/\b(create|make|add|set\s?up)\s+((a|an|some|the|two|three|few)\s+)*new\s+(memberships?(\s+plans?)?|plans?|tiers?)\b(?!\s+(announcement|newsletter|update|alert|checkbox|field|option)s?\b)/i', $request ) || preg_match( '/\d|\bfree\b/i', $request ) ) {
 			return $form;
 		}
 
@@ -369,6 +372,8 @@ class UR_AI_Form_Builder {
 			}
 		}
 
+		$dropped = array_intersect( array_map( 'strtolower', $preview['left_out'] ), array_diff( $there, $labels ) );
+
 		// A field that is in the form was not left out, and is not a Pro field.
 		$left_out            = array_values(
 			array_filter(
@@ -388,23 +393,22 @@ class UR_AI_Form_Builder {
 			}
 		}
 
-		$removing = preg_match( '/\b(remove|delete|drop|without)\b[^.]*?\b(e-?mail|password)\b/i', $request, $asked );
-		$kept     = $removing ? ( 'password' === strtolower( $asked[2] ) ? 'user_pass' : 'user_email' ) : '';
+		$removing = (bool) preg_match( '/\b(remove|delete|drop(?![\s-]*down)|without)\s+((the|my|both|user)\s+)*(\w+\s+and\s+)?(e-?mail|password)\b/i', $request );
 
-		// Which left out field the reply or the request talks about, by any longer word of its name.
+		// Whether the text names a field that was left out.
 		$mentioned = function ( $text ) use ( $left_out ) {
 			foreach ( $left_out as $name ) {
-				foreach ( preg_split( '/\W+/', strtolower( $name ), -1, PREG_SPLIT_NO_EMPTY ) as $word ) {
-					if ( strlen( $word ) > 3 && 'number' !== $word && false !== stripos( $text, $word ) ) {
-						return true;
-					}
+				$plain = preg_replace( '/\s+(number|field)$/i', '', $name );
+
+				if ( preg_match( '/\b' . preg_quote( $plain, '/' ) . '\b/i', $text ) ) {
+					return true;
 				}
 			}
 
 			return false;
 		};
 
-		if ( $kept && in_array( $kept, $types, true ) ) {
+		if ( $removing && $dropped ) {
 			$preview['summary'] = __( 'WordPress needs an email and a password to register a user, so I kept them. To skip the password, ask for passwordless registration.', 'user-registration' );
 		} elseif ( preg_match( '/\b([4-9]|four|five|six)[\s-]*columns?\b/i', $request ) ) {
 			/* translators: %d: number of columns used. */
@@ -415,11 +419,13 @@ class UR_AI_Form_Builder {
 		} elseif ( $left_out && null !== $before ) {
 			$gained = array_diff( $labels, array_map( 'strtolower', array_column( $before['fields'], 'label' ) ) );
 
-			if ( ! $gained && ( preg_match( '/\badd(ed)?\b/i', $preview['summary'] ) || $mentioned( $request ) ) ) {
+			$claimed = preg_match( '/\badd(ed)?\b/i', $preview['summary'] ) && $mentioned( $preview['summary'] );
+
+			if ( ! $gained && ! preg_match( '/\b(remove|delete)\b/i', $request ) && ( $claimed || $mentioned( $request ) ) ) {
 				/* translators: %s: names of the fields. */
 				$preview['summary'] = sprintf( __( 'I could not add %s. See the notice for why.', 'user-registration' ), implode( ', ', $left_out ) );
 			}
-		} elseif ( $left_out && ( $mentioned( $preview['summary'] ) || preg_match( '/\b\d+\s+fields?\b/i', $preview['summary'] ) ) ) {
+		} elseif ( $left_out && ( $mentioned( $preview['summary'] ) || ( preg_match( '/\b(\d+)\s+fields?\b/i', $preview['summary'], $said ) && count( $fields ) !== (int) $said[1] ) ) ) {
 			/* translators: 1: number of fields, 2: names of the fields left out. */
 			$preview['summary'] = sprintf( __( 'Created a form with %1$d fields. Not added: %2$s.', 'user-registration' ), count( $fields ), implode( ', ', $left_out ) );
 		}

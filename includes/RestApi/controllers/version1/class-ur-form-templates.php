@@ -134,7 +134,7 @@ class UR_Form_Templates {
 		$asked   = '' !== $change ? $change : $prompt;
 		$before  = null;
 
-		if ( UR_AI_Form_Builder::wants_existing_form( $asked ) ) {
+		if ( UR_AI_Form_Builder::wants_existing_form( $asked, '' !== $change ) ) {
 			return new WP_Error( 'ur_ai_existing_form', __( 'I can only build new forms here. Open the existing form in the form builder to change it.', 'user-registration' ), array( 'status' => 422 ) );
 		}
 
