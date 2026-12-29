@@ -307,6 +307,8 @@
 										: "null";
 
 								var field_value = new Array();
+								// An unpicked Subscription Plan assigns nothing below, so clear the previous field's value.
+								var field_value_json = "";
 
 								var repeater_field_value = {};
 								$.each(field, function () {
