@@ -13,22 +13,35 @@ Write each case with its expected result before running it. Include:
 
 Choose by risk, not by combining everything. Put first what could lock out a paying customer, charge wrongly, lose data or block signups. Note which combinations you left out and why. Run a normal PR without waiting for approval. A major release needs its plan approved first.
 
+### Select by impact
+
+Use the smallest level that covers the reachable risk. Escalate as evidence changes. Record reasons for omissions.
+
+- Low: isolated text or layout. Follow AGENTS.md for focused checks.
+- Medium: settings and form behavior. Test the main journey, rejection, persistence and nearest sibling path.
+- High: roles, shared data, upgrades or integrations. Add existing customers, affected editions, recovery and compatibility.
+- Critical: charges, authentication, access or destructive migration. Add independent challenge, real sandbox effects where applicable, retry and concurrency.
+
+After reading the review handoff, reconcile routes, editions, hidden prerequisites and uncertainties, and ask what observation would disprove each claim. A success notice proves only the message: follow effects through saved state, customer access, mail or gateway and recovery.
+
+For newly discovered material risk, append a required case or promote the same optional case in the working ledger. Set required and material true, with reason naming the reachable trigger and impact. Preserve the original plan and other case fields. Reapprove expanded major release scope. Missing proof keeps the case open.
+
 ## Keep it fast
 
 - Prioritize the main journey. Report confirmed defects promptly. Continue independent cases and mark dependent ones NOT TESTED with a reason. Reproduce once on base per symptom and group cases by build.
-- Use a fresh context per PR and separate sites for parallel runs. Keep one-off scripts in the run folder. Use [setup tools](payments-setup.md), then exercise the changed behavior in a browser. Wait for observable state and inspect each changed screen. Reproduce tool errors before attributing them to the product.
+- Reuse a verified baseline only within this run for identical build, dependencies, configuration, actors and initial data. Recheck after changes. Use a fresh context per PR and separate sites for parallel runs. Keep one-off scripts in the run folder. Use [setup tools](payments-setup.md), then exercise the changed behavior in a browser. Wait for observable state and inspect each changed screen. Reproduce tool errors before attributing them to the product.
 - Keep output small. Leave CI and coding standards to review.
 
 Before the first run, tell the user how many cases and build switches you plan. If they ask for a **quick check,** run only the main journey of each PR and edition. A quick check ends in FAIL or INCOMPLETE, never PASS.
 
 ## Prepare the site
 
-**Use persistent QA sites.** Check `node .agents/skills/ur-qa/tools/site.mjs list`. Reuse plans, forms and sandbox settings.
-- Reserve an idle QA site with `site.mjs take RUN` (e.g. PR-1554). Announce the site and use the returned SITE@RUN for commands. Always finish with `site.mjs free SITE@RUN`.
+**Use persistent QA sites.** `node .agents/skills/ur-qa/tools/site.mjs list` shows each as running or halted and who holds it. Reuse plans, forms and sandbox settings. Use them only through `site.mjs`, which cannot see other use.
+- Reserve an idle QA site with `site.mjs take RUN` (e.g. PR-1554). Announce the site and use the returned SITE@RUN for commands. `take` gives a running site first and starts a halted one. Unknown status requires a successful WP-CLI probe. If warned, verify HTTP before UI work. A short-lived reservation lock protects updates. `take` passes over a site that is locked, unreadable, does not start, fails its check or has a broken QA marker, and lists it in `skipped`: report it. No command repairs a marker. Never edit or delete its reservation or lock until you have verified no command owns it. `take` stops when it cannot confirm its own reservation or lock was released; report that as printed. Always finish with `site.mjs free SITE@RUN`; nothing frees it for you. A stale reservation may be a crashed run: ask the user before freeing it with that run's name.
 - If none is marked for QA, ask and wait for a choice. Recommend `site.mjs create qa` with Local running. Alternatives are Playground or an approved disposable site (`site.mjs claim NAME`, then take). Never claim working copies. Outside Local use the WordPress path. Windows needs UR_QA_WP_CLI pointing to wp-cli.phar.
-- One agent, site and reservation per concurrent PR. If busy, announce and create qa2 then qa3 as needed, then wait. Never share or release someone else's site.
+- One agent, site and reservation per concurrent PR. If busy, announce and create qa2 then qa3 as needed, then wait. `create` refuses while a site of that kind is free. Never share or release someone else's site.
 
-On QA only, manage plugins, users, members, orders and settings freely. Leave reusable fixtures in place.
+On QA only, manage plugins, users, members, orders and settings freely. Leave reusable fixtures in place. A plan, form, field, member or setting a case needs but the site lacks is not a missing resource: create it, such as a free plan or a gateway in test mode. `setup` makes paid plans only. NOT TESTED is for what only a person can give, such as a key or license; say what you tried.
 
 - Install a build with `site.mjs install SITE@RUN PLUGIN_FOLDER BUILD_DIR`, or a release ZIP through wp-admin.
 - Use new people in every run, and set each option the case depends on. Never assume what the last run left behind.
@@ -36,7 +49,7 @@ On QA only, manage plugins, users, members, orders and settings freely. Leave re
 - When a sandbox key is missing, follow [payment setup](payments-setup.md). Never print keys or ask for them in chat.
 - **Released baseline:** create `qa-stable` once if absent. Use `site.mjs take RUN stable` then `site.mjs release SITE@RUN` for Free and Pro, or name every plugin to update, Free and Pro included, because named slugs replace that default. Free installs from WordPress.org and activates after deactivating Pro. Pro and add-ons use their own GitHub releases. Activate Pro separately to test it and verify the running edition. Compare failures on the PR base too. Run upgrades on a normal QA site.
 - When the case needs HTTPS, run `site.mjs https SITE@RUN`. Local's certificate is its own, so open the browser with `ignoreHTTPSErrors` or `curl -k`, and never change the computer's trusted certificates. A tunnel address has a real one.
-- When the case needs multisite, run `site.mjs take RUN multisite`. If there is none, `site.mjs create qa-ms` makes one with subfolders; add `subdomain` for subdomains. For a fresh start there, add a sub-site with `site.mjs wp SITE@RUN site create --slug=NEW`. Test network activation and activation on one sub-site when the change touches install, options, users or roles.
+- When the case needs multisite, use `site.mjs take RUN subdir` or `site.mjs take RUN subdomain` for a specific topology. Legacy `take RUN multisite` accepts either. If there is none, `site.mjs create qa-ms` makes one with subfolders; add `subdomain` for subdomains. For a fresh start there, add a sub-site with `site.mjs wp SITE@RUN site create --slug=NEW`. Test network activation and activation on one sub-site when the change touches install, options, users or roles.
 - Still close what lives outside the site: tunnels, gateway webhooks and sandbox subscriptions. `site.mjs close SITE@RUN` does this for PayPal.
 
 **Other sites:** get consent before changes, protect working copies and restore settings.
@@ -94,7 +107,7 @@ npx @wp-playground/cli@3.1.53 server --port=FREE_PORT --blueprint=blueprint.json
 - Verify UI after reload/re-login, DB deltas including untouched fields, and external effects (mail with resolved tags, gateway, access). Check source for leaks and logs for PHP/DB errors, warnings, console and HTTP failures. On rejection verify no write, charge, grant or email.
 - Test keyboard, focus, labels, phone width and translations for UI. Explore double clicks, back/refresh/abandon and retry, zero prices, escaping, timezone, conflicting settings, duplicate jobs and races as relevant.
 - Seed legacy data on base before switching builds. Exercise upgraded customer accounts including deleted references and disabled add-ons per [upgrades](../playbooks/upgrades.md).
-- On a failure, repeat it from clean data, then run the same steps on the base build. That tells you whether the PR caused it.
+- On a failure, repeat it from clean data, then run the same steps on the base build and the released version (`qa-stable`). That tells you whether the PR caused it and whether users already have it. Do the same before you expect behaviour the issue does not state.
 - For a flaky result, keep the first failure and find the cause. A lucky retry is not a pass.
 - If you are blocked, ask for the exact resource, or give a person short steps, the expected result and the evidence to send back. Mark that case as tested by them.
 
@@ -104,8 +117,18 @@ npx @wp-playground/cli@3.1.53 server --port=FREE_PORT --blueprint=blueprint.json
 2. Name the most likely thing you missed: an old site, a second plan, another language, a module switched off, another edition. Test it.
 3. Open your evidence. Does it show the expected result, or only that a page loaded?
 4. Confirm the build did not change while you were testing.
+5. For a bug, run the reported case on `qa-stable` and say whether the released version has it.
 
 For payments, access, migrations, cross-addon changes and releases, run a fresh cold challenger (`urm-devil-advocate` or a fresh subagent) to derive break scenarios independently from the issue and diff *before* seeing your ledger or verdict. Otherwise do a skeptical self-check and note it in the report. Run every real gap it surfaces.
+
+## Prove the comparison
+
+Pin the full base revision or ZIP digest in plan and ledger `base`; when editions differ use one per product, such as `{"Free":"…","Pro":"…"}`. Set `reported: true` on required reproductions. In each compared case, point `baseEvidence` to a JSON observation under the run directory. Copy the case identity (product, scope, method, real, steps, expected, kind and from), set build to that edition's pinned base, and record actual, result and evidence from that separate run. Keep raw proof distinct from candidate proof. Check that base and candidate truly ran with equivalent data and active builds. The CLI checks metadata and files, not their truth.
+
+- A base failure and verified candidate pass prove a fix. Without baseline failure evidence report candidate success separately and leave the fix unproven.
+- A base pass and confirmed candidate failure prove a regression. Link the case via finding to a current regression or new ui-blocker. Do not file a child without proof. A ui-blocker on a screen the base lacks needs no base pass: set `noBaseline` on its failed case to say why.
+- The same symptom failing on both builds is an older defect. Unknown origin never passes: a required failure, or an optional one nobody calls old, fails, and an optional one called `existing` without base proof leaves the run incomplete. Suggestions cannot excuse failures.
+- Record released impact separately with version and proof. Only repeat comparisons for reported bugs, new symptoms and disputed expectations.
 
 ## Verdict gate
 
@@ -113,12 +136,14 @@ For payments, access, migrations, cross-addon changes and releases, run a fresh 
 
 Before execution, save the planned ledger as plan.json beside the working ledger. Pin target commits and ZIP hashes, requirements, products, sync mode, scope, release major flag and previous versions, case IDs, required flags, method and expected values. Map each product in plugins to its exact plugin file key and code digest from wordpress.php on an independently verified candidate install. Use the SHA-256 from `qa.mjs hash PATH/plan.json` as CURRENT_BUILD_ID. Preserve the original plan. Add discoveries to the working ledger as new cases. Add new behaviors to scope and cover each edition. Expanded major release scope requires a newly approved plan. For a changed candidate start a new plan and append prior failures only to the working ledger. Exit 2 means not passed.
 
-For each PASS, case before and after name distinct wordpress.php JSON snapshots bracketing the batch on that installation with the candidate active. For upgrades bracket the post-upgrade checks and separately retain the previous state and transition evidence. Record one case per observable state transition (role, initial state, action, expected state and forbidden side effects). Use a control that demonstrably fails with the wrong build or feature disabled. Save the coverage challenge, reviewer, gaps and their disposition in the file named by review. Missing required challenge means reviewed stays false. Old ledgers need new proof before passing.
+For each PASS and FAIL, case before and after name distinct wordpress.php JSON snapshots bracketing the batch on that installation with the candidate active. If the change stops the plugin from activating, set `activationFailed: true` on the FAIL case; its snapshots then only need this build's files. For upgrades bracket the post-upgrade checks and separately retain the previous state and transition evidence. Record one case per observable state transition (role, initial state, action, expected state and forbidden side effects). Use a control that demonstrably fails with the wrong build or feature disabled. Save the coverage challenge, reviewer, gaps and their disposition in the file named by review. Missing required challenge means reviewed stays false. Old ledgers need new proof before passing.
 
 | Field | Rule |
 | --- | --- |
 | `test` | A short name for the case, as the report's reader would say it |
-| `actual` | Record the observed value independently in the same units as expected. PASS requires exact equality. Split complex assertions and retain raw proof. Never copy expected to force a match. |
+| `reported` | `true` on the cases that reproduce the reported bug. The report's "fixed" answer comes from them. |
+| `note` | One plain sentence for the report: what happened and why. Write it for every case that did not pass. |
+| `actual` | Record the observed value independently in the same units as expected. PASS requires exact equality, and a FAIL whose values are equal is rejected. Split complex assertions and retain raw proof. Never copy expected to force a match. |
 | `before`, `after`, each case's `build` | Equal the current build ID. After a new commit, rerun a passed case and update its row. |
 | `scope`, `products` | Every affected behavior, and every affected edition and add-on by name. Each behavior needs a passed case in each product. Where one does not apply, add an `N/A` case with the product, scope, reason and evidence. One case may cover several behaviors. |
 | `sync` | `unaffected` with `syncReason`, `projected` with `syncEvidence` and `followUp`, or `actual` with `syncEvidence` |
@@ -127,9 +152,9 @@ For each PASS, case before and after name distinct wordpress.php JSON snapshots 
 | `evidence` | Comma-separated nonempty local files under the run folder. Keep URLs as context only. |
 | `required: false` | Needs a `reason`. If it says PASS, it needs evidence like any other case. |
 | `result: FAIL` | Add `confirmed: true` once reproduced, and `finding` with the finding's key |
-| Failure from an earlier build | Keep the row. Set `supersededBy` to the current case with the same method, product, scope, steps and expected result. |
-| `findings` | `key`, `type`, `confirmed`, `build`. Types: `regression`, `incomplete`, `ui-blocker`, `security`, `existing`, `suggestion`. |
-| `type: existing` | Needs `baseEvidence`, a local file showing the base build fails the same way. Without it, the finding blocks. Its case needs `required: false`, a `reason` and `finding`. A failed required case always blocks, whoever caused it. |
+| Failure from an earlier build | Keep the row. Set `supersededBy` to the current case with the same method, product, scope, steps and expected result. A required, material or reported row needs a required one. An optional row may also use an optional case that passed. |
+| `findings` | `key`, `type`, `confirmed`, `build`. Types: `regression`, `incomplete`, `ui-blocker`, `security`, `existing`, `suggestion`. Give a blocking one a `note`, one plain sentence: the report shows it when no failed test does. |
+| `type: existing` | Set finding build to current; its baseEvidence names one case's. Each case needs `required: false`, a `reason`, `finding` and its own baseEvidence showing the same failure. Keep `actual` free of run-specific IDs so both builds can match. A failed required case always blocks. |
 | `security` | `true` or `"uncertain"` on the run, case or finding. Any value except `false` counts as private. Nothing is proposed for GitHub and the output must stay private. |
 | `reviewed` | `true` only after the four checks above |
 

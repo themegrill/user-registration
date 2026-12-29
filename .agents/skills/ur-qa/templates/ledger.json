@@ -3,6 +3,7 @@
   "codeReview": false,
   "security": false,
   "target": "Issue, PRs, base and head commits, companion revisions",
+  "base": "",
   "environment": "",
   "review": "review.md",
   "plugins": {
@@ -22,6 +23,11 @@
   "cases": [
     {
       "id": "REG-1",
+      "reported": false,
+      "baseEvidence": "",
+      "noBaseline": "",
+      "material": false,
+      "note": "",
       "test": "Register and confirm by email",
       "scope": ["registration-confirmation"],
       "product": "Free",
