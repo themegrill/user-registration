@@ -2250,6 +2250,10 @@ class AJAX {
 				);
 			}
 
+			if ( ( new NewPaypalService() )->is_checkout_approved( $last_order ) ) {
+				wp_send_json_error( array( 'message' => SubscriptionService::clearing_payment_message() ) );
+			}
+
 			$order_repository->delete( $last_order['ID'] );
 			delete_user_meta( $member_id, 'urm_next_subscription_data' );
 			delete_user_meta( $member_id, 'urm_previous_subscription_data' );

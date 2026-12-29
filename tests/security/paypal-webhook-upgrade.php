@@ -126,7 +126,7 @@ namespace {
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'get_order_checkout_meta' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'get_checkout_age' )
 		. 'public ' . security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'is_checkout_approved' )
-		. 'public function resume_checkout() { return $GLOBALS["resumed"]; } public function has_rest_credentials() { return true; } public function can_stop_replaced_subscription() { return $GLOBALS["can_stop"]; } public function cancel_scheduled_subscription_on_approval() { return true; } public function get_scheduled_subscription_details() { return array( "status" => "ACTIVE" ); } }'
+		. 'public function resume_checkout() { return $GLOBALS["resumed"]; } public function has_rest_credentials() { return true; } public function can_stop_replaced_subscription() { return $GLOBALS["can_stop"]; } public function cancel_scheduled_subscription_on_approval() { return true; } public function get_scheduled_subscription_details() { return array( "status" => "ACTIVE" ); } public function complete_switched_order( $id ) { $GLOBALS["switched_orders"][] = (int) $id; } }'
 	);
 
 	class SubscriptionRows {
@@ -1561,7 +1561,7 @@ namespace {
 
 	// A scheduled change to a one-time plan is paid at checkout: the old billing stops, the daily job switches on the date.
 	$scheduled_methods = '';
-	foreach ( array( 'settle_one_time_order', 'settle_locked_one_time_order', 'is_one_time_order_awaited', 'complete_one_time_order', 'is_capture_valid_for_order', 'handle_upgrade_for_paypal', 'cancel_scheduled_subscription_on_approval', 'get_scheduled_replacement_id', 'is_expected_scheduled_cancellation', 'get_order_checkout_meta', 'restore_row', 'is_upgrade_order', 'is_renewal_order', 'checkout_owns_row', 'is_local_order_completed' ) as $method ) {
+	foreach ( array( 'settle_one_time_order', 'settle_locked_one_time_order', 'is_one_time_order_awaited', 'complete_one_time_order', 'is_capture_valid_for_order', 'handle_upgrade_for_paypal', 'cancel_scheduled_subscription_on_approval', 'get_scheduled_replacement_id', 'is_expected_scheduled_cancellation', 'get_order_checkout_meta', 'restore_row', 'is_upgrade_order', 'is_renewal_order', 'checkout_owns_row', 'is_local_order_completed', 'complete_switched_order', 'get_replaced_order', 'get_gateway_order' ) as $method ) {
 		$scheduled_methods .= security_function( $source, $method );
 	}
 	eval(
@@ -1665,9 +1665,29 @@ namespace {
 		$job->members_orders_repository       = new OrderRows();
 		$job->subscription_repository         = new SubscriptionRows();
 		$job->members_subscription_repository = new SubscriptionRows();
+		$GLOBALS['switched_orders']           = array();
 		$job->run_daily_delayed_membership_subscriptions();
+		security_assert( array( 6 ) === $GLOBALS['switched_orders'], "The daily job asks for the switched order to be recorded, order {$order_status}" );
 		security_assert( 8 === $GLOBALS['row']['item_id'] && 'active' === $GLOBALS['row']['status'] && 'I-OLD' === $GLOBALS['row']['subscription_id'], "The daily job switches a paid one-time change, order {$order_status}" );
 	}
+
+	// The job can switch the plan while the paid order is still waiting, so the payment is recorded then.
+	$switched_by_job = function ( $capture_id ) use ( $scheduled_one_time, $scheduled_harness ) {
+		$scheduled_one_time();
+		$GLOBALS['row']['item_id']                                   = 8;
+		$GLOBALS['checkout_meta']['urm_paypal_scheduled_capture_id'] = $capture_id;
+		$scheduled_harness()->complete_switched_order( 6 );
+		return $GLOBALS['order'];
+	};
+	$recorded        = $switched_by_job( 'CAP1' );
+	security_assert( 'completed' === $recorded['status'] && 'CAP1' === $recorded['transaction_id'] && 8 === $GLOBALS['row']['item_id'], 'A paid change the job switched is recorded with its capture' );
+	security_assert( 'pending' === $switched_by_job( '' )['status'], 'An order with no captured payment is not recorded as paid' );
+
+	// The newest order need not be the one that bills the replaced subscription.
+	$scheduled_one_time();
+	$GLOBALS['order']['status']                      = 'completed';
+	$GLOBALS['user_meta']['urm_previous_order_data'] = json_encode( array( 'payment_method' => 'bank' ) );
+	security_assert( true === $scheduled_harness()->cancel_scheduled_subscription_on_approval( 9, 3 ) && array( 'I-OLD' ) === $GLOBALS['stopped'], 'A newer order on another gateway does not leave the PayPal subscription billing' );
 
 	// A payment refunded or held for review after its capture no longer pays for the change.
 	$scheduled_one_time();
@@ -1682,7 +1702,7 @@ namespace {
 	/** Test double: the nonce check is not what these cases cover. */
 	function ur_membership_verify_nonce() {}
 	class_alias( 'OrderRows', 'WPEverest\URMembership\Admin\Repositories\OrdersRepository' );
-	eval( 'namespace WPEverest\URMembership; use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository; use WPEverest\URMembership\Admin\Repositories\OrdersRepository; use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService; class CancelScheduledProbe {' . security_function( 'modules/membership/includes/AJAX.php', 'cancel_upcoming_subscription' ) . '}' );
+	eval( 'namespace WPEverest\URMembership; use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository; use WPEverest\URMembership\Admin\Repositories\OrdersRepository; use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService; use WPEverest\URMembership\Admin\Services\SubscriptionService; class CancelScheduledProbe {' . security_function( 'modules/membership/includes/AJAX.php', 'cancel_upcoming_subscription' ) . '}' );
 	$cancel_scheduled = function () {
 		return security_response( array( new WPEverest\URMembership\CancelScheduledProbe(), 'cancel_upcoming_subscription' ) );
 	};
@@ -1692,6 +1712,11 @@ namespace {
 	security_assert( false === $cancel_scheduled()->success && array() === $GLOBALS['deleted_orders'] && isset( $GLOBALS['user_meta']['urm_next_subscription_data'] ), 'A paid scheduled change is not deleted by the member' );
 	unset( $GLOBALS['checkout_meta']['urm_paypal_scheduled_capture_id'] );
 	security_assert( true === $cancel_scheduled()->success && array( 6 ) === $GLOBALS['deleted_orders'] && ! isset( $GLOBALS['user_meta']['urm_next_subscription_data'] ), 'An unpaid scheduled change can still be canceled' );
+	$scheduled_one_time();
+	$GLOBALS['deleted_orders']                                   = array();
+	$GLOBALS['user_meta']['urm_paypal_awaiting_payment_PO-1']    = 6;
+	$answer                                                      = $cancel_scheduled();
+	security_assert( false === $answer->success && array() === $GLOBALS['deleted_orders'] && isset( $GLOBALS['user_meta']['urm_next_subscription_data'] ), 'A scheduled change whose payment is clearing is not deleted by the member' );
 
 	// PayPal retries a declined first payment, so that checkout must still be there when it goes through.
 	$check( 3600, false, $txn( 'DECLINED', '20.00' ) );

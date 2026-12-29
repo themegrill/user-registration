@@ -1569,7 +1569,7 @@ class NewPaypalService {
 			return false;
 		}
 		delete_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_id );
-		PaymentGatewayLogging::log_general( 'paypal', sprintf( '[Member ID #%s] Unpaid order %s was removed because an admin canceled the membership while PayPal checkout %s was clearing. Refund any payment PayPal still collects for it.', $order['user_id'], $order['ID'], $paypal_id ), 'notice' );
+		PaymentGatewayLogging::log_general( 'paypal', sprintf( '[Member ID #%s] Unpaid order %s was removed because an admin canceled the membership while PayPal checkout %s was clearing. Refund any payment PayPal has collected or still collects for it.', $order['user_id'], $order['ID'], $paypal_id ), 'notice' );
 
 		return true;
 	}
@@ -1899,6 +1899,28 @@ class NewPaypalService {
 		PaymentGatewayLogging::log_transaction_success( 'paypal', sprintf( 'PayPal one-time order %d captured and completed (transaction %s).', $order['ID'], $transaction_id ) );
 
 		return true;
+	}
+
+	/**
+	 * Record a paid scheduled change whose plan the daily job switched while its order was still pending.
+	 *
+	 * The caller holds the subscription row lock.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $order_id Local order ID.
+	 *
+	 * @return void
+	 */
+	public function complete_switched_order( $order_id ) {
+		$order      = $this->members_orders_repository->retrieve( absint( $order_id ) );
+		$capture_id = $this->get_order_checkout_meta( absint( $order_id ), self::SCHEDULED_CAPTURE_META );
+		if ( 'pending' !== ( $order['status'] ?? '' ) || '' === $capture_id ) {
+			return;
+		}
+
+		$this->set_order_checkout_meta( $order['ID'], self::PLAN_SWITCHED_META, time() );
+		$this->complete_one_time_order( $order, $capture_id );
 	}
 
 	/**
@@ -5594,6 +5616,8 @@ class NewPaypalService {
 			if ( $marker === $old['subscription_id'] || (string) ( $row['subscription_id'] ?? '' ) !== (string) $old['subscription_id'] ) {
 				return false;
 			}
+			// The newest order need not be the one that bills this subscription.
+			$order = $this->get_gateway_order( $old, $this->get_replaced_order( $old, $order ) );
 			if ( 'paypal' !== ( $order['payment_method'] ?? '' ) ) {
 				$result = ( new SubscriptionService() )->cancel_subscription( $order, $old, true );
 				return ! empty( $result['status'] );
@@ -7051,6 +7075,12 @@ class NewPaypalService {
 			$order = $this->orders_repository->get_pending_order_for_item( $subscription_id, $subscription_row['item_id'] );
 
 			if ( empty( $order ) ) {
+				++$count_skipped;
+				continue;
+			}
+
+			// A captured payment held for review is for an admin to settle.
+			if ( '' !== $this->get_order_checkout_meta( $order['ID'], self::CAPTURE_REVIEW_META ) ) {
 				++$count_skipped;
 				continue;
 			}

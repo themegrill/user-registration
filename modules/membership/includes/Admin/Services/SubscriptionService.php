@@ -1275,6 +1275,10 @@ class SubscriptionService {
 
 					$updated_subscription_for_users[] = $user->user_login;
 
+					if ( $is_paypal_one_time ) {
+						$paypal_service->complete_switched_order( $data['order_id'] );
+					}
+
 					if ( $is_paid_to_free ) {
 						$email_service = new EmailService();
 						$email_service->send_email( $decoded_data, 'membership_downgraded_free_user' );
