@@ -42,6 +42,7 @@ test("Products restriction survives a Whole Site target on the same rule @fresh 
 		function urcr_is_action_specified($rule) { return !empty($rule['actions']); }
 		function urcr_is_allow_access() { return $GLOBALS['logged_out']; }
 		function urcr_apply_content_restriction() { ++$GLOBALS['applied']; }
+		eval(source_function($argv[1], 'urcr_normalize_taxonomy_target'));
 		eval(source_function($argv[1], 'urcr_is_target_post'));
 		eval('class RuleRunner { private function get_all_access_rules() { return $GLOBALS["rules"]; } public '
 			. source_function($argv[2], 'advanced_restriction_wc_with_access_rule') . '}');

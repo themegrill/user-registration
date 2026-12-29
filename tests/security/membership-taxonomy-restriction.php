@@ -1,0 +1,158 @@
+<?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Multiple WordPress test doubles share this fixture.
+/**
+ * Isolated regression: a taxonomy target restricts content in either stored shape.
+ *
+ * @package UserRegistration/Tests
+ */
+
+// Test doubles and fixture inputs intentionally bypass production-only conventions.
+// phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, Generic.Files.OneObjectStructurePerFile.MultipleFound, WordPress.Files.FileName.InvalidClassFileName, WordPress.WP.AlternativeFunctions.json_encode_json_encode, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound, WordPress.WP.GlobalVariablesOverride.Prohibited, Generic.CodeAnalysis.UnusedFunctionParameter, Universal.NamingConventions.NoReservedKeywordParameterNames.listFound
+
+require __DIR__ . '/bootstrap.php';
+
+const SHOP_PAGE_ID                              = 5;
+$GLOBALS['options']['woocommerce_shop_page_id'] = SHOP_PAGE_ID;
+
+function apply_filters( $hook, $value ) {
+	return $value; }
+function is_wp_error( $thing ) {
+	return false; }
+function is_super_admin() {
+	return false; }
+function is_singular() {
+	return false; }
+function is_shop() {
+	return true; }
+function wc_get_page_id( $page ) {
+	return SHOP_PAGE_ID; }
+function get_post_taxonomies( $post ) {
+	return array( 'category', 'product_cat' ); }
+function get_the_terms( $post, $taxonomy ) {
+	return array( (object) array( 'term_id' => 17 ) ); }
+function wp_list_pluck( $list, $field ) {
+	return array_column( $list, $field ); }
+function wp_strip_all_tags( $text ) {
+	return strip_tags( $text ); } // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+function wp_json_encode( $value, $flags = 0 ) {
+	return json_encode( $value, $flags ); }
+function wp_slash( $value ) {
+	return addslashes( $value ); }
+function ur_string_to_bool( $value ) {
+	return true === $value || 'yes' === $value; }
+function ur_check_module_activation( $module ) {
+	return true; }
+function get_posts( $args ) {
+	return array(); }
+function get_post( $id ) {
+	return null; }
+function get_post_meta( $id, $key, $single = false ) {
+	return ''; }
+function update_post_meta( $id, $key, $value ) {}
+function wp_insert_post( $post ) {
+	$GLOBALS['inserted'] = $post;
+	return 9; }
+function urcr_is_allow_access( $logic_map, $target_post = null ) {
+	return true; }
+
+$core = 'modules/content-restriction/functions-urcr-core.php';
+foreach ( array( 'urcr_normalize_taxonomy_target', 'urcr_is_access_rule_enabled', 'urcr_is_action_specified', 'urcr_is_target_post' ) as $function ) {
+	eval( security_function( $core, $function ) );
+}
+eval( security_function( 'includes/Functions/CoreFunctions.php', 'urcr_create_or_update_membership_rule' ) );
+
+eval(
+	'class DripRunner { public static '
+	. security_function( 'modules/content-drip/includes/Frontend.php', 'is_target_post' )
+	. ' }'
+);
+eval(
+	'class ShopQueryRunner { public $rules; private function get_all_access_rules() { return $this->rules; } public '
+	. security_function( 'modules/content-restriction/class-urcr-frontend.php', 'urcr_woocommerce_product_query' )
+	. ' }'
+);
+eval(
+	'class RuleSerializer { public static '
+	. security_function( 'modules/content-restriction/class-urcr-abilities.php', 'rule' )
+	. ' }'
+);
+
+function nested_target( $taxonomy, $terms ) {
+	return array(
+		'type'  => 'taxonomy',
+		'value' => array(
+			'taxonomy' => $taxonomy,
+			'value'    => $terms,
+		),
+	);
+}
+
+$flat   = array(
+	'type'     => 'taxonomy',
+	'taxonomy' => 'category',
+	'value'    => array( '17' ),
+);
+$nested = nested_target( 'category', array( '17' ) );
+$post   = (object) array(
+	'ID'          => 42,
+	'post_type'   => 'post',
+	'post_status' => 'publish',
+);
+
+foreach ( array( 'urcr_is_target_post', 'DripRunner::is_target_post' ) as $matcher ) {
+	security_assert( true === $matcher( array( $flat ), $post ), $matcher . ' must match a flat target.' );
+	security_assert( true === $matcher( array( $nested ), $post ), $matcher . ' must match a nested target.' );
+	security_assert( false === $matcher( array( nested_target( 'category', array( '18' ) ) ), $post ), $matcher . ' must not match another term.' );
+	security_assert( false === $matcher( array( nested_target( 'category', array() ) ), $post ), $matcher . ' must not match an empty term list.' );
+}
+
+// The shop query hides the chosen product categories.
+$query           = new class() {
+	public $vars = array();
+	public function get( $key ) {
+		return $this->vars[ $key ] ?? null; }
+	public function set( $key, $value ) {
+		$this->vars[ $key ] = $value; }
+};
+$shop            = new ShopQueryRunner();
+$shop->rules     = array(
+	(object) array(
+		'post_content' => json_encode(
+			array(
+				'enabled'         => true,
+				'logic_map'       => array(),
+				'target_contents' => array( nested_target( 'product_cat', array( '17' ) ) ),
+				'actions'         => array(
+					array(
+						'type'           => 'message',
+						'access_control' => 'restrict',
+					),
+				),
+			)
+		),
+	),
+);
+$GLOBALS['post'] = $post;
+// A restrict rule applies to a matching visitor, which urcr_is_allow_access() reports here.
+$shop->urcr_woocommerce_product_query( $query );
+security_assert( array( '17' ) === ( $query->vars['tax_query'][0]['terms'] ?? null ), 'The shop query must read a nested product category target.' );
+
+$serialized = RuleSerializer::rule(
+	array(
+		'id'      => 9,
+		'title'   => 'Rule',
+		'enabled' => true,
+		'content' => array( 'target_contents' => array( $nested ) ),
+	)
+);
+security_assert(
+	array(
+		'type'     => 'taxonomy',
+		'values'   => array( '17' ),
+		'taxonomy' => 'category',
+	) === $serialized['targets'][0],
+	'The rule serializer must report a nested target as taxonomy and terms.'
+);
+
+urcr_create_or_update_membership_rule( 3, array( 'access_rule_data' => array( 'target_contents' => array( $nested ) ) ) );
+$stored = json_decode( stripslashes( $GLOBALS['inserted']['post_content'] ), true )['target_contents'][0];
+security_assert( 'category' === ( $stored['taxonomy'] ?? '' ) && array( '17' ) === $stored['value'], 'A saved membership rule must store the flat shape.' );

@@ -743,6 +743,8 @@ class URCR_Frontend {
 						$access_control      = isset( $access_rule['actions'][0]['access_control'] ) && ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
 						if ( ( true === $should_allow_access && 'restrict' === $access_control ) || ( false == $should_allow_access && 'access' === $access_control ) ) {
 							foreach ( $target_contents as $target_content ) {
+								$target_content = (object) urcr_normalize_taxonomy_target( (array) $target_content );
+
 								if ( isset( $target_content->taxonomy ) && $target_content->taxonomy === 'product_cat' ) {
 									$values = isset( $target_content->value ) ? $target_content->value : array();
 									foreach ( $values as $value ) {

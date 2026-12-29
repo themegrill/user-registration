@@ -307,6 +307,8 @@ class Frontend {
 
 		if ( is_array( $targets ) ) {
 			foreach ( $targets as $target ) {
+				$target = urcr_normalize_taxonomy_target( $target );
+
 				if ( isset( $target['type'] ) && ! empty( $target['value'] ) ) {
 
 					$result = apply_filters(

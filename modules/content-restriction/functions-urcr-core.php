@@ -293,6 +293,31 @@ function urcr_is_action_specified( $access_rule = array() ) {
 }
 
 /**
+ * Give a taxonomy target the flat shape the matchers read.
+ *
+ * The membership Access tab has saved it nested, as {type, value: {taxonomy, value}}.
+ *
+ * @param mixed $target One entry of a rule's target_contents.
+ *
+ * @return mixed The target as {type, taxonomy, value}; anything else unchanged.
+ * @since x.x.x
+ */
+function urcr_normalize_taxonomy_target( $target ) {
+	if ( ! is_array( $target ) || 'taxonomy' !== ( $target['type'] ?? '' ) ) {
+		return $target;
+	}
+
+	$nested = (array) ( $target['value'] ?? array() );
+
+	if ( isset( $nested['taxonomy'] ) ) {
+		$target['taxonomy'] = $nested['taxonomy'];
+		$target['value']    = (array) ( $nested['value'] ?? array() );
+	}
+
+	return $target;
+}
+
+/**
  * See if the post is in the provided targets list.
  *
  * @param array       $targets Targets list.
@@ -305,6 +330,8 @@ function urcr_is_target_post( $targets = array(), $target_post = null ) {
 
 	if ( is_array( $targets ) ) {
 		foreach ( $targets as $target ) {
+			$target = urcr_normalize_taxonomy_target( $target );
+
 			if ( isset( $target['type'] ) && ! empty( $target['value'] ) ) {
 
 				$result = apply_filters(
