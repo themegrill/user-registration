@@ -475,9 +475,16 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 				return $data;
 			}
 
-			$last_data = get_option( 'user_registration_stats_last_data', $data );
+			$last_data = get_option( 'user_registration_stats_last_data' );
 
-			return is_array( $last_data ) ? $last_data : $data;
+			if ( ! is_array( $last_data ) ) {
+				return $data;
+			}
+
+			// Calls made since the stored report would otherwise be replaced by its older totals.
+			$last_data['ai_usage'] = $this->get_ai_usage();
+
+			return $last_data;
 		}
 
 		/**
@@ -506,7 +513,14 @@ if ( ! class_exists( 'UR_Stats' ) ) {
 			if ( ! ur_string_to_bool( $value ) ) {
 				delete_option( 'user_registration_stats_last_data' );
 				delete_option( 'user_registration_email_health_stats' );
-				delete_option( 'user_registration_ai_usage' );
+				// Waits for a call that is being counted, so it cannot write the counts back after this.
+				$forget = function () {
+					delete_option( 'user_registration_ai_usage' );
+				};
+
+				if ( ! class_exists( 'UR_Abilities_Activity' ) || ! UR_Abilities_Activity::with_usage_lock( $forget ) ) {
+					$forget();
+				}
 			}
 
 			if ( $value !== $old_value && $value && ( false === get_option( self::LAST_RUN_STAMP ) ) ) {

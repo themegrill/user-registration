@@ -205,13 +205,53 @@ class UR_Abilities_Activity {
 			return;
 		}
 
-		$usage  = get_option( self::USAGE_OPTION );
-		$usage  = is_array( $usage ) ? $usage : array( 'since' => time() );
-		$bucket = 'success' === $row['outcome'] ? 'calls' : 'failed';
+		self::with_usage_lock(
+			function () use ( $row ) {
+				// Another request may have saved counts or turned tracking off since this one loaded its options.
+				foreach ( array( self::USAGE_OPTION, 'user_registration_allow_usage_tracking', 'alloptions', 'notoptions' ) as $key ) {
+					wp_cache_delete( $key, 'options' );
+				}
 
-		$usage[ $bucket ][ $row['ability'] ] = 1 + (int) ( $usage[ $bucket ][ $row['ability'] ] ?? 0 );
+				if ( ! ur_option_checked( 'user_registration_allow_usage_tracking', false ) ) {
+					return;
+				}
 
-		update_option( self::USAGE_OPTION, $usage, false );
+				$usage  = get_option( self::USAGE_OPTION );
+				$usage  = is_array( $usage ) ? $usage : array( 'since' => time() );
+				$bucket = 'success' === $row['outcome'] ? 'calls' : 'failed';
+
+				$usage[ $bucket ][ $row['ability'] ] = 1 + (int) ( $usage[ $bucket ][ $row['ability'] ] ?? 0 );
+
+				update_option( self::USAGE_OPTION, $usage, false );
+			}
+		);
+	}
+
+	/**
+	 * Run a change to the usage counts while no other request is changing them.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param callable $callback The change.
+	 * @return bool False when the lock was not free in time, so nothing ran.
+	 */
+	public static function with_usage_lock( $callback ) {
+		global $wpdb;
+
+		// Lock names are shared by every database on the server.
+		$lock = 'ur_ai_usage_' . md5( $wpdb->dbname . $wpdb->prefix );
+
+		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 3 )', $lock ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			return false;
+		}
+
+		try {
+			$callback();
+		} finally {
+			$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+
+		return true;
 	}
 
 	/**

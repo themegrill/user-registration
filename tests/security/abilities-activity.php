@@ -35,11 +35,20 @@ UR_Abilities_Activity::record( array( 'ability' => 'list-forms' ) );
 security_assert( ! isset( $GLOBALS['writes'][ UR_Abilities_Activity::USAGE_OPTION ] ), 'Nothing is counted while tracking is not allowed' );
 $GLOBALS['options']['user_registration_allow_usage_tracking'] = 'yes';
 foreach ( array( 'success', 'success', 'refused', 'error', 'preview' ) as $outcome ) {
-	UR_Abilities_Activity::record( array( 'ability' => 'list-forms', 'outcome' => $outcome ) );
+	UR_Abilities_Activity::record(
+		array(
+			'ability' => 'list-forms',
+			'outcome' => $outcome,
+		)
+	);
 	$GLOBALS['options'][ UR_Abilities_Activity::USAGE_OPTION ] = $GLOBALS['writes'][ UR_Abilities_Activity::USAGE_OPTION ] ?? false;
 }
 $usage = $GLOBALS['options'][ UR_Abilities_Activity::USAGE_OPTION ];
 security_assert( 2 === $usage['calls']['list-forms'] && 2 === $usage['failed']['list-forms'] && $usage['since'] > 0, 'Finished calls and failed calls are counted apart and previews are not counted' );
+$GLOBALS['wpdb']->lock = '0';
+UR_Abilities_Activity::record( array( 'ability' => 'list-forms' ) );
+security_assert( 2 === $GLOBALS['writes'][ UR_Abilities_Activity::USAGE_OPTION ]['calls']['list-forms'], 'Nothing is counted while another request holds the lock' );
+$GLOBALS['wpdb']->lock = '1';
 unset( $GLOBALS['options']['user_registration_allow_usage_tracking'] );
 ur_get_logger()->lines = array();
 
