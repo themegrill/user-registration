@@ -38,7 +38,7 @@ $qa_snapshot = static function () use ( $qa_files_hash ) {
 			'active'  => is_plugin_active( $file ),
 			'network' => is_plugin_active_for_network( $file ),
 			// One hash over all files, so two builds with the same version still differ.
-			'code'    => is_plugin_active( $file ) && 0 === strpos( $file, 'user-registration' ) ? $qa_files_hash( WP_PLUGIN_DIR . '/' . dirname( $file ) ) : null,
+			'code'    => 0 === strpos( $file, 'user-registration' ) ? $qa_files_hash( WP_PLUGIN_DIR . '/' . dirname( $file ) ) : null,
 		);
 	}
 	return array(
