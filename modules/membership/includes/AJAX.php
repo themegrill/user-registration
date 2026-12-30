@@ -1080,7 +1080,6 @@ class AJAX {
 
 	public static function create_stripe_subscription() {
 		ur_membership_verify_nonce( 'urm_confirm_payment' );
-		$customer_id       = isset( $_POST['customer_id'] ) ? $_POST['customer_id'] : '';
 		$payment_method_id = isset( $_POST['payment_method_id'] ) ? sanitize_text_field( $_POST['payment_method_id'] ) : '';
 		$member_id           = absint( wp_unslash( $_POST['member_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		$orders_repository   = new MembersOrderRepository();
@@ -1120,8 +1119,10 @@ class AJAX {
 				);
 			}
 		}
-		$stripe_service      = new StripeService();
-		$form_response       = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array();
+		$stripe_service = new StripeService();
+		$form_response  = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array();
+		// The customer saved for this member when the payment started, never one named by the request.
+		$customer_id         = (string) get_user_meta( $member_id, 'ur_payment_customer', true );
 		$stripe_subscription = $stripe_service->create_subscription( $customer_id, $payment_method_id, $member_id, $is_upgrading, $team_id );
 
 		if ( $stripe_subscription['status'] ) {
