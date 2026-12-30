@@ -169,3 +169,6 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 	}
 }
 new UR_FORMBRICKS();
+
+// Loaded on every request, as the usage log runs in cron.
+require_once UR_ABSPATH . 'includes/ur-cross-promo.php';
