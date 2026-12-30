@@ -161,3 +161,18 @@ $applied          = Access_Harness::apply(
 	)
 );
 security_assert( is_wp_error( $applied ) && $old_rule === $GLOBALS['rules'][1], 'A failed apply leaves no access behind' );
+
+security_assert( false !== strpos( file_get_contents( dirname( __DIR__, 2 ) . '/src/form-templates/components/AiGenerate.js' ), '"white !important"' ), 'The field names in the chat bubble stay white' );
+
+/** A license key saved from Pro does not unlock Pro fields once Pro is off. */
+function ur_get_license_plan() {
+	return true; }
+class UR_AI_Addons {
+	public static function field_types() {
+		return array( 'user-registration-advanced-fields' => array( 'phone' ) );
+	}
+}
+eval( 'class License_Harness { public static ' . security_function( $file, 'needs_license' ) . '}' );
+security_assert( License_Harness::needs_license( 'phone' ), 'Phone needs Pro while Pro is off' );
+define( 'UR_PRO_ACTIVE', true );
+security_assert( ! License_Harness::needs_license( 'phone' ), 'A licensed Pro site can use Phone' );

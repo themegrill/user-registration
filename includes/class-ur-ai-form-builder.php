@@ -1056,7 +1056,8 @@ class UR_AI_Form_Builder {
 	 * @return bool
 	 */
 	private static function needs_license( $type ) {
-		$licensed = function_exists( 'ur_get_license_plan' ) && ur_get_license_plan();
+		// A license key can stay saved after Pro is turned off.
+		$licensed = defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE && function_exists( 'ur_get_license_plan' ) && ur_get_license_plan();
 
 		foreach ( UR_AI_Addons::field_types() as $types ) {
 			if ( in_array( $type, $types, true ) ) {

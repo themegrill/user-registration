@@ -727,7 +727,7 @@ const AiGenerate = ({ asTile = true }) => {
 													fontSize="11px"
 													color={
 														"user" === item.role
-															? "white"
+															? "white !important"
 															: "#6B6F87"
 													}
 													opacity={0.85}
