@@ -127,6 +127,11 @@ eval(
 	}'
 );
 
+foreach ( array( 'ur_check_module_activation' => 'true', 'get_post_type' => '"ur_membership_team"', 'get_post_status' => '"publish"' ) as $name => $value ) {
+	if ( ! function_exists( $name ) ) {
+		eval( "function $name() { return $value; }" );
+	}
+}
 eval( 'class RenewRequest { public static ' . security_function( 'modules/membership/includes/AJAX.php', 'renew_membership' ) . ' }' );
 eval( 'class RenewCheckout { public ' . security_function( 'modules/membership/includes/Admin/Services/MembershipService.php', 'fetch_membership_details_from_intended_actions' ) . ' public function prepare_single_membership_data( $membership ) { return $membership; } }' );
 
