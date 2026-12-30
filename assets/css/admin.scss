@@ -1857,6 +1857,13 @@ body {
 						border-radius: 4px;
 						transition: border-color 0.35s;
 
+						// Disabled controls swallow clicks, so let them reach .ur-selected-item.
+						input:disabled,
+						textarea:disabled,
+						select:disabled {
+							pointer-events: none;
+						}
+
 						.ur-input-type-signature {
 							canvas {
 								background: transparentize($white, 0.5);

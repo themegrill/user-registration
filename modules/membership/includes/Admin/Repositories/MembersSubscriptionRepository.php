@@ -23,6 +23,16 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	}
 
 	/**
+	 * Delete a subscription with its orders and events, which the schema no longer cascades.
+	 *
+	 * @param int $id Subscription ID.
+	 * @return bool|int|\mysqli_result|null False when a dependent row could not be deleted, in which case the subscription is kept.
+	 */
+	public function delete( $id ) {
+		return ( new SubscriptionRepository() )->delete( $id );
+	}
+
+	/**
 	 * Activate subscriptions that were left 'pending' even though their order is 'completed'.
 	 *
 	 * The real-time payment confirmation can mark an order completed without flipping the linked
@@ -134,21 +144,49 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	}
 
 	/**
+	 * Update a row only if it still has the status the caller last read.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $id              Row ID.
+	 * @param array  $data            Columns to update.
+	 * @param string $expected_status Status the row must still have.
+	 *
+	 * @return int|false Rows affected (0 means the status had changed), false on DB error.
+	 */
+	public function update_if_status_matches( $id, $data, $expected_status ) {
+		return $this->wpdb()->update(
+			$this->table,
+			$data,
+			array(
+				'ID'     => $id,
+				'status' => $expected_status,
+			)
+		);
+	}
+
+	/**
 	 * Get members subscription by their ID and Membership ID
+	 *
+	 * A member can hold more than one row for a plan: the preferred row wins, then the newest one that is
+	 * neither canceled nor a never-paid pending one. A paid row left pending by a failed renewal keeps its place.
 	 *
 	 * @param $member_id
 	 * @param $membership_id
+	 * @param int $subscription_id Row an order was placed for, or 0 for none.
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
-	public function get_subscription_data_by_member_and_membership_id( $member_id, $membership_id ) {
+	public function get_subscription_data_by_member_and_membership_id( $member_id, $membership_id, $subscription_id = 0 ) {
 		$result = $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
 				"SELECT wums.* FROM $this->users_table wpu
 		         JOIN $this->table wums ON wpu.ID = wums.user_id
-		         WHERE wpu.ID = %d AND wums.item_id = %d",
+		         WHERE wpu.ID = %d AND wums.item_id = %d
+		         ORDER BY ( wums.ID = %d ) DESC, ( wums.status = 'canceled' ) ASC, ( wums.status = 'pending' AND NOT EXISTS ( SELECT 1 FROM $this->orders_table o WHERE o.subscription_id = wums.ID AND o.status = 'completed' ) ) ASC, wums.ID DESC",
 				$member_id,
-				$membership_id
+				$membership_id,
+				$subscription_id
 			),
 			ARRAY_A
 		);

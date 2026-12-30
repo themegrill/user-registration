@@ -64,7 +64,7 @@ class UR_Validation {
 	 * @return boolean or WP_Error.
 	 */
 	public static function is_email( $value ) {
-		if ( false === is_email( $value ) ) {
+		if ( ! is_scalar( $value ) || false === is_email( $value ) ) {
 			return new WP_Error(
 				'user_registration_validation_invalid_email',
 				__( 'Please input a valid email', 'user-registration' )
