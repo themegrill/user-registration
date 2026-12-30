@@ -1240,8 +1240,10 @@ namespace {
 	security_assert( 'logged in' !== $login( 'approved', '', 'canceled' ), 'A canceled membership does not let a member in' );
 	unset( $GLOBALS['membership_expired'] );
 
+	eval( 'namespace WPEverest\URMembership\Admin\Database; class Database { public static function tables_available() { return true; } }' );
+
 	// The frontend cleanup keeps an upgrade that is only waiting for its payment.
-	eval( 'namespace WPEverest\URMembership\Frontend; use WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository; use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository; use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService; class FrontendProbe {' . security_function( 'modules/membership/includes/Frontend/Frontend.php', 'clear_upgrade_data' ) . '}' );
+	eval( 'namespace WPEverest\URMembership\Frontend; use WPEverest\URMembership\Admin\Database\Database; use WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository; use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository; use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService; class FrontendProbe {' . security_function( 'modules/membership/includes/Frontend/Frontend.php', 'clear_upgrade_data' ) . '}' );
 	foreach ( array( true, false ) as $waiting ) {
 		upgrade_state( $paid );
 		$GLOBALS['user_meta']['urm_next_subscription_data']     = json_encode(
