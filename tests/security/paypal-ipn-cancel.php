@@ -48,6 +48,9 @@ namespace {
 
 	class DoubleRepo {
 		public function __call( $name, $args ) {
+			if ( 'update_if_status_matches' === $name ) {
+				$GLOBALS['updates'][] = array( 'update', $args[0], $args[1] );
+				return 1; }
 			if ( in_array( $name, array( 'update', 'update_if_subscription_id_matches' ), true ) ) {
 				$GLOBALS['updates'][] = array_merge( array( $name ), $args );
 				return 'update_if_subscription_id_matches' === $name ? $GLOBALS['update_result'] : 1; }
