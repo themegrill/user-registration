@@ -6,7 +6,7 @@
  */
 
 // Test doubles intentionally bypass production-only conventions.
-// phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Files.FileName.InvalidClassFileName
+// phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.ClassComment.Missing, Squiz.PHP.Eval.Discouraged, WordPress.Files.FileName.InvalidClassFileName
 
 require __DIR__ . '/bootstrap.php';
 
@@ -79,6 +79,8 @@ foreach ( array(
 	'remove the confirm password field',
 	'remove the password confirmation field',
 	'remove the password strength meter',
+	'remove the password hint',
+	'remove the email verification message',
 	'remove the phone field and keep email',
 ) as $request ) {
 	$reply = Reply_Harness::honest_reply( $form( 'Done.' ), $request, $form( '' ) );
@@ -117,3 +119,45 @@ foreach ( array(
 $held = array( 'new_memberships' => array( array( 'name' => 'Silver' ) ) );
 security_assert( Reply_Harness::ask_plan_details( $held, 'add a new plan called Platinum', $held ) === $held, 'Plans in the preview are kept' );
 
+$create = security_function( $file, 'create' );
+security_assert( strpos( $create, 'UR_AJAX::save_form_data(' ) < strpos( $create, 'UR_AI_Content_Access::apply(' ), 'Access is only given once the form is saved' );
+
+/** The second plan fails, so the first plan gets its old rule back and stays turned off. */
+function is_wp_error( $thing ) {
+	return $thing instanceof Exception; }
+function urcr_get_membership_rule_data( $id ) {
+	return $GLOBALS['rules'][ $id ]; }
+function urcr_create_or_update_membership_rule( $id, $data ) {
+	security_assert( ! empty( $data['keep_enabled'] ), 'Putting a rule back does not turn it on' );
+	$GLOBALS['rules'][ $id ] = $data['access_rule_data'];
+}
+class URCR_Abilities {
+	public static function add_membership_targets( $id, $list ) {
+		if ( 2 === $id ) {
+			return new Exception( 'failed' );
+		}
+		$GLOBALS['rules'][ $id ]['target_contents'] = $list;
+		return $id;
+	}
+}
+eval( 'class Access_Harness { public static ' . security_function( 'includes/class-ur-ai-content-access.php', 'apply' ) . '}' );
+
+$old_rule         = array(
+	'enabled'         => false,
+	'target_contents' => array(),
+);
+$GLOBALS['rules'] = array(
+	1 => $old_rule,
+	2 => $old_rule,
+);
+$applied          = Access_Harness::apply(
+	array(
+		'gold'   => array( 'page' ),
+		'silver' => array( 'page' ),
+	),
+	array(
+		'gold'   => 1,
+		'silver' => 2,
+	)
+);
+security_assert( is_wp_error( $applied ) && $old_rule === $GLOBALS['rules'][1], 'A failed apply leaves no access behind' );

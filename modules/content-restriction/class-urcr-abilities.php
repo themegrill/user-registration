@@ -531,7 +531,13 @@ class URCR_Abilities {
 		}
 
 		$data['target_contents'] = $current;
-		$rule_id                 = urcr_create_or_update_membership_rule( $membership_id, array( 'access_rule_data' => $data ) );
+		$rule_id                 = urcr_create_or_update_membership_rule(
+			$membership_id,
+			array(
+				'access_rule_data' => $data,
+				'keep_enabled'     => true,
+			)
+		);
 
 		return $rule_id ? (int) $rule_id : self::invalid( __( 'The access rule of this membership could not be saved.', 'user-registration' ) );
 	}

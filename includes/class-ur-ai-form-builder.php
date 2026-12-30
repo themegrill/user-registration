@@ -400,7 +400,7 @@ class UR_AI_Form_Builder {
 		// Whether the request asks to remove an email or password field that is still in the form.
 		$kept = false;
 
-		if ( preg_match( '/\b(remove|delete|drop(?![\s-]*down)|without)\s+((the|my|both|user)\s+)*(\w+\s+and\s+)?(e-?mail|password)\b(?![\s-]*(confirm|strength))/i', $request, $asked ) ) {
+		if ( preg_match( '/\b(remove|delete|drop(?![\s-]*down)|without)\s+((the|my|both|user)\s+)*(\w+\s+and\s+)?(e-?mail|password)\b(?![\s-]*(confirm|strength|hint|verification|description|placeholder|label))/i', $request, $asked ) ) {
 			$kept = ( false !== stripos( $asked[0], 'mail' ) && in_array( 'user_email', $types, true ) )
 				|| ( false !== stripos( $asked[0], 'password' ) && in_array( 'user_pass', $types, true ) );
 		}
@@ -975,19 +975,6 @@ class UR_AI_Form_Builder {
 			}
 		}
 
-		if ( ! empty( $preview['membership_access'] ) ) {
-			$existing = array_change_key_case( array_flip( UR_AI_Memberships::existing() ) );
-			$plan_ids = array_merge( $existing, isset( $made['plan_map'] ) ? $made['plan_map'] : array() );
-			$access   = UR_AI_Content_Access::resolve( $preview['membership_access'], array_keys( $plan_ids ) );
-			$applied  = UR_AI_Content_Access::apply( $access['targets'], $plan_ids );
-
-			if ( is_wp_error( $applied ) ) {
-				self::undo_memberships( $made );
-
-				return $applied;
-			}
-		}
-
 		$auto = ! empty( $preview['form_settings']['auto_password'] );
 
 		$rows = self::build_rows( $preview['fields'], $left, $none, $preview['row_conditions'], $data, $auto, $made ? $made['plan_ids'] : $preview['existing_ids'] );
@@ -1043,6 +1030,21 @@ class UR_AI_Form_Builder {
 		UR_AI_Email_Tools::save( $form_id, $email_plan, $rows );
 
 		update_post_meta( $form_id, UR_Abilities_Forms::AI_CREATED_META, gmdate( 'c' ) );
+
+		// Last, so existing memberships only change once the form is saved.
+		if ( ! empty( $preview['membership_access'] ) ) {
+			$existing = array_change_key_case( array_flip( UR_AI_Memberships::existing() ) );
+			$plan_ids = array_merge( $existing, isset( $made['plan_map'] ) ? $made['plan_map'] : array() );
+			$access   = UR_AI_Content_Access::resolve( $preview['membership_access'], array_keys( $plan_ids ) );
+			$applied  = UR_AI_Content_Access::apply( $access['targets'], $plan_ids );
+
+			if ( is_wp_error( $applied ) ) {
+				wp_delete_post( $form_id, true );
+				self::undo_memberships( $made );
+
+				return $applied;
+			}
+		}
 
 		return $form_id;
 	}

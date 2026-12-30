@@ -1269,7 +1269,8 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 				$rule_title = isset( $rule_data['title'] ) && ! empty( $rule_data['title'] ) ? $rule_data['title'] : __( 'Membership Access Rule', 'user-registration' );
 			}
 
-			if ( $membership_post && ! empty( $membership_post->post_content ) ) {
+			// 'keep_enabled' leaves a rule that was turned off as it is.
+			if ( empty( $rule_data['keep_enabled'] ) && $membership_post && ! empty( $membership_post->post_content ) ) {
 				$membership_content = json_decode( $membership_post->post_content, true );
 				if ( isset( $membership_content['status'] ) ) {
 					$access_rule_data['enabled'] = ur_string_to_bool( $membership_content['status'] );

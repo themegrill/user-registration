@@ -293,16 +293,37 @@ class UR_AI_Content_Access {
 	 * @return true|WP_Error
 	 */
 	public static function apply( $targets, $plan_ids ) {
+		$before = array();
+
 		foreach ( $targets as $plan => $list ) {
 			if ( empty( $plan_ids[ $plan ] ) ) {
 				continue;
 			}
 
-			$result = URCR_Abilities::add_membership_targets( (int) $plan_ids[ $plan ], $list );
+			$plan_id = (int) $plan_ids[ $plan ];
+			$old     = urcr_get_membership_rule_data( $plan_id );
+			$result  = URCR_Abilities::add_membership_targets( $plan_id, $list );
 
 			if ( is_wp_error( $result ) ) {
+				// Put back the rules already changed, so a failed form leaves no access behind.
+				foreach ( $before as $done_id => $rule ) {
+					urcr_create_or_update_membership_rule(
+						$done_id,
+						array(
+							'access_rule_data' => $rule,
+							'keep_enabled'     => true,
+						)
+					);
+				}
+
 				return $result;
 			}
+
+			// A plan with no rule yet gets an empty one, so there is nothing to give it back.
+			$old = $old ? $old : array_merge( (array) urcr_get_membership_rule_data( $plan_id ), array( 'target_contents' => array() ) );
+
+			unset( $old['id'], $old['title'] );
+			$before[ $plan_id ] = $old;
 		}
 
 		return true;
