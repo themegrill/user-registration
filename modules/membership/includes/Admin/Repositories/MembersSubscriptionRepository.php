@@ -23,6 +23,16 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	}
 
 	/**
+	 * Delete a subscription with its orders and events, which the schema no longer cascades.
+	 *
+	 * @param int $id Subscription ID.
+	 * @return bool|int|\mysqli_result|null False when a dependent row could not be deleted, in which case the subscription is kept.
+	 */
+	public function delete( $id ) {
+		return ( new SubscriptionRepository() )->delete( $id );
+	}
+
+	/**
 	 * Activate subscriptions that were left 'pending' even though their order is 'completed'.
 	 *
 	 * The real-time payment confirmation can mark an order completed without flipping the linked
@@ -129,6 +139,28 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 			array(
 				'ID'              => $id,
 				'subscription_id' => $expected_subscription_id,
+			)
+		);
+	}
+
+	/**
+	 * Update a row only if it still has the status the caller last read.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $id              Row ID.
+	 * @param array  $data            Columns to update.
+	 * @param string $expected_status Status the row must still have.
+	 *
+	 * @return int|false Rows affected (0 means the status had changed), false on DB error.
+	 */
+	public function update_if_status_matches( $id, $data, $expected_status ) {
+		return $this->wpdb()->update(
+			$this->table,
+			$data,
+			array(
+				'ID'     => $id,
+				'status' => $expected_status,
 			)
 		);
 	}

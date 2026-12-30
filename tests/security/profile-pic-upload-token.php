@@ -52,7 +52,8 @@ function wp_check_filetype( $filename, $mimes = null ) {
 	);
 }
 function wp_insert_attachment( $args, $file ) {
-	$GLOBALS['attachments'][] = $file;
+	$GLOBALS['attachment_args'] = $args;
+	$GLOBALS['attachments'][]   = $file;
 	return 101;
 }
 function is_wp_error( $thing ) {
@@ -221,6 +222,8 @@ try {
 	security_assert( is_file( $root . '/profile-pictures/valid-avatar.png' ), 'Moves legitimate profile pic into profile-pictures' );
 	security_assert( ! file_exists( $tmp_dir . '/valid-avatar.png' ), 'Removes legitimate profile pic from temp-uploads' );
 	security_assert( 101 === ( $GLOBALS['user_meta'][7]['user_registration_profile_pic_url'] ?? null ), 'Saves attachment ID to user meta' );
+	// An author would make every delete screen treat the picture as content to keep or reassign.
+	security_assert( ! isset( $GLOBALS['attachment_args']['post_author'] ), 'Leaves the author of a new picture to WordPress' );
 } finally {
 	if ( is_dir( $root ) ) {
 		$iterator = new RecursiveIteratorIterator(
