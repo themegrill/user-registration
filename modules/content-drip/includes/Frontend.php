@@ -85,7 +85,7 @@ class Frontend {
 					if ( $is_target ) {
 
 						foreach ( $target_contents as $content ) {
-							if ( empty( $content['drip'] ) ) {
+							if ( empty( $content['drip'] ) || ! $this->is_target_post( array( $content ), $target_post ) ) {
 								continue;
 							}
 							$drip = $content['drip'];
@@ -149,7 +149,7 @@ class Frontend {
 									// pass it to drip args
 									$drip['remaining_days'] = $remaining_days;
 
-									$waiting = $this->show_content_drip_message( $drip, $post );
+									$waiting = $this->show_content_drip_message( $drip, $target_post );
 								}
 							}
 						}
@@ -219,7 +219,8 @@ class Frontend {
 			}
 
 			foreach ( $target_contents as $content ) {
-				if ( empty( $content['drip']['activeType'] ) || empty( $content['drip']['value'] ) ) {
+				// A delay belongs to its own target, not to every target of the rule.
+				if ( empty( $content['drip']['activeType'] ) || empty( $content['drip']['value'] ) || ! self::is_target_post( array( $content ), $target_post ) ) {
 					continue;
 				}
 

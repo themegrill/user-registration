@@ -175,3 +175,62 @@ security_assert(
 urcr_create_or_update_membership_rule( 3, array( 'access_rule_data' => array( 'target_contents' => array( $nested ) ) ) );
 $stored = json_decode( stripslashes( $GLOBALS['inserted']['post_content'] ), true )['target_contents'][0];
 security_assert( 'category' === ( $stored['taxonomy'] ?? '' ) && array( '17' ) === $stored['value'], 'A saved membership rule must store the flat shape.' );
+
+function get_current_user_id() {
+	return 7; }
+function current_time( $type ) {
+	return time(); }
+function urcr_get_published_access_rules() {
+	return $GLOBALS['drip_rules']; }
+function urcr_is_access_rule_evaluable( $rule ) {
+	return true; }
+function get_dripped_posts() {
+	return $GLOBALS['drip_rules']; }
+
+// A delay holds back only the content its own target covers, and the message goes on that content.
+eval( 'namespace WPEverest\\URMembership\\Admin\\Repositories; class MembersRepository { public function get_member_membership_by_id( $id ) { return array( array( "start_date" => gmdate( "Y-m-d H:i:s" ) ) ); } }' );
+define( 'DAY_IN_SECONDS', 86400 );
+
+$frontend = 'modules/content-drip/includes/Frontend.php';
+eval(
+	'class DripDelayRunner { public $messages = array(); public static '
+	. security_function( $frontend, 'is_target_post' )
+	. ' public static ' . security_function( $frontend, 'is_drip_pending' )
+	. ' public ' . str_replace( 'get_posts(', 'get_dripped_posts(', security_function( $frontend, 'apply_content_drip' ) )
+	. ' public function show_content_drip_message( $drip, &$target_post = null ) { $this->messages[] = $target_post; return true; } }'
+);
+
+$page_target           = array(
+	'type'  => 'wp_pages',
+	'value' => array( '44' ),
+	'drip'  => array(
+		'activeType' => 'days_after',
+		'value'      => array( 'days_after' => array( 'days' => 30 ) ),
+	),
+);
+$GLOBALS['drip_rules'] = array(
+	(object) array(
+		'post_content' => json_encode(
+			array(
+				'enabled'         => true,
+				'logic_map'       => array( 'conditions' => array( array( 'type' => 'membership' ) ) ),
+				'target_contents' => array( $page_target, $nested ),
+				'actions'         => array( array( 'type' => 'message' ) ),
+			)
+		),
+	),
+);
+$delayed_page          = (object) array(
+	'ID'          => 44,
+	'post_type'   => 'page',
+	'post_status' => 'publish',
+);
+
+security_assert( false === DripDelayRunner::is_drip_pending( $post ), 'A delay on a page must not hold back a category in the same rule.' );
+security_assert( true === DripDelayRunner::is_drip_pending( $delayed_page ), 'The delayed page must still be held back.' );
+
+$runner              = new DripDelayRunner();
+$GLOBALS['wp_query'] = (object) array( 'posts' => array( $post, $delayed_page ) );
+$GLOBALS['post']     = $post;
+$runner->apply_content_drip();
+security_assert( array( $delayed_page ) === $runner->messages, 'In a list, the delay message must replace the delayed content only.' );
