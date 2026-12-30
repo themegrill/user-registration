@@ -406,6 +406,16 @@
 				e.stopPropagation();
 				membership_group_object.delete_single_membership_group($(this));
 			});
+			// Watch the canvas, not field events: row and page deletes never raise "ur_field_removed".
+			$(".ur-selected-inputs").each(function () {
+				var $canvas = $(this);
+				new MutationObserver(function () {
+					$(".ur-role-membership-notice").toggle(
+						$canvas.find('.ur-field[data-field-key="membership"]')
+							.length > 0
+					);
+				}).observe(this, { childList: true, subtree: true });
+			});
 			$(document).on("ur_new_field_created", function () {
 				var paypal_settings = $("#paypal-standard-settings"),
 					stripe_settings = $("#stripe-settings"),

@@ -2458,18 +2458,50 @@ function ur_confirmation(message, options) {
 }
 
 jQuery(function ($) {
+	/**
+	 * Highlight the top nav link for the current screen.
+	 *
+	 * Prefers an exact URL match, then falls back to the `page` query arg (plus
+	 * the hash when a link has one, so Addons and Site Assistant stay apart) so
+	 * screens carrying extra query args (Analytics filters, Settings tabs) still
+	 * get a highlight.
+	 */
 	function updateActive() {
 		var current = window.location.href;
+		var currentPage = new URLSearchParams(window.location.search).get(
+			"page"
+		);
 
 		var $links = $(".ur-admin-page-topnav .ur-nav-link");
 		$links.removeClass("current");
 
-		$links.each(function () {
-			var link = $(this).prop("href");
-			if (current === link) {
-				$(this).addClass("current");
-			}
+		var $exact = $links.filter(function () {
+			return current === $(this).prop("href");
 		});
+
+		if ($exact.length) {
+			$exact.addClass("current");
+			return;
+		}
+
+		var $samePage = $links.filter(function () {
+			return (
+				currentPage &&
+				currentPage ===
+					new URL($(this).prop("href")).searchParams.get("page")
+			);
+		});
+		var $sameHash = $samePage.filter(function () {
+			var hash = new URL($(this).prop("href")).hash;
+			return hash && hash === window.location.hash;
+		});
+
+		($sameHash.length
+			? $sameHash
+			: $samePage.filter(function () {
+					return !new URL($(this).prop("href")).hash;
+				})
+		).addClass("current");
 	}
 
 	updateActive();

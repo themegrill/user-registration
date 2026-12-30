@@ -19,6 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @package UserRegistration/Frontend
  */
 
+use WPEverest\URMembership\Admin\Database\Database;
 use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository;
 use WPEverest\URMembership\Admin\Repositories\MembersRepository;
 use WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository;
@@ -76,6 +77,9 @@ class UR_Frontend {
 		$valid_form_data        = array();
 		$previous_attachment_id = get_user_meta( $user_id, 'user_registration_profile_pic_url' );
 
+		// The caller saves whatever stays in $profile as submitted, so the picture is only ever saved below.
+		unset( $profile['user_registration_profile_pic_url'] );
+
 		$disable_profile_pic = ur_option_checked( 'user_registration_disable_profile_picture', false );
 
 		if ( $disable_profile_pic ) {
@@ -111,21 +115,13 @@ class UR_Frontend {
 
 			$remove_previous_attachment = ! empty( $previous_attachment_id ) && ! empty( $removed_attachment_id ) && ! empty( $previous_attachment_id[0] ) && in_array( $previous_attachment_id[0], $removed_attachment_id );
 
-			if ( $remove_previous_attachment ) {
-				// Verify the attachment belongs to this user before deleting.
-				if ( (int) get_post_field( 'post_author', $previous_attachment_id[0] ) !== (int) $user_id ) {
-					return $profile;
-				}
-			}
+			// A picture the user does not own can be replaced on their profile, but is never deleted.
+			$remove_previous_attachment = $remove_previous_attachment && ur_user_owns_profile_picture( $previous_attachment_id[0], $user_id );
 
 			// Only delete the previous picture once the new one is confirmed saved, so a failed upload never leaves the meta pointing at a deleted file.
 			if ( ur_upload_profile_pic( $valid_form_data, $user_id ) && $remove_previous_attachment ) {
-				unlink( get_attached_file( $previous_attachment_id[0] ) );
-				wp_delete_attachment( $previous_attachment_id[0], true );
+				ur_delete_attachment_with_files( $previous_attachment_id[0] );
 			}
-		}
-		if ( isset( $profile['user_registration_profile_pic_url'] ) ) {
-			unset( $profile['user_registration_profile_pic_url'] );
 		}
 		return $profile;
 
@@ -486,6 +482,23 @@ class UR_Frontend {
 
 
 	/**
+	 * Prints a neutral notice and reports true when a membership user is on a My Account tab and the membership tables are missing.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return bool True when the tab must skip its queries because the notice was printed.
+	 */
+	private function maybe_print_membership_unavailable_notice() {
+		if ( 'membership' !== get_user_meta( get_current_user_id(), 'ur_registration_source', true ) || Database::tables_available() ) {
+			return false;
+		}
+
+		ur_print_notice( esc_html__( 'Your membership details are temporarily unavailable. Please try again later or contact the site administrator.', 'user-registration' ), 'error' );
+
+		return true;
+	}
+
+	/**
 	 * Membership tab content.
 	 */
 	public function user_registration_urm_payments_tab_endpoint_content() {
@@ -496,6 +509,10 @@ class UR_Frontend {
 
 		if ( $is_admin ) {
 			esc_html_e( 'You do not have any payment records', 'user-registration' );
+			return;
+		}
+
+		if ( $this->maybe_print_membership_unavailable_notice() ) {
 			return;
 		}
 
@@ -639,6 +656,10 @@ class UR_Frontend {
 	 * Membership tab content.
 	 */
 	public function user_registration_membership_tab_endpoint_content() {
+		if ( $this->maybe_print_membership_unavailable_notice() ) {
+			return;
+		}
+
 		$user_id         = get_current_user_id();
 		$user_source     = get_user_meta( $user_id, 'ur_registration_source', true );
 		$total_items     = array();

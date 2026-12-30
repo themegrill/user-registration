@@ -529,7 +529,7 @@ if ( ! class_exists( 'Admin' ) ) :
 				$user_id,
 				'ur_deferred_after_register_args',
 				array(
-					'form_data' => $valid_form_data,
+					'form_data' => ur_membership_strip_registration_secrets( $valid_form_data ),
 					'form_id'   => $form_id,
 				)
 			);
@@ -915,7 +915,7 @@ if ( ! class_exists( 'Admin' ) ) :
 					// (payment_process=true), so the core login-gate setters never run before payment. Seed the gate
 					// now; the emails follow on completion via maybe_fire_deferred_after_register(). UR-4681.
 					$this->set_login_gate_for_pending_member( $member_id );
-					update_user_meta( $member_id, 'ur_membership_registration_data', $data );
+					update_user_meta( $member_id, 'ur_membership_registration_data', ur_membership_strip_registration_secrets( $data ) );
 				}
 
 				$response_data = apply_filters(
@@ -1326,18 +1326,43 @@ if ( ! class_exists( 'Admin' ) ) :
 			}
 
 			$installed_version = get_option( 'ur_membership_db_version', '0.0.0' );
+			$tables_exist      = Database::tables_exist();
 
-			if ( version_compare( $installed_version, '1.0.0', '<' ) || ! Database::tables_exist() ) {
+			if ( version_compare( $installed_version, '1.0.0', '<' ) || ! $tables_exist ) {
 				self::on_activation();
-				if ( Database::tables_exist() ) {
+				$tables_exist = Database::tables_exist();
+				if ( $tables_exist ) {
 					update_option( 'ur_membership_db_version', '1.0.0' );
 				}
 			}
 
 			if ( version_compare( $installed_version, '1.0.1', '<' ) ) {
 				self::on_activation();
+				$tables_exist = Database::tables_exist();
 				update_option( 'ur_membership_db_version', '1.0.1' );
 			}
+
+			if ( ! $tables_exist ) {
+				add_action( 'admin_notices', array( __CLASS__, 'render_missing_tables_notice' ) );
+			}
+		}
+
+		/**
+		 * Warns administrators that the membership tables are missing and could not be recreated.
+		 *
+		 * @since x.x.x
+		 *
+		 * @return void
+		 */
+		public static function render_missing_tables_notice() {
+			if ( ! current_user_can( 'manage_options' ) ) {
+				return;
+			}
+
+			printf(
+				'<div class="notice notice-error"><p>%s</p></div>',
+				esc_html__( 'The membership database tables are missing and could not be recreated, so membership features may not work correctly. Please check your database permissions or contact support.', 'user-registration' )
+			);
 		}
 
 		public function render_user_membership_details( $user_id, $form_id ) {

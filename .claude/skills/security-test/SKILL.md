@@ -1,6 +1,7 @@
 ---
 name: security-test
-description: Write and run User Registration security regressions. Tier 1 is an isolated PHP script under tests/security. Tier 2 is a Playwright spec under tests/e2e/specs.
+description: Compatibility alias for /urm-security-test. Use only when explicitly invoked as /security-test.
+disable-model-invocation: true
 ---
 
-Read and follow .agents/skills/security-test/SKILL.md
+Follow .agents/skills/urm-security-test/SKILL.md with the original arguments. Resolve tools and references from that canonical directory.
