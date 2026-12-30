@@ -307,7 +307,12 @@ class OrderService {
 					&& $order_membership_id > 0
 					&& $next_item_id === $order_membership_id
 					&& $matches_upgrade_order;
-				$is_renewing  = ! $is_upgrading
+				// A leftover renewal marker must not extend a first order; orders saved before the tag existed rely on the marker alone.
+				$admin_created  = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'is_admin_created' );
+				$renewal_tag    = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'is_renewal' );
+				$is_not_renewal = ! empty( $admin_created['meta_value'] ) || '0' === ( $renewal_tag['meta_value'] ?? '' );
+				$is_renewing    = ! $is_upgrading
+					&& ! $is_not_renewal
 					&& $order_membership_id > 0
 					&& $sub_item_id === $order_membership_id
 					&& ! empty( $membership_process['renew'] )

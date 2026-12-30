@@ -155,6 +155,10 @@ class OrderService {
 				'meta_key'   => 'is_admin_created',
 				'meta_value' => $is_admin,
 			),
+			array(
+				'meta_key'   => 'is_renewal', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Insert only.
+				'meta_value' => $is_renewal ? '1' : '0', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Insert only.
+			),
 		);
 
 		if ( ! empty( $tax_details ) ) {

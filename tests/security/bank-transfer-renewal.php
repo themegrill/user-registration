@@ -498,6 +498,9 @@ namespace {
 	security_assert( 'off' === $renewal_order['orders_data']['trial_status'], 'Renewal order for a trial-enabled plan sets trial_status to off' );
 	security_assert( '0.00' === $signup_order['orders_data']['total_amount'] && 'on' === $signup_order['orders_data']['trial_status'], 'Initial signup order for a trial-enabled plan keeps trial pricing and trial_status=on' );
 
+	security_assert( '1' === array_column( $renewal_order['orders_meta_data'], 'meta_value', 'meta_key' )['is_renewal'], 'A renewal order is tagged as a renewal' );
+	security_assert( '0' === array_column( $signup_order['orders_meta_data'], 'meta_value', 'meta_key' )['is_renewal'], 'A first order is tagged as not a renewal' );
+
 	// Case 7: Stale abandoned upgrade marker must not hijack a Bank Transfer renewal or wipe upgrade meta.
 	$GLOBALS['upgrade_sub_calls']  = 0;
 	$GLOBALS['umeta']              = array(
@@ -944,6 +947,37 @@ namespace {
 	$GLOBALS['umeta'][21]['urm_membership_process']['renew'] = array( 42 );
 	$subscription_repo->create( array_merge( $new_subscription, array( 'ID' => '116' ) ) );
 	security_assert( array( 42 ) === $GLOBALS['umeta'][21]['urm_membership_process']['renew'], 'A second subscription to the same plan keeps the pending renewal of the first' );
+
+	$GLOBALS['order_details'][516] = array_merge(
+		$GLOBALS['order_details'][515],
+		array(
+			'order_id'        => '516',
+			'subscription_id' => '116',
+		)
+	);
+	$GLOBALS['order_meta'][516]['is_renewal'] = array( 'meta_value' => '0' );
+	$second_order                             = make_runner()->approve_payment_status( $GLOBALS['order_details'][516], '116' );
+	security_assert( true === $second_order['status'] && 'active' === $GLOBALS['subscriptions'][116]['status'] && $future_next_billing === $GLOBALS['subscriptions'][116]['expiry_date'], 'Approving the first order of a pending second subscription gives one billing period' );
+	security_assert( array( 42 ) === $GLOBALS['umeta'][21]['urm_membership_process']['renew'], 'Approving that first order does not use up the pending renewal of the other subscription' );
+
+	// The Add Subscription screen can create the subscription as active, so its first order is known by its admin tag.
+	$GLOBALS['order_meta'][516]['is_admin_created'] = array( 'meta_value' => '1' );
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][516], '116' );
+	security_assert( $future_next_billing === $GLOBALS['subscriptions'][116]['expiry_date'], 'Approving the first order of an active subscription added by an admin gives no extra period' );
+
+	// A failed gateway payment can put a paid subscription back to pending, and its renewal must still extend it.
+	$GLOBALS['subscriptions'][115]['status']        = 'pending';
+	$GLOBALS['order_meta'][515]['is_admin_created'] = array( 'meta_value' => '' );
+	$GLOBALS['order_meta'][515]['is_renewal']       = array( 'meta_value' => '1' );
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][515], '115' );
+	security_assert( $expected_extended === $GLOBALS['subscriptions'][115]['expiry_date'] && array() === $GLOBALS['umeta'][21]['urm_membership_process']['renew'], 'The renewal of a subscription that went back to pending still extends it' );
+
+	// A renewal order saved before orders were tagged is still recognised by the marker alone.
+	unset( $GLOBALS['order_meta'][515]['is_renewal'] );
+	$GLOBALS['subscriptions'][115]                           = array_merge( $new_subscription, array( 'status' => 'pending' ) );
+	$GLOBALS['umeta'][21]['urm_membership_process']['renew'] = array( 42 );
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][515], '115' );
+	security_assert( $expected_extended === $GLOBALS['subscriptions'][115]['expiry_date'], 'An untagged older renewal order still extends the subscription' );
 
 	// Case 21: A subscription that could not be saved leaves the marker alone.
 	$GLOBALS['fail_sub_insert'] = true;
