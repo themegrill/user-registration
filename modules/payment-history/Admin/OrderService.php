@@ -434,6 +434,20 @@ class OrderService {
 					update_user_meta( $user_id, 'urm_membership_process', $membership_process );
 					delete_user_meta( $user_id, 'urm_next_subscription_data' );
 				}
+
+				// A renewal keeps the member on the paid plan, so the change scheduled for the old period end must not run.
+				$is_schedule_replaced = $is_renewing
+					&& ! empty( $next_subscription_data['delayed_until'] )
+					&& absint( $next_subscription_data['subscription_id'] ?? 0 ) === absint( $subscription_id );
+				if ( $is_schedule_replaced ) {
+					$this->orders_repository->delete_order_meta(
+						array(
+							'order_id' => $next_order_id,
+							'meta_key' => 'delayed_until', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Single order's meta.
+						)
+					);
+					delete_user_meta( $user_id, 'urm_next_subscription_data' );
+				}
 				$this->response['member_id'] = $user_id;
 				return $this->response;
 

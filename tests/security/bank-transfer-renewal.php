@@ -112,7 +112,13 @@ namespace WPEverest\URMembership\Payment\Admin {
 		}
 		public function update( $order_id, $data ) {
 			$GLOBALS['order_updates'][] = array( $order_id, $data );
+			if ( isset( $GLOBALS['order_details'][ $order_id ] ) ) {
+				$GLOBALS['order_details'][ $order_id ] = array_merge( $GLOBALS['order_details'][ $order_id ], $data );
+			}
 			return true;
+		}
+		public function delete_order_meta( $conditions ) {
+			unset( $GLOBALS['order_meta'][ $conditions['order_id'] ][ $conditions['meta_key'] ] );
 		}
 		public function get_order_detail( $order_id ) {
 			return $GLOBALS['order_details'][ $order_id ] ?? array();
@@ -992,4 +998,79 @@ namespace {
 		)
 	);
 	security_assert( array( 42 ) === $GLOBALS['umeta'][22]['urm_membership_process']['renew'], 'A failed insert keeps the renewal marker' );
+
+	// Case 22: Renewing a subscription drops the change that was scheduled for the end of its paid period.
+	$scheduled_change                            = array(
+		'membership'      => 42,
+		'member_id'       => 23,
+		'order_id'        => '620',
+		'subscription_id' => '120',
+		'delayed_until'   => $future_next_billing,
+		'payment_method'  => 'free',
+	);
+	$GLOBALS['umeta'][23]                        = array(
+		'urm_membership_process'     => array( 'renew' => array( 99 ) ),
+		'urm_next_subscription_data' => json_encode( $scheduled_change ),
+	);
+	$GLOBALS['order_meta'][620]['delayed_until'] = array( 'meta_value' => $future_next_billing );
+	$GLOBALS['subscriptions'][120]               = array(
+		'ID'                => '120',
+		'user_id'           => '23',
+		'item_id'           => '99',
+		'status'            => 'active',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$renewal_order_detail                        = array(
+		'order_id'        => '621',
+		'post_id'         => '99',
+		'user_id'         => '23',
+		'subscription_id' => '120',
+		'payment_method'  => 'bank',
+		'status'          => 'pending',
+		'trial_status'    => 'off',
+		'total_amount'    => '25.00',
+	);
+	$GLOBALS['order_details'][621]               = $renewal_order_detail;
+	make_runner()->approve_payment_status( $renewal_order_detail, '120' );
+	security_assert( $expected_month_extended === $GLOBALS['subscriptions'][120]['expiry_date'], 'A renewal with a scheduled change still extends the paid plan' );
+	security_assert( ! isset( $GLOBALS['umeta'][23]['urm_next_subscription_data'] ), 'A renewal drops the scheduled change of its subscription' );
+	security_assert( ! isset( $GLOBALS['order_meta'][620]['delayed_until'] ), 'The order of a dropped change is no longer scheduled' );
+
+	// Case 23: A change scheduled for another subscription stays.
+	$GLOBALS['umeta'][23]['urm_membership_process']     = array( 'renew' => array( 99 ) );
+	$GLOBALS['umeta'][23]['urm_next_subscription_data'] = json_encode( array_merge( $scheduled_change, array( 'subscription_id' => '999' ) ) );
+	$GLOBALS['order_details'][622]                      = array_merge( $renewal_order_detail, array( 'order_id' => '622' ) );
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][622], '120' );
+	security_assert( isset( $GLOBALS['umeta'][23]['urm_next_subscription_data'] ), 'A renewal keeps the scheduled change of another subscription' );
+
+	// Case 24: A pending paid upgrade keeps its data through a renewal and can be approved afterwards.
+	$GLOBALS['upgrade_sub_calls']  = 0;
+	$GLOBALS['umeta'][23]          = array(
+		'urm_membership_process'         => array(
+			'renew'   => array( 99 ),
+			'upgrade' => array( 99 => array( 'to' => 77 ) ),
+		),
+		'urm_previous_subscription_data' => json_encode( array( 'item_id' => 99 ) ),
+		'urm_next_subscription_data'     => json_encode(
+			array(
+				'membership'      => 77,
+				'member_id'       => 23,
+				'order_id'        => '624',
+				'subscription_id' => '120',
+			)
+		),
+	);
+	$GLOBALS['order_details'][623] = array_merge( $renewal_order_detail, array( 'order_id' => '623' ) );
+	$GLOBALS['order_details'][624] = array_merge(
+		$renewal_order_detail,
+		array(
+			'order_id' => '624',
+			'post_id'  => '77',
+		)
+	);
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][623], '120' );
+	security_assert( 0 === $GLOBALS['upgrade_sub_calls'] && isset( $GLOBALS['umeta'][23]['urm_next_subscription_data'] ), 'A renewal neither applies nor drops a pending upgrade' );
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][624], '120' );
+	security_assert( 1 === $GLOBALS['upgrade_sub_calls'] && 77 === $GLOBALS['subscriptions'][120]['item_id'], 'The pending upgrade can still be approved after the renewal' );
 }
