@@ -285,7 +285,9 @@ class OrderService {
 
 			$this->orders_repository->wpdb()->query( 'START TRANSACTION' ); // Start the transaction.
 			$subscription_service = new SubscriptionService();
-			$approve_order        = $this->orders_repository->update( $order_id, array( 'status' => 'completed' ) );
+			// Read before this order is marked completed, so only an earlier payment counts.
+			$has_earlier_payment = ! empty( $this->orders_repository->get_order_by_subscription( $subscription_id, 'completed' ) );
+			$approve_order       = $this->orders_repository->update( $order_id, array( 'status' => 'completed' ) );
 			if ( $approve_order ) {
 				$subscription_data      = array( 'status' => 'active' );
 				$prev_subscription_data = json_decode( get_user_meta( $user_id, 'urm_previous_subscription_data', true ), true );
@@ -307,16 +309,20 @@ class OrderService {
 					&& $order_membership_id > 0
 					&& $next_item_id === $order_membership_id
 					&& $matches_upgrade_order;
-				// A leftover renewal marker must not extend a first order; orders saved before the tag existed rely on the marker alone.
-				$admin_created  = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'is_admin_created' );
-				$renewal_tag    = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'is_renewal' );
-				$is_not_renewal = ! empty( $admin_created['meta_value'] ) || '0' === ( $renewal_tag['meta_value'] ?? '' );
-				$is_renewing    = ! $is_upgrading
-					&& ! $is_not_renewal
-					&& $order_membership_id > 0
+				// A leftover renewal marker must not extend a first order; orders saved before the tag existed rely on the marker.
+				$admin_created     = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'is_admin_created' );
+				$renewal_tag       = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'is_renewal' );
+				$is_not_renewal    = ! empty( $admin_created['meta_value'] ) || '0' === ( $renewal_tag['meta_value'] ?? '' );
+				$is_marked_renewal = $order_membership_id > 0
 					&& $sub_item_id === $order_membership_id
 					&& ! empty( $membership_process['renew'] )
 					&& in_array( $order_membership_id, array_map( 'absint', $membership_process['renew'] ), true );
+				// An untagged order of a pending subscription that was never paid is its first order, not a renewal.
+				$is_leftover_marker = $is_marked_renewal
+					&& ! isset( $renewal_tag['meta_value'] )
+					&& 'pending' === ( $member_subscription['status'] ?? '' )
+					&& ! $has_earlier_payment;
+				$is_renewing        = $is_marked_renewal && ! $is_upgrading && ! $is_not_renewal && ! $is_leftover_marker;
 
 				// A newer upgrade to another plan replaced this order, so completing it would change nothing.
 				$is_superseded_upgrade = ! $is_upgrading
@@ -428,6 +434,12 @@ class OrderService {
 
 				$this->orders_repository->wpdb()->query( 'COMMIT' );
 				$this->response['message'] = __( 'Order has been approved successfully.', 'user-registration' );
+
+				// Left in place, the marker would keep the Renew button hidden.
+				if ( $is_leftover_marker ) {
+					$membership_process['renew'] = array_values( array_diff( array_map( 'absint', $membership_process['renew'] ), array( $order_membership_id ) ) );
+					update_user_meta( $user_id, 'urm_membership_process', $membership_process );
+				}
 
 				if ( $is_upgrading ) {
 					unset( $membership_process['upgrade'][ $prev_item_id ] );

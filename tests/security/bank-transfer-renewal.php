@@ -117,6 +117,14 @@ namespace WPEverest\URMembership\Payment\Admin {
 			}
 			return true;
 		}
+		public function get_order_by_subscription( $subscription_id, $status = '' ) {
+			foreach ( $GLOBALS['order_details'] as $order ) {
+				if ( (int) $order['subscription_id'] === (int) $subscription_id && ( '' === $status || $status === $order['status'] ) ) {
+					return $order;
+				}
+			}
+			return array();
+		}
 		public function delete_order_meta( $conditions ) {
 			unset( $GLOBALS['order_meta'][ $conditions['order_id'] ][ $conditions['meta_key'] ] );
 		}
@@ -980,6 +988,14 @@ namespace {
 
 	// A renewal order saved before orders were tagged is still recognised by the marker alone.
 	unset( $GLOBALS['order_meta'][515]['is_renewal'] );
+	$GLOBALS['order_details'][515]['status']                 = 'pending';
+	$GLOBALS['order_details'][517]                           = array_merge(
+		$GLOBALS['order_details'][515],
+		array(
+			'order_id' => '517',
+			'status'   => 'completed',
+		)
+	);
 	$GLOBALS['subscriptions'][115]                           = array_merge( $new_subscription, array( 'status' => 'pending' ) );
 	$GLOBALS['umeta'][21]['urm_membership_process']['renew'] = array( 42 );
 	make_runner()->approve_payment_status( $GLOBALS['order_details'][515], '115' );
@@ -1073,4 +1089,44 @@ namespace {
 	security_assert( 0 === $GLOBALS['upgrade_sub_calls'] && isset( $GLOBALS['umeta'][23]['urm_next_subscription_data'] ), 'A renewal neither applies nor drops a pending upgrade' );
 	make_runner()->approve_payment_status( $GLOBALS['order_details'][624], '120' );
 	security_assert( 1 === $GLOBALS['upgrade_sub_calls'] && 77 === $GLOBALS['subscriptions'][120]['item_id'], 'The pending upgrade can still be approved after the renewal' );
+
+	// Case 25: An untagged first order of a never-active subscription gets one period, whatever the old marker says.
+	$GLOBALS['actions']            = array();
+	$GLOBALS['umeta'][24]          = array( 'urm_membership_process' => array( 'renew' => array( 10, 99 ) ) );
+	$GLOBALS['subscriptions'][121] = array(
+		'ID'                => '121',
+		'user_id'           => '24',
+		'item_id'           => '99',
+		'status'            => 'pending',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$GLOBALS['order_details'][625] = array_merge(
+		$renewal_order_detail,
+		array(
+			'order_id'        => '625',
+			'user_id'         => '24',
+			'subscription_id' => '121',
+		)
+	);
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][625], '121' );
+	security_assert( 'active' === $GLOBALS['subscriptions'][121]['status'] && $future_next_billing === $GLOBALS['subscriptions'][121]['expiry_date'], 'An untagged first order gives one billing period' );
+	security_assert( array( 10 ) === $GLOBALS['umeta'][24]['urm_membership_process']['renew'] && array() === $GLOBALS['actions'], 'The leftover marker is cleared without reporting a renewal' );
+
+	// Case 26: An untagged renewal waiting at update time, and one for a paid subscription back to pending, add one month.
+	foreach ( array( 'active', 'pending' ) as $subscription_status ) {
+		$GLOBALS['umeta'][24]          = array( 'urm_membership_process' => array( 'renew' => array( 99 ) ) );
+		$GLOBALS['subscriptions'][121] = array_merge(
+			$GLOBALS['subscriptions'][121],
+			array(
+				'status'            => $subscription_status,
+				'next_billing_date' => $future_next_billing,
+				'expiry_date'       => $future_next_billing,
+			)
+		);
+		// Order 625 above is now the earlier completed payment.
+		$GLOBALS['order_details'][626] = array_merge( $GLOBALS['order_details'][625], array( 'order_id' => '626' ), array( 'status' => 'pending' ) );
+		make_runner()->approve_payment_status( $GLOBALS['order_details'][626], '121' );
+		security_assert( $expected_month_extended === $GLOBALS['subscriptions'][121]['expiry_date'], "An untagged renewal of a paid $subscription_status subscription adds one month" );
+	}
 }
