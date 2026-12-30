@@ -533,6 +533,10 @@ class UR_Frontend_Form_Handler {
 				} elseif ( isset( $data->extra_params['field_key'] ) && ( 'wysiwyg' === $data->extra_params['field_key'] ) ) {
 					$data->value = sanitize_text_field( htmlentities( $data->value ) );
 				}
+				// A numeric picture value is an existing attachment ID, which a new user cannot own yet.
+				if ( ( 'profile_picture' === $field_key || 'user_registration_profile_pic_url' === $field_name ) && is_numeric( $data->value ) && ! ur_user_owns_profile_picture( $data->value, $user_id, true ) ) {
+					continue;
+				}
 				update_user_meta( $user_id, $field_name, $data->value );
 			}
 			if ( 'user_url' === $data->field_name ) {
