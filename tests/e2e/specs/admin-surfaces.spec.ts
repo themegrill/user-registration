@@ -39,6 +39,26 @@ test.describe("admin surfaces @fresh", () => {
   /**
    * @area    admin
    * @tier    fresh
+   * @guards  themegrill/user-registration-pro#1655
+   * @why     The top nav highlight needed an exact URL match, so screens with extra
+   *          query args (Analytics filters, Settings tabs) had no active link.
+   */
+  test("top nav highlights the active page despite extra query args @fresh @admin", async ({ page }) => {
+    const current = page.locator(".ur-admin-page-topnav .ur-page-title__wrapper--left-menu .ur-nav-link.current");
+
+    await gotoAdminPage(page, "user-registration-settings", "&tab=general");
+    await expect(current).toHaveText("Settings");
+
+    await gotoAdminPage(page, "user-registration-analytics", "&unit=week&scope=all");
+    await expect(current).toHaveText("Analytics");
+
+    await gotoAdminPage(page, "user-registration-dashboard", "&foo=bar#features");
+    await expect(current).toHaveText("Addons");
+  });
+
+  /**
+   * @area    admin
+   * @tier    fresh
    * @guards  #1718
    * @source  write-spec 2026-10-05
    * @why     Invite Codes showed the Popups bullets and Popups showed only the generic
@@ -189,5 +209,48 @@ test.describe("admin surfaces @fresh", () => {
     const popup = page.locator(".user-registration-locked-field");
     await expect(popup).toContainText("Invitation Code is available on the Plus Plan and above.");
     await expect(popup).not.toContainText(/agency|professional/i);
+  });
+
+  /**
+   * @area    admin
+   * @tier    fresh
+   * @guards  themegrill/user-registration-pro#2488
+   * @why     Column widths on laptop screens wrapped the date, then split status words.
+   */
+  test("members list keeps dates and status words whole at 1200px @fresh @admin", async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await gotoAdminPage(page, "user-registration-users");
+    const dates = page.locator("#user-registration-members-list-form tbody td.column-user_registered");
+    await expect(dates.first()).toBeVisible();
+
+    const wrapped = await dates.evaluateAll(
+      (cells) =>
+        cells.filter((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1;
+        }).length,
+    );
+    expect(wrapped).toBe(0);
+
+    const statuses = page.locator(
+      "#user-registration-members-list-form tbody :is(td.column-user_status, td.column-subscription_status)",
+    );
+    const splitWords = await statuses.evaluateAll((cells) =>
+      cells.flatMap((cell) => {
+        const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        const split: string[] = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          for (const word of (node.textContent ?? "").matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(node, word.index);
+            range.setEnd(node, word.index + word[0].length);
+            if (range.getClientRects().length > 1) split.push(word[0]);
+          }
+        }
+        return split;
+      }),
+    );
+    expect(splitWords).toEqual([]);
   });
 });

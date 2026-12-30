@@ -140,6 +140,16 @@ if ( ! class_exists( 'UR_Settings_Registration_Login' ) ) {
 									'css'      => 'min-width: 350px; min-height: 100px;',
 									'default'  => __( 'New member has been successfully created.', 'user-registration' ),
 								),
+
+								array(
+									'title'    => __( 'Password Reset Email Sent', 'user-registration' ),
+									'desc'     => __( 'Enter the text message that appears after a password reset email has been sent.', 'user-registration' ),
+									'id'       => 'user_registration_lost_password_confirmation_message',
+									'type'     => 'textarea',
+									'desc_tip' => true,
+									'css'      => 'min-width: 350px; min-height: 100px;',
+									'default'  => __( 'A password reset email has been sent to the email address on file for your account, but may take several minutes to show up in your inbox. Please wait at least 10 minutes before attempting another reset.', 'user-registration' ),
+								),
 							),
 						),
 						'frontend_error_message_messages_settings' => array(

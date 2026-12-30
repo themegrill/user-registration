@@ -17,6 +17,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 class UR_Form_Field_Number extends UR_Form_Field {
 
 	/**
+	 * Largest relative rounding error, with a small margin, of dividing one decimal number by another.
+	 */
+	const STEP_RELATIVE_TOLERANCE = 2 * PHP_FLOAT_EPSILON;
+
+	/**
 	 * Instance Variable.
 	 *
 	 * @var [mixed]
@@ -113,24 +118,39 @@ class UR_Form_Field_Number extends UR_Form_Field {
 		}
 
 		if ( isset( $single_form_field->advance_setting->step ) && '' !== $single_form_field->advance_setting->step ) {
-			$step = $single_form_field->advance_setting->step;
-			if ( $step ) {
-				if ( floatval( $value ) % floatval( $step ) != 0 ) {
-					$message = array(
-						/* translators: %s - validation message */
-						$label       => sprintf( __( 'Please enter multiple of %d', 'user-registration' ), $step ),
-						'individual' => true,
-					);
-					add_filter(
-						$filter_hook,
-						function ( $msg ) use ( $message, $form_data ) {
-							$message = apply_filters( 'user_registration_modify_field_validation_response', $message, $form_data );
-							return $message;
-						}
-					);
-				}
+			$step = floatval( $single_form_field->advance_setting->step );
+
+			if ( 0.0 !== $step && ! self::is_valid_step( floatval( $value ), $step ) ) {
+				$message = array(
+					/* translators: %s - step value */
+					$label       => sprintf( __( 'Please enter a multiple of %s.', 'user-registration' ), esc_html( $single_form_field->advance_setting->step ) ),
+					'individual' => true,
+				);
+				add_filter(
+					$filter_hook,
+					function ( $msg ) use ( $message, $form_data ) {
+						$message = apply_filters( 'user_registration_modify_field_validation_response', $message, $form_data );
+						return $message;
+					}
+				);
 			}
 		}
+	}
+
+	/**
+	 * Check that a value is a whole number of steps, counted from 0 as the form validator scripts do.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param float $value Submitted value.
+	 * @param float $step  Step size, not zero.
+	 *
+	 * @return bool
+	 */
+	public static function is_valid_step( $value, $step ) {
+		$steps = $value / $step;
+
+		return abs( $steps - round( $steps ) ) <= self::STEP_RELATIVE_TOLERANCE * abs( $steps );
 	}
 }
 

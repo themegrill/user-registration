@@ -163,6 +163,19 @@ test.describe("setup wizard membership question @fresh", () => {
     await page.getByRole("button", { name: /Next/ }).click();
     expect((await saved).request().postDataJSON().membership_type).toBe("paid_membership");
   });
+
+  test("clicking the usage-tracking sentence toggles its checkbox @fresh @setup-wizard", async ({ page }) => {
+    await openWizard(page);
+
+    const sentence = page.getByText("Share anonymous usage data", { exact: false });
+    const checkbox = page.getByRole("checkbox", { name: /Share anonymous usage data/ });
+    const before = await checkbox.isChecked();
+
+    await sentence.click();
+    await expect(checkbox).toBeChecked({ checked: !before });
+    await sentence.click();
+    await expect(checkbox).toBeChecked({ checked: before });
+  });
 });
 
 test.describe("setup wizard usage-tracking data @fresh", () => {

@@ -15,18 +15,86 @@ use WPEverest\URMembership\TableList;
 class Database {
 
 	/**
+	 * Transient holding the cached result of the table existence check.
+	 */
+	const TABLES_EXIST_TRANSIENT = 'urm_membership_tables_exist';
+
+	/**
+	 * Seconds the cached table existence result stays valid.
+	 */
+	const TABLES_EXIST_TTL = 5 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Keys from get_tables() that front-end pages read; the events table is only written to, so its absence is not checked here.
+	 */
+	const FRONTEND_TABLE_KEYS = array( 'subscriptions_table', 'orders_table', 'orders_meta_table' );
+
+	/**
+	 * Cheap, cached check that the front-end tables exist, for requests that never repair tables.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string[] $keys Keys from FRONTEND_TABLE_KEYS the caller needs; defaults to all of them. Other table keys are never reported missing.
+	 *
+	 * @return bool
+	 */
+	public static function tables_available( array $keys = self::FRONTEND_TABLE_KEYS ) {
+		$missing = get_transient( self::TABLES_EXIST_TRANSIENT );
+
+		if ( ! is_array( $missing ) ) {
+			$missing = self::missing_front_end_tables();
+			set_transient( self::TABLES_EXIST_TRANSIENT, $missing, self::TABLES_EXIST_TTL );
+		}
+
+		return empty( array_intersect( $keys, $missing ) );
+	}
+
+	/**
+	 * Lists the keys from FRONTEND_TABLE_KEYS whose table does not exist in the database.
+	 *
+	 * @return string[]
+	 */
+	private static function missing_front_end_tables() {
+		$tables  = self::get_tables();
+		$missing = array();
+		foreach ( self::FRONTEND_TABLE_KEYS as $key ) {
+			if ( ! self::table_exists( $tables[ $key ] ) ) {
+				$missing[] = $key;
+			}
+		}
+		return $missing;
+	}
+
+	/**
 	 * Checks whether all required membership tables exist in the database.
 	 *
 	 * @return bool
 	 */
 	public static function tables_exist() {
-		global $wpdb;
 		foreach ( self::get_tables() as $table ) {
-			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+			if ( ! self::table_exists( $table ) ) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Checks one table by its exact name, ignoring the case that MySQL reports it in.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $table Full table name, including the prefix.
+	 *
+	 * @return bool
+	 */
+	private static function table_exists( $table ) {
+		global $wpdb;
+
+		// MySQL with lower_case_table_names=1 returns lowercase names even when the prefix has capitals.
+		$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+
+		return 0 === strcasecmp( (string) $found, $table );
 	}
 
 	/**
@@ -47,7 +115,8 @@ class Database {
 	 * Creates the necessary tables for the URMembership plugin.
 	 *
 	 * This function creates the subscriptions table, orders table, and orders meta table.
-	 * It also handles the creation of foreign key constraints and indexes.
+	 * No foreign keys are declared because MySQL rejects them when `wp_users` is MyISAM; the rows that
+	 * `ON DELETE CASCADE` used to remove are deleted in PHP by the repositories instead.
 	 *
 	 * @return void
 	 */
@@ -57,7 +126,6 @@ class Database {
 		$subscriptions_table = TableList::subscriptions_table();
 		$posts_table         = TableList::posts_table();
 		$posts_meta_table    = TableList::posts_meta_table();
-		$users_table         = TableList::users_table();
 		global $wpdb;
 
 		if ( $wpdb->has_cap( 'collation' ) ) {
@@ -85,7 +153,7 @@ class Database {
 						created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 						updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     					PRIMARY KEY (ID),
-				    FOREIGN KEY (user_id) REFERENCES $users_table(ID) ON DELETE CASCADE ON UPDATE NO ACTION
+    					KEY user_id (user_id)
     					) $collate
                     "
 		);
@@ -109,10 +177,8 @@ class Database {
 					  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     				  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 					  PRIMARY KEY (ID),
-					  FOREIGN KEY (user_id) REFERENCES $users_table(ID) ON DELETE CASCADE ON UPDATE NO ACTION,
-					  FOREIGN KEY (subscription_id) REFERENCES $subscriptions_table(ID) ON DELETE CASCADE ON UPDATE NO ACTION,
-					  FOREIGN KEY (created_by) REFERENCES $users_table(ID) ON UPDATE NO ACTION,
 					  INDEX idx_user_id (user_id),
+					  INDEX idx_subscription_id (subscription_id),
 					  INDEX idx_created_by (created_by),
 					  INDEX idx_order_type (order_type),
 					  INDEX idx_transaction_id (transaction_id)
@@ -129,7 +195,7 @@ class Database {
                       meta_key varchar(255) COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
                       meta_value longtext COLLATE utf8mb4_unicode_520_ci,
                       PRIMARY KEY (meta_id),
-                      FOREIGN KEY (order_id) REFERENCES " . $orders_table . "(ID) ON DELETE CASCADE ON UPDATE NO ACTION
+                      KEY order_id (order_id)
                     ) $collate
                     "
 		);
@@ -157,11 +223,7 @@ class Database {
 				PRIMARY KEY (id),
 				KEY subscription_id (subscription_id),
 				KEY user_id (user_id),
-				KEY event_type (event_type),
-
-				FOREIGN KEY (subscription_id)
-					REFERENCES $subscriptions_table(ID)
-					ON DELETE CASCADE ON UPDATE NO ACTION
+				KEY event_type (event_type)
 			) $collate"
 		);
 
@@ -169,6 +231,8 @@ class Database {
 		foreach ( $sqls as $sql ) {
 			$wpdb->query( $sql );
 		}
+
+		delete_transient( self::TABLES_EXIST_TRANSIENT );
 	}
 
 	/**
@@ -185,5 +249,7 @@ class Database {
 		foreach ( self::get_tables() as $table ) {
 			$wpdb->query( "DROP TABLE {$table}" ); // phpcs:ignore
 		}
+
+		delete_transient( self::TABLES_EXIST_TRANSIENT );
 	}
 }
