@@ -57,6 +57,15 @@ try {
 
 	$check( $rejected( array() ), 'A membership signup with no plan must be rejected.' );
 	$check( ! $rejected( array( 'membership_field_1' => $plan ) ), 'A signup with a plan must pass.' );
+
+	$no_plan = (object) array(
+		'value'        => '0',
+		'extra_params' => array( 'field_key' => 'membership' ),
+	);
+
+	$check( urm_has_submitted_plan( array( 'membership_field_1' => $plan ) ), 'A submitted plan must defer auto login.' );
+	$check( ! urm_has_submitted_plan( array() ), 'A hidden plan field must not defer auto login.' );
+	$check( ! urm_has_submitted_plan( array( 'membership_field_1' => $no_plan ) ), 'An empty plan must not defer auto login.' );
 } finally {
 	wp_delete_post( $form_id, true );
 }

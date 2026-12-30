@@ -353,11 +353,9 @@ class UR_Frontend_Form_Handler {
 					if ( 'auto_login' === $login_option ) {
 						$success_params['auto_login'] = false;
 					}
-				} elseif ( check_membership_field_in_form( $form_id ) ) {
-					// Membership form: never auto-login immediately here (that would log in before any order
-					// exists). Detection is server-side, so omitting the client is_membership_active signal
-					// can't drop into the immediate-cookie branch below. Login is deferred to the membership
-					// flow, which only logs in free/completed memberships. UR-4811.
+				} elseif ( ur_check_module_activation( 'membership' ) && urm_has_submitted_plan( self::$valid_form_data ) ) {
+					// A plan was submitted: do not log in before its order exists. The membership flow logs in
+					// free or completed memberships. Read server-side, so dropping client signals changes nothing. UR-4811.
 					if ( 'auto_login' === $login_option ) {
 						$success_params['auto_login']      = true;
 						$success_params['membership_type'] = isset( $_POST['membership_type'] ) ? sanitize_text_field( wp_unslash( $_POST['membership_type'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification

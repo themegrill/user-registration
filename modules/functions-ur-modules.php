@@ -535,6 +535,27 @@ if ( ! function_exists( 'check_membership_field_in_form' ) ) {
 	}
 }
 
+if ( ! function_exists( 'urm_has_submitted_plan' ) ) {
+	/**
+	 * Whether the validated signup data names a membership plan.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param array $valid_form_data Validated form data.
+	 *
+	 * @return bool
+	 */
+	function urm_has_submitted_plan( $valid_form_data ) {
+		foreach ( $valid_form_data as $data ) {
+			if ( isset( $data->extra_params['field_key'] ) && 'membership' === $data->extra_params['field_key'] && ! empty( $data->value ) && absint( $data->value ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+}
+
 if ( ! function_exists( 'urm_get_renewal_behaviour' ) ) {
 	/**
 	 * Get the renewal behaviour a subscription was created or last renewed under.

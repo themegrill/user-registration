@@ -14,5 +14,5 @@ test("a membership signup with no plan is rejected @fresh @membership", () => {
     timeout: 60_000,
     env: { ...process.env, UR_SECURITY_DISPOSABLE: "1" },
   });
-  expect(result).toContain("2 assertions passed");
+  expect(result).toContain("5 assertions passed");
 });

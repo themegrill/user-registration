@@ -551,10 +551,8 @@ if ( ! class_exists( 'Admin' ) ) :
 				return;
 			}
 
-			foreach ( $valid_form_data as $data ) {
-				if ( isset( $data->extra_params['field_key'] ) && 'membership' === $data->extra_params['field_key'] && ! empty( $data->value ) && absint( $data->value ) ) {
-					return;
-				}
+			if ( urm_has_submitted_plan( $valid_form_data ) ) {
+				return;
 			}
 
 			foreach ( ur_get_form_fields( $form_id ) as $field ) {
