@@ -1575,6 +1575,8 @@ class SubscriptionService {
 	/**
 	 * Roll a subscription's billing dates forward after a successful renewal or retry.
 	 *
+	 * A plan without a billing period, such as a one-time plan, keeps its dates.
+	 *
 	 * Also clears the payment-retry counter so a later, unrelated failure starts
 	 * counting from zero instead of from where a recovered failure left off.
 	 *
@@ -1584,25 +1586,28 @@ class SubscriptionService {
 	 */
 	public function update_subscription_data_for_renewal( $member_subscription, $membership_metas ) {
 
-		$subscription_value    = $membership_metas['subscription']['value'];
-		$subscription_duration = $membership_metas['subscription']['duration'];
-		$next_billing_date     = new \DateTime( $member_subscription['next_billing_date'] );
+		$subscription_value    = $membership_metas['subscription']['value'] ?? '';
+		$subscription_duration = $membership_metas['subscription']['duration'] ?? '';
 
-		$today = new \DateTime( 'today' );
-		if ( $next_billing_date < $today ) {
-			$next_billing_date = $today;
+		if ( ! empty( $subscription_value ) && ! empty( $subscription_duration ) ) {
+			$next_billing_date = new \DateTime( $member_subscription['next_billing_date'] );
+
+			$today = new \DateTime( 'today' );
+			if ( $next_billing_date < $today ) {
+				$next_billing_date = $today;
+			}
+
+			$next_billing_date = $next_billing_date->modify( "+ $subscription_value $subscription_duration" )->format( 'Y-m-d 00:00:00' );
+
+			$this->members_subscription_repository->update(
+				$member_subscription['ID'],
+				array(
+					'start_date'        => date( 'Y-m-d 00:00:00' ),
+					'next_billing_date' => $next_billing_date,
+					'expiry_date'       => $next_billing_date,
+				)
+			);
 		}
-
-		$next_billing_date = $next_billing_date->modify( "+ $subscription_value $subscription_duration" )->format( 'Y-m-d 00:00:00' );
-
-		$this->members_subscription_repository->update(
-			$member_subscription['ID'],
-			array(
-				'start_date'        => date( 'Y-m-d 00:00:00' ),
-				'next_billing_date' => $next_billing_date,
-				'expiry_date'       => $next_billing_date,
-			)
-		);
 		update_user_meta( $member_subscription['user_id'], 'urm_last_renewed_on', date( 'Y-m-d 00:00:00' ) );
 
 		// A recovered failure is over - a later, unrelated one must not inherit its count.

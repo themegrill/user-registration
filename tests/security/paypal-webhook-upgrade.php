@@ -28,8 +28,10 @@ namespace WPEverest\URMembership\Admin\Services {
 			return $GLOBALS['cancel_result']; }
 		public function prepare_upgrade_subscription_data() {
 			return array( 'item_id' => 8 ); }
-		public function update_subscription_data_for_renewal() {
-			$GLOBALS['renewed'] = true; }
+		public function update_subscription_data_for_renewal( $row = array(), $metas = array() ) {
+			$GLOBALS['renewed'] = true;
+			if ( isset( $GLOBALS['real_renewal'] ) ) {
+				$GLOBALS['real_renewal']->update_subscription_data_for_renewal( $row, $metas ); } }
 		public function has_clearing_paypal_payment( $id = 0, $except = '' ) {
 			$GLOBALS['clearing_except'] = $except;
 			return ! empty( $GLOBALS['clearing'] ); }
@@ -73,6 +75,7 @@ namespace {
 			'user_email' => 'member@example.com',
 		); }
 	function wp_cache_delete() {}
+	function do_action() {}
 	function esc_url_raw( $url ) {
 		return $url; }
 	function current_time() {
@@ -1312,6 +1315,50 @@ namespace {
 		security_assert( 'paid' === $settle() && ! empty( $GLOBALS['renewed'] ), "A renewal of an {$status} membership is captured and extended" );
 	}
 
+	// A one-time plan has no billing period, so completing its renewal leaves the billing dates alone.
+	eval( 'class RealRenewal { public $members_subscription_repository; public ' . security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'update_subscription_data_for_renewal' ) . '}' );
+	$dates                                    = array(
+		'next_billing_date' => '2030-01-01 00:00:00',
+		'expiry_date'       => '2030-01-01 00:00:00',
+	);
+	$renewal                                  = new RealRenewal();
+	$renewal->members_subscription_repository = new SubscriptionRows();
+	$running_row                              = array( 'status' => 'active' );
+	foreach ( array( 'on return', 'on the scheduled check' ) as $path ) {
+		$one_time( $approved, $capture_of( 'COMPLETED' ), $dates + $running_row );
+		$GLOBALS['user_meta']['urm_membership_process'] = array( 'renew' => array( '8' ) );
+		$GLOBALS['real_renewal']                        = $renewal;
+		if ( 'on return' === $path ) {
+			$settle( false );
+		} else {
+			harness()->settle_held_checkouts();
+		}
+		security_assert( 'completed' === $GLOBALS['order']['status'] && 1 === count( $GLOBALS['emails'] ), "A one-time renewal completes with one receipt {$path}" );
+		security_assert( array_intersect_key( $GLOBALS['row'], $dates ) === $dates && array() === $GLOBALS['user_meta']['urm_membership_process']['renew'], "A one-time renewal keeps its dates and closes the renewal {$path}" );
+	}
+	$empty_period = array(
+		'value'    => '',
+		'duration' => '',
+	);
+	foreach ( array( array(), $empty_period ) as $period ) {
+		upgrade_state( $paid );
+		$GLOBALS['row']                                 = $dates + $GLOBALS['row'];
+		$GLOBALS['user_meta']['urm_membership_process'] = array( 'renew' => array() );
+		$renewal->update_subscription_data_for_renewal( $GLOBALS['row'], array_filter( array( 'subscription' => $period ) ) );
+		security_assert( array_intersect_key( $GLOBALS['row'], $dates ) === $dates, 'An empty billing period changes no dates' );
+	}
+	$renewal->update_subscription_data_for_renewal(
+		$GLOBALS['row'],
+		array(
+			'subscription' => array(
+				'value'    => 1,
+				'duration' => 'month',
+			),
+		)
+	);
+	security_assert( '2030-02-01 00:00:00' === $GLOBALS['row']['next_billing_date'] && '2030-02-01 00:00:00' === $GLOBALS['row']['expiry_date'], 'A plan with a billing period still moves its dates forward' );
+	unset( $GLOBALS['real_renewal'] );
+
 	$one_time( $approved, $capture_of( 'COMPLETED' ), array( 'status' => 'canceled' ) );
 	$GLOBALS['user_meta']['urm_membership_process'] = array( 'renew' => array( '8' ) );
 	security_assert( 'none' === $settle() && array() === $GLOBALS['captured'], 'A canceled membership is not charged for a renewal started earlier' );
@@ -1492,7 +1539,7 @@ namespace {
 	// The login check itself: only a checkout that is gone gets a new link.
 	eval(
 		'class WP_User { public $ID = 9, $user_email = "member@example.com"; } class UR_Admin_User_Manager { public function get_user_status() { return array( "login_option" => "payment", "user_status" => 1 ); } }'
-		. 'function ur_get_form_id_by_userid() { return 1; } function ur_get_user_login_option() { return "payment"; } function ur_check_module_activation() { return true; } function paypal_generate_redirect_url() { return "legacy"; } function do_action() {} function apply_filters( $hook, $value ) { return $value; } function esc_url( $url ) { return $url; }'
+		. 'function ur_get_form_id_by_userid() { return 1; } function ur_get_user_login_option() { return "payment"; } function ur_check_module_activation() { return true; } function paypal_generate_redirect_url() { return "legacy"; } function apply_filters( $hook, $value ) { return $value; } function esc_url( $url ) { return $url; }'
 		. 'class LoginPayment { public function build_response( $data ) { $GLOBALS["built"][] = $data; return array( "payment_url" => "https://paypal.test/new" ); } }'
 		. 'class LoginMembers { public function get_member_membership_by_id() { return array( array( "subscription_id" => 1, "status" => "active" ), array( "subscription_id" => 3, "status" => "pending" ) ); } }'
 		. 'class LoginProbe { private static ' . preg_replace( '/^.*?function/s', 'function', security_function( 'includes/class-ur-user-approval.php', 'format_pending_payment_message' ) ) . 'public '
