@@ -206,6 +206,9 @@ class UR_Admin_User_List_Manager {
 	 * Display a notice to admin notifying the users registered via non URM forms.
 	 */
 	public function user_registration_non_urm_users_notices() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
 
 		$current_user_id = get_current_user_id();
 
