@@ -8917,6 +8917,7 @@ if ( ! function_exists( 'ur_check_is_inactive' ) ) {
 	 */
 	function ur_check_is_inactive() {
 		if ( ! ur_check_module_activation( 'membership' ) ||
+			! is_user_logged_in() ||
 			current_user_can( 'manage_options' ) ||
 			// phpcs:ignore
 			( ! empty( $_POST['action'] ) && in_array(
@@ -8925,7 +8926,8 @@ if ( ! function_exists( 'ur_check_is_inactive' ) ) {
 					'user_registration_membership_confirm_payment',
 					'user_registration_membership_create_stripe_subscription',
 				)
-			) )
+			) ) ||
+			! \WPEverest\URMembership\Admin\Database\Database::tables_available( array( 'subscriptions_table' ) )
 		) {
 			return;
 		}
