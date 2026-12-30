@@ -1,6 +1,7 @@
 ---
 name: ur-qa
-description: Use when asked for URM pre-QA, QA Review, functional testing, regression testing, retesting, or release QA.
+description: Compatibility alias for /urm-qa. Use only when explicitly invoked as /ur-qa.
+disable-model-invocation: true
 ---
 
-Read and follow .agents/skills/ur-qa/SKILL.md.
+Follow .agents/skills/urm-qa/SKILL.md with the original arguments. Resolve tools and references from that canonical directory.
