@@ -26,7 +26,7 @@ Who wrote the PR does not choose the mode. Pre-QA writes nothing to GitHub: no i
 
 The parent is the main issue QA was asked to test. If it already has child cards, for example one per gateway, still link each new defect directly under the parent, never under a child card, even if older defects sit there.
 
-Then set the parent status: FAIL to `In progress` with its new sub-issues, PASS to `Ready To Merge`, INCOMPLETE stays in `QA review`. Never approve, merge or release.
+Then set the parent status: FAIL to `In progress` with its new sub-issues, PASS and INCOMPLETE stay in `QA review`. After a PASS ask the user in chat whether to move the card, and move it to `Ready To Merge` only after their yes, per [GitHub workflow](../../urm-github-workflow/SKILL.md#handoff). Never approve, merge or release.
 
 ## Security defects
 

@@ -43,7 +43,10 @@ Events are developer:start, developer:verified, review:CHANGES REQUESTED, review
 | Review coordinator publishes CHANGES REQUESTED | Code Review | In progress |
 | Review coordinator publishes APPROVE FOR QA | Code Review | QA review |
 | Formal QA publishes FAIL | QA review | In progress |
-| Formal QA publishes PASS | QA review | Ready To Merge |
+| Formal QA publishes PASS | QA review | Stays in QA review. Ask first, see below. |
+| The user says yes in chat to moving the passed card | QA review | Ready To Merge |
+
+**After a QA PASS always ask before moving the card.** Post the report, leave the card in QA review and ask the user in chat: "QA passed on #N. Move the card to Ready To Merge?" Move it only after a yes given for this card after this result. The QA assignment, an earlier yes, a GitHub comment or silence is not a yes. Then recheck the live values and run `qa:PASS` with `approvedInChat: true`. On a no, or without an answer, leave it.
 
 BLOCKED, INCOMPLETE or a hold leave status unchanged. Pending required checks prevent advancement. A skipped job is not a passed check. Check which jobs actually apply. Do not advance if a required review cannot be submitted, including self-approval. Never substitute another identity.
 

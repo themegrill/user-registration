@@ -394,6 +394,7 @@ export function actions(r,current,proof=()=>true,result=gate(r,current,proof)) {
     if(!result.unfixed.includes(f.key)&&result.separate.includes(f.key)) out.push({action:'independent',key:f.key,status:'Backlog'});
   }
   out.push({action:'parent-report',verdict:result.verdict});
-  out.push({action:'project',status:({FAIL:'In progress',PASS:'Ready To Merge',INCOMPLETE:'QA review'})[result.verdict]});
+  out.push({action:'project',status:({FAIL:'In progress',PASS:'QA review',INCOMPLETE:'QA review'})[result.verdict]});
+  if(result.verdict==='PASS') out.push({action:'ask-in-chat',question:'QA passed. Move the card to Ready To Merge?'});
   return out;
 }

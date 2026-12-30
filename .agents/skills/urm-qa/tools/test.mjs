@@ -133,7 +133,7 @@ test('an unrelated existing bug or suggestion does not fail the assignment',()=>
   for(const type of ['existing','suggestion']){
     const r=run(); if(type==='existing') r.cases.push(row(old)); r.findings=[{type,key:'OLD',confirmed:true,build:'a',baseEvidence:'base/fail.png'}];
     assert.equal(verdictOf(r),'PASS');
-    assert.deepEqual(actions(r,'a').map(x=>x.action),['independent','parent-report','project']);
+    assert.deepEqual(actions(r,'a').map(x=>x.action),['independent','parent-report','project','ask-in-chat']);
   }
 });
 test('a non-blocking label never hides a blocking failure',()=>{
@@ -458,6 +458,10 @@ test('proposed actions use the same evidence check as the verdict',()=>{
   const none=()=>false;
   assert.equal(verdictOf(run(),none),'INCOMPLETE');
   assert.equal(actions(run(),'a',none).at(-1).status,'QA review');
+  // A pass never moves the card by itself: it stays put and the user is asked.
+  assert.equal(actions(run(),'a').find(x=>x.action==='project').status,'QA review');
+  assert.equal(actions(run(),'a').at(-1).action,'ask-in-chat');
+  assert.ok(!actions(run(),'a',none).some(x=>x.action==='ask-in-chat'));
   assert.match(readFileSync(new URL('./qa.mjs',import.meta.url),'utf8'),/actions\(r,b,proof,result\)/);
 });
 test('proof for an old bug and for an exclusion must exist too',()=>{
