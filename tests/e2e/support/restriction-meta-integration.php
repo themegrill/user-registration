@@ -25,7 +25,7 @@ $post_id = wp_insert_post(
 );
 $users   = array();
 try {
-	foreach ( array( 'contributor', 'editor', 'administrator' ) as $role ) {
+	foreach ( array( 'contributor', 'editor', 'administrator', 'author' ) as $role ) {
 		$id      = wp_insert_user(
 			array(
 				'user_login' => 'meta-' . wp_generate_password( 12, false ),
@@ -42,9 +42,10 @@ try {
 			)
 		);
 		wp_set_current_user( $id );
-		foreach ( array( 'urcr_meta_content', 'urcr_meta_override_global_settings' ) as $key ) {
+		foreach ( array( 'urcr_meta_content', 'urcr_meta_override_global_settings', 'urcr_allow_to', 'urcr_meta_roles', 'urcr_meta_memberships', 'urcr_meta_checkbox' ) as $key ) {
 			$check( ( 'administrator' === $role ) === current_user_can( 'add_post_meta', $post_id, $key ), $role . ' add-meta authorization' );
 			$check( ( 'administrator' === $role ) === current_user_can( 'edit_post_meta', $post_id, $key ), $role . ' edit-meta authorization' );
+			$check( ( 'administrator' === $role ) === current_user_can( 'delete_post_meta', $post_id, $key ), $role . ' delete-meta authorization' );
 		}
 	}
 	update_post_meta( $post_id, 'urcr_meta_content', '<p>Allowed <strong>message</strong></p><svg onload="alert(1)"></svg><script>alert(1)</script>' );

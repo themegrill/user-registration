@@ -33,6 +33,18 @@ function urcr_register_restriction_meta() {
 add_action( 'init', 'urcr_register_restriction_meta' );
 
 /**
+ * Protect the per-post access settings from users who can only edit the post.
+ *
+ * @since x.x.x
+ */
+function urcr_register_restriction_access_meta() {
+	foreach ( array( 'urcr_allow_to', 'urcr_meta_roles', 'urcr_meta_memberships', 'urcr_meta_checkbox' ) as $key ) {
+		register_meta( 'post', $key, array( 'auth_callback' => 'urcr_authorize_restriction_meta' ) );
+	}
+}
+add_action( 'init', 'urcr_register_restriction_access_meta' );
+
+/**
  * Normalize the legacy per-post override toggle.
  *
  * @param mixed $value Submitted value.
