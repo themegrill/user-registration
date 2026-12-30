@@ -945,7 +945,7 @@ class AJAX {
 				$subscription_service           = new SubscriptionService();
 				$members_subscription_repo      = new MembersSubscriptionRepository();
 				$membership_repository          = new MembershipRepository();
-				$member_subscription            = $members_subscription_repo->get_subscription_data_by_member_and_membership_id( $member_id, $current_membership_id );
+				$member_subscription            = $members_subscription_repo->get_subscription_data_by_member_and_membership_id( $member_id, $current_membership_id, $member_latest_order['subscription_id'] ?? 0 );
 				$membership                     = $membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
 				$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
 				$membership_metas['post_title'] = $membership['post_title'];
@@ -2421,6 +2421,15 @@ class AJAX {
 		$selected_pg          = sanitize_text_field( $_POST['selected_pg'] );
 		$membership_id        = absint( $_POST['membership_id'] );
 		$team_id              = self::get_renewable_team_id( $member_id, $membership_id );
+
+		// Refuse before any profile field, order or renewal marker is written.
+		if ( ! $subscription_service->can_member_renew( $member_id, $membership_id, $team_id ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'This membership cannot be renewed right now.', 'user-registration' ),
+				)
+			);
+		}
 
 		// Get membership type for logging
 		$members_subscription_repo = new MembersSubscriptionRepository();
