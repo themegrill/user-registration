@@ -510,9 +510,33 @@ class AJAX {
 		}
 		ur_membership_verify_nonce( 'ur_membership' );
 
-		$data                   = json_decode( wp_unslash( $_POST['membership_data'] ), true );
-		$post                   = get_post( $data['ID'] );
-		$post_content           = json_decode( wp_unslash( $post->post_content ), true );
+		$data = json_decode( wp_unslash( $_POST['membership_data'] ), true );
+		$post = ! empty( $data['ID'] ) ? get_post( $data['ID'] ) : null;
+
+		if ( ! $post || 'ur_membership' !== $post->post_type ) {
+			wp_send_json_error(
+				array(
+					'message' => esc_html__( 'Sorry, this membership could not be found.', 'user-registration' ),
+				)
+			);
+		}
+
+		$fields       = ur_membership_get_stored_fields( $post );
+		$post_content = $fields['content'];
+
+		// Unreadable or typeless post_content: rebuild it with the type recovered from ur_membership meta.
+		if ( empty( $post_content['type'] ) ) {
+			if ( '' === $fields['type'] ) {
+				wp_send_json_error(
+					array(
+						'message' => esc_html__( 'This membership has invalid data. Please save it from the edit screen first.', 'user-registration' ),
+					)
+				);
+			}
+
+			$post_content['type'] = sanitize_text_field( $fields['type'] );
+		}
+
 		$post_content['status'] = $data['status'];
 		unset( $data['status'] );
 		$data['post_content'] = wp_json_encode( $post_content );
