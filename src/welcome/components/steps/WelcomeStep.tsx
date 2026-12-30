@@ -94,6 +94,8 @@ const MembershipOption: React.FC<MembershipOptionProps> = ({
 	);
 };
 
+const TRACKING_CHECKBOX_ID = "ur-allow-usage-tracking";
+
 const WelcomeStep: React.FC = () => {
 	const { state, dispatch } = useStateValue();
 	const { membershipSetupType, allowTracking, adminEmail } = state;
@@ -217,6 +219,7 @@ const WelcomeStep: React.FC = () => {
 				<HStack align="flex-start" spacing="10px">
 					<Box flexShrink={0} pt="2px">
 						<Checkbox
+							id={TRACKING_CHECKBOX_ID}
 							isChecked={allowTracking}
 							onChange={handleTrackingChange}
 							colorScheme="blue"
@@ -230,6 +233,10 @@ const WelcomeStep: React.FC = () => {
 					</Box>
 					<Box>
 						<Text
+							as="label"
+							htmlFor={TRACKING_CHECKBOX_ID}
+							display="block"
+							cursor="pointer"
 							fontSize="sm"
 							color={mutedColor}
 							lineHeight="20px"

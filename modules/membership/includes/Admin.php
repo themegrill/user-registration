@@ -1295,18 +1295,43 @@ if ( ! class_exists( 'Admin' ) ) :
 			}
 
 			$installed_version = get_option( 'ur_membership_db_version', '0.0.0' );
+			$tables_exist      = Database::tables_exist();
 
-			if ( version_compare( $installed_version, '1.0.0', '<' ) || ! Database::tables_exist() ) {
+			if ( version_compare( $installed_version, '1.0.0', '<' ) || ! $tables_exist ) {
 				self::on_activation();
-				if ( Database::tables_exist() ) {
+				$tables_exist = Database::tables_exist();
+				if ( $tables_exist ) {
 					update_option( 'ur_membership_db_version', '1.0.0' );
 				}
 			}
 
 			if ( version_compare( $installed_version, '1.0.1', '<' ) ) {
 				self::on_activation();
+				$tables_exist = Database::tables_exist();
 				update_option( 'ur_membership_db_version', '1.0.1' );
 			}
+
+			if ( ! $tables_exist ) {
+				add_action( 'admin_notices', array( __CLASS__, 'render_missing_tables_notice' ) );
+			}
+		}
+
+		/**
+		 * Warns administrators that the membership tables are missing and could not be recreated.
+		 *
+		 * @since x.x.x
+		 *
+		 * @return void
+		 */
+		public static function render_missing_tables_notice() {
+			if ( ! current_user_can( 'manage_options' ) ) {
+				return;
+			}
+
+			printf(
+				'<div class="notice notice-error"><p>%s</p></div>',
+				esc_html__( 'The membership database tables are missing and could not be recreated, so membership features may not work correctly. Please check your database permissions or contact support.', 'user-registration' )
+			);
 		}
 
 		public function render_user_membership_details( $user_id, $form_id ) {
