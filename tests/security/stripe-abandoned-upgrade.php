@@ -182,7 +182,7 @@ namespace {
 
 	// 1. Structural: PaymentService::build_response() defers Stripe upgrades to urm_next_subscription_data.
 	$build_response = security_function( 'modules/membership/includes/Admin/Services/PaymentService.php', 'build_response' );
-	security_assert( false !== strpos( $build_response, "'stripe' === \$this->payment_method" ), 'PaymentService::build_response defers local subscription updates for Stripe' );
+	security_assert( false !== strpos( $build_response, "'stripe'" ) && false !== strpos( $build_response, 'urm_next_subscription_data' ), 'PaymentService::build_response defers local subscription updates for Stripe' );
 
 	// 2. Structural: SubscriptionService::upgrade_membership_under_lock() does not cancel Stripe subscriptions before payment.
 	$upgrade_lock = security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'upgrade_membership_under_lock' );
