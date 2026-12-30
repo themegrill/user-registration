@@ -566,6 +566,79 @@ class PaypalService {
 	}
 
 	/**
+	 * Whether an order is a pending checkout this site sent to PayPal as a subscription.
+	 *
+	 * Read from the stored order only, so a signup IPN cannot settle a bank order or a one-time plan without payment.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $order Order row, or an empty array.
+	 * @return bool
+	 */
+	private static function is_pending_paypal_subscription_order( $order ) {
+		return is_array( $order )
+			&& 'pending' === ( $order['status'] ?? '' )
+			&& 'paypal' === ( $order['payment_method'] ?? '' )
+			&& 'subscription' === ( $order['order_type'] ?? '' );
+	}
+
+	/**
+	 * Whether a recurring IPN belongs to the PayPal subscription already stored on this membership.
+	 *
+	 * An empty stored id only matches a payment while the checkout order is still pending, because PayPal may send the first payment before the signup notice.
+	 * A checkout that is still pending (upgrade or renewal) may carry a different id; the caller applies that exception.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $subscription Subscription row.
+	 * @param array $data         IPN fields.
+	 * @param array $order        Order row the IPN is bound to, or an empty array.
+	 * @return bool
+	 */
+	private function recurring_payment_uses_stored_paypal_id( $subscription, $data, $order ) {
+		$stored   = (string) ( $subscription['subscription_id'] ?? '' );
+		$incoming = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
+
+		if ( '' === $incoming ) {
+			return false;
+		}
+
+		if ( $incoming === $stored ) {
+			return true;
+		}
+
+		return '' === $stored && 'subscr_payment' === ( $data['txn_type'] ?? '' ) && self::is_pending_paypal_subscription_order( $order );
+	}
+
+	/**
+	 * Send the payment emails and, once per member, the registration emails for a settled checkout.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param EmailService $email_service Email service.
+	 * @param array        $email_data    Data gathered from the IPN's subscription and membership.
+	 * @param int|string   $order_id      Order the checkout settled.
+	 * @param int|string   $member_id     Member who checked out.
+	 * @return void
+	 */
+	private function send_checkout_emails( $email_service, $email_data, $order_id, $member_id ) {
+		$order_detail = $this->orders_repository->get_order_detail( $order_id );
+		if ( ! empty( $order_detail['coupon'] ) ) {
+			$order_detail['coupon_discount']      = get_user_meta( $order_detail['user_id'], 'ur_coupon_discount', true );
+			$order_detail['coupon_discount_type'] = get_user_meta( $order_detail['user_id'], 'ur_coupon_discount_type', true );
+		}
+		$email_data['order'] = $order_detail;
+		$email_service->send_email( $email_data, 'payment_successful' );
+		$email_service->send_email( $email_data, 'payment_successful_admin' );
+
+		$reg_data = get_user_meta( $member_id, 'ur_membership_registration_data', true );
+		if ( ! empty( $reg_data ) && empty( get_user_meta( $member_id, 'ur_membership_welcome_email_sent', true ) ) ) {
+			do_action( 'urm_member_registered', $reg_data, $member_id );
+			update_user_meta( $member_id, 'ur_membership_welcome_email_sent', true );
+		}
+	}
+
+	/**
 	 * Handle membership paypal ipn
 	 *
 	 * @param $data
@@ -823,6 +896,20 @@ class PaypalService {
 		// return if first ipn received, change the status of order and subscription to complete and active respectively.
 		if ( 'subscr_signup' === $txn_type || 'web_accept' === $txn_type ) {
 
+			// A signup carries no payment, so it may only settle a pending order this site created as a PayPal subscription checkout.
+			if ( 'subscr_signup' === $txn_type && ! self::is_pending_paypal_subscription_order( $latest_order ) ) {
+				PaymentGatewayLogging::log_error(
+					'paypal',
+					'Signup ignored: the order is not a pending PayPal subscription checkout',
+					array(
+						'error_code'      => 'IPN_SIGNUP_NOT_PENDING',
+						'member_id'       => $member_id,
+						'subscription_id' => $subscription_id,
+					)
+				);
+				return;
+			}
+
 			PaymentGatewayLogging::log_webhook_processed(
 				'paypal',
 				'Processing subscription signup/payment IPN',
@@ -879,8 +966,14 @@ class PaypalService {
 				$ipn_error = esc_html__( 'Payment failed: payment amounts do not match ', 'user-registration' );
 			}
 
-			// Two identical IPNs can both pass the checks above; only the one that moves the order out of pending fulfils it.
-			if ( empty( $ipn_error ) && 'web_accept' === $txn_type && ! $this->members_orders_repository->complete_pending_order( $latest_order['ID'], sanitize_text_field( $data['txn_id'] ?? '' ) ) ) {
+			$incoming_paypal_id = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
+			// Stored before the order completes, so a payment handled in between never finds a completed order without the id.
+			if ( empty( $ipn_error ) && 'subscr_signup' === $txn_type && '' !== $incoming_paypal_id ) {
+				$this->members_subscription_repository->update( $subscription_id, array( 'subscription_id' => $incoming_paypal_id ) );
+			}
+
+			// Two IPNs can both pass the checks above; only the one that moves the order out of pending fulfils it.
+			if ( empty( $ipn_error ) && ! $this->members_orders_repository->complete_pending_order( $latest_order['ID'], sanitize_text_field( $data['txn_id'] ?? '' ) ) ) {
 				return;
 			}
 
@@ -949,10 +1042,7 @@ class PaypalService {
 			} else {
 				$this->members_subscription_repository->update(
 					$subscription_id,
-					array(
-						'subscription_id' => sanitize_text_field( $data['subscr_id'] ),
-						'start_date'      => date( 'Y-m-d 00:00:00' ),
-					)
+					array( 'start_date' => date( 'Y-m-d 00:00:00' ) )
 				);
 
 				PaymentGatewayLogging::log_general(
@@ -967,14 +1057,7 @@ class PaypalService {
 					)
 				);
 			}
-			$order_detail = $this->orders_repository->get_order_detail( $latest_order['ID'] );
-			if ( ! empty( $order_detail['coupon'] ) ) {
-				$order_detail['coupon_discount']      = get_user_meta( $order_detail['user_id'], 'ur_coupon_discount', true );
-				$order_detail['coupon_discount_type'] = get_user_meta( $order_detail['user_id'], 'ur_coupon_discount_type', true );
-
-			}
-			$email_data ['order'] = $order_detail;
-			$email_service->send_email( $email_data, 'payment_successful' );
+			$this->send_checkout_emails( $email_service, $email_data, $latest_order['ID'], $member_id );
 
 			PaymentGatewayLogging::log_transaction_success(
 				'paypal',
@@ -985,19 +1068,28 @@ class PaypalService {
 				)
 			);
 
-			$email_service->send_email( $email_data, 'payment_successful_admin' );
-
-			$reg_data = get_user_meta( $member_id, 'ur_membership_registration_data', true );
-			if ( ! empty( $reg_data ) && empty( get_user_meta( $member_id, 'ur_membership_welcome_email_sent', true ) ) ) {
-				do_action( 'urm_member_registered', $reg_data, $member_id );
-				update_user_meta( $member_id, 'ur_membership_welcome_email_sent', true );
-			}
-
 			// A one-time upgrade is paid in full here; a subscription upgrade waits for its first payment.
 			if ( $upgrade_bound && 'web_accept' === $txn_type ) {
 				$this->handle_upgrade_for_paypal( $member_id, $subscription_id );
 			}
 
+			return;
+		}
+		// Signup, one-time and cancel notices returned above, so any other type must belong to this membership's PayPal subscription, whatever its payment date.
+		// Only a payment may bring a new id, and only for a checkout still pending: an upgrade, or its own order, as a renewal does.
+		$may_bind_new_id = 'subscr_payment' === $txn_type
+			&& ( ( $upgrade_bound && self::is_pending_paypal_subscription_order( $latest_order ) ) || self::is_pending_paypal_subscription_order( $bound_order ) );
+		if ( ! $may_bind_new_id && ! $this->recurring_payment_uses_stored_paypal_id( $subscription, $data, $latest_order ) ) {
+			PaymentGatewayLogging::log_error(
+				'paypal',
+				'IPN ignored: PayPal subscription ID does not match this membership',
+				array(
+					'error_code'      => 'IPN_SUBSCR_ID_MISMATCH',
+					'member_id'       => $member_id,
+					'subscription_id' => $subscription_id,
+					'txn_type'        => $txn_type,
+				)
+			);
 			return;
 		}
 		$payment_date = \DateTime::createFromFormat( 'H:i:s M d, Y T', $data['payment_date'] ?? date( 'Y-m-d' ), new \DateTimeZone( 'PDT' ) );
@@ -1048,6 +1140,8 @@ class PaypalService {
 
 				return;
 			}
+			// True only when the signup notice has not settled this checkout, so its emails are still owed.
+			$settles_checkout = $this->members_orders_repository->complete_pending_order( $latest_order['ID'], sanitize_text_field( $data['txn_id'] ?? '' ) );
 			// Recording the transaction lets a replay of this IPN be recognised.
 			$this->members_orders_repository->update(
 				$latest_order['ID'],
@@ -1056,13 +1150,16 @@ class PaypalService {
 					'transaction_id' => sanitize_text_field( $data['txn_id'] ?? '' ),
 				)
 			);
-			$this->members_subscription_repository->update(
-				$subscription_id,
-				array(
-					'status'     => 'active',
-					'start_date' => date( 'Y-m-d 00:00:00' ),
-				)
+			$first_payment_update = array(
+				'status'     => 'active',
+				'start_date' => date( 'Y-m-d 00:00:00' ),
 			);
+			$incoming_paypal_id   = sanitize_text_field( (string) ( $data['subscr_id'] ?? '' ) );
+			// A first payment may arrive before the signup notice that would store the id.
+			if ( '' !== $incoming_paypal_id && ( $may_bind_new_id || empty( $subscription['subscription_id'] ) ) ) {
+				$first_payment_update['subscription_id'] = $incoming_paypal_id;
+			}
+			$this->members_subscription_repository->update( $subscription_id, $first_payment_update );
 			PaymentGatewayLogging::log_transaction_success(
 				'paypal',
 				'Subscriber first IPN successful',
@@ -1074,6 +1171,10 @@ class PaypalService {
 
 			if ( $upgrade_bound ) {
 				$this->handle_upgrade_for_paypal( $member_id, $subscription_id );
+			}
+
+			if ( $settles_checkout ) {
+				$this->send_checkout_emails( $email_service, $email_data, $latest_order['ID'], $member_id );
 			}
 
 			return;
