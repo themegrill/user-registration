@@ -227,6 +227,7 @@ class UR_Admin_Export_Users {
 			array(
 				'user_confirm_password',
 				'user_confirm_email',
+				'user_pass',
 			)
 		);
 
