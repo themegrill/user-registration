@@ -2175,6 +2175,7 @@
 		},
 		handle_renewal_response: function (response, prepare_members_data) {
 			switch (prepare_members_data.payment_method) {
+				case "mollie":
 				case "paypal":
 					ur_membership_frontend_utils.show_success_message(
 						response.data.message
@@ -2190,7 +2191,7 @@
 						ur_membership_frontend_utils.show_failure_message(
 							(response.data.pg_data &&
 								response.data.pg_data.payment_error) ||
-								"PayPal redirect failed. Please check your PayPal configuration."
+								"Payment redirect failed. Please check your payment gateway settings."
 						);
 					}
 					break;
