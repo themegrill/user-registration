@@ -791,7 +791,11 @@ function urcr_set_elementor_content_restricted() {
 function urcr_sanitize_restriction_message( $message ) {
 	global $shortcode_tags;
 
-	return wp_kses_post( do_shortcodes_in_html_tags( $message, false, array_keys( $shortcode_tags ) ) );
+	$tags    = array_keys( $shortcode_tags );
+	$message = wp_kses_post( do_shortcodes_in_html_tags( $message, false, $tags ) );
+
+	// Kses in WordPress 7.0 and 7.1 decodes those brackets, so encode them again.
+	return do_shortcodes_in_html_tags( $message, true, $tags );
 }
 
 /**

@@ -204,6 +204,9 @@ try {
 	$check( str_contains( $html, 'href="join-page"' ), 'Relative shortcode link address is kept' );
 	$check( str_contains( $html, 'href="https://example.com/?u=https://example.org"' ), 'Shortcode in the middle of a link address renders' );
 	$check( 0 === $runs, 'Link shortcode output is not run as a shortcode' );
+	// Paragraph formatting breaks inline scripts inside the card, so the form template must not print any.
+	$template = file_get_contents( UR_MEMBERSHIP_DIR . 'includes/Templates/membership-registration-form.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	$check( is_string( $template ) && ! str_contains( $template, '<script' ), 'Membership form template has no inline script' );
 } finally {
 	unset( $_POST['username'] );
 	remove_shortcode( 'ur_qa_probe' );
