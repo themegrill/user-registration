@@ -65,6 +65,16 @@ function is_main_query() {
 function get_queried_object_id() {
 	return $GLOBALS['queried_object_id'] ?? 0; }
 
+// The real message sanitiser; with no HTML-tag shortcodes in these cases the core helper passes text through.
+if ( ! function_exists( 'do_shortcodes_in_html_tags' ) ) {
+	function do_shortcodes_in_html_tags( $content ) {
+		return $content; }
+}
+if ( ! function_exists( 'wp_kses_post' ) ) {
+	eval( 'function wp_kses_post( $value ) { return $value; }' );
+}
+$GLOBALS['shortcode_tags'] = $GLOBALS['shortcode_tags'] ?? array();
+eval( security_function( 'modules/content-restriction/functions-urcr-core.php', 'urcr_sanitize_restriction_message' ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 eval( security_function( 'modules/content-restriction/functions-urcr-core.php', 'urcr_is_allow_access' ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 require dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-syndication-restriction.php';
 

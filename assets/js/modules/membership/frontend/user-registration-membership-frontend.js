@@ -2963,8 +2963,19 @@
 			self.toggle_submit($form_context, submit_blocked);
 		}
 	};
+	function toggle_bank_details() {
+		$("#ur-bank-details-container").toggle(
+			$('input[name="urm_payment_method"]:checked').val() === "bank"
+		);
+	}
+
 	var register_events = {
 		init: function () {
+			$(document).on(
+				"change",
+				'input[name="urm_payment_method"]',
+				toggle_bank_details
+			);
 			$(document).on(
 				"change",
 				'input[name="urm_payment_method"]',
@@ -4454,6 +4465,7 @@
 	};
 	register_events.init();
 	$(document).ready(function () {
+		toggle_bank_details();
 		$("#ur-local-currency-switch-currency").trigger("change");
 	});
 
