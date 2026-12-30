@@ -19,6 +19,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class UR_AJAX {
 
 	/**
+	 * Notice types whose dismiss nonce is `{type}-nonce`, localized to `ur_notice_params`.
+	 *
+	 * @since x.x.x
+	 */
+	const DISMISSIBLE_NOTICE_TYPES = array( 'important', 'info', 'review', 'allow-usage', 'survey', 'promotional', 'urm-admin-notice' );
+
+	/**
 	 * Field key array
 	 *
 	 * @var array
@@ -1602,6 +1609,24 @@ class UR_AJAX {
 	}
 
 	/**
+	 * Allow a notice dismissal only for an administrator, a known notice type and a valid nonce.
+	 *
+	 * The nonce action is built only from an allow-listed type, so a nonce of another action (e.g. `heartbeat`) is rejected.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $notice_type Notice type from the request.
+	 * @return void Ends the request with a 403 when the caller is not allowed.
+	 */
+	private static function authorize_notice_dismissal( $notice_type ) {
+		if ( ! current_user_can( 'manage_options' ) || ! in_array( $notice_type, self::DISMISSIBLE_NOTICE_TYPES, true ) ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'You are not allowed to dismiss this notice.', 'user-registration' ) ), 403 );
+		}
+
+		check_admin_referer( $notice_type . '-nonce', 'security' );
+	}
+
+	/**
 	 * Dismiss user registration notices.
 	 *
 	 * @return void
@@ -1610,7 +1635,7 @@ class UR_AJAX {
 	public static function dismiss_notice() {
 		$notice_id   = isset( $_POST['notice_id'] ) ? wp_unslash( sanitize_key( $_POST['notice_id'] ) ) : '';   // phpcs:ignore WordPress.Security.NonceVerification
 		$notice_type = isset( $_POST['notice_type'] ) ? wp_unslash( sanitize_key( $_POST['notice_type'] ) ) : '';   // phpcs:ignore WordPress.Security.NonceVerification
-		check_admin_referer( $notice_type . '-nonce', 'security' );
+		self::authorize_notice_dismissal( $notice_type );
 		if ( ! empty( $_POST['dismissed'] ) ) {
 			if ( ! empty( $_POST['dismiss_forever'] ) && ur_string_to_bool( sanitize_text_field( wp_unslash( $_POST['dismiss_forever'] ) ) ) ) {
 				update_option( 'user_registration_' . $notice_id . '_notice_dismissed', true );
@@ -1637,7 +1662,7 @@ class UR_AJAX {
 	public static function dismiss_notice_per_user() {
 		$notice_id   = isset( $_POST['notice_id'] ) ? wp_unslash( sanitize_key( $_POST['notice_id'] ) ) : '';   // phpcs:ignore WordPress.Security.NonceVerification
 		$notice_type = isset( $_POST['notice_type'] ) ? wp_unslash( sanitize_key( $_POST['notice_type'] ) ) : '';   // phpcs:ignore WordPress.Security.NonceVerification
-		check_admin_referer( $notice_type . '-nonce', 'security' );
+		self::authorize_notice_dismissal( $notice_type );
 
 		$user_id               = get_current_user_id();
 		$urm_dismissed_notices = get_user_meta( $user_id, 'urm_dismissed_notices', true );
@@ -2155,6 +2180,12 @@ class UR_AJAX {
 	 * @return bool
 	 */
 	public static function php_notice_dismiss() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'You are not allowed to dismiss this notice.', 'user-registration' ) ), 403 );
+		}
+
+		check_ajax_referer( 'user_registration_php_notice_dismiss', 'security' );
+
 		$current_date = gmdate( 'Y-m-d' );
 		$prompt_count = get_option( 'user_registration_php_deprecated_notice_prompt_count', 0 );
 
