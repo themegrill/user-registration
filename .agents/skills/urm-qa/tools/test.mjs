@@ -7,7 +7,7 @@ import {syncBuiltinESMExports} from 'node:module';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {gate, actions, report} from './policy.mjs';
+import {gate, actions, privateRun, report} from './policy.mjs';
 import {project, parseManifest, synced} from './project-pro.mjs';
 import {change, claim, create, free, install, listSites, overview, parseEnvrc, release, reservation, reset, runningFirst, spare, states, take, takeRunning, wp} from './site.mjs';
 test('sync excludes directories on path boundaries',()=>{
@@ -39,6 +39,7 @@ const allProof={found:()=>true,verifyBase:()=>true};
 const run = () => ({
   mode:'formal', codeReview:true, environment:'isolated WP', before:'a', after:'a',
   reviewed:true, scope:['form'], products:['Free'], sync:'unaffected', syncReason:'Free-only bootstrap',
+  impact:'medium', risks:[{risk:'the form does not save',source:'issue',cases:['A']}],
   cases:[{id:'A',scope:['form'],product:'Free',steps:'submit',expected:'saved',required:true,
     result:'PASS',actual:'saved after reload',evidence:'shot-1',build:'a',method:'browser'}]
 });
@@ -88,7 +89,8 @@ test('only current failures override gaps',()=>{
   assert.equal(gate(r,'b').verdict,'INCOMPLETE');
 });
 test('major release needs approval, fresh, upgrade and actual sync',()=>{
-  const r={...run(),mode:'release',major:true,sync:'projected'};
+  const r={...run(),mode:'release',major:true,sync:'projected',challenge:'challenge.md'};
+  r.risks=[...r.risks,{risk:'an update loses settings',source:'challenger',cases:['A']}];
   assert.equal(verdictOf(r),'HOLD');
   r.approvedBuild='a'; r.approval='issue-1'; r.sync='actual'; r.syncEvidence='comparison';
   r.cases[0].kind='fresh'; r.cases.push({...r.cases[0],id:'B',kind:'upgrade',from:'5.0'});
@@ -239,6 +241,24 @@ test('CLI checks privacy and evidence',()=>{
     for(const name of ['before.json','after.json']) save(name,snap);
     const check=()=>cli(r,hash).verdict;
     assert.equal(check(),'PASS');
+    // A risk written in the plan cannot quietly disappear or be reworded later.
+    for(const risks of [[{...r.risks[0],cases:'A'}],[{...r.risks[0],risk:'something easier'}],[{...r.risks[0],source:'diff'}],[{...r.risks[0],cases:['other']}]])
+      assert.match(cli({...r,risks},hash).gaps.join(),/planned risk is missing/i);
+    assert.match(cli({...r,impact:'low'},hash).gaps.join(),/was lowered since/);
+    // Impact can be raised while testing, with a real challenger answer in its own file.
+    save('found.md','a double click charges twice');
+    const raised=challenge=>cli({...r,impact:'critical',challenge,risks:[...r.risks,{risk:'a double click charges twice',source:'challenger',cases:['A']}]},hash).verdict;
+    assert.equal(raised('found.md'),'PASS');
+    for(const reused of ['plan.json','./review.txt','shot-1','absent.md']) assert.equal(raised(reused),'INCOMPLETE',reused);
+    // Risks added only after the plan was saved do not count as planned.
+    for(const change of [{risks:[]},{risks:undefined},{impact:undefined},{impact:'high'}]) {
+      const late={...r,...change}, lateId=pin(late);
+      const ledger={...r,impact:'high',challenge:'found.md',risks:[...r.risks,{risk:'found late',source:'challenger',cases:['A']}],before:lateId,after:lateId,cases:[{...r.cases[0],build:lateId}]};
+      assert.match(cli(ledger,lateId).gaps.join(),/saved without its risks|missing from the test plan/,JSON.stringify(change));
+    }
+    pin(originalPlan);
+    const discovered={risk:'found while testing',source:'exploration',cases:['A']};
+    assert.equal(cli({...r,risks:[...r.risks,discovered]},hash).verdict,'PASS');
     // A build that will not activate is still a failure of this build, never of another one.
     const off=code=>{for(const name of ['off.json','off2.json']) save(name,{plugins:{[plugin.file]:{active:false,code}}});};
     const fatal=activationFailed=>cli({...r,cases:[{...r.cases[0],before:'off.json',after:'off2.json',result:'FAIL',actual:'fatal error',confirmed:true,activationFailed}]},hash).verdict;
@@ -359,7 +379,9 @@ test('CLI checks privacy and evidence',()=>{
     save('after.json',snap);
     save('plan.json',{...r,target:'other'});
     assert.equal(check(),'INCOMPLETE');
-    const release={...r,mode:'release',major:true,previous:{Free:'1'},approval:'approved',
+    save('challenge.md','what could break');
+    const release={...r,mode:'release',major:true,previous:{Free:'1'},approval:'approved',challenge:'challenge.md',
+      risks:[...r.risks,{risk:'an update loses settings',source:'challenger',cases:['B']}],
       cases:[{...r.cases[0],kind:'fresh'},{...r.cases[0],id:'B',kind:'upgrade',from:'1'}]};
     const id=pin(release);
     release.before=release.after=release.approvedBuild=id;
@@ -816,6 +838,70 @@ test('material risks cannot be waived and suggestions cannot excuse failures',()
   r.cases[1]=row(old);
   r.findings=[{key:'OLD',type:'suggestion',confirmed:true,build:'a'}];
   assert.equal(verdictOf(r),'FAIL');
+});
+test('a known risk without a finished test never passes',()=>{
+  const leftover={risk:'an old renewal marker gives a second period',source:'code review',cases:['L']};
+  const known=(cases,risk=leftover)=>{const r=run();r.risks.push(risk);r.cases.push(...cases);return r;};
+  assert.equal(verdictOf(known([row({id:'L'})])),'PASS');
+  // Neither a missing test nor an optional one that was skipped or passed closes a risk.
+  for(const cases of [[],[row({id:'L',result:'NOT TESTED'})],
+    [row({id:'L',required:false,result:'NOT TESTED',reason:'reviewer called it non-blocking'})],
+    [row({id:'L',required:false,reason:'optional'})]]) {
+    const result=gate(known(cases),'a');
+    assert.equal(result.verdict,'INCOMPLETE');
+    assert.match(result.gaps.join('\n'),/Risk not tested yet: an old renewal marker/);
+    assert.deepEqual(result.finish,['L']);
+  }
+  for(const bad of [{...leftover,cases:[]},{...leftover,source:'somewhere'},{...leftover,risk:''},null])
+    assert.equal(verdictOf(known([row({id:'L'})],bad)),'INCOMPLETE',JSON.stringify(bad));
+  for(const risks of [undefined,[],'none']) assert.equal(verdictOf({...run(),risks}),'INCOMPLETE');
+  // A failed test answers the risk: the verdict is FAIL and nothing is left to check for it.
+  const failed=gate(known([row({id:'L',result:'FAIL',actual:'two periods',confirmed:true})]),'a');
+  assert.equal(failed.verdict,'FAIL');
+  assert.doesNotMatch(failed.gaps.join(),/Risk not tested/);
+  const ruledOut=row({id:'L',required:false,result:'N/A',reason:'no renewals in this edition'});
+  assert.equal(verdictOf(known([ruledOut])),'PASS');
+  assert.equal(verdictOf(known([{...ruledOut,evidence:''}])),'INCOMPLETE');
+  // A security risk keeps the whole run private, like a security case does.
+  for(const security of [true,'uncertain']) {
+    const hidden=known([row({id:'L'})],{...leftover,security});
+    assert.equal(privateRun(hidden),true);
+    assert.deepEqual(actions(hidden,'a'),[]);
+  }
+  // A retest closes the risk its earlier failure was linked to.
+  const before=row({id:'L',result:'FAIL',confirmed:true,build:'old',supersededBy:'L2'});
+  assert.equal(verdictOf(known([before,row({id:'L2'})])),'PASS');
+  // An optional retest does not, and an open one is what is still owed.
+  assert.equal(verdictOf(known([{...before,required:false,reason:'optional'},row({id:'L2',required:false,reason:'optional'})])),'INCOMPLETE');
+  const waiting=gate(known([before,row({id:'L2',result:'BLOCKED',ask:'a key',tried:'the sandbox'})]),'a');
+  assert.deepEqual([waiting.askUser.map(a=>a.case),waiting.finish],[['L2'],[]]);
+  assert.match(report(known([row({id:'L',test:'Buy the plan again',result:'NOT TESTED'})]),'a'),/Risk not tested yet: an old renewal marker[^\n]*Buy the plan again/);
+});
+test('high impact changes and releases need an independent challenge, and its risks tested',()=>{
+  assert.equal(verdictOf({...run(),impact:'high'}),'INCOMPLETE');
+  const critical={...run(),impact:'critical'};
+  assert.equal(verdictOf(critical),'INCOMPLETE');
+  critical.challenge='challenge.md';
+  assert.equal(verdictOf(critical),'INCOMPLETE');
+  critical.risks.push({risk:'a double click charges twice',source:'challenger',cases:['A']});
+  assert.equal(verdictOf(critical),'PASS');
+  assert.equal(verdictOf({...critical,review:'challenge.md'}),'INCOMPLETE');
+  assert.equal(verdictOf(critical,{found:name=>name!=='challenge.md'}),'INCOMPLETE');
+  for(const impact of [undefined,'payments']) assert.equal(verdictOf({...run(),impact}),'INCOMPLETE');
+});
+test('an open test either asks for one exact thing or is still to be finished',()=>{
+  const r=run();
+  r.cases.push(row({id:'K',result:'BLOCKED',ask:'Mollie test API key',tried:'Looked in keys.json'}),
+    row({id:'L',result:'BLOCKED',ask:'Mollie test API key'}),row({id:'M',result:'NOT TESTED'}));
+  const result=gate(r,'a');
+  assert.equal(result.verdict,'INCOMPLETE');
+  assert.deepEqual(result.askUser,[{case:'K',ask:'Mollie test API key',tried:'Looked in keys.json'}]);
+  assert.deepEqual(result.finish,['L','M']);
+  // A result that is not proven yet is unfinished work too.
+  const loose=run();
+  loose.cases.push(row({id:'B',result:'FAIL',actual:'lost'}),row({id:'C',evidence:''}));
+  assert.deepEqual(gate(loose,'a').finish,['B','C']);
+  assert.deepEqual([gate(run(),'a').askUser,gate(run(),'a').finish],[[],[]]);
 });
 test('skill size budget',()=>{
   const skill=fileURLToPath(new URL('..',import.meta.url)), MAX_FILES=30, MAX_BYTES=180_000, MAX_KNOWLEDGE_BYTES=50_000;

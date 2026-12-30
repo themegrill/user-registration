@@ -2,7 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,readdirSync,existsSync,realpathSync,statSync} from 'node:fs';
 import {resolve,join,basename,dirname,relative,isAbsolute} from 'node:path';
 import {createHash} from 'node:crypto';
-import {gate,actions,privateRun,report} from './policy.mjs';
+import {gate,actions,privateRun,report, impacts, needsChallenge} from './policy.mjs';
 import {parseManifest,synced} from './project-pro.mjs';
 const [cmd,a,b,c]=process.argv.slice(2);
 const json=p=>JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''));
@@ -63,6 +63,16 @@ function verifyPlan(r,current,say) {
   if(r.mode==='release'&&(plan.major!==r.major||JSON.stringify(plan.previous)!==JSON.stringify(r.previous)))
     gaps.push('Differs from the test plan: release details');
   if(JSON.stringify(plan.base)!==JSON.stringify(r.base)) gaps.push('Differs from the test plan: the build compared against');
+  // Impact may be raised when the evidence changes, never lowered.
+  if(!impacts.includes(plan.impact)||impacts.indexOf(r.impact)<impacts.indexOf(plan.impact)) gaps.push('Impact is missing from the test plan or was lowered since');
+  const planned=Array.isArray(plan.risks)?plan.risks:[];
+  if(!planned.length||(needsChallenge(plan)&&!planned.some(k=>k?.source==='challenger')))
+    gaps.push('The test plan was saved without its risks, or without what the challenger found');
+  const others=[r.review,'plan.json',...(r.cases||[]).flatMap(c=>[c.before,c.after,...(typeof c.evidence==='string'?c.evidence.split(','):[])])].map(v=>typeof v==='string'?artifact(v.trim()):undefined);
+  if(needsChallenge(r)&&artifact(r.challenge)&&others.includes(artifact(r.challenge))) gaps.push('Save what the challenger found in a file of its own');
+  for(const known of planned)
+    if(!(Array.isArray(r.risks)?r.risks:[]).some(k=>k?.risk===known?.risk&&k?.source===known?.source
+      &&Array.isArray(known?.cases)&&Array.isArray(k.cases)&&known.cases.every(id=>k.cases.includes(id)))) gaps.push('A planned risk is missing, was reworded or lost its test: '+known?.risk);
   const ids=new Set();
   for(const item of plan.cases) {
     if(!item?.id||ids.has(item.id)) return ['The test plan has a test with no ID or a repeated one'];

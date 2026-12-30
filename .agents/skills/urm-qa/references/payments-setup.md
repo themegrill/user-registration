@@ -2,7 +2,7 @@
 
 ## Once per computer
 
-1. **PayPal sandbox app and buyer.** Ask the user to save both in `.ur-qa/keys.json` in their home folder. Every QA site then gets them during setup. Never ask for them in chat, open the file, print it or copy it into a repository.
+1. **PayPal sandbox app and buyer.** Ask the user, in chat, to save both in `.ur-qa/keys.json` in their home folder and to say when it is done. Every QA site then gets them during setup. Never have a key pasted in chat, open the file, print it or copy it into a repository.
 
    ```json
    {"paypal":{"client_id":"","client_secret":"","email":"","password":""}}

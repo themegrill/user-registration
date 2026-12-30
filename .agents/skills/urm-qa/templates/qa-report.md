@@ -23,7 +23,7 @@ Missing or invalid formal public identifiers cause report generation to exit 2 w
 Finish with these short sections:
 
 - **Tested on** — PR link, exact commit, editions, WordPress, PHP and relevant browser or gateway mode. Include base reproduction separately.
-- **Not covered** — what remains uncertain and why. If all planned cases ran, state that without claiming every configuration was tested.
+- **Not covered** — only what the gate printed in `notRun` and `gaps`, and scope with a proven `N/A`. To write anything else here, first add it to `risks` with a test and run the gate again. If all planned cases ran, state that without claiming every configuration was tested.
 - **Next** — who acts next and what needs to change or be retested. Link confirmed defects. Distinguish proposed status from a verified board update.
 
 For retests link the previous round, name the earlier failure and say what changed. Keep old reports intact. Follow [publication rules](../references/modes-and-github.md). For releases use GO, NO-GO or HOLD. Never infer coverage percentages.

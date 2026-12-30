@@ -5,12 +5,18 @@ const blockerTitles = {regression:'Regression',incomplete:'Requirement not met',
 // An existing bug is only excused with proof that the base build has it too.
 const nonBlocking = (f,found) => filled(f.key) && f.confirmed===true && (f.type==='suggestion' || (f.type==='existing' && filled(f.baseEvidence) && found(f.baseEvidence)));
 const TITLE_CHARS = 60;
+export const impacts = ['low','medium','high','critical'];
+const riskSources = ['issue','code review','diff','challenger','playbook','exploration'];
+const openResults = ['BLOCKED','NOT TESTED','NEEDS CLARIFICATION'];
 const results = ['PASS','FAIL','BLOCKED','NOT TESTED','NEEDS CLARIFICATION','N/A'];
 // Fail closed: a value other than false or true is an unsettled suspicion.
 const unsettled = item => ![undefined,null,false,true].includes(item.security);
 const sensitive = item => item.security===true || unsettled(item) || item.type==='security';
+/** Changes this big need a fresh challenger, whoever tests them. */
+export const needsChallenge = r => r.mode==='release' || ['high','critical'].includes(r.impact);
+const risksOf = r => Array.isArray(r.risks)?r.risks:[];
 /** True when any part of the run must stay off public GitHub. */
-export const privateRun = r => sensitive(r) || (r.cases||[]).some(sensitive) || (r.findings||[]).some(sensitive);
+export const privateRun = r => sensitive(r) || [...(r.cases||[]),...(r.findings||[]),...risksOf(r).filter(Boolean)].some(sensitive);
 // How a gap names a test or finding. The report swaps in the numbers and names a reader can see.
 const byId={case:id=>id,finding:key=>key};
 /** Returns the verdict for a ledger and the reasons it cannot pass. */
@@ -24,13 +30,20 @@ export function gate(r,current,proof=()=>true,retired=new Set(),unverified=new S
   check(['pre','formal','release'].includes(r.mode),'Say what kind of QA this is: pre, formal or release');
   check(r.mode!=='formal'||r.codeReview===true,'Confirm that code review is finished');
   check(filled(r.environment)&&r.reviewed===true,'Record the test setup, and have someone else check that the tests cover enough');
+  check(impacts.includes(r.impact),'Say how much this change can hurt: low, medium, high or critical');
+  const risks=risksOf(r);
+  check(risks.length,'List every risk from the issue, the code review, the diff and the challenger, each with its test');
+  if(needsChallenge(r)) {
+    check(filled(r.challenge)&&found(r.challenge)&&r.challenge!==r.review,'Get a fresh challenger to look for what could break, before this passes');
+    check(risks.some(k=>k?.source==='challenger'),'Test what the challenger found');
+  }
   check(list(r.scope)&&list(r.products),'List what this change affects and which editions it ships in');
   check(r.sync==='unaffected' ? filled(r.syncReason) :
     filled(r.syncEvidence)&&(r.sync==='actual'||(!release&&r.sync==='projected'&&filled(r.followUp))),
     'Show the change working in Pro after the sync, or say why Pro is not affected');
   if(release) check(r.major===false||(r.major===true&&r.approvedBuild===current&&filled(r.approval)),'Get approval for the release test plan');
   check(r.sync!=='projected'||r.products?.includes('Pro'),'Test it in Pro too');
-  check(![r,...(r.cases||[]),...(r.findings||[])].some(unsettled),'Decide whether this is a security matter before anything is shared');
+  check(![r,...(r.cases||[]),...(r.findings||[]),...risksOf(r).filter(Boolean)].some(unsettled),'Decide whether this is a security matter before anything is shared');
   // A result counts only with its own evidence, gathered on the current build.
   const judge=c=>{
     const problem=c.result==='PASS'?proof.verifyPass?.(r,c):c.result==='FAIL'&&proof.verifyInstall?.(r,c);
@@ -129,6 +142,20 @@ export function gate(r,current,proof=()=>true,retired=new Set(),unverified=new S
   }
   // An optional replacement was accepted above only as an evidenced pass.
   const cleared=c=>{const next=replacements.get(c);return !!next&&(next.required===false||passed.includes(next));};
+  // Only a finished required test, or a proven exclusion, closes a risk. A reviewer calling it non-blocking does not.
+  const closes=c=>passed.includes(c)||excluded.includes(c)||['failed','old'].includes(settled.get(c));
+  const owed=new Set();
+  for(const k of risks) {
+    const complete=filled(k?.risk)&&riskSources.includes(k.source)&&list(k.cases);
+    check(complete,'A risk needs a description, where it came from and a test: '+(k?.risk||'unnamed'));
+    if(complete) for(const id of k.cases) {
+      // A retest answers for the case it replaced.
+      const planned=(r.cases||[]).find(c=>c.id===id), current=replacements.get(planned)||planned;
+      if(current&&closes(current)) continue;
+      owed.add(current?.id??id);
+      gaps.push('Risk not tested yet: '+k.risk+' ('+say.case(current?.id??id)+')');
+    }
+  }
   // The same failure is proven on the base build, whether or not its test was optional.
   const onBase=c=>settled.get(c)==='old'||(settled.get(c)==='failed'&&proof.verifyBase?.(r,c,'FAIL'));
   for(const f of r.findings||[]) {
@@ -168,12 +195,17 @@ export function gate(r,current,proof=()=>true,retired=new Set(),unverified=new S
     if((r.findings||[]).some(f=>filled(f.key)&&f.key===c.finding&&f.build===current)) unfixed.push(c.finding);
     else gaps.push(say.case(c.id||'unnamed')+': the reported bug still happens. Describe it as a finding so one sub-issue can be filed');
   }
+  // An open test is either waiting for one exact thing from the user, or unfinished work.
+  const open=(r.cases||[]).filter(c=>!replacements.has(c)&&!closes(c)&&(c.required!==false||unverified.has(c)||settled.get(c)==='unproven'));
+  const waiting=c=>openResults.includes(c.result)&&filled(c.ask)&&filled(c.tried);
+  const asked=new Set(open.filter(waiting).map(c=>c.id));
+  const finish=[...new Set([...open.map(c=>c.id),...owed])].filter(id=>!asked.has(id));
   const verdict=failures.length?(release?'NO-GO':'FAIL'):gaps.length?(release?'HOLD':'INCOMPLETE'):(release?'GO':'PASS');
   const linkedTo=f=>(r.cases||[]).filter(c=>c.finding===f.key&&c.build===f.build);
   const known=(r.findings||[]).filter(f=>nonBlocking(f,found)&&(!proof.verifyBase||f.type!=='existing'||linkedTo(f).some(onBase)));
   // An older bug that fails a required test gets its own issue, but is not listed as harmless.
   const accepted=known.filter(f=>!linkedTo(f).some(c=>settled.get(c)==='failed'));
-  return {verdict,gaps,regressions:[...new Set(regressions)],newBlockers:[...new Set(newBlockers)],unfixed:[...new Set(unfixed)],disputed:[...disputed],unreproduced:[...unreproduced].map(c=>c.id),failures:[...new Set(failures)],notRun,separate:known.map(f=>f.key),nonBlocking:accepted.map(f=>(f.type==='existing'?'Older bug: ':'Suggestion: ')+(f.note||say.finding(f.key)))};
+  return {verdict,gaps,regressions:[...new Set(regressions)],newBlockers:[...new Set(newBlockers)],unfixed:[...new Set(unfixed)],disputed:[...disputed],unreproduced:[...unreproduced].map(c=>c.id),failures:[...new Set(failures)],notRun,askUser:open.filter(waiting).map(c=>({case:c.id,ask:c.ask,tried:c.tried})),finish,separate:known.map(f=>f.key),nonBlocking:accepted.map(f=>(f.type==='existing'?'Older bug: ':'Suggestion: ')+(f.note||say.finding(f.key)))};
 }
 const labels={UNVERIFIED:['⚠️ Unverified','unverified'],PASS:['✅ Pass','passed'],FAIL:['❌ Fail','failed'],UNPROVEN:['❓ Old or new?','failed (old or new?)'],OLD:['⚠️ Old bug','failed (old bug)'],BLOCKED:['⛔ Blocked','blocked'],'NOT TESTED':['⚪ Not tested','not tested'],'NEEDS CLARIFICATION':['❓ Needs an answer','waiting for an answer'],'N/A':['➖ Does not apply','do not apply']};
 const cell=text=>String(text??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replace(/\s+/g,' ').replaceAll('|','\\|').trim();
