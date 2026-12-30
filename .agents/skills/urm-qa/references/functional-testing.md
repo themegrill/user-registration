@@ -167,7 +167,8 @@ For each PASS and FAIL, case before and after name distinct wordpress.php JSON s
 | `test` | A short name for the case, as the report's reader would say it |
 | `reported` | `true` on the cases that reproduce the reported bug. The report's "fixed" answer comes from them. |
 | `purpose` | Explain the user risk in one sentence. Use public-safe steps and observations, with no customer data or keys. |
-| `evidenceCaption` and `evidenceUrl` | Say what the local proof shows. Optionally link a redacted, approved GitHub attachment. Never substitute a URL for local evidence. |
+| `round`, `previousReport`, `summary`, `tested` | The report's heading, link to the last round, opening sentences and build line. Required for formal QA. See [QA report](../templates/qa-report.md). |
+| `evidenceCaption`, `evidenceUrl`, `beforeUrl` | What to look at in the picture, a redacted, approved GitHub attachment, and the same screen without the change. Never substitute a URL for local evidence. |
 | `note` | One plain sentence for the report: what happened and why. Write it for every case that did not pass. |
 | `actual` | Record the observed value independently in the same units as expected. PASS requires exact equality, and a FAIL whose values are equal is rejected. Split complex assertions and retain raw proof. Never copy expected to force a match. |
 | `before`, `after`, each case's `build` | Equal the current build ID. After a new commit, rerun a passed case and update its row. |
@@ -181,7 +182,7 @@ For each PASS and FAIL, case before and after name distinct wordpress.php JSON s
 | `required: false` | Needs a `reason`. If it says PASS, it needs evidence like any other case. |
 | `result: FAIL` | Add `confirmed: true` once reproduced, and `finding` with the finding's key |
 | Failure from an earlier build | Keep the row. Set `supersededBy` to the current case with the same method, product, scope, steps and expected result. A required, material or reported row needs a required one. An optional row may also use an optional case that passed. |
-| `findings` | `key`, `type`, `confirmed`, `build`. Types: `regression`, `incomplete`, `ui-blocker`, `security`, `existing`, `suggestion`. Give a blocking one a `note`, one plain sentence: the report shows it when no failed test does. |
+| `findings` | One per bug: `key`, `title`, `type`, `confirmed`, `build`, and `issue` once filed, such as `#123`. Types: `regression`, `incomplete`, `ui-blocker`, `security`, `existing`, `suggestion`. Give a blocking one a `note`, one plain sentence: the report shows it when no failed test does. |
 | `type: existing` | Set finding build to current; its baseEvidence names one case's. Each case needs `required: false`, a `reason`, `finding` and its own baseEvidence showing the same failure. Keep `actual` free of run-specific IDs so both builds can match. A failed required case always blocks. |
 | `security` | `true` or `"uncertain"` on the run, case or finding. Any value except `false` counts as private. Nothing is proposed for GitHub and the output must stay private. |
 | `reviewed` | `true` only after the four checks above |

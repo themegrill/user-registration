@@ -76,7 +76,7 @@ test('formal QA report markers survive retry, rotate on retest and stay off priv
   const file=join(fixture(t),'ledger.json');
   const ledger=JSON.parse(readFileSync(join(qa,'templates/ledger.json'),'utf8'));
   const report=(roundId,security=false,assignmentId='URM-123')=>{
-    writeFileSync(file,JSON.stringify({...ledger,mode:'formal',assignmentId,roundId,security}));
+    writeFileSync(file,JSON.stringify({...ledger,mode:'formal',summary:'Saving works.',tested:'PR 1',assignmentId,roundId,security}));
     const p=spawnSync(process.execPath,[join(qa,'tools/qa.mjs'),'report',file,'build'],{encoding:'utf8'});
     if (!assignmentId || !roundId || roundId==='invalid-->') {
       assert.equal(p.status,2);

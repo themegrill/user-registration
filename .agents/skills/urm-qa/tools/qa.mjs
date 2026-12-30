@@ -1,8 +1,8 @@
 import {execFileSync} from 'node:child_process';
-import {readFileSync,readdirSync,existsSync,realpathSync,statSync} from 'node:fs';
+import {readFileSync,readdirSync,existsSync,realpathSync,statSync,writeFileSync} from 'node:fs';
 import {resolve,join,basename,dirname,relative,isAbsolute} from 'node:path';
 import {createHash} from 'node:crypto';
-import {gate,actions,privateRun,report, impacts, needsChallenge} from './policy.mjs';
+import {gate,actions,defect,privateRun,report, impacts, needsChallenge} from './policy.mjs';
 import {parseManifest,synced} from './project-pro.mjs';
 const [cmd,a,b,c]=process.argv.slice(2);
 const json=p=>JSON.parse(readFileSync(p,'utf8').replace(/^\uFEFF/,''));
@@ -118,6 +118,23 @@ function verifyBase(r,c,result) {
   return same&&(b.actual===c.expected)===(result==='PASS')&&!candidate.has(artifact(c.baseEvidence))&&
     b.evidence.split(',').every(path=>distinct(artifact(path.trim())));
 }
+// What a formal report still needs before anyone may post it.
+function unready(r,build) {
+  const missing=[], text=v=>typeof v==='string'&&v.trim();
+  if(!Number.isInteger(r.round)||r.round<1) missing.push('Set round to 1, or one more than the last QA report on the issue');
+  if(r.round>1&&!/^https:\/\/github\.com\/\S+#issuecomment-\d+$/.test(r.previousReport||'')) missing.push('Set previousReport to the link of the last round');
+  if(!text(r.summary)) missing.push('Write summary: one or two sentences on what a member or site owner can or cannot do');
+  if(!text(r.tested)) missing.push('Write tested: PR links with commits, editions, WordPress, PHP and gateway mode');
+  for(const c of r.cases||[]) if(c.result==='FAIL'&&c.confirmed===true&&c.build===build&&!(r.findings||[]).some(f=>f.key===c.finding&&f.build===build))
+    missing.push('Describe the failed test "'+(c.test||c.id)+'" as a finding of this build, with its own key');
+  for(const x of actions(r,build,proof)) {
+    if(x.action!=='child') continue;
+    const f=r.findings.find(y=>y.key===x.key&&y.build===build);
+    if(!text(f.title)||!text(f.note)) missing.push('Give "'+x.key+'" a title (what breaks) and a note (who notices and how)');
+    if(!/^(?:[\w.-]+\/[\w.-]+)?#\d+$/.test(f.issue||'')) missing.push('Create the sub-issue for "'+x.key+'" with the defect command, then save its number in the finding as issue');
+  }
+  return missing;
+}
 const proof={found,verifyPlan,verifyPass,verifyBase,verifyInstall};
 switch(cmd){
   case 'inventory': output(inventory(resolve(a||'..')));break;
@@ -152,6 +169,12 @@ switch(cmd){
     if(privateRun(r)) console.error('PRIVATE: contains a security case. Do not publish this.');
     const text=report(r,b,proof);
     if(r.mode==='formal'&&!privateRun(r)) {
+      const missing=unready(r,b);
+      if(missing.length) {
+        console.error('Do not publish yet:\n- '+missing.join('\n- '));
+        process.exitCode=2;
+        break;
+      }
       const valid=value=>typeof value==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(value)&&!value.includes('--');
       if(valid(r.assignmentId)&&valid(r.roundId)) {
         console.log('<!-- ur-qa-report: '+r.assignmentId+' -->');
@@ -164,5 +187,12 @@ switch(cmd){
     }
     console.log(text);break;
   }
-  default:throw Error('Use inventory, impact, sync, range, hash, gate or report. See references/discovery-and-impact.md.');
+  case 'defect': {
+    const r=json(a), issue=defect(r,b,c,proof);
+    if(!issue) throw Error('No public, proven bug with this key. Run gate and use a key from proposedActionsOnly.');
+    const file=join(dirname(resolve(a)),'defect-'+c.replace(/[^\w-]+/g,'-')+'.md');
+    writeFileSync(file,issue.body+'\n');
+    output({title:issue.title,bodyFile:file,subIssue:issue.child,status:issue.status}); break;
+  }
+  default:throw Error('Use inventory, impact, sync, range, hash, gate, report or defect. See references/discovery-and-impact.md.');
 }

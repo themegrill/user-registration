@@ -39,7 +39,7 @@ If the mode is unclear, stay read-only on GitHub and ask before any write.
 
 3. **List every risk and write every case before the first run, then finish them all.** Follow [functional testing](references/functional-testing.md), including its rules for keeping the run fast. Each risk from the issue, code review, diff, challenger and playbook goes in the ledger with its test. Reproduce a reported bug on the base revision before testing the fix.
 4. **Explore.** After the planned cases, change one assumption at a time and try what a real customer would do by accident.
-5. **Attack your own coverage,** run the verdict gate, and [report](templates/qa-report.md).
+5. **Attack your own coverage,** run the verdict gate, file [one sub-issue per bug](templates/defect.md), and post the [report](templates/qa-report.md) the tool prints.
 6. **Learn.** Follow [learning](references/learning.md). Most runs change nothing.
 
 ## 3. Verdict

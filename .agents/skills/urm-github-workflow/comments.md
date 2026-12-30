@@ -26,4 +26,4 @@ For each finding use a heading such as “Major · Members lose their role after
 
 ## QA and specialist reports
 
-Use the [QA report](../urm-qa/templates/qa-report.md) for test results. The ecosystem tracer returns affected edition, consumer, impact and evidence to the parent. The challenger returns scenario, contrary evidence and unresolved question. Neither posts separately. The coordinator verifies their claims before combining them into one authorized comment.
+Use the [QA report](../urm-qa/templates/qa-report.md) for test results and post it exactly as `qa.mjs report` prints it. Each bug it lists has its own sub-issue. The ecosystem tracer returns affected edition, consumer, impact and evidence to the parent. The challenger returns scenario, contrary evidence and unresolved question. Neither posts separately. The coordinator verifies their claims before combining them into one authorized comment.

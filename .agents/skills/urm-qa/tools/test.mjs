@@ -7,7 +7,7 @@ import {syncBuiltinESMExports} from 'node:module';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {gate, actions, privateRun, report} from './policy.mjs';
+import {gate, actions, defect, privateRun, report} from './policy.mjs';
 import {project, parseManifest, synced} from './project-pro.mjs';
 import {change, claim, create, free, install, listSites, overview, parseEnvrc, release, reservation, reset, runningFirst, spare, states, take, takeRunning, wp} from './site.mjs';
 test('sync excludes directories on path boundaries',()=>{
@@ -267,7 +267,7 @@ test('CLI checks privacy and evidence',()=>{
     assert.equal(fatal(true),'FAIL');
     off('f'.repeat(64));
     assert.equal(fatal(true),'INCOMPLETE');
-    const bug={...r,assignmentId:'URM-123',roundId:'round-1',base:'b'.repeat(40),cases:[{...r.cases[0],reported:true,baseEvidence:'base.json'}]};
+    const bug={...r,assignmentId:'URM-123',roundId:'round-1',round:1,summary:'The form saves.',tested:'PR 1',base:'b'.repeat(40),cases:[{...r.cases[0],reported:true,baseEvidence:'base.json'}]};
     const build=pin(bug);
     bug.before=bug.after=bug.cases[0].build=build;
     const checkBug=()=>cli(bug,build).code;
@@ -380,6 +380,8 @@ test('CLI checks privacy and evidence',()=>{
     save('plan.json',{...r,target:'other'});
     assert.equal(check(),'INCOMPLETE');
     save('challenge.md','what could break');
+    const plannedFail=()=>({...originalPlan,base:'b'.repeat(40),cases:[{...originalPlan.cases[0],before:'before.json',after:'after.json',baseEvidence:'base.json'}]});
+    const failBase={...plannedFail().cases[0],build:'b'.repeat(40),actual:'saved',result:'PASS'};
     const release={...r,mode:'release',major:true,previous:{Free:'1'},approval:'approved',challenge:'challenge.md',
       risks:[...r.risks,{risk:'an update loses settings',source:'challenger',cases:['B']}],
       cases:[{...r.cases[0],kind:'fresh'},{...r.cases[0],id:'B',kind:'upgrade',from:'1'}]};
@@ -389,6 +391,21 @@ test('CLI checks privacy and evidence',()=>{
     assert.equal(cli(release,id).verdict,'GO');
     assert.equal(cli({...release,scope:more.scope,cases:[...release.cases,{...extra,build:id}]},id).verdict,'HOLD');
     assert.equal(cli({...release,major:false,approval:''},id).verdict,'HOLD');
+    // A formal report cannot be posted before it has its round, its summary and a sub-issue per bug.
+    save('plan.json',plannedFail()); save('base.json',{...failBase,evidence:'base-shot'});
+    const failId=createHash('sha256').update(JSON.stringify(plannedFail())).digest('hex');
+    const failing=(over={},f={})=>{const x={...plannedFail(),assignmentId:'URM-9',roundId:'r9',round:1,summary:'Saving fails.',tested:'PR 1',before:failId,after:failId,
+      cases:[{...plannedFail().cases[0],build:failId,result:'FAIL',actual:'lost',confirmed:true,finding:'lost'}],
+      findings:[{key:'lost',type:'regression',confirmed:true,build:failId,title:'Saving fails',note:'The member loses the change.',issue:'#12',...f}],...over};writeFileSync(file,JSON.stringify(x));return qa('report',failId);};
+    assert.equal(failing().status,0,failing().stderr);
+    for(const [over,f,why] of [[{round:undefined},{},/Set round/],[{round:2},{},/previousReport/],[{summary:''},{},/summary/],[{tested:''},{},/Write tested/],[{},{issue:''},/Create the sub-issue for "lost"/],[{},{title:''},/title/],[{},{key:'other'},/as a finding of this build/]]) {
+      const p=failing(over,f); assert.equal(p.status,2); assert.match(p.stderr,why); assert.equal(p.stdout,'');
+    }
+    failing();
+    const filed=spawnSync(process.execPath,[tool('qa.mjs'),'defect',file,failId,'lost'],{encoding:'utf8'});
+    assert.equal(JSON.parse(filed.stdout).status,'In progress',filed.stderr);
+    assert.match(readFileSync(join(dir,'defect-lost.md'),'utf8'),/### Steps to reproduce/);
+    assert.equal(spawnSync(process.execPath,[tool('qa.mjs'),'defect',file,failId,'../x'],{encoding:'utf8'}).status,1);
     const hidden=cli({...run(),security:'uncertain'});
     assert.equal(hidden.doNotPublish,true);
     assert.ok(hidden.gaps.includes('Decide whether this is a security matter before anything is shared'));
@@ -401,10 +418,10 @@ test('the report shows a result for every case',()=>{
   const text=report(r,'a');
   assert.match(text,/QA result: ❌ FAIL/);
   assert.match(text,/\*\*4 tests:\*\* 1 passed, 1 failed, 2 not tested/);
-  assert.match(text,/\| 1 \| Save \\\| reload \| Free \| ✅ Pass \| saved after reload \|/);
-  assert.match(text,/\| 2 \| submit \| Pro \| ❌ Fail \| lost after reload \|/);
-  assert.match(text,/⚪ Not tested \| needs a key/);
-  assert.equal(text.split('\n').filter(l=>/^\| \d/.test(l)).length,4);
+  assert.match(text,/\| 1 \| Save \\\| reload \| ✅ Pass \| – \| saved after reload \|/);
+  assert.match(text,/\| 2 \| submit \| ⚪ Not tested \| ❌ Fail \| Free: needs a key Pro: lost after reload \|/);
+  // One test in two editions is one row.
+  assert.equal(text.split('\n').filter(l=>/^\| \d/.test(l)).length,3);
   assert.match(report(run(),'a'),/QA result: ✅ PASS[^]*\| # \| Test \| Result \| What happened \|/);
 });
 test('the report answers fixed, regression and merge, marks old bugs and leaves out proven exclusions',()=>{
@@ -419,22 +436,23 @@ test('the report answers fixed, regression and merge, marks old bugs and leaves 
     findings:[{key:'lost-form',type:'regression',confirmed:true,build:'a'}]};
   assert.match(report(failure,'a'),/New regression:\*\* Not known yet/);
   const broke=report(failure,'a',proof);
-  assert.match(broke,/New regression:\*\* Yes: #1 submit/);
+  assert.match(broke,/New regression:\*\* Yes: Test 1: submit/);
   const r={...run(),products:['Free','Pro'],findings:[{key:'OLD',type:'existing',confirmed:true,baseEvidence:'base'}],
     cases:[reported,{...base,id:'B',product:'Pro'},row(old),{...base,id:'C',product:'Free',scope:['form'],required:false,result:'N/A',reason:'Needs Pro'}]};
   const text=report(r,'a');
   assert.match(text,/1 failed \(old bug\)/);
-  assert.match(text,/⚠️ Old bug \| fails on base too \(seen: saved after reload\)/);
-  assert.doesNotMatch(text,/Needs Pro|Does not apply/);
+  assert.match(text,/⚠️ Old bug \| – \| fails on base too \(seen: saved after reload\)/);
+  assert.match(text,/### Does not apply\n\n- Free: form\. Needs Pro\n/);
+  assert.doesNotMatch(text,/do not apply/);
   assert.match(report({...run(),mode:'pre'},'a'),/Ready to send to code review:/);
-  assert.match(report(r,'a',()=>false),/Unverified \| Needs Pro/);
+  assert.match(report(r,'a',()=>false),/Unverified \| – \| Needs Pro/);
   assert.match(report({...run(),cases:[reported],findings:[{key:reported.id,type:'incomplete',confirmed:true,build:'a'}]},'a',proof),/fixed:\*\* Yes/);
   assert.match(report({...run(),cases:[row({result:'NOT TESTED'})]},'a'),/regression:\*\* Not known yet/);
   assert.match(gate({...run(),cases:[{...reported,required:false}]},'a').gaps.join(),/must be a required test/);
   const unproven=report({...run(),cases:[{...reported,result:'FAIL'}]},'a');
   assert.match(unproven,/Reported bug fixed:\*\* Not shown yet/);
   assert.match(report({...run(),cases:[{...base,result:'FAIL',confirmed:true}]},'a'),/New regression:\*\* Not known yet/);
-  assert.match(text,/Tests for this change[^]*\| 1 \|[^]*Older bugs[^]*\| 3 \|/);
+  assert.match(text,/Tests for this change[^]*\| 1 \|[^]*Older bugs[^]*\| 2 \|/);
 });
 test('proposed actions use the same evidence check as the verdict',()=>{
   const none=()=>false;
@@ -759,7 +777,7 @@ test('an old-bug claim without base proof is left open, not blamed on the change
   r.cases.push(row({id:'F-RA-X',test:'Reactivate after upgrade',result:'NEEDS CLARIFICATION'}));
   assert.match(gate(r,'a').gaps.join(),/F-RA-X: waiting for an answer/);
   const text=report(r,'a');
-  assert.match(text,/- #2 Reactivate after upgrade: waiting for an answer/);
+  assert.match(text,/- Test 2: Reactivate after upgrade: waiting for an answer/);
   assert.doesNotMatch(text,/F-RA-X/);
 });
 test('a failure that observed the expected value is a contradiction, not a defect',()=>{
@@ -903,6 +921,77 @@ test('an open test either asks for one exact thing or is still to be finished',(
   assert.deepEqual(gate(loose,'a').finish,['B','C']);
   assert.deepEqual([gate(run(),'a').askUser,gate(run(),'a').finish],[[],[]]);
 });
+const shot=n=>'https://github.com/user-attachments/assets/'+String(n).repeat(8)+'-aaaa-bbbb-cccc-123456789abc';
+const broken={id:'X',test:'Buy the plan again',steps:'Leave a renewal unpaid. Delete the subscription. Buy the plan again.',expected:'one month',actual:'two months',
+  result:'FAIL',confirmed:true,finding:'double',evidenceCaption:'Two months given',evidenceUrl:shot(1),beforeUrl:shot(2)};
+const doubled={key:'double',type:'regression',confirmed:true,build:'a',title:'One payment gives two periods',note:'A returning member gets a free month.',issue:'#77'};
+const regressed={found:()=>true,verifyBase:(r,c,result)=>c.finding?result==='PASS':true};
+test('a failed round leads with each bug once, its picture and its sub-issue',()=>{
+  const r={...run(),round:2,summary:'Renewals work, buying again does not.',tested:'#5 at `abc`',products:['Free','Pro'],previousReport:'https://github.com/o/r/issues/1#issuecomment-9',
+    cases:[row({}),row({id:'P',product:'Pro'}),row(broken),row({...broken,id:'Y',product:'Pro',evidenceUrl:shot(3)})],findings:[doubled]};
+  const text=report(r,'a',regressed), visible=text.replace(/<details>[^]*?<\/details>/g,'');
+  assert.match(text,/^## QA round 2: ❌ FAIL\n\nRenewals work, buying again does not\.\n\nFollows \[the last round\]/);
+  assert.match(visible,/\*\*1\. One payment gives two periods\*\* · #77 · Free and Pro\n\nA returning member gets a free month\./);
+  assert.doesNotMatch(visible,/\*\*2\. /);
+  assert.match(visible,/\| Without this change \| With this change \|/);
+  // One picture pair in view, the other edition folded away, and nothing twice.
+  assert.equal((visible.match(/user-attachments/g)||[]).length,2);
+  assert.equal(text.split(shot(3)).length,2);
+  assert.match(text,/<summary>More screenshots \(1\)<\/summary>/);
+  assert.match(text,/Next:\*\* Fix #77 on the same PR\. Then QA tests round 3\.$/);
+  // GitHub would link "#2" to an unrelated issue.
+  assert.doesNotMatch(text,/#[1-4]\b(?!\d)/);
+});
+test('a pass stays short, with one picture of the fixed bug in view',()=>{
+  const cases=Array.from({length:12},(_,i)=>row({id:'T'+i,test:'Case '+i,purpose:'why',evidenceCaption:'Shot '+i,evidenceUrl:shot((i%9)+1).replace('aaaa','aaa'+i.toString(16)),...(i?{}:{reported:true})}));
+  const text=report({...run(),round:1,cases},'a',allProof), visible=text.replace(/<details>[^]*?<\/details>/g,'');
+  assert.equal((visible.match(/!\[/g)||[]).length,1);
+  assert.match(text,/More screenshots \(11\)/);
+  assert.ok(visible.length<2500,visible.length+' characters in view');
+  assert.doesNotMatch(visible,/\| !\[/);
+});
+test('nothing that differs between editions, or still blocks, is left out',()=>{
+  const two=(over={})=>({...run(),round:1,products:['Free','Pro'],cases:[row({}),row({id:'P',product:'Pro'}),row(broken),row({...broken,id:'Y',product:'Pro',actual:'fatal error',...over})],findings:[doubled]});
+  assert.match(report(two(),'a',regressed),/Actual:\*\* Free: two months; Pro: fatal error/);
+  assert.match(report(two(),'a',regressed),/Free: [^|]*two months[^|]* Pro: [^|]*fatal error/);
+  // Same name but other steps is another test.
+  assert.match(report(two({steps:'Use a team plan.'}),'a',regressed),/\| 3 \| Buy the plan again \| – \| ❌ Fail/);
+  const more=two(); more.findings=[...more.findings,{key:'csv',type:'incomplete',confirmed:true,build:'a',note:'No CSV.'}];
+  assert.match(report(more,'a',regressed),/Next:\*\* Fix #77 and the other problems above on the same PR/);
+  const ask=report({...run(),cases:[row({result:'BLOCKED',ask:'key in C:/Users/me',tried:'x'})]},'a');
+  assert.match(ask,/waiting for access or a decision/);
+  assert.doesNotMatch(ask,/C:\/Users/);
+});
+test('a sub-issue uses only proven failures and says honestly whether it blocks',()=>{
+  const older={...doubled,type:'existing',baseEvidence:'base'}, all=allProof;
+  const required={...run(),cases:[row({}),row(broken)],findings:[older]};
+  assert.match(defect(required,'a','double',all).body,/older bug, but the tested work needs it/);
+  assert.match(defect({...required,cases:[row({}),row({...broken,required:false,reason:'extra'})]},'a','double',all).body,/does not block the PR/);
+  const mixed={...run(),cases:[row({}),row({...broken,id:'V',actual:'one month'}),row(broken)],findings:[doubled]};
+  assert.match(defect(mixed,'a','double',regressed).body,/\*\*Actual\*\* \| two months/);
+});
+test('a retest says what happened to each bug of the last round',()=>{
+  const was={...broken,build:'old',supersededBy:'X2'}, now=over=>({...run(),round:2,cases:[...run().cases,row(was),row({...broken,id:'X2',result:'PASS',actual:'one month',finding:undefined,...over})],
+    findings:[{...doubled,build:'old'}]});
+  assert.match(report(now(),'a',regressed),/### Since the last round\n\n\| Bug \| Now \|\n\| --- \| --- \|\n\| One payment gives two periods \(#77\) \| ✅ Fixed \|/);
+  const still={...now({result:'FAIL',actual:'two months',finding:'double'})}; still.findings=[...still.findings,doubled];
+  assert.match(report(still,'a',regressed),/\(#77\) \| ❌ Still happens \|/);
+  still.findings=[{...doubled,build:'old'}];
+  assert.match(report(still,'a',regressed),/\(#77\) \| ❌ Still happens \|/);
+  assert.match(report(now({result:'NOT TESTED'}),'a',regressed),/⚪ Not retested yet/);
+});
+test('every bug from the change gets its own sub-issue, in progress, in one format',()=>{
+  const other={...broken,id:'Z',test:'Export members',finding:'export'}, r={...run(),round:1,cases:[row({}),row(broken),row(other)],findings:[doubled,{...doubled,key:'export',title:'Export is empty'}]};
+  assert.deepEqual(actions(r,'a',regressed).filter(x=>x.action==='child'),[{action:'child',key:'double',status:'In progress'},{action:'child',key:'export',status:'In progress'}]);
+  const issue=defect(r,'a','double',regressed);
+  assert.equal(issue.title,'Bug: One payment gives two periods');
+  assert.match(issue.body,/^A returning member gets a free month\.[^]*1\. Leave a renewal unpaid\.\n2\. Delete the subscription\.\n3\. Buy the plan again\./);
+  assert.match(issue.body,/\*\*Actual\*\* \| two months \|\n\| \*\*Without this change\*\* \| Works as expected \|[^]*user-attachments[^]*same PR/);
+  // Nothing private, unproven or unknown can be turned into an issue.
+  assert.equal(defect({...r,security:true},'a','double',regressed),undefined);
+  assert.equal(defect(r,'a','double',()=>false),undefined);
+  assert.equal(defect(r,'a','typo',regressed),undefined);
+});
 test('skill size budget',()=>{
   const skill=fileURLToPath(new URL('..',import.meta.url)), MAX_FILES=30, MAX_BYTES=180_000, MAX_KNOWLEDGE_BYTES=50_000;
   // This test file is never loaded as guidance. Git may check files out with CRLF.
@@ -927,17 +1016,17 @@ test('plain-language case details distinguish local, attached and missing eviden
     steps:'Save and reload',expected:'saved',actual:'saved',evidence:'private-path/shot.png',
     evidenceCaption:'The new name survived reload'});
   const local=report(r,'a');
-  assert.match(local,/<details>\n<summary>#1 Save profile/);
-  assert.match(local,/Why:\*\* Members need[^]*Steps:\*\* Save and reload[^]*Expected:\*\* saved[^]*Observed:\*\* saved/);
+  assert.match(local,/<details>\n<summary>Steps and proof for every test<\/summary>\n\n\*\*1\. Save profile\*\* · ✅ Pass/);
+  assert.match(local,/Why:\*\* Members need[^]*Steps:\*\* Save and reload[^]*Expected:\*\* saved/);
   assert.match(local,/The new name survived reload \(local only\)/);
   assert.doesNotMatch(local,/private-path/);
   c.evidenceUrl='https://github.com/user-attachments/assets/12345678-aaaa-bbbb-cccc-123456789abc';
-  assert.ok(report(r,'a').includes('[The new name survived reload]('+c.evidenceUrl+')'));
+  assert.ok(report(r,'a').includes('![The new name survived reload]('+c.evidenceUrl+')\n\n*The new name survived reload*'));
   assert.doesNotMatch(report({...r,security:true},'a'),/user-attachments/);
-  assert.doesNotMatch(report(r,'a',()=>false),/user-attachments|<details>/);
+  assert.doesNotMatch(report(r,'a',()=>false),/user-attachments|local only/);
   c.evidenceUrl='https://example.org/secret';
   Object.assign(c,{result:'FAIL',actual:'lost',confirmed:true,reason:'The old value returned.'});
   const failed=report(r,'a');
-  assert.match(failed,/#### #1 Save profile[^]*Observed:\*\* lost[^]*Reason:\*\* The old value returned/);
-  assert.doesNotMatch(failed,/example.org|<details>/);
+  assert.match(failed,/### Bugs to fix\n\n\*\*1\. Save profile\*\*[^]*The old value returned[^]*Actual:\*\* lost[^]*<details>/);
+  assert.doesNotMatch(failed,/example.org/);
 });
