@@ -43,8 +43,8 @@ function ur_cross_promotions( $promotions ) {
 		),
 		'texts'       => array(
 			'new'     => array(
-				'title'   => __( 'Need contact forms too?', 'user-registration' ),
-				'message' => __( 'Try Everest Forms, from the team behind User Registration. Build contact, booking and feedback forms by drag and drop.', 'user-registration' ),
+				'title'   => __( 'Try Everest Forms for your next form', 'user-registration' ),
+				'message' => __( 'From the team behind User Registration. Build contact, booking and feedback forms by drag and drop.', 'user-registration' ),
 			),
 			'upgrade' => array(
 				'title'   => __( 'You already use two of our plugins.', 'user-registration' ),
