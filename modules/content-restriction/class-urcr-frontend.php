@@ -330,7 +330,10 @@ class URCR_Frontend {
 					do_action( 'urcr_pre_content_restriction_applied', $restriction_rule, $post );
 
 					if ( ! is_singular() ) {
-						$this->apply_loop_content_restriction( $restriction_rule );
+						// The WooCommerce shop loop prints products, not the_content, so its handler must run first.
+						if ( ! apply_filters( 'urcr_restrict_page', false, $restriction_rule, $post ) ) {
+							$this->apply_loop_content_restriction( $restriction_rule );
+						}
 						do_action( 'urcr_post_content_restriction_applied', $restriction_rule, $post );
 						return $template;
 					}
@@ -658,6 +661,9 @@ class URCR_Frontend {
 							 * Allows integration plugins to handle restriction for pages that don't use
 							 * $post->post_content (e.g. WooCommerce archives). Return true to skip the
 							 * default urcr_apply_content_restriction() call.
+							 *
+							 * Also applied by restrict_whole_site() on non-singular views (archives, product listings), where
+							 * $post can be the global post or the queried object rather than a WP_Post.
 							 *
 							 * @since x.x.x
 							 * @param bool  $handled     Whether restriction was already handled. Default false.

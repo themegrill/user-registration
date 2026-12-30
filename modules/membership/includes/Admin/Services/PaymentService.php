@@ -92,9 +92,13 @@ class PaymentService {
 
 			if ( 'bank' === $this->payment_method || ! empty( $response_data['delayed_until'] ) ) {
 				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
-			} elseif ( 'paypal' === $this->payment_method || 'mollie' === $this->payment_method || 'stripe' === $this->payment_method ) {
+			} elseif ( in_array( $this->payment_method, array( 'paypal', 'mollie', 'stripe' ), true ) ) {
+				// Defer the row rewrite until the gateway confirms payment.
 				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
-			} else {
+			} elseif ( in_array( $this->payment_method, array( 'free', 'authorize' ), true ) ) {
+				// Free settles immediately. Authorize must promote now too: the add-on's success path
+				// looks up the row by destination plan id and only writes status/subscription_id.
+				// Declines roll back via the add-on's restore_previous_subscription().
 				$subscription_repository->update( $response_data['subscription_id'], $subscription_data );
 			}
 			unset( $response_data['subscription_data'] );
