@@ -16,6 +16,7 @@
         <key name="user_registration_successful_form_submission_message_manual_registation" />
         <key name="user_registration_successful_form_submission_message_email_confirmation" />
         <key name="user_registration_successful_form_submission_message_admin_approval" />
+        <key name="user_registration_lost_password_confirmation_message" />
         <key name="user_registration_form_submission_error_message_required_fields" />
         <key name="user_registration_form_submission_error_message_email" />
         <key name="user_registration_form_submission_error_message_website_URL" />
