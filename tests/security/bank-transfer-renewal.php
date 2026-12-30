@@ -948,7 +948,7 @@ namespace {
 	$subscription_repo->create( array_merge( $new_subscription, array( 'ID' => '116' ) ) );
 	security_assert( array( 42 ) === $GLOBALS['umeta'][21]['urm_membership_process']['renew'], 'A second subscription to the same plan keeps the pending renewal of the first' );
 
-	$GLOBALS['order_details'][516] = array_merge(
+	$GLOBALS['order_details'][516]            = array_merge(
 		$GLOBALS['order_details'][515],
 		array(
 			'order_id'        => '516',
