@@ -27,6 +27,32 @@ class UR_Email_Approval {
 	}
 
 	/**
+	 * Whether an approval or denial link is older than its lifetime.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $payload Decrypted token parts: user ID and the time it was issued.
+	 *
+	 * @return bool
+	 */
+	public static function is_token_expired( $payload ) {
+		/**
+		 * Filters how long an approval or denial link works, in seconds. 0 keeps links valid until used.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param int $lifetime Seconds, one week by default.
+		 */
+		$lifetime = absint( apply_filters( 'user_registration_approval_link_expiry', WEEK_IN_SECONDS ) );
+
+		if ( 0 === $lifetime ) {
+			return false;
+		}
+
+		return empty( $payload[1] ) || time() > absint( $payload[1] ) + $lifetime;
+	}
+
+	/**
 	 * Verify the token and approve the user if the token matches
 	 */
 	public static function approve_user_after_verification() {
@@ -56,7 +82,13 @@ class UR_Email_Approval {
 				return;
 			}
 
-			$output  = explode( '_', $output );
+			$output = explode( '_', $output );
+
+			if ( self::is_token_expired( $output ) ) {
+				add_action( 'admin_notices', array( __CLASS__, 'invalid_approval_token_message' ) );
+				return;
+			}
+
 			$user_id = absint( $output[0] );
 			$form_id = ur_get_form_id_by_userid( $user_id );
 
@@ -114,7 +146,13 @@ class UR_Email_Approval {
 				return;
 			}
 
-			$output  = explode( '_', $output );
+			$output = explode( '_', $output );
+
+			if ( self::is_token_expired( $output ) ) {
+				add_action( 'admin_notices', array( __CLASS__, 'invalid_approval_token_message' ) );
+				return;
+			}
+
 			$user_id = absint( $output[0] );
 			$form_id = ur_get_form_id_by_userid( $user_id );
 
