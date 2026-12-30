@@ -6,7 +6,7 @@
  */
 
 // Test doubles and fixture inputs intentionally bypass production-only conventions.
-// phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, Generic.Files.OneObjectStructurePerFile.MultipleFound, WordPress.Files.FileName.InvalidClassFileName, WordPress.WP.AlternativeFunctions.json_encode_json_encode, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound, WordPress.WP.GlobalVariablesOverride.Prohibited, Generic.CodeAnalysis.UnusedFunctionParameter, Universal.NamingConventions.NoReservedKeywordParameterNames.listFound
+// phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.ClassComment.Missing, Squiz.Commenting.VariableComment.Missing, Squiz.PHP.Eval.Discouraged, Generic.Files.OneObjectStructurePerFile.MultipleFound, WordPress.Files.FileName.InvalidClassFileName, WordPress.WP.AlternativeFunctions.json_encode_json_encode, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedClassFound, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound, WordPress.WP.GlobalVariablesOverride.Prohibited, Generic.CodeAnalysis.UnusedFunctionParameter, Universal.NamingConventions.NoReservedKeywordParameterNames.listFound, Universal.Files.SeparateFunctionsFromOO.Mixed
 
 require __DIR__ . '/bootstrap.php';
 
@@ -42,7 +42,7 @@ function ur_string_to_bool( $value ) {
 function ur_check_module_activation( $module ) {
 	return true; }
 function get_posts( $args ) {
-	return array(); }
+	return $GLOBALS['drip_rules'] ?? array(); }
 function get_post( $id ) {
 	return null; }
 function get_post_meta( $id, $key, $single = false ) {
@@ -52,7 +52,7 @@ function wp_insert_post( $post ) {
 	$GLOBALS['inserted'] = $post;
 	return 9; }
 function urcr_is_allow_access( $logic_map, $target_post = null ) {
-	return true; }
+	return $logic_map['allow'] ?? true; }
 
 $core = 'modules/content-restriction/functions-urcr-core.php';
 foreach ( array( 'urcr_normalize_taxonomy_target', 'urcr_is_access_rule_enabled', 'urcr_is_action_specified', 'urcr_is_target_post' ) as $function ) {
@@ -184,21 +184,24 @@ function urcr_get_published_access_rules() {
 	return $GLOBALS['drip_rules']; }
 function urcr_is_access_rule_evaluable( $rule ) {
 	return true; }
-function get_dripped_posts() {
-	return $GLOBALS['drip_rules']; }
 
 // A delay holds back only the content its own target covers, and the message goes on that content.
 eval( 'namespace WPEverest\\URMembership\\Admin\\Repositories; class MembersRepository { public function get_member_membership_by_id( $id ) { return array( array( "start_date" => gmdate( "Y-m-d H:i:s" ) ) ); } }' );
 define( 'DAY_IN_SECONDS', 86400 );
 
-$frontend = 'modules/content-drip/includes/Frontend.php';
-eval(
-	'class DripDelayRunner { public $messages = array(); public static '
-	. security_function( $frontend, 'is_target_post' )
-	. ' public static ' . security_function( $frontend, 'is_drip_pending' )
-	. ' public ' . str_replace( 'get_posts(', 'get_dripped_posts(', security_function( $frontend, 'apply_content_drip' ) )
-	. ' public function show_content_drip_message( $drip, &$target_post = null ) { $this->messages[] = $target_post; return true; } }'
-);
+require dirname( __DIR__, 2 ) . '/modules/content-drip/includes/Frontend.php';
+
+/** Both public delay paths run for real; only the message rendering is recorded instead. */
+class DripDelayRunner extends \WPEverest\URM\ContentDrip\Frontend {
+	public static $messages = array();
+	public static $days     = array();
+
+	public static function show_content_drip_message( $drip, &$target_post = null ) {
+		self::$messages[] = $target_post;
+		self::$days[]     = $drip['remaining_days'];
+		return true;
+	}
+}
 
 $page_target           = array(
 	'type'  => 'wp_pages',
@@ -233,9 +236,85 @@ $runner              = new DripDelayRunner();
 $GLOBALS['wp_query'] = (object) array( 'posts' => array( $post, $delayed_page ) );
 $GLOBALS['post']     = $post;
 $runner->apply_content_drip();
-security_assert( array( $delayed_page ) === $runner->messages, 'In a list, the delay message must replace the delayed content only.' );
+security_assert( array( $delayed_page ) === DripDelayRunner::$messages, 'In a list, the delay message must replace the delayed content only.' );
 
 eval( 'function urcr_is_page_excluded( $post_id ) { return 44 === $post_id; }' );
-$runner->messages = array();
+DripDelayRunner::$messages = array();
 $runner->apply_content_drip();
-security_assert( array() === $runner->messages, 'A page excluded from restriction must not get the delay message.' );
+security_assert( array() === DripDelayRunner::$messages, 'A page excluded from restriction must not get the delay message.' );
+
+// A delay belongs to its own rule: it must not hold back a member whom another rule lets in without one.
+
+/**
+ * A rule covering post 42.
+ *
+ * @param bool   $lets_in What urcr_is_allow_access() reports for the rule.
+ * @param int    $days    Delay in days, null for none.
+ * @param string $control Access control of the rule.
+ * @param string $type    Target type.
+ */
+function drip_rule( $lets_in, $days = null, $control = 'access', $type = 'wp_posts' ) {
+	// Membership rules save a whole site target without a value.
+	$target = 'whole_site' === $type ? array( 'type' => $type ) : array(
+		'type'  => $type,
+		'value' => array( '42' ),
+	);
+	if ( null !== $days ) {
+		$target['drip'] = array(
+			'activeType' => 'days_after',
+			'value'      => array( 'days_after' => array( 'days' => $days ) ),
+		);
+	}
+
+	return (object) array(
+		'post_content' => json_encode(
+			array(
+				'enabled'         => true,
+				'logic_map'       => array(
+					'conditions' => array( array( 'type' => 'membership' ) ),
+					'allow'      => $lets_in,
+				),
+				'target_contents' => array( $target ),
+				'actions'         => array(
+					array(
+						'type'           => 'message',
+						'access_control' => $control,
+					),
+				),
+			)
+		),
+	);
+}
+
+/**
+ * Days shown on the page for the post, null when the page shows no delay.
+ *
+ * @param DripDelayRunner $runner Runner.
+ * @param object          $post   Post.
+ * @param array           $rules  Published rules.
+ */
+function drip_days( $runner, $post, $rules ) {
+	$GLOBALS['drip_rules']     = $rules;
+	$GLOBALS['wp_query']       = (object) array( 'posts' => array( $post ) );
+	DripDelayRunner::$messages = array();
+	DripDelayRunner::$days     = array();
+	$runner->apply_content_drip();
+	$days = DripDelayRunner::$days ? end( DripDelayRunner::$days ) : null;
+	security_assert( ( null !== $days ) === DripDelayRunner::is_drip_pending( $post ), 'The page and REST paths must agree.' );
+
+	return $days;
+}
+
+$drip_cases = array(
+	'A plan with no delay must open the post despite another plan\'s delay.' => array( null, array( drip_rule( true ), drip_rule( false, 30 ) ) ),
+	'A member of both plans gets the post through the one with no delay.' => array( null, array( drip_rule( true, 30 ), drip_rule( true ) ) ),
+	'A member of the delaying plan only must still wait.'  => array( 30, array( drip_rule( false ), drip_rule( true, 30 ) ) ),
+	'Of two delaying plans, the shorter delay must apply.' => array( 10, array( drip_rule( true, 10 ), drip_rule( true, 30 ) ) ),
+	'A restrict rule must never lift a delay.'             => array( 30, array( drip_rule( true, 30 ), drip_rule( true, null, 'restrict' ) ) ),
+	'A whole site rule with no delay must open the post.'  => array( null, array( drip_rule( true, 30 ), drip_rule( true, null, 'access', 'whole_site' ) ) ),
+	'A delay still applies when no rule lets the member in.' => array( 30, array( drip_rule( false, 30, 'restrict' ) ) ),
+);
+
+foreach ( $drip_cases as $message => $case ) {
+	security_assert( drip_days( $runner, $post, $case[1] ) === $case[0], $message );
+}

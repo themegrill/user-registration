@@ -41,124 +41,25 @@ class Frontend {
 		$suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 	}
 
+	/**
+	 * Put the delay message on every post of the current query that is still waiting.
+	 *
+	 * @return bool True when a post was held back.
+	 */
 	public function apply_content_drip() {
 		global $wp_query;
-		$access_rule_posts = get_posts(
-			array(
-				'numberposts' => -1,
-				'post_status' => 'publish',
-				'post_type'   => 'urcr_access_rule',
-			)
-		);
 
-		$posts        = $wp_query->posts;
-		$posts_length = empty( $posts ) ? 0 : count( $posts );
-		$waiting      = false;
+		$waiting = false;
 
-		foreach ( $access_rule_posts as $access_rule_post ) {
-			$access_rule = json_decode( $access_rule_post->post_content, true );
-			if ( empty( $access_rule['logic_map'] ) || empty( $access_rule['target_contents'] ) || empty( $access_rule['actions'] ) ) {
-				continue;
-			}
-			// Check if the logic map data is in array format.
-			if ( ! is_array( $access_rule['logic_map'] ) ) {
+		foreach ( (array) $wp_query->posts as $target_post ) {
+			if ( function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( (int) ( $target_post->ID ?? 0 ) ) ) {
 				continue;
 			}
 
-			// Validate against empty variables.
-			if ( empty( $access_rule['logic_map']['conditions'] ) || empty( $access_rule['logic_map']['conditions'] ) ) {
-				continue;
-			}
+			$drip = self::get_pending_drip( $target_post );
 
-			if ( urcr_is_access_rule_enabled( $access_rule ) && urcr_is_action_specified( $access_rule ) ) {
-				for ( $i = 0; $i < $posts_length; $i++ ) {
-					$target_post = $posts[ $i ];
-					if ( function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( (int) ( $target_post->ID ?? 0 ) ) ) {
-						continue;
-					}
-
-					//Filtering the type = whole site.
-					$target_contents = array_filter(
-						$access_rule['target_contents'],
-						function ( $target_content ) {
-							return 'whole_site' !== $target_content['type'] || empty( $target_content['drip'] );
-						}
-					);
-					$is_target       = $this->is_target_post( $target_contents, $target_post );
-
-					if ( $is_target ) {
-
-						foreach ( $target_contents as $content ) {
-							if ( empty( $content['drip'] ) || ! $this->is_target_post( array( $content ), $target_post ) ) {
-								continue;
-							}
-							$drip = $content['drip'];
-							if ( empty( $drip['activeType'] ) ) {
-								continue;
-							}
-							if ( empty( $drip['value'] ) ) {
-								continue;
-							}
-
-							$active_type = $drip['activeType'];
-							$value       = $drip['value'];
-							$user_id     = get_current_user_id();
-
-							$members_repository = new \WPEverest\URMembership\Admin\Repositories\MembersRepository();
-							$memberships        = $members_repository->get_member_membership_by_id( $user_id );
-
-							if ( ! empty( $memberships ) ) {
-
-								$current_timestamp = current_time( 'timestamp' );
-
-								$earliest_drip_timestamp = null;
-
-								foreach ( $memberships as $membership ) {
-
-									$start_date = $membership['start_date']; // e.g. "2026-01-16 00:00:00"
-									if ( 'fixed_date' === $active_type ) {
-
-										$date = isset( $value['fixed_date']['date'] ) ? $value['fixed_date']['date'] : '';
-										$time = isset( $value['fixed_date']['time'] ) ? $value['fixed_date']['time'] : '';
-
-										if ( ! empty( $date ) && ! empty( $time ) ) {
-											$drip_timestamp = strtotime( $date . ' ' . $time );
-										} else {
-											continue; // skip if date/time missing
-										}
-
-										// Set earliest fixed-date drip time across memberships
-										if ( is_null( $earliest_drip_timestamp ) || $drip_timestamp < $earliest_drip_timestamp ) {
-											$earliest_drip_timestamp = $drip_timestamp;
-										}
-									} elseif ( 'days_after' === $active_type ) {
-
-										$days_after       = isset( $value['days_after']['days'] ) ? $value['days_after']['days'] : 0;
-										$enroll_timestamp = strtotime( $start_date );
-										$drip_timestamp   = strtotime( "+{$days_after} days", $enroll_timestamp );
-
-										// Pick earliest drip time across memberships
-										if ( is_null( $earliest_drip_timestamp ) || $drip_timestamp < $earliest_drip_timestamp ) {
-											$earliest_drip_timestamp = $drip_timestamp;
-										}
-									}
-								}
-
-								if ( ! is_null( $earliest_drip_timestamp ) && $current_timestamp < $earliest_drip_timestamp ) {
-
-									// calculate remaining days ONCE here
-									$diff           = $earliest_drip_timestamp - $current_timestamp;
-									$remaining_days = (int) ceil( $diff / DAY_IN_SECONDS );
-
-									// pass it to drip args
-									$drip['remaining_days'] = $remaining_days;
-
-									$waiting = $this->show_content_drip_message( $drip, $target_post );
-								}
-							}
-						}
-					}
-				}
+			if ( null !== $drip ) {
+				$waiting = $this->show_content_drip_message( $drip, $target_post );
 			}
 		}
 
@@ -177,12 +78,28 @@ class Frontend {
 	 * @since 5.2.8
 	 */
 	public static function is_drip_pending( $target_post ) {
+		return null !== self::get_pending_drip( $target_post );
+	}
+
+	/**
+	 * Find the delay that still holds the current member back from a post.
+	 *
+	 * The rules that let the member in decide: one with nothing left to wait for opens the post,
+	 * otherwise the earliest of their releases applies. A delay on any other rule counts only when
+	 * no rule lets the member in.
+	 *
+	 * @param mixed $target_post Post to check against.
+	 *
+	 * @return array|null Drip settings with `remaining_days`, or null when nothing holds the post back.
+	 * @since x.x.x
+	 */
+	private static function get_pending_drip( $target_post ) {
 		if ( ! is_object( $target_post ) || ! get_current_user_id() ) {
-			return false;
+			return null;
 		}
 
 		if ( ! class_exists( '\WPEverest\URMembership\Admin\Repositories\MembersRepository' ) ) {
-			return false;
+			return null;
 		}
 
 		// Cached per user because a REST collection calls this once for every item prepared.
@@ -198,10 +115,16 @@ class Frontend {
 		$memberships = $memberships_by_user[ $user_id ];
 
 		if ( empty( $memberships ) ) {
-			return false;
+			return null;
 		}
 
 		$access_rule_posts = function_exists( 'urcr_get_published_access_rules' ) ? urcr_get_published_access_rules() : array();
+		// phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- Release times are compared in site local time.
+		$now          = current_time( 'timestamp' );
+		$rules        = array();
+		$has_delay    = false;
+		$member_delay = null;
+		$other_delay  = null;
 
 		foreach ( $access_rule_posts as $access_rule_post ) {
 			$access_rule = json_decode( $access_rule_post->post_content, true );
@@ -210,62 +133,108 @@ class Frontend {
 				continue;
 			}
 
-			// Whole site targets without a drip configuration never delay a single post.
-			$target_contents = array_filter(
-				$access_rule['target_contents'],
-				function ( $target_content ) {
-					return ! isset( $target_content['type'] ) || 'whole_site' !== $target_content['type'] || empty( $target_content['drip'] );
-				}
-			);
+			$delay     = self::get_rule_delay( $access_rule['target_contents'], $target_post, $memberships, $now );
+			$has_delay = $has_delay || null !== $delay;
+			$rules[]   = array( $access_rule, $delay );
+		}
 
-			if ( ! self::is_target_post( $target_contents, $target_post ) ) {
-				continue;
-			}
+		// Nothing to wait for, so there is no need to work out which rules let the member in.
+		if ( ! $has_delay ) {
+			return null;
+		}
 
-			foreach ( $target_contents as $content ) {
-				// A delay belongs to its own target, not to every target of the rule.
-				if ( empty( $content['drip']['activeType'] ) || empty( $content['drip']['value'] ) || ! self::is_target_post( array( $content ), $target_post ) ) {
-					continue;
-				}
+		foreach ( $rules as list( $access_rule, $delay ) ) {
+			$targets = $access_rule['target_contents'];
+			// A restrict rule that skips the member gives them nothing, so only an access rule lets them in.
+			$lets_in = 'restrict' !== ( $access_rule['actions'][0]['access_control'] ?? '' )
+				&& ( in_array( 'whole_site', wp_list_pluck( $targets, 'type' ), true ) || urcr_is_target_post( $targets, $target_post ) )
+				&& urcr_is_allow_access( $access_rule['logic_map'], $target_post );
 
-				$active_type             = $content['drip']['activeType'];
-				$value                   = $content['drip']['value'];
-				$earliest_drip_timestamp = null;
-
-				foreach ( $memberships as $membership ) {
-					$drip_timestamp = null;
-
-					if ( 'fixed_date' === $active_type ) {
-						$date = isset( $value['fixed_date']['date'] ) ? $value['fixed_date']['date'] : '';
-						$time = isset( $value['fixed_date']['time'] ) ? $value['fixed_date']['time'] : '';
-
-						if ( empty( $date ) || empty( $time ) ) {
-							continue;
-						}
-
-						$drip_timestamp = strtotime( $date . ' ' . $time );
-					} elseif ( 'days_after' === $active_type ) {
-						$days_after     = isset( $value['days_after']['days'] ) ? $value['days_after']['days'] : 0;
-						$drip_timestamp = strtotime( "+{$days_after} days", strtotime( $membership['start_date'] ) );
-					}
-
-					if ( null === $drip_timestamp ) {
-						continue;
-					}
-
-					if ( is_null( $earliest_drip_timestamp ) || $drip_timestamp < $earliest_drip_timestamp ) {
-						$earliest_drip_timestamp = $drip_timestamp;
-					}
+			if ( $lets_in ) {
+				if ( null === $delay ) {
+					return null;
 				}
 
-				// phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- Kept identical to apply_content_drip() so both paths release content at the same moment.
-				if ( ! is_null( $earliest_drip_timestamp ) && current_time( 'timestamp' ) < $earliest_drip_timestamp ) {
-					return true;
+				if ( null === $member_delay || $delay['release'] < $member_delay['release'] ) {
+					$member_delay = $delay;
 				}
+			} elseif ( null !== $delay && ( null === $other_delay || $delay['release'] > $other_delay['release'] ) ) {
+				$other_delay = $delay;
 			}
 		}
 
-		return false;
+		$pending = null !== $member_delay ? $member_delay : $other_delay;
+
+		return array_merge( $pending['drip'], array( 'remaining_days' => (int) ceil( ( $pending['release'] - $now ) / DAY_IN_SECONDS ) ) );
+	}
+
+	/**
+	 * Get the delay one rule still puts on a post: the latest of its targets that cover the post.
+	 *
+	 * @param array  $targets     Target contents of the rule.
+	 * @param object $target_post Post to check against.
+	 * @param array  $memberships Memberships of the current user.
+	 * @param int    $now         Current timestamp.
+	 *
+	 * @return array|null `release` timestamp and `drip` settings, or null when the rule does not hold the post back.
+	 * @since x.x.x
+	 */
+	private static function get_rule_delay( $targets, $target_post, $memberships, $now ) {
+		$delay = null;
+
+		foreach ( $targets as $content ) {
+			// A delay belongs to its own target, not to every target of the rule.
+			if ( empty( $content['drip']['activeType'] ) || empty( $content['drip']['value'] ) || ! self::is_target_post( array( $content ), $target_post ) ) {
+				continue;
+			}
+
+			$release = self::get_release_timestamp( $content['drip'], $memberships );
+
+			if ( null !== $release && $release > $now && ( null === $delay || $release > $delay['release'] ) ) {
+				$delay = array(
+					'release' => $release,
+					'drip'    => $content['drip'],
+				);
+			}
+		}
+
+		return $delay;
+	}
+
+	/**
+	 * Get when a delay releases, using whichever membership releases it first.
+	 *
+	 * @param array $drip        Drip settings of a target.
+	 * @param array $memberships Memberships of the current user.
+	 *
+	 * @return int|null Release timestamp, or null when the settings are incomplete.
+	 * @since x.x.x
+	 */
+	private static function get_release_timestamp( $drip, $memberships ) {
+		$value    = $drip['value'];
+		$earliest = null;
+
+		foreach ( $memberships as $membership ) {
+			$release = null;
+
+			if ( 'fixed_date' === $drip['activeType'] ) {
+				$date = isset( $value['fixed_date']['date'] ) ? $value['fixed_date']['date'] : '';
+				$time = isset( $value['fixed_date']['time'] ) ? $value['fixed_date']['time'] : '';
+
+				if ( ! empty( $date ) && ! empty( $time ) ) {
+					$release = strtotime( $date . ' ' . $time );
+				}
+			} elseif ( 'days_after' === $drip['activeType'] ) {
+				$days_after = isset( $value['days_after']['days'] ) ? $value['days_after']['days'] : 0;
+				$release    = strtotime( "+{$days_after} days", strtotime( $membership['start_date'] ) );
+			}
+
+			if ( null !== $release && ( null === $earliest || $release < $earliest ) ) {
+				$earliest = $release;
+			}
+		}
+
+		return $earliest;
 	}
 
 	public static function show_content_drip_message( $drip, &$target_post = null ) {
