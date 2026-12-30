@@ -2,6 +2,7 @@
 
 namespace WPEverest\URMembership\Admin\Repositories;
 
+use WPEverest\URMembership\Admin\Database\Database;
 use WPEverest\URMembership\Admin\Interfaces\SubscriptionInterface;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 use WPEverest\URMembership\TableList;
@@ -43,6 +44,46 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	}
 
 	/**
+	 * Delete a subscription with its orders and events, which the schema no longer cascades.
+	 *
+	 * @param int $id Subscription ID.
+	 * @return bool|int|\mysqli_result|null False when a dependent row could not be deleted, in which case the subscription is kept.
+	 */
+	public function delete( $id ) {
+		if ( ! $this->orders_repository->delete_by_subscription( $id ) || false === $this->wpdb()->delete( TableList::subscription_events_table(), array( 'subscription_id' => absint( $id ) ) ) ) {
+			return false;
+		}
+
+		return parent::delete( $id );
+	}
+
+	/**
+	 * Delete everything membership-related that belongs to a user; run on `deleted_user` and after each user a bulk member delete removes.
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool False when a subscription or order could not be deleted; true when there is nothing to delete, including when the tables do not exist.
+	 */
+	public function delete_by_user( $user_id ) {
+		if ( ! Database::tables_exist() ) {
+			return true;
+		}
+
+		$subscription_ids = $this->wpdb()->get_col( $this->wpdb()->prepare( "SELECT ID FROM {$this->table} WHERE user_id = %d", absint( $user_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- table name comes from TableList.
+
+		if ( '' !== $this->wpdb()->last_error ) {
+			return false;
+		}
+
+		foreach ( $subscription_ids as $subscription_id ) {
+			if ( false === $this->delete( $subscription_id ) ) {
+				return false;
+			}
+		}
+
+		return $this->orders_repository->delete_by_user( $user_id );
+	}
+
+	/**
 	 * cancel_subscription_by_id
 	 *
 	 * @param int  $subscription_id Subscription ID.
@@ -62,13 +103,31 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			);
 		}
 
+		$subscription_service = new SubscriptionService();
+		// An admin's cancel also ends a PayPal checkout that is still clearing, or its payment would undo the cancel.
+		$is_admin = current_user_can( 'manage_options' );
+		if ( ! $is_upgrade && $is_admin && ! $subscription_service->cancel_clearing_paypal_checkouts( $subscription_id, (string) ( $subscription['subscription_id'] ?? '' ) ) ) {
+			return array(
+				'status'  => false,
+				'message' => esc_html( SubscriptionService::clearing_cancel_failed_message() ),
+			);
+		}
+
+		// Read only now, because the step above can remove the newest order.
 		$order = $this->orders_repository->get_order_by_subscription( $subscription_id );
 
-		$subscription_service = new SubscriptionService();
 		if ( 'canceled' === $subscription['status'] ) {
 			return array(
 				'status'  => false,
 				'message' => esc_html__( 'Subscription is already canceled.', 'user-registration' ),
+			);
+		}
+
+		// A member's own cancel would miss a new PayPal subscription that is not on the membership until its payment arrives.
+		if ( ! $is_upgrade && ! $force_cancel && get_current_user_id() === (int) $subscription['user_id'] && $subscription_service->has_clearing_paypal_payment( $subscription_id, (string) ( $subscription['subscription_id'] ?? '' ) ) ) {
+			return array(
+				'status'  => false,
+				'message' => esc_html( SubscriptionService::clearing_payment_message() ),
 			);
 		}
 
@@ -464,8 +523,11 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 			$result = array( 'status' => false );
 		}
 
+		// Asked before the delete, which removes what the answer is read from.
+		$has_clearing_payment = ( new SubscriptionService() )->has_clearing_paypal_payment( $id, (string) ( $subscription['subscription_id'] ?? '' ) );
+
 		$this->delete( $id );
 
-		return $needs_gateway_cancel && empty( $result['status'] );
+		return $has_clearing_payment || ( $needs_gateway_cancel && empty( $result['status'] ) );
 	}
 }

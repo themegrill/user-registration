@@ -846,13 +846,14 @@ if ( ! class_exists( 'User_Registration_Users_Menu' ) ) {
 					<ul>
 						<?php
 						foreach ( $extra_details as $id => $data ) {
+							$display_value = ( 'registered_on' === $id && $user->user_registered === $data['value'] ) ? ur_format_registered_date( $data['value'] ) : $data['value'];
 							printf(
 								'<li id="%s">%s<p><span>%s:&nbsp;</span><span class="%s">%s</span></p></li>',
 								esc_attr( 'user-registration-user-extra-detail-' . $id ),
 								wp_kses( isset( $data['icon'] ) ? $data['icon'] : '', $allowed_svg ),
 								esc_html( $data['title'] ),
 								isset( $data['class'] ) ? esc_attr( $data['class'] ) : '',
-								esc_html( $data['value'] )
+								esc_html( $display_value )
 							);
 						}
 						?>

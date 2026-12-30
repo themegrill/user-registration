@@ -14,12 +14,13 @@ themegrill/user-registration-pro@develop:
     - uninstall.php
     - wpml-config.xml
     - tests/e2e
-    # The PHP tests the synced abilities specs run. Listed one by one: Pro keeps its own tests/security/bootstrap.php.
+    # The PHP tests that synced specs run. Listed one by one: Pro keeps its own tests/security/bootstrap.php.
     - tests/security/abilities-access.php
     - tests/security/abilities-activity-stubs.php
     - tests/security/abilities-activity.php
     - tests/security/abilities-bootstrap.php
     - tests/security/abilities-connect.php
+    - tests/security/access-rule-cpt-capabilities.php
     - tests/security/abilities-error-status.php
     - tests/security/abilities-existing-site.php
     - tests/security/abilities-form-payments.php
@@ -39,4 +40,9 @@ themegrill/user-registration-pro@develop:
     - tests/security/paywall-meter.php
     - tests/security/paywall-preview.php
     - tests/security/paywall-social-links.php
+    - tests/security/access-rule-capability.php
+    - tests/security/paypal-webhook-upgrade.php
+    # The PHP test and shared cases the synced Number field spec reads.
+    - tests/security/number-field-step-validation.php
+    - tests/security/number-field-step-cases.json
     - playwright.config.ts
