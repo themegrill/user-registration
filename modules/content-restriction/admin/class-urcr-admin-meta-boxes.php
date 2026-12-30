@@ -165,7 +165,9 @@ class URCR_Admin_Meta_Box extends UR_Meta_Boxes {
 		echo '<div class="user-registration-notice">';
 		echo '<div class=" user-registration-notice-text">';
 		echo '<p><strong>' . esc_html( $message ) . '</strong></p>';
-		echo '<p><a target="_blank" href="' . esc_url( $content_rules_url ) . '">' . esc_html( $link_text ) . '</a></p>';
+		if ( current_user_can( 'manage_options' ) ) {
+			echo '<p><a target="_blank" href="' . esc_url( $content_rules_url ) . '">' . esc_html( $link_text ) . '</a></p>';
+		}
 		echo '</div>';
 		if( ! empty( $migrated_rule_id )) {
 		echo '<p class="ur-notice-subtitle">' . esc_html( $sub_notice ) . '</p>';

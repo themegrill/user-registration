@@ -61,7 +61,14 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 		);
 		// phpcs:enable WordPress.DB.PreparedSQL
 
-		return 1 === $updated;
+		if ( 1 !== $updated ) {
+			return false;
+		}
+
+		// A raw write skips BaseRepository::update(), which settles the coupon use for every other status change.
+		( new OrdersRepository() )->settle_coupon_claim( $order_id, 'completed' );
+
+		return true;
 	}
 
 	/**

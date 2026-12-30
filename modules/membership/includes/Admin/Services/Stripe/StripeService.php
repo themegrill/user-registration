@@ -2901,6 +2901,27 @@ class StripeService {
 	}
 
 	/**
+	 * What Stripe says about a subscription or schedule that an upgrade through another gateway has to stop.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $stripe_subscription_id Subscription or schedule ID.
+	 *
+	 * @return string `stopped` when it bills no more or Stripe has none with this ID, `live` while it can still bill, `unknown` when Stripe cannot be asked.
+	 */
+	public function get_subscription_state( $stripe_subscription_id ) {
+		try {
+			$subscription = 0 === strpos( $stripe_subscription_id, 'sub_sched_' )
+				? \Stripe\SubscriptionSchedule::retrieve( $stripe_subscription_id )
+				: \Stripe\Subscription::retrieve( $stripe_subscription_id );
+		} catch ( \Stripe\Exception\ApiErrorException $e ) {
+			return 'resource_missing' === $e->getStripeCode() ? 'stopped' : 'unknown';
+		}
+
+		return in_array( $subscription->status, array( 'canceled', 'incomplete_expired' ), true ) ? 'stopped' : 'live';
+	}
+
+	/**
 	 * Reactivates a Stripe subscription if it has been soft-cancelled (cancel_at_period_end).
 	 *
 	 * @param string $subscription_id Stripe's Subscription ID.
