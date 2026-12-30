@@ -34,7 +34,15 @@ function urcr_get_template( $name, $args ) {
 	echo 'CARD:' . $args['message']; } // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Test double.
 function urcr_locate_template( $name ) {
 	return $name; }
-function get_post_meta( $id, $key, $single ) {
+function get_post_meta( $id, $key = '', $single = false ) {
+	if ( '' === $key ) {
+		return array_map(
+			function ( $value ) {
+				return array( $value );
+			},
+			$GLOBALS['meta']
+		);
+	}
 	return $GLOBALS['meta'][ $key ] ?? ''; }
 function is_singular( $type = '' ) {
 	return $GLOBALS['singular'] && ( ! $type || $type === $GLOBALS['type'] ); }
@@ -51,7 +59,7 @@ function shortcode_unautop( $text ) {
 function wp_is_block_theme() {
 	return $GLOBALS['block_theme']; }
 
-foreach ( array( 'urcr_set_restricted_page', 'urcr_get_restricted_page_content', 'urcr_builder_layout_skips_post_content', 'urcr_should_replace_page_template', 'urcr_apply_content_restriction' ) as $name ) {
+foreach ( array( 'urcr_set_restricted_page', 'urcr_get_restricted_page_content', 'urcr_builder_layout_skips_post_content', 'urcr_has_flex_block', 'urcr_should_replace_page_template', 'urcr_apply_content_restriction' ) as $name ) {
 	eval( security_function( 'modules/content-restriction/functions-urcr-core.php', $name ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 }
 foreach ( array( 'replace_restricted_page_template', 'urcr_apply_restriction_template_to_post' ) as $name ) {
@@ -131,6 +139,23 @@ security_assert( 'urcr-restricted-page.php' === restricted_template( 'Text', $me
 security_assert( 'urcr-restricted-page.php' === restricted_template( 'Text', $message, array( 'meta' => array( 'panels_data' => array( 1 ) ) ) ), 'SiteOrigin pages are replaced' );
 define( 'BREAKDANCE_MODE', 'oxygen' );
 security_assert( 'urcr-restricted-page.php' === restricted_template( 'Text', $message, array( 'meta' => array( '_oxygen_data' => '{}' ) ) ), 'Oxygen pages are replaced' );
+
+// Flex Block keeps each design in an ACF row, and ACF adds a reference to the field under the same name with an underscore.
+$flex = array(
+	'layout'                         => array( 'flo_flex_builder_block' ),
+	'layout_0_flo_flex_builder_obj'  => '{"elements":[]}',
+	'_layout_0_flo_flex_builder_obj' => 'field_5bb35e2f2a4d1',
+);
+security_assert( 'builder.php' === restricted_template( 'Text', $message, array( 'meta' => $flex ) ), 'Leftover Flex Block data is ignored when the builder is off' );
+define( 'Flo_Flex_Builder_Version', '4.6.9' ); // phpcs:ignore Generic.NamingConventions.UpperCaseConstantName -- Name used by Flex Block.
+foreach ( array( $message, $form, $shortcodes, 'legacy', 'drip' ) as $case ) {
+	security_assert( 'urcr-restricted-page.php' === restricted_template( 'Text', $case, array( 'meta' => $flex ) ), 'Flex Block pages with text in post_content are replaced' );
+}
+security_assert( 'urcr-restricted-page.php' === restricted_template( 'Text', $message, array( 'meta' => array( 'tabs_1_layout_2_flo_flex_builder_obj' => '{}' ) ) ), 'Nested Flex Block rows are found' );
+$flex['layout_0_flo_flex_builder_obj'] = '';
+security_assert( 'builder.php' === restricted_template( 'Text', $message, array( 'meta' => $flex ) ), 'An empty Flex Block row keeps the template' );
+security_assert( 'builder.php' === restricted_template( 'Text', $message ), 'Ordinary pages keep their template while Flex Block is active' );
+
 security_assert( 'urcr-restricted-page.php' === restricted_template( 'Text', $message, array( 'forced' => array( 'urcr_replace_restricted_page_template' => true ) ) ), 'Other builders can opt in through the filter' );
 
 // Paths that must stay as they were.

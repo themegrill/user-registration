@@ -840,6 +840,29 @@ function urcr_builder_layout_skips_post_content( $post_id ) {
 }
 
 /**
+ * Whether the page has a Flex Block design, which Flo themes print outside post_content.
+ *
+ * @since 5.3.6
+ *
+ * @param int $post_id Restricted post ID.
+ * @return bool
+ */
+function urcr_has_flex_block( $post_id ) {
+	if ( ! defined( 'Flo_Flex_Builder_Version' ) ) {
+		return false;
+	}
+
+	foreach ( (array) get_post_meta( $post_id ) as $key => $values ) {
+		// ACF names it after its row, like layout_0_flo_flex_builder_obj. A leading underscore is only the field reference.
+		if ( preg_match( '/^[^_].*flo_flex_builder_obj$/', $key ) && ! empty( $values[0] ) ) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
  * Whether the theme or builder will print something other than the replaced post_content.
  *
  * @since 5.3.6
@@ -863,6 +886,7 @@ function urcr_should_replace_page_template( $page ) {
 		|| ( class_exists( 'FLBuilder' ) && get_post_meta( $post_id, '_fl_builder_enabled', true ) )
 		|| ( defined( 'SITEORIGIN_PANELS_VERSION' ) && get_post_meta( $post_id, 'panels_data', true ) )
 		|| ( defined( 'BREAKDANCE_MODE' ) && get_post_meta( $post_id, '_' . BREAKDANCE_MODE . '_data', true ) )
+		|| urcr_has_flex_block( $post_id )
 		|| urcr_builder_layout_skips_post_content( $post_id );
 
 	/**
