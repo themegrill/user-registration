@@ -210,7 +210,17 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 				);
 			}
 
-			$order  = $this->orders_repository->get_order_by_subscription( $subscription_id );
+			$membership_id = absint( $subscription['item_id'] ?? 0 );
+			$order         = $this->orders_repository->get_order_for_subscription_membership( $subscription_id, $membership_id );
+
+			// The order must belong to this membership. Gateway reactivation still decides success.
+			if ( empty( $order['item_id'] ) || absint( $order['item_id'] ) !== $membership_id ) {
+				return array(
+					'status'  => false,
+					'message' => esc_html__( 'No matching order found for this membership.', 'user-registration' ),
+				);
+			}
+
 			$result = (array) ( new SubscriptionService() )->reactivate_subscription( $order, $subscription );
 
 			if ( empty( $result['status'] ) ) {
@@ -226,7 +236,16 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 		}
 
 		if ( 'expired' !== $subscription['status'] ) {
-			$order = $this->orders_repository->get_order_by_subscription( $subscription_id );
+			$membership_id = absint( $subscription['item_id'] ?? 0 );
+			$order         = $this->orders_repository->get_order_for_subscription_membership( $subscription_id, $membership_id );
+
+			// The order must belong to this membership; a completed lower-tier order must not activate an upgraded row.
+			if ( empty( $order['item_id'] ) || absint( $order['item_id'] ) !== $membership_id ) {
+				return array(
+					'status'  => false,
+					'message' => esc_html__( 'No matching order found for this membership.', 'user-registration' ),
+				);
+			}
 
 			$subscription_service = new SubscriptionService();
 			$gateway_result       = (array) $subscription_service->reactivate_subscription( $order, $subscription );
