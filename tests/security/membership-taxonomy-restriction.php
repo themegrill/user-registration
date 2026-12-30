@@ -252,8 +252,9 @@ security_assert( array() === DripDelayRunner::$messages, 'A page excluded from r
  * @param int    $days    Delay in days, null for none.
  * @param string $control Access control of the rule.
  * @param string $type    Target type.
+ * @param string $who     Condition type of the rule.
  */
-function drip_rule( $lets_in, $days = null, $control = 'access', $type = 'wp_posts' ) {
+function drip_rule( $lets_in, $days = null, $control = 'access', $type = 'wp_posts', $who = 'membership' ) {
 	// Membership rules save a whole site target without a value.
 	$target = 'whole_site' === $type ? array( 'type' => $type ) : array(
 		'type'  => $type,
@@ -271,7 +272,7 @@ function drip_rule( $lets_in, $days = null, $control = 'access', $type = 'wp_pos
 			array(
 				'enabled'         => true,
 				'logic_map'       => array(
-					'conditions' => array( array( 'type' => 'membership' ) ),
+					'conditions' => array( array( 'type' => $who ) ),
 					'allow'      => $lets_in,
 				),
 				'target_contents' => array( $target ),
@@ -311,7 +312,8 @@ $drip_cases = array(
 	'A member of the delaying plan only must still wait.'  => array( 30, array( drip_rule( false ), drip_rule( true, 30 ) ) ),
 	'Of two delaying plans, the shorter delay must apply.' => array( 10, array( drip_rule( true, 10 ), drip_rule( true, 30 ) ) ),
 	'A restrict rule must never lift a delay.'             => array( 30, array( drip_rule( true, 30 ), drip_rule( true, null, 'restrict' ) ) ),
-	'A whole site rule with no delay must open the post.'  => array( null, array( drip_rule( true, 30 ), drip_rule( true, null, 'access', 'whole_site' ) ) ),
+	'A whole site plan with no delay must open the post.'  => array( null, array( drip_rule( true, 30 ), drip_rule( true, null, 'access', 'whole_site' ) ) ),
+	'A whole site rule that is no plan must not lift a plan delay.' => array( 30, array( drip_rule( true, 30 ), drip_rule( true, null, 'access', 'whole_site', 'user_state' ) ) ),
 	'A delay still applies when no rule lets the member in.' => array( 30, array( drip_rule( false, 30, 'restrict' ) ) ),
 );
 

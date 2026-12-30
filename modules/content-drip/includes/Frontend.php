@@ -146,8 +146,12 @@ class Frontend {
 		foreach ( $rules as list( $access_rule, $delay ) ) {
 			$targets = $access_rule['target_contents'];
 			// A restrict rule that skips the member gives them nothing, so only an access rule lets them in.
-			$lets_in = 'restrict' !== ( $access_rule['actions'][0]['access_control'] ?? '' )
-				&& ( in_array( 'whole_site', wp_list_pluck( $targets, 'type' ), true ) || urcr_is_target_post( $targets, $target_post ) )
+			// A whole site rule reaches a restricted post only as a plan, never as a general rule such as "logged in".
+			$covers  = in_array( 'whole_site', wp_list_pluck( $targets, 'type' ), true )
+				? in_array( 'membership', wp_list_pluck( $access_rule['logic_map']['conditions'], 'type' ), true )
+				: urcr_is_target_post( $targets, $target_post );
+			$lets_in = $covers
+				&& 'restrict' !== ( $access_rule['actions'][0]['access_control'] ?? '' )
 				&& urcr_is_allow_access( $access_rule['logic_map'], $target_post );
 
 			if ( $lets_in ) {
