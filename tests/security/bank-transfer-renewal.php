@@ -3,10 +3,11 @@
  * Isolated regression: approving a Bank Transfer renewal must extend the subscription's billing/expiry dates,
  * keep status active even for trial-enabled plans, ignore stale abandoned upgrade markers, roll back on
  * subscription write failure, refuse a replaced upgrade order, send gateways no trial on renewal, and
- * clear only the renewed plan when item_id is a string from wpdb.
+ * clear only the renewed plan when item_id is a string from wpdb. A new subscription must not inherit the
+ * renewal marker of a deleted one.
  *
  * Runs the real `OrderService::approve_payment_status()`, `Membership\OrderService::prepare_orders_data()`,
- * and `SubscriptionService::update_subscription_data_for_renewal()`; no live site or database is loaded.
+ * `SubscriptionService::update_subscription_data_for_renewal()` and `SubscriptionRepository::create()`; no live site or database is loaded.
  *
  * @package UserRegistration/Tests
  */
@@ -77,6 +78,7 @@ namespace {
 	function ur_check_module_activation( $slug ) {
 		return '' === $slug;
 	}
+	function urm_save_renewal_behaviour( $member_id, $subscription_id ) {}
 	function urm_get_membership_process( $user_id ) {
 		$process = get_user_meta( $user_id, 'urm_membership_process', true );
 		if ( ! is_array( $process ) ) {
@@ -139,6 +141,14 @@ namespace WPEverest\URMembership\Payment\Admin {
 	}
 
 	class MembersSubscriptionRepository {
+		public function get_subscription_data_by_member_and_membership_id( $member_id, $membership_id ) {
+			foreach ( $GLOBALS['subscriptions'] as $subscription ) {
+				if ( (int) $subscription['user_id'] === (int) $member_id && (int) $subscription['item_id'] === (int) $membership_id ) {
+					return $subscription;
+				}
+			}
+			return false;
+		}
 		public function get_subscription_data_by_subscription_id( $subscription_id ) {
 			return $GLOBALS['subscriptions'][ $subscription_id ] ?? false;
 		}
@@ -179,6 +189,22 @@ namespace WPEverest\URMembership\Payment\Admin {
 		. \security_function( 'modules/payment-history/Admin/OrderService.php', 'get_renewal_membership_metas' )
 		. ' public '
 		. \security_function( 'modules/payment-history/Admin/OrderService.php', 'approve_payment_status' )
+		. ' }'
+	);
+
+	class SubscriptionInsertDouble {
+		public function create( $data ) {
+			if ( ! empty( $GLOBALS['fail_sub_insert'] ) ) {
+				return false;
+			}
+			$GLOBALS['subscriptions'][ (int) $data['ID'] ] = $data;
+			return $data;
+		}
+	}
+
+	eval(
+		'namespace WPEverest\URMembership\Payment\Admin; class SubscriptionRepository extends SubscriptionInsertDouble { public '
+		. \security_function( 'modules/membership/includes/Admin/Repositories/SubscriptionRepository.php', 'create' )
 		. ' }'
 	);
 
@@ -877,4 +903,59 @@ namespace {
 	$team_result                               = make_runner()->approve_payment_status( $GLOBALS['order_details'][514], '114' );
 	$expected_team_date                        = ( new DateTime( $future_next_billing ) )->modify( '+2 month' )->format( 'Y-m-d 00:00:00' );
 	security_assert( true === $team_result['status'] && $expected_team_date === $GLOBALS['subscriptions'][114]['next_billing_date'], 'A team renewal is extended by the team billing period' );
+
+	// Case 19: A renewal marker left by a deleted subscription must not turn the first order of a new one into a renewal.
+	$subscription_repo             = new \WPEverest\URMembership\Payment\Admin\SubscriptionRepository();
+	$new_subscription              = array(
+		'ID'                => '115',
+		'user_id'           => '21',
+		'item_id'           => '42',
+		'status'            => 'pending',
+		'next_billing_date' => $future_next_billing,
+		'expiry_date'       => $future_next_billing,
+	);
+	$GLOBALS['umeta']              = array(
+		21 => array(
+			'urm_membership_process' => array(
+				'renew'   => array( 10, '42' ),
+				'upgrade' => array( 10 => array( 'to' => 99 ) ),
+			),
+		),
+	);
+	$GLOBALS['order_details'][515] = array(
+		'order_id'        => '515',
+		'post_id'         => '42',
+		'user_id'         => '21',
+		'subscription_id' => '115',
+		'payment_method'  => 'bank',
+		'status'          => 'pending',
+		'trial_status'    => 'off',
+		'total_amount'    => '10.00',
+	);
+
+	$subscription_repo->create( $new_subscription );
+	security_assert( array( 10 ) === $GLOBALS['umeta'][21]['urm_membership_process']['renew'], 'A new subscription clears the leftover renewal marker of its own plan only' );
+	security_assert( isset( $GLOBALS['umeta'][21]['urm_membership_process']['upgrade'][10] ), 'Clearing a leftover renewal marker keeps a pending upgrade' );
+
+	$first_order = make_runner()->approve_payment_status( $GLOBALS['order_details'][515], '115' );
+	security_assert( true === $first_order['status'] && 'active' === $GLOBALS['subscriptions'][115]['status'] && $future_next_billing === $GLOBALS['subscriptions'][115]['expiry_date'], 'Approving the first order of a new subscription gives one billing period' );
+
+	// Case 20: The marker stays when the member already has a subscription to the plan, because that one may be waiting for its renewal.
+	$GLOBALS['umeta'][21]['urm_membership_process']['renew'] = array( 42 );
+	$subscription_repo->create( array_merge( $new_subscription, array( 'ID' => '116' ) ) );
+	security_assert( array( 42 ) === $GLOBALS['umeta'][21]['urm_membership_process']['renew'], 'A second subscription to the same plan keeps the pending renewal of the first' );
+
+	// Case 21: A subscription that could not be saved leaves the marker alone.
+	$GLOBALS['fail_sub_insert'] = true;
+	$GLOBALS['umeta'][22]       = array( 'urm_membership_process' => array( 'renew' => array( 42 ) ) );
+	$subscription_repo->create(
+		array_merge(
+			$new_subscription,
+			array(
+				'ID'      => '117',
+				'user_id' => '22',
+			)
+		)
+	);
+	security_assert( array( 42 ) === $GLOBALS['umeta'][22]['urm_membership_process']['renew'], 'A failed insert keeps the renewal marker' );
 }
