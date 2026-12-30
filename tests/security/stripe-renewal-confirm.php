@@ -35,6 +35,10 @@ namespace {
 		return json_encode( $value, $flags );
 	}
 
+	function urm_get_order_team_id( $order ) {
+		return 0;
+	}
+
 	function urm_get_membership_process( $member_id ) {
 		return $GLOBALS['process'];
 	}

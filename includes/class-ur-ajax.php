@@ -19,6 +19,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class UR_AJAX {
 
 	/**
+	 * Notice types whose dismiss nonce is `{type}-nonce`, localized to `ur_notice_params`.
+	 *
+	 * @since x.x.x
+	 */
+	const DISMISSIBLE_NOTICE_TYPES = array( 'important', 'info', 'review', 'allow-usage', 'survey', 'promotional', 'urm-admin-notice' );
+
+	/**
 	 * Field key array
 	 *
 	 * @var array
@@ -1348,11 +1355,28 @@ class UR_AJAX {
 	 */
 	public static function embed_page_list() {
 		check_ajax_referer( 'ur_embed_page_list_nonce', 'security' );
+
+		if ( ! current_user_can( 'manage_user_registration' ) && ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'user-registration' ) ) );
+		}
+
 		$args  = array(
 			'post_status' => 'publish',
 			'post_type'   => 'page',
 		);
-		$pages = get_pages( $args );
+		$pages = array();
+
+		foreach ( get_pages( $args ) as $page ) {
+			if ( ! empty( $page->post_password ) ) {
+				continue;
+			}
+
+			$pages[] = array(
+				'ID'         => $page->ID,
+				'post_title' => esc_html( $page->post_title ),
+			);
+		}
+
 		wp_send_json_success( $pages );
 	}
 
@@ -1602,6 +1626,24 @@ class UR_AJAX {
 	}
 
 	/**
+	 * Allow a notice dismissal only for an administrator, a known notice type and a valid nonce.
+	 *
+	 * The nonce action is built only from an allow-listed type, so a nonce of another action (e.g. `heartbeat`) is rejected.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $notice_type Notice type from the request.
+	 * @return void Ends the request with a 403 when the caller is not allowed.
+	 */
+	private static function authorize_notice_dismissal( $notice_type ) {
+		if ( ! current_user_can( 'manage_options' ) || ! in_array( $notice_type, self::DISMISSIBLE_NOTICE_TYPES, true ) ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'You are not allowed to dismiss this notice.', 'user-registration' ) ), 403 );
+		}
+
+		check_admin_referer( $notice_type . '-nonce', 'security' );
+	}
+
+	/**
 	 * Dismiss user registration notices.
 	 *
 	 * @return void
@@ -1610,7 +1652,7 @@ class UR_AJAX {
 	public static function dismiss_notice() {
 		$notice_id   = isset( $_POST['notice_id'] ) ? wp_unslash( sanitize_key( $_POST['notice_id'] ) ) : '';   // phpcs:ignore WordPress.Security.NonceVerification
 		$notice_type = isset( $_POST['notice_type'] ) ? wp_unslash( sanitize_key( $_POST['notice_type'] ) ) : '';   // phpcs:ignore WordPress.Security.NonceVerification
-		check_admin_referer( $notice_type . '-nonce', 'security' );
+		self::authorize_notice_dismissal( $notice_type );
 		if ( ! empty( $_POST['dismissed'] ) ) {
 			if ( ! empty( $_POST['dismiss_forever'] ) && ur_string_to_bool( sanitize_text_field( wp_unslash( $_POST['dismiss_forever'] ) ) ) ) {
 				update_option( 'user_registration_' . $notice_id . '_notice_dismissed', true );
@@ -1637,7 +1679,7 @@ class UR_AJAX {
 	public static function dismiss_notice_per_user() {
 		$notice_id   = isset( $_POST['notice_id'] ) ? wp_unslash( sanitize_key( $_POST['notice_id'] ) ) : '';   // phpcs:ignore WordPress.Security.NonceVerification
 		$notice_type = isset( $_POST['notice_type'] ) ? wp_unslash( sanitize_key( $_POST['notice_type'] ) ) : '';   // phpcs:ignore WordPress.Security.NonceVerification
-		check_admin_referer( $notice_type . '-nonce', 'security' );
+		self::authorize_notice_dismissal( $notice_type );
 
 		$user_id               = get_current_user_id();
 		$urm_dismissed_notices = get_user_meta( $user_id, 'urm_dismissed_notices', true );
@@ -1686,11 +1728,13 @@ class UR_AJAX {
 
 		if ( is_user_logged_in() ) {
 			$user_id             = get_current_user_id();
-			$user_profile_pic_id = get_user_meta( $user_id, 'user_registration_profile_pic_url' );
+			$user_profile_pic_id = get_user_meta( $user_id, 'user_registration_profile_pic_url', true );
 
-			if ( $user_profile_pic_id == $attachment_id ) {
+			if ( $attachment_id && (int) $user_profile_pic_id === $attachment_id ) {
+				// Only deletes a picture the user owns.
+				ur_unlink_user_profile_pictures( $user_id );
 
-				if ( file_exists( get_attached_file( $attachment_id ) ) && ! unlink( get_attached_file( $attachment_id ) ) ) {
+				if ( get_post( $attachment_id ) ) {
 					wp_send_json_error(
 						array(
 							'message' => esc_html__( 'File cannot be removed', 'user-registration' ),
@@ -1728,6 +1772,10 @@ class UR_AJAX {
 	 */
 	public static function template_licence_check() {
 		check_ajax_referer( 'user_registration_template_licence_check', 'security' );
+
+		if ( ! current_user_can( 'manage_user_registration' ) && ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'errorMessage' => esc_html__( 'Permission denied.', 'user-registration' ) ) );
+		}
 
 		if ( empty( $_POST['plan'] ) ) {
 			wp_send_json_error(
@@ -1774,8 +1822,8 @@ class UR_AJAX {
 				$activated    = false;
 			}
 
-			$output .= '<tr class="plugin-card-' . $slug . ' plugin ' . $parent_class . '" data-slug="' . $slug . '" data-plugin="' . $plugin . '" data-name="' . $addon . '">';
-			$output .= '<td class="plugin-name">' . $addon . '</td>';
+			$output .= '<tr class="plugin-card-' . esc_attr( $slug ) . ' plugin ' . esc_attr( $parent_class ) . '" data-slug="' . esc_attr( $slug ) . '" data-plugin="' . esc_attr( $plugin ) . '" data-name="' . esc_attr( $addon ) . '">';
+			$output .= '<td class="plugin-name">' . esc_html( $addon ) . '</td>';
 			$output .= '<td class="plugin-status"><span class="' . esc_attr( $class ) . '"></span></td>';
 			$output .= '</tr>';
 		}
@@ -1828,7 +1876,9 @@ class UR_AJAX {
 
 		check_ajax_referer( 'updates' );
 
-		if ( empty( $_POST['slug'] ) ) {
+		$slug = isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '';
+
+		if ( '' === $slug ) {
 			wp_send_json_error(
 				array(
 					'slug'         => '',
@@ -1838,12 +1888,10 @@ class UR_AJAX {
 			);
 		}
 
-		$slug        = sanitize_key( wp_unslash( $_POST['slug'] ) );
-		$plugin_slug = 'user-registration-pro' === $slug ? wp_unslash( $_POST['slug'] . '/user-registration.php' ) : wp_unslash( $_POST['slug'] . '/' . $_POST['slug'] . '.php' ); // phpcs:ignore
-		$plugin      = plugin_basename( sanitize_text_field( $plugin_slug ) );
-		$status      = array(
+		$plugin = plugin_basename( 'user-registration-pro' === $slug ? $slug . '/user-registration.php' : $slug . '/' . $slug . '.php' );
+		$status = array(
 			'install' => 'plugin',
-			'slug'    => sanitize_key( wp_unslash( $_POST['slug'] ) ),
+			'slug'    => $slug,
 		);
 
 		if ( ! current_user_can( 'install_plugins' ) ) {
@@ -2155,6 +2203,12 @@ class UR_AJAX {
 	 * @return bool
 	 */
 	public static function php_notice_dismiss() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'You are not allowed to dismiss this notice.', 'user-registration' ) ), 403 );
+		}
+
+		check_ajax_referer( 'user_registration_php_notice_dismiss', 'security' );
+
 		$current_date = gmdate( 'Y-m-d' );
 		$prompt_count = get_option( 'user_registration_php_deprecated_notice_prompt_count', 0 );
 
@@ -3103,7 +3157,7 @@ class UR_AJAX {
 	public static function update_state_field() {
 		check_ajax_referer( 'user_registration_update_state_field_nonce', 'security' );
 
-		$country = $_POST['country'];
+		$country = isset( $_POST['country'] ) ? sanitize_text_field( wp_unslash( $_POST['country'] ) ) : '';
 
 		$states_json = ur_file_get_contents( '/assets/extensions-json/states.json' );
 		$state_list  = json_decode( $states_json, true );
@@ -3113,7 +3167,7 @@ class UR_AJAX {
 		$has_state = false;
 		if ( is_array( $states ) ) {
 			foreach ( $states as $state_key => $state ) {
-				$option .= '<option value="' . $state_key . '">' . esc_html( $state ) . '</option>';
+				$option .= '<option value="' . esc_attr( $state_key ) . '">' . esc_html( $state ) . '</option>';
 			}
 			$has_state = true;
 		}
