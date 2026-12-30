@@ -1031,7 +1031,10 @@ class PaypalService {
 
 			if ( $is_renewal_payment ) {
 				( new SubscriptionService() )->update_subscription_data_for_renewal( $subscription, $membership_metas );
-			} elseif ( 'paid' === $membership_metas['type'] || 'web_accept' === $txn_type ) {
+			}
+
+			// A renewal is a web_accept too, so it is activated here: the dates alone leave an expired member Expired.
+			if ( 'paid' === $membership_metas['type'] || 'web_accept' === $txn_type ) {
 				// A one-time payment is paid in full and carries no PayPal subscription ID, so it must not overwrite a stored one.
 				$this->members_subscription_repository->update(
 					$subscription_id,

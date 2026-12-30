@@ -359,6 +359,10 @@ namespace {
 	);
 	security_assert( in_array( array( '3', $renewed ), $writes, true ), 'A renewal payment that arrives before the signup IPN activates the membership with the new PayPal subscription ID' );
 
+	$GLOBALS['renewed'] = array();
+	$writes                  = deliver_ipn( $web_accept, $renewal );
+	security_assert( array( 3 ) === $GLOBALS['renewed'] && in_array( array( '3', $active ), $writes, true ), 'A one-time renewal moves the dates and reactivates an expired membership' );
+
 	// Only the payment for the pending checkout it names may bring a new id.
 	$pending_renewal = array(
 		'ID'              => 6,
