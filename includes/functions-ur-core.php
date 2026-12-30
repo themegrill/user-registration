@@ -14,6 +14,9 @@ use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 
 defined( 'ABSPATH' ) || exit;
 
+// Guard log files written by earlier versions, on whichever request comes first.
+add_action( 'init', array( 'UR_Log_Handler_File', 'protect_existing_logs' ) );
+
 // Names are plain text across registration, profile and membership writers.
 add_filter( 'sanitize_user_meta_first_name', 'sanitize_text_field' );
 add_filter( 'sanitize_user_meta_last_name', 'sanitize_text_field' );

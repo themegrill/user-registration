@@ -13,6 +13,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class UR_Log_Handler_File extends UR_Log_Handler {
 
 	/**
+	 * First line of every log file. Stops the web server printing it and PHP parsing what follows.
+	 *
+	 * @var string
+	 */
+	const GUARD = "<?php exit; __halt_compiler();\n";
+
+	/**
 	 * Stores open file handles.
 	 *
 	 * @var array
@@ -89,7 +96,7 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 			$handle = 'log';
 		}
 
-		$entry = self::format_entry( $timestamp, $level, $message, $context );
+		$entry = self::mask_emails( self::format_entry( $timestamp, $level, $message, $context ) );
 
 		return $this->add( $entry, $handle );
 	}
@@ -151,6 +158,11 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 
 			if ( $resource = @fopen( $file, $mode ) ) {
 				$this->handles[ $handle ] = $resource;
+
+				$stat = fstat( $resource );
+				if ( 0 === $stat['size'] && 'r' !== $mode ) {
+					fwrite( $resource, self::GUARD ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fwrite
+				}
 
 				return true;
 			}
@@ -392,12 +404,116 @@ class UR_Log_Handler_File extends UR_Log_Handler {
 	 */
 	public static function get_log_file_path( $handle ) {
 		if ( function_exists( 'wp_hash' ) ) {
-			return trailingslashit( UR_LOG_DIR ) . sanitize_file_name( $handle . '-' . wp_hash( $handle ) . '.log' );
+			return trailingslashit( UR_LOG_DIR ) . sanitize_file_name( $handle . '-' . wp_hash( $handle ) . '.log' ) . '.php';
 		} else {
 			ur_doing_it_wrong( __METHOD__, __( 'This method should not be called before plugins_loaded.', 'user-registration' ), '3.0' );
 
 			return false;
 		}
+	}
+
+	/**
+	 * Hide all but the first character of the name in any email address.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $entry Log entry text.
+	 *
+	 * @return string
+	 */
+	public static function mask_emails( $entry ) {
+		/**
+		 * Filters whether email addresses are masked in log files.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param bool $mask Default true.
+		 */
+		if ( ! apply_filters( 'user_registration_log_mask_emails', true ) ) {
+			return $entry;
+		}
+
+		$masked = preg_replace( '/([a-z0-9])(?:[a-z0-9._+\-]|%[0-9a-f]{2})*(@|%40)([a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,})/i', '$1***$2$3', $entry );
+
+		return null === $masked ? $entry : $masked;
+	}
+
+	/**
+	 * Move plain .log files left by earlier versions behind the PHP guard.
+	 *
+	 * @since x.x.x
+	 */
+	public static function protect_existing_logs() {
+		if ( get_option( 'user_registration_log_files_protected' ) ) {
+			return;
+		}
+
+		$files = is_dir( UR_LOG_DIR ) ? scandir( UR_LOG_DIR ) : array();
+		$done  = true;
+
+		foreach ( (array) $files as $file ) {
+			if ( preg_match( '/-[0-9a-f]{32}\.log$/', $file ) && ! self::move_behind_guard( trailingslashit( UR_LOG_DIR ) . $file ) ) {
+				$done = false;
+			}
+		}
+
+		if ( $done ) {
+			update_option( 'user_registration_log_files_protected', 1 );
+		}
+	}
+
+	/**
+	 * Append a plain log to its guarded file, then delete it.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $old Path of the plain log file.
+	 *
+	 * @return bool False when it should be tried again.
+	 */
+	private static function move_behind_guard( $old ) {
+		// phpcs:disable WordPress.WP.AlternativeFunctions, WordPress.PHP.NoSilencedErrors.Discouraged -- Locking and appending have no WP_Filesystem equivalent.
+		$source = @fopen( $old, 'r+' );
+
+		if ( ! $source ) {
+			return ! file_exists( $old );
+		}
+
+		// One request moves a file, so its entries are not added twice.
+		if ( ! flock( $source, LOCK_EX | LOCK_NB ) ) {
+			fclose( $source );
+			return false;
+		}
+
+		clearstatcache( true, $old );
+		$moved = ! file_exists( $old );
+
+		if ( ! $moved ) {
+			$content = stream_get_contents( $source );
+			// Append mode never overwrites what other requests are writing to the new file.
+			$target = false === $content ? false : @fopen( $old . '.php', 'a' );
+
+			if ( $target ) {
+				$stat = fstat( $target );
+
+				if ( 0 === $stat['size'] ) {
+					$content = self::GUARD . $content;
+				}
+
+				$moved = strlen( $content ) === fwrite( $target, $content );
+				fclose( $target );
+			}
+
+			if ( $moved ) {
+				wp_delete_file( $old );
+			}
+		}
+
+		flock( $source, LOCK_UN );
+		fclose( $source );
+		// phpcs:enable
+
+		return $moved;
 	}
 
 	/**

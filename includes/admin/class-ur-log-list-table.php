@@ -315,7 +315,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 		/**
 		 * Scan UR_LOG_DIR and group files by source handle.
 		 *
-		 * Every log filename is `{handle}{.N?}-{32-char hex hash}.log`. The
+		 * Every log filename is `{handle}{.N?}-{32-char hex hash}.log.php`. The
 		 * hash length is fixed (wp_hash() always returns an md5 HMAC), so the
 		 * handle (with any rotation suffix) can be recovered by pattern
 		 * alone — no need to know handles in advance or brute-force hashes.
@@ -333,7 +333,7 @@ if ( ! class_exists( 'UR_Log_List_Table' ) ) :
 			$files   = @scandir( UR_LOG_DIR ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 
 			foreach ( (array) $files as $file ) {
-				if ( ! preg_match( '/^(.+)-[0-9a-f]{32}\.log$/', $file, $m ) ) {
+				if ( ! preg_match( '/^(.+)-[0-9a-f]{32}\.log(?:\.php)?$/', $file, $m ) ) {
 					continue;
 				}
 

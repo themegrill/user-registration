@@ -171,6 +171,7 @@ $log_enabled = ur_option_checked( 'user_registration_enable_log', false );
 				if ( false === $log_content ) {
 					echo '<p>' . esc_html__( "This log couldn't be opened. It may have been removed. Go back to All Logs and choose another.", 'user-registration' ) . '</p>';
 				} else {
+					$log_content = str_replace( UR_Log_Handler_File::GUARD, '', $log_content );
 					$lines       = explode( "\n", $log_content );
 					$total_lines = count( $lines );
 					$show_all    = ! empty( $_GET['show_all'] ); // phpcs:ignore WordPress.Security.NonceVerification
