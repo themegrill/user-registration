@@ -73,6 +73,10 @@ class Frontend {
 			if ( urcr_is_access_rule_enabled( $access_rule ) && urcr_is_action_specified( $access_rule ) ) {
 				for ( $i = 0; $i < $posts_length; $i++ ) {
 					$target_post = $posts[ $i ];
+					if ( function_exists( 'urcr_is_page_excluded' ) && urcr_is_page_excluded( (int) ( $target_post->ID ?? 0 ) ) ) {
+						continue;
+					}
+
 					//Filtering the type = whole site.
 					$target_contents = array_filter(
 						$access_rule['target_contents'],

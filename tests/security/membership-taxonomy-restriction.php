@@ -234,3 +234,8 @@ $GLOBALS['wp_query'] = (object) array( 'posts' => array( $post, $delayed_page ) 
 $GLOBALS['post']     = $post;
 $runner->apply_content_drip();
 security_assert( array( $delayed_page ) === $runner->messages, 'In a list, the delay message must replace the delayed content only.' );
+
+eval( 'function urcr_is_page_excluded( $post_id ) { return 44 === $post_id; }' );
+$runner->messages = array();
+$runner->apply_content_drip();
+security_assert( array() === $runner->messages, 'A page excluded from restriction must not get the delay message.' );
