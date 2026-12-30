@@ -6511,7 +6511,11 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 		);
 
 		if ( isset( $_POST['form_data'] ) ) {
-			$form_data = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$form_data = is_string( $_POST['form_data'] ) ? json_decode( wp_unslash( $_POST['form_data'] ) ) : false; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- Public registration, see themegrill/user-registration-pro#2322.
+		}
+
+		if ( ! ur_is_valid_submitted_form_data( $form_data ) ) {
+			wp_send_json_error( array( 'message' => __( 'Invalid form data.', 'user-registration' ) ) );
 		}
 
 		$loggable_form_data = array();
@@ -6545,6 +6549,40 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 				'form_id' => $form_id,
 			)
 		);
+	}
+}
+
+if ( ! function_exists( 'ur_is_valid_submitted_form_data' ) ) {
+	/**
+	 * Check that submitted form data is a list of named fields with text account values.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed $form_data Decoded form data.
+	 * @return bool
+	 */
+	function ur_is_valid_submitted_form_data( $form_data ) {
+		if ( ! is_array( $form_data ) ) {
+			return false;
+		}
+
+		foreach ( $form_data as $field ) {
+			if ( ! is_object( $field ) ) {
+				return false;
+			}
+
+			if ( isset( $field->field_name ) && ! is_string( $field->field_name ) ) {
+				return false;
+			}
+
+			$is_account_field = isset( $field->field_name ) && in_array( $field->field_name, array( 'user_login', 'user_email', 'user_confirm_email', 'user_pass', 'user_confirm_password' ), true );
+
+			if ( $is_account_field && isset( $field->value ) && ! is_string( $field->value ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 }
 
