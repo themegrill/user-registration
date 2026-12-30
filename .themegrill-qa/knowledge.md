@@ -545,7 +545,7 @@ date, content-restriction rules.
   failed on `#wpadminbar` and passed on retry.
 - **Playground sends no mail at all**, so the email specs cannot pass there
   whatever is listening. For manual QA, mount
-  `.agents/skills/ur-qa/tools/qa-mail-log.php` as an mu-plugin to read the mail. `mailAvailable()` returns false when
+  `.agents/skills/urm-qa/tools/qa-mail-log.php` as an mu-plugin to read the mail. `mailAvailable()` returns false when
   `TGQA_ENV=playground` rather than probing: Local runs a Mailpit per site, so a
   suite pointed at a Playground site from a machine where Local is up finds a
   healthy catcher on :10000 and then fails waiting 30s for mail that never left.
