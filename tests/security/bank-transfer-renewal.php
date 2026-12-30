@@ -1016,8 +1016,12 @@ namespace {
 	security_assert( array( 42 ) === $GLOBALS['umeta'][22]['urm_membership_process']['renew'], 'A failed insert keeps the renewal marker' );
 
 	// Case 22: Renewing a subscription drops the change that was scheduled for the end of its paid period.
+	$GLOBALS['memberships'][88]                  = array(
+		'post_title' => 'Free Plan',
+		'meta_value' => json_encode( array( 'type' => 'free' ) ),
+	);
 	$scheduled_change                            = array(
-		'membership'      => 42,
+		'membership'      => 88,
 		'member_id'       => 23,
 		'order_id'        => '620',
 		'subscription_id' => '120',
@@ -1089,6 +1093,72 @@ namespace {
 	security_assert( 0 === $GLOBALS['upgrade_sub_calls'] && isset( $GLOBALS['umeta'][23]['urm_next_subscription_data'] ), 'A renewal neither applies nor drops a pending upgrade' );
 	make_runner()->approve_payment_status( $GLOBALS['order_details'][624], '120' );
 	security_assert( 1 === $GLOBALS['upgrade_sub_calls'] && 77 === $GLOBALS['subscriptions'][120]['item_id'], 'The pending upgrade can still be approved after the renewal' );
+
+	// A paid delayed change keeps its data and marker through a renewal, and can still be approved.
+	$GLOBALS['upgrade_sub_calls']  = 0;
+	$paid_change                   = array_merge(
+		$scheduled_change,
+		array(
+			'membership'      => 42,
+			'member_id'       => 25,
+			'order_id'        => '631',
+			'subscription_id' => '122',
+			'payment_method'  => 'bank',
+		)
+	);
+	$paid_process                  = array(
+		'renew'   => array( 99 ),
+		'upgrade' => array( 99 => array( 'to' => 42 ) ),
+	);
+	$GLOBALS['umeta'][25]          = array(
+		'urm_membership_process'         => $paid_process,
+		'urm_previous_subscription_data' => json_encode( array( 'item_id' => 99 ) ),
+		'urm_next_subscription_data'     => json_encode( $paid_change ),
+	);
+	$GLOBALS['subscriptions'][122] = array_merge(
+		$GLOBALS['subscriptions'][120],
+		array(
+			'ID'      => '122',
+			'user_id' => '25',
+			'item_id' => '99',
+		)
+	);
+	$paid_order                    = array_merge(
+		$renewal_order_detail,
+		array(
+			'user_id'         => '25',
+			'subscription_id' => '122',
+		)
+	);
+	$GLOBALS['order_details'][630] = array_merge( $paid_order, array( 'order_id' => '630' ) );
+	$GLOBALS['order_details'][631] = array_merge(
+		$paid_order,
+		array(
+			'order_id' => '631',
+			'post_id'  => '42',
+		)
+	);
+	$GLOBALS['order_meta'][631]    = array( 'delayed_until' => array( 'meta_value' => $future_next_billing ) );
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][630], '122' );
+	security_assert( json_encode( $paid_change ) === $GLOBALS['umeta'][25]['urm_next_subscription_data'] && isset( $GLOBALS['order_meta'][631]['delayed_until'] ), 'A renewal keeps a paid delayed change' );
+	security_assert( isset( $GLOBALS['umeta'][25]['urm_membership_process']['upgrade'][99] ), 'A renewal keeps the marker of a paid delayed change' );
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][631], '122' );
+	security_assert( 1 === $GLOBALS['upgrade_sub_calls'] && 42 === $GLOBALS['subscriptions'][122]['item_id'], 'A paid delayed change can still be approved after the renewal' );
+
+	// A paid plan zeroed by a coupon is stored as a free payment, but it is not a change to Free.
+	$GLOBALS['umeta'][25]          = array(
+		'urm_membership_process'     => array( 'renew' => array( 42 ) ),
+		'urm_next_subscription_data' => json_encode( array_merge( $paid_change, array( 'payment_method' => 'free' ) ) ),
+	);
+	$GLOBALS['order_details'][632] = array_merge(
+		$paid_order,
+		array(
+			'order_id' => '632',
+			'post_id'  => '42',
+		)
+	);
+	make_runner()->approve_payment_status( $GLOBALS['order_details'][632], '122' );
+	security_assert( isset( $GLOBALS['umeta'][25]['urm_next_subscription_data'] ), 'A renewal keeps a delayed change to a paid plan' );
 
 	// Case 25: An untagged first order of a never-active subscription gets one period, whatever the old marker says.
 	$GLOBALS['actions']            = array();

@@ -447,11 +447,14 @@ class OrderService {
 					delete_user_meta( $user_id, 'urm_next_subscription_data' );
 				}
 
-				// A renewal keeps the member on the paid plan, so the change scheduled for the old period end must not run.
-				$is_schedule_replaced = $is_renewing
+				// A renewal replaces a scheduled change to Free only: a paid change has its own order, marker and gateway schedule.
+				$is_free_change_replaced = $is_renewing
 					&& ! empty( $next_subscription_data['delayed_until'] )
-					&& absint( $next_subscription_data['subscription_id'] ?? 0 ) === absint( $subscription_id );
-				if ( $is_schedule_replaced ) {
+					&& 'free' === ( $next_subscription_data['payment_method'] ?? '' )
+					&& absint( $next_subscription_data['subscription_id'] ?? 0 ) === absint( $subscription_id )
+					// A coupon can make a paid plan's payment method "free" too.
+					&& 'free' === ( json_decode( wp_unslash( $membership_repository->get_single_membership_by_ID( $next_item_id )['meta_value'] ?? '' ), true )['type'] ?? '' );
+				if ( $is_free_change_replaced ) {
 					$this->orders_repository->delete_order_meta(
 						array(
 							'order_id' => $next_order_id,
