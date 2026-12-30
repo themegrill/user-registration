@@ -378,8 +378,6 @@ class UR_AI_Form_Builder {
 			}
 		}
 
-		$dropped = array_intersect( array_map( 'strtolower', $preview['left_out'] ), array_diff( $there, $labels ) );
-
 		// A field that is in the form was not left out, and is not a Pro field.
 		$left_out            = array_values(
 			array_filter(
@@ -399,7 +397,13 @@ class UR_AI_Form_Builder {
 			}
 		}
 
-		$removing = (bool) preg_match( '/\b(remove|delete|drop(?![\s-]*down)|without)\s+((the|my|both|user)\s+)*(\w+\s+and\s+)?(e-?mail|password)\b/i', $request );
+		// Whether the request asks to remove an email or password field that is still in the form.
+		$kept = false;
+
+		if ( preg_match( '/\b(remove|delete|drop(?![\s-]*down)|without)\s+((the|my|both|user)\s+)*(\w+\s+and\s+)?(e-?mail|password)\b(?![\s-]*(confirm|strength))/i', $request, $asked ) ) {
+			$kept = ( false !== stripos( $asked[0], 'mail' ) && in_array( 'user_email', $types, true ) )
+				|| ( false !== stripos( $asked[0], 'password' ) && in_array( 'user_pass', $types, true ) );
+		}
 
 		// Whether the text names a field that was left out.
 		$mentioned = function ( $text ) use ( $left_out ) {
@@ -414,7 +418,7 @@ class UR_AI_Form_Builder {
 			return false;
 		};
 
-		if ( $removing && $dropped ) {
+		if ( $kept ) {
 			$preview['summary'] = __( 'WordPress needs an email and a password to register a user, so I kept them. To skip the password, ask for passwordless registration.', 'user-registration' );
 		} elseif ( preg_match( '/\b([4-9]|four|five|six)[\s-]*columns?\b/i', $request ) ) {
 			/* translators: %d: number of columns used. */

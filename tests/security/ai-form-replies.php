@@ -44,6 +44,12 @@ $form = static function ( $summary, $left_out = array(), $needs = array() ) {
 $reply = Reply_Harness::honest_reply( $form( 'Done.', array( 'email', 'password' ) ), 'remove the email and password fields', $form( '' ) );
 security_assert( array() === $reply['left_out'] && false !== strpos( $reply['summary'], 'so I kept them' ), 'Removing required fields is explained, not called Pro only' );
 
+// The reply is replaced whatever the AI listed as left out.
+foreach ( array( array(), array( 'Passwordless registration' ) ) as $left_out ) {
+	$reply = Reply_Harness::honest_reply( $form( 'Removed the password field.', $left_out ), 'remove the password field', $form( '' ) );
+	security_assert( false !== strpos( $reply['summary'], 'so I kept them' ), 'A password field that stays is not called removed' );
+}
+
 $reply = Reply_Harness::honest_reply( $form( 'Added a phone number field.', array( 'Phone Number' ) ), 'where is the phone field?', $form( '' ) );
 security_assert( 0 === strpos( $reply['summary'], 'I could not add Phone Number' ), 'A field that was not added is not called added' );
 
@@ -71,6 +77,8 @@ foreach ( array(
 	'Sign up form without a phone field, just email and password',
 	'remove the confirm email field',
 	'remove the confirm password field',
+	'remove the password confirmation field',
+	'remove the password strength meter',
 	'remove the phone field and keep email',
 ) as $request ) {
 	$reply = Reply_Harness::honest_reply( $form( 'Done.' ), $request, $form( '' ) );
