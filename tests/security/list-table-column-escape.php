@@ -30,3 +30,16 @@ foreach ( array( 'modules/membership/includes/Admin/Members/MembersListTable.php
 	security_assert( false !== strpos( $source, 'esc_html( $email )' ), 'Escape the email cell in ' . $file );
 	security_assert( 0 === preg_match( '/user_login\s*(<\/a>|\.\s*\'<\/p>)/', $source ), 'Login cell is not printed raw in ' . $file );
 }
+
+function date_i18n( $format, $timestamp ) {
+	return gmdate( $format, $timestamp ); }
+// Registered On cells follow the site format, and a date that cannot be shown is left as stored.
+$GLOBALS['options'] = array(
+	'date_format' => 'd/m/Y',
+	'time_format' => 'H:i',
+);
+eval( security_function( 'includes/functions-ur-core.php', 'ur_format_registered_date' ) );
+security_assert( '22/12/2026 10:08' === ur_format_registered_date( '2026-12-22 10:08:45' ), 'Registration date follows the site format' );
+foreach ( array( '0000-00-00 00:00:00', '', 'not a date' ) as $stored ) {
+	security_assert( ur_format_registered_date( $stored ) === $stored, 'Leave an unusable registration date as stored: "' . $stored . '"' );
+}

@@ -1,6 +1,6 @@
 # Defensive security audit checklists
 
-First-party code audit checklists for Step 1 (Enumerate & audit) of `/security-hunt` in our `user-registration` plugin. Do not skim a file and assume it is safe — verify every applicable invariant below against the actual code path.
+First-party code audit checklists for Step 1 (Enumerate & audit) of `/urm-security-hunt` in our `user-registration` plugin. Do not skim a file and assume it is safe — verify every applicable invariant below against the actual code path.
 
 ## 1. Role & object-ownership matrix (AJAX, REST, Abilities, Previews)
 

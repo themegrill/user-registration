@@ -1,6 +1,7 @@
 ---
 name: security-hunt
-description: Defensive first-party security audit of one User Registration workflow to catch business-logic regressions and confirm each finding with an isolated test. Usage is /security-hunt with a workflow name or all. Never edits production code.
+description: Compatibility alias for /urm-security-hunt. Use only when explicitly invoked as /security-hunt.
+disable-model-invocation: true
 ---
 
-Read and follow `.agents/skills/security-hunt/SKILL.md`.
+Follow .agents/skills/urm-security-hunt/SKILL.md with the original arguments. Resolve tools and references from that canonical directory.
