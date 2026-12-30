@@ -302,20 +302,11 @@ class UR_Admin_Assets {
 		);
 
 		wp_enqueue_script( 'ur-notice', UR()->plugin_url() . '/assets/js/admin/ur-notice' . $suffix . '.js', array(), UR_VERSION, false );
-		wp_localize_script(
-			'ur-notice',
-			'ur_notice_params',
-			array(
-				'ajax_url'               => admin_url( 'admin-ajax.php' ),
-				'important_nonce'        => wp_create_nonce( 'important-nonce' ),
-				'info_nonce'             => wp_create_nonce( 'info-nonce' ),
-				'review_nonce'           => wp_create_nonce( 'review-nonce' ),
-				'allow-usage_nonce'      => wp_create_nonce( 'allow-usage-nonce' ),
-				'survey_nonce'           => wp_create_nonce( 'survey-nonce' ),
-				'promotional_nonce'      => wp_create_nonce( 'promotional-nonce' ),
-				'urm-admin-notice_nonce' => wp_create_nonce( 'urm-admin-notice-nonce' ),
-			)
-		);
+		$notice_params = array( 'ajax_url' => admin_url( 'admin-ajax.php' ) );
+		foreach ( UR_AJAX::DISMISSIBLE_NOTICE_TYPES as $notice_type ) {
+			$notice_params[ $notice_type . '_nonce' ] = wp_create_nonce( $notice_type . '-nonce' );
+		}
+		wp_localize_script( 'ur-notice', 'ur_notice_params', $notice_params );
 
 		wp_localize_script(
 			'ur-enhanced-select',
@@ -472,12 +463,12 @@ class UR_Admin_Assets {
 				'form_has_membership_field'                => check_membership_field_in_form( $form_id ),
 				'paypal_settings'                          => array(
 					'global' => array(
-						'paypal_mode'   => get_option( 'user_registration_global_paypal_mode', 'test' ),
-						'paypal_email'  => get_option( 'user_registration_global_paypal_email_address', get_option( 'admin_email' ) ),
-						'cancel_url'    => get_option( 'user_registration_global_paypal_cancel_url', home_url() ),
-						'return_url'    => get_option( 'user_registration_global_paypal_return_url', wp_login_url() ),
-						'client_id'     => get_option( 'user_registration_global_paypal_client_id', '' ),
-						'client_secret' => get_option( 'user_registration_global_paypal_client_secret', '' ),
+						'paypal_mode'       => get_option( 'user_registration_global_paypal_mode', 'test' ),
+						'paypal_email'      => get_option( 'user_registration_global_paypal_email_address', get_option( 'admin_email' ) ),
+						'cancel_url'        => get_option( 'user_registration_global_paypal_cancel_url', home_url() ),
+						'return_url'        => get_option( 'user_registration_global_paypal_return_url', wp_login_url() ),
+						'client_id'         => get_option( 'user_registration_global_paypal_client_id', '' ),
+						'client_secret_set' => ! empty( get_option( 'user_registration_global_paypal_client_secret', '' ) ),
 					),
 					'form'   => array(
 						'paypal_mode'  => ur_get_single_post_meta( $form_id, 'user_registration_paypal_mode', 'test' ),

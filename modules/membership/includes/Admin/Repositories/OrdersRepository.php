@@ -372,6 +372,36 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	}
 
 	/**
+	 * Latest order for a subscription that belongs to a specific membership plan.
+	 *
+	 * Prefers the newest order of any status for that plan. When the newest overall order is for a
+	 * different plan (e.g. an abandoned upgrade), falls back to the latest completed order for
+	 * this plan so a leftover pending upgrade cannot block reactivation of the current membership.
+	 *
+	 * This matches membership identity only. Callers that grant access still must require
+	 * order status `completed` (or an equivalent gateway confirmation).
+	 *
+	 * @param int $subscription_id Local subscription row ID.
+	 * @param int $item_id         Membership post ID the order must be for.
+	 * @return array Empty when none matches.
+	 */
+	public function get_order_for_subscription_membership( $subscription_id, $item_id ) {
+		$subscription_id = absint( $subscription_id );
+		$item_id         = absint( $item_id );
+
+		if ( ! $subscription_id || ! $item_id ) {
+			return array();
+		}
+
+		$order = $this->get_order_by_subscription( $subscription_id );
+		if ( ! empty( $order['item_id'] ) && absint( $order['item_id'] ) === $item_id ) {
+			return $order;
+		}
+
+		return $this->get_latest_completed_order_by_subscription_and_item( $subscription_id, $item_id );
+	}
+
+	/**
 	 * The row's pending, uncharged PayPal order for one specific plan — not just its latest order overall.
 	 *
 	 * A newer, unrelated pending order for a different plan (an abandoned upgrade/downgrade), or a pending
@@ -576,6 +606,91 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		return ! $result ? array() : $result;
 	}
 
+	/**
+	 * Delete an order, its coupon claim, and its meta.
+	 *
+	 * The claim is settled first, while the marker row still exists. Meta is removed next, and the
+	 * order is kept when that delete fails, because the schema no longer cascades it.
+	 *
+	 * @param int $id Order ID.
+	 * @return bool|int|\mysqli_result|null False when its meta could not be deleted, in which case the order is kept.
+	 * @since 5.3.4
+	 */
+	public function delete( $id ) {
+		$this->settle_coupon_claim( $id, 'failed' );
+
+		if ( false === $this->wpdb()->delete( $this->orders_meta_table, array( 'order_id' => absint( $id ) ) ) ) {
+			return false;
+		}
+
+		return parent::delete( $id );
+	}
+
+	/**
+	 * Delete several orders and their meta, which the schema no longer cascades.
+	 *
+	 * @param string $ids Comma separated order IDs.
+	 * @return bool|int|\mysqli_result|void|null False when nothing was asked for or the orders' meta could not be deleted, in which case no order is deleted.
+	 */
+	public function delete_multiple( $ids ) {
+		$order_ids = array_filter( array_map( 'absint', explode( ',', $ids ) ) );
+
+		if ( empty( $order_ids ) ) {
+			return false;
+		}
+
+		$placeholders = implode( ',', array_fill( 0, count( $order_ids ), '%d' ) );
+
+		if ( false === $this->wpdb()->query( $this->wpdb()->prepare( "DELETE FROM $this->orders_meta_table WHERE order_id IN ($placeholders)", $order_ids ) ) ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- table name is internal and the IDs are prepared placeholders.
+			return false;
+		}
+
+		return parent::delete_multiple( $ids );
+	}
+
+	/**
+	 * Delete every order of a subscription, with their meta.
+	 *
+	 * @param int $subscription_id Subscription ID.
+	 * @return bool False when an order could not be deleted.
+	 */
+	public function delete_by_subscription( $subscription_id ) {
+		return $this->delete_matching( 'subscription_id', $subscription_id );
+	}
+
+	/**
+	 * Delete every order of a user, with their meta.
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool False when an order could not be deleted.
+	 */
+	public function delete_by_user( $user_id ) {
+		return $this->delete_matching( 'user_id', $user_id );
+	}
+
+	/**
+	 * Delete the orders whose column equals the value; the column is always a literal from the callers above.
+	 *
+	 * @param string $column Orders table column.
+	 * @param int    $value  Value to match.
+	 * @return bool False as soon as an order could not be deleted.
+	 */
+	private function delete_matching( $column, $value ) {
+		$order_ids = $this->wpdb()->get_col( $this->wpdb()->prepare( "SELECT ID FROM {$this->table} WHERE {$column} = %d", absint( $value ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- table and column are internal literals.
+
+		if ( '' !== $this->wpdb()->last_error ) {
+			return false;
+		}
+
+		foreach ( $order_ids as $order_id ) {
+			if ( false === $this->delete( $order_id ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
 	public function delete_order_meta( $conditions ) {
 		$result = $this->wpdb()->delete( $this->orders_meta_table, $conditions );
 		return ! $result ? array() : $result;
@@ -671,21 +786,6 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		if ( $deleted && 'completed' !== $status && function_exists( 'ur_release_coupon_usage' ) ) {
 			ur_release_coupon_usage( $claim['meta_value'] );
 		}
-	}
-
-	/**
-	 * Delete an order, first giving back any coupon use it still holds.
-	 *
-	 * An order that still has its claim marker never finished, so deleting it must not strand the use.
-	 *
-	 * @param int $id Order ID.
-	 * @return bool|int|\mysqli_result|null
-	 * @since 5.3.4
-	 */
-	public function delete( $id ) {
-		$this->settle_coupon_claim( $id, 'failed' );
-
-		return parent::delete( $id );
 	}
 
 	/**

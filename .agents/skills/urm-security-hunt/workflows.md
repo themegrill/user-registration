@@ -1,13 +1,13 @@
-# Workflows for /security-hunt
+# Workflows for /urm-security-hunt
 
-Each workflow lists starting entry points and core invariants. Always run the live `git grep` enumeration in `.agents/skills/security-hunt/SKILL.md` first so newly added handlers are never missed.
+Each workflow lists starting entry points and core invariants. Always run the live `git grep` enumeration in `.agents/skills/urm-security-hunt/SKILL.md` first so newly added handlers are never missed.
 
 ## membership
 
 Payments, plans, coupons, upgrades, webhooks, returns, cron, backfill.
 
 - Starting entry points: `modules/membership/includes/AJAX.php`, `modules/payment-history/AJAX.php`, `modules/membership/includes/Admin/Services/MembershipService.php`, `modules/membership/includes/Admin/Services/SubscriptionService.php`, `modules/membership/includes/Admin/Services/UpgradeMembershipService.php`, `modules/membership/includes/Admin/Services/Stripe/StripeService.php`, `modules/membership/includes/Admin/Services/Paypal/PaypalService.php`, `modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php`, `modules/membership/includes/Admin/Services/PaymentGatewaysWebhookActions.php` (including `handle_membership_paypal_ipn` and `handle_paypal_redirect_response`), `modules/membership/includes/Crons.php`, `modules/masteriyo/includes/Frontend.php`.
-- Reference: `.agents/skills/ur-security/references/membership-payments.md`.
+- Reference: `.agents/skills/urm-security/references/membership-payments.md`.
 - Invariants: server-side plan, price, and coupon; signature verified before state change; replay and out-of-order events are no-ops; refusal and pending do not grant a role; `urm_pending_role` is applied only for `active` or `trial`; public AJAX stays bound to the pending member.
 
 ## content-restriction
@@ -15,7 +15,7 @@ Payments, plans, coupons, upgrades, webhooks, returns, cron, backfill.
 Access rules, legacy options, drip, and every delivery channel.
 
 - Starting entry points: `modules/content-restriction/functions-urcr-core.php` (`urcr_is_content_access_granted`, `urcr_is_content_drip_pending`), `modules/content-restriction/class-urcr-frontend.php`, `modules/content-restriction/class-urcr-rest-restriction.php`, `modules/content-restriction/class-urcr-syndication-restriction.php`, `modules/content-restriction/class-urcr-ajax.php`, `modules/content-restriction/includes/RestApi/`, `modules/content-drip/includes/Frontend.php`.
-- Reference: `.agents/skills/ur-security/references/content-restriction.md`.
+- Reference: `.agents/skills/urm-security/references/content-restriction.md`.
 - Invariants: one decision function; module switch off means allow; any channel not calling the decision function is a bypass; no cross-blog or re-entrant excerpt cache leak.
 
 ## auth
@@ -44,7 +44,7 @@ Profile pictures, temp uploads, crypto, public directories.
 REST, AJAX, abilities, AI Connect, builders, shortcodes, list tables, settings notices.
 
 - Starting entry points: `includes/class-ur-ajax.php`, `includes/RestApi/class-ur-rest-api.php`, `includes/Analytics/Controllers/V1/AnalyticsController.php`, `includes/class-ur-abilities.php`, `includes/class-ur-abilities-guard.php`, `includes/class-ur-abilities-connect.php`, `includes/shortcodes/`, `includes/3rd-party/DiviBuilder/`, `modules/content-restriction/class-urcr-abilities.php`, `modules/payment-history/Abilities.php`.
-- Reference: `.agents/skills/ur-security/references/contracts-and-ecosystem.md`.
+- Reference: `.agents/skills/urm-security/references/contracts-and-ecosystem.md`.
 - Invariants: real `permission_callback`; abilities use `UR_Abilities_Guard` and cannot toggle protected payment modules; Application Password issuance (`class-ur-abilities-connect.php`) strictly requires admin capability + nonce; shortcode and help-tip output escaped.
 
 ## Cross-workflow chains (always check)
@@ -56,4 +56,4 @@ REST, AJAX, abilities, AI Connect, builders, shortcodes, list tables, settings n
 
 ## all
 
-Run the six workflows above in **separate subagents or sessions** (one per workflow) so context never exhausts. File a cross-workflow bug under the workflow whose entry point performs the write.
+Process the six workflows above independently and keep a compact coverage ledger. Use separate sessions only when needed to keep context bounded; avoid repeating source checks. File a cross-workflow bug under the workflow whose entry point performs the write.
