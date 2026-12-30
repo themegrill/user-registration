@@ -71,7 +71,8 @@ security_assert( 0 === preg_match( '/1\s*===\s*\(int\)[^;]*urm_is_payment_retryi
 // PayPal does the same, but reads the counter before the renewal clears it and never mails after a completed payment.
 $paypal  = (string) file_get_contents( $services . 'Paypal/PaypalService.php' );
 $read_at = strpos( $paypal, '$retry_attempts = intval(' );
-$renewal = strpos( $paypal, 'update_subscription_data_for_renewal(', (int) $read_at - 2000 );
+// The recurring branch's renewal; the first-payment branch renews earlier in the file and returns before the counter is read.
+$renewal = strpos( $paypal, "if ( \$is_renewing && 'completed' === \$payment_status )" );
 security_assert( false !== $read_at && false !== $renewal && $read_at < $renewal, 'PayPal reads the retry counter before the renewal clears it' );
 security_assert( false !== strpos( $paypal, "1 <= \$retry_attempts && 'completed' !== \$payment_status" ), 'PayPal sends the retry-failed email on every failed attempt but not after a completed payment' );
 security_assert( false !== strpos( $paypal, "if ( \$is_renewing && 'completed' === \$payment_status )" ), 'PayPal renews, and so clears the counter, only on a completed payment' );

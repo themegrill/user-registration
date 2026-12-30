@@ -15,6 +15,10 @@ namespace WPEverest\URMembership\Admin\Services {
 		public static function __callStatic( $name, $args ) {
 			$GLOBALS['log_codes'][] = $args[2]['error_code'] ?? $name; }
 	}
+	class SubscriptionService {
+		public function update_subscription_data_for_renewal( $subscription, $metas ) {
+			$GLOBALS['renewed'][] = $subscription['ID']; }
+	}
 	class EmailService {
 		public function send_email( $data, $type ) {
 			$GLOBALS['emails'][]   = $type;
@@ -48,7 +52,10 @@ namespace {
 
 	class DoubleRepo {
 		public function __call( $name, $args ) {
-			if ( 'update' === $name ) {
+			if ( 'update_if_status_matches' === $name ) {
+				$GLOBALS['guarded'][] = $args[2]; }
+			if ( 'update' === $name || 'update_if_status_matches' === $name ) {
+				$args = array_slice( $args, 0, 2 );
 				$GLOBALS['updates'][]  = $args;
 				$GLOBALS['sequence'][] = isset( $args[1]['subscription_id'] ) ? 'store_id' : 'update';
 				return 1; }
@@ -59,7 +66,7 @@ namespace {
 	}
 
 	eval(
-		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; class IpnHarness { public $members_orders_repository, $members_subscription_repository, $membership_repository, $orders_repository;'
+		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\EmailService; use WPEverest\URMembership\Admin\Services\SubscriptionService; class IpnHarness { public $members_orders_repository, $members_subscription_repository, $membership_repository, $orders_repository;'
 		. 'public function validate_ipn( $mode ) { return true; }'
 		. 'public function handle_upgrade_for_paypal( $member_id, $subscription_id ) { $GLOBALS["upgraded"][] = array( $member_id, $subscription_id ); $GLOBALS["sequence"][] = "upgrade"; }'
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/PaypalService.php', 'handle_membership_paypal_ipn' )
@@ -95,6 +102,8 @@ namespace {
 		$GLOBALS['log_codes']                     = array();
 		$GLOBALS['emails']                        = array();
 		$GLOBALS['sequence']                      = array();
+		$GLOBALS['guarded']                       = array();
+		$GLOBALS['renewed']                       = array();
 		$GLOBALS['actions']                       = array();
 		$GLOBALS['process']                       = $override['process'] ?? array(
 			'upgrade' => array(
@@ -116,14 +125,14 @@ namespace {
 						'type'             => $override['type'] ?? 'subscription',
 						'amount'           => '20',
 						'payment_gateways' => array( 'paypal' => array( 'email' => MERCHANT ) ),
-					)
+					) + ( $override['metas'] ?? array() )
 				),
 				'post_title' => 'Gold',
 			),
 			'get_subscription_data_by_subscription_id' => array(
 				'ID'              => 3,
 				'item_id'         => $override['row_item'] ?? 7,
-				'status'          => 'active',
+				'status'          => $override['row_status'] ?? 'active',
 				'subscription_id' => $override['paypal_id'] ?? 'I-OLD',
 			),
 		);
@@ -157,8 +166,8 @@ namespace {
 	$writes = deliver_ipn( $signup );
 	security_assert( ! in_array( 'IPN_CUSTOM_MISMATCH', $GLOBALS['log_codes'], true ), 'The signup IPN of an upgrade the site started is accepted' );
 	security_assert( in_array( array( '3', array( 'subscription_id' => 'I-NEW' ) ), $writes, true ), 'The upgrade signup IPN stores the new PayPal subscription ID' );
-	// A payment handled in between must not find a completed order that has no id yet.
-	security_assert( array( 'store_id', 'claim' ) === array_slice( $GLOBALS['sequence'], 0, 2 ), 'The signup IPN stores the PayPal subscription ID before it completes the order' );
+	// The signup carries no payment, so with money due it only links the PayPal subscription.
+	security_assert( array( array( '3', array( 'subscription_id' => 'I-NEW' ) ) ) === $writes && array( 'store_id' ) === $GLOBALS['sequence'], 'A signup with money due only stores the PayPal subscription ID' );
 	security_assert( array() === $GLOBALS['upgraded'], 'The upgrade signup IPN does not switch the plan before a payment' );
 
 	// The signup IPN already stored the new id and completed the order; the payment for that id must still be accepted.
@@ -240,6 +249,65 @@ namespace {
 		}
 	}
 
+	// A trial, a scheduled change or a full discount has nothing due, so no payment will follow to settle it.
+	$nothing_due = array( 'order' => array( 'total_amount' => '0.00' ) );
+	deliver_ipn( $signup, $nothing_due );
+	// A payment handled in between must not find a completed order that has no id yet.
+	security_assert( array( 'store_id', 'claim' ) === array_slice( $GLOBALS['sequence'], 0, 2 ), 'A signup with nothing due stores the PayPal subscription ID before it completes the order' );
+
+	// A one-time membership bought with a recurring team plan is billed as a subscription.
+	$team   = array(
+		'type'      => 'paid',
+		'custom'    => '7-9-0-3-6',
+		'order'     => array( 'item_id' => 7 ),
+		'process'   => array( 'upgrade' => array() ),
+		'paypal_id' => '',
+	);
+	$writes = deliver_ipn( $signup, $team );
+	security_assert( array( array( '3', array( 'subscription_id' => 'I-NEW' ) ) ) === $writes && array() === $GLOBALS['emails'] && array() === $GLOBALS['actions'], 'A signup alone does not settle or activate a one-time membership on a recurring team plan' );
+
+	// The signup no longer settles the order, so a first payment handled on a later day still has to.
+	$late      = array_merge( $payment, array( 'payment_date' => ( new DateTime( '-2 days', new DateTimeZone( 'America/Los_Angeles' ) ) )->format( 'H:i:s M d, Y T' ) ) );
+	$writes    = deliver_ipn( $late, array( 'paypal_id' => 'I-NEW' ) + $team );
+	$activated = array(
+		'status'          => 'active',
+		'start_date'      => date( 'Y-m-d 00:00:00' ),
+		'subscription_id' => 'I-NEW',
+	);
+	security_assert( in_array( array( 6, $completed ), $writes, true ) && in_array( array( '3', $activated ), $writes, true ), 'A late first payment completes the pending checkout and activates the membership' );
+	security_assert( array( 'payment_successful', 'payment_successful_admin' ) === $GLOBALS['emails'], 'A late first payment sends the checkout emails' );
+
+	$writes = deliver_ipn( $late, array( 'paypal_id' => 'I-NEW', 'row_status' => 'canceled' ) + $team );
+	security_assert( array() === $writes && array() === $GLOBALS['emails'], 'A late first payment does not reactivate a canceled membership' );
+
+	// The upgrade itself cancels the old PayPal subscription before checkout, so its row reads canceled.
+	$upgrade_row = array(
+		'paypal_id'  => 'I-NEW',
+		'row_status' => 'canceled',
+	);
+	$writes      = deliver_ipn( $late, $upgrade_row );
+	security_assert( in_array( array( 6, $completed ), $writes, true ) && array( array( '9', '3' ) ) === $GLOBALS['upgraded'], 'A late upgrade payment completes the order although the old subscription was canceled' );
+	security_assert( array( 'payment_successful', 'payment_successful_admin' ) === $GLOBALS['emails'], 'A late upgrade payment sends the checkout emails' );
+
+	deliver_ipn( $late, array( 'paypal_id' => 'I-NEW' ) + $team );
+	security_assert( array( 'active' ) === $GLOBALS['guarded'], 'A late activation applies only while the status is still the one read' );
+
+	// The plan's duration drives the next billing date, so a renewal paid late must still move it.
+	$late_renewal = array(
+		'custom'  => '7-9-0-3-6',
+		'order'   => array( 'item_id' => 7 ),
+		'process' => array(
+			'upgrade' => array(),
+			'renew'   => array( 7 ),
+		),
+		'metas'   => array( 'subscription' => array( 'value' => 1, 'duration' => 'month' ) ),
+	);
+	deliver_ipn( $late, $late_renewal );
+	security_assert( array( 3 ) === $GLOBALS['renewed'], 'A renewal payment that settles the checkout moves the billing dates' );
+
+	$writes = deliver_ipn( $late, array( 'custom' => '7-9-0-3-0', 'paypal_id' => '' ) + $team );
+	security_assert( in_array( array( 6, $completed ), $writes, true ), 'A late first payment from the login payment link, which names no order, still settles the checkout' );
+
 	// Whichever notice settles the checkout sends its emails, once.
 	$checkouts = array(
 		'new signup' => array(
@@ -253,6 +321,8 @@ namespace {
 	foreach ( $checkouts as $label => $checkout ) {
 		foreach ( array( $signup, $payment ) as $fields ) {
 			$type = $fields['txn_type'];
+			// A signup settles only a checkout with nothing due.
+			$checkout['order'] = array_merge( $checkout['order'] ?? array(), array( 'total_amount' => 'subscr_signup' === $type ? '0.00' : '15' ) );
 			deliver_ipn( $fields, $checkout );
 			security_assert( array( 'payment_successful', 'payment_successful_admin' ) === $GLOBALS['emails'] && array( 'urm_member_registered' ) === $GLOBALS['actions'], "The first notice of a {$label} sends the checkout emails: {$type}" );
 

@@ -972,6 +972,21 @@ class PaypalService {
 				$this->members_subscription_repository->update( $subscription_id, array( 'subscription_id' => $incoming_paypal_id ) );
 			}
 
+			// A signup is not a payment: while money is due, only the payment notice may settle the order.
+			if ( empty( $ipn_error ) && 'subscr_signup' === $txn_type && (float) ( $latest_order['total_amount'] ?? 0 ) > 0 ) {
+				PaymentGatewayLogging::log_general(
+					'paypal',
+					'Signup linked to the order, waiting for the payment',
+					'info',
+					array(
+						'event_type' => 'signup_awaiting_payment',
+						'member_id'  => $member_id,
+						'order_id'   => $latest_order['ID'],
+					)
+				);
+				return;
+			}
+
 			// Two IPNs can both pass the checks above; only the one that moves the order out of pending fulfils it.
 			if ( empty( $ipn_error ) && ! $this->members_orders_repository->complete_pending_order( $latest_order['ID'], sanitize_text_field( $data['txn_id'] ?? '' ) ) ) {
 				return;
@@ -1095,8 +1110,10 @@ class PaypalService {
 		$payment_date = \DateTime::createFromFormat( 'H:i:s M d, Y T', $data['payment_date'] ?? date( 'Y-m-d' ), new \DateTimeZone( 'PDT' ) );
 
 		$payment_date = $payment_date->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d' );
-		// handle first ipn of the day appart from the signup ipn.
-		if ( 'subscr_payment' === $txn_type && $payment_date == date( 'Y-m-d' ) ) {
+		// A late payment settles a pending checkout but never revives a canceled membership, except the upgrade's own cancel.
+		// The login payment link names no order, so its checkout is the member's newest one.
+		$is_late_first_payment = self::is_pending_paypal_subscription_order( empty( $custom[4] ) ? $latest_order : $bound_order ) && ( $upgrade_bound || 'canceled' !== ( $subscription['status'] ?? '' ) );
+		if ( 'subscr_payment' === $txn_type && ( gmdate( 'Y-m-d' ) === $payment_date || $is_late_first_payment ) ) {
 			$first_payment_status = strtolower( $data['payment_status'] ?? '' );
 
 			if ( 'completed' !== $first_payment_status ) {
@@ -1159,7 +1176,17 @@ class PaypalService {
 			if ( '' !== $incoming_paypal_id && ( $may_bind_new_id || empty( $subscription['subscription_id'] ) ) ) {
 				$first_payment_update['subscription_id'] = $incoming_paypal_id;
 			}
-			$this->members_subscription_repository->update( $subscription_id, $first_payment_update );
+			if ( $is_late_first_payment ) {
+				// A cancel can land while PayPal verifies this notice, so the write applies only if the status is unchanged.
+				$this->members_subscription_repository->update_if_status_matches( $subscription_id, $first_payment_update, $subscription['status'] ?? '' );
+			} else {
+				$this->members_subscription_repository->update( $subscription_id, $first_payment_update );
+			}
+			// A renewal paid here never reaches the recurring branch below, so its billing dates move here.
+			$is_renewing = ! empty( $membership_process['renew'] ) && in_array( $membership_id, $membership_process['renew'] );
+			if ( $is_renewing && ! empty( $membership_metas['subscription']['value'] ) ) {
+				( new SubscriptionService() )->update_subscription_data_for_renewal( $subscription, $membership_metas );
+			}
 			PaymentGatewayLogging::log_transaction_success(
 				'paypal',
 				'Subscriber first IPN successful',
