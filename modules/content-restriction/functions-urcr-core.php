@@ -833,8 +833,11 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 
 			$is_whole_site_restriction = urcr_is_whole_site_restricted();
 
+			// Restriction settings saved on the post itself replace the rules, and those have no preview. A placeholder that stands in for a list has no text to preview.
+			$has_preview = 'preview' === $paywall['style'] && $target_post instanceof WP_Post && ! ur_string_to_bool( get_post_meta( $target_post->ID, 'urcr_meta_override_global_settings', true ) );
+
 			$preview = '';
-			if ( 'preview' === $paywall['style'] && ! $is_whole_site_restriction && $target_post->ID > 0 ) {
+			if ( $has_preview && ! $is_whole_site_restriction ) {
 				if ( ! urcr_is_main_singular( $target_post->ID ) ) {
 					$target_post->post_content = urcr_build_paywall_teaser( $target_post );
 					$target_post->post_excerpt = '';

@@ -68,6 +68,16 @@ function is_main_query() {
 	return ! empty( $GLOBALS['is_main_query'] ); }
 function get_queried_object_id() {
 	return $GLOBALS['queried_object_id'] ?? 0; }
+function apply_shortcodes( $text ) {
+	return $text; }
+function wp_login_url() {
+	return 'login'; }
+function wp_registration_url() {
+	return 'register'; }
+function urcr_paywall_meter_allows( $paywall, $post_id ) {
+	return false; }
+function urcr_get_template( $name, $args = array() ) {
+	echo $args['message']; } // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Test double.
 
 eval( security_function( 'modules/content-restriction/functions-urcr-core.php', 'urcr_is_allow_access' ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 function ur_string_to_bool( $value ) {
@@ -89,7 +99,7 @@ function urcr_build_paywall_teaser( $post ) {
 	// A block inside the teaser can ask for the same post again.
 	urcr_get_paywall_teaser( $post->ID );
 	return "<p>Teaser {$post->ID}.</p>"; }
-foreach ( array( 'urcr_paywall_teaser_posts', 'urcr_get_paywall_teaser', 'urcr_find_paywall_teaser', 'urcr_get_paywall_settings', 'urcr_is_main_singular', 'urcr_get_paywall_teaser_excerpt' ) as $name ) {
+foreach ( array( 'urcr_apply_content_restriction', 'urcr_paywall_teaser_posts', 'urcr_get_paywall_teaser', 'urcr_find_paywall_teaser', 'urcr_get_paywall_settings', 'urcr_is_main_singular', 'urcr_get_paywall_teaser_excerpt' ) as $name ) {
 	eval( security_function( 'modules/content-restriction/functions-urcr-core.php', $name ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 }
 require dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-syndication-restriction.php';
@@ -215,6 +225,16 @@ foreach ( array(
 	security_assert( '' === URCR_Syndication_Restriction::filter_excerpt( 'Secret excerpt', $id ), "$name has no teaser excerpt" );
 	security_assert( false !== strpos( $list_content( $id ), 'Members only.' ), "$name keeps the restriction message" );
 }
+// Blog home and archives run the rules on each post of the main loop.
+$own_settings = new WP_Post( 14 );
+urcr_apply_content_restriction( $preview_rule['actions'], $own_settings );
+security_assert( 'Members only.' === $own_settings->post_content, 'An archive shows only the card for a post with its own restriction settings' );
+security_assert( '' === URCR_Syndication_Restriction::filter_excerpt( 'Secret excerpt', 14 ), 'An archive keeps no teaser for that post' );
+
+$placeholder = (object) array( 'ID' => 17 );
+urcr_apply_content_restriction( $preview_rule['actions'], $placeholder );
+security_assert( 'Members only.' === $placeholder->post_content, 'The placeholder of a restricted Posts page shows the card' );
+
 security_assert( 'Secret body' === $list_content( 16 ), 'A visitor with access gets the full post in a list' );
 $GLOBALS['whole_site'] = true;
 security_assert( '' === URCR_Syndication_Restriction::filter_excerpt( 'Secret excerpt', 17 ), 'No teaser while the whole site is restricted' );
