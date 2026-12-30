@@ -125,9 +125,9 @@ eval( // phpcs:ignore Squiz.PHP.Eval.Discouraged
 			security_assert( "on" === $this->trial( "stripe", false ), "A first purchase of a trial plan is still recorded as a trial" );
 			security_assert( "420.00" === $this->total( "stripe", true ), "A manual Stripe renewal of a trial plan is recorded at full price, as Stripe charges it" );
 			security_assert( "0.00" === $this->total( "stripe", false ), "A first purchase of a trial plan is still recorded at 0" );
-			security_assert( "0.00" === $this->total( "paypal", true ), "A PayPal renewal keeps its trial and stays at 0" );
+			security_assert( "420.00" === $this->total( "paypal", true ), "A PayPal renewal starts no new trial and is recorded at full price" );
 			$GLOBALS["renewal_behaviour"] = "automatic";
-			security_assert( "0.00" === $this->total( "stripe", true ), "An automatic Stripe renewal keeps its trial and stays at 0" );
+			security_assert( "420.00" === $this->total( "stripe", true ), "An automatic Stripe renewal starts no new trial and is recorded at full price" );
 		}
 	}'
 );
