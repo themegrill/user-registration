@@ -28,8 +28,9 @@ class SubscriptionService {
 		return ( new DateTime( $start ) )->modify( "+{$value} {$period}" )->format( 'Y-m-d' );
 	}
 	public function update_subscription_data_for_renewal( $subscription, $metas ) {
-		$GLOBALS['renewals'][]  = $subscription['sub_id'];
-		$GLOBALS['sequence'][] = 'renewal';
+		$GLOBALS['renewals'][]               = $subscription['ID'];
+		$GLOBALS['renewal_has_billing_date'] = isset( $subscription['next_billing_date'] );
+		$GLOBALS['sequence'][]               = 'renewal';
 	}
 }
 class OrderService {
@@ -55,6 +56,7 @@ class SubscriptionRepositoryDouble {
 	public $row;
 	public function get_membership_by_subscription_id( $id, $secondary = false ) {
 		return array(
+			'ID'      => 12,
 			'user_id' => 76,
 			'item_id' => 12,
 			'sub_id'  => 7,
@@ -62,7 +64,7 @@ class SubscriptionRepositoryDouble {
 		);
 	}
 	public function retrieve( $id ) {
-		return $this->row;
+		return $this->row + array( 'ID' => $id, 'user_id' => 76, 'item_id' => 12, 'start_date' => '2026-10-08 00:00:00', 'next_billing_date' => '2026-10-08 00:00:00' );
 	}
 	public function update( $id, $data ) {
 		$GLOBALS['sequence'][] = 'dates';
@@ -90,6 +92,9 @@ function wp_die() {
 }
 function urm_get_membership_process( $member_id ) {
 	return $GLOBALS['membership_process'];
+}
+function urm_get_renewal_behaviour( $member_id, $subscription_id = 0 ) {
+	return $GLOBALS['renewal_behaviour'] ?? 'automatic';
 }
 
 $stripe_service = 'modules/membership/includes/Admin/Services/Stripe/StripeService.php';
@@ -130,6 +135,7 @@ $deliver = function ( $row, $invoice = array(), $options = array() ) {
 	$GLOBALS['unlinked_order']     = $options['unlinked'] ?? false;
 	$GLOBALS['existing_order']     = $options['order'] ?? array();
 	$GLOBALS['membership_process'] = empty( $options['renewing'] ) ? array() : array( 'renew' => array( 12 ) );
+	$GLOBALS['renewal_behaviour']  = $options['behaviour'] ?? 'automatic';
 
 	$service                                       = new StripeReplayHarness();
 	$service->members_subscription_repository      = new SubscriptionRepositoryDouble();
@@ -249,7 +255,7 @@ security_assert( array() === $writes, 'A redelivered invoice without a billing p
 // 15a. A failed order for the PaymentIntent is not proof the payment was applied: the success webhook recovers it.
 $writes = $deliver( $due, array(), array( 'order' => array( 'ID' => 55, 'status' => 'failed' ) ) );
 security_assert( 1 === count( $writes ) && '2026-11-08 00:00:00' === $writes[0]['expiry_date'], 'A success webhook for a failed order extends the subscription' );
-security_assert( array( array( 'status' => 'active' ) ) === $deliver( $renewed, array(), array( 'order' => array( 'ID' => 55, 'status' => 'failed' ), 'renewing' => true ) ) && array( 7 ) === $GLOBALS['renewals'], 'A failed order does not make the success webhook a replay' );
+security_assert( 'active' === $deliver( $renewed, array(), array( 'order' => array( 'ID' => 55, 'status' => 'failed' ), 'renewing' => true ) )[0]['status'] && array( 7 ) === $GLOBALS['renewals'], 'A failed order does not make the success webhook a replay' );
 
 // 15b. A line without a period start cannot anchor a billing period, so it is not trusted for a 1970 start date.
 $writes = $deliver( $renewed, array( 'lines' => array( 'data' => array( array( 'period' => array( 'end' => PERIOD_END ) ) ) ) ) );
@@ -269,9 +275,16 @@ $writes = $deliver(
 );
 security_assert( '2026-11-08 00:00:00' === $writes[0]['expiry_date'], 'The recurring line decides the new expiry' );
 
-// 17. The renewal bookkeeping stamps dates from today, so the invoice's period is written after it and wins.
-$deliver( $due, array(), array( 'renewing' => true ) );
+// 17. An automatic renewal still lets the invoice period win over the dates the renewal books from today.
+$writes = $deliver( $due, array(), array( 'renewing' => true ) );
 security_assert( array( 'renewal', 'dates' ) === $GLOBALS['sequence'], 'The invoice dates are written after the renewal bookkeeping' );
+security_assert( '2026-11-08 00:00:00' === $writes[0]['expiry_date'], 'An automatic renewal still takes its expiry from the invoice period' );
+
+// 17b. A manual renewal keeps the days already paid for. The renewal books those dates; the shorter invoice period must not replace them.
+$writes = $deliver( $due, array(), array( 'renewing' => true, 'behaviour' => 'manual' ) );
+security_assert( array( 7 ) === $GLOBALS['renewals'] && true === $GLOBALS['renewal_has_billing_date'], 'A manual renewal is booked on the subscription row, which has the current billing date' );
+security_assert( ! isset( $writes[0]['expiry_date'] ) && ! isset( $writes[0]['start_date'] ) && ! isset( $writes[0]['next_billing_date'] ), 'A manual renewal does not replace the booked expiry with the invoice period' );
+security_assert( 'active' === $writes[0]['status'], 'A manual renewal still activates the subscription' );
 
 // 18. An order the registration saved before the PaymentIntent was known is linked, not duplicated, and no "order created" log is written.
 	$deliver( $due, array(), array( 'unlinked' => array( 'ID' => 41, 'transaction_id' => '', 'trial_status' => 'off', 'payment_method' => 'stripe' ) ) );
@@ -279,3 +292,15 @@ security_assert( array() === $GLOBALS['orders_created'], 'An unlinked registrati
 security_assert( array() === array_filter( $GLOBALS['general_logs'], function ( $log ) { return false !== strpos( $log, 'renewal_order_created' ); } ), 'No order-created log when no order was created' );
 $deliver( $due );
 security_assert( 1 === count( array_filter( $GLOBALS['general_logs'], function ( $log ) { return false !== strpos( $log, 'renewal_order_created' ); } ) ), 'The order-created log is written when an order is created' );
+
+// 19. The renewal is stamped on the subscription row itself: the plan-joined lookup row carries the plan's ID, so passing it would rewrite another member's row.
+$deliver( $due, array(), array( 'renewing' => true ) );
+security_assert( array( 7 ) === $GLOBALS['renewals'] && true === $GLOBALS['renewal_has_billing_date'], 'The renewal receives the subscription row, not the plan-joined lookup row' );
+
+// 20. A renewal whose invoice period is already stored must not leave the roll-forward behind: the stored dates are written back.
+$writes = $deliver( $renewed + array( 'next_billing_date' => '2026-11-08 00:00:00', 'start_date' => '2026-10-08 00:00:00' ), array(), array( 'renewing' => true ) );
+security_assert( 1 === count( $writes ) && '2026-11-08 00:00:00' === $writes[0]['expiry_date'] && '2026-11-08 00:00:00' === $writes[0]['next_billing_date'] && '2026-10-08 00:00:00' === $writes[0]['start_date'], 'A renewal that does not extend the stored period keeps the stored dates' );
+
+// 21. When the invoice does extend the period, its dates win over the restored ones.
+$writes = $deliver( $due + array( 'next_billing_date' => '2026-10-08 00:00:00' ), array(), array( 'renewing' => true ) );
+security_assert( '2026-11-08 00:00:00' === $writes[0]['expiry_date'] && '2026-10-08 00:00:00' === $writes[0]['start_date'], 'The invoice period still wins when it extends access' );
