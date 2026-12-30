@@ -132,7 +132,7 @@ foreach ( array( 'ur_check_module_activation' => 'true', 'get_post_type' => '"ur
 		eval( "function $name() { return $value; }" );
 	}
 }
-eval( 'class RenewRequest { public static ' . security_function( 'modules/membership/includes/AJAX.php', 'renew_membership' ) . ' }' );
+eval( 'class RenewRequest { public static ' . security_function( 'modules/membership/includes/AJAX.php', 'renew_membership' ) . ' private static ' . security_function( 'modules/membership/includes/AJAX.php', 'get_renewable_team_id' ) . ' }' );
 eval( 'class RenewCheckout { public ' . security_function( 'modules/membership/includes/Admin/Services/MembershipService.php', 'fetch_membership_details_from_intended_actions' ) . ' public function prepare_single_membership_data( $membership ) { return $membership; } }' );
 
 /** A subscription whose term started $elapsed days ago and lasts 100 days. */
