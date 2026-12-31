@@ -57,6 +57,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 $core = 'modules/content-restriction/functions-urcr-core.php';
 eval( security_function( $core, 'urcr_is_access_rule_enabled' ) );
 eval( security_function( $core, 'urcr_is_action_specified' ) );
+eval( security_function( $core, 'urcr_normalize_taxonomy_target' ) );
 eval( security_function( $core, 'urcr_is_target_post' ) );
 
 $frontend = 'modules/content-restriction/class-urcr-frontend.php';
