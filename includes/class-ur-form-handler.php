@@ -771,7 +771,8 @@ class UR_Form_Handler {
 			$result = UR_Shortcode_My_Account::retrieve_password();
 
 			if ( true === $result ) {
-				wp_redirect(
+				// The default target is REQUEST_URI, which can name another host.
+				wp_safe_redirect(
 					add_query_arg(
 						'reset-link-sent',
 						'true',
