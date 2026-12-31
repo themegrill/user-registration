@@ -44,19 +44,19 @@ function ur_cross_promotions( $promotions ) {
 		'texts'       => array(
 			'new'     => array(
 				'title'   => __( 'Try Everest Forms for your next form', 'user-registration' ),
-				'message' => __( 'From the team behind User Registration. Build contact, booking and feedback forms by drag and drop.', 'user-registration' ),
+				'message' => __( 'From the team behind User Registration. Build contact, booking and feedback forms by drag and drop. Going Pro? Get <strong>20% off</strong>.', 'user-registration' ),
 			),
 			'upgrade' => array(
-				'title'   => __( 'You already use two of our plugins.', 'user-registration' ),
-				'message' => __( 'Everest Forms Pro adds multi-step forms, PDF copies of entries and more integrations.', 'user-registration' ),
+				'title'   => __( 'You already use two of our plugins. Here\'s a thank-you.', 'user-registration' ),
+				'message' => __( 'Get <strong>20% off Everest Forms Pro</strong>. It adds multi-step forms, PDF copies of entries and more integrations.', 'user-registration' ),
 			),
 			'gift'    => array(
 				'title'   => __( 'Your User Registration license includes a gift: 1 year of Everest Forms Pro', 'user-registration' ),
 				'message' => __( 'Build contact, payment and multi-step forms next to your member sign-ups. <strong>Free for one year, for one site.</strong>', 'user-registration' ),
 			),
 		),
-		// Add 'coupon' and 'claim_url' here once they are approved. See the phase 2 guide.
-		'pro_url'     => 'https://everestforms.net/pricing/',
+		// The page applies the discount, so no code is needed here and the offer can change without a release.
+		'pro_url'     => 'https://everestforms.net/team-offer/',
 		'utm'         => array(
 			'campaign' => 'cross-promo-evf',
 			'medium'   => defined( 'UR_PRO_ACTIVE' ) && UR_PRO_ACTIVE ? 'urm-pro-notice' : 'urm-free-notice',
@@ -66,7 +66,7 @@ function ur_cross_promotions( $promotions ) {
 			'install'  => __( 'Install Free Version', 'user-registration' ),
 			'try'      => __( 'Try the Free Version', 'user-registration' ),
 			'activate' => __( 'Activate', 'user-registration' ),
-			'pro'      => __( 'See Pro Plans', 'user-registration' ),
+			'pro'      => __( 'Get 20% Off Pro', 'user-registration' ),
 			'claim'    => __( 'Claim My Free Year', 'user-registration' ),
 			'copy'     => __( 'Copy', 'user-registration' ),
 			'copied'   => __( 'Copied!', 'user-registration' ),
