@@ -197,6 +197,62 @@ class OrderService {
 	}
 
 	/**
+	 * Get the plan meta a renewal is billed by, using the billing period of the subscription's own team.
+	 *
+	 * @param int $order_id        Renewal order ID.
+	 * @param int $membership_id   Membership being renewed.
+	 * @param int $subscription_id Subscription being renewed.
+	 * @return array Membership meta with `post_title`.
+	 */
+	private function get_renewal_membership_metas( $order_id, $membership_id, $subscription_id ) {
+		$membership          = ( new MembershipRepository() )->get_single_membership_by_ID( $membership_id );
+		$metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
+		$metas['post_title'] = $membership['post_title'];
+
+		$team      = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'urm_team_id' );
+		$team_id   = empty( $team['meta_value'] ) ? 0 : absint( $team['meta_value'] );
+		$is_linked = $team_id && absint( get_post_meta( $team_id, 'urm_subscription_id', true ) ) === absint( $subscription_id );
+		$team_data = $is_linked ? get_post_meta( $team_id, 'urm_team_data', true ) : array();
+		if ( ! empty( $team_data['team_duration_value'] ) && ! empty( $team_data['team_duration_period'] ) ) {
+			$metas['subscription'] = array(
+				'value'    => $team_data['team_duration_value'],
+				'duration' => $team_data['team_duration_period'],
+			);
+		}
+
+		return $metas;
+	}
+
+	/**
+	 * Roll back a bank approval that cannot be completed, leaving the order pending.
+	 *
+	 * @param string $error_code      Log error code.
+	 * @param string $message         Reason shown to the admin and logged.
+	 * @param int    $order_id        Order ID.
+	 * @param int    $subscription_id Subscription ID.
+	 * @param int    $user_id         Member user ID.
+	 * @return array Failed response.
+	 */
+	private function abort_approval( $error_code, $message, $order_id, $subscription_id, $user_id ) {
+		$this->orders_repository->wpdb()->query( 'ROLLBACK' );
+		PaymentGatewayLogging::log_error(
+			'bank',
+			$message,
+			array(
+				'error_code'      => $error_code,
+				'order_id'        => $order_id,
+				'subscription_id' => $subscription_id,
+				'member_id'       => $user_id,
+			)
+		);
+
+		$this->response['status']  = false;
+		$this->response['message'] = $message;
+
+		return $this->response;
+	}
+
+	/**
 	 * approve_payment_status
 	 *
 	 * @param $order
@@ -229,35 +285,107 @@ class OrderService {
 
 			$this->orders_repository->wpdb()->query( 'START TRANSACTION' ); // Start the transaction.
 			$subscription_service = new SubscriptionService();
-			$approve_order        = $this->orders_repository->update( $order_id, array( 'status' => 'completed' ) );
+			// Read before this order is marked completed, so only an earlier payment counts.
+			$has_earlier_payment = ! empty( $this->orders_repository->get_order_by_subscription( $subscription_id, 'completed' ) );
+			$approve_order       = $this->orders_repository->update( $order_id, array( 'status' => 'completed' ) );
 			if ( $approve_order ) {
 				$subscription_data      = array( 'status' => 'active' );
 				$prev_subscription_data = json_decode( get_user_meta( $user_id, 'urm_previous_subscription_data', true ), true );
+				$next_subscription_data = json_decode( get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );
 				$membership_process     = urm_get_membership_process( $user_id );
-				$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $prev_subscription_data['item_id'] ] );
-				$is_renewing            = ! empty( $membership_process['renew'] ) && in_array( $order['item_id'], $membership_process['renew'] );
+				// get_order_detail() returns the membership ID as post_id, not item_id.
+				$order_membership_id       = absint( $order['post_id'] ?? 0 );
+				$prev_item_id              = absint( $prev_subscription_data['item_id'] ?? 0 );
+				$next_item_id              = absint( $next_subscription_data['membership'] ?? 0 );
+				$next_order_id             = absint( $next_subscription_data['order_id'] ?? 0 );
+				$members_subscription_repo = new MembersSubscriptionRepository();
+				$member_subscription       = $members_subscription_repo->get_subscription_data_by_subscription_id( $subscription_id );
+				$sub_item_id               = absint( $member_subscription['item_id'] ?? 0 );
+				$has_pending_upgrade       = $prev_item_id > 0 && isset( $membership_process['upgrade'][ $prev_item_id ] );
+				// An older order for the same target plan still applies, unless the subscription is already on that plan.
+				$matches_upgrade_order = 0 === $next_order_id || absint( $order_id ) === $next_order_id || $sub_item_id !== $order_membership_id;
+				// Check the pending upgrade order before renewals so a stale renew marker cannot block an upgrade.
+				$is_upgrading = $has_pending_upgrade
+					&& $order_membership_id > 0
+					&& $next_item_id === $order_membership_id
+					&& $matches_upgrade_order;
+				// A leftover renewal marker must not extend a first order; orders saved before the tag existed rely on the marker.
+				$admin_created     = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'is_admin_created' );
+				$renewal_tag       = $this->orders_repository->get_order_meta_by_order_id_and_meta_key( $order_id, 'is_renewal' );
+				$is_not_renewal    = ! empty( $admin_created['meta_value'] ) || '0' === ( $renewal_tag['meta_value'] ?? '' );
+				$is_marked_renewal = $order_membership_id > 0
+					&& $sub_item_id === $order_membership_id
+					&& ! empty( $membership_process['renew'] )
+					&& in_array( $order_membership_id, array_map( 'absint', $membership_process['renew'] ), true );
+				// An untagged order of a pending subscription that was never paid is its first order, not a renewal.
+				$is_leftover_marker = $is_marked_renewal
+					&& ! isset( $renewal_tag['meta_value'] )
+					&& 'pending' === ( $member_subscription['status'] ?? '' )
+					&& ! $has_earlier_payment;
+				$is_renewing        = $is_marked_renewal && ! $is_upgrading && ! $is_not_renewal && ! $is_leftover_marker;
+
+				// A newer upgrade to another plan replaced this order, so completing it would change nothing.
+				$is_superseded_upgrade = ! $is_upgrading
+					&& $has_pending_upgrade
+					&& $next_order_id > 0
+					&& absint( $order_id ) !== $next_order_id
+					&& absint( $next_subscription_data['subscription_id'] ?? 0 ) === absint( $subscription_id )
+					&& $sub_item_id !== $order_membership_id;
+
+				if ( $is_superseded_upgrade ) {
+					return $this->abort_approval(
+						'UPGRADE_ORDER_SUPERSEDED',
+						sprintf(
+							/* translators: %d: ID of the newer upgrade order */
+							__( 'A newer upgrade request (order #%d) replaced this one, so it cannot be approved.', 'user-registration' ),
+							$next_order_id
+						),
+						$order_id,
+						$subscription_id,
+						$user_id
+					);
+				}
 
 				if ( $is_upgrading ) {
-					$next_subscription_data      = json_decode( get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );
 					$subscription_data           = $subscription_service->prepare_upgrade_subscription_data( $next_subscription_data['membership'], $next_subscription_data['member_id'], $next_subscription_data );
 					$subscription_data['status'] = 'active';
 				}
 				$approve_order = $this->orders_repository->get_order_detail( $order_id );
-				if ( 'on' === $approve_order['trial_status'] ) {
+				// Renewals continue an existing subscription rather than starting a new trial period.
+				if ( ! $is_renewing && 'on' === $approve_order['trial_status'] ) {
 					$subscription_data['status'] = 'trial';
 				}
 				if ( $is_renewing ) {
-					$members_subscription_repo      = new MembersSubscriptionRepository();
-					$membership_repository          = new MembershipRepository();
-					$member_subscription            = $members_subscription_repo->get_subscription_data_by_subscription_id( $subscription_id );
-					$membership                     = $membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
-					$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
-					$membership_metas['post_title'] = $membership['post_title'];
-					$subscription_service->update_subscription_data_for_renewal( $member_subscription, $membership_metas );
 					$subscription_data['start_date'] = date( 'Y-m-d 00:00:00' );
 				}
 
-				$this->subscription_repository->update( $subscription_id, $subscription_data );
+				$renewal_metas = $is_renewing ? $this->get_renewal_membership_metas( $order_id, $member_subscription['item_id'], $subscription_id ) : array();
+				if ( $is_renewing && ( empty( $renewal_metas['subscription']['value'] ) || empty( $renewal_metas['subscription']['duration'] ) ) ) {
+					return $this->abort_approval(
+						'RENEWAL_PERIOD_MISSING',
+						__( 'The billing period for this renewal could not be found, so it cannot be approved.', 'user-registration' ),
+						$order_id,
+						$subscription_id,
+						$user_id
+					);
+				}
+
+				$updated_subscription  = $this->subscription_repository->update( $subscription_id, $subscription_data );
+				$is_subscription_saved = false !== $updated_subscription;
+
+				if ( $is_subscription_saved && $is_renewing ) {
+					$is_subscription_saved = $subscription_service->update_subscription_data_for_renewal( $member_subscription, $renewal_metas );
+				}
+
+				if ( ! $is_subscription_saved ) {
+					return $this->abort_approval(
+						'SUBSCRIPTION_UPDATE_FAILED',
+						__( 'Something went wrong while updating payment status', 'user-registration' ),
+						$order_id,
+						$subscription_id,
+						$user_id
+					);
+				}
 
 				PaymentGatewayLogging::log_general(
 					'bank',
@@ -307,12 +435,34 @@ class OrderService {
 				$this->orders_repository->wpdb()->query( 'COMMIT' );
 				$this->response['message'] = __( 'Order has been approved successfully.', 'user-registration' );
 
-				if ( ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $prev_subscription_data['item_id'] ] ) ) {
-					unset( $membership_process['upgrade'][ $prev_subscription_data['item_id'] ] );
+				// Left in place, the marker would keep the Renew button hidden.
+				if ( $is_leftover_marker ) {
+					$membership_process['renew'] = array_values( array_diff( array_map( 'absint', $membership_process['renew'] ), array( $order_membership_id ) ) );
 					update_user_meta( $user_id, 'urm_membership_process', $membership_process );
 				}
 
-				delete_user_meta( $user_id, 'urm_next_subscription_data' );
+				if ( $is_upgrading ) {
+					unset( $membership_process['upgrade'][ $prev_item_id ] );
+					update_user_meta( $user_id, 'urm_membership_process', $membership_process );
+					delete_user_meta( $user_id, 'urm_next_subscription_data' );
+				}
+
+				// A renewal replaces a scheduled change to Free only: a paid change has its own order, marker and gateway schedule.
+				$is_free_change_replaced = $is_renewing
+					&& ! empty( $next_subscription_data['delayed_until'] )
+					&& 'free' === ( $next_subscription_data['payment_method'] ?? '' )
+					&& absint( $next_subscription_data['subscription_id'] ?? 0 ) === absint( $subscription_id )
+					// A coupon can make a paid plan's payment method "free" too.
+					&& 'free' === ( json_decode( wp_unslash( $membership_repository->get_single_membership_by_ID( $next_item_id )['meta_value'] ?? '' ), true )['type'] ?? '' );
+				if ( $is_free_change_replaced ) {
+					$this->orders_repository->delete_order_meta(
+						array(
+							'order_id' => $next_order_id,
+							'meta_key' => 'delayed_until', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Single order's meta.
+						)
+					);
+					delete_user_meta( $user_id, 'urm_next_subscription_data' );
+				}
 				$this->response['member_id'] = $user_id;
 				return $this->response;
 

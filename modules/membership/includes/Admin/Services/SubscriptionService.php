@@ -1643,6 +1643,7 @@ class SubscriptionService {
 			'email'             => $user->user_email,
 			'transaction_id'    => $orders_data['orders_data']['transaction_id'],
 			'upgrade'           => false,
+			'renewal'           => true,
 			'subscription_data' => $member_subscription,
 			'order_id'          => $order['ID'],
 		);
@@ -1709,7 +1710,7 @@ class SubscriptionService {
 	 *
 	 * @param array $member_subscription Row from MembersSubscriptionRepository.
 	 * @param array $membership_metas    The membership's meta, including the subscription duration.
-	 * @return void
+	 * @return bool False when the subscription row could not be written, in which case nothing else changes.
 	 */
 	public function update_subscription_data_for_renewal( $member_subscription, $membership_metas ) {
 
@@ -1726,7 +1727,7 @@ class SubscriptionService {
 
 			$next_billing_date = $next_billing_date->modify( "+ $subscription_value $subscription_duration" )->format( 'Y-m-d 00:00:00' );
 
-			$this->members_subscription_repository->update(
+			$updated = $this->members_subscription_repository->update(
 				$member_subscription['ID'],
 				array(
 					'start_date'        => date( 'Y-m-d 00:00:00' ),
@@ -1734,6 +1735,9 @@ class SubscriptionService {
 					'expiry_date'       => $next_billing_date,
 				)
 			);
+			if ( false === $updated ) {
+				return false;
+			}
 		}
 		update_user_meta( $member_subscription['user_id'], 'urm_last_renewed_on', date( 'Y-m-d 00:00:00' ) );
 
@@ -1742,12 +1746,19 @@ class SubscriptionService {
 
 		$membership_process = urm_get_membership_process( $member_subscription['user_id'] );
 
-		if ( ! empty( $membership_process ) && in_array( $member_subscription['item_id'], $membership_process['renew'] ) ) {
-			unset( $membership_process['renew'][ array_search( absint( $member_subscription['item_id'] ), array_map( 'absint', $membership_process['renew'] ), true ) ] );
-			update_user_meta( $member_subscription['user_id'], 'urm_membership_process', $membership_process );
+		if ( ! empty( $membership_process['renew'] ) ) {
+			$item_id   = absint( $member_subscription['item_id'] );
+			$renew_ids = array_map( 'absint', $membership_process['renew'] );
+			// Normalize IDs so string item_id values from wpdb match int IDs stored in renew.
+			if ( $item_id > 0 && in_array( $item_id, $renew_ids, true ) ) {
+				$membership_process['renew'] = array_values( array_diff( $renew_ids, array( $item_id ) ) );
+				update_user_meta( $member_subscription['user_id'], 'urm_membership_process', $membership_process );
 
-			do_action( 'user_registration_membership_renewed', $member_subscription['user_id'], $member_subscription['item_id'] );
+				do_action( 'user_registration_membership_renewed', $member_subscription['user_id'], $member_subscription['item_id'] );
+			}
 		}
+
+		return true;
 	}
 
 	/**

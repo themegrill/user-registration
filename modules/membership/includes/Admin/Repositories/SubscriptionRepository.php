@@ -30,14 +30,27 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 	/**
 	 * Create a subscription and remember the renewal behaviour it is created under.
 	 *
+	 * A renewal marker left by a deleted subscription to the same plan is cleared, so the first order is not taken for a renewal.
+	 *
 	 * @param array $data Subscription data.
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
 	public function create( $data ) {
-		$subscription = parent::create( $data );
+		$user_id = absint( $data['user_id'] ?? 0 );
+		$item_id = absint( $data['item_id'] ?? 0 );
+		// Another subscription to this plan may still be waiting for its renewal payment, so its marker must stay.
+		$has_plan_subscription = (bool) ( new MembersSubscriptionRepository() )->get_subscription_data_by_member_and_membership_id( $user_id, $item_id );
+		$subscription          = parent::create( $data );
 
 		if ( ! empty( $subscription['ID'] ) && ! empty( $subscription['user_id'] ) ) {
 			urm_save_renewal_behaviour( $subscription['user_id'], $subscription['ID'] );
+
+			$membership_process = urm_get_membership_process( $user_id );
+			$renew_ids          = array_map( 'absint', $membership_process['renew'] );
+			if ( ! $has_plan_subscription && in_array( $item_id, $renew_ids, true ) ) {
+				$membership_process['renew'] = array_values( array_diff( $renew_ids, array( $item_id ) ) );
+				update_user_meta( $user_id, 'urm_membership_process', $membership_process );
+			}
 		}
 
 		return $subscription;

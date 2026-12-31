@@ -73,13 +73,9 @@ class OrderService {
 		$base_amount = (float) $total;
 
 		$coupon_discount_amount = 0;
-		$has_trial              = isset( $membership_meta['trial_status'] ) && 'on' == $membership_meta['trial_status'];
-
-		// A manual Stripe renewal drops the plan trial and is charged the full price, so the order must match.
-		if ( $has_trial && $is_renewal && 'stripe' === ( $data['membership_data']['payment_method'] ?? '' ) && 'manual' === urm_get_renewal_behaviour( $member_id, $subscription['ID'] ?? 0 ) ) {
-			$has_trial                       = false;
-			$membership_meta['trial_status'] = 'off';
-		}
+		// The Mollie add-on reads the plan's trial itself, so its renewal orders must keep matching what it charges.
+		$is_trialless_renewal = $is_renewal && 'mollie' !== ( $data['membership_data']['payment_method'] ?? '' );
+		$has_trial            = ! $is_trialless_renewal && isset( $membership_meta['trial_status'] ) && 'on' === $membership_meta['trial_status'];
 
 		if ( $has_trial ) {
 			$total = 0;
@@ -150,7 +146,7 @@ class OrderService {
 			// gateway step, so complete it immediately like a free plan.
 			'status'          => ( 'free' === $membership_meta['type'] || $is_admin || ( 'free' === ( $data['membership_data']['payment_method'] ?? '' ) && 0.0 === (float) $total && $coupon_discount_amount > 0 ) ) ? 'completed' : 'pending',
 			'order_type'      => $order_type,
-			'trial_status'    => ( ! empty( $upgrade_details ) && ( 'on' === $upgrade_details['trial_status'] ) ) ? 'on' : ( isset( $membership_meta['trial_status'] ) ? sanitize_text_field( $membership_meta['trial_status'] ) : 'off' ),
+			'trial_status'    => $is_trialless_renewal ? 'off' : ( ( ! empty( $upgrade_details ) && ( 'on' === $upgrade_details['trial_status'] ) ) ? 'on' : ( isset( $membership_meta['trial_status'] ) ? sanitize_text_field( $membership_meta['trial_status'] ) : 'off' ) ),
 			'notes'           => $note,
 		);
 
@@ -158,6 +154,10 @@ class OrderService {
 			array(
 				'meta_key'   => 'is_admin_created',
 				'meta_value' => $is_admin,
+			),
+			array(
+				'meta_key'   => 'is_renewal', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Insert only.
+				'meta_value' => $is_renewal ? '1' : '0', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Insert only.
 			),
 		);
 

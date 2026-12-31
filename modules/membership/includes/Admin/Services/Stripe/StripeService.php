@@ -2242,8 +2242,9 @@ class StripeService {
 
 			$subscription_details['expand'] = array( 'latest_invoice.payments' );
 
-			// Handle trial period.
-			if ( isset( $membership_metas['trial_status'] ) && 'on' === $membership_metas['trial_status'] && ! $team_id ) {
+			// Handle trial period. A renewal order carries 'off', so it never starts the plan's trial again.
+			$is_renewal_order = $is_renewing && 'off' === ( $member_order['trial_status'] ?? '' );
+			if ( isset( $membership_metas['trial_status'] ) && 'on' === $membership_metas['trial_status'] && ! $team_id && ! $is_renewal_order ) {
 				$trail_period                      = strtotime( date( 'Y-m-d H:i:s', strtotime( '+' . $membership_metas['trial_data']['value'] . ' ' . $membership_metas['trial_data']['duration'] ) ) );
 				$subscription_details['trial_end'] = $trail_period;
 			}

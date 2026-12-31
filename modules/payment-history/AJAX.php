@@ -471,8 +471,17 @@ class AJAX {
 			}
 		}
 
-		if ( $status === 'completed' ) {
-			self::approve_payment( absint( $order_id ) );
+		if ( 'completed' === $status ) {
+			$approval = self::approve_payment( absint( $order_id ) );
+
+			// A pending bank order whose approval failed must stay pending so it can be approved again.
+			if ( ! $approval['status'] && 'pending' === $order['status'] && 'bank' === $order['payment_method'] ) {
+				wp_send_json_error(
+					array(
+						'message' => $approval['message'],
+					)
+				);
+			}
 		}
 		$status = in_array( $status, array( 'completed', 'pending', 'failed', 'refunded' ), true ) ? $status : false;
 
@@ -506,6 +515,12 @@ class AJAX {
 		);
 	}
 
+	/**
+	 * Approve a pending bank order and send its emails.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return array `status` is true only when the order was approved; `message` explains the outcome.
+	 */
 	public static function approve_payment( $order_id ) {
 		$order_controller = new OrdersController();
 		$order            = $order_controller->get( $order_id );
@@ -532,11 +547,10 @@ class AJAX {
 			return array(
 				'status'  => false,
 				'message' => $response['message'],
-				$response['code'],
 			);
 		}
 		return array(
-			'status'  => false,
+			'status'  => true,
 			'message' => wp_json_encode( $response ),
 		);
 	}
