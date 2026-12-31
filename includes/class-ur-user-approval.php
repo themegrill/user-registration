@@ -267,6 +267,8 @@ class UR_User_Approval {
 						$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your account is still pending approval.', 'user-registration' );
 
 						return new WP_Error( 'pending_approval', $message );
+					} elseif ( ! ur_can_send_email_confirmation() ) {
+						return ur_get_email_confirmation_waiting_error();
 					} else {
 						$url = ( ! empty( $_SERVER['HTTPS'] ) ) ? 'https://' . $_SERVER['SERVER_NAME'] : 'http://' . $_SERVER['SERVER_NAME']; //phpcs:ignore
 
@@ -321,6 +323,10 @@ class UR_User_Approval {
 			}
 
 			if ( '0' === $status['user_status'] ) {
+				if ( ! ur_can_send_email_confirmation() ) {
+					return ur_get_email_confirmation_waiting_error();
+				}
+
 				/* translators: %s - Resend Verification Link. */
 				$message = '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong> ' . sprintf( __( 'Your account is still pending approval. Verify your email by clicking on the link sent to your email. %s', 'user-registration' ), '<a id="resend-email" href="' . esc_url( $url ) . '">' . __( 'Resend Verification Link', 'user-registration' ) . '</a>' );
 

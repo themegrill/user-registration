@@ -922,7 +922,7 @@ if ( ! class_exists( 'Admin' ) ) :
 						'member_id'      => absint( $member_id ),
 						'transaction_id' => esc_html( $transaction_id ),
 						'order_id'       => esc_html( $data['order_id'] ),
-						'message'        => get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) ),
+						'message'        => ur_get_membership_signup_message( $member_id, get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) ) ),
 					)
 				);
 				if ( ur_check_module_activation( 'team' ) ) {
@@ -931,6 +931,7 @@ if ( ! class_exists( 'Admin' ) ) :
 				if ( 'free' !== $data['payment_method'] ) {
 					$response_data['pg_data'] = $pg_data;
 				}
+				\UR_Email_Confirmation::set_pending_cookie( ur_user_needs_email_confirmation( $member_id ) );
 				return array_merge( $success_params, $response_data );
 
 			} else {

@@ -280,6 +280,9 @@ namespace {
 		}
 	}
 
+	function ur_get_membership_signup_message( $member_id, $message ) {
+		return $message;
+	}
 	function ur_get_logger() {
 		return new SecurityLogger();
 	}

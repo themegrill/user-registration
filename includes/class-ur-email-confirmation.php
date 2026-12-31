@@ -38,6 +38,20 @@ class UR_Email_Confirmation {
 	const RESEND_COOLDOWN_KEY_PREFIX = 'ur_resend_verification_';
 
 	/**
+	 * Cookie that marks a browser whose new member still has to confirm their email. Holds no user data.
+	 *
+	 * @since x.x.x
+	 */
+	const PENDING_COOKIE = 'urm_email_pending';
+
+	/**
+	 * Seconds the pending cookie lasts.
+	 *
+	 * @since x.x.x
+	 */
+	const PENDING_COOKIE_LIFETIME = 7200;
+
+	/**
 	 * UR_Email_Confirmation Constructor.
 	 */
 	public function __construct() {
@@ -100,6 +114,10 @@ class UR_Email_Confirmation {
 	 * @since 1.9.4
 	 */
 	public function ur_admin_notice_resend_verification_sent() {
+		if ( ! ur_can_send_email_confirmation() ) {
+			echo '<div class="notice-error notice is-dismissible"><p>' . esc_html( ur_get_email_confirmation_unavailable_admin_message() ) . '</p></div>';
+			return;
+		}
 		echo '<div class="notice-success notice is-dismissible"><p>' . esc_html__( 'Verification Email Sent Successfully !! ', 'user-registration' ) . '</p></div>';
 	}
 
@@ -216,6 +234,58 @@ class UR_Email_Confirmation {
 	}
 
 	/**
+	 * Resend verification message when the email cannot be sent.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string Notice markup.
+	 */
+	public function custom_resend_email_unavailable_message() {
+		return ur_print_notice( wp_kses_post( ur_get_email_confirmation_pending_message() ), 'error' );
+	}
+
+	/**
+	 * Set or expire the cookie that adds the pending message to the Thank You page.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param bool $pending Whether an email confirmation is pending in this browser.
+	 */
+	public static function set_pending_cookie( $pending ) {
+		if ( headers_sent() ) {
+			return;
+		}
+
+		setcookie(
+			self::PENDING_COOKIE,
+			$pending ? '1' : '',
+			array(
+				'expires'  => $pending ? time() + self::PENDING_COOKIE_LIFETIME : time() - self::PENDING_COOKIE_LIFETIME,
+				'path'     => COOKIEPATH ? COOKIEPATH : '/',
+				'domain'   => (string) COOKIE_DOMAIN,
+				'secure'   => is_ssl(),
+				'httponly' => true,
+				'samesite' => 'Lax',
+			)
+		);
+	}
+
+	/**
+	 * Get the pending message for the Thank You page.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string Empty for logged-in visitors and browsers with nothing pending.
+	 */
+	public static function get_thank_you_pending_message() {
+		if ( is_user_logged_in() || empty( $_COOKIE[ self::PENDING_COOKIE ] ) ) {
+			return '';
+		}
+
+		return ur_get_email_confirmation_pending_message();
+	}
+
+	/**
 	 * Show a notice on the login screen and the login form for the resend request.
 	 *
 	 * @since x.x.x
@@ -294,6 +364,10 @@ class UR_Email_Confirmation {
 
 		if ( ur_string_to_bool( $email_status ) ) {
 			return 'custom_email_confirmed_admin_await_message';
+		}
+
+		if ( ! ur_can_send_email_confirmation() ) {
+			return 'custom_resend_email_unavailable_message';
 		}
 
 		$age = time() - (int) $parts[2];
@@ -389,6 +463,7 @@ class UR_Email_Confirmation {
 
 					update_user_meta( $user_id, 'ur_confirm_email', 1 );
 					delete_user_meta( $user_id, 'ur_confirm_email_token' );
+					self::set_pending_cookie( false );
 
 					$user = get_user_by( 'id', $user_id );
 					/**
@@ -600,6 +675,10 @@ class UR_Email_Confirmation {
 			$url = wp_nonce_url( $url . '?ur_resend_id=' . crypt_the_string( $user->ID . '_' . time(), 'e' ) . '&ur_resend_token=true', 'ur_resend_token' );
 
 			if ( '0' === $email_status ) {
+				if ( ! ur_can_send_email_confirmation() ) {
+					return ur_get_email_confirmation_waiting_error();
+				}
+
 				/* translators: %s - Resend Verification Link. */
 				$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . sprintf( __( 'Your account is still pending approval. Verify your email by clicking on the link sent to your email. %s', 'user-registration' ), '<a id="resend-email" href="' . esc_url( $url ) . '">' . __( 'Resend Verification Link', 'user-registration' ) . '</a>' );
 				return new WP_Error( 'user_email_not_verified', $message );

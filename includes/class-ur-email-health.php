@@ -1282,10 +1282,27 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 				);
 			}
 
+			$titles = self::get_confirmation_form_titles();
+
+			return array(
+				'disabled'                   => true,
+				'form_requires_confirmation' => ! empty( $titles ),
+				'first_form_title'           => empty( $titles ) ? '' : $titles[0],
+				'form_count'                 => count( $titles ),
+			);
+		}
+
+		/**
+		 * Get the titles of the published registration forms whose login option needs email confirmation.
+		 *
+		 * @since x.x.x
+		 *
+		 * @return string[]
+		 */
+		public static function get_confirmation_form_titles() {
 			$global_login       = (string) get_option( 'user_registration_general_setting_login_options', 'default' );
 			$confirmation_modes = array( 'email_confirmation', 'admin_approval_after_email_confirmation' );
-			$first_form_title   = '';
-			$form_count         = 0;
+			$titles             = array();
 
 			$form_ids = get_posts(
 				array(
@@ -1299,29 +1316,20 @@ if ( ! class_exists( 'UR_Email_Health' ) ) :
 				)
 			);
 
-			if ( ! empty( $form_ids ) ) {
-				foreach ( $form_ids as $form_id ) {
-					$login_option = (string) ur_get_single_post_meta( $form_id, 'user_registration_form_setting_login_options', $global_login );
-					if ( in_array( $login_option, $confirmation_modes, true ) ) {
-						++$form_count;
-						if ( '' === $first_form_title ) {
-							$title = get_the_title( $form_id );
-							/* translators: %d: form ID */
-							$first_form_title = '' !== $title ? $title : sprintf( __( 'Form #%d', 'user-registration' ), $form_id );
-						}
-					}
-				}
-			} elseif ( in_array( $global_login, $confirmation_modes, true ) ) {
-				$first_form_title = __( 'Default Registration', 'user-registration' );
-				$form_count       = 1;
+			if ( empty( $form_ids ) ) {
+				return in_array( $global_login, $confirmation_modes, true ) ? array( __( 'Default Registration', 'user-registration' ) ) : array();
 			}
 
-			return array(
-				'disabled'                   => true,
-				'form_requires_confirmation' => $form_count > 0,
-				'first_form_title'           => $first_form_title,
-				'form_count'                 => $form_count,
-			);
+			foreach ( $form_ids as $form_id ) {
+				$login_option = (string) ur_get_single_post_meta( $form_id, 'user_registration_form_setting_login_options', $global_login );
+				if ( in_array( $login_option, $confirmation_modes, true ) ) {
+					$title = get_the_title( $form_id );
+					/* translators: %d: form ID */
+					$titles[] = '' !== $title ? $title : sprintf( __( 'Form #%d', 'user-registration' ), $form_id );
+				}
+			}
+
+			return $titles;
 		}
 
 		/**

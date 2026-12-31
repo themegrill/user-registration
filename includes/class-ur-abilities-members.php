@@ -213,6 +213,10 @@ class UR_Abilities_Members {
 			return UR_Abilities_Error::conflict( 'ur_abilities_not_email_pending', __( 'This member is not waiting for email confirmation.', 'user-registration' ) );
 		}
 
+		if ( ! ur_can_send_email_confirmation() ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_email_confirmation_unavailable', ur_get_email_confirmation_unavailable_admin_message() );
+		}
+
 		ur_resend_verification_email( $user->ID );
 
 		return self::member( $user );

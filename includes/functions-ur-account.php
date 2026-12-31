@@ -382,3 +382,106 @@ if ( ! function_exists( 'ur_get_user_login_option' ) ) {
 		return $login_option;
 	}
 }
+
+if ( ! function_exists( 'ur_can_send_email_confirmation' ) ) {
+	/**
+	 * Whether the email confirmation message can be sent with the current email settings.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return bool
+	 */
+	function ur_can_send_email_confirmation() {
+		$can_send = ! ur_option_checked( 'user_registration_email_setting_disable_email' ) && ur_option_checked( 'user_registration_enable_email_confirmation', true );
+
+		/**
+		 * Filters whether the email confirmation message can be sent. Return true when the site sends its own.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param bool $can_send Whether the email settings allow the plugin to send it.
+		 */
+		return (bool) apply_filters( 'user_registration_can_send_email_confirmation', $can_send );
+	}
+}
+
+if ( ! function_exists( 'ur_get_email_confirmation_pending_message' ) ) {
+	/**
+	 * Message for a user whose email is not confirmed yet.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string The "email confirmation" success message, or a waiting message when the email cannot be sent.
+	 */
+	function ur_get_email_confirmation_pending_message() {
+		if ( ! ur_can_send_email_confirmation() ) {
+			return esc_html__( 'Your account is waiting for the site administrator to verify it.', 'user-registration' );
+		}
+
+		return get_option( 'user_registration_successful_form_submission_message_email_confirmation', esc_html__( 'User registered. Verify your email by clicking on the link sent to your email.', 'user-registration' ) );
+	}
+}
+
+if ( ! function_exists( 'ur_get_email_confirmation_waiting_error' ) ) {
+	/**
+	 * Login error for an unconfirmed user when the confirmation email cannot be sent.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return WP_Error
+	 */
+	function ur_get_email_confirmation_waiting_error() {
+		return new WP_Error( 'user_email_not_verified', '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong> ' . ur_get_email_confirmation_pending_message() );
+	}
+}
+
+if ( ! function_exists( 'ur_get_email_confirmation_unavailable_admin_message' ) ) {
+	/**
+	 * Message for an admin who asks to resend an email that cannot be sent.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string
+	 */
+	function ur_get_email_confirmation_unavailable_admin_message() {
+		return __( 'The verification email was not sent, because email confirmation or all emails are turned off in the email settings. Use Approve to let the user log in.', 'user-registration' );
+	}
+}
+
+if ( ! function_exists( 'ur_user_needs_email_confirmation' ) ) {
+	/**
+	 * Whether a user still has to confirm their email before they can log in.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $user_id User ID.
+	 *
+	 * @return bool
+	 */
+	function ur_user_needs_email_confirmation( $user_id ) {
+		return in_array( ur_get_user_login_option( $user_id ), array( 'email_confirmation', 'admin_approval_after_email_confirmation' ), true )
+			&& '0' === (string) get_user_meta( $user_id, 'ur_confirm_email', true )
+			&& ! ur_string_to_bool( get_user_meta( $user_id, 'ur_admin_approval_after_email_confirmation', true ) );
+	}
+}
+
+if ( ! function_exists( 'ur_get_membership_signup_message' ) ) {
+	/**
+	 * Message shown after a membership sign-up.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $member_id Member user ID.
+	 * @param string $message   Message for a member who does not have to confirm their email.
+	 *
+	 * @return string The given message, or the pending message as plain text.
+	 */
+	function ur_get_membership_signup_message( $member_id, $message ) {
+		if ( ! ur_user_needs_email_confirmation( $member_id ) ) {
+			return $message;
+		}
+
+		// The browser shows this with .text(), so it must be plain text.
+		return wp_specialchars_decode( wp_strip_all_tags( ur_get_email_confirmation_pending_message() ), ENT_QUOTES );
+	}
+}

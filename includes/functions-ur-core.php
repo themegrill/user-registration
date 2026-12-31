@@ -7926,8 +7926,14 @@ if ( ! function_exists( 'ur_resend_verification_email' ) ) {
 	 * @param int $user_id User ID.
 	 *
 	 * @since 3.1.5
+	 *
+	 * @return bool False when the email cannot be sent with the current email settings.
 	 */
 	function ur_resend_verification_email( $user_id ) {
+		if ( ! ur_can_send_email_confirmation() ) {
+			return false;
+		}
+
 		$user    = get_user_by( 'id', $user_id );
 		$form_id = ur_get_form_id_by_userid( $user_id );
 
@@ -7944,6 +7950,8 @@ if ( ! function_exists( 'ur_resend_verification_email' ) ) {
 		$template_id = ur_get_single_post_meta( $form_id, 'user_registration_select_email_template' );
 
 		UR_Emailer::send_mail_to_user( $user->user_email, $user->user_login, $user_id, '', $name_value, $attachments, $template_id );
+
+		return true;
 	}
 }
 

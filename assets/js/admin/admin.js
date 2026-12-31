@@ -1802,8 +1802,9 @@ jQuery(function ($) {
 	// Email Status
 	$(".user-registration-email-status-toggle").on("change", function (e) {
 		e.preventDefault();
-		var status = $(this).find('input[type="checkbox"]').is(":checked");
-		var id = $(this).find('input[type="checkbox"]').attr("id");
+		var $toggle = $(this);
+		var status = $toggle.find('input[type="checkbox"]').is(":checked");
+		var id = $toggle.find('input[type="checkbox"]').attr("id");
 		$.ajax({
 			url: user_registration_email_setting_status.ajax_url,
 			type: "POST",
@@ -1814,7 +1815,15 @@ jQuery(function ($) {
 				security:
 					user_registration_email_setting_status.user_registration_email_setting_status_nonce
 			},
-			success: function (response) {}
+			success: function (response) {
+				// Only the email confirmation toggle returns a `notice`; it is empty once the conflict is gone.
+				if (response && "string" === typeof response.notice) {
+					$(".ur-email-confirmation-conflict-notice").remove();
+					$(response.notice)
+						.attr("role", "alert")
+						.insertBefore($toggle.closest("table"));
+				}
+			}
 		});
 	});
 
