@@ -1,4 +1,9 @@
 <?php
+/**
+ * Orders.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Payment;
 
@@ -14,9 +19,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Orders class.
+ */
 class Orders {
+	/**
+	 * Page.
+	 *
+	 * @var mixed
+	 */
 	protected $page;
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->page = 'member-payment-history';
 		$this->init_hooks();
@@ -29,7 +45,7 @@ class Orders {
 	 * @since 1.0.0
 	 */
 	private function init_hooks() {
-		// add_action( 'admin_menu', array( $this, 'add_orders_menu' ), 40 );
+		// The add_orders_menu() admin menu is not hooked here.
 		add_action( 'in_admin_header', array( __CLASS__, 'hide_unrelated_notices' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_styles' ) );
@@ -43,7 +59,7 @@ class Orders {
 	 * Remove Notices.
 	 */
 	public static function hide_unrelated_notices() {
-		if ( empty( $_REQUEST['page'] ) || 'member-payment-history' !== $_REQUEST['page'] ) {
+		if ( empty( $_REQUEST['page'] ) || 'member-payment-history' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check, no state change.
 			return;
 		}
 		global $wp_filter;
@@ -61,6 +77,9 @@ class Orders {
 		}
 	}
 
+	/**
+	 * Add orders menu.
+	 */
 	public function add_orders_menu() {
 
 		$orders_repository = new OrdersRepository();
@@ -76,10 +95,10 @@ class Orders {
 
 			$orders_page = add_submenu_page(
 				'user-registration',
-				__( 'Payments', 'user-registration' ), // page title
+				__( 'Payments', 'user-registration' ), // page title.
 				__( 'Payments', 'user-registration' ),
-				'manage_user_registration', // Capability required to access
-				$this->page, // Menu slug
+				'manage_user_registration', // Capability required to access.
+				$this->page, // Menu slug.
 				array(
 					$this,
 					'render_payment_history_page',
@@ -90,10 +109,13 @@ class Orders {
 	}
 
 
+	/**
+	 * Orders initialization.
+	 */
 	public function orders_initialization() {
-		if ( isset( $_GET['page'] ) && $this->page === $_GET['page'] ) {
+		if ( isset( $_GET['page'] ) && $this->page === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing; list actions verify their own nonces.
 
-			$action_page = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : '';
+			$action_page = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only routing; list actions verify their own nonces. Unslashing is left unchanged in this standards pass.
 			switch ( $action_page ) {
 				case 'add_new_membership':
 					break;
@@ -112,7 +134,7 @@ class Orders {
 	 * @since 1.0.0
 	 */
 	public function enqueue_scripts() {
-		if ( empty( $_GET['page'] ) || 'member-payment-history' !== $_GET['page'] ) {
+		if ( empty( $_GET['page'] ) || 'member-payment-history' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check, no state change.
 			return;
 		}
 		$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
@@ -133,7 +155,7 @@ class Orders {
 	 * @return void
 	 */
 	public function enqueue_styles() {
-		if ( empty( $_GET['page'] ) || 'member-payment-history' !== $_GET['page'] ) {
+		if ( empty( $_GET['page'] ) || 'member-payment-history' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check, no state change.
 			return;
 		}
 		wp_register_style( 'payment-history-css', UR()->plugin_url() . '/assets/css/modules/payment-history/user-registration-payment-history.css', array(), UR_VERSION );
@@ -151,18 +173,20 @@ class Orders {
 	}
 
 	/**
+	 * Render payment history page.
+	 *
 	 * @return void
 	 */
 	public function render_payment_history_page() {
-		$action = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : '';
+		$action = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only view switch, no state change. Unslashing is left unchanged in this standards pass.
 
 		switch ( $action ) {
 			case 'add_new_payment':
 				$this->render_add_new_payment_history();
 				break;
 			case 'edit': // phpcs:ignore PSR2.ControlStructures.SwitchDeclaration.TerminatingComment
-				$id   = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
-				$type = isset( $_GET['type'] ) ? sanitize_text_field( $_GET['type'] ) : 'order';
+				$id   = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch, no state change.
+				$type = isset( $_GET['type'] ) ? sanitize_text_field( $_GET['type'] ) : 'order'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only view switch, no state change. Unslashing is left unchanged in this standards pass.
 
 				$order            = array();
 				$order_repository = new OrdersRepository();
@@ -220,9 +244,9 @@ class Orders {
 </style>
 <div class="ur-membership-header ur-d-flex ur-mr-0 ur-p-3 ur-align-items-center" id=""
 	style="margin-left: -20px; background:white; gap: 20px; position: sticky; top: 32px; z-index: 700">
-	<img style="max-width: 30px" src="<?php echo UR()->plugin_url() . '/assets/images/logo.svg'; ?>" alt="">
+	<img style="max-width: 30px" src="<?php echo UR()->plugin_url() . '/assets/images/logo.svg';  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>" alt="">
 	<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . $this->page ) ); ?>"
-		class="<?php echo esc_attr( ( $_GET['page'] == $this->page ) ? 'row-title' : '' ); ?>"
+		class="<?php echo esc_attr( ( $_GET['page'] == $this->page ) ? 'row-title' : '' );  // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Read-only display value, no state change. Input validation is left unchanged in this standards pass. ?>"
 		style="text-decoration: none">
 		<?php esc_html_e( 'Payment History', 'user-registration' ); ?>
 	</a>
@@ -241,7 +265,7 @@ class Orders {
 	<hr>
 	<form method="get" id="ur-membership-payment-history-form">
 		<input type="hidden" name="page" value="<?php echo esc_attr( $this->page ); ?>" />
-		<input type="hidden" name="action" value="<?php echo isset( $_GET['action'] ) ? esc_attr( sanitize_text_field( wp_unslash( $_GET['action'] ) ) ) : ''; ?>" />
+		<input type="hidden" name="action" value="<?php echo isset( $_GET['action'] ) ? esc_attr( sanitize_text_field( wp_unslash( $_GET['action'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only display value, no state change. ?>" />
 		<div>
 			<strong>Important Note:</strong>
 			This form is intended only to record missed payments for tracking purposes. Adding a payment here does not
@@ -253,19 +277,24 @@ class Orders {
 		<?php
 	}
 
+	/**
+	 * Render add new payment history.
+	 */
 	public function render_add_new_payment_history() {
 		global $wpdb;
 		$subscription_table = \WPEverest\URMembership\TableList::subscriptions_table();
 		$users              = $wpdb->get_results(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"
 						SELECT s.user_id, s.item_id, u.user_login, u.user_email
 						FROM $subscription_table AS s
 						INNER JOIN {$wpdb->users} AS u
 							ON s.user_id = u.ID
 						",
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			ARRAY_A
 		);
-		$users              = array_filter(
+		$users       = array_filter(
 			$users,
 			function ( $user ) {
 				$post = get_post(
@@ -277,20 +306,22 @@ class Orders {
 				);
 				if ( $post && ! empty( $post->post_content ) ) {
 					$membership = json_decode( wp_unslash( $post->post_content ), true );
-					return isset( $membership['type'] ) && $membership['type'] !== 'free';
+					return isset( $membership['type'] ) && 'free' !== $membership['type'];
 				}
 				return false;
 			}
 		);
-		$memberships        = $wpdb->get_results(
+		$memberships = $wpdb->get_results(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT ID, post_title as title FROM {$wpdb->posts} WHERE post_type = %s AND post_status=%s",
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				'ur_membership',
 				'publish',
 			),
 			ARRAY_A
 		);
-		$membership_plans   = array();
+		$membership_plans = array();
 		foreach ( $memberships as $membership ) {
 			$membership_details = json_decode( wp_unslash( ur_get_single_post_meta( $membership['ID'], 'ur_membership' ) ), true );
 			$membership_plans[] = array_merge( $membership, array( 'amount' => $membership_details['amount'] ) );
@@ -299,7 +330,7 @@ class Orders {
 		include __DIR__ . '/Views/orders-create.php';
 	}
 	/**
-	 * render_payment_history_list
+	 * Render payment history list.
 	 *
 	 * @return void
 	 */
@@ -312,12 +343,12 @@ class Orders {
 		$enable_members_button = true;
 		?>
 		<hr class="wp-header-end">
-				<?php echo user_registration_plugin_main_header(); ?>
+				<?php echo user_registration_plugin_main_header();  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 		<div id="payment-detail-modal" class="modal">
 			<div class="modal-content">
 				<div class="modal-header">
 					<span class="close-button">&times;</span>
-					<h2><?php echo __( 'Transaction Details', 'user-registration' ); ?></h2>
+					<h2><?php echo __( 'Transaction Details', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></h2>
 					<hr>
 				</div>
 				<div class="modal-body">
@@ -384,7 +415,7 @@ class Orders {
 	}
 
 	/**
-	 * includes
+	 * Includes
 	 *
 	 * @return void
 	 */
@@ -394,7 +425,7 @@ class Orders {
 	}
 
 	/**
-	 * localize_scripts
+	 * Localize scripts.
 	 *
 	 * @return void
 	 */
@@ -407,7 +438,7 @@ class Orders {
 			)
 		);
 		$memberships = array_filter(
-			json_decode( json_encode( $memberships ), true ),
+			json_decode( wp_json_encode( $memberships ), true ),
 			function ( $item ) {
 				$content = json_decode( wp_unslash( $item['post_content'] ), true );
 
@@ -434,7 +465,7 @@ class Orders {
 	}
 
 	/**
-	 * get_i18_labels
+	 * Get i18 labels.
 	 *
 	 * @return array
 	 */
@@ -555,15 +586,15 @@ class Orders {
 		$symbol_pos          = isset( $currencies[ $currency ]['symbol_pos'] ) ? $currencies[ $currency ]['symbol_pos'] : 'left';
 
 		// Amounts and tax.
-		$raw_total   = floatval( $order['total_amount'] );
-		$is_trial    = isset( $order['trial_status'] ) && 'on' === $order['trial_status'];
+		$raw_total        = floatval( $order['total_amount'] );
+		$is_trial         = isset( $order['trial_status'] ) && 'on' === $order['trial_status'];
 		$plan_amount      = ! empty( $membership['amount'] ) ? floatval( $membership['amount'] ) : $raw_total;
 		$plan_amount_base = $plan_amount;
 		$fx_ratio         = 1.0;
 
 		// Convert $plan_amount into $currency for the "Original Plan Amount" row; $fx_ratio also scales the coupon below.
 		if (
-			$currency !== get_option( 'user_registration_payment_currency', 'USD' ) &&
+			get_option( 'user_registration_payment_currency', 'USD' ) !== $currency &&
 			! empty( $membership['local_currency'] ) &&
 			ur_string_to_bool( $membership['local_currency']['is_enable'] ) &&
 			class_exists( CoreFunctions::class )

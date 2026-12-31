@@ -23,15 +23,15 @@ class UR_Admin_Status {
 
 		$deleting = false;
 
-		if ( ! empty( $_REQUEST['handle'] ) ) {
+		if ( ! empty( $_REQUEST['handle'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The remove method called below checks the capability and nonce before deleting.
 			self::remove_log();
 			$deleting = true;
 		}
-		if ( ! empty( $_REQUEST['handle_all'] ) ) {
+		if ( ! empty( $_REQUEST['handle_all'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The remove method called below checks the capability and nonce before deleting.
 			self::remove_all_logs();
 			$deleting = true;
 		}
-		if ( 'delete' === self::get_bulk_action() && ! empty( $_REQUEST['sources'] ) ) {
+		if ( 'delete' === self::get_bulk_action() && ! empty( $_REQUEST['sources'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The remove method called below checks the capability and nonce before deleting.
 			self::remove_selected_logs();
 			$deleting = true;
 		}
@@ -144,13 +144,13 @@ class UR_Admin_Status {
 		}
 
 		// We don't need to write to the file, so just open for reading.
-		$fp = fopen( $file, 'r' );
+		$fp = fopen( $file, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen -- Reads only the first 8 KiB of a local file; WP_Filesystem loads it whole.
 
 		// Pull only the first 8kiB of the file in.
-		$file_data = fread( $fp, 8192 );
+		$file_data = fread( $fp, 8192 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fread -- Reads only the first 8 KiB of a local file; WP_Filesystem loads it whole.
 
 		// PHP will close file handle, but we are good citizens.
-		fclose( $fp );
+		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fclose -- Reads only the first 8 KiB of a local file; WP_Filesystem loads it whole.
 
 		// Make sure we catch CR-only line endings.
 		$file_data = str_replace( "\r", "\n", $file_data );
@@ -183,7 +183,7 @@ class UR_Admin_Status {
 	 */
 	public static function scan_template_files( $template_path ) {
 
-		$files  = @scandir( $template_path );
+		$files  = @scandir( $template_path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- An unreadable directory returns false, which the empty check below handles.
 		$result = array();
 
 		if ( ! empty( $files ) ) {
@@ -214,7 +214,7 @@ class UR_Admin_Status {
 	 * @return array
 	 */
 	public static function scan_log_files() {
-		$files  = @scandir( UR_LOG_DIR );
+		$files  = @scandir( UR_LOG_DIR ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- An unreadable directory returns false, which the empty check below handles.
 		$result = array();
 
 		if ( ! empty( $files ) ) {

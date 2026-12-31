@@ -1,9 +1,19 @@
 <?php
+/**
+ * UR Settings Membership Downgraded Free User Email.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Emails\User;
 
+/**
+ * UR_Settings_Membership_Downgraded_Free_User_Email class.
+ */
 class UR_Settings_Membership_Downgraded_Free_User_Email {
 	/**
+	 * Id.
+	 *
 	 * @var string
 	 */
 	public $id = '';
@@ -29,6 +39,9 @@ class UR_Settings_Membership_Downgraded_Free_User_Email {
 	 */
 	public $receiver = '';
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->id          = 'membership_downgraded_free_user_email';
 		$this->title       = __( 'Membership Downgraded to Free', 'user-registration' );
@@ -76,16 +89,16 @@ class UR_Settings_Membership_Downgraded_Free_User_Email {
 								'desc_tip' => true,
 							),
 							array(
-								'title'                             => __( 'Email Content', 'user-registration' ),
-								'desc'                              => __( 'Customize the content of the membership downgraded email to the user.', 'user-registration' ),
-								'id'                                => 'user_registration_membership_downgraded_free_user_email',
-								'type'                              => 'tinymce',
-								'default'                           => $this->user_registration_get_membership_downgraded_free_user_email(),
-								'css'                               => '',
-								'desc_tip'                          => true,
-								'show-ur-registration-form-button'  => false,
-								'show-smart-tags-button'            => true,
-								'show-reset-content-button'         => true,
+								'title'                  => __( 'Email Content', 'user-registration' ),
+								'desc'                   => __( 'Customize the content of the membership downgraded email to the user.', 'user-registration' ),
+								'id'                     => 'user_registration_membership_downgraded_free_user_email',
+								'type'                   => 'tinymce',
+								'default'                => $this->user_registration_get_membership_downgraded_free_user_email(),
+								'css'                    => '',
+								'desc_tip'               => true,
+								'show-ur-registration-form-button' => false,
+								'show-smart-tags-button' => true,
+								'show-reset-content-button' => true,
 							),
 						),
 					),

@@ -228,7 +228,7 @@ if ( ! class_exists( 'UR_Settings_Membership' ) ) {
 						'post_status'    => 'any',
 						'posts_per_page' => 1,
 						'fields'         => 'ids',
-						'meta_query'     => array(
+						'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Existence check limited to one post.
 							'relation' => 'OR',
 							array(
 								'key'   => 'urcr_rule_type',

@@ -1,10 +1,10 @@
 <?php
 /**
  * Description: Membership module for user registration plugin.
+ *
  * @package User_Registration_MEMBERSHIP
  * @version 1.0.2
  */
-
 
 if ( file_exists( UR()->plugin_path() . '/vendor/autoload.php' ) ) {
 	require_once UR()->plugin_path() . '/vendor/autoload.php';
@@ -51,7 +51,7 @@ if ( ! defined( ' UR_MEMBERSHIP_TEMPLATE_PATH' ) ) {
 
 use WPEverest\URMembership\Admin;
 
-if( !function_exists('user_registration_membership') ) {
+if ( ! function_exists( 'user_registration_membership' ) ) {
 	/**
 	 * Initialization of Membership instance.
 	 **/

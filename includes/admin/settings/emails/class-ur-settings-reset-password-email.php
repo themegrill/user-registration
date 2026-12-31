@@ -55,6 +55,12 @@ if ( ! class_exists( 'UR_Settings_Reset_Password_Email', false ) ) :
 			add_filter( 'user_registration_admin_settings_sanitize_option_user_registration_reset_password_email', array( $this, 'validate_reset_link_smart_tag' ), 10, 2 );
 		}
 
+		/**
+		 * Validate reset link smart tag.
+		 *
+		 * @param mixed $value Value.
+		 * @param mixed $option Option.
+		 */
 		public function validate_reset_link_smart_tag( $value, $option ) {
 			$required_url = '{{home_url}}/{{ur_reset_pass_slug}}?action=rp&key={{key}}&login={{username}}';
 			$content      = html_entity_decode( (string) $value, ENT_QUOTES );

@@ -29,7 +29,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-// Add custom CSS for error messages
+// Add custom CSS for error messages.
 ?>
 <?php
 
@@ -89,7 +89,7 @@ if ( 'default' === $is_theme_style ) {
 } else {
 	$default_class = '';
 }
-// For small screen
+// For small screen.
 wp_register_style( 'ur-frontend-small-screen', UR()->plugin_url() . '/assets/css/user-registration-smallscreen.css', array(), UR()->version );
 wp_enqueue_style( 'ur-frontend-small-screen' );
 ?>
@@ -128,11 +128,12 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 			<?php
 			$is_title_description_enabled = ur_string_to_bool( ur_get_single_post_meta( $form_id, 'user_registration_enable_form_title_description', false ) );
 			if ( $is_title_description_enabled ) {
-				$registration_title_label       = esc_html__( ur_get_single_post_meta( $form_id, 'user_registration_form_title' ), 'user-registration' );
-				$registration_title_description = esc_html__( ur_get_single_post_meta( $form_id, 'user_registration_form_description' ), 'user-registration' );
+				$registration_title_label       = esc_html__( ur_get_single_post_meta( $form_id, 'user_registration_form_title' ), 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
+				$registration_title_description = esc_html__( ur_get_single_post_meta( $form_id, 'user_registration_form_description' ), 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 				/* translators: %s - registration Title. */
 				echo wp_kses_post( sprintf( __( '<span class="user-registration-registration-title"> %s </span> </br>', 'user-registration' ), $registration_title_label ) );
-				echo wp_kses_post( sprintf( __( '<p class="user-registration-registration-description"> %s </p>', 'user-registration' ), $registration_title_description ) );
+				/* translators: %s: registration form description. */
+				echo wp_kses_post( sprintf( __( '<p class="user-registration-registration-description"> %s </p>', 'user-registration' ), $registration_title_description ) ); // phpcs:ignore WordPress.WP.I18n.NoHtmlWrappedStrings -- The HTML string is left unchanged because changing it would orphan existing translations.
 			}
 			?>
 			<form method='post' class='register' data-form-id="<?php echo absint( $form_id ); ?>"
@@ -284,7 +285,7 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 							<?php
 						}
 						$form_row_end_div = apply_filters( 'user_registration_frontend_form_row_end', '', $form_id, $row_id );
-						echo $form_row_end_div;
+						echo $form_row_end_div; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 						?>
 						</div>
 						<?php
@@ -385,8 +386,8 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 				 * @param int $form_id Form ID.
 				 */
 				do_action( 'user_registration_form_registration_end', $form_id );
-				// Display form submission errors at the top of the form
-				$errors = apply_filters( 'user_registration_post_registration_errors', array() );
+				// Display form submission errors at the top of the form.
+				$errors = apply_filters( 'user_registration_post_registration_errors', array() ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Loaded through ur_get_template(), so this is a local variable.
 
 				if ( ! empty( $errors ) && is_array( $errors ) ) {
 					echo '<div class="ur-message user-registration-error" id="ur-submit-message-node">';
@@ -404,17 +405,17 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 					echo '</svg>';
 					echo '<ul class="ur-error-list">';
 
-					// Process different types of errors
-					foreach ( $errors as $error ) {
+					// Process different types of errors.
+					foreach ( $errors as $error ) { // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Loaded through ur_get_template(), so this is a local variable.
 						if ( is_string( $error ) ) {
 							echo '<li>' . esc_html( $error ) . '</li>';
 						} elseif ( is_array( $error ) ) {
 							if ( isset( $error['message'] ) ) {
 								echo '<li>' . esc_html( $error['message'] ) . '</li>';
 							} elseif ( isset( $error['individual'] ) ) {
-								// Field-specific error
+								// Field-specific error.
 								foreach ( $error as $field_name => $field_error ) {
-									if ( $field_name !== 'individual' && is_string( $field_error ) ) {
+									if ( 'individual' !== $field_name && is_string( $field_error ) ) {
 										echo '<li>' . esc_html( $field_error ) . '</li>';
 									}
 								}
@@ -425,7 +426,7 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 					echo '</ul>';
 					echo '</div>';
 				} else {
-					// Check for successful submission
+					// Check for successful submission.
 					$success_message = apply_filters( 'user_registration_post_success_message', '' );
 					if ( ! empty( $success_message ) ) {
 						echo '<div class="ur-message user-registration-message" id="ur-submit-message-node">';

@@ -5,8 +5,6 @@
  * @class    URCR_Post_Types
  * @version  4.0
  * @package  UserRegistrationContentRestriction
- * @category Admin
- * @author   WPEverest
  */
 
 defined( 'ABSPATH' ) || exit;

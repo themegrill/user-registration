@@ -114,6 +114,8 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		 * Returns the active captcha settings.
 		 * Returns false if captcha is not set or settings empty.
 		 *
+		 * @param mixed $value Value.
+		 *
 		 * @return array or boolean
 		 */
 		public static function get_active_captcha( $value ) {
@@ -206,12 +208,15 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		public function output() {
 			global $current_section, $hide_save_button;
 			$settings = $this->get_settings();
-			// $hide_save_button = true;
+			// The shared save button is hidden through the global below.
 
 			UR_Admin_Settings::output_fields( $settings );
 			$GLOBALS['hide_save_button'] = true;
 		}
 
+		/**
+		 * Get captcha global settings.
+		 */
 		public function get_captcha_global_settings() {
 			$captcha_global_settings = array();
 
@@ -231,13 +236,13 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 							'default'  => false,
 							'type'     => 'toggle',
 							'css'      => 'min-width: 350px;',
-							'desc_tip' => true
+							'desc_tip' => true,
 						),
 						array(
 							'title' => __( 'Save', 'user-registration' ),
 							'id'    => 'user_registration_captcha_save_settings',
 							'type'  => 'button',
-							'class' => 'captcha-save-btn'
+							'class' => 'captcha-save-btn',
 						),
 					),
 				),
@@ -456,17 +461,17 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 							'class' => 'captcha-save-btn',
 						),
 					),
-				)
+				),
 			);
 
 			return $captcha_global_settings;
 		}
 
 		/**
-		 * validate_captcha_settings
+		 * Validate captcha settings.
 		 *
-		 * @param $setting_id
-		 * @param $form_data
+		 * @param mixed $setting_id Captcha setting identifier.
+		 * @param mixed $form_data  Submitted captcha form data.
 		 *
 		 * @return array
 		 */
@@ -479,21 +484,21 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 					'secret_key_field'           => 'user_registration_captcha_setting_recaptcha_site_secret',
 					'invisible_site_key_field'   => 'user_registration_captcha_setting_recaptcha_invisible_site_key',
 					'invisible_secret_key_field' => 'user_registration_captcha_setting_recaptcha_invisible_site_secret',
-					'invisible_toggle_field'     => 'user_registration_captcha_setting_invisible_recaptcha_v2'
+					'invisible_toggle_field'     => 'user_registration_captcha_setting_invisible_recaptcha_v2',
 				),
 				'v3'         => array(
 					'site_key_field'   => 'user_registration_captcha_setting_recaptcha_site_key_v3',
-					'secret_key_field' => 'user_registration_captcha_setting_recaptcha_site_secret_v3'
+					'secret_key_field' => 'user_registration_captcha_setting_recaptcha_site_secret_v3',
 				),
 				'hCaptcha'   => array(
 					'site_key_field'   => 'user_registration_captcha_setting_recaptcha_site_key_hcaptcha',
-					'secret_key_field' => 'user_registration_captcha_setting_recaptcha_site_secret_hcaptcha'
+					'secret_key_field' => 'user_registration_captcha_setting_recaptcha_site_secret_hcaptcha',
 				),
 				'cloudflare' => array(
 					'site_key_field'   => 'user_registration_captcha_setting_recaptcha_site_key_cloudflare',
 					'secret_key_field' => 'user_registration_captcha_setting_recaptcha_site_secret_cloudflare',
-					'theme_mode'       => 'user_registration_captcha_setting_recaptcha_cloudflare_theme'
-				)
+					'theme_mode'       => 'user_registration_captcha_setting_recaptcha_cloudflare_theme',
+				),
 			);
 
 			if ( isset( $validation_config[ $setting_id ] ) ) {
@@ -514,15 +519,15 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 		/**
 		 * Generic validation method for captcha keys
 		 *
-		 * @param array $form_data Form data
-		 * @param array $config Validation configuration
+		 * @param array $form_data Form data.
+		 * @param array $config Validation configuration.
 		 *
 		 * @return array Validation result
 		 */
 		private static function validate_captcha_keys( $form_data, $config ) {
 			$is_invisible = false;
 			$theme_mode   = '';
-			// Handle v2 invisible recaptcha special case
+			// Handle v2 invisible recaptcha special case.
 			if ( isset( $config['invisible_toggle_field'] ) && isset( $form_data[ $config['invisible_toggle_field'] ] ) && $form_data[ $config['invisible_toggle_field'] ] ) {
 				$is_invisible     = true;
 				$site_key_field   = $config['invisible_site_key_field'];
@@ -536,14 +541,14 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 			if ( empty( $form_data[ $site_key_field ] ) ) {
 				return array(
 					'status'  => false,
-					'message' => __( 'Site Key is required.', 'user-registration' )
+					'message' => __( 'Site Key is required.', 'user-registration' ),
 				);
 			}
 
 			if ( empty( $form_data[ $secret_key_field ] ) ) {
 				return array(
 					'status'  => false,
-					'message' => __( 'Secret Key is required.', 'user-registration' )
+					'message' => __( 'Secret Key is required.', 'user-registration' ),
 				);
 			}
 
@@ -552,8 +557,8 @@ if ( ! class_exists( 'UR_Settings_Captcha' ) ) :
 				'ur_recaptcha_code' => array(
 					'site_key'     => $form_data[ $site_key_field ],
 					'is_invisible' => $is_invisible,
-					'theme_mode'   => $theme_mode
-				)
+					'theme_mode'   => $theme_mode,
+				),
 			);
 		}
 	}

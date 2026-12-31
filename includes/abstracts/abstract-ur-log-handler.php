@@ -37,9 +37,9 @@ abstract class UR_Log_Handler implements UR_Log_Handler_Interface {
 	 * @return string Formatted log entry.
 	 */
 	protected static function format_entry( $timestamp, $level, $message, $context ) {
-		$time_string  = self::format_time( $timestamp );
-		$level_string = strtoupper( $level );
-		$entry_message = is_array( $message ) ? json_encode( $message ) : $message;
+		$time_string   = self::format_time( $timestamp );
+		$level_string  = strtoupper( $level );
+		$entry_message = is_array( $message ) ? json_encode( $message ) : $message; // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change the stored JSON.
 		$entry         = "{$time_string} {$level_string} {$entry_message}";
 		/**
 		 * Filter the format log entry.

@@ -1,4 +1,9 @@
 <?php
+/**
+ * UR Settings Membership Cancellation Admin Email.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Emails\Admin;
 
@@ -10,6 +15,8 @@ namespace WPEverest\URMembership\Emails\Admin;
  */
 class UR_Settings_Membership_Cancellation_Admin_Email {
 	/**
+	 * Id.
+	 *
 	 * @var string
 	 */
 	public $id = '';

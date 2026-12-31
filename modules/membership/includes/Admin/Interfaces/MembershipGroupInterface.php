@@ -3,8 +3,6 @@
  * URMembership Interfaces.
  *
  * @package  URMembership/MembershipGroupInterface
- * @category Interface
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Interfaces;
@@ -30,18 +28,18 @@ interface MembershipGroupInterface extends BaseInterface {
 	public function get_single_membership_group_by_ID( $id );
 
 	/**
-	 * get_group_memberships_by_id
+	 * Get group memberships by ID.
 	 *
-	 * @param $id
+	 * @param mixed $id Id.
 	 *
 	 * @return mixed
 	 */
 	public function get_group_memberships_by_id( $id );
 
 	/**
-	 * is_form_related
+	 * Is form related.
 	 *
-	 * @param $id
+	 * @param mixed $id Id.
 	 *
 	 * @return mixed
 	 */

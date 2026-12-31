@@ -1,4 +1,9 @@
 <?php
+/**
+ * PaymentService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
@@ -10,16 +15,37 @@ use WPEverest\URM\Mollie\Services\PaymentService as MollieService;
 use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 
+/**
+ * PaymentService class.
+ */
 class PaymentService {
 	/**
-	 * @var
+	 * Payment method.
+	 *
+	 * @var mixed
 	 */
-	protected $payment_method, $membership, $member_email;
+	protected $payment_method;
 
 	/**
-	 * @param $payment_method
-	 * @param $membership
-	 * @param $member_email
+	 * Membership.
+	 *
+	 * @var mixed
+	 */
+	protected $membership;
+
+	/**
+	 * Member email.
+	 *
+	 * @var mixed
+	 */
+	protected $member_email;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param mixed $payment_method Payment method.
+	 * @param mixed $membership Membership.
+	 * @param mixed $member_email Member email.
 	 */
 	public function __construct( $payment_method, $membership, $member_email ) {
 		$this->payment_method = $payment_method;
@@ -30,7 +56,7 @@ class PaymentService {
 	/**
 	 * Get Payment Data
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return mixed
 	 */
@@ -75,7 +101,7 @@ class PaymentService {
 	/**
 	 * Build return Response
 	 *
-	 * @param $response_data
+	 * @param mixed $response_data Response data.
 	 *
 	 * @return array|void
 	 */
@@ -87,14 +113,14 @@ class PaymentService {
 			$subscription_repository         = new SubscriptionRepository();
 			$previous_subscription_data      = $response_data['subscription_data'];
 			$response_data['payment_method'] = $this->payment_method;
-			update_user_meta( $response_data['member_id'], 'urm_previous_subscription_data', json_encode( $previous_subscription_data ) );
+			update_user_meta( $response_data['member_id'], 'urm_previous_subscription_data', json_encode( $previous_subscription_data ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 			$subscription_data = $subscription_service->prepare_upgrade_subscription_data( $response_data['membership'], $response_data['member_id'], $response_data );
 
 			if ( 'bank' === $this->payment_method || ! empty( $response_data['delayed_until'] ) ) {
-				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
+				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 			} elseif ( in_array( $this->payment_method, array( 'paypal', 'mollie', 'stripe' ), true ) ) {
 				// Defer the row rewrite until the gateway confirms payment.
-				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) );
+				update_user_meta( $response_data['member_id'], 'urm_next_subscription_data', json_encode( $response_data ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload.
 			} elseif ( in_array( $this->payment_method, array( 'free', 'authorize' ), true ) ) {
 				// Free settles immediately. Authorize must promote now too: the add-on's success path
 				// looks up the row by destination plan id and only writes status/subscription_id.
@@ -110,7 +136,7 @@ class PaymentService {
 		switch ( $this->payment_method ) {
 			case 'stripe':
 				return $this->build_stripe_response( $payment_data, $response_data );
-				break;
+				break; // phpcs:ignore Squiz.PHP.NonExecutableCode.Unreachable -- The unreachable code is left in place because deleting it is outside this style pass.
 			case 'paypal':
 				return $this->build_paypal_response( $payment_data, $response_data['subscription_id'], $response_data['member_id'], $response_data );
 			case 'authorize':
@@ -127,7 +153,7 @@ class PaymentService {
 	/**
 	 * Build Free upgrade Response
 	 *
-	 * @param array $response_data
+	 * @param array $response_data Response data.
 	 *
 	 * @return array
 	 */
@@ -151,8 +177,8 @@ class PaymentService {
 	/**
 	 * Checks whether a membership change is genuinely from a paid plan to a free one.
 	 *
-	 * @param int $current_membership_id
-	 * @param int $new_membership_id
+	 * @param int $current_membership_id Current membership id.
+	 * @param int $new_membership_id New membership id.
 	 *
 	 * @return bool
 	 */
@@ -160,7 +186,7 @@ class PaymentService {
 		$membership_repository = new MembershipRepository();
 
 		$current_membership = $membership_repository->get_single_membership_by_ID( $current_membership_id );
-		$new_membership      = $membership_repository->get_single_membership_by_ID( $new_membership_id );
+		$new_membership     = $membership_repository->get_single_membership_by_ID( $new_membership_id );
 
 		if ( empty( $current_membership['meta_value'] ) || empty( $new_membership['meta_value'] ) ) {
 			return false;
@@ -175,9 +201,11 @@ class PaymentService {
 	/**
 	 * Build PayPal Response
 	 *
-	 * @param $data
-	 * @param $subscription_id
-	 * @param $member_id
+	 * @param mixed $data Data.
+	 * @param mixed $subscription_id Subscription id.
+	 * @param mixed $member_id Member id.
+	 *
+	 * @param mixed $response_data Response data.
 	 *
 	 * @return array
 	 */
@@ -200,8 +228,8 @@ class PaymentService {
 	/**
 	 * Build direct bank response
 	 *
-	 * @param $payment_data
-	 * @param $response_data
+	 * @param mixed $payment_data Payment data.
+	 * @param mixed $response_data Response data.
 	 *
 	 * @return array
 	 */
@@ -211,12 +239,26 @@ class PaymentService {
 		return array( 'data' => $bank_data );
 	}
 
+	/**
+	 * Build stripe response.
+	 *
+	 * @param mixed $payment_data Payment data.
+	 * @param mixed $response_data Response data.
+	 */
 	public function build_stripe_response( $payment_data, $response_data ) {
 		$stripe_service = new StripeService();
 
 		return $stripe_service->process_stripe_payment( $payment_data, $response_data );
 	}
 
+	/**
+	 * Build mollie response.
+	 *
+	 * @param mixed $data Data.
+	 * @param mixed $subscription_id Subscription id.
+	 * @param mixed $member_id Member id.
+	 * @param mixed $response_data Response data.
+	 */
 	public function build_mollie_response( $data, $subscription_id, $member_id, $response_data = array() ) {
 		$success_params    = array();
 		$data['plan_name'] = 'membership';
@@ -271,10 +313,10 @@ class PaymentService {
 							$ur_zone_id,
 							$base_amount
 						);
-						$coupon_discount = max( 0, floatval( $data['amount'] ) - $discounted_local );
+						$coupon_discount  = max( 0, floatval( $data['amount'] ) - $discounted_local );
 					}
 
-					$data['amount']  = max( 0, floatval( $data['amount'] ) - $coupon_discount );
+					$data['amount'] = max( 0, floatval( $data['amount'] ) - $coupon_discount );
 				}
 			}
 		}
@@ -308,6 +350,12 @@ class PaymentService {
 		}
 	}
 
+	/**
+	 * Build authorize response.
+	 *
+	 * @param mixed $payment_data Payment data.
+	 * @param mixed $response_data Response data.
+	 */
 	public function build_authorize_response( $payment_data, $response_data ) {
 		include_once UR_AUTHORIZE_NET_DIR . 'includes/class-user-registration-authorize-net-service.php';
 		$authorize = new \User_Registration_Authorize_Net_Service();

@@ -2376,6 +2376,7 @@
 
 			var data = {
 				action: "user_registration_membership_addons_get_lists",
+				security: ur_membership_data._nonce,
 				addon: addon,
 				api_key: apiKey
 			};

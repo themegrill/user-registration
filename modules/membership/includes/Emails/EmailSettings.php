@@ -1,4 +1,9 @@
 <?php
+/**
+ * EmailSettings.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Emails;
 
@@ -19,6 +24,9 @@ use WPEverest\URMembership\Emails\User\UR_Settings_Membership_Renewal_Reminder_U
  * @date     4/24/2025 : 2:01 PM
  */
 class EmailSettings {
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		add_filter( 'user_registration_email_classes', array( $this, 'add_email_settings' ), 10, 1 );
 	}
@@ -26,7 +34,7 @@ class EmailSettings {
 	/**
 	 * Add email settings
 	 *
-	 * @param $emails
+	 * @param mixed $emails Emails.
 	 *
 	 * @return array
 	 */

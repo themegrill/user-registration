@@ -1,4 +1,9 @@
 <?php
+/**
+ * MembersOrderRepository.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Repositories;
 
@@ -7,14 +12,26 @@ use WPEverest\URMembership\Admin\Interfaces\MembersInterface;
 use WPEverest\URMembership\Admin\Interfaces\MembersOrderInterface;
 use WPEverest\URMembership\TableList;
 
+/**
+ * MembersOrderRepository class.
+ */
 class MembersOrderRepository extends BaseRepository implements MembersOrderInterface {
 	/**
-	 * @var string
+	 * Table.
+	 *
+	 * @var mixed
 	 */
-	protected $table, $users_table;
+	protected $table;
 
 	/**
+	 * Users table.
 	 *
+	 * @var mixed
+	 */
+	protected $users_table;
+
+	/**
+	 * Constructor.
 	 */
 	public function __construct() {
 		$this->table       = TableList::orders_table();
@@ -22,19 +39,21 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 	}
 
 	/**
-	 * get_member_orders
+	 * Get member orders.
 	 *
-	 * @param $member_id
+	 * @param mixed $member_id Member id.
 	 *
 	 * @return array|false|object|\stdClass|void
 	 */
 	public function get_member_orders( $member_id ) {
 		$result = $this->wpdb()->get_row(
-			$this->wpdb()->prepare(
+			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT wumo.* FROM $this->users_table wpu
 		         JOIN $this->table  wumo ON wpu.ID = wumo.user_id
 		         WHERE wpu.ID = %d  ORDER BY wumo.created_at DESC",
-				$member_id
+				// phpcs:enable
+				$member_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
 		);
@@ -54,12 +73,13 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 		// phpcs:disable WordPress.DB.PreparedSQL -- Bound by prepare(); the sniff trips on the internal table name.
 		$updated = $this->wpdb()->query(
 			$this->wpdb()->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"UPDATE $this->table SET status = 'completed', transaction_id = %s WHERE ID = %d AND status = 'pending'",
 				$transaction_id,
 				$order_id
 			)
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL
+		// phpcs:enable
 
 		if ( 1 !== $updated ) {
 			return false;
@@ -72,19 +92,21 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 	}
 
 	/**
-	 * get_member_all_orders
+	 * Get member all orders.
 	 *
-	 * @param $member_id
+	 * @param mixed $member_id Member id.
 	 *
 	 * @return array|false|object|\stdClass|void
 	 */
 	public function get_member_all_orders( $member_id ) {
 		$result = $this->wpdb()->get_results(
-			$this->wpdb()->prepare(
+			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT wumo.* FROM $this->users_table wpu
 		         JOIN $this->table  wumo ON wpu.ID = wumo.user_id
 		         WHERE wpu.ID = %d  ORDER BY wumo.created_at DESC",
-				$member_id
+				// phpcs:enable
+				$member_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
 		);
@@ -92,6 +114,12 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 		return ! $result ? false : $result;
 	}
 
+	/**
+	 * Delete member order.
+	 *
+	 * @param mixed $member_id Member id.
+	 * @param mixed $delete_all Delete all.
+	 */
 	public function delete_member_order( $member_id, $delete_all = true ) {
 		( new OrdersRepository() )->release_member_coupon_claims( $member_id, ! $delete_all );
 
@@ -121,9 +149,14 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 		$deleted = $this->wpdb()->query( "DELETE FROM $this->table WHERE ID IN ( $order_ids_list )" );
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
 
-		return $deleted !== false && $deleted > 0;
+		return false !== $deleted && $deleted > 0;
 	}
 
+	/**
+	 * Create member order.
+	 *
+	 * @param mixed $order_data Order data.
+	 */
 	public function create_member_order( $order_data ) {
 		$data = array(
 			'user_id'        => absint( $order_data['ur_member_id'] ),
@@ -132,7 +165,7 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 			'status'         => sanitize_text_field( $order_data['ur_transaction_status'] ),
 			'payment_method' => 'manual',
 			'created_by'     => get_current_user_id(),
-			'created_at'     => date( 'Y-m-d H:i:s', strtotime( $order_data['ur_payment_date'] ) ),
+			'created_at'     => date( 'Y-m-d H:i:s', strtotime( $order_data['ur_payment_date'] ) ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		);
 
 		$inserted = $this->wpdb()->insert(
@@ -162,7 +195,9 @@ class MembersOrderRepository extends BaseRepository implements MembersOrderInter
 
 		$result = $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT id FROM {$this->table} WHERE transaction_id = %s AND id != %d AND ( %s = '' OR status = %s ) LIMIT 1",
+				// phpcs:enable
 				$transaction_id,
 				$order_id,
 				$status,

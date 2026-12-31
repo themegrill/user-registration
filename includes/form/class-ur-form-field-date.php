@@ -189,11 +189,11 @@ class UR_Form_Field_Date extends UR_Form_Field {
 	/**
 	 * Validate whether date is past the max date.
 	 *
-	 * @param [string]           $date Date.
-	 * @param [string]           $max_date Max Date.
-	 * @param [string]           $filter_hook Filter Hook.
-	 * @param [string]           $field_label Field Label.
-	 * @param [object] Form Data.
+	 * @param [string] $date Date.
+	 * @param [string] $max_date Max Date.
+	 * @param [string] $filter_hook Filter Hook.
+	 * @param [string] $field_label Field Label.
+	 * @param object   $form_data Form Data.
 	 * @return void
 	 */
 	private function validate_max_date( $date, $max_date, $filter_hook, $field_label, $form_data ) {

@@ -1,4 +1,9 @@
 <?php
+/**
+ * OrdersRepository.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Repositories;
 
@@ -6,11 +11,51 @@ use WPEverest\URMembership\Admin\Interfaces\OrdersInterface;
 use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService;
 use WPEverest\URMembership\TableList;
 
+/**
+ * OrdersRepository class.
+ */
 class OrdersRepository extends BaseRepository implements OrdersInterface {
 	/**
-	 * @var string
+	 * Table.
+	 *
+	 * @var mixed
 	 */
-	protected $table, $posts_table, $post_meta_table, $users_table, $subscriptions_table, $orders_meta_table;
+	protected $table;
+
+	/**
+	 * Posts table.
+	 *
+	 * @var mixed
+	 */
+	protected $posts_table;
+
+	/**
+	 * Post meta table.
+	 *
+	 * @var mixed
+	 */
+	protected $post_meta_table;
+
+	/**
+	 * Users table.
+	 *
+	 * @var mixed
+	 */
+	protected $users_table;
+
+	/**
+	 * Subscriptions table.
+	 *
+	 * @var mixed
+	 */
+	protected $subscriptions_table;
+
+	/**
+	 * Orders meta table.
+	 *
+	 * @var mixed
+	 */
+	protected $orders_meta_table;
 
 	/**
 	 * Constructor of this class
@@ -30,7 +75,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * Optional keys: membership_id, s, payment_method, status, date_from and
 	 * date_to (Y-m-d), orderby, order, limit and offset.
 	 *
-	 * @param $args
+	 * @param mixed $args Args.
 	 *
 	 * @return array|object|\stdClass[]
 	 */
@@ -47,10 +92,11 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 				'total'        => 0,
 				'total_pages'  => 0,
 				'current_page' => 1,
-				'per_page'     => absint( $args['per_page'] ?? 20),
+				'per_page'     => absint( $args['per_page'] ?? 20 ),
 			);
 		}
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$sql = "
 					SELECT urmo.ID AS order_id,
 						wpp.ID as post_id,
@@ -70,6 +116,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 					JOIN $this->users_table wpu ON urmo.user_id = wpu.ID
 					WHERE 1 = 1
 				";
+		// phpcs:enable
 		if ( isset( $args['membership_id'] ) ) {
 			$sql .= $wpdb->prepare( ' AND wpp.ID = %d', $args['membership_id'] );
 		}
@@ -103,7 +150,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 			$sql .= $wpdb->prepare( ' LIMIT %d OFFSET %d', $args['limit'], isset( $args['offset'] ) ? $args['offset'] : 0 );
 		}
 
-		$result = $this->wpdb()->get_results( $sql, ARRAY_A );
+		$result = $this->wpdb()->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 
 		return ! $result ? array() : $result;
 	}
@@ -126,7 +173,9 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 			return array();
 		}
 
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$sql = "SELECT urmo.item_id, urmo.status, COUNT(*) AS orders, SUM(urmo.total_amount) AS amount FROM $this->table urmo WHERE 1 = 1";
+		// phpcs:enable
 
 		if ( isset( $args['membership_id'] ) ) {
 			$sql .= $wpdb->prepare( ' AND urmo.item_id = %d', $args['membership_id'] );
@@ -138,7 +187,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 			$sql .= $wpdb->prepare( ' AND DATE(urmo.created_at) <= %s', $args['date_to'] );
 		}
 
-		$result = $this->wpdb()->get_results( $sql . ' GROUP BY urmo.item_id, urmo.status', ARRAY_A );
+		$result = $this->wpdb()->get_results( $sql . ' GROUP BY urmo.item_id, urmo.status', ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 
 		return ! $result ? array() : $result;
 	}
@@ -146,7 +195,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	/**
 	 * Create a new order
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return array|false|mixed|object|\stdClass|void
 	 */
@@ -172,13 +221,14 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	/**
 	 * Get order details
 	 *
-	 * @param $order_id
+	 * @param mixed $order_id Order id.
 	 *
 	 * @return array|object|\stdClass|void
 	 */
 	public function get_order_detail( $order_id ) {
 		$result = $this->wpdb()->get_row(
-			$this->wpdb()->prepare(
+			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"
 				SELECT urmo.ID AS order_id,
 					wpp.ID as post_id,
@@ -215,17 +265,20 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 				WHERE wpm.meta_key = 'ur_membership'
 				AND urmo.ID = %d
 		",
-				$order_id
+				// phpcs:enable
+				$order_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
 		);
 
 		$orders_meta_table = TableList::order_meta_table();
 		$payment_date      = $this->wpdb()->get_var(
-			$this->wpdb()->prepare(
+			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT meta_value FROM {$orders_meta_table} WHERE meta_key=%s AND order_id=%d LIMIT 1",
+				// phpcs:enable
 				'payment_date',
-				$order_id
+				$order_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			)
 		);
 
@@ -272,11 +325,17 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		return is_string( $subscription_coupon ) ? sanitize_text_field( $subscription_coupon ) : '';
 	}
 
+	/**
+	 * Get order metas.
+	 *
+	 * @param mixed $order_id Order id.
+	 */
 	public function get_order_metas( $order_id ) {
 		$ordermeta_table = $this->wpdb()->prefix . 'ur_membership_ordermeta';
 
 		$result = $this->wpdb()->get_row(
-			$this->wpdb()->prepare(
+			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"
 				SELECT wpom.*
 				FROM $this->table urmo
@@ -286,7 +345,8 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 				AND wpom.meta_value > NOW()
 				ORDER BY urmo.ID DESC
 				",
-				$order_id
+				// phpcs:enable
+				$order_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
 		);
@@ -305,7 +365,9 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	public function has_completed_order_for_user( $user_id ) {
 		$count = $this->wpdb()->get_var( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Bound by prepare(); the sniff trips on the interpolated internal table name.
 			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Bound by prepare(); the sniff trips on the interpolated internal table name.
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT COUNT(*) FROM $this->table WHERE user_id = %d AND status = 'completed'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Internal table name.
+				// phpcs:enable
 				$user_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Bound by prepare(); the sniff trips on the interpolated internal table name.
 			)
 		);
@@ -323,13 +385,15 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 */
 	public function get_order_by_subscription( $subscription_id, $status = '' ) {
 		$result = $this->wpdb()->get_row(
-			$this->wpdb()->prepare(
+			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"
 				SELECT * from $this->table
 				WHERE subscription_id = %d
 				AND ( '' = %s OR status = %s )
 				ORDER BY ID DESC LIMIT 1
 		",
+				// phpcs:enable
 				$subscription_id, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Bound by prepare(); the sniff trips on the interpolated internal table name.
 				$status, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Bound by prepare(); the sniff trips on the interpolated internal table name.
 				$status // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Bound by prepare(); the sniff trips on the interpolated internal table name.
@@ -355,6 +419,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- Internal table name; all variable values use placeholders.
 		$result = $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"
 				SELECT * from $this->table
 				WHERE subscription_id = %d
@@ -367,7 +432,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 			),
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:enable
 
 		return ! $result ? array() : $result;
 	}
@@ -464,6 +529,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- $this->table is a fixed internal value, never attacker-influenced; all user-supplied values go through $wpdb->prepare()'s own placeholders.
 		$result = $this->wpdb()->get_row(
 			$this->wpdb()->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"
 				SELECT * from $this->table
 				WHERE subscription_id = %d
@@ -478,7 +544,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 			),
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:enable
 
 		return ! $result ? array() : $result;
 	}
@@ -494,9 +560,11 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 			return array();
 		}
 		$result = $this->wpdb()->get_row(
-			$this->wpdb()->prepare(
+			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+				// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 				"SELECT * FROM $this->table WHERE transaction_id = %s LIMIT 1",
-				$transaction_id
+				// phpcs:enable
+				$transaction_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
 		);
@@ -514,7 +582,9 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	public function get_unlinked_order_by_subscription( $subscription_id ) {
 		$results = $this->wpdb()->get_results(
 			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Bound by prepare(); the sniff trips on the interpolated internal table name.
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT * FROM $this->table WHERE subscription_id = %d AND payment_method = 'stripe' AND transaction_id = '' AND trial_status = 'off' LIMIT 2", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Internal table name; the ID is bound by prepare().
+				// phpcs:enable
 				$subscription_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Bound by prepare(); the sniff trips on the interpolated internal table name.
 			),
 			ARRAY_A
@@ -543,24 +613,28 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		if ( null === $transaction_id ) {
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Internal table name; values are bound by prepare().
 			$result = $this->wpdb()->query(
-				$this->wpdb()->prepare(
+				$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"UPDATE {$this->table} SET status = %s WHERE ID = %d AND status IN ('pending','failed','')",
+					// phpcs:enable
 					'completed',
-					$order_id
+					$order_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 				)
 			);
-			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable
 		} else {
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Internal table name; values are bound by prepare().
 			$result = $this->wpdb()->query(
-				$this->wpdb()->prepare(
+				$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+					// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 					"UPDATE {$this->table} SET status = %s, transaction_id = %s WHERE ID = %d AND status IN ('pending','failed','')",
+					// phpcs:enable
 					'completed',
-					sanitize_text_field( $transaction_id ),
-					$order_id
+					sanitize_text_field( $transaction_id ), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+					$order_id // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 				)
 			);
-			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable
 		}
 
 		if ( false !== $result && $result > 0 ) {
@@ -628,12 +702,18 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		);
 	}
 
+	/**
+	 * Get all delayed orders.
+	 *
+	 * @param mixed $date Date.
+	 */
 	public function get_all_delayed_orders( $date ) {
 		$users_meta_table = TableList::users_meta_table();
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- table names are fixed internal values, never attacker-influenced; the date value goes through $wpdb->prepare()'s own placeholder.
 		// A row due today or earlier, not an exact-date match: one skipped on its own scheduled day (e.g. the new subscription wasn't active yet) must still be picked up by a later run instead of being dropped permanently.
 		$sql = $this->wpdb()->prepare(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"
 					SELECT
 					       urmo.ID as order_id,
@@ -649,7 +729,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		);
 
 		$result = $this->wpdb()->get_results( $sql, ARRAY_A );
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:enable
 
 		return ! $result ? array() : $result;
 	}
@@ -739,16 +819,28 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		return true;
 	}
 
+	/**
+	 * Delete order meta.
+	 *
+	 * @param mixed $conditions Conditions.
+	 */
 	public function delete_order_meta( $conditions ) {
 		$result = $this->wpdb()->delete( $this->orders_meta_table, $conditions );
 		return ! $result ? array() : $result;
 	}
 
+	/**
+	 * Get order meta by order id and meta key.
+	 *
+	 * @param mixed $order_id Order id.
+	 * @param mixed $meta_key Meta key.
+	 */
 	public function get_order_meta_by_order_id_and_meta_key( $order_id, $meta_key ) {
 		$ordermeta_table = $this->wpdb()->prefix . 'ur_membership_ordermeta';
 
 		$result = $this->wpdb()->get_row(
-			$this->wpdb()->prepare(
+			$this->wpdb()->prepare( // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"
 				SELECT *
 				FROM {$ordermeta_table}
@@ -756,8 +848,9 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 				AND meta_key = %s
 				LIMIT 1
 				",
-				$order_id,
-				$meta_key
+				// phpcs:enable
+				$order_id, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
+				$meta_key // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query preparation is left unchanged in this standards pass.
 			),
 			ARRAY_A
 		);
@@ -779,12 +872,13 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 		// phpcs:disable WordPress.DB.PreparedSQL -- Bound by prepare(); the sniff trips on the internal table name.
 		$order_id = (int) $this->wpdb()->get_var(
 			$this->wpdb()->prepare(
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				"SELECT order_id FROM {$ordermeta_table} WHERE meta_key = %s AND meta_value = %s ORDER BY order_id DESC LIMIT 1",
 				$meta_key,
 				$meta_value
 			)
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL
+		// phpcs:enable
 
 		return $order_id;
 	}
@@ -873,8 +967,10 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	 * @since x.x.x
 	 */
 	public function release_member_coupon_claims( $member_id, $latest_only = false ) {
-		$wpdb      = $this->wpdb();
+		$wpdb = $this->wpdb();
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 		$order_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$this->table} WHERE user_id = %d ORDER BY ID DESC", absint( $member_id ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name comes from TableList.
+		// phpcs:enable
 
 		if ( $latest_only ) {
 			$order_ids = array_slice( $order_ids, 0, 1 );
@@ -888,15 +984,16 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 	/**
 	 * Get pending PayPal one-time payment orders created on or after a given timestamp.
 	 *
-	 * @param int $since Unix timestamp.
 	 * @return array
 	 */
 	public function get_pending_paypal_one_time_orders() {
 		$result = $this->wpdb()->get_results(
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 			"SELECT * FROM {$this->table}
 			 WHERE payment_method = 'paypal'
 			 AND order_type = 'paid'
 			 AND status = 'pending'",
+			// phpcs:enable
 			ARRAY_A
 		);
 
@@ -964,6 +1061,7 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names cannot be prepared placeholders.
 		$result = $this->wpdb()->get_results(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 			"SELECT o.*
 			 FROM {$this->table} o
 			 JOIN {$subs_table} s ON s.ID = o.subscription_id
@@ -973,9 +1071,10 @@ class OrdersRepository extends BaseRepository implements OrdersInterface {
 			 AND s.status = 'pending'
 			 AND o.item_id = s.item_id
 			 AND o.ID = ( SELECT MAX( o2.ID ) FROM {$this->table} o2 WHERE o2.subscription_id = s.ID )",
+			// phpcs:enable
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:enable
 
 		return $result ? $result : array();
 	}

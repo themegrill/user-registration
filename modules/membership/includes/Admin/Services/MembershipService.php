@@ -1,4 +1,9 @@
 <?php
+/**
+ * MembershipService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
@@ -340,6 +345,7 @@ class MembershipService {
 	 *
 	 * @return array An array containing member ID, email, subscription ID, transaction ID, and status on success,
 	 *               or an error message and status on failure.
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function create_membership_order_and_subscription( $data ) {
 
@@ -422,7 +428,7 @@ class MembershipService {
 						array(
 							'order_id'   => $order['ID'],
 							'meta_key'   => 'urm_team_id',
-							'meta_value' => $team_id,
+							'meta_value' => $team_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 						)
 					);
 				}
@@ -500,7 +506,7 @@ class MembershipService {
 			$memberships[ $key ]['post_content'] = $membership_post_content;
 
 			if ( isset( $membership['meta_value'] ) ) {
-				$memberships[ $key ]['meta_value'] = json_decode( wp_unslash( $membership['meta_value'] ), true );
+				$memberships[ $key ]['meta_value'] = json_decode( wp_unslash( $membership['meta_value'] ), true ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			}
 		}
 
@@ -520,7 +526,7 @@ class MembershipService {
 			$membership_post_content             = json_decode( wp_unslash( $membership['post_content'] ), true );
 			$memberships[ $key ]['post_content'] = $membership_post_content;
 			if ( isset( $membership['meta_value'] ) ) {
-				$memberships[ $key ]['meta_value'] = json_decode( wp_unslash( $membership['meta_value'] ), true );
+				$memberships[ $key ]['meta_value'] = json_decode( wp_unslash( $membership['meta_value'] ), true ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			}
 		}
 
@@ -567,11 +573,11 @@ class MembershipService {
 			'post_meta_data' => array(
 				'ur_membership'             => array(
 					'meta_key'   => 'ur_membership',
-					'meta_value' => wp_json_encode( $post_meta_data ),
+					'meta_value' => wp_json_encode( $post_meta_data ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 				),
 				'ur_membership_description' => array(
 					'meta_key'   => 'ur_membership_description',
-					'meta_value' => wp_kses_post( $data['post_data']['description'] ),
+					'meta_value' => wp_kses_post( $data['post_data']['description'] ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 				),
 			),
 
@@ -882,7 +888,7 @@ class MembershipService {
 
 		if ( $result ) {
 			$response['status']  = false;
-			$response['message'] = __( 'Incomplete ' . ucfirst( $data[0] ) . ' setup.', 'user-registration' );
+			$response['message'] = __( 'Incomplete ' . ucfirst( $data[0] ) . ' setup.', 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 		}
 
 		return $response;
@@ -1158,7 +1164,7 @@ class MembershipService {
 					array(
 						'ID'         => $updated_id,
 						'post_title' => $data['post_data']['post_title'],
-						'meta_value' => $meta_data,
+						'meta_value' => $meta_data, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 					)
 				);
 
@@ -1309,7 +1315,7 @@ class MembershipService {
 		$membership['post_content'] = $membership_post_content;
 
 		if ( isset( $membership['meta_value'] ) ) {
-			$membership['meta_value'] = json_decode( wp_unslash( $membership['meta_value'] ), true );
+			$membership['meta_value'] = json_decode( wp_unslash( $membership['meta_value'] ), true ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 		}
 
 		return $membership;
@@ -1373,7 +1379,7 @@ class MembershipService {
 							/* translators: 1: membership name, 2: date string */
 							__( 'You already have a scheduled upgrade to the <b>%1$s</b> plan at the end of your current subscription cycle (<i><b>%2$s</b></i>). <br> If you\'d like to cancel this upcoming change, please proceed from my account page.', 'user-registration' ),
 							$membership->post_title,
-							date( 'M d, Y', strtotime( $order_meta['meta_value'] ) )
+							date( 'M d, Y', strtotime( $order_meta['meta_value'] ) ) // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 						),
 						$membership->post_title,
 						$order_meta['meta_value']
@@ -1401,6 +1407,7 @@ class MembershipService {
 					return array(
 						'status'  => false,
 						'message' => sprintf(
+							/* translators: %1$s: current plan name, %2$s: plan being upgraded to. */
 							esc_html__( 'You already have a membership plan upgrade initiated from %1$s to %2$s. Please complete the process and try again.', 'user-registration' ),
 							$current_plan_name,
 							$initiated_plan_name
@@ -1467,6 +1474,7 @@ class MembershipService {
 						return array(
 							'status'  => false,
 							'message' => sprintf(
+								/* translators: %1$s: current plan name, %2$s: plan being upgraded to. */
 								esc_html__( 'You already have a membership plan upgrade initiated from %1$s to %2$s. Please complete the process and try again.', 'user-registration' ),
 								$current_plan_name,
 								$initiated_plan_name
@@ -1559,7 +1567,7 @@ class MembershipService {
 								$multiple_allowed = true;
 							} else {
 
-								// Check if current user membership
+								// Check if current user membership.
 								if ( count( $group_diff ) < $user_membership_ids ) {
 									$multiple_allowed = $membership_group_service->check_if_multiple_memberships_allowed( $membership_group['ID'] );
 								} else {
@@ -1610,10 +1618,10 @@ class MembershipService {
 				);
 			}
 
-			$memberships   = $membership_repository->get_single_membership_by_ID( $membership_id );
-			$memberships   = $this->prepare_single_membership_data( $memberships );
-			$memberships   = apply_filters( 'build_membership_list_frontend', array( (array) $memberships ) )[0];
-			$memberships   = array( $memberships );
+			$memberships = $membership_repository->get_single_membership_by_ID( $membership_id );
+			$memberships = $this->prepare_single_membership_data( $memberships );
+			$memberships = apply_filters( 'build_membership_list_frontend', array( (array) $memberships ) )[0];
+			$memberships = array( $memberships );
 		}
 
 		if ( empty( $memberships ) ) {

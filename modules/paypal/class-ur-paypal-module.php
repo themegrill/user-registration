@@ -34,7 +34,7 @@ class User_Registration_Paypal_Module {
 
 
 	/**
-	 * raw_settings
+	 * Raw settings.
 	 *
 	 * @return array
 	 */
@@ -191,12 +191,12 @@ class User_Registration_Paypal_Module {
 	}
 
 	/**
-	 * validate_stripe_section
+	 * Validate paypal section.
 	 *
-	 * @param $form_data
+	 * @param array $form_data Submitted settings keyed by option name.
 	 *
 	 * @return true[]
-	 * @throws \Stripe\Exception\ApiErrorException
+	 * @throws \Stripe\Exception\ApiErrorException Thrown when the request fails.
 	 */
 	public function validate_paypal_section( $form_data ) {
 
@@ -207,7 +207,7 @@ class User_Registration_Paypal_Module {
 		if ( isset( $form_data['user_registration_paypal_enabled'] ) && ! $form_data['user_registration_paypal_enabled'] ) {
 			return $response;
 		}
-		// check if any value has changed
+		// check if any value has changed.
 		foreach ( $form_data as $k => $data ) {
 			$last_data = get_option( $k );
 			if ( $last_data !== $data ) {
@@ -215,7 +215,7 @@ class User_Registration_Paypal_Module {
 				break;
 			}
 		}
-		$mode          = $form_data['user_registration_global_paypal_mode'] == 'production' ? 'live' : 'test';
+		$mode          = 'production' == $form_data['user_registration_global_paypal_mode'] ? 'live' : 'test';
 		$client_id     = $form_data[ 'user_registration_global_paypal_' . $mode . '_client_id' ] ?? '';
 		$client_secret = $form_data[ 'user_registration_global_paypal_' . $mode . '_client_secret' ] ?? '';
 		$email         = $form_data[ 'user_registration_global_paypal_' . $mode . '_email_address' ] ?? '';
@@ -227,7 +227,7 @@ class User_Registration_Paypal_Module {
 			return $response;
 		}
 
-		// Validate cancel/return URLs for old installations if values are provided
+		// Validate cancel/return URLs for old installations if values are provided.
 		if ( ur_is_paypal_old_installation() ) {
 			$cancel_url = $form_data['user_registration_global_paypal_cancel_url'] ?? '';
 			$return_url = $form_data['user_registration_global_paypal_return_url'] ?? '';
@@ -267,7 +267,7 @@ class User_Registration_Paypal_Module {
 			}
 		}
 
-		// if client secret is filled then client id is required and vice versa
+		// if client secret is filled then client id is required and vice versa.
 		if ( ! empty( $form_data[ 'user_registration_global_paypal_' . $mode . '_client_id' ] ) && empty( $form_data[ 'user_registration_global_paypal_' . $mode . '_client_secret' ] ) ) {
 			$response['status']  = false;
 			$response['message'] = 'Field client secret is required with client id';
@@ -347,9 +347,9 @@ class User_Registration_Paypal_Module {
 	}
 
 	/**
-	 * save_section_settings
+	 * Save section settings.
 	 *
-	 * @param $form_data
+	 * @param array $form_data Submitted settings keyed by option name.
 	 *
 	 * @return void
 	 */

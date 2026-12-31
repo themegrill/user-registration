@@ -1,28 +1,45 @@
 <?php
-
 /**
  * MembershipGroupService.php
  *
  * MembershipService.php
  *
  * @class    MembershipGroupService.php
- * @author   WPEverest
+ * @package UserRegistration
  */
 
 namespace WPEverest\URMembership\Admin\Services;
 
 use WPEverest\URMembership\Admin\Repositories\MembershipGroupRepository;
 
+/**
+ * MembershipGroupService class.
+ */
 class MembershipGroupService {
-	protected $logger, $membership_group_repository;
+	/**
+	 * Logger.
+	 *
+	 * @var mixed
+	 */
+	protected $logger;
 
+	/**
+	 * Membership group repository.
+	 *
+	 * @var mixed
+	 */
+	protected $membership_group_repository;
+
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->logger                      = ur_get_logger();
 		$this->membership_group_repository = new MembershipGroupRepository();
 	}
 
 	/**
-	 * get_defaut_group_id
+	 * Get defaut group ID.
 	 *
 	 * @return string|null
 	 */
@@ -30,6 +47,11 @@ class MembershipGroupService {
 		return $this->membership_group_repository->get_default_group_id();
 	}
 
+	/**
+	 * Remove form related groups.
+	 *
+	 * @param mixed $ids Ids.
+	 */
 	public function remove_form_related_groups( $ids ) {
 
 		return array_filter(
@@ -40,13 +62,18 @@ class MembershipGroupService {
 		);
 	}
 
+	/**
+	 * Check if group used in form.
+	 *
+	 * @param mixed $id Id.
+	 */
 	public function check_if_group_used_in_form( $id ) {
 		$form_id = $this->get_group_form_id( $id );
-		return $form_id == '';
+		return '' == $form_id;
 	}
 
 	/**
-	 * get_membership_groups
+	 * Get membership groups.
 	 *
 	 * @return array
 	 */
@@ -57,9 +84,9 @@ class MembershipGroupService {
 	}
 
 	/**
-	 * get_group_form_id
+	 * Get group form ID.
 	 *
-	 * @param $group_id
+	 * @param mixed $group_id Group id.
 	 *
 	 * @return bool
 	 */
@@ -68,9 +95,9 @@ class MembershipGroupService {
 	}
 
 	/**
-	 * get_membership_group_by_id
+	 * Get membership group by ID.
 	 *
-	 * @param $group_id
+	 * @param mixed $group_id Group id.
 	 *
 	 * @return array|object|\stdClass|null
 	 */
@@ -78,11 +105,21 @@ class MembershipGroupService {
 		return $this->membership_group_repository->get_single_membership_group_by_ID( $group_id );
 	}
 
+	/**
+	 * Get group memberships.
+	 *
+	 * @param mixed $group_id Group id.
+	 */
 	public function get_group_memberships( $group_id ) {
 		$memberships = $this->membership_group_repository->get_group_memberships_by_id( $group_id );
 		return apply_filters( 'build_membership_list_frontend', $memberships );
 	}
 
+	/**
+	 * Validate membership group data.
+	 *
+	 * @param mixed $data Data.
+	 */
 	public function validate_membership_group_data( $data ) {
 
 		$response = array(
@@ -118,6 +155,11 @@ class MembershipGroupService {
 		return $response;
 	}
 
+	/**
+	 * Prepare membership group data.
+	 *
+	 * @param mixed $post_data Post data.
+	 */
 	public function prepare_membership_group_data( $post_data ) {
 
 		$membership_group_id = ! empty( $post_data['post_data']['ID'] )
@@ -131,11 +173,11 @@ class MembershipGroupService {
 		$updated_post_meta_data = array(
 			array(
 				'meta_key'   => 'urmg_memberships',
-				'meta_value' => wp_json_encode( $urmg_memberships ),
+				'meta_value' => wp_json_encode( $urmg_memberships ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			),
 			array(
 				'meta_key'   => 'urmg_mode',
-				'meta_value' => $membership_mode,
+				'meta_value' => $membership_mode, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 			),
 		);
 
@@ -156,11 +198,11 @@ class MembershipGroupService {
 				array(
 					array(
 						'meta_key'   => 'urmg_upgrade_type',
-						'meta_value' => sanitize_text_field( $post_meta_data['upgrade_type'] ?? '' ),
+						'meta_value' => sanitize_text_field( $post_meta_data['upgrade_type'] ?? '' ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 					),
 					array(
 						'meta_key'   => 'urmg_upgrade_path',
-						'meta_value' => wp_json_encode( $new_upgrade_path ),
+						'meta_value' => wp_json_encode( $new_upgrade_path ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- The query is left unchanged because rewriting it would change the SQL.
 					),
 				)
 			);
@@ -228,9 +270,9 @@ class MembershipGroupService {
 
 
 	/**
-	 * create_membership_groups
+	 * Create membership groups.
 	 *
-	 * @param $post_data
+	 * @param mixed $post_data Post data.
 	 *
 	 * @return int|true[]|\WP_Error
 	 */
@@ -264,6 +306,11 @@ class MembershipGroupService {
 		return $data;
 	}
 
+	/**
+	 * Structure membership group data.
+	 *
+	 * @param mixed $membership_groups Membership groups.
+	 */
 	public function structure_membership_group_data( $membership_groups ) {
 		$updated_array = array();
 		if ( ! function_exists( 'post_exists' ) ) {
@@ -317,6 +364,11 @@ class MembershipGroupService {
 		return self::supports_modes() && ur_check_module_activation( 'membership-groups' );
 	}
 
+	/**
+	 * Check if multiple memberships allowed.
+	 *
+	 * @param mixed $group_id Group id.
+	 */
 	public function check_if_multiple_memberships_allowed( $group_id ) {
 
 		if ( self::is_available() ) {
@@ -328,6 +380,11 @@ class MembershipGroupService {
 		return false;
 	}
 
+	/**
+	 * Check if upgrade allowed.
+	 *
+	 * @param mixed $group_id Group id.
+	 */
 	public function check_if_upgrade_allowed( $group_id ) {
 
 		if ( self::is_available() ) {

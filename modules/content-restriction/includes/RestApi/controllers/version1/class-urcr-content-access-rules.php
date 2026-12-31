@@ -134,6 +134,8 @@ class URCR_Content_Access_Rules {
 		);
 
 		/**
+		 * Filters the urm content access rules query args hook.
+		 *
 		 * @param array $query_args
 		 * @param WP_REST_Request $request
 		 */
@@ -181,6 +183,8 @@ class URCR_Content_Access_Rules {
 			);
 
 			/**
+			 * Filters the urm content access rule data hook.
+			 *
 			 * @param array $rule_data
 			 * @param WP_Post $rule_post
 			 * @param WP_REST_Request $request
@@ -191,6 +195,8 @@ class URCR_Content_Access_Rules {
 		}
 
 		/**
+		 * Filters the urm content access rules list hook.
+		 *
 		 * @param array $rules
 		 * @param WP_REST_Request $request
 		 */
@@ -246,6 +252,8 @@ class URCR_Content_Access_Rules {
 		}
 
 		/**
+		 * Filters the urm content access rule data before process hook.
+		 *
 		 * @param array $access_rule_data
 		 * @param WP_REST_Request $request
 		 * @param string $context
@@ -302,6 +310,8 @@ class URCR_Content_Access_Rules {
 			);
 
 			/**
+			 * Filters the urm content access rule create response hook.
+			 *
 			 * @param array $response_data
 			 * @param WP_Post $rule_post
 			 * @param WP_REST_Request $request
@@ -366,6 +376,8 @@ class URCR_Content_Access_Rules {
 		);
 
 		/**
+		 * Filters the urm content access rule get response hook.
+		 *
 		 * @param array $rule_data
 		 * @param WP_Post $rule_post
 		 * @param WP_REST_Request $request
@@ -424,6 +436,7 @@ class URCR_Content_Access_Rules {
 					'success' => true,
 					'rule_id' => $saved_post,
 					'enabled' => $enabled,
+					/* translators: %s: "enabled" or "disabled". */
 					'message' => sprintf( esc_html__( 'Successfully %s the Access Rule.', 'user-registration' ), $enabled_text ),
 				),
 				200
@@ -468,6 +481,8 @@ class URCR_Content_Access_Rules {
 
 		if ( $access_rule_data && is_array( $access_rule_data ) ) {
 			/**
+			 * Filters the urm content access rule data before process hook.
+			 *
 			 * @param array $access_rule_data
 			 * @param WP_REST_Request $request
 			 * @param string $context
@@ -506,6 +521,8 @@ class URCR_Content_Access_Rules {
 				);
 
 				/**
+				 * Filters the urm content access rule update response hook.
+				 *
 				 * @param array $response_data
 				 * @param int $saved_post
 				 * @param WP_REST_Request $request
@@ -650,6 +667,13 @@ class URCR_Content_Access_Rules {
 		}
 	}
 
+	/**
+	 * Regenerate ids in content.
+	 *
+	 * @param mixed $data Data.
+	 * @param mixed $base_timestamp Base timestamp.
+	 * @param mixed $counter Counter.
+	 */
 	private static function regenerate_ids_in_content( $data, $base_timestamp, &$counter ) {
 		if ( is_array( $data ) ) {
 			foreach ( $data as $key => $value ) {

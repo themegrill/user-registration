@@ -51,14 +51,14 @@ class UR_Admin_Embed_Wizard {
 	public static function set_embed_page_content( $post_content, $post ) {
 		$meta = self::get_meta();
 
-		$form_id = ! empty( $meta['form_id'] ) ? $meta['form_id'] : 0;
-		$page_id = ! empty( $meta['embed_page'] ) ? $meta['embed_page'] : 0;
-		$is_login = ur_string_to_bool( ! empty( $meta['is_login'] ) ? $meta[ 'is_login'] : 'no' );
+		$form_id  = ! empty( $meta['form_id'] ) ? $meta['form_id'] : 0;
+		$page_id  = ! empty( $meta['embed_page'] ) ? $meta['embed_page'] : 0;
+		$is_login = ur_string_to_bool( ! empty( $meta['is_login'] ) ? $meta['is_login'] : 'no' );
 		if ( ! empty( $page_id ) || ( empty( $form_id ) && ! $is_login ) ) {
 			return $post_content;
 		}
 
-		if( $is_login ) {
+		if ( $is_login ) {
 			return '[user_registration_login]';
 		}
 

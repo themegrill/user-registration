@@ -309,13 +309,13 @@ class UR_Shortcodes {
 
 				$membership_service = new WPEverest\URMembership\Admin\Services\MembershipService();
 
-				$fetched_data = $membership_service->fetch_membership_details_from_intended_actions( $_GET );
+				$fetched_data = $membership_service->fetch_membership_details_from_intended_actions( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: the query args only decide which membership details to display.
 
 				if ( isset( $fetched_data['status'] ) && $fetched_data['status'] ) {
 					$user_id = get_current_user_id();
 					$form_id = get_user_meta( $user_id, 'ur_form_id', true );
 
-					if ( check_membership_field_in_form($form_id ) === false ) {
+					if ( check_membership_field_in_form( $form_id ) === false ) {
 						$form_id = $atts['id'] ?? 0;
 					}
 

@@ -10,11 +10,17 @@
  * @version   5.0.0
  * @since     5.0.0
  */
+
 if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 	/**
 	 * UR_Settings_My_Account Class
 	 */
 	class UR_Settings_My_Account extends UR_Settings_Page {
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
 		private static $_instance = null;
 		/**
 		 * Constructor.
@@ -25,6 +31,9 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 			parent::__construct();
 			$this->handle_hooks();
 		}
+		/**
+		 * Get instance.
+		 */
 		public static function get_instance() {
 			if ( null === self::$_instance ) {
 				self::$_instance = new self();
@@ -42,6 +51,8 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 		}
 		/**
 		 * Filter to provide sections submenu for my_account settings.
+		 *
+		 * @param mixed $sections Sections.
 		 */
 		public function get_sections_callback( $sections ) {
 			$sections['general']              = __( 'General', 'user-registration' );
@@ -52,6 +63,8 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 		}
 		/**
 		 * Filter to provide sections UI for my_account settings.
+		 *
+		 * @param mixed $settings Settings.
 		 */
 		public function get_settings_callback( $settings ) {
 			global $current_section;
@@ -65,6 +78,9 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 				return $this->upgrade_to_pro_setting();
 			}
 		}
+		/**
+		 * Get general settings.
+		 */
 		public function get_general_settings() {
 
 			$all_roles = ur_get_default_admin_roles();
@@ -85,6 +101,7 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 						'title'    => __( 'General', 'user-registration' ),
 						'type'     => 'card',
 						'desc'     => ur_string_to_bool( get_option( 'urm_is_new_installation', '' ) ) ? '' : sprintf(
+							/* translators: %s: URL of the Pages settings screen. */
 							__( '<strong>My Account page setting has moved.</strong> Configure your my account page <a href="%s">here</a>.', 'user-registration' ),
 							admin_url( 'admin.php?page=user-registration-settings&tab=general&section=pages' )
 						),
@@ -144,6 +161,9 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 			 */
 			return apply_filters( 'user_registration_' . $this->id . '_general_settings', $settings );
 		}
+		/**
+		 * Get endpoint settings.
+		 */
 		public function get_endpoint_settings() {
 
 			$all_roles = ur_get_default_admin_roles();
@@ -202,6 +222,7 @@ if ( ! class_exists( 'UR_Settings_My_Account' ) ) {
 		}
 	}
 }
+
 /*
 Existing Filters have been deprecated and removed where not applicable, I have made appropriate changes to addons that rely on those filters.
 and follows the following naming convention for new setting sections.

@@ -44,7 +44,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 			// even runs — the old Tools page slug is unregistered now, so
 			// this is the earliest point that can still redirect it.
 			add_action( 'admin_page_access_denied', array( $this, 'redirect_legacy_tools_page' ) );
-			// add_action('admin_head', array($this, 'remove_duplicate_menu_items'));
+			// Duplicate admin menu items are not removed from this hook.
 
 			if ( is_plugin_active( 'user-registration-pro/user-registration.php' ) && empty( get_option( 'user-registration_license_key', '' ) ) ) {
 				add_action( 'admin_menu', array( $this, 'activate_license_menu' ), 100 );
@@ -542,7 +542,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 
 					if ( isset( $submenu['user-registration'] ) ) {
 						foreach ( $submenu['user-registration'] as $key => $item ) {
-							if ( $item[0] === 'User Registration & Membership' ) {
+							if ( 'User Registration & Membership' === $item[0] ) {
 								unset( $submenu['user-registration'][ $key ] );
 								break;
 							}
@@ -557,10 +557,10 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 
 				$rules_page = add_submenu_page(
 					'user-registration',
-					__( 'Memberships', 'user-registration' ), // page title
-					__( 'Memberships', 'user-registration' ), // menu title
-					'edit_posts', // capability
-					'user-registration-membership', // slug
+					__( 'Memberships', 'user-registration' ), // page title.
+					__( 'Memberships', 'user-registration' ), // menu title.
+					'edit_posts', // capability.
+					'user-registration-membership', // slug.
 					array(
 						$membership_obj,
 						'render_membership_page',
@@ -640,16 +640,17 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					10
 				);
 
-				if ( isset( $_GET['page'] ) && in_array(
-						$_GET['page'],
-						array(
-							'user-registration',
-							'user-registration-login-forms',
-						)
-					) ) {
+				if ( isset( $_GET['page'] ) && in_array( // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+					$_GET['page'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+					array(
+						'user-registration',
+						'user-registration-login-forms',
+					)
+				) ) {
 					add_submenu_page(
 						'user-registration',
 						__( 'Registration Forms', 'user-registration' ),
+						/* translators: %s: the word "Form" or "Forms". */
 						'↳ ' . sprintf( __( 'Registration %s', 'user-registration' ), $postfix ),
 						'manage_user_registration',
 						'user-registration',
@@ -676,6 +677,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 				add_submenu_page(
 					'user-registration',
 					__( 'Registration Form', 'user-registration' ),
+					/* translators: %s: the word "Form" or "Forms". */
 					sprintf( __( 'Registration %s', 'user-registration' ), $postfix ),
 					'manage_user_registration',
 					'user-registration',
@@ -746,15 +748,18 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 
 			if ( ( ! empty( $all_forms ) && count( $all_forms ) <= 1 && ! ur_check_module_activation( 'multiple-registration' ) ) ) {
 				$form_id          = key( $all_forms );
-				$form_id_from_url = isset( $_GET['edit-registration'] ) ? absint( $_GET['edit-registration'] ) : '';
+				$form_id_from_url = isset( $_GET['edit-registration'] ) ? absint( $_GET['edit-registration'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: the value only decides which screen to show or redirect to.
 
-				if ( ! isset( $_GET['edit-registration'] ) || $form_id_from_url != $form_id ) {
-					wp_redirect( admin_url( 'admin.php?page=add-new-registration&edit-registration=' . $form_id ) );
+				if ( ! isset( $_GET['edit-registration'] ) || $form_id_from_url != $form_id ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: the value only decides which screen to show or redirect to.
+					wp_redirect( admin_url( 'admin.php?page=add-new-registration&edit-registration=' . $form_id ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- admin_url() host can differ from home_url(), which wp_safe_redirect() would reject.
 					exit;
 				}
 			}
 		}
 
+		/**
+		 * Settings menu.
+		 */
 		public function settings_menu() {
 			add_submenu_page(
 				'user-registration',
@@ -1109,7 +1114,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					'ajax_url'                    => admin_url( 'admin-ajax.php' ),
 					'ur_login_settings_save'      => wp_create_nonce( 'ur_login_settings_save_nonce' ),
 					'login_settings'              => $login_settings,
-					'is_login_settings_page'      => isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ? true : false,
+					'is_login_settings_page'      => isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ? true : false, // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 					'i18n_admin'                  => self::get_i18n_admin_data(),
 					'user_registration_lost_password_selection_validator_nonce' => wp_create_nonce( 'user_registration_lost_password_selection_validator' ),
 					'user_registration_my_account_selection_validator_nonce' => wp_create_nonce( 'user_registration_my_account_selection_validator' ),
@@ -1270,7 +1275,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					'download_failed'              => esc_html__( 'Download Failed. Please download and activate addon manually.', 'user-registration' ),
 					'download_successful_title'    => esc_html__( 'Installation Successful.', 'user-registration' ),
 					'download_successful_message'  => esc_html__( 'Addons have been installed and Activated. You have to reload the page.', 'user-registration' ),
-					'i18n_activation_success'     => esc_html__( 'Successfully activated. Reloading...', 'user-registration' ),
+					'i18n_activation_success'      => esc_html__( 'Successfully activated. Reloading...', 'user-registration' ),
 					'save_changes_text'            => esc_html__( 'Save Changes and Reload', 'user-registration' ),
 					'save_changes_warning'         => esc_html__( 'Save changes before activating the plugin', 'user-registration' ),
 					'reload_text'                  => esc_html__( 'Just Reload', 'user-registration' ),
@@ -1354,19 +1359,19 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 							<li>
 								<label class="menu-item-title">
 									<input type="checkbox" class="menu-item-checkbox"
-										   name="menu-item[<?php echo esc_attr( $i ); ?>][menu-item-object-id]"
-										   value="<?php echo esc_attr( $i ); ?>"/> <?php echo esc_html( $value ); ?>
+										name="menu-item[<?php echo esc_attr( $i ); ?>][menu-item-object-id]"
+										value="<?php echo esc_attr( $i ); ?>"/> <?php echo esc_html( $value ); ?>
 								</label>
 								<input type="hidden" class="menu-item-type"
-									   name="menu-item[<?php echo esc_attr( $i ); ?>][menu-item-type]" value="custom"/>
+									name="menu-item[<?php echo esc_attr( $i ); ?>][menu-item-type]" value="custom"/>
 								<input type="hidden" class="menu-item-title"
-									   name="menu-item[<?php echo esc_attr( $i ); ?>][menu-item-title]"
-									   value="<?php echo esc_html( $value ); ?>"/>
+									name="menu-item[<?php echo esc_attr( $i ); ?>][menu-item-title]"
+									value="<?php echo esc_html( $value ); ?>"/>
 								<input type="hidden" class="menu-item-url"
-									   name="menu-item[<?php echo esc_attr( $i ); ?>][menu-item-url]"
-									   value="<?php echo esc_url( ur_get_account_endpoint_url( $key ) ); ?>"/>
+									name="menu-item[<?php echo esc_attr( $i ); ?>][menu-item-url]"
+									value="<?php echo esc_url( ur_get_account_endpoint_url( $key ) ); ?>"/>
 								<input type="hidden" class="menu-item-classes"
-									   name="menu-item[<?php echo esc_attr( $i ); ?>][menu-item-classes]"/>
+									name="menu-item[<?php echo esc_attr( $i ); ?>][menu-item-classes]"/>
 							</li>
 							<?php
 							--$i;
@@ -1383,9 +1388,9 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					</span>
 					<span class="add-to-menu">
 						<input type="submit" class="button-secondary submit-add-to-menu right"
-							   value="<?php esc_attr_e( 'Add to menu', 'user-registration' ); ?>"
-							   name="add-post-type-menu-item"
-							   id="submit-posttype-user-registration-endpoints">
+							value="<?php esc_attr_e( 'Add to menu', 'user-registration' ); ?>"
+							name="add-post-type-menu-item"
+							id="submit-posttype-user-registration-endpoints">
 						<span class="spinner"></span>
 					</span>
 				</p>
@@ -1453,10 +1458,10 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					$form_title = isset( $form_data->post_title ) ? trim( $form_data->post_title ) : __( 'Untitled', 'user-registration' );
 					?>
 					<input name="ur-form-name" id="ur-form-name" type="text"
-						   class="user-registration-editable-title__input ur-form-name regular-text menu-item-textbox"
-						   value="<?php echo esc_html( $form_title ); ?>" data-editing="false">
+						class="user-registration-editable-title__input ur-form-name regular-text menu-item-textbox"
+						value="<?php echo esc_html( $form_title ); ?>" data-editing="false">
 					<span id="ur-form-name-edit-button"
-						  class="user-registration-editable-title__icon ur-edit-form-name dashicons dashicons-edit"></span>
+						class="user-registration-editable-title__icon ur-edit-form-name dashicons dashicons-edit"></span>
 				</div>
 				<div class="ur-builder-header-right">
 					<?php

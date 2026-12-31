@@ -2,12 +2,23 @@
 <ruleset name="WordPress Coding Standards">
 	<description>User Registration dev PHP_CodeSniffer ruleset.</description>
 
+	<!-- Scan the plugin's PHP files when no path is given, as in `composer run phpcs`. -->
+	<file>.</file>
+	<arg name="extensions" value="php" />
+
 	<!-- Exclude paths -->
+	<!-- Generated or local-only folders. -->
+	<exclude-pattern>*/.cache/*</exclude-pattern>
+	<exclude-pattern>*/build/*</exclude-pattern>
+	<exclude-pattern>*/chunks/*</exclude-pattern>
 	<exclude-pattern>includes/libraries/</exclude-pattern>
 	<exclude-pattern>includes/functions-ur-deprecated.php</exclude-pattern>
 	<exclude-pattern>includes/abstracts/legacy/</exclude-pattern>
 	<exclude-pattern>*/node_modules/*</exclude-pattern>
 	<exclude-pattern>*/vendor/*</exclude-pattern>
+	<!-- Tests are out of scope for the coding-standards cleanup. -->
+	<exclude-pattern>tests/</exclude-pattern>
+	<exclude-pattern>*/tests/*</exclude-pattern>
 
 	<!-- Configs -->
 	<config name="minimum_supported_wp_version" value="5.2" />
@@ -34,17 +45,129 @@
 	<!-- Rules -->
 	<rule ref="WPEverest-Core" />
 
-	<rule ref="PEAR.NamingConventions.ValidClassName">
-		<exclude-pattern>includes/</exclude-pattern>
-	</rule>
-
-	<rule ref="PSR2.Classes.PropertyDeclaration.Underscore">
-		<exclude-pattern>includes/class-ur-session-handler.php</exclude-pattern>
+	<!-- File names are include paths that Pro and add-ons rely on, so no file is renamed. New files are still checked. -->
+	<!-- PSR-4 folders. This file is synced to Pro, so Pro's composer.json paths are listed too. -->
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>modules/membership/includes/</exclude-pattern>
+		<exclude-pattern>modules/payment-history/</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/DiviBuilder/</exclude-pattern>
+		<exclude-pattern>modules/masteriyo/includes/</exclude-pattern>
+		<exclude-pattern>includes/Analytics/</exclude-pattern>
+		<exclude-pattern>modules/content-drip/includes/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/frontend-listing/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/sms-integration/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/coupons/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/Local_Currency/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/Taxes/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/pdf-invoice/</exclude-pattern>
+		<exclude-pattern>includes/pro/addons/team-membership/</exclude-pattern>
+		<exclude-pattern>includes/pro/External/</exclude-pattern>
+		<exclude-pattern>includes/pro/Analytics/</exclude-pattern>
+		<exclude-pattern>modules/file-downloads/</exclude-pattern>
+		<exclude-pattern>modules/fixed-period-membership/includes/</exclude-pattern>
 	</rule>
 
 	<rule ref="WordPress.Files.FileName.InvalidClassFileName">
 		<exclude-pattern>includes/**/abstract-*.php</exclude-pattern>
 		<exclude-pattern>includes/class-user-registration.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-edit-password.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-edit-profile.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-login.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-membership-listing.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-myaccount.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-popup.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-profile-details.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/elementor/widgets/class-ur-widgets-registration.php</exclude-pattern>
+		<exclude-pattern>includes/3rd-party/oxygen/widgets/class-ur-oxygen-widgets.php</exclude-pattern>
+		<exclude-pattern>includes/admin/class-ur-admin-base-layout.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-members-list-table.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-members-menu.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-users-list-table.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-users-menu.php</exclude-pattern>
+		<exclude-pattern>includes/admin/updater/class-ur-plugin-updater-api.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-display_name.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-first_name.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-last_name.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_confirm_email.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_confirm_password.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_email.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_login.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_pass.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_url.php</exclude-pattern>
+		<exclude-pattern>modules/class-ur-payment-settings.php</exclude-pattern>
+		<exclude-pattern>modules/content-restriction/admin/class-urcr-admin-meta-boxes.php</exclude-pattern>
+		<exclude-pattern>modules/content-restriction/user-registration-content-restriction.php</exclude-pattern>
+		<exclude-pattern>modules/paypal/class-ur-paypal-module.php</exclude-pattern>
+		<exclude-pattern>modules/stripe/class-ur-stripe-module.php</exclude-pattern>
+	</rule>
+
+	<rule ref="WordPress.Files.FileName.NotHyphenatedLowercase">
+		<exclude-pattern>includes/Functions/CoreFunctions.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-display_name.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-first_name.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-last_name.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_confirm_email.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_confirm_password.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_email.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_login.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_pass.php</exclude-pattern>
+		<exclude-pattern>includes/form/settings/class-ur-setting-user_url.php</exclude-pattern>
+	</rule>
+
+	<!-- This helper calls check_ajax_referer() and ends the request on failure. -->
+	<rule ref="WordPress.Security.NonceVerification">
+		<properties>
+			<property name="customNonceVerificationFunctions" type="array">
+				<element value="ur_membership_verify_nonce"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="PEAR.NamingConventions.ValidClassName">
+		<exclude-pattern>includes/</exclude-pattern>
+	</rule>
+
+	<rule ref="PSR2.Classes.PropertyDeclaration.Underscore">
+		<!-- Existing property names are a contract with Pro and add-ons, so they keep the underscore. -->
+		<!-- Session storage: protected properties read and written by session subclasses. -->
+		<exclude-pattern>includes/class-ur-session-handler.php</exclude-pattern>
+		<exclude-pattern>includes/abstracts/abstract-ur-session.php</exclude-pattern>
+		<!-- Singleton $_instance on the settings pages. -->
+		<exclude-pattern>includes/admin/settings/class-ur-settings-advanced.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-settings-email.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-settings-general.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-settings-integration.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-settings-license.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-settings-my-account.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-settings-payment.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-settings-registration-login.php</exclude-pattern>
+		<exclude-pattern>includes/admin/settings/class-ur-settings-security.php</exclude-pattern>
+		<!-- Singleton $_instance on the form field classes. -->
+		<exclude-pattern>includes/form/class-ur-form-field-checkbox.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-country.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-date.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-description.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-display-name.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-email.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-first-name.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-last-name.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-nickname.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-number.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-password.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-privacy-policy.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-radio.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-select.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-text.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-textarea.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-user-confirm-email.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-user-confirm-password.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-user-email.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-user-login.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-user-pass.php</exclude-pattern>
+		<exclude-pattern>includes/form/class-ur-form-field-user-url.php</exclude-pattern>
+		<!-- Singleton $_instance on the front-end and main plugin classes. -->
+		<exclude-pattern>includes/frontend/class-ur-frontend.php</exclude-pattern>
+		<exclude-pattern>*/user-registration.php</exclude-pattern>
 	</rule>
 
 	<!-- Use non-deprecated replacement for Squiz.WhiteSpace.LanguageConstructSpacing -->

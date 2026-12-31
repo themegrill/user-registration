@@ -1,4 +1,9 @@
 <?php
+/**
+ * Subscriptions.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Subscriptions;
 
@@ -7,18 +12,30 @@ use WPEverest\URMembership\Admin\Repositories\SubscriptionRepository;
 
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * Subscriptions class.
+ */
 class Subscriptions {
 
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->init_hooks();
 	}
 
+	/**
+	 * Init hooks.
+	 */
 	private function init_hooks() {
 		add_filter( 'user_registration_notice_excluded_pages', array( $this, 'add_excluded_page' ) );
 		add_action( 'admin_init', array( $this, 'delete_subscription' ) );
 		add_action( 'admin_notices', array( $this, 'render_cancel_failed_notice' ) );
 	}
 
+	/**
+	 * Delete subscription.
+	 */
 	public function delete_subscription() {
 		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : null;
 		if ( 'user-registration-subscriptions' !== $page ) {
@@ -99,11 +116,19 @@ class Subscriptions {
 		);
 	}
 
+	/**
+	 * Add excluded page.
+	 *
+	 * @param mixed $excluded_pages Excluded pages.
+	 */
 	public function add_excluded_page( $excluded_pages ) {
 		$excluded_pages[] = 'user-registration-subscriptions';
 		return $excluded_pages;
 	}
 
+	/**
+	 * Add menu.
+	 */
 	public function add_menu() {
 
 			$page = add_submenu_page(
@@ -119,6 +144,9 @@ class Subscriptions {
 			add_action( "load-$page", array( $this, 'enqueue_scripts_styles' ) );
 	}
 
+	/**
+	 * Render subscriptions page.
+	 */
 	public function render_subscriptions_page() {
 		$action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
@@ -143,6 +171,9 @@ class Subscriptions {
 		}
 	}
 
+	/**
+	 * Enqueue scripts styles.
+	 */
 	public function enqueue_scripts_styles() {
 		if ( ! wp_style_is( 'ur-snackbar', 'registered' ) ) {
 			wp_register_style(

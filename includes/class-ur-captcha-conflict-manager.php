@@ -35,7 +35,7 @@ class UR_Captcha_Conflict_Manager {
 			return;
 		}
 
-		// Add multiple hook points to catch scripts at different stages
+		// Add multiple hook points to catch scripts at different stages.
 		add_action(
 			'wp_loaded',
 			function () {
@@ -49,12 +49,12 @@ class UR_Captcha_Conflict_Manager {
 			PHP_INT_MAX
 		);
 
-		// Check if current page contains User Registration content
+		// Check if current page contains User Registration content.
 		add_action(
 			'wp',
 			function () {
 				if ( $this->page_contains_user_registration_content() ) {
-					// Initialize plugin-specific restrictions only if UR content is present
+					// Initialize plugin-specific restrictions only if UR content is present.
 					$this->init_wpforms_restrictions();
 					$this->init_contact_form_7_restrictions();
 					$this->init_contact_form_7_simple_recaptcha_restrictions();
@@ -85,15 +85,15 @@ class UR_Captcha_Conflict_Manager {
 	 * Initialize Contact Form 7 Simple reCAPTCHA restrictions.
 	 */
 	private function init_contact_form_7_simple_recaptcha_restrictions() {
-		// Prevent Contact Form 7 Simple reCAPTCHA from enqueuing scripts
+		// Prevent Contact Form 7 Simple reCAPTCHA from enqueuing scripts.
 		add_action(
 			'wp_footer',
 			function () {
-				// Remove the hCaptcha script enqueue
+				// Remove the hCaptcha script enqueue.
 				remove_action( 'wp_footer', 'enqueue_cf7sr_hcaptcha_script' );
-				// Remove the reCAPTCHA script enqueue
+				// Remove the reCAPTCHA script enqueue.
 				remove_action( 'wp_footer', 'enqueue_cf7sr_recaptcha_script' );
-				// Remove the Turnstile script enqueue
+				// Remove the Turnstile script enqueue.
 				remove_action( 'wp_footer', 'enqueue_cf7sr_turnstile_script' );
 			},
 			1
@@ -133,7 +133,7 @@ class UR_Captcha_Conflict_Manager {
 			return;
 		}
 
-		// Remove scripts by plugin
+		// Remove scripts by plugin.
 		$this->remove_wpforms_scripts();
 		$this->remove_contact_form_7_scripts();
 		$this->remove_contact_form_7_simple_recaptcha_scripts();
@@ -155,6 +155,7 @@ class UR_Captcha_Conflict_Manager {
 		foreach ( $wpforms_handles as $handle ) {
 			if ( wp_script_is( $handle, 'enqueued' ) ) {
 				ur_get_logger()->notice(
+					/* translators: %s: script handle. */
 					sprintf( __( 'Removing WPForms captcha script: %s', 'user-registration' ), $handle ),
 					array( 'source' => 'ur-captcha-logs' )
 				);
@@ -176,6 +177,7 @@ class UR_Captcha_Conflict_Manager {
 		foreach ( $cf7_handles as $handle ) {
 			if ( wp_script_is( $handle, 'enqueued' ) ) {
 				ur_get_logger()->notice(
+					/* translators: %s: script handle. */
 					sprintf( __( 'Removing Contact Form 7 captcha script: %s', 'user-registration' ), $handle ),
 					array( 'source' => 'ur-captcha-logs' )
 				);
@@ -198,6 +200,7 @@ class UR_Captcha_Conflict_Manager {
 		foreach ( $cf7sr_handles as $handle ) {
 			if ( wp_script_is( $handle, 'enqueued' ) ) {
 				ur_get_logger()->notice(
+					/* translators: %s: script handle. */
 					sprintf( __( 'Removing Contact Form 7 Simple reCAPTCHA script: %s', 'user-registration' ), $handle ),
 					array( 'source' => 'ur-captcha-logs' )
 				);
@@ -219,6 +222,7 @@ class UR_Captcha_Conflict_Manager {
 		foreach ( $gf_handles as $handle ) {
 			if ( wp_script_is( $handle, 'enqueued' ) ) {
 				ur_get_logger()->notice(
+					/* translators: %s: script handle. */
 					sprintf( __( 'Removing Gravity Forms captcha script: %s', 'user-registration' ), $handle ),
 					array( 'source' => 'ur-captcha-logs' )
 				);
@@ -240,6 +244,7 @@ class UR_Captcha_Conflict_Manager {
 		foreach ( $wc_handles as $handle ) {
 			if ( wp_script_is( $handle, 'enqueued' ) ) {
 				ur_get_logger()->notice(
+					/* translators: %s: script handle. */
 					sprintf( __( 'Removing WooCommerce captcha script: %s', 'user-registration' ), $handle ),
 					array( 'source' => 'ur-captcha-logs' )
 				);
@@ -261,6 +266,7 @@ class UR_Captcha_Conflict_Manager {
 		foreach ( $elementor_handles as $handle ) {
 			if ( wp_script_is( $handle, 'enqueued' ) ) {
 				ur_get_logger()->notice(
+					/* translators: %s: script handle. */
 					sprintf( __( 'Removing Elementor captcha script: %s', 'user-registration' ), $handle ),
 					array( 'source' => 'ur-captcha-logs' )
 				);
@@ -285,7 +291,7 @@ class UR_Captcha_Conflict_Manager {
 		);
 
 		foreach ( $scripts->queue as $handle ) {
-			// Skip User Registration scripts
+			// Skip User Registration scripts.
 			if ( ! isset( $scripts->registered[ $handle ] ) ) {
 				continue;
 			}
@@ -307,6 +313,7 @@ class UR_Captcha_Conflict_Manager {
 			foreach ( $captcha_urls as $url ) {
 				if ( false !== strpos( $script_src, $url ) ) {
 					ur_get_logger()->notice(
+						/* translators: %1$s: script handle, %2$s: script URL. */
 						sprintf( __( 'Removing generic captcha script: %1$s (src: %2$s)', 'user-registration' ), $handle, $script_src ),
 						array( 'source' => 'ur-captcha-logs' )
 					);
@@ -326,14 +333,14 @@ class UR_Captcha_Conflict_Manager {
 	private function page_contains_user_registration_content() {
 		global $post;
 
-		// If no post object, return false
+		// If no post object, return false.
 		if ( ! $post ) {
 			return false;
 		}
 
 		$content = $post->post_content;
 
-		// Check for User Registration shortcodes
+		// Check for User Registration shortcodes.
 		$ur_shortcodes = array(
 			'user_registration_form',
 			'user_registration_login',
@@ -348,7 +355,7 @@ class UR_Captcha_Conflict_Manager {
 			}
 		}
 
-		// Check for User Registration blocks
+		// Check for User Registration blocks.
 		$ur_blocks = array(
 			'user-registration/form',
 			'user-registration/login',

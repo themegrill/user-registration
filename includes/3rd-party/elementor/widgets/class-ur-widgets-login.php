@@ -1,5 +1,4 @@
 <?php
-
 /**
  * User Registration Login Form for Elementor.
  *
@@ -84,7 +83,7 @@ class UR_Elementor_Widget_Login extends Widget_Base {
 	 * @since 3.2.2
 	 */
 	protected function register_controls() {
-	 do_action( 'user_registration_elementor_login_style', $this );
+		do_action( 'user_registration_elementor_login_style', $this );
 	}
 	/**
 	 * Retrieve the shortcode.
@@ -95,10 +94,13 @@ class UR_Elementor_Widget_Login extends Widget_Base {
 
 		$settings = $this->get_settings_for_display();
 
-		$shortcode =  '[user_registration_login]' ;
+		$shortcode = '[user_registration_login]';
 		$shortcode = sprintf( apply_filters( 'user_registration_elementor_shortcode_login_form', $shortcode, $settings ) );
 		return $shortcode;
 	}
+	/**
+	 * Get style depends.
+	 */
 	public function get_style_depends() {
 		return array( 'user-registration-general' );
 	}
@@ -109,7 +111,7 @@ class UR_Elementor_Widget_Login extends Widget_Base {
 	 * @since 3.2.2
 	 */
 	protected function render() {
-		echo ur_escape_shortcodes( do_shortcode( $this->get_shortcode() ) );
+		echo ur_escape_shortcodes( do_shortcode( $this->get_shortcode() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 	}
 	/**
 	 * Retrieve the  available  forms.

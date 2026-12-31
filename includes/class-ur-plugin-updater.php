@@ -126,7 +126,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 
 		if ( false !== get_option( 'user-registration_license_key', false ) && ! empty( $_REQUEST['download_user_registration_pro'] ) ) {
 			$this->install_extension();
-			wp_redirect( remove_query_arg( array( 'deactivated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'activated_license', $this->plugin_slug ) ) );
+			wp_redirect( remove_query_arg( array( 'deactivated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'activated_license', $this->plugin_slug ) ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 			exit;
 		}
 
@@ -159,18 +159,18 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	private function activate_license_request() {
 		$license_key = '';
 
-		if ( ! empty( $_POST[ $this->plugin_slug . '_license_key' ] ) ) {
-			$license_key = sanitize_text_field( wp_unslash( $_POST[ $this->plugin_slug . '_license_key' ] ) );
+		if ( ! empty( $_POST[ $this->plugin_slug . '_license_key' ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Every caller verifies its nonce before this method runs.
+			$license_key = sanitize_text_field( wp_unslash( $_POST[ $this->plugin_slug . '_license_key' ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Every caller verifies its nonce before this method runs.
 		}
 
 		if ( $this->activate_license( $license_key ) ) {
 			if ( ! is_plugin_active( 'user-registration-pro/user-registration.php' ) ) {
 				setcookie( 'urm_license_status', 'license_activated', time() + 300, '/', '', is_ssl(), false );
 			}
-			wp_redirect( remove_query_arg( array( 'deactivated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'activated_license', $this->plugin_slug ) ) );
+			wp_redirect( remove_query_arg( array( 'deactivated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'activated_license', $this->plugin_slug ) ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 			exit;
 		} else {
-			wp_redirect( remove_query_arg( array( 'activated_license', 'deactivated_license', $this->plugin_slug . '_deactivate_license' ) ) );
+			wp_redirect( remove_query_arg( array( 'activated_license', 'deactivated_license', $this->plugin_slug . '_deactivate_license' ) ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 			exit;
 		}
 	}
@@ -197,7 +197,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 */
 	private function deactivate_license_request() {
 		$this->deactivate_license();
-		wp_redirect( remove_query_arg( array( 'activated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'deactivated_license', $this->plugin_slug ) ) );
+		wp_redirect( remove_query_arg( array( 'activated_license', $this->plugin_slug . '_deactivate_license' ), add_query_arg( 'deactivated_license', $this->plugin_slug ) ) ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Redirects are left unchanged because wp_safe_redirect() would change where users are sent.
 		exit;
 	}
 
@@ -313,7 +313,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	public function user_registration_error_notices() {
 		if ( ! empty( $this->errors ) ) {
 			foreach ( $this->errors as $key => $error ) {
-				if ( $key === 'activation_error' ) {
+				if ( 'activation_error' === $key ) {
 					UR_Admin_Settings::add_error( $error, $key );
 					unset( $this->errors[ $key ] );
 				} else {
@@ -337,7 +337,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 	 */
 	public function plugin_deactivation() {
 		delete_option( 'user_registration_activated' );
-//		$this->deactivate_license();
+		// License deactivation is not run from this callback.
 	}
 
 	/**
@@ -418,18 +418,63 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 
 						case 'revoked':
 							/* translators: %s: Contact Support URL */
-							$error_msg = wp_kses_post( sprintf( __( 'The provided license key has been disabled. Please <a href="%s" rel="noreferrer noopener" target="_blank">contact support</a> for more information.', 'user-registration' ), esc_url( ur_utm_url( 'https://wpeverest.com/contact', array( 'source' => 'licenses', 'medium' => 'notice', 'content' => 'revoked' ) ) ) ) );
+							$error_msg = wp_kses_post(
+								sprintf(
+									/* translators: %s: contact page URL. */
+									__( 'The provided license key has been disabled. Please <a href="%s" rel="noreferrer noopener" target="_blank">contact support</a> for more information.', 'user-registration' ),
+									esc_url(
+										ur_utm_url(
+											'https://wpeverest.com/contact',
+											array(
+												'source'  => 'licenses',
+												'medium'  => 'notice',
+												'content' => 'revoked',
+											)
+										)
+									)
+								)
+							);
 							break;
 
 						case 'missing':
 							/* translators: %s: Account Page URL */
-							$error_msg = wp_kses_post( sprintf( __( 'The provided license is invalid. Please <a href="%s" rel="noreferrer noopener" target="_blank">visit your account page</a> and verify it.', 'user-registration' ), esc_url( ur_utm_url( 'https://wpeverest.com/my-account', array( 'source' => 'licenses', 'medium' => 'notice', 'content' => 'missing' ) ) ) ) );
+							$error_msg = wp_kses_post(
+								sprintf(
+									/* translators: %s: account page URL. */
+									__( 'The provided license is invalid. Please <a href="%s" rel="noreferrer noopener" target="_blank">visit your account page</a> and verify it.', 'user-registration' ),
+									esc_url(
+										ur_utm_url(
+											'https://wpeverest.com/my-account',
+											array(
+												'source'  => 'licenses',
+												'medium'  => 'notice',
+												'content' => 'missing',
+											)
+										)
+									)
+								)
+							);
 							break;
 
 						case 'invalid':
 						case 'site_inactive':
 							/* translators: %s: Account Page URL */
-							$error_msg = wp_kses_post( sprintf( __( 'The provided license is not active for this URL. Please <a href="%s" rel="noreferrer noopener" target="_blank">visit your account page</a> to manage your license key URLs.', 'user-registration' ), esc_url( ur_utm_url( 'https://wpeverest.com/my-account', array( 'source' => 'licenses', 'medium' => 'notice', 'content' => 'missing' ) ) ) ) );
+							$error_msg = wp_kses_post(
+								sprintf(
+									/* translators: %s: account page URL. */
+									__( 'The provided license is not active for this URL. Please <a href="%s" rel="noreferrer noopener" target="_blank">visit your account page</a> to manage your license key URLs.', 'user-registration' ),
+									esc_url(
+										ur_utm_url(
+											'https://wpeverest.com/my-account',
+											array(
+												'source'  => 'licenses',
+												'medium'  => 'notice',
+												'content' => 'missing',
+											)
+										)
+									)
+								)
+							);
 							break;
 
 						case 'invalid_item_id':
@@ -584,7 +629,16 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 		} else {
 			$content .= sprintf( '<p class="extra-pad"><strong>%1$s</strong>, %2$s</p>', __( 'If you already have an active license key.', 'user-registration' ), __( 'please activate the key.', 'user-registration' ) );
 			$content .= sprintf( '<p class="extra-pad"><strong>%1$s</strong>, %2$s</p>', __( 'If you do not have active premium license of User Registration & Membership', 'user-registration' ), __( 'please purchase premium license. Going forward active premium license will be vital for smooth running of premium addons of User Registration that you are currently using.', 'user-registration' ) );
-			$link    .= '<li><a class="button button-primary" href="' . esc_url_raw( ur_utm_url( 'https://wpuserregistration.com/upgrade/', array( 'source' => 'user-dashboard', 'medium' => 'notice', 'content' => 'pro-3-0-0' ) ) ) . '" rel="noreferrer noopener" target="_blank"><span class="dashicons dashicons-external"></span>' . __( 'Purchase Premium License', 'user-registration' ) . '</a></li>';
+			$link    .= '<li><a class="button button-primary" href="' . esc_url_raw(
+				ur_utm_url(
+					'https://wpuserregistration.com/upgrade/',
+					array(
+						'source'  => 'user-dashboard',
+						'medium'  => 'notice',
+						'content' => 'pro-3-0-0',
+					)
+				)
+			) . '" rel="noreferrer noopener" target="_blank"><span class="dashicons dashicons-external"></span>' . __( 'Purchase Premium License', 'user-registration' ) . '</a></li>';
 			$link    .= '<li><a class="button button-secondary" href="' . esc_url( admin_url( 'admin.php?page=user-registration-settings&tab=license' ) ) . '" rel="noreferrer noopener" target="_blank"><span class="dashicons dashicons-external"></span>' . __( 'Activate License Key', 'user-registration' ) . '</a></li>';
 		}
 
@@ -691,7 +745,7 @@ class UR_Plugin_Updater extends UR_Plugin_Updates {
 					</div>
 					<div class="user-registration-notice-text">
 						<div class="user-registration-notice-header">
-							<h3 class="ur-error extra-pad"><?php echo wp_kses_post( sprintf( __( '<strong> Upgrade To PRO!!</strong>', 'user-registration' ) ) ); ?></h3>
+							<h3 class="ur-error extra-pad"><?php echo wp_kses_post( sprintf( __( '<strong> Upgrade To PRO!!</strong>', 'user-registration' ) ) ); // phpcs:ignore WordPress.WP.I18n.NoHtmlWrappedStrings -- The HTML string is left unchanged because moving the tags would change the output. ?></h3>
 						</div>
 
 						<p class="extra-pad"><?php echo wp_kses_post( sprintf( __( 'It seems you are using some premium addons of User Registration & Membership plugin. <br>', 'user-registration' ) ) ); ?></p>

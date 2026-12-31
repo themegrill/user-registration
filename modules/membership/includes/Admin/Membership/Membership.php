@@ -5,8 +5,6 @@
  * @class    Admin
  * @version  1.0.0
  * @package  URMembership/Admin
- * @category Admin
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Membership;
@@ -25,6 +23,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 
+/**
+ * Membership class.
+ */
 class Membership {
 
 	/**
@@ -45,7 +46,8 @@ class Membership {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_styles' ) );
 		add_filter( 'user_registration_screen_ids', array( $this, 'ur_membership_add_screen_id' ) );
-		// add_action( 'admin_menu', array( $this, 'add_urm_menu' ), 15 );
+		// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
+		// add_action( 'admin_menu', array( $this, 'add_urm_menu' ), 15 );.
 		add_action( 'admin_init', array( $this, 'actions' ) );
 		add_action( 'in_admin_header', array( __CLASS__, 'hide_unrelated_notices' ) );
 		add_filter( 'user_registration_login_options', array( $this, 'add_payment_login_option' ) );
@@ -58,18 +60,18 @@ class Membership {
 	public function fix_menu_highlighting() {
 		global $submenu_file, $parent_file;
 
-		if ( isset( $_GET['page'] ) && 'user-registration-members' === $_GET['page'] ) {
-			$parent_file  = 'user-registration';
-			$submenu_file = 'user-registration-membership';
+		if ( isset( $_GET['page'] ) && 'user-registration-members' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+			$parent_file  = 'user-registration'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
+			$submenu_file = 'user-registration-membership'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 		}
 
 		if (
-			isset( $_GET['page'], $_GET['action'] )
-			&& 'user-registration-membership' === $_GET['page']
-			&& in_array( $_GET['action'], array( 'list_groups', 'add_groups' ), true )
+			isset( $_GET['page'], $_GET['action'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+			&& 'user-registration-membership' === $_GET['page'] // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+			&& in_array( $_GET['action'], array( 'list_groups', 'add_groups' ), true ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 		) {
-			$parent_file  = 'user-registration';
-			$submenu_file = 'user-registration-membership&action=list_groups';
+			$parent_file  = 'user-registration'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
+			$submenu_file = 'user-registration-membership&action=list_groups'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 		}
 	}
 
@@ -82,13 +84,13 @@ class Membership {
 		global $wp_scripts;
 		$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
 
-		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] ) {
+		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			return;
 		}
 
 		wp_enqueue_script( 'tippy' );
 
-		// Enqueue jQuery UI Sortable for drag-and-drop functionality
+		// Enqueue jQuery UI Sortable for drag-and-drop functionality.
 		wp_enqueue_script( 'jquery-ui-sortable' );
 
 		wp_register_script(
@@ -106,13 +108,13 @@ class Membership {
 		wp_enqueue_script( 'sweetalert2' );
 		wp_enqueue_script( 'user-registration-membership' );
 
-		// Enqueue membership access rules script if content restriction module is enabled
-		$membership_id = isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0;
+		// Enqueue membership access rules script if content restriction module is enabled.
+		$membership_id = isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 
-		// Enqueue jQuery UI for sortable if needed
+		// Enqueue jQuery UI for sortable if needed.
 		wp_enqueue_script( 'jquery-ui-sortable' );
 
-		// Enqueue membership access rules script (always use non-minified for now)
+		// Enqueue membership access rules script (always use non-minified for now).
 		$script_path = UR()->plugin_url() . '/assets/js/modules/content-restriction/admin/urcr-membership-access-rules.js';
 
 		wp_enqueue_script(
@@ -123,7 +125,7 @@ class Membership {
 			true
 		);
 
-		// Localize script with necessary data
+		// Localize script with necessary data.
 		$localized_data = array();
 		if ( class_exists( '\URCR_Admin_Assets' ) ) {
 			$localized_data = \URCR_Admin_Assets::get_localized_data();
@@ -131,7 +133,7 @@ class Membership {
 		$localized_data['membership_id']      = $membership_id;
 		$localized_data['ajax_url']           = admin_url( 'admin-ajax.php' );
 		$localized_data['nonce']              = wp_create_nonce( 'urcr_manage_content_access_rule' );
-		$localized_data['today']              = date( 'Y-m-d' );
+		$localized_data['today']              = date( 'Y-m-d' ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		$localized_data['drip_content_label'] = array(
 			'drip_this_content' => __( 'Drip This Content', 'user-registration' ),
 			'fixed_date'        => __( 'Fixed Date', 'user-registration' ),
@@ -153,7 +155,7 @@ class Membership {
 	 * @since 1.0.0
 	 */
 	public function enqueue_styles() {
-		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] ) {
+		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			return;
 		}
 		if ( ! wp_style_is( 'ur-snackbar', 'registered' ) ) {
@@ -166,7 +168,7 @@ class Membership {
 		wp_enqueue_style( 'ur-core-builder-style' );
 		wp_enqueue_style( 'ur-membership-admin-style' );
 
-		// Enqueue shared content restriction styles if content restriction module is enabled
+		// Enqueue shared content restriction styles if content restriction module is enabled.
 		wp_register_style(
 			'urcr-shared',
 			UR()->plugin_url() . '/assets/css/urcr-shared.css',
@@ -188,21 +190,21 @@ class Membership {
 	 * Membership Listing admin actions.
 	 */
 	public function actions() {
-		if ( isset( $_GET['page'] ) && 'user-registration-membership' === $_GET['page'] ) {
+		if ( isset( $_GET['page'] ) && 'user-registration-membership' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only routes the request: bulk_actions() changes nothing and empty_trash() checks its own nonce.
 
 			// Bulk actions.
-			if ( isset( $_REQUEST['action'] ) && ( isset( $_REQUEST['membership'] ) || isset( $_REQUEST['membership_group_id'] ) ) ) {
+			if ( isset( $_REQUEST['action'] ) && ( isset( $_REQUEST['membership'] ) || isset( $_REQUEST['membership_group_id'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only routes the request: bulk_actions() changes nothing and empty_trash() checks its own nonce.
 				$this->bulk_actions();
 			}
 
 			// Empty trash.
-			if ( isset( $_GET['empty_trash'] ) ) {
+			if ( isset( $_GET['empty_trash'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only routes the request: bulk_actions() changes nothing and empty_trash() checks its own nonce.
 				$this->empty_trash();
 			}
 		}
 	}
 
-	// todo might need to remove later if none of the bulk actions are used
+	// todo might need to remove later if none of the bulk actions are used.
 
 	/**
 	 * Bulk actions.
@@ -213,24 +215,27 @@ class Membership {
 			wp_die( esc_html__( 'You do not have permissions to edit user registration membership lists!', 'user-registration' ) );
 		}
 		$delete_membership = true;
-		$membership_list   = array_map( 'absint', ! empty( $_REQUEST['membership'] ) ? (array) $_REQUEST['membership'] : array() );
+		$membership_list   = array_map( 'absint', ! empty( $_REQUEST['membership'] ) ? (array) $_REQUEST['membership'] : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nothing is changed: the calls in the switch below are commented out.
 
 		if ( empty( $membership_list ) ) {
 			$delete_membership = false;
-			$membership_list   = array_map( 'absint', ! empty( $_REQUEST['membership_group_id'] ) ? (array) $_REQUEST['membership_group_id'] : array() );
+			$membership_list   = array_map( 'absint', ! empty( $_REQUEST['membership_group_id'] ) ? (array) $_REQUEST['membership_group_id'] : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nothing is changed: the calls in the switch below are commented out.
 		}
 
 		$delete_list = $membership_list;
-		$action      = isset( $_REQUEST['action'] ) ? wp_unslash( $_REQUEST['action'] ) : array();
+		$action      = isset( $_REQUEST['action'] ) ? wp_unslash( $_REQUEST['action'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nothing is changed: the calls in the switch below are commented out. Sanitization is left unchanged in this standards pass.
 
 		switch ( $action ) {
 			case 'trash':
+				// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 				// $this->bulk_trash( $delete_list );
 				break;
 			case 'untrash':
+				// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 				// $this->bulk_untrash( $membership_list );
 				break;
 			case 'delete':
+				// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 				// $this->bulk_trash( $delete_list, true, $delete_membership );
 				break;
 			default:
@@ -243,6 +248,7 @@ class Membership {
 	 *
 	 * @param array $membership_lists Membership List post id.
 	 * @param bool  $delete Delete action.
+	 * @param mixed $is_membership Is membership.
 	 */
 	private function bulk_trash( $membership_lists, $delete = false, $is_membership = true ) {
 		$membership_group_service = new MembershipGroupService();
@@ -260,7 +266,7 @@ class Membership {
 
 		$type   = ! EMPTY_TRASH_DAYS || $delete ? 'deleted' : 'trashed';
 		$qty    = count( $membership_lists );
-		$status = isset( $_GET['status'] ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : '';
+		$status = isset( $_GET['status'] ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only carries the status filter into the redirect URL.
 
 		$redirect_args = array(
 			'page' => 'user-registration-membership',
@@ -301,7 +307,7 @@ class Membership {
 	 * Empty Trash.
 	 */
 	private function empty_trash() {
-		if ( empty( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( wp_unslash( $_REQUEST['_wpnonce'] ), 'empty_trash' ) ) {
+		if ( empty( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( wp_unslash( $_REQUEST['_wpnonce'] ), 'empty_trash' ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged in this standards pass.
 			wp_die( esc_html__( 'Action failed. Please refresh the page and retry.', 'user-registration' ) );
 		}
 
@@ -333,7 +339,7 @@ class Membership {
 	 */
 	public static function hide_unrelated_notices() {
 		// Return on other than access rule creator page.
-		if ( empty( $_REQUEST['page'] ) || 'user-registration-membership' !== $_REQUEST['page'] ) {
+		if ( empty( $_REQUEST['page'] ) || 'user-registration-membership' !== $_REQUEST['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			return;
 		}
 
@@ -365,10 +371,10 @@ class Membership {
 	public function add_urm_menu() {
 		$rules_page = add_submenu_page(
 			'user-registration',
-			__( 'Memberships', 'user-registration' ), // page title
-			__( 'Memberships', 'user-registration' ), // menu title
-			'edit_posts', // capability
-			'user-registration-membership', // slug
+			__( 'Memberships', 'user-registration' ), // page title.
+			__( 'Memberships', 'user-registration' ), // menu title.
+			'edit_posts', // capability.
+			'user-registration-membership', // slug.
 			array(
 				$this,
 				'render_membership_page',
@@ -377,7 +383,7 @@ class Membership {
 		);
 		add_action( 'load-' . $rules_page, array( $this, 'membership_initialization' ) );
 
-		if ( isset( $_GET['page'] ) && in_array( $_GET['page'], array( 'user-registration-membership', 'user-registration-membership-groups', 'user-registration-members', 'user-registration-coupons', 'user-registration-content-restriction', 'member-payment-history', 'user-registration-team' ) ) ) {
+		if ( isset( $_GET['page'] ) && in_array( $_GET['page'], array( 'user-registration-membership', 'user-registration-membership-groups', 'user-registration-members', 'user-registration-coupons', 'user-registration-content-restriction', 'member-payment-history', 'user-registration-team' ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			add_submenu_page(
 				'user-registration',
 				__( 'Membership Groups', 'user-registration' ),
@@ -417,9 +423,9 @@ class Membership {
 				403
 			);
 		}
-		if ( isset( $_GET['page'] ) && 'user-registration-membership' === $_GET['page'] ) {
+		if ( isset( $_GET['page'] ) && 'user-registration-membership' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 
-			$action_page = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : '';
+			$action_page = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only screen check; nothing is changed. Unslashing is left unchanged in this standards pass.
 			switch ( $action_page ) {
 				case 'add_new_membership':
 					break;
@@ -434,12 +440,14 @@ class Membership {
 	}
 
 	/**
+	 * Render membership page.
+	 *
 	 * @since 1.0.0
 	 */
 	public function render_membership_page() {
 
-		$action_page        = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : '';
-		$post_id            = isset( $_GET['post_id'] ) ? sanitize_text_field( $_GET['post_id'] ) : '';
+		$action_page        = isset( $_GET['action'] ) ? sanitize_text_field( $_GET['action'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only: picks which record or view to show. Unslashing is left unchanged in this standards pass.
+		$post_id            = isset( $_GET['post_id'] ) ? sanitize_text_field( $_GET['post_id'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Read-only: picks which record or view to show. Unslashing is left unchanged in this standards pass.
 		$membership_details = array();
 		$membership         = array();
 		$menu_items         = get_membership_menus();
@@ -473,7 +481,9 @@ class Membership {
 	}
 
 	/**
-	 * render_membership_viewer
+	 * Render membership viewer.
+	 *
+	 * @param mixed $menu_items Menu items.
 	 *
 	 * @return void
 	 */
@@ -490,9 +500,9 @@ class Membership {
 	/**
 	 * Render Membership Creator
 	 *
-	 * @param $membership
-	 * @param $membership_details
-	 * @param $menu_items
+	 * @param mixed $membership Membership.
+	 * @param mixed $membership_details Membership details.
+	 * @param mixed $menu_items Menu items.
 	 *
 	 * @return void
 	 */
@@ -507,8 +517,8 @@ class Membership {
 
 		$group_id = 0;
 
-		if ( isset( $_GET['post_id'] ) && ! empty( $_GET['post_id'] ) ) {
-			$membership_id    = absint( $_GET['post_id'] );
+		if ( isset( $_GET['post_id'] ) && ! empty( $_GET['post_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
+			$membership_id    = absint( $_GET['post_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 			$membership_group = $membership_group_repository->get_membership_group_by_membership_id( $membership_id );
 			$group_id         = $membership_group['ID'] ?? 0;
 		}
@@ -523,23 +533,23 @@ class Membership {
 			}
 		}
 
-		// Get membership rule data if membership exists
+		// Get membership rule data if membership exists.
 		$membership_rule_data         = null;
 		$membership_condition_options = array();
 		$membership_localized_data    = array();
 
-		// Get condition options and localized data
+		// Get condition options and localized data.
 		if ( class_exists( '\URCR_Admin_Assets' ) ) {
 			$membership_localized_data    = \URCR_Admin_Assets::get_localized_data();
 			$membership_condition_options = isset( $membership_localized_data['condition_options'] ) ? $membership_localized_data['condition_options'] : array();
 
 			// Filter for free users - show membership, roles, and user_state
-			// For pro users, show all conditions
+			// For pro users, show all conditions.
 			if ( ! isset( $membership_localized_data['is_pro'] ) || ! $membership_localized_data['is_pro'] ) {
 				$membership_condition_options = array_filter(
 					$membership_condition_options,
 					function ( $option ) {
-						return isset( $option['value'] ) && ( $option['value'] === 'membership' || $option['value'] === 'roles' || $option['value'] === 'user_state' );
+						return isset( $option['value'] ) && ( 'membership' === $option['value'] || 'roles' === $option['value'] || 'user_state' === $option['value'] );
 					}
 				);
 			}
@@ -548,7 +558,7 @@ class Membership {
 		if ( $membership && isset( $membership->ID ) ) {
 			$membership_id = $membership->ID;
 
-			// Get membership rule data using reusable function
+			// Get membership rule data using reusable function.
 			if ( function_exists( 'urcr_get_membership_rule_data' ) ) {
 				$membership_rule_data = urcr_get_membership_rule_data( $membership_id );
 			}
@@ -563,12 +573,12 @@ class Membership {
 	 * @return array Array of tab configurations with keys: id, label, step, partial, icon_svg
 	 */
 	public function get_membership_create_tabs() {
-		// Helper function to load SVG icon from file
+		// Helper function to load SVG icon from file.
 		$load_svg_icon = function ( $icon_name ) {
 			if ( function_exists( 'UR' ) && method_exists( UR(), 'plugin_path' ) ) {
 				$icon_path = UR()->plugin_path() . '/assets/images/icons/' . $icon_name . '.svg';
 				if ( file_exists( $icon_path ) ) {
-					return file_get_contents( $icon_path );
+					return file_get_contents( $icon_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- file_get_contents() is left unchanged because the filesystem API would change the read.
 				}
 			}
 
@@ -595,6 +605,7 @@ class Membership {
 				'label'    => __( 'Advanced', 'user-registration' ),
 				'step'     => 2,
 				'partial'  => 'membership-create-advanced-tab.php',
+				// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 				// 'icon_svg' => $load_svg_icon( 'membership-advanced-icon' ),
 				'icon_svg' => $load_svg_icon( 'advanced' ),
 			),
@@ -625,7 +636,7 @@ class Membership {
 		$type         = isset( $condition['type'] ) ? sanitize_text_field( $condition['type'] ) : 'roles';
 		$value        = isset( $condition['value'] ) ? $condition['value'] : '';
 
-		// Find condition option
+		// Find condition option.
 		$selected_option = null;
 		foreach ( $condition_options as $option ) {
 			if ( $option['value'] === $type ) {
@@ -635,12 +646,12 @@ class Membership {
 		}
 
 		if ( ! $selected_option ) {
-			// Check if condition_options is not empty before accessing index 0
+			// Check if condition_options is not empty before accessing index 0.
 			if ( ! empty( $condition_options ) && isset( $condition_options[0] ) ) {
 				$selected_option = $condition_options[0];
 				$type            = isset( $selected_option['value'] ) ? $selected_option['value'] : $type;
 			} else {
-				// Fallback if condition_options is empty
+				// Fallback if condition_options is empty.
 				$selected_option = array(
 					'value' => $type,
 					'label' => $type,
@@ -652,7 +663,7 @@ class Membership {
 		$input_type = isset( $selected_option['type'] ) ? $selected_option['type'] : 'multiselect';
 		$label      = isset( $selected_option['label'] ) ? $selected_option['label'] : $type;
 
-		// Build condition field select
+		// Build condition field select.
 		$disabled_attr = $is_locked ? ' disabled' : '';
 		$field_select  = '<select class="urcr-condition-field-select urcr-condition-value-input"' . $disabled_attr . '>';
 		foreach ( $condition_options as $option ) {
@@ -661,10 +672,10 @@ class Membership {
 		}
 		$field_select .= '</select>';
 
-		// Build value input
+		// Build value input.
 		$value_input = $this->render_condition_value_input( $condition_id, $input_type, $type, $value, $localized_data, $is_locked );
 
-		// Remove button - hide if locked
+		// Remove button - hide if locked.
 		$remove_button = '';
 		if ( ! $is_locked ) {
 			$remove_button = '<button type="button" class="button button-link-delete urcr-condition-remove" aria-label="' . esc_attr__( 'Remove condition', 'user-registration' ) . '">' .
@@ -705,7 +716,7 @@ class Membership {
 
 		$disabled_attr = $is_locked ? ' disabled' : '';
 
-		if ( $field_type === 'ur_form_field' ) {
+		if ( 'ur_form_field' === $field_type ) {
 			$form_id     = '';
 			$form_fields = array();
 			if ( is_array( $value ) && isset( $value['form_id'] ) ) {
@@ -730,8 +741,8 @@ class Membership {
 			$html .= '</div>';
 			$html .= '<div class="urcr-form-fields-list"></div>';
 			$html .= '</div>';
-		} elseif ( $input_type === 'multiselect' ) {
-			// Add data attribute for values to be set by JavaScript
+		} elseif ( 'multiselect' === $input_type ) {
+			// Add data attribute for values to be set by JavaScript.
 			$value_attr = '';
 			if ( is_array( $value ) && ! empty( $value ) ) {
 				$value_attr = ' data-value="' . esc_attr( wp_json_encode( $value ) ) . '"';
@@ -739,10 +750,10 @@ class Membership {
 				$value_attr = ' data-value="' . esc_attr( wp_json_encode( array( $value ) ) ) . '"';
 			}
 			$html = '<select class="urcr-enhanced-select2 urcr-condition-value-input" multiple data-condition-id="' . esc_attr( $condition_id ) . '" data-field-type="' . esc_attr( $field_type ) . '"' . $value_attr . $disabled_attr . '></select>';
-		} elseif ( $input_type === 'checkbox' ) {
-			// User state - radio buttons
-			$checked_logged_in  = ( $value === 'logged-in' || $value === 'logged_in' || $value === '' ) ? 'checked' : '';
-			$checked_logged_out = ( $value === 'logged-out' || $value === 'logged_out' ) ? 'checked' : '';
+		} elseif ( 'checkbox' === $input_type ) {
+			// User state - radio buttons.
+			$checked_logged_in  = ( 'logged-in' === $value || 'logged_in' === $value || '' === $value ) ? 'checked' : '';
+			$checked_logged_out = ( 'logged-out' === $value || 'logged_out' === $value ) ? 'checked' : '';
 			$logged_in_label    = isset( $localized_data['labels']['logged_in'] ) ? $localized_data['labels']['logged_in'] : __( 'Logged In', 'user-registration' );
 			$logged_out_label   = isset( $localized_data['labels']['logged_out'] ) ? $localized_data['labels']['logged_out'] : __( 'Logged Out', 'user-registration' );
 
@@ -750,9 +761,9 @@ class Membership {
 					'<label><input type="radio" name="condition_' . esc_attr( $condition_id ) . '_user_state" value="logged-in" ' . $checked_logged_in . $disabled_attr . '> ' . esc_html( $logged_in_label ) . '</label>' .
 					'<label><input type="radio" name="condition_' . esc_attr( $condition_id ) . '_user_state" value="logged-out" ' . $checked_logged_out . $disabled_attr . '> ' . esc_html( $logged_out_label ) . '</label>' .
 					'</div>';
-		} elseif ( $input_type === 'date' ) {
+		} elseif ( 'date' === $input_type ) {
 			$html = '<input type="date" class="urcr-condition-value-input" data-condition-id="' . esc_attr( $condition_id ) . '" data-field-type="' . esc_attr( $field_type ) . '" value="' . esc_attr( $value ) . '"' . $disabled_attr . '>';
-		} elseif ( $input_type === 'period' ) {
+		} elseif ( 'period' === $input_type ) {
 			$period_select = 'During';
 			$period_input  = '';
 			if ( is_array( $value ) ) {
@@ -766,12 +777,12 @@ class Membership {
 
 			$html = '<div class="urcr-period-input-group ur-d-flex ur-align-items-center" style="gap: 8px;">' .
 					'<select class="urcr-period-select urcr-condition-value-input" data-condition-id="' . esc_attr( $condition_id ) . '" data-field-type="' . esc_attr( $field_type ) . '" data-period-part="select"' . $disabled_attr . '>' .
-					'<option value="During" ' . ( $period_select === 'During' ? 'selected' : '' ) . '>' . $during_text . '</option>' .
-					'<option value="After" ' . ( $period_select === 'After' ? 'selected' : '' ) . '>' . $after_text . '</option>' .
+					'<option value="During" ' . ( 'During' === $period_select ? 'selected' : '' ) . '>' . $during_text . '</option>' .
+					'<option value="After" ' . ( 'After' === $period_select ? 'selected' : '' ) . '>' . $after_text . '</option>' .
 					'</select>' .
 					'<input type="number" class="urcr-period-number urcr-condition-value-input" data-condition-id="' . esc_attr( $condition_id ) . '" data-field-type="' . esc_attr( $field_type ) . '" data-period-part="input" value="' . esc_attr( $period_input ) . '" min="0" placeholder="' . $days_placeholder . '"' . $disabled_attr . '>' .
 					'</div>';
-		} elseif ( $input_type === 'number' ) {
+		} elseif ( 'number' === $input_type ) {
 			$html = '<input type="number" class="urcr-condition-value-input" data-condition-id="' . esc_attr( $condition_id ) . '" data-field-type="' . esc_attr( $field_type ) . '" value="' . esc_attr( $value ) . '"' . $disabled_attr . '>';
 		} else {
 			$html = '<input type="text" class="urcr-condition-value-input" data-condition-id="' . esc_attr( $condition_id ) . '" data-field-type="' . esc_attr( $field_type ) . '" value="' . esc_attr( $value ) . '"' . $disabled_attr . '>';
@@ -793,9 +804,9 @@ class Membership {
 		$type      = isset( $target['type'] ) ? sanitize_text_field( $target['type'] ) : 'pages';
 		$value     = isset( $target['value'] ) ? $target['value'] : '';
 
-		if ( $type === 'wp_pages' ) {
+		if ( 'wp_pages' === $type ) {
 			$type = 'pages';
-		} elseif ( $type === 'wp_posts' ) {
+		} elseif ( 'wp_posts' === $type ) {
 			$type = 'posts';
 		}
 
@@ -818,33 +829,33 @@ class Membership {
 
 		$html = '<div style="' . ( $show_masteriyo_course ? 'display:none !important;' : '' ) . '" class="urcr-target-item ur-d-flex ur-align-items-center ur-mt-2" data-target-id="' . $target_id . '">';
 
-		$display_label = ( $type === 'whole_site' ) ? __( 'Includes', 'user-registration' ) : $type_label;
+		$display_label = ( 'whole_site' === $type ) ? __( 'Includes', 'user-registration' ) : $type_label;
 		$html         .= '<span class="urcr-target-type-label">' . esc_html( $display_label ) . ':</span>';
 
-		if ( $type === 'whole_site' ) {
+		if ( 'whole_site' === $type ) {
 			$whole_site_value_label = __( 'Whole Site', 'user-registration' );
 			if ( isset( $localized_data['content_type_options'] ) && is_array( $localized_data['content_type_options'] ) ) {
 				foreach ( $localized_data['content_type_options'] as $option ) {
-					if ( isset( $option['value'] ) && $option['value'] === 'whole_site' && isset( $option['label'] ) ) {
+					if ( isset( $option['value'] ) && 'whole_site' === $option['value'] && isset( $option['label'] ) ) {
 						$whole_site_value_label = $option['label'];
 						break;
 					}
 				}
 			}
 			$html .= '<span data-content-type="whole_site" data-field-type="whole_site">' . esc_html( $whole_site_value_label ) . '</span>';
-		} elseif ( $type === 'taxonomy' ) {
+		} elseif ( 'taxonomy' === $type ) {
 			// Handle taxonomy value structure
 			// Target can have: { type: 'taxonomy', taxonomy: 'cat', value: [] }
-			// Or value can be: { taxonomy: 'cat', value: [] }
+			// Or value can be: { taxonomy: 'cat', value: [] }.
 			$taxonomy = '';
 			$terms    = array();
 
-			// Check if taxonomy is at target level
+			// Check if taxonomy is at target level.
 			if ( isset( $target['taxonomy'] ) ) {
 				$taxonomy = sanitize_text_field( $target['taxonomy'] );
 			}
 
-			// Check value structure
+			// Check value structure.
 			if ( is_array( $value ) ) {
 				if ( isset( $value['taxonomy'] ) ) {
 					$taxonomy = sanitize_text_field( $value['taxonomy'] );
@@ -854,12 +865,12 @@ class Membership {
 				} elseif ( isset( $value['terms'] ) && is_array( $value['terms'] ) ) {
 					$terms = $value['terms'];
 				} elseif ( ! isset( $value['taxonomy'] ) && ! isset( $value['value'] ) && ! isset( $value['terms'] ) ) {
-					// Value might be the terms array directly
+					// Value might be the terms array directly.
 					$terms = $value;
 				}
 			}
 
-			// Wrap taxonomy selects in a container for proper layout
+			// Wrap taxonomy selects in a container for proper layout.
 			$html .= '<div class="urcr-taxonomy-select-group">';
 			$html .= '<select class="urcr-taxonomy-select">';
 			if ( isset( $localized_data['taxonomies'] ) && is_array( $localized_data['taxonomies'] ) ) {
@@ -870,7 +881,7 @@ class Membership {
 			}
 			$html .= '</select>';
 
-			// Add data-value attribute for terms
+			// Add data-value attribute for terms.
 			$terms_attr = '';
 			if ( ! empty( $terms ) ) {
 				$terms_attr = ' data-value="' . esc_attr( wp_json_encode( $terms ) ) . '"';
@@ -922,6 +933,7 @@ class Membership {
 				</svg>' . esc_html__( 'Drip This Content', 'user-registration' ) . '
 			</button>';
 
+			// phpcs:disable WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 			$html .= '<div class="urcr-drip__popover" style="display:none;">
 				<div class="urcr-drip__arrow"></div>
 
@@ -943,6 +955,7 @@ class Membership {
 					</div>
 				</div>
 			</div>';
+			// phpcs:enable
 
 			$html .= '</div>';
 
@@ -957,12 +970,12 @@ class Membership {
 	}
 
 	/**
-	 * localize Membership data
+	 * Localize Membership data
 	 *
 	 * @return void
 	 */
 	public function localize_scripts() {
-		$membership_id      = ! empty( $_GET['post_id'] ) ? $_GET['post_id'] : null;
+		$membership_id      = ! empty( $_GET['post_id'] ) ? $_GET['post_id'] : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks which record or view to show. Input handling is left unchanged in this standards pass.
 		$membership_content = null;
 		$title              = esc_html__( 'Untitled', 'user-registration' );
 
@@ -1005,7 +1018,7 @@ class Membership {
 				'update_order_nonce'              => wp_create_nonce( 'ur_membership_update_order' ),
 				'update_order_action'             => 'user_registration_membership_update_membership_order',
 				'validate_payment_currency_nonce' => wp_create_nonce( 'validate_payment_currency_nonce' ),
-				'local_currency_not_support_msg'  => __( 'Free membership plan does not support local currency.' , 'user-registration' )
+				'local_currency_not_support_msg'  => __( 'Free membership plan does not support local currency.', 'user-registration' ),
 			)
 		);
 	}

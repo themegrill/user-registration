@@ -1,4 +1,9 @@
 <?php
+/**
+ * MembershipListingShortcode.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Views\Shortcode;
 
@@ -64,8 +69,8 @@ class MembershipListingShortcode {
 					return isset( $m['ID'] ) && in_array( (int) $m['ID'], $selected_membership_ids, true );
 				}
 			);
-			$memberships = array_values( $memberships );
-			$memberships = array_map(
+			$memberships     = array_values( $memberships );
+			$memberships     = array_map(
 				function ( $membership ) use ( $membershp_group_repository, $membership_group_service ) {
 					$membership_group_id = $membershp_group_repository->get_membership_group_by_membership_id( $membership['ID'] );
 					if ( isset( $membership_group_id['ID'] ) ) {
@@ -111,7 +116,7 @@ class MembershipListingShortcode {
 			);
 		}
 
-		$sign_up_text   = ! empty( $attributes['button_text'] ) ? esc_html__( sanitize_text_field( $attributes['button_text'] ), 'user-registration' ) : __( 'Sign Up', 'user-registration' );
+		$sign_up_text   = ! empty( $attributes['button_text'] ) ? esc_html__( sanitize_text_field( $attributes['button_text'] ), 'user-registration' ) : __( 'Sign Up', 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 		$action_to_take = 'upgrade';
 
 		$currency             = get_option( 'user_registration_payment_currency', 'USD' );
@@ -169,7 +174,7 @@ class MembershipListingShortcode {
 			}
 		}
 
-		// Typography (nested array)
+		// Typography (nested array).
 		if ( ! empty( $style['buttonTypography']['fontWeight'] ) ) {
 			$button_style .= 'font-weight:' . $style['buttonTypography']['fontWeight'] . ';';
 		}
@@ -178,21 +183,21 @@ class MembershipListingShortcode {
 			$button_style .= 'font-style:' . $style['buttonTypography']['fontStyle'] . ';';
 		}
 
-		// Padding loop
+		// Padding loop.
 		foreach ( array( 'top', 'right', 'bottom', 'left' ) as $pos ) {
 			if ( ! empty( $style['buttonPadding'][ $pos ] ) ) {
 				$button_style .= "padding-$pos:" . $style['buttonPadding'][ $pos ] . ';';
 			}
 		}
 
-		// Margin loop
+		// Margin loop.
 		foreach ( array( 'top', 'right', 'bottom', 'left' ) as $pos ) {
 			if ( ! empty( $style['buttonMargin'][ $pos ] ) ) {
 				$button_style .= "margin-$pos:" . $style['buttonMargin'][ $pos ] . ';';
 			}
 		}
 
-		// Hover colors
+		// Hover colors.
 		if ( ! empty( $style['buttonTextHoverColor'] ) ) {
 			$button_hover_style .= 'color:' . $style['buttonTextHoverColor'] . ' !important;';
 		}
@@ -200,7 +205,7 @@ class MembershipListingShortcode {
 			$button_hover_style .= 'background:' . $style['buttonBgHoverColor'] . ' !important;';
 		}
 
-		// radio color
+		// radio color.
 		$radio_color = isset( $style['radioColor'] ) ? $style['radioColor'] : '';
 
 		if ( $radio_color ) {

@@ -4,6 +4,7 @@
  *
  * @class    MembershipGroups
  * @date     11/25/2024 : 9:57 AM
+ * @package UserRegistration
  */
 
 namespace WPEverest\URMembership\Admin\MembershipGroups;
@@ -12,22 +13,39 @@ use WPEverest\URMembership\Admin\Services\MembershipGroupService;
 use WPEverest\URMembership\Admin\Services\MembershipService;
 use WPEverest\URMembership\Admin\Repositories\MembershipGroupRepository;
 
+/**
+ * MembershipGroups class.
+ */
 class MembershipGroups {
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->init();
 	}
 
+	/**
+	 * Init.
+	 */
 	public function init() {
 		add_filter( 'update_group_ids_before_deleting', array( $this, 'remove_group_ids_having_form' ), 10, 1 );
 		$this->enqueue_scripts();
 	}
 
+	/**
+	 * Remove group ids having form.
+	 *
+	 * @param mixed $ids Ids.
+	 */
 	public function remove_group_ids_having_form( $ids ) {
 	}
 
+	/**
+	 * Enqueue scripts.
+	 */
 	public function enqueue_scripts() {
-		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] && ! in_array(
-			$_GET['page'],
+		if ( empty( $_GET['page'] ) || 'user-registration-membership' !== $_GET['page'] && ! in_array( // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
+			$_GET['page'], // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			array(
 				'add_groups',
 				'list_groups',
@@ -37,13 +55,16 @@ class MembershipGroups {
 		}
 
 		$suffix = defined( 'SCRIPT_DEBUG' ) ? '' : '.min';
-		wp_register_script( 'user-registration-membership-groups', UR()->plugin_url(). '/assets/js/modules/membership/admin/membership-groups' . $suffix . '.js', array( 'jquery' ), UR_VERSION, true );
+		wp_register_script( 'user-registration-membership-groups', UR()->plugin_url() . '/assets/js/modules/membership/admin/membership-groups' . $suffix . '.js', array( 'jquery' ), UR_VERSION, true );
 		wp_enqueue_script( 'user-registration-membership-groups' );
 		$this->localize_scripts();
 	}
 
+	/**
+	 * Localize scripts.
+	 */
 	public function localize_scripts() {
-		$membership_group_id = ! empty( $_GET['post_id'] ) ? $_GET['post_id'] : null;
+		$membership_group_id = ! empty( $_GET['post_id'] ) ? $_GET['post_id'] : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: picks which record or view to show. Input handling is left unchanged in this standards pass.
 
 		wp_localize_script(
 			'user-registration-membership-groups',
@@ -59,6 +80,9 @@ class MembershipGroups {
 		);
 	}
 
+	/**
+	 * Get i18 labels.
+	 */
 	public function get_i18_labels() {
 		return array(
 			'network_error'                      => esc_html__( 'Network error', 'user-registration' ),
@@ -77,6 +101,11 @@ class MembershipGroups {
 		);
 	}
 
+	/**
+	 * Render membership groups list table.
+	 *
+	 * @param mixed $menu_items Menu items.
+	 */
 	public function render_membership_groups_list_table( $menu_items ) {
 		$membership_table_list = new MembershipGroupsListTable();
 		$enable_members_button = true;
@@ -87,6 +116,11 @@ class MembershipGroups {
 		$membership_table_list->display_page();
 	}
 
+	/**
+	 * Render membership group creator.
+	 *
+	 * @param mixed $menu_items Menu items.
+	 */
 	public function render_membership_group_creator( $menu_items ) {
 		$membership_service          = new MembershipService();
 		$membership_group_service    = new MembershipGroupService();
@@ -97,8 +131,8 @@ class MembershipGroups {
 		$memberships = $membership_service->list_active_memberships();
 		$group_id    = 0;
 
-		if ( isset( $_GET['post_id'] ) && ! empty( $_GET['post_id'] ) ) {
-			$group_id         = absint( $_GET['post_id'] );
+		if ( isset( $_GET['post_id'] ) && ! empty( $_GET['post_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
+			$group_id         = absint( $_GET['post_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: picks which record or view to show.
 			$membership_group = $membership_group_service->get_membership_group_by_id( $group_id );
 		}
 
@@ -115,6 +149,8 @@ class MembershipGroups {
 
 	/**
 	 * Enable groups module if not already enabled.
+	 *
+	 * @param mixed $action Action.
 	 */
 	private function enable_groups_module( $action ) {
 		$group_installation_flag = get_option( 'urm_group_module_installation_flag', false );

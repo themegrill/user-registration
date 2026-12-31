@@ -6,8 +6,6 @@
  *
  * @class    TableList
  * @package  URMembership/TableList
- * @category Class
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership;

@@ -1,4 +1,10 @@
 <?php
+/**
+ * Builder.
+ *
+ * @package UserRegistration
+ */
+
 namespace WPEverest\URM\DiviBuilder;
 
 use WPEverest\URM\DiviBuilder\Modules\ContentRestriction;

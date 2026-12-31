@@ -1,0 +1,36 @@
+#!/bin/sh
+# Runs php -l and PHPCS on the staged PHP files. Skip once with: git commit --no-verify
+
+list() { git -c core.quotepath=off diff "$@" --name-only --diff-filter=ACMR -- '*.php'; }
+
+staged=$(list --cached)
+[ -z "$staged" ] && exit 0
+
+command -v php >/dev/null 2>&1 || { echo "pre-commit: php is not on PATH." >&2; exit 1; }
+[ -f vendor/bin/phpcs ] || { echo "pre-commit: vendor/bin/phpcs is missing. Run: composer install" >&2; exit 1; }
+
+# WPCS 2.x throws Internal.Exception on PHP 8.1+. Remove this guard when WPCS 3 lands (#1657).
+run_phpcs=1
+if php -r 'exit( PHP_VERSION_ID >= 80100 ? 0 : 1 );'; then
+	run_phpcs=0
+	echo "pre-commit: PHPCS skipped on PHP 8.1+ (WPCS 2.x is not compatible). Only php -l ran." >&2
+fi
+
+# Every file is read from the index, never from disk, so working-copy line endings cannot change the result. A temp file is used because php reads a large piped stdin incorrectly on Windows.
+content=$(mktemp) || exit 1
+trap 'rm -f "$content"' EXIT
+status=0
+
+while IFS= read -r file; do
+	git show ":$file" >"$content"
+	if ! lint=$(php -l <"$content" 2>&1); then
+		printf 'Syntax error in the staged version of %s\n%s\n' "$file" "$lint" >&2
+		status=1
+	elif [ "$run_phpcs" = 1 ]; then
+		php vendor/bin/phpcs -n -s -q --standard=phpcs.xml --stdin-path="$file" - <"$content" || status=1
+	fi
+done <<EOF
+$staged
+EOF
+
+exit $status

@@ -35,7 +35,6 @@ class UR_Gutenberg_Blocks {
 	 *
 	 * @return void
 	 * @since 2.1.4
-	 *
 	 */
 	public function register_routes() {
 		register_rest_route(
@@ -144,7 +143,6 @@ class UR_Gutenberg_Blocks {
 	 *
 	 * @return array Addon lists.
 	 * @since 3.2.0
-	 *
 	 */
 	public static function ur_get_form_list() {
 		$form_lists = ur_get_all_user_registration_form();
@@ -159,7 +157,7 @@ class UR_Gutenberg_Blocks {
 	}
 
 	/**
-	 * ur_get_content_rules
+	 * UR get content rules.
 	 *
 	 * @return WP_REST_Response
 	 */
@@ -176,7 +174,7 @@ class UR_Gutenberg_Blocks {
 	}
 
 	/**
-	 * ur_get_pages
+	 * UR get pages.
 	 *
 	 * @return WP_REST_Response
 	 */
@@ -193,7 +191,9 @@ class UR_Gutenberg_Blocks {
 	}
 
 	/**
-	 * ur_get_pages
+	 * UR get pages.
+	 *
+	 * @param WP_REST_Request $request Request.
 	 *
 	 * @return WP_REST_Response
 	 */
@@ -220,7 +220,6 @@ class UR_Gutenberg_Blocks {
 	 *
 	 * @return WP_REST_Response Groups lists.
 	 * @since xx.xx.xx
-	 *
 	 */
 	public static function ur_get_active_memberships() {
 		$service         = new MembershipService();
@@ -240,7 +239,6 @@ class UR_Gutenberg_Blocks {
 	 *
 	 * @return WP_REST_Response Groups lists.
 	 * @since 4.2.1
-	 *
 	 */
 	public static function ur_get_active_groups() {
 		$group_service = new MembershipGroupService();
@@ -260,7 +258,6 @@ class UR_Gutenberg_Blocks {
 	 *
 	 * @return array Role lists.
 	 * @since 4.0
-	 *
 	 */
 	public static function ur_get_role_list_list() {
 		global $wp_roles;
@@ -272,7 +269,7 @@ class UR_Gutenberg_Blocks {
 		$roles = array();
 
 		if ( ! isset( $wp_roles ) ) {
-			$wp_roles = new WP_Roles();
+			$wp_roles = new WP_Roles(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Sets $wp_roles only when unset, as wp_roles() does.
 		}
 
 		$roles     = $wp_roles->roles;
@@ -296,7 +293,6 @@ class UR_Gutenberg_Blocks {
 	 *
 	 * @return WP_REST_Response
 	 * @since 4.0
-	 *
 	 */
 	public static function ur_get_content_restriction_data() {
 		$message = get_option( 'user_registration_content_restriction_message' );

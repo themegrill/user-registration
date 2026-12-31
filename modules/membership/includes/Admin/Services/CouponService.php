@@ -1,4 +1,9 @@
 <?php
+/**
+ * CouponService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
@@ -6,11 +11,23 @@ use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
 use WPEverest\URMembership\Local_Currency\Admin\CoreFunctions;
 use WPEverest\URMembership\TableList;
 
+/**
+ * CouponService class.
+ */
 class CouponService {
 	/**
-	 * @var string
+	 * Table.
+	 *
+	 * @var mixed
 	 */
-	protected $table, $membership_repository;
+	protected $table;
+
+	/**
+	 * Membership repository.
+	 *
+	 * @var mixed
+	 */
+	protected $membership_repository;
 
 	/**
 	 * Constructor of this class.
@@ -23,17 +40,17 @@ class CouponService {
 	/**
 	 * Set Coupon Response.
 	 *
-	 * @param $status
-	 * @param $code
-	 * @param $message
-	 * @param array $data
+	 * @param mixed $status Status.
+	 * @param mixed $code Code.
+	 * @param mixed $message Message.
+	 * @param array $data Data.
 	 *
 	 * @return array
 	 */
 	public function set_coupon_response( $status, $code, $message, array $data = array() ) {
 		return array(
 			'status'  => $status,
-			'message' => esc_html__( $message, 'user-registration' ),
+			'message' => esc_html__( $message, 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 			'data'    => wp_json_encode( $data ),
 			'code'    => $code,
 		);
@@ -69,7 +86,7 @@ class CouponService {
 	/**
 	 * Validate coupon data
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return array
 	 */
@@ -83,7 +100,7 @@ class CouponService {
 		}
 		$coupon        = sanitize_text_field( $data['coupon'] );
 		$membership_id = absint( $data['membership_id'] );
-		// get coupon details
+		// get coupon details.
 		$coupon_details = ur_get_coupon_details( $coupon );
 
 		if ( empty( $coupon_details ) ) {
@@ -94,7 +111,7 @@ class CouponService {
 			return $this->set_coupon_response( false, 422, 'Coupon is Inactive' );
 		}
 
-		$current_date = current_time( 'timestamp' );
+		$current_date = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The timestamp call is left unchanged because the replacement uses a different clock.
 		$end_date     = ! empty( $coupon_details['coupon_end_date'] ) ? strtotime( $coupon_details['coupon_end_date'] ) : 'never';
 
 		if ( 'never' !== $end_date && $end_date < $current_date ) {
@@ -135,7 +152,7 @@ class CouponService {
 			$membership_amount = $data['upgrade_amount'];
 		}
 
-		$discount_amount = ( $coupon_details['coupon_discount_type'] === 'fixed' ) ? $coupon_details['coupon_discount'] : $membership_amount * $coupon_details['coupon_discount'] / 100;
+		$discount_amount = ( 'fixed' === $coupon_details['coupon_discount_type'] ) ? $coupon_details['coupon_discount'] : $membership_amount * $coupon_details['coupon_discount'] / 100;
 
 		if ( $discount_amount > $membership_amount ) {
 			return $this->set_coupon_response( false, 422, 'Coupon is Invalid. Discount amount is greater than membership amount.', );
@@ -163,7 +180,7 @@ class CouponService {
 					$local_full_amount = CoreFunctions::ur_get_amount_after_conversion( $membership_amount, $currency, $pricing_data, $local_currency_data, $ur_zone_id );
 					$amount            = CoreFunctions::ur_get_amount_after_conversion( $amount, $currency, $pricing_data, $local_currency_data, $ur_zone_id, $membership_amount );
 
-					if ( $coupon_details['coupon_discount_type'] === 'fixed' ) {
+					if ( 'fixed' === $coupon_details['coupon_discount_type'] ) {
 						$coupon_details['coupon_discount'] = max( 0, $local_full_amount - $amount );
 					}
 				}
@@ -180,7 +197,7 @@ class CouponService {
 		$final_data['discounted_amount'] = $amount;
 		$final_data['discount_amount']   = $discount_amount;
 
-		$final_data['coupon_details']['coupon_discount'] = ( $coupon_details['coupon_discount_type'] === 'fixed' ) ? html_entity_decode( ur_get_currency_symbol( $currency ) ) . $coupon_details['coupon_discount'] : $coupon_details['coupon_discount'];
+		$final_data['coupon_details']['coupon_discount'] = ( 'fixed' === $coupon_details['coupon_discount_type'] ) ? html_entity_decode( ur_get_currency_symbol( $currency ) ) . $coupon_details['coupon_discount'] : $coupon_details['coupon_discount'];
 
 		if ( 'subscription' === $membership_meta['type'] ) {
 			return $this->set_coupon_response( true, 200, $message, $final_data );

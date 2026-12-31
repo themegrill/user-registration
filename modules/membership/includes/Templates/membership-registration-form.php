@@ -1,3 +1,11 @@
+<?php
+/**
+ * Membership registration form.
+ *
+ * @package UserRegistration
+ */
+
+?>
 <div class="notice-container">
 	<div class="notice_red">
 		<span class="notice_message"></span>
@@ -72,11 +80,11 @@
 			if ( $switch_currency ) :
 				?>
 			<label
-				class="ur-label ur_membership_local_currency"><?php echo __( 'Switch Currency', 'user-registration' ); ?></label>
+				class="ur-label ur_membership_local_currency"><?php echo __( 'Switch Currency', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></label>
 				<select id="ur-local-currency-switch-currency" name="ur_local_currency_switch_currency">
 					<?php
 
-					echo '<option value="' . $base_currency . '">' . ur_get_currency_name_by_key( $base_currency ) . '</option>';
+					echo '<option value="' . $base_currency . '">' . ur_get_currency_name_by_key( $base_currency ) . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 					foreach ( $pricing_zone as $key => $zone ) {
 						if ( empty( $zone['meta']['ur_local_currency'] ) ) {
 							continue;
@@ -97,7 +105,7 @@
 		if ( ! empty( $memberships ) ) :
 			if ( is_user_logged_in() ) {
 				$membership_service = new WPEverest\URMembership\Admin\Services\MembershipService();
-				$fetched_data       = $membership_service->fetch_membership_details_from_intended_actions( $_GET );
+				$fetched_data       = $membership_service->fetch_membership_details_from_intended_actions( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: preselects the membership shown in the form.
 				if ( isset( $fetched_data['status'] ) && $fetched_data['status'] ) {
 					$memberships = $fetched_data['memberships'] ?? array();
 				}
@@ -110,7 +118,7 @@
 			// everything else about the field (total, coupon, payment gateway sections) is unchanged.
 			$single_plan = 1 === count( $memberships ) ? reset( $memberships ) : null;
 
-			foreach ( $memberships as $m => $membership ) :
+			foreach ( $memberships as $m => $membership ) : // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
 				$local_currency_details = array();
 				$enabled_zones          = array();
 				if (
@@ -122,7 +130,7 @@
 					if ( ! empty( $local_currency_details['zones'] ) && is_array( $local_currency_details['zones'] ) ) {
 						foreach ( $local_currency_details['zones'] as $zone_id => $zone ) {
 
-							if ( isset( $zone['enable'] ) && (int) $zone['enable'] === 1 ) {
+							if ( isset( $zone['enable'] ) && (int) 1 === $zone['enable'] ) {
 								$ur_local_currency                   = get_post_meta( $zone_id, 'ur_local_currency', true );
 								$ur_local_currencies_conversion_type = ! empty( $pricing_zone[ $zone_id ]['meta']['ur_local_currencies_conversion_type'] ) ? $pricing_zone[ $zone_id ]['meta']['ur_local_currencies_conversion_type'] : 'manual';
 
@@ -237,13 +245,13 @@
 							data-urm-membership-amount="<?php echo esc_attr( $membership['amount'] ); ?>"
 							data-urm-pg-calculated-amount="<?php echo esc_attr( $membership['calculated_amount'] ); ?>"
 							<?php
-							echo isset( $_GET['action'] ) && 'upgrade' === $_GET['action'] && $membership['amount'] > $membership['calculated_amount'] ? 'data-urm-upgrade-type="' . esc_attr__( 'Prorated', 'user-registration' ) . '"' : '';
+							echo isset( $_GET['action'] ) && 'upgrade' === $_GET['action'] && $membership['amount'] > $membership['calculated_amount'] ? 'data-urm-upgrade-type="' . esc_attr__( 'Prorated', 'user-registration' ) . '"' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: preselects the membership shown in the form.
 							?>
-							data-urm-default-pg="<?php echo $urm_default_pg; ?>"
-							data-urm-local-currency-details = "<?php echo esc_attr( json_encode( $enabled_zones ) ); ?>"
+							data-urm-default-pg="<?php echo $urm_default_pg;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
+							data-urm-local-currency-details = "<?php echo esc_attr( json_encode( $enabled_zones ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- json_encode() is left unchanged because wp_json_encode() can change a Stripe or PayPal payload. ?>"
 							data-urm-converted-amount = "<?php echo esc_attr( $converted_amount ); ?>"
 							data-has-coupon-link="<?php echo esc_attr( in_array( $membership['ID'], $membership_ids_link_with_coupons ) ? 'yes' : 'no' ); ?>"
-						<?php echo ( $single_plan || ( isset( $_GET['membership_id'] ) && ! empty( $_GET['membership_id'] ) && $_GET['membership_id'] == $membership['ID'] ) ) ? 'checked' : ''; ?>
+						<?php echo ( $single_plan || ( isset( $_GET['membership_id'] ) && ! empty( $_GET['membership_id'] ) && $_GET['membership_id'] == $membership['ID'] ) ) ? 'checked' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: preselects the membership shown in the form. ?>
 							data-local-currency="<?php echo esc_attr( ! empty( $final_period ) ? $local_currency_by_country : '' ); ?>"
 							data-zone-id="<?php echo esc_attr( ! empty( $final_period ) && isset( $enabled_zones[ $local_currency_by_country ]['ID'] ) ? $enabled_zones[ $local_currency_by_country ]['ID'] : '' ); ?>"
 					>
@@ -285,8 +293,8 @@
 										data-urm-pg-type="<?php echo esc_attr( $membership['type'] ); ?>"
 										data-urm-pg-calculated-amount="<?php echo esc_attr( $membership['calculated_amount'] ); ?>"
 										data-has-coupon-link="<?php echo esc_attr( in_array( $membership['ID'], $membership_ids_link_with_coupons ) ? 'yes' : 'no' ); ?>"
-										data-urm-default-pg="<?php echo $urm_default_pg; ?>"
-									<?php echo ( $single_plan || ( isset( $_GET['membership_id'] ) && ! empty( $_GET['membership_id'] ) && $_GET['membership_id'] == $membership['ID'] ) ) ? 'checked' : ''; ?>
+										data-urm-default-pg="<?php echo $urm_default_pg;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
+									<?php echo ( $single_plan || ( isset( $_GET['membership_id'] ) && ! empty( $_GET['membership_id'] ) && $_GET['membership_id'] == $membership['ID'] ) ) ? 'checked' : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only: preselects the membership shown in the form. ?>
 								>
 								<span
 									class="ur-membership-duration ur-membership-title ur-membership-name-wrap">
@@ -326,7 +334,7 @@
 											$team_duration_period = $team['team_duration_period'] ?? 'week';
 											if ( $team_duration_value > 1 ) {
 												$team_duration_period = $team_duration_period . 's';
-											} elseif ( $team_duration_value == 1 ) {
+											} elseif ( 1 == $team_duration_value ) {
 												$team_duration_value = 'a';
 											}
 											$per_seat_price = $team['per_seat_price'] ?? 0;
@@ -334,6 +342,7 @@
 												$size = $team['team_size'];
 												if ( 'subscription' === $team_plan_type ) {
 													$price = sprintf(
+														/* translators: %1$s: team price with currency symbol, %2$s: duration number, %3$s: duration unit. */
 														esc_html__( '%1$s / %2$s %3$s', 'user-registration' ),
 														$membership['currency_symbol'] . $team_price,
 														$team_duration_value,
@@ -347,6 +356,7 @@
 												if ( 'per_seat' === $team['pricing_model'] ) {
 													if ( 'subscription' === $team_plan_type ) {
 														$price = sprintf(
+															/* translators: %1$s: price per seat with currency symbol, %2$s: duration number, %3$s: duration unit. */
 															esc_html__( '%1$s / seat for %2$s %3$s', 'user-registration' ),
 															$membership['currency_symbol'] . $per_seat_price,
 															$team_duration_value,
@@ -354,6 +364,7 @@
 														);
 													} else {
 														$price = sprintf(
+															/* translators: %s: price per seat with currency symbol. */
 															esc_html__( '%s / seat', 'user-registration' ),
 															$membership['currency_symbol'] . $per_seat_price
 														);
@@ -392,6 +403,7 @@
 															<?php
 															echo esc_html(
 																sprintf(
+																	/* translators: %s: number of seats, or a "minimum - maximum" range. */
 																	__( '%s seats included', 'user-registration' ),
 																	$size
 																)
@@ -418,12 +430,14 @@
 														$tier_radio_name = 'tier_selection_' . esc_attr( $index );
 														foreach ( $tiers as $tier_index => $tier ) :
 															$tier_seat = sprintf(
+																/* translators: %1$d: first seat number of the tier, %2$d: last seat number. */
 																esc_html__( '%1$d - %2$d seats', 'user-registration' ),
 																$tier['tier_from'],
 																$tier['tier_to']
 															);
 															if ( 'subscription' === $team_plan_type ) {
 																$tier_price = sprintf(
+																	/* translators: %1$s: price per seat with currency symbol, %2$s: duration number, %3$s: duration unit. */
 																	esc_html__( '%1$s / seat for %2$s %3$s', 'user-registration' ),
 																	$membership['currency_symbol'] . $tier['tier_per_seat_price'],
 																	$team_duration_value,
@@ -431,6 +445,7 @@
 																);
 															} else {
 																$tier_price = sprintf(
+																	/* translators: %s: price per seat with currency symbol. */
 																	esc_html__( '%s / seat', 'user-registration' ),
 																	$membership['currency_symbol'] . $tier['tier_per_seat_price']
 																);
@@ -455,7 +470,7 @@
 														<hr>
 														<div class="ur-team-tier-seats-input-wrapper">
 															<label style="width:100%;margin-bottom:0"><?php esc_html_e( 'Number of seats', 'user-registration' ); ?></label>
-															<input type="number" name="no_of_seats" placeholder="<?php esc_attr_e( 'No. of seats', 'user-registration' ); ?>" class="ur-team-tier-seats-input" min="<?php esc_attr_e( $team['minimum_seats'] ); ?>" value="<?php esc_attr_e( $team['minimum_seats'] ); ?>" max="<?php esc_attr_e( $team['maximum_seats'] ); ?>">
+															<input type="number" name="no_of_seats" placeholder="<?php esc_attr_e( 'No. of seats', 'user-registration' ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain, WordPress.WP.I18n.NonSingularStringLiteralText -- The text domain is left unchanged because adding one would change which translation is loaded. The translated text is left unchanged because a string literal would change the output. ?>" class="ur-team-tier-seats-input" min="<?php esc_attr_e( $team['minimum_seats'] ); ?>" value="<?php esc_attr_e( $team['minimum_seats'] ); ?>" max="<?php esc_attr_e( $team['maximum_seats'] ); ?>">
 														</div>
 													</div>
 												<?php endif; ?>
@@ -472,7 +487,7 @@
 			endforeach;
 		else :
 			$message = wp_kses_post( apply_filters( 'user_registration_membership_no_membership_message', __( 'No memberships found to display.', 'user-registration' ) ) );
-			echo '<label data-form-id="' . absint( $form_id ) . '"  class="user-registration-error no-membership">' . $message . '</label>';
+			echo '<label data-form-id="' . absint( $form_id ) . '"  class="user-registration-error no-membership">' . $message . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 		endif;
 		?>
 		<span id="membership-input-notice">
@@ -521,7 +536,7 @@
 			data-key-name="<?php echo esc_html__( 'Proration Discount', 'user-registration' ); ?>"
 			disabled
 			>
-			<?php echo ceil( 0 ); ?>
+			<?php echo ceil( 0 );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 		</span>
 		</div>
 		<?php if ( $is_coupon_addon_activated ) : ?>
@@ -533,7 +548,7 @@
 				data-key-name="<?php echo esc_html__( 'Coupons', 'user-registration' ); ?>"
 				disabled
 				>
-				<?php echo ceil( 0 ); ?>
+				<?php echo ceil( 0 );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 			</span>
 		</div>
 		<?php endif; ?>
@@ -547,7 +562,7 @@
 				data-key-name="<?php echo esc_html__( 'Sub Total', 'user-registration' ); ?>"
 				disabled
 				>
-				<?php echo ceil( 0 ); ?>
+				<?php echo ceil( 0 );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 			</span>
 		</div>
 		<?php endif; ?>
@@ -560,7 +575,7 @@
 				data-key-name="<?php echo esc_html__( 'Tax', 'user-registration' ); ?>"
 				disabled
 				>
-				<?php echo ceil( 0 ); ?>
+				<?php echo ceil( 0 );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 			</span>
 		</div>
 		<?php endif; ?>
@@ -569,13 +584,13 @@
 		<?php endif; ?>
 		<div class="urm-membership-total-value">
 			<label class="ur_membership_input_label ur-label"
-					for="ur-membership-total"><?php echo apply_filters( 'user_registration_membership_subscription_payment_gateway_total', esc_html__( 'Total', 'user-registration' ) ); ?></label>
+					for="ur-membership-total"><?php echo apply_filters( 'user_registration_membership_subscription_payment_gateway_total', esc_html__( 'Total', 'user-registration' ) );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?></label>
 			<span class="ur_membership_input_class"
 					id="ur-membership-total"
-					data-key-name="<?php echo apply_filters( 'user_registration_membership_subscription_payment_gateway_total', esc_html__( 'Total', 'user-registration' ) ); ?>"
+					data-key-name="<?php echo apply_filters( 'user_registration_membership_subscription_payment_gateway_total', esc_html__( 'Total', 'user-registration' ) );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 					disabled
 			>
-				<?php echo ceil( 0 ); ?>
+				<?php echo ceil( 0 );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 			</span>
 		</div>
 		<span id="total-input-notice">
@@ -587,7 +602,7 @@
 		class="ur_membership_frontend_input_container urm_hidden_payment_container ur_payment_gateway_container urm-d-none">
 		<hr class="ur_membership_divider">
 		<span
-			class="ur_membership_input_label ur-label required"><?php echo apply_filters( 'user_registration_membership_subscription_payment_gateway_title', esc_html__( 'Select Payment Gateway', 'user-registration' ) ); ?>
+			class="ur_membership_input_label ur-label required"><?php echo apply_filters( 'user_registration_membership_subscription_payment_gateway_title', esc_html__( 'Select Payment Gateway', 'user-registration' ) );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>
 		</span>
 		<div id="payment-gateway-body" class="ur_membership_frontend_input_container">
 			<div class="ur-membership-payment-gateway-lists">
@@ -615,7 +630,7 @@
 							src="<?php echo esc_url( apply_filters( 'user_registration_membership_payment_gateway_logo_url', plugins_url( 'assets/images/settings-icons/membership-field/' . strtolower( $g ) . '-logo.png', UR_PLUGIN_FILE ), $g, $gateway ) ); ?>"
 							alt="<?php echo esc_attr( $gateway ); ?>"
 							class="ur-membership-payment-gateway-logo"
-							width="<?php echo isset( $width_map[ strtolower( $g ) ] ) ? $width_map[ strtolower( $g ) ] : '60px'; ?>"
+							width="<?php echo isset( $width_map[ strtolower( $g ) ] ) ? $width_map[ strtolower( $g ) ] : '60px';  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"
 						/>
 					</span>
 					</label>

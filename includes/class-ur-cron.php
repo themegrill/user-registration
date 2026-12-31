@@ -30,7 +30,7 @@ class UR_Cron {
 	 * @see UR_Cron::weekly_events()
 	 */
 	public function __construct() {
-		add_filter( 'cron_schedules', array( $this, 'add_schedules' ) );
+		add_filter( 'cron_schedules', array( $this, 'add_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.ChangeDetected -- The interval is 15 days; the sniff cannot read it from the callback.
 		add_action( 'init', array( $this, 'schedule_events' ) );
 	}
 
@@ -72,13 +72,13 @@ class UR_Cron {
 			wp_schedule_event( time(), 'biweekly', 'user_registration_usage_stats_scheduled_events' );
 		}
 
-		if ( UR_PRO_ACTIVE && ! wp_next_scheduled( 'urm_daily_membership_renewal_check' ) && ur_check_module_activation('membership') && ur_option_checked( 'user_registration_membership_enable_renewal_reminder_user_email', true ) ) {
+		if ( UR_PRO_ACTIVE && ! wp_next_scheduled( 'urm_daily_membership_renewal_check' ) && ur_check_module_activation( 'membership' ) && ur_option_checked( 'user_registration_membership_enable_renewal_reminder_user_email', true ) ) {
 			wp_schedule_event( time(), 'daily', 'urm_daily_membership_renewal_check' );
 		}
-		if ( UR_PRO_ACTIVE && ! wp_next_scheduled( 'urm_daily_membership_expiring_soon_check' ) && ur_check_module_activation('membership') && ur_option_checked( 'user_registration_membership_enable_expiring_soon_user_email', true ) ) {
+		if ( UR_PRO_ACTIVE && ! wp_next_scheduled( 'urm_daily_membership_expiring_soon_check' ) && ur_check_module_activation( 'membership' ) && ur_option_checked( 'user_registration_membership_enable_expiring_soon_user_email', true ) ) {
 			wp_schedule_event( time(), 'daily', 'urm_daily_membership_expiring_soon_check' );
 		}
-		if ( UR_PRO_ACTIVE && ! wp_next_scheduled( 'urm_daily_membership_ended_check' ) && ur_check_module_activation('membership') && ur_option_checked( 'user_registration_membership_enable_membership_ended_user_email', true ) ) {
+		if ( UR_PRO_ACTIVE && ! wp_next_scheduled( 'urm_daily_membership_ended_check' ) && ur_check_module_activation( 'membership' ) && ur_option_checked( 'user_registration_membership_enable_membership_ended_user_email', true ) ) {
 			wp_schedule_event( time(), 'daily', 'urm_daily_membership_ended_check' );
 		}
 		if ( UR_PRO_ACTIVE && ! wp_next_scheduled( 'urm_run_delayed_subscription' ) ) {

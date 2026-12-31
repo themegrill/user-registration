@@ -10,11 +10,17 @@
  * @version   5.0.0
  * @since     5.0.0
  */
+
 if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 	/**
 	 * UR_Settings_Advanced Class
 	 */
 	class UR_Settings_Advanced extends UR_Settings_Page {
+		/**
+		 * Instance.
+		 *
+		 * @var static
+		 */
 		private static $_instance = null;
 		/**
 		 * Constructor.
@@ -25,6 +31,9 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 			parent::__construct();
 			$this->handle_hooks();
 		}
+		/**
+		 * Get instance.
+		 */
 		public static function get_instance() {
 			if ( null === self::$_instance ) {
 				self::$_instance = new self();
@@ -41,9 +50,12 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 			add_filter( "user_registration_get_settings_{$this->id}", array( $this, 'get_settings_callback' ), 1, 1 );
 
 			// handle settings HTML UI via action hook.
-			// add_action( "user_registration_settings_{$this->id}", array( $this, 'output_import_export' ) );
+			// add_action( "user_registration_settings_{$this->id}", array( $this, 'output_import_export' ) );.
 		}
 
+		/**
+		 * Output import export.
+		 */
 		public function output_import_export() {
 			global $current_section;
 			if ( 'import-export' === $current_section ) {
@@ -59,6 +71,8 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 
 		/**
 		 * Filter to provide sections submenu for advanced settings.
+		 *
+		 * @param mixed $sections Sections.
 		 */
 		public function get_sections_callback( $sections ) {
 			$sections['import-export']   = __( 'Import/Export', 'user-registration' );
@@ -69,6 +83,8 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 
 		/**
 		 * Filter to provide sections UI for advanced settings.
+		 *
+		 * @param mixed $settings Settings.
 		 */
 		public function get_settings_callback( $settings ) {
 			global $current_section;
@@ -81,9 +97,12 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 			}
 			return $settings;
 		}
+		/**
+		 * Get plugin deletion settings.
+		 */
 		public function get_plugin_deletion_settings() {
 			return apply_filters(
-				'user_registration_settings_advanced_plugin-deletion',
+				'user_registration_settings_advanced_plugin-deletion', // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- Public hook name; renaming would detach existing callbacks.
 				array(
 					'title'    => '',
 					'sections' => array(
@@ -108,6 +127,9 @@ if ( ! class_exists( 'UR_Settings_Advanced' ) ) {
 			);
 		}
 
+		/**
+		 * Get others settings.
+		 */
 		public function get_others_settings() {
 			/**
 			 * Modifies the others section inside the Advanced settting.

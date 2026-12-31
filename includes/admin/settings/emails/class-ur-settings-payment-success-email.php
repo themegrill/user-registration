@@ -2,8 +2,6 @@
 /**
  * Configure Email
  *
- * @category Class
- * @author   WPEverest
  * @since   1.0.0
  * @package UserRegistrationPayments
  */

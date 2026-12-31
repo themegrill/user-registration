@@ -1,4 +1,10 @@
 <?php
+/**
+ * User registration content restriction.
+ *
+ * @package UserRegistration
+ */
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -21,8 +27,8 @@ class User_Registration_Content_Restriction {
 	/**
 	 * Define constant if not already set.
 	 *
-	 * @param string      $name
-	 * @param string|bool $value
+	 * @param string      $name Name.
+	 * @param string|bool $value Value.
 	 */
 	private function define( $name, $value ) {
 		if ( ! defined( $name ) ) {

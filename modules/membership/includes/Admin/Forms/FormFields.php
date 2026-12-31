@@ -5,19 +5,28 @@
  * FormFields.php
  *
  * @class    FormFields.php
- * @author   Yoyal Limbu
  * @date     11/20/2024 : 2:33 PM
+ * @package UserRegistration
  */
 
 namespace WPEverest\URMembership\Admin\Forms;
 
 use WPEverest\URMembership\Admin\Services\MembershipGroupService;
 
+/**
+ * FormFields class.
+ */
 class FormFields {
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->init();
 	}
 
+	/**
+	 * Init.
+	 */
 	public function init() {
 		add_filter(
 			'user_registration_membership_admin_template',
@@ -38,7 +47,7 @@ class FormFields {
 			1
 		);
 
-		$extend_fields = array( 'user_registration_other_form_fields' => 'membership' ); // use this array to add more fields in future if required related with membership
+		$extend_fields = array( 'user_registration_other_form_fields' => 'membership' ); // use this array to add more fields in future if required related with membership.
 		$this->load_field_classes( $extend_fields );
 		$this->extend_fields( $extend_fields );
 
@@ -52,6 +61,11 @@ class FormFields {
 		);
 	}
 
+	/**
+	 * Update post membership group meta.
+	 *
+	 * @param mixed $post Post.
+	 */
 	public function update_post_membership_group_meta_( $post ) {
 		$settings             = ur_get_form_data_by_key( json_decode( $post['form_data'] ), 'membership' );
 		$has_membership_group = false;
@@ -81,14 +95,22 @@ class FormFields {
 		}
 	}
 
+	/**
+	 * Enable one time drag for membership field.
+	 *
+	 * @param mixed $fields Fields.
+	 */
 	public function enable_one_time_drag_for_membership_field( $fields ) {
 		$fields[] = 'membership';
 
 		return $fields;
 	}
 
+	/**
+	 * Enqueue scripts.
+	 */
 	public function enqueue_scripts() {
-		if ( empty( $_GET['page'] ) || 'add-new-registration' !== $_GET['page'] ) {
+		if ( empty( $_GET['page'] ) || 'add-new-registration' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
 			return;
 		}
 
@@ -98,8 +120,11 @@ class FormFields {
 		$this->localize_scripts();
 	}
 
+	/**
+	 * Localize scripts.
+	 */
 	public function localize_scripts() {
-		// Get all available payment gateways
+		// Get all available payment gateways.
 		$payment_gateways = get_option(
 			'ur_membership_payment_gateways',
 			array(
@@ -109,10 +134,10 @@ class FormFields {
 			)
 		);
 		$membership_type  = UR_PRO_ACTIVE ? 'subscription' : 'paid';
-		// Get active/configured payment gateways
+		// Get active/configured payment gateways.
 		$active_payment_gateways = urm_get_all_active_payment_gateways( $membership_type );
 
-		// Map payment gateway keys to their image filenames
+		// Map payment gateway keys to their image filenames.
 		$gateway_images = array(
 			'paypal'    => 'paypal-logo.png',
 			'stripe'    => 'stripe-logo.png',
@@ -121,7 +146,7 @@ class FormFields {
 			'mollie'    => 'mollie-logo.png',
 		);
 
-		// Get currency symbol
+		// Get currency symbol.
 		$currency   = get_option( 'user_registration_payment_currency', 'USD' );
 		$currencies = ur_payment_integration_get_currencies();
 		$symbol     = isset( $currencies[ $currency ]['symbol'] ) ? $currencies[ $currency ]['symbol'] : '$';
@@ -142,6 +167,9 @@ class FormFields {
 		);
 	}
 
+	/**
+	 * Get i18 labels.
+	 */
 	public function get_i18_labels() {
 		return array(
 			'network_error'               => esc_html__( 'Network error', 'user-registration' ),
@@ -151,6 +179,11 @@ class FormFields {
 		);
 	}
 
+	/**
+	 * Load field classes.
+	 *
+	 * @param mixed $extend_fields Extend fields.
+	 */
 	public function load_field_classes( $extend_fields ) {
 		foreach ( $extend_fields as $filter => $field ) {
 			$classname = ur_load_form_field_class( $field );
@@ -160,6 +193,11 @@ class FormFields {
 		}
 	}
 
+	/**
+	 * Extend fields.
+	 *
+	 * @param mixed $extend_fields Extend fields.
+	 */
 	public function extend_fields( $extend_fields ) {
 		foreach ( $extend_fields as $filter => $field ) {
 			add_filter(
@@ -173,6 +211,9 @@ class FormFields {
 		}
 	}
 
+	/**
+	 * Add membership template.
+	 */
 	public function ur_add_membership_template() {
 		return __DIR__ . '/Views/admin-membership.php';
 	}

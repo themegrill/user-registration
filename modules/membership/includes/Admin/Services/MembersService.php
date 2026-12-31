@@ -1,12 +1,22 @@
 <?php
+/**
+ * MembersService.
+ *
+ * @package UserRegistration
+ */
 
 namespace WPEverest\URMembership\Admin\Services;
 
 use WPEverest\URMembership\Admin\Repositories\MembershipGroupRepository;
 use WPEverest\URMembership\Admin\Repositories\MembershipRepository;
 
+/**
+ * MembersService class.
+ */
 class MembersService {
 	/**
+	 * Membership repository.
+	 *
 	 * @var MembershipRepository
 	 */
 	protected $membership_repository;
@@ -21,21 +31,23 @@ class MembersService {
 	/**
 	 * Validate user data
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
+	 *
+	 * @param mixed $is_edit Is edit.
 	 *
 	 * @return array|bool[]
 	 */
 	public function validate_user_data( $data, $is_edit = false ) {
 
-		// validate membership_start date
-		if ( $data['start_date'] < date( 'Y-m-d' ) && ! $is_edit ) {
+		// validate membership_start date.
+		if ( $data['start_date'] < date( 'Y-m-d' ) && ! $is_edit ) { // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 			return array(
 				'status'  => false,
 				'key'     => 'start_date',
 				'message' => __( 'Please select a start date that is today or later', 'user-registration' ),
 			);
 		}
-		// validate coupon if applied
+		// validate coupon if applied.
 		if ( isset( $data['coupon'] ) && ! empty( $data['coupon'] ) && ur_check_module_activation( 'coupon' ) ) {
 			$coupon_details = ur_get_coupon_details( $data['coupon'] );
 			if ( empty( $coupon_details ) ) {
@@ -52,7 +64,7 @@ class MembersService {
 					'message' => __( 'Coupon is Inactive.', 'user-registration' ),
 				);
 			}
-			if ( isset( $coupon_details['coupon_end_date'] ) && $coupon_details['coupon_end_date'] < date( 'Y-m-d' ) ) {
+			if ( isset( $coupon_details['coupon_end_date'] ) && $coupon_details['coupon_end_date'] < date( 'Y-m-d' ) ) { // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 				return array(
 					'status'  => false,
 					'key'     => 'coupon',
@@ -74,11 +86,11 @@ class MembersService {
 					'message' => __( 'Coupon cannot be applied for the selected membership.', 'user-registration' ),
 				);
 			}
-			if ( $coupon_details['coupon_start_date'] > date( 'Y-m-d' ) ) {
+			if ( $coupon_details['coupon_start_date'] > date( 'Y-m-d' ) ) { // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 				return array(
 					'status'  => false,
 					'key'     => 'coupon',
-					'message' => __( 'Coupon is not valid until ' . date_i18n( get_option( 'date_format' ), strtotime( $coupon_details['coupon_start_date'] ) ) . '.', 'user-registration' ),
+					'message' => __( 'Coupon is not valid until ' . date_i18n( get_option( 'date_format' ), strtotime( $coupon_details['coupon_start_date'] ) ) . '.', 'user-registration' ), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 				);
 			}
 			$membership_details = $this->membership_repository->get_single_membership_by_ID( absint( $data['membership'] ) );
@@ -98,16 +110,19 @@ class MembersService {
 	}
 
 	/**
-	 * prepare members data and sanitize at the same time
+	 * Prepare members data and sanitize at the same time
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
+	 *
+	 * @param mixed $context Context.
 	 *
 	 * @return array
+	 * @throws \Exception Thrown when the request fails.
 	 */
 	public function prepare_members_data( $data, $context = 'admin' ) {
 		if ( 'frontend' === $context ) {
-			$membership_detail  = $this->membership_repository->get_single_membership_by_ID( absint( $data['membership'] ) );
-			$data['role']       = isset( $membership_detail['role'] ) ? sanitize_text_field( $membership_detail['role'] ) : 'subscriber';
+			$membership_detail = $this->membership_repository->get_single_membership_by_ID( absint( $data['membership'] ) );
+			$data['role']      = isset( $membership_detail['role'] ) ? sanitize_text_field( $membership_detail['role'] ) : 'subscriber';
 		}
 
 		$response            = array();
@@ -115,10 +130,10 @@ class MembersService {
 		$response['role']    = isset( $data['role'] ) ? sanitize_text_field( $data['role'] ) : 'subscriber';
 
 		if ( isset( $data['tax_rate'] ) && ! empty( $data['tax_rate'] ) ) {
-			$tax_details = array(
-				'tax_rate'       		 => floatval( $data['tax_rate'] ),
-				'tax_calculation_method' =>  ur_string_to_bool( sanitize_text_field( $data['tax_calculation_method'] ) ),
-				);
+			$tax_details          = array(
+				'tax_rate'               => floatval( $data['tax_rate'] ),
+				'tax_calculation_method' => ur_string_to_bool( sanitize_text_field( $data['tax_calculation_method'] ) ),
+			);
 			$response['tax_data'] = $tax_details;
 		}
 
@@ -162,7 +177,7 @@ class MembersService {
 			$response['role']            = isset( $membership_meta['role'] ) ? sanitize_text_field( $membership_meta['role'] ) : $response['role'];
 			$response['membership_data'] = array(
 				'membership'     => absint( $data['membership'] ),
-				'start_date'     => date( 'Y-m-d', strtotime( $data['start_date'] ) ),
+				'start_date'     => date( 'Y-m-d', strtotime( $data['start_date'] ) ), // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 				'payment_method' => sanitize_text_field( $data['payment_method'] ?? '' ),
 				'type'           => isset( $membership_meta['type'] ) ? sanitize_text_field( $membership_meta['type'] ) : 'unknown',
 			);
@@ -209,6 +224,7 @@ class MembersService {
 					if ( $no_of_seats < $tier_from || $no_of_seats > $tier_to ) {
 						throw new \Exception(
 							sprintf(
+								/* translators: %1$d: minimum seats, %2$d: maximum seats. */
 								__( 'Number of seats must be between %1$d and %2$d for the selected tier.', 'user-registration' ),
 								esc_html( $tier_from ),
 								esc_html( $tier_to )
@@ -234,6 +250,12 @@ class MembersService {
 		return $response;
 	}
 
+	/**
+	 * Update user meta.
+	 *
+	 * @param mixed $data Data.
+	 * @param mixed $new_user_id New user id.
+	 */
 	public function update_user_meta( $data, $new_user_id ) {
 		$user = new \WP_User( $new_user_id );
 		update_user_meta( $new_user_id, 'ur_registration_source', 'membership' );
@@ -278,6 +300,11 @@ class MembersService {
 	}
 
 	// UR-4710: Apply a deferred membership role once the member's subscription for that membership is active.
+	/**
+	 * Maybe grant pending role.
+	 *
+	 * @param mixed $user_id User id.
+	 */
 	public function maybe_grant_pending_role( $user_id ) {
 		$pending = get_user_meta( $user_id, 'urm_pending_role', true );
 		if ( empty( $pending ) || empty( $pending['role'] ) || empty( $pending['membership_id'] ) ) {
@@ -308,9 +335,12 @@ class MembersService {
 	}
 
 	/**
-	 * login_member
+	 * Login member.
 	 *
-	 * @param $user_id
+	 * @param mixed $user_id User id.
+	 *
+	 * @param mixed $check_just_created Check just created.
+	 * @param mixed $password Password.
 	 *
 	 * @return bool
 	 */

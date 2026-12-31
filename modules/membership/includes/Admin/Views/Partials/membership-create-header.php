@@ -6,7 +6,9 @@
  * @var array  $membership_content Membership content data
  * @var object $this Membership class instance
  * @var array  $membership_tabs Array of tab configurations
+ * @package UserRegistration
  */
+
 ?>
 <div class="ur-admin-page-topnav" id="ur-lists-page-topnav">
 	<div class="ur-page-title__wrapper">
@@ -17,12 +19,12 @@
 			<div class="ur-page-title__wrapper--left-menu">
 				<div class="ur-page-title__wrapper--left-menu__items ur-page-title__wrapper--steps">
 					<?php
-					// Get tabs configuration
+					// Get tabs configuration.
 
 					$tab_count = count( $membership_tabs );
 
-					foreach ( $membership_tabs as $index => $tab ) :
-						$is_first     = ( $index === 0 );
+					foreach ( $membership_tabs as $index => $tab ) : // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The variable name is left unchanged because renaming it would change the admin menu or template loop.
+						$is_first     = ( 0 === $index );
 						$is_last      = ( $index === $tab_count - 1 );
 						$active_class = $is_first ? 'ur-page-title__wrapper--steps-btn-active' : '';
 						?>
@@ -73,7 +75,7 @@
 						<div class="ur-page-title__wrapper--actions-publish">
 							<button class="button-primary ur-membership-save-btn" type="submit">
 
-								<?php ! empty( $membership_id ) ? esc_html_e( 'Save', 'user-registration' ) : esc_html_e( 'Publish', 'user-registration' ); ?>
+								<?php  ! empty( $membership_id ) ? esc_html_e( 'Save', 'user-registration' ) : esc_html_e( 'Publish', 'user-registration' ); // phpcs:ignore Squiz.PHP.EmbeddedPhp.SpacingAfterOpen -- The second space keeps a real space before ! after the open tag consumes one. ?>
 							</button>
 						</div>
 					</div>

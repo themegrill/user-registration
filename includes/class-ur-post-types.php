@@ -121,7 +121,7 @@ class UR_Post_Types {
 	 * @param WP_Post $post    Post object.
 	 */
 	public static function handle_form_deletion( $post_id, $post ) {
-		// Handle user_registration form deletion
+		// Handle user_registration form deletion.
 		if ( 'user_registration' === $post->post_type ) {
 			$default_form_id = get_option( 'user_registration_default_form_page_id', 0 );
 
@@ -137,9 +137,9 @@ class UR_Post_Types {
 			}
 		}
 
-		// Handle page deletion
+		// Handle page deletion.
 		if ( 'page' === $post->post_type ) {
-			// Define all page options that need to be checked
+			// Define all page options that need to be checked.
 			$page_options = array(
 				'user_registration_login_page_id',
 				'user_registration_lost_password_page_id',
@@ -150,7 +150,7 @@ class UR_Post_Types {
 				'user_registration_membership_pricing_page_id',
 			);
 
-			// Check each option and delete if it matches the deleted page
+			// Check each option and delete if it matches the deleted page.
 			foreach ( $page_options as $option_name ) {
 				$option_value = get_option( $option_name, 0 );
 				if ( $option_value && $option_value == $post_id ) {

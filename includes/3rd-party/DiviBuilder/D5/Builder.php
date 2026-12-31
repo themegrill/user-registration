@@ -172,8 +172,8 @@ class Builder {
 
 		$block_name = sanitize_text_field( wp_unslash( $_POST['block'] ?? '' ) );
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON payload; sanitize_text_field would corrupt it. json_decode + is_array check below validates the structure.
-		$raw_attrs  = wp_unslash( $_POST['attrs'] ?? '{}' );
-		$attrs      = json_decode( $raw_attrs, true );
+		$raw_attrs = wp_unslash( $_POST['attrs'] ?? '{}' );
+		$attrs     = json_decode( $raw_attrs, true );
 
 		if ( ! is_array( $attrs ) ) {
 			wp_send_json_error( 'Invalid attributes', 400 );
@@ -186,8 +186,8 @@ class Builder {
 		}
 
 		// For 'logged_out' preview, temporarily simulate a guest user so:
-		//   (a) the userState visibility filter passes, and
-		//   (b) the form renders its guest-facing content (the actual form fields).
+		// (a) the userState visibility filter passes, and
+		// (b) the form renders its guest-facing content (the actual form fields).
 		// For 'logged_in', the logged-in admin is the correct context: the form
 		// naturally renders the "You are already logged in. Log out?" message.
 		$user_state        = $attrs['content']['innerContent']['desktop']['value']['userState'] ?? '';

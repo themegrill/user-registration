@@ -67,11 +67,11 @@ class UR_Session_Handler extends UR_Session {
 		 * @param string $default_cookie_name The default session cookie name.
 		 */
 		$this->_cookie = apply_filters( 'user_registrtaion_cookie', 'wp_user_registration_session_' . COOKIEHASH );
-		$prefix = $wpdb->prefix;
-		if (is_multisite()) {
+		$prefix        = $wpdb->prefix;
+		if ( is_multisite() ) {
 			$prefix = $wpdb->base_prefix;
 		}
-		$this->_table  = $prefix . 'user_registration_sessions';
+		$this->_table = $prefix . 'user_registration_sessions';
 
 		$cookie = $this->get_session_cookie();
 
@@ -307,7 +307,9 @@ class UR_Session_Handler extends UR_Session {
 		if ( ! defined( 'WP_SETUP_CONFIG' ) && ! defined( 'WP_INSTALLING' ) ) {
 
 			// Delete expired sessions.
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 			$wpdb->query( $wpdb->prepare( "DELETE FROM `{$this->_table}` WHERE session_expiry < %d", time() ) );
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 			// Invalidate cache.
 			$this->incr_cache_prefix();
@@ -332,7 +334,9 @@ class UR_Session_Handler extends UR_Session {
 		$value = wp_cache_get( $this->get_cache_prefix() . $customer_id, UR_SESSION_CACHE_GROUP );
 
 		if ( false === $value ) {
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Interpolated query is left unchanged in this standards pass.
 			$value = $wpdb->get_var( $wpdb->prepare( "SELECT session_value FROM `{$this->_table}` WHERE session_key = %s", $customer_id ) );
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 			if ( is_null( $value ) ) {
 				$value = $default;

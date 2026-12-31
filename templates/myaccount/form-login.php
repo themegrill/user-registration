@@ -70,14 +70,14 @@ if ( 'bordered' === $form_template ) {
 	$template_class = 'ur-frontend-form--rounded ur-frontend-form--rounded-edge';
 }
 
-$labels       = array(
+$labels              = array(
 	'username'           => get_option( 'user_registration_label_username_or_email', __( 'Username or Email', 'user-registration' ) ),
 	'password'           => get_option( 'user_registration_label_password', __( 'Password', 'user-registration' ) ),
 	'remember_me'        => get_option( 'user_registration_label_remember_me', __( 'Remember Me', 'user-registration' ) ),
 	'login'              => get_option( 'user_registration_label_login', __( 'Login', 'user-registration' ) ),
 	'lost_your_password' => get_option( 'user_registration_label_lost_your_password', __( 'Lost your password?', 'user-registration' ) ),
 );
-$placeholders = array(
+$placeholders        = array(
 	'username' => get_option( 'user_registration_placeholder_username_or_email', '' ),
 	'password' => get_option( 'user_registration_placeholder_password', '' ),
 );
@@ -92,7 +92,7 @@ $login_title = ur_option_checked( 'user_registration_login_title', false );
 
 $is_passwordless_enabled = ! ur_is_passwordless_login_enabled() || ! isset( $_GET['pl'] ) || ! ur_string_to_bool( $_GET['pl'] ); // phpcs:ignore;
 
-$is_login_settings = ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ) ? true : false;
+$is_login_settings = ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ) ? true : false; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch, no state change.
 $settings_class    = $is_login_settings ? 'user-registration-login-settings-form' : '';
 $template_class   .= ' ' . $settings_class;
 
@@ -121,7 +121,7 @@ apply_filters( 'user_registration_login_form_before_notice', ur_print_notices() 
 
 $admin_class      = '';
 $is_login_preview = class_exists( 'UR_Preview' ) && UR_Preview::is_login_preview();
-if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ) {
+if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch, no state change.
 	$admin_class = 'clickable-login-fields ';
 } elseif ( $is_login_preview ) {
 	$admin_class = 'form-login-preview';
@@ -130,7 +130,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 
 <div class="ur-frontend-form login <?php echo esc_attr( $template_class ); ?>" id="ur-frontend-form">
 	<?php
-	if ( isset( $_GET['force-logout'] ) && 'true' === $_GET['force-logout'] ) {
+	if ( isset( $_GET['force-logout'] ) && 'true' === $_GET['force-logout'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only notice flag, no state change.
 		ur_print_notice( __( 'Password changed successfully.', 'user-registration' ), 'success' );
 	}
 	?>
@@ -149,7 +149,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						 */
 						apply_filters(
 							'ur_login_title',
-							esc_html__( get_option( 'user_registration_general_setting_login_form_title', __( 'Welcome', 'user-registration' ) ), 'user-registration' )
+							esc_html__( get_option( 'user_registration_general_setting_login_form_title', __( 'Welcome', 'user-registration' ) ), 'user-registration' ) // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The translated text is left unchanged because a string literal would change the output.
 						);
 					$login_title_description =
 						/**
@@ -162,11 +162,11 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						apply_filters(
 							'ur_login_title_description',
 							esc_html__(
-								get_option(
+								get_option( // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- The description is an option value, so the translated text cannot be a literal in this file.
 									'user_registration_general_setting_login_form_desc',
-									__( 'Please enter your details to access your account.', 'user-registration' ),
-									'user-registration'
-								)
+									__( 'Please enter your details to access your account.', 'user-registration' )
+								),
+								'user-registration'
 							)
 						);
 					?>
@@ -175,7 +175,8 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 					echo '<div class="' . esc_attr( $admin_class ) . '" data-field="login-title">';
 					/* translators: %s - Login Title. */
 					echo wp_kses_post( sprintf( __( '<span class="user-registration-login-title"> %s </span> </br>', 'user-registration' ), $login_title_label ) );
-					echo wp_kses_post( sprintf( __( '<p class="user-registration-login-description"> %s </p>', 'user-registration' ), $login_title_description ) );
+					/* translators: %s: login form description. */
+					echo wp_kses_post( sprintf( __( '<p class="user-registration-login-description"> %s </p>', 'user-registration' ), $login_title_description ) ); // phpcs:ignore WordPress.WP.I18n.NoHtmlWrappedStrings -- The HTML string is left unchanged because changing it would orphan existing translations.
 					echo '</div>';
 				}
 				?>
@@ -343,7 +344,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 
 					if ( ! empty( $label ) ) {
 						?>
-							<a href="<?php echo esc_url( $url_options ); ?>"> <?php echo stripslashes( esc_html( $label ) ); ?>
+							<a href="<?php echo esc_url( $url_options );  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?>"> <?php echo stripslashes( esc_html( $label ) ); ?>
 						</a>
 						<?php
 					} else {

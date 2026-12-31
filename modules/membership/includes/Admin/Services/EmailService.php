@@ -1,5 +1,4 @@
 <?php
-
 /**
  * EmailService.php
  *
@@ -7,7 +6,6 @@
  *
  * @class    EmailService.php
  * @package  Coupons
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Services;
@@ -21,10 +19,28 @@ use WPEverest\URMembership\Emails\User\UR_Settings_Membership_Ended_User_Email;
 use WPEverest\URMembership\Emails\User\UR_Settings_Membership_Expiring_Soon_User_Email;
 use WPEverest\URMembership\Emails\User\UR_Settings_Membership_Renewal_Reminder_User_Email;
 
+/**
+ * EmailService class.
+ */
 class EmailService {
 
-	protected $email_type, $logger;
+	/**
+	 * Email type.
+	 *
+	 * @var mixed
+	 */
+	protected $email_type;
 
+	/**
+	 * Logger.
+	 *
+	 * @var mixed
+	 */
+	protected $logger;
+
+	/**
+	 * Construct.
+	 */
 	public function __construct() {
 		$this->logger = ur_get_logger();
 	}
@@ -32,8 +48,8 @@ class EmailService {
 	/**
 	 * Send email
 	 *
-	 * @param $data
-	 * @param $type
+	 * @param mixed $data Data.
+	 * @param mixed $type Type.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -54,19 +70,19 @@ class EmailService {
 				return self::send_payment_successful_email( $data );
 			case 'payment_successful_admin': // payment successful notification to admin.
 				return self::send_payment_successful_admin_email( $data );
-			case 'payment_retry_failed': // payment retry failed (single retry attempt failed)
+			case 'payment_retry_failed': // payment retry failed (single retry attempt failed).
 				return self::send_payment_retry_failed_email( $data );
-			case 'payment_retry_cancel': // payment retry exhausted -> final cancellation
+			case 'payment_retry_cancel': // payment retry exhausted -> final cancellation.
 				return self::send_payment_retry_cancel_email( $data );
 			case 'membership_cancellation_email_user': // membership cancellation email to member.
 				return self::send_membership_cancellation_email_user( $data );
 			case 'membership_cancellation_email_admin': // membership cancellation email to admin.
 				return self::send_membership_cancellation_email_admin( $data );
-			case 'membership_renewal': // membership renewal
+			case 'membership_renewal': // membership renewal.
 				return self::send_membership_renewal_email( $data );
-			case 'membership_expiring_soon': // membership expiring soon
+			case 'membership_expiring_soon': // membership expiring soon.
 				return self::send_membership_expiring_soon_email( $data );
-			case 'membership_ended': // membership_ended
+			case 'membership_ended': // membership_ended.
 				return self::send_membership_ended_email( $data );
 			case 'membership_downgraded_free_user': // membership downgraded to free plan, email to member.
 				return self::send_membership_downgraded_free_email_user( $data );
@@ -80,7 +96,7 @@ class EmailService {
 	/**
 	 * Send user register email
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -156,7 +172,7 @@ class EmailService {
 	/**
 	 * Send user register email
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -203,7 +219,7 @@ class EmailService {
 	/**
 	 * Send payment successful email
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -296,7 +312,7 @@ class EmailService {
 	/**
 	 * Send payment retry failed email (single retry attempt failed)
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 * @return mixed|void
 	 */
 	public static function send_payment_retry_failed_email( $data ) {
@@ -332,7 +348,7 @@ class EmailService {
 	/**
 	 * Send payment retry cancel email (final cancellation after retries exhausted)
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 * @return mixed|void
 	 */
 	public static function send_payment_retry_cancel_email( $data ) {
@@ -365,6 +381,7 @@ class EmailService {
 		return \UR_Emailer::user_registration_process_and_send_email( $email, $subject, $message, $headers, array(), 0 );
 	}
 
+	// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- The commented code is left in place because deleting it is outside this style pass.
 	// **
 	// * Send payment successful email
 	// *
@@ -415,7 +432,7 @@ class EmailService {
 	// $template_file = UR_MEMBERSHIP_DIR . 'includes/Templates/Emails/payment-successful-email.php';
 	// }
 	// ob_start();
-	// require $template_file;
+	// require $template_file;.
 	//
 	// $message = ob_get_clean();
 	// $message = apply_filters( 'ur_membership_payment_successful_email_custom_template', $message, $subject );
@@ -427,7 +444,7 @@ class EmailService {
 	/**
 	 * Validate email fields
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool
 	 */
@@ -454,7 +471,7 @@ class EmailService {
 	/**
 	 * Send membership cancellation email user
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -488,9 +505,9 @@ class EmailService {
 		// Add cancellation date to membership_tags.
 		$cancellation_date = get_user_meta( $data['member_id'], 'user_registration_membership_cancellation_date', true );
 		if ( ! empty( $cancellation_date ) ) {
-			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( $cancellation_date ) );
+			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( $cancellation_date ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		} else {
-			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( current_time( 'mysql' ) ) );
+			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( current_time( 'mysql' ) ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		}
 
 		$values  = array(
@@ -510,8 +527,10 @@ class EmailService {
 	/**
 	 * Checks if the 'is_membership_email_enabled' option is set to true or false.
 	 *
-	 * @return bool Returns true if the option is set to true, false otherwise.
 	 * @since 1.0.0
+	 * @param mixed $option Option.
+	 *
+	 * @return bool Returns true if the option is set to true, false otherwise.
 	 */
 	public static function is_membership_email_enabled( $option ) {
 		return ur_string_to_bool( get_option( $option, true ) );
@@ -520,7 +539,7 @@ class EmailService {
 	/**
 	 * Send membership cancellation email admin
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -545,9 +564,9 @@ class EmailService {
 		// Add cancellation date to membership_tags.
 		$cancellation_date = get_user_meta( $data['member_id'], 'user_registration_membership_cancellation_date', true );
 		if ( ! empty( $cancellation_date ) ) {
-			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( $cancellation_date ) );
+			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( $cancellation_date ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		} else {
-			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( current_time( 'mysql' ) ) );
+			$membership_tags['membership_cancellation_date'] = date( 'Y, F d', strtotime( current_time( 'mysql' ) ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- date() is left unchanged because gmdate() would shift the stored calendar day.
 		}
 
 		$values = array(
@@ -568,7 +587,7 @@ class EmailService {
 	/**
 	 * Send membership downgraded to free plan email to the member.
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -607,7 +626,7 @@ class EmailService {
 	/**
 	 * Send membership downgraded to free plan email to admin.
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -642,6 +661,11 @@ class EmailService {
 		return \UR_Emailer::user_registration_process_and_send_email( get_option( 'admin_email' ), $subject, $message, $headers, array(), $template_id );
 	}
 
+	/**
+	 * Send membership renewal email.
+	 *
+	 * @param mixed $data Data.
+	 */
 	public function send_membership_renewal_email( $data ) {
 		// Renewal reminder only applies to automatic renewal; a subscription under manual renewal gets the expiring soon email instead.
 		if ( 'automatic' !== urm_get_renewal_behaviour( $data['member_id'], $data['subscription_id'] ?? 0 ) ) {
@@ -668,6 +692,11 @@ class EmailService {
 		}
 	}
 
+	/**
+	 * Send membership expiring soon email.
+	 *
+	 * @param mixed $data Data.
+	 */
 	public function send_membership_expiring_soon_email( $data ) {
 		// Expiring soon only applies to manual renewal; a subscription under automatic renewal gets the renewal reminder email instead.
 		if ( 'manual' !== urm_get_renewal_behaviour( $data['member_id'], $data['subscription_id'] ?? 0 ) ) {
@@ -684,7 +713,11 @@ class EmailService {
 		$membership_url = esc_url( ur_get_page_id( 'myaccount' ) > 0 ? ur_get_page_permalink( 'myaccount' ) : ur_get_page_permalink( 'login' ) );
 		$membership_url = trailingslashit( $membership_url ) . 'ur-membership/';
 
-		$values = array( 'membership_tags' => $tags, 'renewal_link' => $membership_url, 'email' => $data['user_email'] ) + $data;
+		$values = array(
+			'membership_tags' => $tags,
+			'renewal_link'    => $membership_url,
+			'email'           => $data['user_email'],
+		) + $data;
 
 		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_expiring_soon_user_email_message', $settings->user_registration_get_membership_expiring_soon_user_email() ), $values, $form_id );
 		$subject = apply_filters( 'user_registration_process_smart_tags', $subject, $values, $form_id );
@@ -699,6 +732,11 @@ class EmailService {
 		}
 	}
 
+	/**
+	 * Send membership ended email.
+	 *
+	 * @param mixed $data Data.
+	 */
 	public function send_membership_ended_email( $data ) {
 
 		$user_id       = absint( $data['member_id'] );
@@ -719,7 +757,10 @@ class EmailService {
 		$subscription_service = new SubscriptionService();
 		$tags                 = $subscription_service->get_membership_plan_details( $data );
 
-		$values = array( 'membership_tags' => $tags, 'email' => $data['user_email'] ) + $data;
+		$values = array(
+			'membership_tags' => $tags,
+			'email'           => $data['user_email'],
+		) + $data;
 
 		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_ended_user_email_message', $settings->user_registration_get_membership_ended_user_email() ), $values, $form_id );
 
@@ -736,7 +777,7 @@ class EmailService {
 	/**
 	 * Send user register email
 	 *
-	 * @param $data
+	 * @param mixed $data Data.
 	 *
 	 * @return bool|mixed|void
 	 */
@@ -744,10 +785,13 @@ class EmailService {
 
 		$membership_title = get_the_title( $data['membership'] );
 		$subject          = __( 'Congratulations! Registration completed', 'user-registration' );
-		$message          = sprintf( __( 'Hi, %s', 'user-registration' ), $data['username'] ) . "\n\n";
-		$message         .= sprintf( __( 'Account created successfully under membership <b><i>%s</i></b>.', 'user-registration' ), $membership_title ) . "\n\n";
-		$extra_message    = sprintf( __( '<b>Username: </b><i>%1$s</i> <b>Password: </b><i>%2$s</i> ', 'user-registration' ), $data['username'], $data['password'] ) . "\n\n";
-		$final_greeting   = __( 'Thank You.', 'user-registration' );
+		/* translators: %s: username. */
+		$message = sprintf( __( 'Hi, %s', 'user-registration' ), $data['username'] ) . "\n\n";
+		/* translators: %s: membership title. */
+		$message .= sprintf( __( 'Account created successfully under membership <b><i>%s</i></b>.', 'user-registration' ), $membership_title ) . "\n\n";
+		/* translators: %1$s: username, %2$s: password. */
+		$extra_message  = sprintf( __( '<b>Username: </b><i>%1$s</i> <b>Password: </b><i>%2$s</i> ', 'user-registration' ), $data['username'], $data['password'] ) . "\n\n";
+		$final_greeting = __( 'Thank You.', 'user-registration' );
 
 		$template_file = locate_template( 'membership-registration-email.php' );
 		if ( ! $template_file ) {

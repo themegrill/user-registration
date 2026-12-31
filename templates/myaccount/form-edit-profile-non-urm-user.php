@@ -1,5 +1,4 @@
 <?php
-
 /**
  * Edit account form
  *
@@ -41,7 +40,7 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 				<p class="pro-tip"><?php echo wp_kses_post( __( '<strong>Pro tip:</strong> Create a test user with your registration form to see how the account page really looks!', 'user-registration' ) ); ?></p>
 				<?php
 					$user_args             = array(
-						'meta_query'  => array(
+						'meta_query'  => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Finds users with no URM form, which only user meta records.
 							array(
 								'key'     => 'ur_form_id',
 								'compare' => 'NOT EXISTS',
@@ -55,9 +54,21 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 					?>
 				<?php if ( $existing_non_urm_user >= 5 ) : ?>
 					<p class="existing-users">
-					<strong>Existing users:</strong> Your site has <span class="highlight"><?php echo $existing_non_urm_user; ?> users</span> registered before this plugin.
+					<strong>Existing users:</strong> Your site has <span class="highlight"><?php echo $existing_non_urm_user;  // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?> users</span> registered before this plugin.
 					Want them to enjoy the new profile features too? Use the
-					<a class="addon-link" href="<?php echo esc_url( ur_utm_url( 'https://wpuserregistration.com/features/profile-connect/', array( 'source' => 'my-account', 'medium' => 'button', 'content' => 'profile-connect' ) ) ); ?>" rel="noreferrer noopener" target="_blank">Profile Connect addon</a> to link these existing users to your new registration form.
+					<a class="addon-link" href="<?php // phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentBeforeOpen, Squiz.PHP.EmbeddedPhp.ContentAfterOpen -- Moving the tag would add whitespace to the output.
+						echo esc_url(
+							ur_utm_url(
+								'https://wpuserregistration.com/features/profile-connect/',
+								array(
+									'source'  => 'my-account',
+									'medium'  => 'button',
+									'content' => 'profile-connect',
+								)
+							)
+												); // phpcs:ignore PEAR.Functions.FunctionCallSignature.Indent -- Conflicts with ScopeIndent while the PHP tag shares a line with HTML.
+												// phpcs:ignore Squiz.PHP.EmbeddedPhp.ContentAfterEnd -- Moving the tag would add whitespace to the output.
+												?>" rel="noreferrer noopener" target="_blank">Profile Connect addon</a> to link these existing users to your new registration form.
 					</p>
 				<?php endif; ?>
 			</div>
@@ -77,7 +88,7 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 							$urm_my_account_layout = get_option( 'user_registration_my_account_layout', 'vertical' );
 
 						if ( 'horizontal' === $urm_my_account_layout ) {
-							esc_html_e(
+							esc_html_e( // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- The text domain is left unchanged because adding one would change which translation is loaded.
 								/**
 								 * Filter to modify the profile detail title.
 								 *
@@ -164,10 +175,10 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 									<div class="ur-form-row" data-row-id="0">
 										<div class="ur-form-grid ur-grid-1" style="width:48%;">
 											<div class="ur-field-item field-user_login" data-field-id="user_login" data-ref-id="user_registration_user_login">
-												<div class="form-row validate-required" id="user_registration_user_login_field" data-priority=""><label for="user_registration_user_login" class="ur-label"><?php _e( 'Username', 'user-registration' ); ?> <abbr class="required" title="required">*</abbr></label> <span class="input-wrapper"> <input data-rules="" data-id="user_registration_user_login" type="text" class="input-text  without_icon input-text ur-edit-profile-field  user-registration-help-tip" name="user_registration_user_login" id="user_registration_user_login" placeholder="" value="<?php echo $user->user_login; ?>" readonly="readonly" title="Username can not be changed." required="required" data-default="copaturer"> </span> </div>
+												<div class="form-row validate-required" id="user_registration_user_login_field" data-priority=""><label for="user_registration_user_login" class="ur-label"><?php _e( 'Username', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction, WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass. ?> <abbr class="required" title="required">*</abbr></label> <span class="input-wrapper"> <input data-rules="" data-id="user_registration_user_login" type="text" class="input-text  without_icon input-text ur-edit-profile-field  user-registration-help-tip" name="user_registration_user_login" id="user_registration_user_login" placeholder="" value="<?php echo $user->user_login; ?>" readonly="readonly" title="Username can not be changed." required="required" data-default="copaturer"> </span> </div>
 											</div>
 											<div class="ur-field-item field-first_name" data-field-id="first_name" data-ref-id="user_registration_first_name">
-												<div class="form-row" id="user_registration_first_name_field" data-priority=""><label for="user_registration_first_name" class="ur-label"><?php _e( 'First Name', 'user-registration' ); ?></label> <span class="input-wrapper"> <input data-rules="" data-id="user_registration_first_name" type="text" class="input-text  without_icon input-text ur-edit-profile-field" name="user_registration_first_name" id="user_registration_first_name" placeholder="" value="<?php echo esc_attr( $user->first_name ); ?>" data-default=""> </span> </div>
+												<div class="form-row" id="user_registration_first_name_field" data-priority=""><label for="user_registration_first_name" class="ur-label"><?php _e( 'First Name', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction -- Printing call is left unchanged in this standards pass. ?></label> <span class="input-wrapper"> <input data-rules="" data-id="user_registration_first_name" type="text" class="input-text  without_icon input-text ur-edit-profile-field" name="user_registration_first_name" id="user_registration_first_name" placeholder="" value="<?php echo esc_attr( $user->first_name ); ?>" data-default=""> </span> </div>
 											</div>
 										</div>
 										<div class="ur-form-grid ur-grid-2" style="width:48%;">
@@ -176,12 +187,12 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 												// Same pending-email notice non-ajax UR-form fields get (see functions-ur-template.php).
 												// Rendered right after the input - matches where the ajax success handler
 												// looks (input.next('div.email-updated')) so it gets replaced, not duplicated.
-												$pending_email       = get_user_meta( $user_id, 'user_registration_pending_email', true );
-												$expiration          = get_user_meta( $user_id, 'user_registration_pending_email_expiration', true );
+												$pending_email        = get_user_meta( $user_id, 'user_registration_pending_email', true );
+												$expiration           = get_user_meta( $user_id, 'user_registration_pending_email_expiration', true );
 												$pending_email_notice = '';
 
 												if ( ! empty( $pending_email ) && time() <= $expiration ) {
-													$cancel_url = esc_url(
+													$cancel_url           = esc_url(
 														add_query_arg(
 															array(
 																'cancel_email_change' => $user_id,
@@ -205,10 +216,10 @@ $endpoint_label = isset( $args['endpoint_label'] ) ? $args['endpoint_label'] : '
 													UR_Form_Handler::delete_pending_email_change( $user_id );
 												}
 												?>
-												<div class="form-row validate-required" id="user_registration_user_email_field" data-priority=""><label for="user_registration_user_email" class="ur-label"><?php _e( 'User Email', 'user-registration' ); ?> <abbr class="required" title="required">*</abbr></label> <span class="input-wrapper"> <input data-rules="" data-id="user_registration_user_email" type="email" class="input-text  without_icon input-email ur-edit-profile-field " name="user_registration_user_email" id="user_registration_user_email" placeholder="" value="<?php echo $user->user_email; ?>" required="required" data-default="zapoda@mailinator.com"> <?php echo $pending_email_notice; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- already wp_kses_post()'d above. ?></span> </div>
+												<div class="form-row validate-required" id="user_registration_user_email_field" data-priority=""><label for="user_registration_user_email" class="ur-label"><?php _e( 'User Email', 'user-registration' ); ?> <abbr class="required" title="required">*</abbr></label> <span class="input-wrapper"> <input data-rules="" data-id="user_registration_user_email" type="email" class="input-text  without_icon input-email ur-edit-profile-field " name="user_registration_user_email" id="user_registration_user_email" placeholder="" value="<?php echo $user->user_email; ?>" required="required" data-default="zapoda@mailinator.com"> <?php echo $pending_email_notice; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.Security.EscapeOutput.UnsafePrintingFunction -- already wp_kses_post()'d above. ?></span> </div>
 											</div>
 											<div class="ur-field-item field-last_name" data-field-id="last_name" data-ref-id="user_registration_last_name">
-												<div class="form-row" id="user_registration_last_name_field" data-priority=""><label for="user_registration_last_name" class="ur-label"><?php _e( 'Last Name', 'user-registration' ); ?></label> <span class="input-wrapper"> <input data-rules="" data-id="user_registration_last_name" type="text" class="input-text  without_icon input-text ur-edit-profile-field " name="user_registration_last_name" id="user_registration_last_name" placeholder="" value="<?php echo esc_attr( $user->last_name ); ?>" data-default=""> </span> </div>
+												<div class="form-row" id="user_registration_last_name_field" data-priority=""><label for="user_registration_last_name" class="ur-label"><?php _e( 'Last Name', 'user-registration' );  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction -- Printing call is left unchanged in this standards pass. ?></label> <span class="input-wrapper"> <input data-rules="" data-id="user_registration_last_name" type="text" class="input-text  without_icon input-text ur-edit-profile-field " name="user_registration_last_name" id="user_registration_last_name" placeholder="" value="<?php echo esc_attr( $user->last_name ); ?>" data-default=""> </span> </div>
 											</div>
 										</div>
 									</div>

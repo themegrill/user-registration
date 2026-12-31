@@ -59,6 +59,7 @@ class UR_Logger implements UR_Logger_Interface {
 				} else {
 					/* translators: %1$s is replaced with the handler name. */
 					$message = sprintf(
+						/* translators: %1$s: class name of the invalid log handler, or the value passed. */
 						__( 'The provided handler <code>%1$s</code> does not implement UR_Log_Handler_Interface.', 'user-registration' ),
 						esc_html( is_object( $handler ) ? get_class( $handler ) : $handler )
 					);
@@ -161,7 +162,7 @@ class UR_Logger implements UR_Logger_Interface {
 		}
 
 		if ( $this->should_handle( $level ) ) {
-			$timestamp = current_time( 'timestamp' );
+			$timestamp = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested -- The timestamp call is left unchanged because the replacement uses a different clock.
 			/**
 			 * Filter to modify the logger log messages.
 			 *

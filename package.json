@@ -11,6 +11,7 @@
     "packageManager": "pnpm@10.30.3",
     "main": "Gruntfile.js",
     "scripts": {
+        "prepare": "git config --get core.hooksPath || git config core.hooksPath .githooks || exit 0",
         "build": "pnpm exec grunt && pnpm run makepot && wp-scripts build --node-env=production --mode=production",
         "build:no-makepot": "pnpm exec grunt && wp-scripts build --node-env=production --mode=production",
         "build:pro": "cross-env UR_PRO=true pnpm run build",
@@ -112,10 +113,6 @@
         "pnpm": ">=9.0.0"
     },
     "lint-staged": {
-        "*.php": [
-            "php -d display_errors=1 -l",
-            "composer run-script phpcs-pre-commit"
-        ],
         "*.{ts,tsx,scss}": [
             "prettier --write",
             "git add"

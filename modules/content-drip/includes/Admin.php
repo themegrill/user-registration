@@ -16,7 +16,6 @@ if ( ! class_exists( 'Admin' ) ) :
 
 	/**
 	 * Admin masteriyo integration Clas s
-	 *
 	 */
 	class Admin {
 
@@ -51,6 +50,11 @@ if ( ! class_exists( 'Admin' ) ) :
 			add_filter( 'user_registration_get_settings_membership', array( $this, 'add_settings' ) );
 		}
 
+		/**
+		 * Add section.
+		 *
+		 * @param mixed $section Section.
+		 */
 		public function add_section( $section ) {
 
 			$section['content-drip'] = __( 'Content Drip', 'user-registration' );
@@ -58,6 +62,11 @@ if ( ! class_exists( 'Admin' ) ) :
 			return $section;
 		}
 
+		/**
+		 * Add settings.
+		 *
+		 * @param mixed $settings Settings.
+		 */
 		public function add_settings( $settings ) {
 			global $current_section;
 			if ( 'content-drip' === $current_section ) {
@@ -66,8 +75,11 @@ if ( ! class_exists( 'Admin' ) ) :
 			return $settings;
 		}
 
+		/**
+		 * Global settings.
+		 */
 		public function global_settings() {
-			// Build sections array
+			// Build sections array.
 			$sections = array();
 
 			$default_message = Helper::global_default_message();

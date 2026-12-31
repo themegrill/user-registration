@@ -287,7 +287,7 @@ class UR_Abilities_Members {
 		}
 		$args = self::member_query( $input );
 		// Statistics count form registrations, excluding membership-only accounts.
-		$args['meta_query']  = array(
+		$args['meta_query']  = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The meta_query is left unchanged because removing it would change the SQL.
 			array(
 				'key'     => 'ur_form_id',
 				'value'   => isset( $input['form_id'] ) ? $input['form_id'] : 0,
@@ -359,7 +359,7 @@ class UR_Abilities_Members {
 			'orderby'     => 'ID',
 			'order'       => 'ASC',
 			'count_total' => false,
-			'meta_query'  => isset( $input['form_id'] ) ? array( $forms ) : array(
+			'meta_query'  => isset( $input['form_id'] ) ? array( $forms ) : array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The meta_query is left unchanged because removing it would change the SQL.
 				'relation' => 'OR',
 				$forms,
 				array(

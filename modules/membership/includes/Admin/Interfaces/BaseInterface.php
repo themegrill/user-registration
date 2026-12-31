@@ -3,8 +3,6 @@
  * URMembership Interfaces.
  *
  * @package  URMembership/BaseInterface
- * @category Interface
- * @author   WPEverest
  */
 
 namespace WPEverest\URMembership\Admin\Interfaces;
@@ -57,7 +55,18 @@ interface BaseInterface {
 	 */
 	public function delete_multiple( $ids );
 
+	/**
+	 * Acquire lock.
+	 *
+	 * @param mixed $name Name.
+	 * @param mixed $timeout Timeout.
+	 */
 	public function acquire_lock( $name, $timeout = 5 );
 
+	/**
+	 * Release lock.
+	 *
+	 * @param mixed $name Name.
+	 */
 	public function release_lock( $name );
 }

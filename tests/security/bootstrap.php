@@ -94,8 +94,11 @@ function get_option( $key, $default = false ) {
 function wp_verify_nonce( $value, $action ) {
 	return 'valid' === $value; }
 function check_ajax_referer( $action, $key ) {
+	$GLOBALS['ajax_referer_action'] = $action;
+	$GLOBALS['ajax_referer_key']    = $key;
 	if ( ! wp_verify_nonce( $_POST[ $key ] ?? '', $action ) ) {
-		wp_send_json_error( 'nonce', 403 ); } }
+		wp_send_json_error( 'nonce', 403 ); }
+	return 1; }
 function esc_html( $s ) {
 	return htmlspecialchars( (string) $s, ENT_QUOTES, 'UTF-8' ); }
 function esc_attr( $s ) {

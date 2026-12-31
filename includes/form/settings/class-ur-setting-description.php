@@ -42,7 +42,7 @@ class UR_Setting_Description extends UR_Field_Settings {
 	public function register_fields() {
 		$fields = array(
 
-			'custom_class' => array(
+			'custom_class'               => array(
 				'label'       => __( 'Custom Class', 'user-registration' ),
 				'data-id'     => $this->field_id . '_custom_class',
 				'name'        => $this->field_id . '[custom_class]',

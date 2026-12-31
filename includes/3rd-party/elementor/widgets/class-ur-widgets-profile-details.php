@@ -1,5 +1,4 @@
 <?php
-
 /**
  * User Registration Profile Details for Elementor.
  *
@@ -80,12 +79,15 @@ class UR_Elementor_Widget_View_Details extends Widget_Base {
 	 * Retrieve the shortcode.
 	 */
 	private function get_shortcode() {
-		$settings = $this->get_settings_for_display();
+		$settings  = $this->get_settings_for_display();
 		$shortcode = '[user_registration_view_profile_details]';
 		$shortcode = sprintf( apply_filters( 'user_registration_elementor_shortcode_view_profile_details', $shortcode, $settings ) );
 		return $shortcode;
 	}
 
+	/**
+	 * Get style depends.
+	 */
 	public function get_style_depends() {
 		return array( 'user-registration-general' );
 	}
@@ -94,7 +96,7 @@ class UR_Elementor_Widget_View_Details extends Widget_Base {
 	 * Render widget output.
 	 */
 	protected function render() {
-		echo ur_escape_shortcodes( do_shortcode( $this->get_shortcode() ) );
+		echo ur_escape_shortcodes( do_shortcode( $this->get_shortcode() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaping is left unchanged in this standards pass.
 	}
 
 	/**

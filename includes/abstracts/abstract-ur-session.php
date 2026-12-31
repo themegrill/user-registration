@@ -57,12 +57,12 @@ abstract class UR_Session {
 		$this->set( $key, $value );
 	}
 
-	 /**
-	  * __isset function.
-	  *
-	  * @param mixed $key Key.
-	  * @return bool
-	  */
+	/**
+	 * __isset function.
+	 *
+	 * @param mixed $key Key.
+	 * @return bool
+	 */
 	public function __isset( $key ) {
 		return isset( $this->_data[ sanitize_title( $key ) ] );
 	}

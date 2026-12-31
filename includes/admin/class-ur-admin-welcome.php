@@ -85,7 +85,7 @@ class UR_Admin_Welcome {
 			UR()->version
 		);
 
-		wp_enqueue_style(
+		wp_enqueue_style( // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- A null version keeps ?ver= off the Google Fonts URL.
 			'ur-inter-font',
 			'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
 			array(),

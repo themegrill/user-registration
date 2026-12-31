@@ -203,7 +203,9 @@ class URCR_REST_Restriction {
 			$user_id = get_current_user_id();
 			if ( ! isset( $scanned[ $user_id ] ) ) {
 				// Spam and trash are never returned, so their posts need no access check. Pending comments stay, as moderators can read them.
+				// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query preparation is left unchanged in this standards pass.
 				$scanned[ $user_id ] = $wpdb->get_col( "SELECT DISTINCT comment_post_ID FROM {$wpdb->comments} WHERE comment_approved NOT IN ( 'spam', 'trash' )" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Read only list of commented posts, no user input.
+				// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			}
 			$post_ids = $scanned[ $user_id ];
 		}

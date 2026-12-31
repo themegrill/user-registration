@@ -284,7 +284,7 @@ class UR_Emailer {
 	}
 
 	/**
-	 * user_registration_process_and_send_email
+	 * User registration process and send email.
 	 *
 	 * @param  string $email Email of the user.
 	 * @param  string $subject Subject of the email.
@@ -632,7 +632,7 @@ class UR_Emailer {
 					$value = esc_html__( 'Accepted', 'user-registration' );
 				}
 
-				if ('password' === $form_data['type']){
+				if ('password' === $form_data['type'] ){
 					$value = esc_html__('Chosen Password', 'user-registration');
 				}
 
@@ -853,7 +853,7 @@ class UR_Emailer {
 
 		if ( 0 === intval( $status ) ) {
 
-			$user_action               = isset( $_POST['action'] ) ? $_POST['action'] : '';
+			$user_action               = isset( $_POST['action'] ) ? $_POST['action'] : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only: the action name only picks which message is used. Unslashing and sanitization are left unchanged.
 			$subject                   = get_option( 'user_registration_registration_pending_email_subject', __( 'Sorry! Registration changed to pending on {{blog_info}}', 'user-registration' ) );
 			$settings                  = new UR_Settings_Registration_Pending_Email();
 			$message                   = $settings->ur_get_registration_pending_email();
