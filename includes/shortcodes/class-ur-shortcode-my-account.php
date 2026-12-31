@@ -413,6 +413,8 @@ class UR_Shortcode_My_Account {
 							rawurldecode( wp_unslash( $_GET['message'] ) )
 						)
 					);
+					// Request text must not become a smart tag in a later template pass.
+					$error_message = str_replace( array( '{', '}' ), array( '&#123;', '&#125;' ), $error_message );
 				}
 
 				if ( ! empty( $error_message ) ) {

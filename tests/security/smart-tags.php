@@ -23,6 +23,15 @@ require $wp . 'wp-includes/formatting.php';
 require $wp . 'wp-includes/kses.php';
 require $wp . 'wp-includes/http.php';
 require $wp . 'wp-includes/shortcodes.php';
+// Newer KSES versions use the HTML API to parse attributes.
+if ( is_file( $wp . 'wp-includes/class-wp-token-map.php' ) ) {
+	require_once $wp . 'wp-includes/class-wp-token-map.php';
+}
+foreach ( array( 'html5-named-character-references.php', 'class-wp-html-attribute-token.php', 'class-wp-html-span.php', 'class-wp-html-doctype-info.php', 'class-wp-html-text-replacement.php', 'class-wp-html-decoder.php', 'class-wp-html-tag-processor.php' ) as $html_api_file ) {
+	if ( is_file( $wp . 'wp-includes/html-api/' . $html_api_file ) ) {
+		require_once $wp . 'wp-includes/html-api/' . $html_api_file;
+	}
+}
 function _canonical_charset( $charset ) {
 	return 'UTF-8'; }
 function is_utf8_charset( $s = null ) {
@@ -108,4 +117,38 @@ foreach ( array( array(), array( 'email' => 'test@example.test' ) ) as $context 
 		security_assert( false === strpos( do_shortcode( do_shortcode( $smart->process( $template, $context ) ) ), 'EXECUTED' ), 'Fragments cannot combine across values or template boundaries' );
 	}
 }
+function get_post_meta( $id, $key, $single ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
+	return $GLOBALS['post_values'][ $key ] ?? ''; }
+function get_the_author_meta( $key ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+	return $GLOBALS['author_value'] ?? ''; }
+
+$GLOBALS['author_value'] = '" onerror="window.smartTagXss=true';
+$author_html             = $smart->process( '<img src="x" alt="{{author_name}}">' );
+security_assert( false === strpos( $author_html, 'alt="" onerror=' ), 'Author names cannot break out of quoted HTML attributes' );
+security_assert( false !== strpos( $author_html, '&quot; onerror=&quot;' ), 'Author name quotes are escaped' );
+$GLOBALS['author_value'] = '<img src=x onerror=window.smartTagXss=true>';
+security_assert( false === strpos( $smart->process( '{{author_name}}' ), '<img' ), 'Author names cannot insert HTML' );
+$GLOBALS['author_value'] = 'Ada & Grace';
+security_assert( 'Ada & Grace' === html_entity_decode( $smart->process( '{{author_name}}' ) ), 'Ordinary author names stay readable' );
+
+// Include the parameterized tag through the same extension point integrations use.
+add_filter(
+	'user_registration_smart_tags',
+	function ( $tags ) {
+		$tags['{{post_meta key=vhnote}}'] = 'Post meta';
+		$tags['{{post_meta}}']            = 'Post meta without key';
+		return $tags;
+	}
+);
+$GLOBALS['post_values']  = array( 'vhnote' => '<img src="x" alt="{{author_name}}">[security_probe]' );
+$GLOBALS['author_value'] = '" onerror="window.smartTagXss=true';
+$meta_html               = $smart->process( '{{post_meta key=vhnote}}' );
+security_assert( 0 === strpos( $meta_html, '<img' ) && '>' === substr( $meta_html, -1 ), 'The full post-meta token is consumed without leftover braces' );
+security_assert( false === strpos( $meta_html, '{{' ), 'Post-meta replacement cannot inject another smart tag' );
+security_assert( $meta_html === $smart->process( $meta_html ), 'Nested template processing leaves post-meta data unchanged' );
+security_assert( false === strpos( do_shortcode( $meta_html ), 'EXECUTED' ), 'Post-meta data cannot execute a shortcode' );
+security_assert( '' === $smart->process( '{{post_meta}}' ), 'A post-meta tag without a key leaves no braces' );
+$GLOBALS['post_values']['vhnote'] = '<strong>Ordinary text</strong>';
+security_assert( '<strong>Ordinary text</strong>' === $smart->process( '{{post_meta key=vhnote}}' ), 'Allowed post-meta formatting remains supported' );
+
 echo $GLOBALS['checks'] . " assertions passed\n";

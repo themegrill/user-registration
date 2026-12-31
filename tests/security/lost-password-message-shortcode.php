@@ -54,3 +54,10 @@ foreach ( $inputs as $label => $input ) {
 
 $messages = queued_error_messages( 'Please try again.' );
 security_assert( array( 'Please try again.' ) === $messages, 'A normal error message is queued unchanged' );
+
+foreach ( array( '{{post_meta key=vhnote}}', rawurlencode( '{{author_name}}' ), '{{{author_name}}}', '{author_name}' ) as $input ) {
+	$messages = queued_error_messages( $input );
+	security_assert( 1 === count( $messages ), 'A smart-tag-looking message still queues one notice' );
+	security_assert( false === strpos( $messages[0], '{' ) && false === strpos( $messages[0], '}' ), 'Request text cannot become a smart tag in nested template passes' );
+	security_assert( false !== strpos( $messages[0], '&#123;' ) && false !== strpos( $messages[0], '&#125;' ), 'Braces stay readable as entities' );
+}

@@ -526,9 +526,11 @@ class UR_Smart_Tags {
 						if ( is_array( $meta ) && ! empty( $meta[1][0] ) ) {
 							$key     = $meta[1][0];
 							$value   = get_post_meta( get_the_ID(), $key, true );
-							$content = str_replace( '{' . $tag . '}', wp_kses_post( $value ), $content );
+							$value   = self::strip_value_shortcodes( wp_kses_post( $value ) );
+							$value   = str_replace( array( '{', '}' ), array( '&#123;', '&#125;' ), $value );
+							$content = str_replace( '{{' . $tag . '}}', $value, $content );
 						} else {
-							$content = str_replace( '{' . $tag . '}', '', $content );
+							$content = str_replace( '{{' . $tag . '}}', '', $content );
 						}
 						break;
 
@@ -540,7 +542,7 @@ class UR_Smart_Tags {
 					case 'author_name':
 						$author  = get_the_author_meta( 'display_name' );
 						$author  = self::strip_value_shortcodes( $author );
-						$content = str_replace( '{{' . $other_tag . '}}', sanitize_text_field( $author ), $content );
+						$content = str_replace( '{{' . $other_tag . '}}', esc_html( $author ), $content );
 						break;
 					case 'unique_id':
 						/**
