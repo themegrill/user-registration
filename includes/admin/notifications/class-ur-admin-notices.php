@@ -953,8 +953,8 @@ class UR_Admin_Notices
 			esc_url( admin_url( 'admin.php?page=user-registration-settings&tab=email' ) )
 		);
 
-		// The inline style is needed because the settings screens hide `.notice`.
-		return '<div class="notice notice-warning ur-email-confirmation-conflict-notice" style="display:block;"><p>' . wp_kses_post( $message ) . '</p></div>';
+		// Inline styles because the settings screens hide `.notice` and paint it as a success message.
+		return '<div class="notice notice-warning ur-email-confirmation-conflict-notice" style="display:block;border-left-color:#dba617;background:#fcf9e8;"><p>' . wp_kses_post( $message ) . '</p></div>';
 	}
 
 	/**

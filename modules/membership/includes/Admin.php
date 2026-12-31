@@ -917,8 +917,8 @@ if ( ! class_exists( 'Admin' ) ) :
 				}
 
 				$signup_message = get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) );
-				// Redirect gateways send the email only after payment, so the Thank You page tells those members.
-				if ( in_array( $data['payment_method'], array( 'free', 'bank' ), true ) ) {
+				// PayPal and Mollie leave the site before the email is sent, so only the Thank You page tells those members.
+				if ( ! in_array( $data['payment_method'], array( 'paypal', 'mollie' ), true ) ) {
 					$signup_message = ur_get_membership_signup_message( $member_id, $signup_message );
 				}
 
