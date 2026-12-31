@@ -809,7 +809,7 @@ if ( ! function_exists( 'ur_process_profile_default_smart_tags' ) ) {
 			'/\{\{.+?\}\}/',
 			function ( $matches ) use ( $values, $field_key, $compared_types, &$replacements ) {
 				if ( ! isset( $replacements[ $matches[0] ] ) ) {
-					$text = ur_process_template_smart_tags_text( $matches[0], $values );
+					$text                        = ur_process_template_smart_tags_text( $matches[0], $values );
 					$replacements[ $matches[0] ] = in_array( $field_key, $compared_types, true ) ? html_entity_decode( $text, ENT_QUOTES, 'UTF-8' ) : $text;
 				}
 				return $replacements[ $matches[0] ];
