@@ -3320,6 +3320,7 @@
 						);
 					} else if (action === "renew") {
 						var team_id = btn.data("team-id");
+						data.coupon = ($("#ur-membership-coupon").val() || "").trim();
 
 						ur_membership_ajax_utils.renew_membership(
 							data,

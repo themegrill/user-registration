@@ -1575,7 +1575,17 @@ class SubscriptionService {
 		return __( 'Your last PayPal payment for this membership is still being processed. Please wait until it is confirmed.', 'user-registration' );
 	}
 
-	public function renew_membership( $user, $selected_pg, $membership_id, $team_id ) {
+	/**
+	 * Start a manual renewal of a member's subscription.
+	 *
+	 * @param \WP_User $user          Member.
+	 * @param string   $selected_pg   Payment gateway.
+	 * @param int      $membership_id Membership post ID.
+	 * @param int      $team_id       Team ID, 0 when not a team renewal.
+	 * @param string   $coupon        Coupon code entered on the renewal form.
+	 * @return array
+	 */
+	public function renew_membership( $user, $selected_pg, $membership_id, $team_id, $coupon = '' ) {
 		$member_id                            = $user->ID;
 		$username                             = $user->user_login;
 		$member_subscription                  = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership_id );
@@ -1630,11 +1640,41 @@ class SubscriptionService {
 			update_user_meta( $member_id, 'urm_membership_process', $membership_process );
 		}
 
+		// Claim the coupon use before the order exists, so concurrent renewals cannot pass its cap.
+		$claimed_coupon = ( new CouponService() )->claim_for_checkout(
+			array(
+				'coupon'        => $coupon,
+				'membership_id' => $membership_id,
+			)
+		);
+
+		if ( false === $claimed_coupon ) {
+			return array(
+				'extra'    => array(),
+				'response' => array(
+					'status'  => false,
+					'message' => __( 'This coupon has reached its usage limit.', 'user-registration' ),
+				),
+			);
+		}
+
+		if ( '' !== $claimed_coupon ) {
+			$members_data['coupon_data']                = ur_get_coupon_details( $claimed_coupon );
+			$members_data['coupon_data']['coupon_code'] = $claimed_coupon;
+		}
+
 		// The gateway renewal below follows the current setting, so reminders for this subscription do too from now on.
 		urm_save_renewal_behaviour( $member_id, $member_subscription['ID'] );
 
+		// Stripe reads the discount from the subscription row, so it must hold this renewal's coupon and not an older one.
+		$this->members_subscription_repository->update( $member_subscription['ID'], array( 'coupon' => $claimed_coupon ) );
+
 		$orders_data     = $order_service->prepare_orders_data( $members_data, $member_id, $member_subscription, array(), true ); // prepare data for orders table.
 		$order           = $this->orders_repository->create( $orders_data );
+
+		if ( '' !== $claimed_coupon ) {
+			$this->orders_repository->keep_coupon_claim( $claimed_coupon, $order );
+		}
 		$payment_service = new PaymentService( $selected_pg, $membership['ID'], $user->data->user_email );
 		$data            = array(
 			'membership'        => $membership_id,
@@ -1645,6 +1685,7 @@ class SubscriptionService {
 			'upgrade'           => false,
 			'subscription_data' => $member_subscription,
 			'order_id'          => $order['ID'],
+			'coupon'            => $claimed_coupon,
 		);
 
 		if ( ! empty( $switched_currency ) && ! empty( $switched_zone_id ) ) {
