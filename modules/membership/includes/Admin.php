@@ -916,13 +916,19 @@ if ( ! class_exists( 'Admin' ) ) :
 					update_user_meta( $member_id, 'ur_membership_registration_data', ur_membership_strip_registration_secrets( $data ) );
 				}
 
+				$signup_message = get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) );
+				// Redirect gateways send the email only after payment, so the Thank You page tells those members.
+				if ( in_array( $data['payment_method'], array( 'free', 'bank' ), true ) ) {
+					$signup_message = ur_get_membership_signup_message( $member_id, $signup_message );
+				}
+
 				$response_data = apply_filters(
 					'user_registration_membership_after_register_member',
 					array(
 						'member_id'      => absint( $member_id ),
 						'transaction_id' => esc_html( $transaction_id ),
 						'order_id'       => esc_html( $data['order_id'] ),
-						'message'        => ur_get_membership_signup_message( $member_id, get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) ) ),
+						'message'        => $signup_message,
 					)
 				);
 				if ( ur_check_module_activation( 'team' ) ) {
