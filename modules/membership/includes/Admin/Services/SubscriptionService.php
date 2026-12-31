@@ -1287,7 +1287,7 @@ class SubscriptionService {
 						|| ( $is_paypal_delayed_checkout && get_user_meta( $user->ID, $scheduled_meta_key, true ) !== $new_paypal_subscription_id ) ) {
 						continue;
 					}
-					$row_updated = $this->members_subscription_repository->update_if_subscription_id_matches( $subscription_id, $subscription_data, $current_row['subscription_id'] ?? '' );
+					$row_updated = $this->members_subscription_repository->update_if_subscription_id_matches( $subscription_id, $subscription_data, $current_row['subscription_id'] ?? null ); // Null matches a one-time payer's NULL column; '' would not.
 
 					// Only clean up the scheduled markers once the write took or row is already up-to-date.
 					if ( false === $row_updated ) {

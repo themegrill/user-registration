@@ -148,7 +148,10 @@ namespace {
 			return $GLOBALS['cancel_result'] + array( 'message' => '' ); }
 		public function get_subscription_by_subscription_id_meta() {
 			return $GLOBALS['row']; }
-		public function update_if_subscription_id_matches( $id, $data ) {
+		public function update_if_subscription_id_matches( $id, $data, $expected = null ) {
+			// Like SQL, an empty string does not match a NULL column.
+			if ( '' === $expected && null === ( $GLOBALS['row']['subscription_id'] ?? null ) ) {
+				return 0; }
 			return $this->update( $id, $data ); }
 		public function update( $id, $data ) {
 			if ( ! empty( $GLOBALS['row_write_fails'] ) ) {
@@ -890,8 +893,9 @@ namespace {
 		7 => 'subscription',
 		8 => 'free',
 	);
-	$move_to_free     = function ( $canceled, $gateway = 'free', $scheduled_id = '' ) {
+	$move_to_free     = function ( $canceled, $gateway = 'free', $scheduled_id = '', $row = array() ) {
 		upgrade_state();
+		$GLOBALS['row'] = array_merge( $GLOBALS['row'], $row );
 		$GLOBALS['user_meta']['urm_scheduled_paypal_subscription_3'] = $scheduled_id;
 		$GLOBALS['cancel_result']                                    = array( 'status' => $canceled );
 		$GLOBALS['user_meta']['urm_next_subscription_data']          = json_encode(
@@ -917,6 +921,8 @@ namespace {
 	security_assert( 8 === $GLOBALS['row']['item_id'] && 'I-OLD' === $GLOBALS['row']['subscription_id'], 'A subscription that could not be stopped stays linked after the move' );
 	$move_to_free( true, 'paypal', 'I-NEW' );
 	security_assert( 'pending' === $GLOBALS['row']['status'] && 60 > time() - (int) ( $GLOBALS['checkout_meta']['urm_paypal_checkout_started_at'] ?? 0 ), 'A scheduled PayPal plan waits for its first payment from the day it starts' );
+	$move_to_free( true, 'paypal', 'I-NEW', array( 'subscription_id' => null ) );
+	security_assert( 8 === $GLOBALS['row']['item_id'], 'A member who paid once, with no stored PayPal ID, still moves on the switch date' );
 	foreach ( array(
 		''      => 'I-OLD',
 		'month' => 'I-OLD',
