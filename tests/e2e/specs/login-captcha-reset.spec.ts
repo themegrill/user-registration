@@ -1,0 +1,127 @@
+import { expect, test, type Page } from "@playwright/test";
+import path from "node:path";
+
+/**
+ * A failed Ajax login has already spent the CAPTCHA token, so the widget must be
+ * reset for the retry. Runs the real frontend script against stubbed providers,
+ * so it needs no site and no provider keys.
+ */
+const root = path.resolve(__dirname, "..", "..", "..");
+
+type TestWindow = {
+	calls: string[];
+	jQuery: (target: unknown) => {
+		trigger: (name: string, args: unknown[]) => void;
+	};
+};
+
+const cases = [
+	{
+		name: "Turnstile",
+		global: "ur_cloudflare_recaptcha_code",
+		code: { site_key: "key", version: "cloudflare" },
+		node: '<div id="node_recaptcha_login" class="cf-turnstile"></div>',
+		onload: "onloadURTurnstileCallback",
+		expected: ["reset:widget-1"]
+	},
+	{
+		name: "hCaptcha",
+		global: "ur_hcaptcha_recaptcha_code",
+		code: { site_key: "key", version: "hCaptcha" },
+		node: '<div id="node_recaptcha_login" class="g-recaptcha-hcaptcha"></div>',
+		onload: "onloadURHcaptchaCallback",
+		expected: ["reset:widget-1"]
+	},
+	{
+		name: "reCAPTCHA v2",
+		global: "ur_recaptcha_code",
+		code: { site_key: "key", version: "v2", is_invisible: false },
+		node: '<div id="node_recaptcha_login" class="g-recaptcha"></div>',
+		onload: "onloadURRecaptchaCallback",
+		expected: ["reset:widget-1"]
+	},
+	{
+		name: "reCAPTCHA v2 invisible",
+		global: "ur_recaptcha_code",
+		code: { site_key: "key", version: "v2", is_invisible: true },
+		node: '<div id="node_recaptcha_login" class="g-recaptcha" data-size="invisible"></div>',
+		onload: "onloadURRecaptchaCallback",
+		expected: ["reset:widget-1", "execute:widget-1"]
+	},
+	{
+		name: "reCAPTCHA v3",
+		global: "ur_v3_recaptcha_code",
+		code: { site_key: "key", version: "v3" },
+		node: '<div id="node_recaptcha_login" class="g-recaptcha-v3"><textarea id="g-recaptcha-response"></textarea></div>',
+		onload: null,
+		expected: ["execute:key"]
+	}
+];
+
+async function loadLoginForm(page: Page, captcha: (typeof cases)[number]) {
+	// The script's own loaders request the provider SDKs; answer with nothing.
+	await page.route("**/*", (route) =>
+		route.fulfill({ contentType: "text/javascript", body: "" })
+	);
+	await page.setContent(
+		`<div class="ur-frontend-form"><form class="login">
+      <div id="ur-recaptcha-node">${captcha.node}</div>
+      <button type="button" class="ur-submit-button">Login<span></span></button>
+    </form></div>`
+	);
+	await page.addScriptTag({
+		path: path.join(root, "node_modules/jquery/dist/jquery.min.js")
+	});
+	await page.addScriptTag({
+		content: `
+      var user_registration_params = { ursL10n: {} };
+      var ${captcha.global} = ${JSON.stringify(captcha.code)};
+      window.calls = [];
+      var provider = {
+        render: function () { return "widget-1"; },
+        reset: function (id) { window.calls.push("reset:" + id); },
+        execute: function (id) { window.calls.push("execute:" + id); return Promise.resolve("token"); },
+        ready: function (callback) { callback(); },
+      };
+      window.turnstile = window.hcaptcha = window.grecaptcha = provider;
+    `
+	});
+	await page.addScriptTag({
+		path: path.join(
+			root,
+			"assets/js/frontend/user-registration-recaptcha.js"
+		)
+	});
+}
+
+for (const captcha of cases) {
+	test(`Failed Ajax login resets ${captcha.name} @fresh`, async ({
+		page
+	}) => {
+		await loadLoginForm(page, captcha);
+
+		if (captcha.onload) {
+			await page.evaluate(
+				(name) =>
+					(window as unknown as Record<string, () => void>)[name](),
+				captcha.onload
+			);
+			// The dedicated loaders render a few seconds after the page asks them to.
+			await page.waitForTimeout(6_000);
+		}
+
+		await page.evaluate(() => {
+			const w = window as unknown as TestWindow;
+			w.calls = [];
+			w.jQuery(document).trigger("user_registration_after_login_failed", [
+				w.jQuery(".ur-submit-button")
+			]);
+		});
+
+		await expect
+			.poll(() =>
+				page.evaluate(() => (window as unknown as TestWindow).calls)
+			)
+			.toEqual(captcha.expected);
+	});
+}
