@@ -8533,7 +8533,7 @@ if ( ! function_exists( 'user_registration_edit_profile_row_template' ) ) {
 		$width   = floor( 100 / count( $data ) ) - count( $data );
 		$is_edit = isset( $_REQUEST['action'] ) && ( $_REQUEST['action'] === 'edit' || $_REQUEST['action'] === 'view' ) && $user_id !== get_current_user_id(); // phpcs:ignore
 
-		// The id can come from the request, so tags resolve for another user only when the viewer can edit that user.
+		// Tags resolve for the shown user only when the viewer can edit that user.
 		$tag_user_id = current_user_can( 'edit_user', $user_id ) ? $user_id : get_current_user_id();
 
 		foreach ( $data as $grid_key => $grid_data ) {
