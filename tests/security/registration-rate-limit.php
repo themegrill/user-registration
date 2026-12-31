@@ -44,6 +44,7 @@ function ur_get_form_setting_by_key() {
 
 $core = 'includes/functions-ur-core.php';
 eval( security_function( $core, 'ur_is_registration_rate_limited' ) );
+eval( security_function( $core, 'ur_is_cross_site_submission' ) );
 eval( security_function( $core, 'ur_process_registration' ) );
 
 $GLOBALS['transients'] = array();
