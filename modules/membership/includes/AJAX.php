@@ -27,6 +27,7 @@ use WPEverest\URMembership\Admin\Services\MembershipService;
 use WPEverest\URMembership\Admin\Services\MembersService;
 use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging;
 use WPEverest\URMembership\Admin\Services\PaymentService;
+use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService;
 use WPEverest\URMembership\Admin\Services\Stripe\StripeService;
 use WPEverest\URMembership\Admin\Services\SubscriptionService;
 use WPEverest\URMembership\Admin\Services\UpgradeMembershipService;
@@ -467,7 +468,11 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'ur_members' );
-		if ( ! isset( $_POST ) && ! isset( $_POST['members_ids'] ) && ! empty( $_POST['members_ids'] ) ) {
+		$members_ids = isset( $_POST['members_ids'] ) && is_string( $_POST['members_ids'] ) ? json_decode( wp_unslash( $_POST['members_ids'] ), true ) : null;
+		// Numeric values only, because absint() would turn true or a nested array into user ID 1.
+		$members_ids = array_unique( array_filter( array_map( 'absint', array_filter( (array) $members_ids, 'is_numeric' ) ) ) );
+
+		if ( empty( $members_ids ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field members_ids is required.', 'user-registration' ),
@@ -475,15 +480,55 @@ class AJAX {
 				422
 			);
 		}
-		$members_ids        = wp_unslash( $_POST['members_ids'] );
-		$members_ids        = array_map( 'absint', (array) json_decode( $members_ids, true ) );
-		$members_ids        = implode( ',', $members_ids );
+
+		foreach ( $members_ids as $member_id ) {
+			if ( get_current_user_id() === $member_id || ! current_user_can( 'delete_user', $member_id ) ) {
+				wp_send_json_error(
+					array(
+						'message' => __( 'Permission not allowed.', 'user-registration' ),
+					),
+					403
+				);
+			}
+		}
+
+		if ( \UR_Admin_User_Manager::users_created_orders_for_others( $members_ids ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'One or more selected members created orders for other members, so they cannot be deleted.', 'user-registration' ),
+				),
+				409
+			);
+		}
+
+		// Deleting a user also deletes their posts and links, so leave that choice to the Users screen.
+		if ( \UR_Admin_User_Manager::users_have_content( $members_ids ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'One or more selected members own posts or links. Delete them from the Users screen to choose what happens to that content.', 'user-registration' ),
+				),
+				409
+			);
+		}
+
 		$members_repository = new MembersRepository();
-		$deleted            = $members_repository->delete_multiple( $members_ids );
-		if ( $deleted ) {
+		$deleted            = $members_repository->delete_multiple( implode( ',', $members_ids ) );
+		if ( count( $members_ids ) === $deleted ) {
 			wp_send_json_success(
 				array(
 					'message' => esc_html__( 'Members deleted successfully.', 'user-registration' ),
+				)
+			);
+		}
+		if ( $deleted ) {
+			wp_send_json_error(
+				array(
+					'message' => sprintf(
+						/* translators: 1: number of members deleted, 2: number of members selected */
+						esc_html__( '%1$d of %2$d selected members were deleted. Reload the page to see the current list.', 'user-registration' ),
+						$deleted,
+						count( $members_ids )
+					),
 				)
 			);
 		}
@@ -2390,6 +2435,20 @@ class AJAX {
 		$last_order               = $members_order_repository->get_member_orders( $member_id );
 		$order_detail             = $order_repository->get_order_metas( $last_order['ID'] );
 		if ( ! empty( $order_detail ) ) {
+			// Deleting a paid change would lose the payment, and the old subscription is already stopped.
+			$capture = $order_repository->get_order_meta_by_order_id_and_meta_key( $last_order['ID'], NewPaypalService::SCHEDULED_CAPTURE_META );
+			if ( ! empty( $capture['meta_value'] ) ) {
+				wp_send_json_error(
+					array(
+						'message' => __( 'This plan change is already paid. Please contact the site administrator to cancel it.', 'user-registration' ),
+					)
+				);
+			}
+
+			if ( ( new NewPaypalService() )->is_checkout_approved( $last_order ) ) {
+				wp_send_json_error( array( 'message' => SubscriptionService::clearing_payment_message() ) );
+			}
+
 			$order_repository->delete( $last_order['ID'] );
 			delete_user_meta( $member_id, 'urm_next_subscription_data' );
 			delete_user_meta( $member_id, 'urm_previous_subscription_data' );

@@ -188,6 +188,7 @@ class URCR_Shortcodes {
 
 			$message = empty( $message ) ? __( 'This content is restricted1!', 'user-registration' ) : $message;
 			$message = apply_filters( 'user_registration_process_smart_tags', $message );
+			$message = urcr_sanitize_restriction_message( $message ); // Before shortcodes render, their markup is trusted.
 			$message = do_shortcode( $message );
 
 			if ( isset( $atts['enable_content_restriction'] ) && $atts['enable_content_restriction'] == true ) {
@@ -247,9 +248,10 @@ class URCR_Shortcodes {
 			urcr_get_template(
 				'base-restriction-template.php',
 				array(
-					'message'    => $message,
-					'login_url'  => $login_url,
-					'signup_url' => $signup_url,
+					'message'           => $message,
+					'message_sanitized' => true,
+					'login_url'         => $login_url,
+					'signup_url'        => $signup_url,
 				)
 			);
 			$styled_content = ob_get_clean();

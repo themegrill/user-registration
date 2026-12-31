@@ -53,6 +53,16 @@ namespace {
 	function urcr_get_template() {
 		echo 'RESTRICTED'; }
 
+	// The real message sanitiser; with no HTML-tag shortcodes in these cases the core helper passes text through.
+	if ( ! function_exists( 'do_shortcodes_in_html_tags' ) ) {
+		function do_shortcodes_in_html_tags( $content ) {
+			return $content; }
+	}
+	if ( ! function_exists( 'wp_kses_post' ) ) {
+		eval( 'function wp_kses_post( $value ) { return $value; }' );
+	}
+	$GLOBALS['shortcode_tags'] = $GLOBALS['shortcode_tags'] ?? array();
+	eval( security_function( 'modules/content-restriction/functions-urcr-core.php', 'urcr_sanitize_restriction_message' ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 	$source = security_function( 'modules/content-restriction/class-urcr-shortcodes.php', 'urcr_restrict_shortcode' );
 	eval( 'class URCR_Shortcodes_Under_Test { ' . $source . ' }' );
 

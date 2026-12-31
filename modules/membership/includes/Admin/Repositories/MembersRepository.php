@@ -23,41 +23,6 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 	}
 
 	/**
-	 * Delete several users one at a time, each followed by the membership rows the schema no longer cascades.
-	 *
-	 * The rows go last so a user row that cannot be deleted keeps its membership data.
-	 *
-	 * @param string $ids Comma separated user IDs.
-	 * @return bool|int False when nothing was asked for, a user row could not be deleted (that member keeps their rows, the ones before it are fully deleted) or a deleted member's rows could not be removed; otherwise the number of users deleted.
-	 */
-	public function delete_multiple( $ids ) {
-		$user_ids = array_filter( array_map( 'absint', explode( ',', $ids ) ) );
-
-		if ( empty( $user_ids ) ) {
-			return false;
-		}
-
-		$subscriptions_repository = new SubscriptionRepository();
-		$deleted                  = 0;
-
-		foreach ( $user_ids as $user_id ) {
-			$result = parent::delete_multiple( (string) $user_id );
-
-			if ( false === $result ) {
-				return false;
-			}
-
-			$deleted += (int) $result;
-
-			if ( ! $subscriptions_repository->delete_by_user( $user_id ) ) {
-				return false;
-			}
-		}
-
-		return $deleted;
-	}
-
-	/**
 	 * Create new Membership
 	 *
 	 * @param $data
@@ -283,5 +248,53 @@ class MembersRepository extends BaseRepository implements MembersInterface {
 			),
 			ARRAY_A
 		);
+	}
+
+	/**
+	 * Delete multiple members through WordPress so user meta is removed and `delete_user` / `deleted_user` run.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string $ids Comma separated user IDs.
+	 *
+	 * @return int|false Number of users deleted, or false when none were.
+	 */
+	public function delete_multiple( $ids ) {
+		$deleted = 0;
+
+		foreach ( array_filter( array_map( 'absint', explode( ',', $ids ) ) ) as $id ) {
+			if ( $this->delete( $id ) ) {
+				++$deleted;
+			}
+		}
+
+		return $deleted > 0 ? $deleted : false;
+	}
+
+	/**
+	 * Delete a member through WordPress so user meta is removed and `delete_user` / `deleted_user` run.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $id User ID.
+	 *
+	 * @return bool True when the user was deleted. False when it was refused or failed, with nothing removed.
+	 */
+	public function delete( $id ) {
+		if ( ! function_exists( 'wp_delete_user' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+		}
+
+		$id = absint( $id );
+
+		// Deleting would remove the user's posts and links, and orders they created for others block the user row after their meta is gone.
+		if ( ! $id || \UR_Admin_User_Manager::users_created_orders_for_others( $id ) || \UR_Admin_User_Manager::users_have_content( array( $id ) ) ) {
+			return false;
+		}
+
+		// Same cleanup the single-user delete runs before the user is gone.
+		do_action( 'ur_remove_profile_pictures_and_metadata', $id );
+
+		return wp_delete_user( $id );
 	}
 }

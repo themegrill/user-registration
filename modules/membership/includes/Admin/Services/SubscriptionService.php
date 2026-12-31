@@ -695,9 +695,10 @@ class SubscriptionService {
 		}
 
 		// A paid upgrade is applied only once the old subscription is stopped, so that has to be possible before the member pays.
+		// A scheduled change to a one-time plan is paid today; a scheduled subscription change is not.
 		$takes_paypal_payment = 'paypal' === $payment_method
 			&& ! empty( $upgrade_details['chargeable_amount'] )
-			&& empty( $upgrade_details['delayed_until'] )
+			&& ( empty( $upgrade_details['delayed_until'] ) || 'paid' === ( $selected_membership_details['type'] ?? '' ) )
 			&& 'on' !== ( $upgrade_details['trial_status'] ?? '' );
 		if ( $takes_paypal_payment ) {
 			$paypal_service = new NewPaypalService();
@@ -1217,13 +1218,18 @@ class SubscriptionService {
 					// Only for a PayPal scheduled downgrade — the marker is PayPal-specific and must not touch a Stripe/bank switch.
 					$is_paypal_delayed_checkout = 'paypal' === ( isset( $decoded_data['payment_method'] ) ? $decoded_data['payment_method'] : '' );
 					$scheduled_meta_key         = NewPaypalService::SCHEDULED_SUBSCRIPTION_META_PREFIX . $subscription_id;
-					$new_paypal_subscription_id = $is_paypal_delayed_checkout ? get_user_meta( $user->ID, $scheduled_meta_key, true ) : '';
+					$checkout                   = $this->orders_repository->retrieve( $data['order_id'] );
+					// A one-time plan replaces the old subscription with no new one; any stored ID is from an earlier, abandoned change.
+					$is_paypal_one_time         = $is_paypal_delayed_checkout && 'paid' === ( $checkout['order_type'] ?? '' );
+					$new_paypal_subscription_id = $is_paypal_delayed_checkout && ! $is_paypal_one_time ? get_user_meta( $user->ID, $scheduled_meta_key, true ) : '';
 
 					$paypal_service = new NewPaypalService();
 					// A missing marker or failed verification cannot authorize a switch.
 					if ( $is_paypal_delayed_checkout && ! $paypal_service->cancel_scheduled_subscription_on_approval( $user->ID, $subscription_id ) ) {
 						ur_get_logger()->notice(
-							sprintf( 'Scheduled downgrade for user #%d skipped: PayPal subscription %s is not active yet.', $user->ID, $new_paypal_subscription_id ),
+							$is_paypal_one_time
+								? sprintf( 'Scheduled change for user #%d skipped: order #%d is not paid, or the old subscription could not be stopped.', $user->ID, $data['order_id'] )
+								: sprintf( 'Scheduled downgrade for user #%d skipped: PayPal subscription %s is not active yet.', $user->ID, $new_paypal_subscription_id ),
 							array( 'source' => 'urm-membership-crons' )
 						);
 						continue;
@@ -1277,7 +1283,7 @@ class SubscriptionService {
 					// Gateway calls can overlap a newer checkout. Never apply its predecessor's snapshot.
 					wp_cache_delete( $user->ID, 'user_meta' );
 					if ( get_user_meta( $user->ID, 'urm_next_subscription_data', true ) !== $schedule_snapshot
-						|| ( $is_paypal_delayed_checkout && get_user_meta( $user->ID, $scheduled_meta_key, true ) !== $new_paypal_subscription_id ) ) {
+						|| ( '' !== $new_paypal_subscription_id && get_user_meta( $user->ID, $scheduled_meta_key, true ) !== $new_paypal_subscription_id ) ) {
 						continue;
 					}
 					$row_updated = $this->members_subscription_repository->update_if_subscription_id_matches( $subscription_id, $subscription_data, $current_row['subscription_id'] ?? '' );
@@ -1295,6 +1301,10 @@ class SubscriptionService {
 					}
 
 					$updated_subscription_for_users[] = $user->user_login;
+
+					if ( $is_paypal_one_time ) {
+						$paypal_service->complete_switched_order( $data['order_id'] );
+					}
 
 					if ( $is_paid_to_free ) {
 						$email_service = new EmailService();
@@ -1692,6 +1702,8 @@ class SubscriptionService {
 	/**
 	 * Roll a subscription's billing dates forward after a successful renewal or retry.
 	 *
+	 * A plan without a billing period, such as a one-time plan, keeps its dates.
+	 *
 	 * Also clears the payment-retry counter so a later, unrelated failure starts
 	 * counting from zero instead of from where a recovered failure left off.
 	 *
@@ -1701,25 +1713,28 @@ class SubscriptionService {
 	 */
 	public function update_subscription_data_for_renewal( $member_subscription, $membership_metas ) {
 
-		$subscription_value    = $membership_metas['subscription']['value'];
-		$subscription_duration = $membership_metas['subscription']['duration'];
-		$next_billing_date     = new \DateTime( $member_subscription['next_billing_date'] );
+		$subscription_value    = $membership_metas['subscription']['value'] ?? '';
+		$subscription_duration = $membership_metas['subscription']['duration'] ?? '';
 
-		$today = new \DateTime( 'today' );
-		if ( $next_billing_date < $today ) {
-			$next_billing_date = $today;
+		if ( ! empty( $subscription_value ) && ! empty( $subscription_duration ) ) {
+			$next_billing_date = new \DateTime( $member_subscription['next_billing_date'] );
+
+			$today = new \DateTime( 'today' );
+			if ( $next_billing_date < $today ) {
+				$next_billing_date = $today;
+			}
+
+			$next_billing_date = $next_billing_date->modify( "+ $subscription_value $subscription_duration" )->format( 'Y-m-d 00:00:00' );
+
+			$this->members_subscription_repository->update(
+				$member_subscription['ID'],
+				array(
+					'start_date'        => date( 'Y-m-d 00:00:00' ),
+					'next_billing_date' => $next_billing_date,
+					'expiry_date'       => $next_billing_date,
+				)
+			);
 		}
-
-		$next_billing_date = $next_billing_date->modify( "+ $subscription_value $subscription_duration" )->format( 'Y-m-d 00:00:00' );
-
-		$this->members_subscription_repository->update(
-			$member_subscription['ID'],
-			array(
-				'start_date'        => date( 'Y-m-d 00:00:00' ),
-				'next_billing_date' => $next_billing_date,
-				'expiry_date'       => $next_billing_date,
-			)
-		);
 		update_user_meta( $member_subscription['user_id'], 'urm_last_renewed_on', date( 'Y-m-d 00:00:00' ) );
 
 		// A recovered failure is over - a later, unrelated one must not inherit its count.
