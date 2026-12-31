@@ -169,10 +169,11 @@ class SubscriptionRepository extends BaseRepository implements SubscriptionInter
 					$subscription = $get_user_old_subscription;
 				}
 
+				// A one-time payment left nothing billing at the gateway, so there is nothing to cancel before the upgrade.
 				if ( empty( $subscription['subscription_id'] ) ) {
 					return array(
-						'status'  => false,
-						'message' => esc_html__( 'Subscription id not present.', 'user-registration' ),
+						'status'  => true,
+						'message' => esc_html__( 'No recurring billing to cancel.', 'user-registration' ),
 					);
 				}
 				$get_user_old_order = json_decode( get_user_meta( $subscription['user_id'], 'urm_previous_order_data', true ), true );

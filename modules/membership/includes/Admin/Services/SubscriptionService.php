@@ -156,6 +156,7 @@ class SubscriptionService {
 			$subscription_data['coupon'] = $data['coupon_data']['coupon_code'];
 		}
 
+		$membership_meta = urm_apply_renewal_trial_rule( $membership_meta );
 		if ( isset( $membership_meta['trial_status'] ) && 'on' == $membership_meta['trial_status'] ) {
 
 			$trial_data = array(
@@ -780,6 +781,7 @@ class SubscriptionService {
 		$member_service = new MembersService();
 		$member_service->update_user_meta( $members_data, $user->ID );
 
+		$selected_membership_details = urm_apply_renewal_trial_rule( $selected_membership_details );
 		// Stripe/bank cancellation is deferred until payment is confirmed; other gateways cancel now, so a later order failure leaves the old one cancelled.
 		if ( isset( $data['upgrade'] ) && $data['upgrade'] && 'subscription' === $current_membership_details['type'] && 'bank' !== $payment_method && 'stripe' !== $payment_method && 'off' === $selected_membership_details['trial_status'] && ! isset( $upgrade_details['delayed_until'] ) ) {
 
@@ -950,6 +952,7 @@ class SubscriptionService {
 		$result['status'] = true;
 
 		// Does the NEW plan have a trial? Drives the order's trial_status field.
+		$selected_membership_details = urm_apply_renewal_trial_rule( $selected_membership_details );
 		$new_plan_has_trial = isset( $selected_membership_details['trial_status'] ) && 'on' === $selected_membership_details['trial_status'];
 
 		// Is the CURRENT subscription still actively in its trial period?
@@ -1070,6 +1073,7 @@ class SubscriptionService {
 		$membership                  = $this->membership_repository->get_single_membership_by_ID( $data['selected_membership_id'] );
 		$selected_membership_details = wp_unslash( json_decode( $membership['meta_value'], true ) );
 
+		$selected_membership_details = urm_apply_renewal_trial_rule( $selected_membership_details );
 		if ( isset( $selected_membership_details['trial_status'] ) && 'on' === $selected_membership_details['trial_status'] && ! empty( $subscription['trial_end_date'] ) && $subscription['trial_end_date'] < date( 'Y-m-d H:i:s' ) ) {
 			return array(
 				'status'  => false,
@@ -1253,7 +1257,7 @@ class SubscriptionService {
 					if ( ! empty( $new_paypal_subscription_id ) ) {
 						$subscription_data['subscription_id'] = $new_paypal_subscription_id;
 						$remote                               = $paypal_service->get_scheduled_subscription_details( $new_paypal_subscription_id );
-						if ( is_wp_error( $remote ) || 'ACTIVE' !== ( $remote['status'] ?? '' ) ) {
+						if ( is_wp_error( $remote ) || ! $paypal_service->is_usable_paypal_subscription( $remote ) ) {
 							continue;
 						}
 						$paid_at = strtotime( $remote['billing_info']['last_payment']['time'] ?? '' );
@@ -1276,9 +1280,12 @@ class SubscriptionService {
 							$this->orders_repository->delete_order_meta( $started_meta );
 							$this->orders_repository->update_order_meta( $started_meta + array( 'meta_value' => time() ) ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Insert only.
 						}
-						$next_billing                           = strtotime( $remote['billing_info']['next_billing_time'] ?? '' );
-						$subscription_data['expiry_date']       = $paid && $next_billing ? gmdate( 'Y-m-d H:i:s', $next_billing ) : '';
-						$subscription_data['next_billing_date'] = $next_billing ? gmdate( 'Y-m-d H:i:s', $next_billing ) : '';
+						$next_billing = strtotime( $remote['billing_info']['next_billing_time'] ?? '' );
+						// A paid one-cycle subscription has no next billing time, so the dates worked out above stand.
+						if ( $next_billing || ! $paid ) {
+							$subscription_data['expiry_date']       = $paid ? gmdate( 'Y-m-d H:i:s', $next_billing ) : '';
+							$subscription_data['next_billing_date'] = $next_billing ? gmdate( 'Y-m-d H:i:s', $next_billing ) : '';
+						}
 					}
 					// Gateway calls can overlap a newer checkout. Never apply its predecessor's snapshot.
 					wp_cache_delete( $user->ID, 'user_meta' );
@@ -1286,7 +1293,7 @@ class SubscriptionService {
 						|| ( '' !== $new_paypal_subscription_id && get_user_meta( $user->ID, $scheduled_meta_key, true ) !== $new_paypal_subscription_id ) ) {
 						continue;
 					}
-					$row_updated = $this->members_subscription_repository->update_if_subscription_id_matches( $subscription_id, $subscription_data, $current_row['subscription_id'] ?? '' );
+					$row_updated = $this->members_subscription_repository->update_if_subscription_id_matches( $subscription_id, $subscription_data, $current_row['subscription_id'] ?? null ); // Null matches a one-time payer's NULL column; '' would not.
 
 					// Only clean up the scheduled markers once the write took or row is already up-to-date.
 					if ( false === $row_updated ) {
@@ -1393,6 +1400,7 @@ class SubscriptionService {
 			$subscription_data['coupon'] = $extra_data['coupon'];
 		}
 
+		$membership_meta = urm_apply_renewal_trial_rule( $membership_meta );
 		if ( isset( $membership_meta['trial_status'] ) && 'on' === $membership_meta['trial_status'] ) {
 			$remaining_trial_days          = $membership_meta['trial_data']['value'];
 			$dont_calculate_trial_end_date = ! empty( $current_subscription['trial_end_date'] ) && $current_subscription['trial_end_date'] > date( 'Y-m-d 00:00:00' );
@@ -1575,7 +1583,17 @@ class SubscriptionService {
 		return __( 'Your last PayPal payment for this membership is still being processed. Please wait until it is confirmed.', 'user-registration' );
 	}
 
-	public function renew_membership( $user, $selected_pg, $membership_id, $team_id ) {
+	/**
+	 * Create the renewal order for a membership and start its payment.
+	 *
+	 * @param \WP_User $user              Member renewing.
+	 * @param string   $selected_pg       Payment gateway.
+	 * @param int      $membership_id     Membership plan ID.
+	 * @param int      $team_id           Team ID, 0 when not a team.
+	 * @param array    $ur_authorize_data Authorize.Net card token.
+	 * @return array
+	 */
+	public function renew_membership( $user, $selected_pg, $membership_id, $team_id, $ur_authorize_data = array() ) {
 		$member_id                            = $user->ID;
 		$username                             = $user->user_login;
 		$member_subscription                  = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership_id );
@@ -1645,6 +1663,7 @@ class SubscriptionService {
 			'upgrade'           => false,
 			'subscription_data' => $member_subscription,
 			'order_id'          => $order['ID'],
+			'ur_authorize_net'  => $ur_authorize_data,
 		);
 
 		if ( ! empty( $switched_currency ) && ! empty( $switched_zone_id ) ) {
@@ -1652,20 +1671,22 @@ class SubscriptionService {
 			$data['urm_zone_id']       = $switched_zone_id;
 		}
 
+		if ( $team_id ) {
+			// Saved before the gateway runs, because some gateways end the request there.
+			$this->orders_repository->update_order_meta(
+				array(
+					'order_id'   => $order['ID'],
+					'meta_key'   => 'urm_team_id',
+					'meta_value' => $team_id,
+				)
+			);
+		}
+
 		$renew_response           = $payment_service->build_response( $data );
 		$renew_response['status'] = false;
 
 		if ( isset( $renew_response['payment_url'] ) || isset( $renew_response['data'] ) || 'stripe' === $selected_pg ) {
 			$renew_response['status'] = true;
-			if ( $team_id ) {
-				$this->orders_repository->update_order_meta(
-					array(
-						'order_id'   => $order['ID'],
-						'meta_key'   => 'urm_team_id',
-						'meta_value' => $team_id,
-					)
-				);
-			}
 		} else {
 			$this->orders_repository->delete( $order['ID'] );
 

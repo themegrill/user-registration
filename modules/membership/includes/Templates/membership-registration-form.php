@@ -194,6 +194,8 @@
 					$final_period = $currency_symbol . $converted_amount . $duration;
 				}
 
+				$membership = urm_apply_renewal_trial_rule( $membership );
+
 				$trial_label       = '';
 				$trial_end_display = '';
 				if ( ! empty( $membership['trial_status'] ) && 'on' === $membership['trial_status'] && ! empty( $membership['trial_data'] ) ) {
