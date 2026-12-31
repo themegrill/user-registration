@@ -144,4 +144,42 @@ security_assert( 'By Sam &#123;Lee&#125; O&#039;Brien' === $smart->process( 'By 
 $GLOBALS['test_author'] = 'Sam Lee';
 security_assert( 'By Sam Lee' === $smart->process( 'By {{author_name}}' ), 'A plain author name is unchanged' );
 
+function is_admin() {
+	return false;
+}
+function wp_parse_args( $args, $defaults ) {
+	return array_merge( $defaults, $args );
+}
+function esc_attr__( $text, $domain = null ) {
+	return esc_attr( $text );
+}
+require $repo . '/includes/functions-ur-template.php';
+
+/**
+ * Render a textarea and return its markup and the text a visitor sees in it.
+ *
+ * @since x.x.x
+ */
+function rendered_textarea( $default_value, $value = null ) {
+	$html = user_registration_form_field(
+		'bio',
+		array(
+			'type'    => 'textarea',
+			'default' => $default_value,
+			'return'  => true,
+		),
+		$value
+	);
+	preg_match( '#<textarea[^>]*>(.*?)</textarea>#s', $html, $match );
+	security_assert( isset( $match[1] ), 'The textarea is rendered' );
+	return array( $html, html_entity_decode( $match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+}
+
+$GLOBALS['test_author'] = "Sam {{Lee}} O'Brien";
+list( $html, $shown )   = rendered_textarea( $smart->process( '{{author_name}}' ) );
+security_assert( "Sam {{Lee}} O'Brien" === $shown, 'A textarea default shows the author name as stored' );
+security_assert( $smart->process( $html ) === $html, 'The rendered name is left alone by a second smart tag pass' );
+list( , $shown ) = rendered_textarea( 'Typed &amp; saved', 'Typed &amp; saved' );
+security_assert( 'Typed &amp; saved' === $shown, 'A saved textarea value is shown as typed' );
+
 echo $GLOBALS['checks'] . " assertions passed\n";
