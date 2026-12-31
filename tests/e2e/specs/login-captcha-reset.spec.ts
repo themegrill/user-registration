@@ -82,7 +82,7 @@ async function loadLoginForm(
       var ${captcha.global} = ${JSON.stringify(captcha.code)};
       window.calls = [];
       var provider = {
-        render: function () { window.calls.push("render"); return "widget-1"; },
+        render: function (node, options) { window.options = options; window.calls.push("render"); return "widget-1"; },
         reset: function (id) { window.calls.push("reset:" + id); },
         execute: function (id) { window.calls.push("execute:" + id); return Promise.resolve("token"); },
         ready: function (callback) { callback(); },
@@ -153,18 +153,66 @@ for (const captcha of cases) {
 	}
 }
 
-test("A blocked v3 script does not break the failed login @fresh", async ({
-	page
-}) => {
-	const v3 = cases[cases.length - 1];
-	await loadLoginForm(page, v3.node, v3);
+// The Two Factor add-on prints this while it has the account locked out.
+const lockout = '<span id="user_registration_tfa_remaining_time"></span>';
 
-	// trigger() throws, and this rejects, if the reset handler throws.
-	await page.evaluate(() => {
-		const w = window as unknown as TestWindow & { grecaptcha?: unknown };
-		delete w.grecaptcha;
-		w.jQuery(document).trigger("user_registration_after_login_failed", [
-			w.jQuery(".ur-submit-button")
-		]);
+for (const { name, message, locked } of [
+	{ name: "unlocks the button", message: "<span></span>", locked: false },
+	{ name: "keeps a Two Factor lockout", message: lockout, locked: true }
+]) {
+	test(`A new Turnstile token ${name} @fresh`, async ({ page }) => {
+		const turnstile = cases[0];
+		await loadLoginForm(page, turnstile.node, turnstile);
+		await page.evaluate(() =>
+			(
+				window as unknown as Record<string, () => void>
+			).onloadURTurnstileCallback()
+		);
+		await page.waitForFunction(() => "options" in window, null, {
+			timeout: 20_000
+		});
+
+		// The login script prints the error after the failed event.
+		await page.evaluate((html) => {
+			const w = window as unknown as TestWindow;
+			w.jQuery(document).trigger("user_registration_after_login_failed", [
+				w.jQuery(".ur-submit-button")
+			]);
+			document
+				.querySelector(".ur-frontend-form")!
+				.insertAdjacentHTML("afterbegin", html);
+		}, message);
+		const button = page.locator(".ur-submit-button");
+		await expect(button).toBeDisabled();
+
+		await page.evaluate(() =>
+			(
+				window as unknown as { options: { callback: () => void } }
+			).options.callback()
+		);
+		await expect(button).toBeEnabled({ enabled: !locked });
 	});
-});
+}
+
+for (const [state, grecaptcha] of [
+	["blocked", null],
+	["not ready", {}]
+] as const) {
+	test(`A ${state} v3 script does not break the failed login @fresh`, async ({
+		page
+	}) => {
+		const v3 = cases[cases.length - 1];
+		await loadLoginForm(page, v3.node, v3);
+
+		// trigger() throws, and this rejects, if the reset handler throws.
+		await page.evaluate((stub) => {
+			const w = window as unknown as TestWindow & {
+				grecaptcha?: unknown;
+			};
+			w.grecaptcha = stub;
+			w.jQuery(document).trigger("user_registration_after_login_failed", [
+				w.jQuery(".ur-submit-button")
+			]);
+		}, grecaptcha);
+	});
+}

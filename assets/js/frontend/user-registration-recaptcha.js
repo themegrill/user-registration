@@ -244,9 +244,16 @@ var ur_release_form_for_captcha = function ($form) {
 
 	window.clearTimeout($form.data("ur-captcha-timer"));
 	$form.removeData("ur-captcha-pending").removeData("ur-captcha-timer");
+
+	// The Two Factor add-on disables the button while this lockout message shows.
+	var is_locked_out =
+		$form
+			.closest(".ur-frontend-form")
+			.find("#user_registration_tfa_remaining_time").length > 0;
+
 	$form
 		.find(".ur-submit-button")
-		.prop("disabled", false)
+		.prop("disabled", is_locked_out)
 		.find("span")
 		.removeClass("ur-front-spinner");
 };
@@ -441,7 +448,10 @@ var ur_reset_login_captcha = function ($form) {
 	var $node = $form.find("[id='ur-recaptcha-node']").children().first();
 
 	// A blocked v3 script would throw here and stop the login error from showing.
-	if ($node.hasClass("g-recaptcha-v3") && !window.grecaptcha) {
+	if (
+		$node.hasClass("g-recaptcha-v3") &&
+		!(window.grecaptcha && window.grecaptcha.ready)
+	) {
 		return;
 	}
 
