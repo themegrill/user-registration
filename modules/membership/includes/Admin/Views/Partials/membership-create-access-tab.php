@@ -187,10 +187,7 @@
 									if ( !empty( $membership_rule_data['actions'][0]['message'] ) ) {
 										$action_message = urldecode( $membership_rule_data['actions'][0]['message'] );
 									} else {
-										$action_message = '<h3>Membership Required</h3>
-<p>This content is available to members only.</p>
-<p>Sign up to unlock access or log in if you already have an account.</p>
-<p>{{sign_up}} {{log_in}}</p>';
+										$action_message = urcr_get_default_restriction_message();
 									}
 									wp_editor(
 										$action_message,
