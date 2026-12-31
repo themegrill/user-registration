@@ -152,3 +152,19 @@ for (const captcha of cases) {
 		});
 	}
 }
+
+test("A blocked v3 script does not break the failed login @fresh", async ({
+	page
+}) => {
+	const v3 = cases[cases.length - 1];
+	await loadLoginForm(page, v3.node, v3);
+
+	// trigger() throws, and this rejects, if the reset handler throws.
+	await page.evaluate(() => {
+		const w = window as unknown as TestWindow & { grecaptcha?: unknown };
+		delete w.grecaptcha;
+		w.jQuery(document).trigger("user_registration_after_login_failed", [
+			w.jQuery(".ur-submit-button")
+		]);
+	});
+});

@@ -440,6 +440,11 @@ var ur_reset_login_captcha = function ($form) {
 	// Not looked up by node id: the Pro login popup renames it.
 	var $node = $form.find("[id='ur-recaptcha-node']").children().first();
 
+	// A blocked v3 script would throw here and stop the login error from showing.
+	if ($node.hasClass("g-recaptcha-v3") && !window.grecaptcha) {
+		return;
+	}
+
 	if (!$node.is(".g-recaptcha, .g-recaptcha-hcaptcha")) {
 		ur_refresh_form_captcha($form);
 		return;
