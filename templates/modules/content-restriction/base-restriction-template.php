@@ -270,7 +270,5 @@ if ( empty( $signup_url ) ) {
 <div class="urcr-paywall-preview"><?php echo wp_kses_post( $teaser ); ?></div>
 <?php endif; ?>
 <div class="urcr-access-card">
-	<?php
-	echo wp_kses_post( $message );
-	?>
+	<?php echo empty( $message_sanitized ) ? wp_kses_post( $message ) : ur_escape_shortcodes( $message ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitised by the caller before shortcodes render, which must not run again. ?>
 </div>

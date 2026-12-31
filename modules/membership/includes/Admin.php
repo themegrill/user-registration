@@ -194,6 +194,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			add_action( 'urm_member_registered', array( $this, 'maybe_fire_deferred_after_register' ), 5, 2 );
 			add_action( 'urm_member_registered', array( $this, 'send_registration_emails' ), 10, 2 );
 			add_action( 'user_registration_check_token_complete', array( $this, 'send_membership_welcome_on_email_confirmation' ), 10, 2 );
+			add_action( 'user_registration_before_register_user_action', array( $this, 'reject_signup_without_plan' ), 10, 2 );
 			// Orders cascade away with their user, so unfinished ones give their coupon use back first.
 			add_action( 'delete_user', array( new OrdersRepository(), 'release_member_coupon_claims' ) );
 			add_action( 'user_registration_after_register_user_action', array( $this, 'maybe_assign_default_free_membership_on_social_connect' ), 25, 3 );
@@ -528,12 +529,37 @@ if ( ! class_exists( 'Admin' ) ) :
 				$user_id,
 				'ur_deferred_after_register_args',
 				array(
-					'form_data' => $valid_form_data,
+					'form_data' => ur_membership_strip_registration_secrets( $valid_form_data ),
 					'form_id'   => $form_id,
 				)
 			);
 
 			return $success_params;
+		}
+
+		/**
+		 * Stop a membership form signup that names no plan, before the account is created.
+		 *
+		 * The plan field is always required, so only a crafted request arrives without one. A field
+		 * hidden by conditional logic is the exception and leaves a plain account.
+		 *
+		 * @param array $valid_form_data Validated form data.
+		 * @param int   $form_id         Form ID.
+		 */
+		public function reject_signup_without_plan( $valid_form_data, $form_id ) {
+			if ( ! ur_check_module_activation( 'membership' ) ) {
+				return;
+			}
+
+			if ( urm_has_submitted_plan( $valid_form_data ) ) {
+				return;
+			}
+
+			foreach ( ur_get_form_fields( $form_id ) as $field ) {
+				if ( 'membership' === $field->field_key && ! ur_is_field_hidden_by_conditional_logic( $field, $form_id ) ) {
+					wp_send_json_error( array( 'message' => esc_html__( 'Please select a membership plan.', 'user-registration' ) ) );
+				}
+			}
 		}
 
 		public function update_success_params_for_membership( $success_params, $valid_form_data, $form_id, $user_id ) {
@@ -597,6 +623,9 @@ if ( ! class_exists( 'Admin' ) ) :
 				return $success_params;
 			}
 
+			// A plan was selected: membership and order creation are REQUIRED. Every failure past this
+			// point rolls back the just-created user, so a payment-gated account is never left without
+			// an order — which is what let an attacker skip payment by omitting the client signals.
 			$member    = get_userdata( $user_id );
 			$member_id = $user_id;
 			if ( ! $member ) {
@@ -692,7 +721,7 @@ if ( ! class_exists( 'Admin' ) ) :
 			$data['email']    = $member->user_email;
 
 			// Stripe validation
-			if ( 'stripe' === $data['payment_method'] ) {
+			if ( 'stripe' === ( $data['payment_method'] ?? '' ) ) {
 				if ( ! empty( $data['stripe_pm_error'] ) ) {
 					wp_delete_user( absint( $member_id ) );
 					wp_send_json_error( array( 'message' => sanitize_text_field( $data['stripe_pm_error'] ) ) );
@@ -884,7 +913,7 @@ if ( ! class_exists( 'Admin' ) ) :
 					// (payment_process=true), so the core login-gate setters never run before payment. Seed the gate
 					// now; the emails follow on completion via maybe_fire_deferred_after_register(). UR-4681.
 					$this->set_login_gate_for_pending_member( $member_id );
-					update_user_meta( $member_id, 'ur_membership_registration_data', $data );
+					update_user_meta( $member_id, 'ur_membership_registration_data', ur_membership_strip_registration_secrets( $data ) );
 				}
 
 				$response_data = apply_filters(

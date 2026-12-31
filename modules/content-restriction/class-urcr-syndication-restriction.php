@@ -332,6 +332,7 @@ class URCR_Syndication_Restriction {
 		}
 
 		$message = apply_filters( 'user_registration_process_smart_tags', $message );
+		$message = urcr_sanitize_restriction_message( $message ); // Before shortcodes render, their markup is trusted.
 
 		if ( function_exists( 'apply_shortcodes' ) ) {
 			$message = apply_shortcodes( $message );
@@ -344,7 +345,8 @@ class URCR_Syndication_Restriction {
 			urcr_get_template(
 				'base-restriction-template.php',
 				array(
-					'message' => $message,
+					'message'           => $message,
+					'message_sanitized' => true,
 				)
 			);
 			return ob_get_clean();

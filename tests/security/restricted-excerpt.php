@@ -12,6 +12,8 @@ require __DIR__ . '/bootstrap.php';
 
 class WP_Post {
 	public $ID;
+	public $post_content = '';
+	public $post_excerpt = '';
 	public function __construct( $id ) {
 		$this->ID = $id; }
 }
@@ -79,6 +81,16 @@ function urcr_paywall_meter_allows( $paywall, $post_id ) {
 function urcr_get_template( $name, $args = array() ) {
 	echo $args['message']; } // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Test double.
 
+// The real message sanitiser; with no HTML-tag shortcodes in these cases the core helper passes text through.
+if ( ! function_exists( 'do_shortcodes_in_html_tags' ) ) {
+	function do_shortcodes_in_html_tags( $content ) {
+		return $content; }
+}
+if ( ! function_exists( 'wp_kses_post' ) ) {
+	eval( 'function wp_kses_post( $value ) { return $value; }' );
+}
+$GLOBALS['shortcode_tags'] = $GLOBALS['shortcode_tags'] ?? array();
+eval( security_function( 'modules/content-restriction/functions-urcr-core.php', 'urcr_sanitize_restriction_message' ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 eval( security_function( 'modules/content-restriction/functions-urcr-core.php', 'urcr_is_allow_access' ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 function ur_string_to_bool( $value ) {
 	return in_array( $value, array( true, '1', 'yes', 'on', 'true' ), true ); }
