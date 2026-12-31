@@ -56,10 +56,12 @@ class UR_Abilities_Forms {
 		foreach ( ur_get_form_fields( $post->ID ) as $name => $field ) {
 			$settings           = isset( $field->general_setting ) ? $field->general_setting : new stdClass();
 			$result['fields'][] = array(
-				'name'     => (string) $name,
-				'type'     => isset( $field->field_key ) ? (string) $field->field_key : '',
-				'label'    => isset( $settings->label ) ? wp_strip_all_tags( (string) $settings->label ) : '',
-				'required' => isset( $settings->required ) && ur_string_to_bool( $settings->required ),
+				'name'              => (string) $name,
+				'type'              => isset( $field->field_key ) ? (string) $field->field_key : '',
+				'label'             => isset( $settings->label ) ? wp_strip_all_tags( (string) $settings->label ) : '',
+				'required'          => isset( $settings->required ) && ur_string_to_bool( $settings->required ),
+				'choices'           => self::choices( $field ),
+				'conditional_logic' => self::conditional_logic( $field ),
 			);
 		}
 		// Rows of columns of field names, as the form builder lays them out.
@@ -479,6 +481,279 @@ class UR_Abilities_Forms {
 		array_splice( $form['rows'][ $at[0] ][ $at[1] ], $at[2], 1 );
 
 		return self::save_form_layout( $form );
+	}
+
+	/**
+	 * Say what a conditional logic change would do.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $input Validated input.
+	 * @return string|WP_Error
+	 */
+	public static function preview_set_field_conditional_logic( $input ) {
+		$change = self::conditional_logic_change( $input );
+
+		if ( is_wp_error( $change ) ) {
+			return $change;
+		}
+
+		return sprintf(
+			/* translators: 1: field name, 2: form title. */
+			__( 'Change the conditional logic of the %1$s field on the published %2$s form. It applies to new sign-ups at once and replaces any rules the field has now.', 'user-registration' ),
+			$input['field_name'],
+			$change['form']['post']->post_title
+		);
+	}
+
+	/**
+	 * Show or hide a field depending on other fields, or turn that off.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error
+	 */
+	public static function set_field_conditional_logic( $input ) {
+		$change = self::conditional_logic_change( $input );
+
+		if ( is_wp_error( $change ) ) {
+			return $change;
+		}
+
+		$field   = $change['field'];
+		$setting = isset( $field->advance_setting ) ? $field->advance_setting : new stdClass();
+
+		if ( $change['rules'] ) {
+			$gate   = isset( $input['match'] ) && 'any' === $input['match'] ? 'OR' : 'AND';
+			$cl_map = array(
+				'action'    => isset( $input['action'] ) && 'hide' === $input['action'] ? 'hide' : 'show',
+				'logic_map' => array(
+					'type'       => 'group',
+					'logic_gate' => $gate,
+					'conditions' => array(
+						array(
+							'type'       => 'group',
+							'logic_gate' => $gate,
+							'conditions' => $change['rules'],
+						),
+					),
+				),
+			);
+
+			$setting->enable_conditional_logic = '1';
+			$setting->cl_map                   = wp_json_encode( $cl_map );
+		} else {
+			$setting->enable_conditional_logic = '';
+		}
+
+		$field->advance_setting = $setting;
+
+		return self::save_form_layout( $change['form'] );
+	}
+
+	/**
+	 * Check a conditional logic request.
+	 *
+	 * @param array $input Validated input.
+	 * @return array|WP_Error form, field and rules.
+	 */
+	private static function conditional_logic_change( $input ) {
+		if ( ! class_exists( 'UserRegistrationConditionalLogic' ) ) {
+			return UR_Abilities_Error::invalid( 'ur_abilities_addon_inactive', __( 'Conditional logic is not active on this site. It needs a paid plan with the Conditional Logic addon turned on.', 'user-registration' ) );
+		}
+
+		$form = self::form_layout( $input['form_id'] );
+
+		if ( is_wp_error( $form ) ) {
+			return $form;
+		}
+
+		$at = self::find_field( $form['rows'], $input['field_name'] );
+
+		if ( ! $at ) {
+			return self::field_not_found();
+		}
+
+		$field = $form['rows'][ $at[0] ][ $at[1] ][ $at[2] ];
+		$key   = isset( $field->field_key ) ? (string) $field->field_key : '';
+
+		// The builder never offers logic on the account fields, and a hidden one stops people signing up.
+		if ( $input['rules'] && in_array( $key, array( 'user_login', 'user_email', 'user_confirm_email', 'user_pass', 'user_confirm_password' ), true ) ) {
+			return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'The username, email and password fields always have to be shown, so they cannot have conditional logic.', 'user-registration' ) );
+		}
+
+		$names = self::field_names( $form['rows'] );
+		$rules = array();
+
+		foreach ( $input['rules'] as $rule ) {
+			$name     = (string) ( $rule['field_name'] ?? '' );
+			$operator = (string) ( $rule['operator'] ?? '' );
+			$value    = sanitize_text_field( $rule['value'] ?? '' );
+
+			if ( $name === $input['field_name'] || ! in_array( $name, $names, true ) ) {
+				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'Each rule must use another field of this form.', 'user-registration' ) );
+			}
+
+			$trigger = self::find_field( $form['rows'], $name );
+
+			$source = $form['rows'][ $trigger[0] ][ $trigger[1] ][ $trigger[2] ];
+
+			// The same types the builder leaves out of its trigger list.
+			if ( in_array( $source->field_key ?? '', array( 'phone', 'file', 'profile_picture', 'single_item', 'section_title', 'html', 'wysiwyg', 'hidden', 'billing_address_title', 'shipping_address_title' ), true ) ) {
+				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'The form builder does not offer this kind of field for rules, so a rule cannot use it.', 'user-registration' ) );
+			}
+
+			if ( '' === $value && ! in_array( $operator, array( 'empty', 'not_empty' ), true ) ) {
+				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'This operator needs a value.', 'user-registration' ) );
+			}
+
+			$choices = self::choices( $source );
+
+			if ( $choices && ! in_array( $operator, array( 'empty', 'not_empty' ), true ) && ! in_array( $value, $choices, true ) ) {
+				return UR_Abilities_Error::invalid( 'ur_abilities_invalid_input', __( 'Use one of the choices that get-form lists for that field.', 'user-registration' ) );
+			}
+
+			$rules[] = array(
+				'type'         => 'field',
+				'triggerer_id' => $name,
+				'operator'     => $operator,
+				'value'        => $value,
+			);
+		}
+
+		return array(
+			'form'  => $form,
+			'field' => $field,
+			'rules' => $rules,
+		);
+	}
+
+	/**
+	 * The values a choice field submits.
+	 *
+	 * @param object $field Field.
+	 * @return array
+	 */
+	private static function choices( $field ) {
+		$key = isset( $field->field_key ) ? (string) $field->field_key : '';
+
+		// These send something other than what the field shows, and rules compare against what is sent.
+		if ( in_array( $key, array( 'privacy_policy', 'mailchimp', 'separate_shipping' ), true ) ) {
+			return array( 'checked', 'unchecked' );
+		}
+
+		if ( in_array( $key, array( 'country', 'billing_country', 'shipping_country' ), true ) ) {
+			$class = ur_load_form_field_class( 'country' );
+			return array_keys( $class::get_instance()->get_country() );
+		}
+
+		// The membership field sends the plan's ID.
+		if ( 'membership' === $key ) {
+			$service = '\WPEverest\URMembership\Admin\Services\MembershipService';
+			$plans   = class_exists( $service ) ? ( new $service() )->list_active_memberships() : array();
+			return array_map( 'strval', array_column( (array) $plans, 'ID' ) );
+		}
+
+		// Multiple Choice sends the price even when it shows images.
+		if ( 'multiple_choice' !== $key && ! empty( $field->general_setting->image_choice ) && ur_string_to_bool( $field->general_setting->image_choice ) ) {
+			return array_map( 'strval', array_keys( (array) ( $field->general_setting->image_options ?? array() ) ) );
+		}
+
+		$selling = ! empty( $field->general_setting->selling_price ) && ur_string_to_bool( $field->general_setting->selling_price );
+		$choices = array();
+
+		foreach ( (array) ( $field->general_setting->options ?? array() ) as $option ) {
+			// Multiple Choice saves a label with a price, and the price is what gets submitted.
+			if ( is_object( $option ) || is_array( $option ) ) {
+				$option = (array) $option;
+				$option = $selling ? ( $option['sell_value'] ?? '' ) : ( $option['value'] ?? '' );
+				// The form sends a price as a plain number, so 10.00 arrives as 10.
+				$option = is_numeric( $option ) ? abs( $option + 0 ) : $option;
+				// Subscription Plan drops the decimals of a selling price.
+				$option = $selling && 'subscription_plan' === $key ? absint( $option ) : $option;
+			}
+
+			if ( is_scalar( $option ) && '' !== (string) $option ) {
+				$choices[] = wp_strip_all_tags( (string) $option );
+			}
+		}
+
+		return $choices;
+	}
+
+	/**
+	 * Read a field's conditional logic, keeping how its rules are grouped.
+	 *
+	 * @param object $field Field.
+	 * @return array
+	 */
+	private static function conditional_logic( $field ) {
+		$setting = isset( $field->advance_setting ) ? $field->advance_setting : new stdClass();
+		$result  = array(
+			'enabled' => isset( $setting->enable_conditional_logic ) && ur_string_to_bool( $setting->enable_conditional_logic ),
+			'action'  => '',
+			'match'   => '',
+			'rules'   => array(),
+		);
+
+		if ( ! $result['enabled'] ) {
+			return $result;
+		}
+
+		// Rules saved by older versions are converted the way the addon converts them.
+		if ( ! isset( $setting->cl_map ) && class_exists( 'URCL_Field_Settings' ) ) {
+			$setting = URCL_Field_Settings::migrate_to_logic_map_schema( (object) array( 'advance_setting' => clone $setting ) )->advance_setting;
+		}
+
+		$map = isset( $setting->cl_map ) ? json_decode( is_string( $setting->cl_map ) ? $setting->cl_map : wp_json_encode( $setting->cl_map ), true ) : null;
+
+		if ( empty( $map['logic_map']['conditions'] ) ) {
+			return $result;
+		}
+
+		$root = $map['logic_map'];
+
+		// The builder wraps a plain list of rules in one extra group.
+		if ( 1 === count( $root['conditions'] ) && isset( $root['conditions'][0]['conditions'] ) ) {
+			$root = $root['conditions'][0];
+		}
+
+		$group            = self::conditional_logic_group( $root );
+		$result['action'] = (string) ( $map['action'] ?? '' );
+		$result['match']  = $group['match'];
+		$result['rules']  = $group['rules'];
+
+		return $result;
+	}
+
+	/**
+	 * Read one group of conditional logic rules.
+	 *
+	 * @param array $group Group from the logic map.
+	 * @return array match, and rules that are each a field rule or another group.
+	 */
+	private static function conditional_logic_group( $group ) {
+		$rules = array();
+
+		foreach ( (array) ( $group['conditions'] ?? array() ) as $rule ) {
+			if ( isset( $rule['conditions'] ) ) {
+				$rules[] = self::conditional_logic_group( $rule );
+				continue;
+			}
+
+			$value   = $rule['value'] ?? '';
+			$rules[] = array(
+				'field_name' => (string) ( $rule['triggerer_id'] ?? '' ),
+				'operator'   => (string) ( $rule['operator'] ?? '' ),
+				'value'      => wp_strip_all_tags( is_array( $value ) ? implode( ', ', $value ) : (string) $value ),
+			);
+		}
+
+		return array(
+			'match' => 'AND' === ( $group['logic_gate'] ?? '' ) ? 'all' : 'any',
+			'rules' => $rules,
+		);
 	}
 
 	/**

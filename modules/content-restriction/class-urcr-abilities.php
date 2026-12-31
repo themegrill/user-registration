@@ -535,7 +535,6 @@ class URCR_Abilities {
 			$membership_id,
 			array(
 				'access_rule_data' => $data,
-				'keep_enabled'     => true,
 			)
 		);
 

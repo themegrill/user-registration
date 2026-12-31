@@ -35,8 +35,8 @@ class UR_Abilities_Role {
 		'install_plugins',
 	);
 
-	/** The rights to edit, delete, publish or read posts of the types abilities work with: posts and registration forms. */
-	const POST_RIGHTS = '/^(edit|delete|publish|read)_(others_|published_|private_)?(posts|user_registrations)$/';
+	/** The rights abilities work with: posts and registration forms, and editing and publishing pages. */
+	const POST_RIGHTS = '/^((edit|delete|publish|read)_(others_|published_|private_)?(posts|user_registrations)|(edit|publish)_(others_|published_)?pages)$/';
 
 	/**
 	 * Where the lending is in: empty when no ability runs, `learn` while an ability checks what it needs, `run` while it works.

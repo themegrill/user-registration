@@ -311,7 +311,6 @@ class UR_AI_Content_Access {
 						$done_id,
 						array(
 							'access_rule_data' => $rule,
-							'keep_enabled'     => true,
 						)
 					);
 				}

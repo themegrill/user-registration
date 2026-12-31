@@ -112,6 +112,26 @@ class NewPaypalService {
 	const BACKFILL_WINDOW_OVERLAP = 2 * HOUR_IN_SECONDS;
 
 	/**
+	 * Order meta set when a one-time capture was refused, so no later read fulfills it.
+	 */
+	const CAPTURE_REVIEW_META = 'urm_paypal_capture_review';
+
+	/**
+	 * Order meta set once a one-time upgrade has switched the plan, so a retry only records the order.
+	 */
+	const PLAN_SWITCHED_META = 'urm_paypal_plan_switched';
+
+	/**
+	 * Order meta holding the capture that paid a one-time change before its switch date.
+	 */
+	const SCHEDULED_CAPTURE_META = 'urm_paypal_scheduled_capture_id';
+
+	/**
+	 * PayPal's issue code for a capture that was already made.
+	 */
+	const ALREADY_CAPTURED_ISSUE = 'ORDER_ALREADY_CAPTURED';
+
+	/**
 	 * Set when a missed-payment backfill could not fetch events from PayPal during this request.
 	 *
 	 * @var bool
@@ -792,6 +812,7 @@ class NewPaypalService {
 			$this->set_order_checkout_meta( $local_order_id, 'urm_paypal_order_id', sanitize_text_field( $response['id'] ) );
 			$this->set_order_checkout_meta( $local_order_id, 'urm_paypal_order_amount', (float) $context['final_amount'] );
 			$this->set_order_checkout_meta( $local_order_id, 'urm_paypal_order_currency', sanitize_text_field( $context['currency'] ) );
+			$this->set_order_checkout_meta( $local_order_id, self::CHECKOUT_STARTED_META, time() );
 		}
 
 		PaymentGatewayLogging::log_transaction_success(
@@ -1482,7 +1503,9 @@ class NewPaypalService {
 	}
 
 	/**
-	 * Cancel at PayPal a checkout that is still clearing and remove its unpaid order, so that its payment is no longer applied.
+	 * Cancel a checkout that is still clearing and remove its unpaid order, so that its payment is no longer applied.
+	 *
+	 * A subscription checkout is canceled at PayPal first. A one-time checkout has nothing to cancel there.
 	 *
 	 * @since x.x.x
 	 *
@@ -1492,18 +1515,61 @@ class NewPaypalService {
 	 */
 	public function cancel_checkout( $order ) {
 		$paypal_subscription_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' );
-		$result                 = $this->cancel_subscription( $order, array( 'subscription_id' => $paypal_subscription_id ), true );
+		if ( '' === $paypal_subscription_id ) {
+			return $this->cancel_one_time_checkout( $order );
+		}
+
+		$result = $this->cancel_subscription( $order, array( 'subscription_id' => $paypal_subscription_id ), true );
 		if ( empty( $result['status'] ) && ! $this->is_paypal_subscription_stopped( $paypal_subscription_id ) ) {
 			return false;
 		}
 
+		return $this->remove_canceled_checkout( $order, $paypal_subscription_id );
+	}
+
+	/**
+	 * Remove the unpaid order of a one-time checkout under the subscription row lock, so a capture under way finishes first.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $order Pending local order.
+	 *
+	 * @return bool False when the lock could not be taken or the order was paid in the meantime.
+	 */
+	private function cancel_one_time_checkout( $order ) {
+		$lock_name = self::SUBSCRIPTION_ROW_LOCK_PREFIX . $order['subscription_id'];
+		$lock      = $this->subscription_repository->acquire_lock( $lock_name, self::SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT );
+		if ( false === $lock ) {
+			return false;
+		}
+
+		try {
+			return $this->remove_canceled_checkout( $order, $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_order_id' ) );
+		} finally {
+			if ( true === $lock ) {
+				$this->subscription_repository->release_lock( $lock_name );
+			}
+		}
+	}
+
+	/**
+	 * Delete a canceled checkout's order while it is still pending, and stop waiting for its payment.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array  $order     Pending local order.
+	 * @param string $paypal_id PayPal subscription or order ID the checkout was awaited under.
+	 *
+	 * @return bool False when the order was paid in the meantime or could not be deleted.
+	 */
+	private function remove_canceled_checkout( $order, $paypal_id ) {
 		// Removed rather than marked failed, so that login and later cancels read the last paid order again.
 		$current = $this->orders_repository->retrieve( $order['ID'] );
 		if ( 'pending' !== ( $current['status'] ?? '' ) || ! $this->orders_repository->delete( $order['ID'] ) ) {
 			return false;
 		}
-		delete_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id );
-		PaymentGatewayLogging::log_general( 'paypal', sprintf( '[Member ID #%s] Unpaid order %s was removed because an admin canceled the membership while PayPal subscription %s was clearing. Refund any payment PayPal still collects for it.', $order['user_id'], $order['ID'], $paypal_subscription_id ), 'notice' );
+		delete_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_id );
+		PaymentGatewayLogging::log_general( 'paypal', sprintf( '[Member ID #%s] Unpaid order %s was removed because an admin canceled the membership while PayPal checkout %s was clearing. Refund any payment PayPal has collected or still collects for it.', $order['user_id'], $order['ID'], $paypal_id ), 'notice' );
 
 		return true;
 	}
@@ -1523,9 +1589,11 @@ class NewPaypalService {
 			return false;
 		}
 
-		$paypal_subscription_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' );
+		$paypal_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' );
+		// A one-time checkout is known to PayPal by its order ID instead.
+		$paypal_id = '' !== $paypal_id ? $paypal_id : $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_order_id' );
 
-		return ! in_array( $paypal_subscription_id, array( '', $except_paypal_id ), true ) && (bool) get_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_subscription_id, true );
+		return ! in_array( $paypal_id, array( '', $except_paypal_id ), true ) && (bool) get_user_meta( absint( $order['user_id'] ), self::AWAITING_PAYMENT_META_PREFIX . $paypal_id, true );
 	}
 
 	/**
@@ -1562,7 +1630,7 @@ class NewPaypalService {
 	/**
 	 * Ask PayPal directly whether the checkouts that still wait for their first payment have been paid.
 	 *
-	 * Reads each subscription's own transactions, so it works on a site without a PayPal webhook.
+	 * Reads each subscription's own transactions and each one-time order's status, so it works on a site without a PayPal webhook.
 	 *
 	 * @since x.x.x
 	 *
@@ -1577,17 +1645,282 @@ class NewPaypalService {
 
 		// One extra day covers a database clock that is not on UTC; is_checkout_awaited() applies the exact window.
 		$since  = time() - self::APPROVED_CHECKOUT_WINDOW - DAY_IN_SECONDS;
-		$orders = $this->orders_repository->get_pending_paypal_subscription_orders( $since, absint( $after_order_id ), self::HELD_CHECKOUT_BATCH );
+		$orders = $this->orders_repository->get_pending_paypal_checkout_orders( $since, absint( $after_order_id ), self::HELD_CHECKOUT_BATCH );
 
 		if ( count( $orders ) === self::HELD_CHECKOUT_BATCH ) {
 			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::HELD_CHECKOUT_HOOK, array( absint( end( $orders )['ID'] ) ) );
 		}
 
 		foreach ( $orders as $order ) {
-			if ( $this->is_first_payment_due( $order ) && $this->is_checkout_awaited( $order ) ) {
+			if ( '' === $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' ) ) {
+				if ( $this->is_checkout_awaited( $order ) ) {
+					$this->settle_one_time_order( $order, true );
+				}
+			} elseif ( $this->is_first_payment_due( $order ) && $this->is_checkout_awaited( $order ) ) {
 				$this->settle_held_checkout( $order );
 			}
 		}
+	}
+
+	/**
+	 * Capture an approved one-time PayPal order and fulfill it, for the buyer's return, a login and the scheduled check.
+	 *
+	 * Runs under the subscription row lock, so whichever of them comes first does the work and the others find it done.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $order      Local order.
+	 * @param bool  $unattended Whether the buyer is not on the return page, so an order nothing waits for any more must not be charged.
+	 *
+	 * @return string `paid` once the order is completed, `approved` while its payment clears or cannot be saved yet, `review` when PayPal holds a
+	 *                payment that cannot be applied, `unknown` when PayPal cannot be asked, `none` when PayPal holds no approved payment to take.
+	 */
+	private function settle_one_time_order( $order, $unattended ) {
+		$paypal_order_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_order_id' );
+		if ( '' === $paypal_order_id ) {
+			return 'none';
+		}
+		if ( ! $this->has_rest_credentials() ) {
+			return 'unknown';
+		}
+
+		$lock_name = self::SUBSCRIPTION_ROW_LOCK_PREFIX . $order['subscription_id'];
+		$lock      = $this->members_subscription_repository->acquire_lock( $lock_name, self::SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT );
+		if ( false === $lock ) {
+			return 'unknown';
+		}
+
+		try {
+			return $this->settle_locked_one_time_order( $order['ID'], $paypal_order_id, $unattended );
+		} finally {
+			if ( true === $lock ) {
+				$this->members_subscription_repository->release_lock( $lock_name );
+			}
+		}
+	}
+
+	/**
+	 * Body of settle_one_time_order(), run while the subscription row lock is held.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $order_id        Local order ID.
+	 * @param string $paypal_order_id PayPal order ID stored for it.
+	 * @param bool   $unattended      Same as settle_one_time_order().
+	 *
+	 * @return string Same as settle_one_time_order().
+	 */
+	private function settle_locked_one_time_order( $order_id, $paypal_order_id, $unattended ) {
+		$order = $this->members_orders_repository->retrieve( absint( $order_id ) );
+		if ( 'pending' !== ( $order['status'] ?? '' ) ) {
+			return 'completed' === ( $order['status'] ?? '' ) ? 'paid' : 'none';
+		}
+		if ( '' !== $this->get_order_checkout_meta( $order['ID'], self::CAPTURE_REVIEW_META ) ) {
+			return 'review';
+		}
+
+		$credentials  = $this->get_paypal_rest_credentials();
+		$remote       = $this->get_paypal_order_details( $paypal_order_id, $credentials );
+		$captured_now = false;
+		if ( ! is_wp_error( $remote ) && 'APPROVED' === strtoupper( $remote['status'] ?? '' ) ) {
+			if ( $unattended && ! $this->is_one_time_order_awaited( $order ) ) {
+				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal order %s is approved but was not captured: the membership no longer waits for order %d.', $paypal_order_id, $order['ID'] ) );
+				return 'none';
+			}
+			$remote       = $this->capture_paypal_order( $paypal_order_id, $credentials );
+			$captured_now = true;
+		}
+
+		if ( is_wp_error( $remote ) ) {
+			$error  = $remote->get_error_data();
+			$status = $error['status'] ?? 0;
+			// PayPal forgets every abandoned order, which is no error.
+			if ( \WP_Http::NOT_FOUND !== $status ) {
+				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal order %s for order %d could not be read or captured: %s', $paypal_order_id, $order['ID'], $remote->get_error_message() ) );
+			}
+			$refused = in_array( $status, array( \WP_Http::NOT_FOUND, \WP_Http::UNPROCESSABLE_ENTITY ), true ) && self::ALREADY_CAPTURED_ISSUE !== ( $error['body']['details'][0]['issue'] ?? '' );
+			// An expired order, or one PayPal refuses to capture, leaves the buyer free to start again.
+			return $refused ? 'none' : 'unknown';
+		}
+
+		$unit    = $remote['purchase_units'][0] ?? array();
+		$capture = $unit['payments']['captures'][0] ?? array();
+		$status  = strtoupper( $capture['status'] ?? '' );
+		$marker  = self::AWAITING_PAYMENT_META_PREFIX . $paypal_order_id;
+		// A refunded capture was still a payment, so it fails the check below instead of freeing the buyer to pay again.
+		if ( ! in_array( $status, array( 'COMPLETED', 'PENDING', 'PARTIALLY_REFUNDED', 'REFUNDED' ), true ) ) {
+			delete_user_meta( $order['user_id'], $marker );
+			return 'none';
+		}
+
+		// Money is moving, so the order is now waited for as long as any approved checkout.
+		update_user_meta( $order['user_id'], $marker, $order['ID'] );
+		if ( 'PENDING' === $status ) {
+			PaymentGatewayLogging::log_general( 'paypal', sprintf( 'PayPal is still processing the capture of order %d.', $order['ID'] ), 'notice' );
+			return 'approved';
+		}
+
+		$capture['amount'] = $capture['amount'] ?? ( $unit['amount'] ?? array() );
+		// A later read names the account that was paid, which need not be the address in the settings.
+		$payee      = $captured_now ? ( $unit['payee']['email_address'] ?? '' ) : '';
+		$configured = $credentials['email'] ?? '';
+		if ( ! $this->is_capture_valid_for_order( $order, $capture ) || ( $payee && $configured && 0 !== strcasecmp( $payee, $configured ) ) ) {
+			PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal capture of order %d (PayPal order %s) is refunded or does not match its amount, currency or payee. Reconcile manually.', $order['ID'], $paypal_order_id ) );
+			if ( ! $this->set_order_checkout_meta( $order['ID'], self::CAPTURE_REVIEW_META, time() ) ) {
+				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'Order %d could not be marked for review, so a later run may complete it. Check it now.', $order['ID'] ) );
+			}
+			return 'review';
+		}
+
+		if ( $unattended ) {
+			$row      = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
+			$switched = '' !== $this->get_order_checkout_meta( $order['ID'], self::PLAN_SWITCHED_META );
+			// The money is taken, so a membership that moved on meanwhile is left for an admin instead of being overwritten.
+			if ( 'canceled' === ( $row['status'] ?? '' ) || ( ! $switched && ! $this->checkout_owns_row( $order, $row, '', $this->is_upgrade_order( $order, $row, '' ) ) ) ) {
+				PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PayPal captured order %d (PayPal order %s), but its checkout no longer owns the membership; nothing was changed. Reconcile manually.', $order['ID'], $paypal_order_id ) );
+				return 'review';
+			}
+		}
+
+		update_user_meta( $order['user_id'], 'urm_paypal_order_capture_response', wp_json_encode( $remote ) );
+		if ( ! $this->complete_one_time_order( $order, sanitize_text_field( $capture['id'] ) ) ) {
+			return 'approved';
+		}
+		delete_user_meta( $order['user_id'], $marker );
+
+		return 'paid';
+	}
+
+	/**
+	 * Whether a membership still waits for a one-time order, so it may be charged without the buyer on the page.
+	 *
+	 * Only the newest order counts: an older one may have been replaced by a payment made another way.
+	 * A canceled membership is never charged this way, even while an upgrade of it is open.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $order Pending local order.
+	 *
+	 * @return bool
+	 */
+	private function is_one_time_order_awaited( $order ) {
+		$row    = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
+		$latest = $this->orders_repository->get_order_by_subscription( $order['subscription_id'] );
+		if (
+			empty( $row['ID'] )
+			|| 'canceled' === $row['status']
+			|| absint( $row['user_id'] ?? 0 ) !== absint( $order['user_id'] )
+			|| (int) ( $latest['ID'] ?? 0 ) !== (int) $order['ID']
+			|| empty( $this->membership_repository->get_single_membership_by_ID( $order['item_id'] ) )
+		) {
+			return false;
+		}
+
+		if ( $this->is_upgrade_order( $order, $row, '' ) ) {
+			return true;
+		}
+
+		// A new signup waits as pending; a renewal keeps the status of the membership it extends.
+		return (int) $row['item_id'] === (int) $order['item_id']
+			&& ( 'pending' === $row['status'] || $this->is_renewal_order( $order ) );
+	}
+
+	/**
+	 * Record the captured payment of a one-time order and give the member what it pays for.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array  $order          Local order that was pending.
+	 * @param string $transaction_id PayPal capture ID.
+	 *
+	 * @return bool False when something could not be saved; the order then stays pending for the next run.
+	 */
+	private function complete_one_time_order( $order, $transaction_id ) {
+		$member_id = absint( $order['user_id'] );
+		$row       = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
+		// A switched plan is only recorded, so nothing that happened to the membership since is overwritten.
+		$switched     = '' !== $this->get_order_checkout_meta( $order['ID'], self::PLAN_SWITCHED_META );
+		$is_upgrade   = ! empty( $row['ID'] ) && $this->is_upgrade_order( $order, $row, '' );
+		$is_scheduled = '' !== $this->get_order_checkout_meta( $order['ID'], 'delayed_until' );
+		$previous_row = array();
+
+		if ( ! $switched && ! empty( $row['ID'] ) ) {
+			// A scheduled change is paid now, but the member keeps the current plan until its date.
+			if ( ! $is_scheduled ) {
+				$previous_row = array_intersect_key( $row, array_flip( array( 'status', 'start_date' ) ) );
+				$activated    = $this->members_subscription_repository->update(
+					$row['ID'],
+					array(
+						'status'     => 'active',
+						'start_date' => gmdate( 'Y-m-d 00:00:00' ),
+					)
+				);
+				if ( false === $activated ) {
+					PaymentGatewayLogging::log_error( 'paypal', sprintf( 'Order %d is paid but membership %d could not be activated.', $order['ID'], $row['ID'] ) );
+					return false;
+				}
+			}
+
+			// Switched before the order is completed, so a failed switch is tried again.
+			if ( $is_upgrade ) {
+				if ( $is_scheduled && ! $this->set_order_checkout_meta( $order['ID'], self::SCHEDULED_CAPTURE_META, $transaction_id ) ) {
+					return false;
+				}
+				if ( ! $this->handle_upgrade_for_paypal( $member_id, $row['ID'], true ) ) {
+					if ( $previous_row ) {
+						$this->restore_row( $row['ID'], $previous_row );
+					}
+					return false;
+				}
+				$this->set_order_checkout_meta( $order['ID'], self::PLAN_SWITCHED_META, time() );
+			}
+		}
+
+		if ( ! $this->members_orders_repository->complete_pending_order( $order['ID'], $transaction_id ) && ! $this->is_local_order_completed( $order['ID'] ) ) {
+			if ( $previous_row && ! $is_upgrade ) {
+				$this->restore_row( $row['ID'], $previous_row );
+			}
+			return false;
+		}
+
+		$row                 = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $order['subscription_id'] );
+		$membership          = $this->membership_repository->get_single_membership_by_ID( $order['item_id'] );
+		$metas               = json_decode( wp_unslash( $membership['meta_value'] ?? '' ), true );
+		$metas               = is_array( $metas ) ? $metas : array();
+		$metas['post_title'] = $membership['post_title'] ?? '';
+
+		if ( ! $switched && ! empty( $row ) && $this->is_renewal_order( $order ) ) {
+			( new SubscriptionService() )->update_subscription_data_for_renewal( $row, $metas );
+		}
+
+		$this->send_payment_success_email( $order['ID'], $row, $metas, $member_id, $order['item_id'] );
+		( new MembersService() )->maybe_grant_pending_role( $member_id );
+
+		PaymentGatewayLogging::log_transaction_success( 'paypal', sprintf( 'PayPal one-time order %d captured and completed (transaction %s).', $order['ID'], $transaction_id ) );
+
+		return true;
+	}
+
+	/**
+	 * Record a paid scheduled change whose plan the daily job switched while its order was still pending.
+	 *
+	 * The caller holds the subscription row lock.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $order_id Local order ID.
+	 *
+	 * @return void
+	 */
+	public function complete_switched_order( $order_id ) {
+		$order      = $this->members_orders_repository->retrieve( absint( $order_id ) );
+		$capture_id = $this->get_order_checkout_meta( absint( $order_id ), self::SCHEDULED_CAPTURE_META );
+		if ( 'pending' !== ( $order['status'] ?? '' ) || '' === $capture_id ) {
+			return;
+		}
+
+		$this->set_order_checkout_meta( $order['ID'], self::PLAN_SWITCHED_META, time() );
+		$this->complete_one_time_order( $order, $capture_id );
 	}
 
 	/**
@@ -1712,6 +2045,7 @@ class NewPaypalService {
 		);
 		$paypal_subscription_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' );
 		if ( '' === $paypal_subscription_id ) {
+			$result['status'] = $this->settle_one_time_order( $order, true );
 			return $result;
 		}
 		if ( ! $this->has_rest_credentials() ) {
@@ -2015,17 +2349,26 @@ class NewPaypalService {
 	 *
 	 * @param array  $order                  Local order.
 	 * @param string $paypal_subscription_id PayPal subscription ID named by the return.
+	 * @param string $paypal_order_id        PayPal order ID named by a one-time return.
 	 *
-	 * @return bool True for a pending order, or a completed one that belongs to the returned PayPal subscription.
+	 * @return bool True for a pending order, or a completed one that belongs to the returned PayPal subscription or order.
 	 */
-	private function is_returnable_order_status( $order, $paypal_subscription_id ) {
+	private function is_returnable_order_status( $order, $paypal_subscription_id, $paypal_order_id ) {
 		if ( 'pending' === $order['status'] ) {
 			return true;
 		}
+		if ( 'completed' !== $order['status'] ) {
+			return false;
+		}
 
 		$expected_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_subscription_paypal_id' );
+		$returned_id = $paypal_subscription_id;
+		if ( '' === $expected_id ) {
+			$expected_id = $this->get_order_checkout_meta( $order['ID'], 'urm_paypal_order_id' );
+			$returned_id = $paypal_order_id;
+		}
 
-		return 'completed' === $order['status'] && '' !== $expected_id && hash_equals( $expected_id, (string) $paypal_subscription_id );
+		return '' !== $expected_id && hash_equals( $expected_id, (string) $returned_id );
 	}
 
 	/**
@@ -2069,6 +2412,7 @@ class NewPaypalService {
 		}
 
 		$paypal_subscription_id    = sanitize_text_field( isset( $_GET['subscription_id'] ) ? wp_unslash( $_GET['subscription_id'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$order_token               = sanitize_text_field( isset( $_GET['token'] ) ? wp_unslash( $_GET['token'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$supplied_hash             = isset( $url_params['hash'] ) ? $url_params['hash'] : '';
 		$paypal_verification_token = get_user_meta( $member_id, 'urm_paypal_verification_token', true );
 		$expected_hash             = wp_hash( $membership_id . ',' . $member_id . ',' . $local_order_id . ',' . $paypal_verification_token );
@@ -2099,7 +2443,7 @@ class NewPaypalService {
 			|| absint( $member_order['user_id'] ) !== $member_id
 			|| absint( $member_order['item_id'] ) !== $membership_id
 			|| 'paypal' !== $member_order['payment_method']
-			|| ! $this->is_returnable_order_status( $member_order, $paypal_subscription_id )
+			|| ! $this->is_returnable_order_status( $member_order, $paypal_subscription_id, $order_token )
 		) {
 			PaymentGatewayLogging::log_error(
 				'paypal',
@@ -2117,7 +2461,7 @@ class NewPaypalService {
 			return;
 		}
 
-		// The sale webhook can finish the order before the buyer arrives; they still get logged in and sent on.
+		// A webhook or the scheduled check can finish the order before the buyer arrives; they still get logged in and sent on.
 		if ( 'completed' === $member_order['status'] ) {
 			$this->handle_auto_login_after_payment( $member_id );
 			ur_membership_redirect_to_thank_you_page( $member_id, $member_order );
@@ -2165,7 +2509,6 @@ class NewPaypalService {
 			)
 		);
 
-		$order_token         = sanitize_text_field( isset( $_GET['token'] ) ? wp_unslash( $_GET['token'] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$member_subscription = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $member_order['subscription_id'] );
 		$is_renewing         = ! empty( $membership_process['renew'] ) && in_array( $member_order['item_id'], $membership_process['renew'], true );
 		$is_upgrading        = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $url_params['current_membership_id'] ?? '' ] );
@@ -2204,121 +2547,15 @@ class NewPaypalService {
 				return;
 			}
 
-			$paypal_credentials = $this->get_paypal_rest_credentials();
-			$capture_response   = $this->capture_paypal_order( $order_token, $paypal_credentials );
-
-			if ( is_wp_error( $capture_response ) ) {
-				PaymentGatewayLogging::log_error(
-					'paypal',
-					sprintf(
-						'[Member ID #%s] PayPal order capture failed after redirect.',
-						$member_id
-					) . "\n" . wp_json_encode(
-						array(
-							'paypal_order_id' => $order_token,
-							'member_id'       => $member_id,
-							'message'         => $capture_response->get_error_message(),
-						),
-						JSON_PRETTY_PRINT
-					)
-				);
+			$settlement = $this->settle_one_time_order( $member_order, false );
+			if ( 'approved' === $settlement ) {
+				// Paid and finished by a later run, so the buyer gets the page a subscription buyer sees meanwhile.
+				ur_membership_redirect_to_thank_you_page( $member_id, $member_order );
+			}
+			if ( 'paid' !== $settlement ) {
 				return;
 			}
-
-			$capture_status = isset( $capture_response['purchase_units'][0]['payments']['captures'][0]['status'] )
-				? $capture_response['purchase_units'][0]['payments']['captures'][0]['status']
-				: ( isset( $capture_response['status'] ) ? $capture_response['status'] : '' );
-
-			if ( 'COMPLETED' !== strtoupper( $capture_status ) ) {
-				PaymentGatewayLogging::log_error(
-					'paypal',
-					sprintf(
-						'[Member ID #%s] PayPal order capture did not complete after redirect.',
-						$member_id
-					) . "\n" . wp_json_encode(
-						array(
-							'paypal_order_id' => $order_token,
-							'member_id'       => $member_id,
-							'capture_status'  => $capture_status,
-						),
-						JSON_PRETTY_PRINT
-					)
-				);
-				return;
-			}
-
-			$captured_amount_data = isset( $capture_response['purchase_units'][0]['payments']['captures'][0]['amount'] )
-				? $capture_response['purchase_units'][0]['payments']['captures'][0]['amount']
-				: ( isset( $capture_response['purchase_units'][0]['amount'] ) ? $capture_response['purchase_units'][0]['amount'] : array() );
-
-			$expected_amount   = (float) $this->get_order_checkout_meta( $member_order['ID'], 'urm_paypal_order_amount' );
-			$expected_currency = $this->get_order_checkout_meta( $member_order['ID'], 'urm_paypal_order_currency' );
-			$captured_amount   = isset( $captured_amount_data['value'] ) ? (float) $captured_amount_data['value'] : 0.0;
-			$captured_currency = isset( $captured_amount_data['currency_code'] ) ? $captured_amount_data['currency_code'] : '';
-
-			$amount_mismatch   = $expected_amount <= 0 || abs( $captured_amount - $expected_amount ) > 0.01;
-			$currency_mismatch = empty( $expected_currency ) || empty( $captured_currency ) || 0 !== strcasecmp( $expected_currency, $captured_currency );
-
-			$payee_email      = isset( $capture_response['purchase_units'][0]['payee']['email_address'] ) ? $capture_response['purchase_units'][0]['payee']['email_address'] : '';
-			$configured_email = isset( $paypal_credentials['email'] ) ? $paypal_credentials['email'] : '';
-			$payee_mismatch   = ! empty( $payee_email ) && ! empty( $configured_email ) && 0 !== strcasecmp( $payee_email, $configured_email );
-
-			if ( $amount_mismatch || $currency_mismatch || $payee_mismatch ) {
-				PaymentGatewayLogging::log_error(
-					'paypal',
-					sprintf(
-						'[Member ID #%s] PayPal captured amount, currency, or payee does not match the expected order.',
-						$member_id
-					) . "\n" . wp_json_encode(
-						array(
-							'paypal_order_id'   => $order_token,
-							'member_id'         => $member_id,
-							'expected_amount'   => $expected_amount,
-							'captured_amount'   => $captured_amount,
-							'expected_currency' => $expected_currency,
-							'captured_currency' => $captured_currency,
-							'configured_payee'  => $configured_email,
-							'captured_payee'    => $payee_email,
-						),
-						JSON_PRETTY_PRINT
-					)
-				);
-				return;
-			}
-
-			update_user_meta( $member_id, 'urm_paypal_order_capture_response', wp_json_encode( $capture_response ) );
-
-			$transaction_id = $this->extract_capture_id_from_order_response( $capture_response );
-			// The webhook may have completed the order first. It only marks the order and subscription, so the follow-up steps below still belong to this redirect.
-			if ( ! $this->members_orders_repository->complete_pending_order( $member_order['ID'], $transaction_id ) && ! $this->is_local_order_completed( $member_order['ID'] ) ) {
-				return;
-			}
-
-			if ( ! empty( $member_subscription ) ) {
-				$this->members_subscription_repository->update(
-					$member_subscription['ID'],
-					array(
-						'status'     => 'active',
-						'start_date' => gmdate( 'Y-m-d 00:00:00' ),
-					)
-				);
-			}
-
-			PaymentGatewayLogging::log_transaction_success(
-				'paypal',
-				sprintf(
-					'[Member ID #%s] PayPal one-time order captured and status updated after redirect.',
-					$member_id
-				) . "\n" . wp_json_encode(
-					array(
-						'paypal_order_id' => $order_token,
-						'transaction_id'  => $transaction_id,
-						'order_status'    => 'completed',
-						'member_id'       => $member_id,
-					),
-					JSON_PRETTY_PRINT
-				)
-			);
+			$is_settled       = true;
 			$payment_verified = true;
 		}
 
@@ -3175,6 +3412,11 @@ class NewPaypalService {
 				)
 			);
 			return false;
+		}
+
+		// A one-time order is finished by the same locked step as the return page, so its renewal or upgrade is not lost.
+		if ( ! empty( $linked_order ) ) {
+			return 'paid' === $this->settle_one_time_order( $member_order, true );
 		}
 
 		// Redirect was missed — webhook acting as fallback to complete the order.
@@ -5247,17 +5489,24 @@ class NewPaypalService {
 	 * @return bool|WP_Error Whether cancellation is expected, or verification failed.
 	 */
 	private function is_expected_scheduled_cancellation( $member_id, $row_id, $paypal_id ) {
-		$marker   = get_user_meta( $member_id, self::SCHEDULED_SUBSCRIPTION_META_PREFIX . $row_id, true );
 		$expected = get_user_meta( $member_id, self::EXPECTED_CANCEL_META_PREFIX . $paypal_id, true );
 		$next     = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
-		if ( empty( $marker ) || ! is_array( $expected )
-			|| ( $expected['replacement_id'] ?? '' ) !== $marker
+		if ( ! is_array( $expected )
 			|| empty( $expected['order_id'] )
 			|| (int) ( $next['order_id'] ?? 0 ) !== (int) $expected['order_id']
 			|| (int) ( $next['subscription_id'] ?? 0 ) !== (int) $row_id
 			|| (int) ( $expected['expires_at'] ?? 0 ) < time()
 		) {
 			return false;
+		}
+		$checkout = $this->orders_repository->retrieve( $expected['order_id'] );
+		$marker   = $this->get_scheduled_replacement_id( $checkout, $member_id, $row_id );
+		if ( '' === $marker || ( $expected['replacement_id'] ?? '' ) !== $marker ) {
+			return false;
+		}
+		// A paid one-time plan has no PayPal subscription left to confirm.
+		if ( 'paid' === ( $checkout['order_type'] ?? '' ) ) {
+			return true;
 		}
 		$replacement = $this->get_scheduled_subscription_details( $marker );
 		if ( is_wp_error( $replacement ) ) {
@@ -5267,6 +5516,34 @@ class NewPaypalService {
 			return new WP_Error( 'paypal_missing_status', 'PayPal replacement status could not be verified.' );
 		}
 		return 'ACTIVE' === strtoupper( $replacement['status'] );
+	}
+
+	/**
+	 * PayPal reference of what replaces the plan in a scheduled change, empty while there is none.
+	 *
+	 * A subscription plan is replaced by the PayPal subscription created for it, a one-time plan by its paid PayPal order.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $checkout  Local order of the scheduled change.
+	 * @param int   $member_id Member ID.
+	 * @param int   $row_id    Local subscription ID.
+	 *
+	 * @return string
+	 */
+	private function get_scheduled_replacement_id( $checkout, $member_id, $row_id ) {
+		if ( 'paid' !== ( $checkout['order_type'] ?? '' ) ) {
+			return (string) get_user_meta( $member_id, self::SCHEDULED_SUBSCRIPTION_META_PREFIX . $row_id, true );
+		}
+
+		$status = $checkout['status'] ?? '';
+		// A captured order still pending counts, unless that capture has since been refunded or held for review.
+		$is_paid = 'completed' === $status
+			|| ( 'pending' === $status
+				&& '' !== $this->get_order_checkout_meta( $checkout['ID'], self::SCHEDULED_CAPTURE_META )
+				&& '' === $this->get_order_checkout_meta( $checkout['ID'], self::CAPTURE_REVIEW_META ) );
+
+		return $is_paid ? $this->get_order_checkout_meta( $checkout['ID'], 'urm_paypal_order_id' ) : '';
 	}
 
 	/** Show actionable cancellation failures to site administrators. */
@@ -5319,17 +5596,17 @@ class NewPaypalService {
 			$next     = json_decode( get_user_meta( $member_id, 'urm_next_subscription_data', true ), true );
 			$old      = json_decode( get_user_meta( $member_id, 'urm_previous_subscription_data', true ), true );
 			$order    = json_decode( get_user_meta( $member_id, 'urm_previous_order_data', true ), true );
-			$marker   = get_user_meta( $member_id, self::SCHEDULED_SUBSCRIPTION_META_PREFIX . $subscription_id, true );
 			$row      = $this->subscription_repository->retrieve( $subscription_id );
 			$checkout = $this->orders_repository->retrieve( $next['order_id'] ?? 0 );
-			if ( empty( $marker ) || empty( $next['delayed_until'] ) || empty( $checkout )
+			$marker   = $this->get_scheduled_replacement_id( $checkout, $member_id, $subscription_id );
+			if ( '' === $marker || empty( $next['delayed_until'] ) || empty( $checkout )
 				|| (int) ( $row['user_id'] ?? 0 ) !== (int) $member_id
 				|| (int) ( $next['subscription_id'] ?? 0 ) !== (int) $subscription_id
 				|| (int) ( $checkout['subscription_id'] ?? 0 ) !== (int) $subscription_id
 				|| (int) ( $checkout['user_id'] ?? 0 ) !== (int) $member_id
 				|| (int) ( $checkout['item_id'] ?? 0 ) !== (int) ( $next['membership'] ?? 0 )
 				|| 'paypal' !== ( $checkout['payment_method'] ?? '' )
-				|| ! $this->is_paypal_subscription_active( $marker )
+				|| ( 'paid' !== ( $checkout['order_type'] ?? '' ) && ! $this->is_paypal_subscription_active( $marker ) )
 			) {
 				return false;
 			}
@@ -5339,12 +5616,18 @@ class NewPaypalService {
 			if ( $marker === $old['subscription_id'] || (string) ( $row['subscription_id'] ?? '' ) !== (string) $old['subscription_id'] ) {
 				return false;
 			}
+			// The newest order need not be the one that bills this subscription.
+			$order = $this->get_gateway_order( $old, $this->get_replaced_order( $old, $order ) );
 			if ( 'paypal' !== ( $order['payment_method'] ?? '' ) ) {
 				$result = ( new SubscriptionService() )->cancel_subscription( $order, $old, true );
 				return ! empty( $result['status'] );
 			}
 			$options = $this->get_paypal_rest_credentials();
 			$details = $this->get_paypal_subscription( $old['subscription_id'], $options );
+			// The check before payment counts "not found" as stopped, so this has to as well.
+			if ( is_wp_error( $details ) && 0 === strpos( $old['subscription_id'], 'I-' ) && \WP_Http::NOT_FOUND === ( $details->get_error_data()['status'] ?? 0 ) ) {
+				return true;
+			}
 			if ( is_wp_error( $details ) || empty( $details['status'] ) ) {
 				return false;
 			}
@@ -5400,25 +5683,6 @@ class NewPaypalService {
 			$payload,
 			$paypal_options
 		);
-	}
-
-	/**
-	 * Extract capture id from order response.
-	 *
-	 * @param array $capture_response
-	 *
-	 * @return string
-	 */
-	private function extract_capture_id_from_order_response( $capture_response ) {
-		if ( ! empty( $capture_response['purchase_units'][0]['payments']['captures'][0]['id'] ) ) {
-			return sanitize_text_field( $capture_response['purchase_units'][0]['payments']['captures'][0]['id'] );
-		}
-
-		if ( ! empty( $capture_response['id'] ) ) {
-			return sanitize_text_field( $capture_response['id'] );
-		}
-
-		return '';
 	}
 
 	/**
@@ -6815,6 +7079,12 @@ class NewPaypalService {
 			$order = $this->orders_repository->get_pending_order_for_item( $subscription_id, $subscription_row['item_id'] );
 
 			if ( empty( $order ) ) {
+				++$count_skipped;
+				continue;
+			}
+
+			// A captured payment held for review is for an admin to settle.
+			if ( '' !== $this->get_order_checkout_meta( $order['ID'], self::CAPTURE_REVIEW_META ) ) {
 				++$count_skipped;
 				continue;
 			}

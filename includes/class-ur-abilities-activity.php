@@ -14,6 +14,9 @@ defined( 'ABSPATH' ) || exit;
 
 /** Writes one log line for every AI action and hands each entry to a hook. */
 class UR_Abilities_Activity {
+
+	/** Option that counts AI calls per ability, for usage tracking. */
+	const USAGE_OPTION = 'user_registration_ai_usage';
 	/** Log source, as listed in Tools, Logs. Like every plugin log, it is written only while Enable Log is on. */
 	const SOURCE = 'user-registration-ai';
 
@@ -168,6 +171,7 @@ class UR_Abilities_Activity {
 		);
 
 		self::note_call( $row );
+		self::count_usage( $row );
 
 		if ( function_exists( 'ur_get_logger' ) ) {
 			// A mistake the AI can fix, such as an unknown id, is a warning. Only a real fault is an error.
@@ -186,6 +190,68 @@ class UR_Abilities_Activity {
 		 *                   holds no member details.
 		 */
 		do_action( 'user_registration_ai_activity_logged', $row );
+	}
+
+	/**
+	 * Count calls per ability for usage tracking. Only on sites that allow tracking, and only names and numbers.
+	 *
+	 * Totals are running totals: the tracking API keeps just the latest report of a site, so a reset would lose them.
+	 *
+	 * @param array $row The entry.
+	 */
+	private static function count_usage( $row ) {
+		// A preview changes nothing. The confirmed run is counted.
+		if ( 'preview' === $row['outcome'] || '' === $row['ability'] || ! ur_option_checked( 'user_registration_allow_usage_tracking', false ) ) {
+			return;
+		}
+
+		self::with_usage_lock(
+			function () use ( $row ) {
+				// Another request may have saved counts or turned tracking off since this one loaded its options.
+				foreach ( array( self::USAGE_OPTION, 'user_registration_allow_usage_tracking', 'alloptions', 'notoptions' ) as $key ) {
+					wp_cache_delete( $key, 'options' );
+				}
+
+				if ( ! ur_option_checked( 'user_registration_allow_usage_tracking', false ) ) {
+					return;
+				}
+
+				$usage  = get_option( self::USAGE_OPTION );
+				$usage  = is_array( $usage ) ? $usage : array( 'since' => time() );
+				$bucket = 'success' === $row['outcome'] ? 'calls' : 'failed';
+
+				$usage[ $bucket ][ $row['ability'] ] = 1 + (int) ( $usage[ $bucket ][ $row['ability'] ] ?? 0 );
+
+				update_option( self::USAGE_OPTION, $usage, false );
+			}
+		);
+	}
+
+	/**
+	 * Run a change to the usage counts while no other request is changing them.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param callable $callback The change.
+	 * @return bool False when the lock was not free in time, so nothing ran.
+	 */
+	public static function with_usage_lock( $callback ) {
+		global $wpdb;
+
+		// Lock names are shared by every database on the server.
+		$lock = 'ur_ai_usage_' . md5( $wpdb->dbname . $wpdb->prefix );
+
+		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 3 )', $lock ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			return false;
+		}
+
+		try {
+			$callback();
+		} finally {
+			$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+
+		return true;
 	}
 
 	/**

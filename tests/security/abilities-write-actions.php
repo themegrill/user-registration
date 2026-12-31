@@ -153,6 +153,7 @@ $changing = array_filter(
 	}
 );
 security_assert( isset( $levels['user-registration/create-content-rule'], $levels['user-registration/update-setting'], $levels['user-registration/set-form-layout'] ), 'The new areas and abilities are part of the registration' );
+security_assert( isset( $levels['user-registration/set-form-status'], $levels['user-registration/embed-form'], $levels['user-registration/set-field-conditional-logic'] ) && 'delete' === $levels['user-registration/trash-form'][1], 'Forms can be published, added to a page, given conditional logic and trashed' );
 
 // Allow changes hides every changing ability until it is on.
 $at_off    = register_at( 'off' );
@@ -362,3 +363,207 @@ security_assert( false !== strpos( $urcr_src, "wp_kses_post( \$action['message']
 // Buttons in a restriction message are the existing smart tags, not links.
 $urcr_tags = str_replace( "\r\n", "\n", file_get_contents( dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-abilities.php' ) );
 security_assert( 3 === substr_count( $urcr_tags, '{{sign_up}} and {{log_in}}' ) && false !== strpos( $urcr_tags, 'text="Join now"' ), 'The message field and both rule abilities point to the sign up and log in smart tags and say not to write links' );
+
+function get_post_meta( $id, $key ) {
+	return $GLOBALS['post_meta'][ $key ] ?? '';
+}
+function get_posts( $args = array() ) {
+	$type = $args['post_type'] ?? '';
+	if ( 'user_registration' === $type ) {
+		return array( 2 );
+	}
+	return 'ur_pro_popup' === $type ? ( $GLOBALS['popups'] ?? array() ) : ( $GLOBALS['access_rules'] ?? array() );
+}
+if ( ! function_exists( 'sanitize_text_field' ) ) {
+	function sanitize_text_field( $value ) {
+		return (string) $value;
+	}
+}
+
+// Form guards: no conditional logic on the account fields, no shortcode on builder pages, widgets count as "in use".
+$forms_file   = 'includes/class-ur-abilities-forms.php';
+$actions_file = 'includes/class-ur-abilities-form-actions.php';
+
+// phpcs:ignore Squiz.PHP.Eval.Discouraged
+eval(
+	'class UserRegistrationConditionalLogic {}'
+	. 'class Form_Guard_Harness {'
+	. 'private static function form_layout() { return array( "rows" => array( array( array( (object) array( "field_key" => $GLOBALS["field_key"] ) ) ) ) ); }'
+	. 'private static function find_field() { return array( 0, 0, 0 ); }'
+	. 'private static function field_names() { return array( "other" ); }'
+	. 'private static function form() { return (object) array( "ID" => 1, "post_status" => "publish" ); }'
+	. 'private static function choices() { return $GLOBALS["choices"] ?? array(); }'
+	. 'private static function shows_form( $content ) { return "" !== $content; }'
+	. 'public static ' . security_function( $forms_file, 'conditional_logic_change' )
+	. 'public static ' . security_function( $actions_file, 'embed_target' )
+	. 'public static ' . security_function( $actions_file, 'unused_form' )
+	. '}'
+);
+
+$rule = array(
+	'form_id'    => 1,
+	'field_name' => 'target',
+	'rules'      => array(
+		array(
+			'field_name' => 'other',
+			'operator'   => 'not_empty',
+		),
+	),
+);
+foreach ( array( 'user_email', 'user_pass', 'user_login', 'user_confirm_password' ) as $field_key ) {
+	$GLOBALS['field_key'] = $field_key;
+	security_assert( is_wp_error( Form_Guard_Harness::conditional_logic_change( $rule ) ), $field_key . ' takes no conditional logic' );
+}
+$GLOBALS['field_key'] = 'text';
+security_assert( ! is_wp_error( Form_Guard_Harness::conditional_logic_change( $rule ) ), 'Another field takes conditional logic' );
+
+$GLOBALS['choices'] = array( 'NP', 'IN' );
+$country_rule       = $rule;
+
+$country_rule['rules'][0] = array(
+	'field_name' => 'other',
+	'operator'   => 'is',
+	'value'      => 'Nepal',
+);
+security_assert( is_wp_error( Form_Guard_Harness::conditional_logic_change( $country_rule ) ), 'A value the form never sends is refused' );
+unset( $GLOBALS['choices'] );
+
+$GLOBALS['rule_posts'][5] = (object) array(
+	'ID'          => 5,
+	'post_type'   => 'page',
+	'post_status' => 'publish',
+	'post_title'  => 'Join',
+);
+$GLOBALS['caps']          = array( 'edit_post' );
+$GLOBALS['post_meta']     = array( '_elementor_edit_mode' => 'builder' );
+$embed                    = array(
+	'form_id' => 1,
+	'page_id' => 5,
+);
+$refused                  = Form_Guard_Harness::embed_target( $embed );
+security_assert( is_wp_error( $refused ) && 'ur_abilities_page_builder' === $refused->get_error_code(), 'A page builder page is refused' );
+
+// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test double.
+$GLOBALS['wpdb']    = new class() {
+	public $posts = 'wp_posts';
+	public function __call( $name, $args ) {
+		return 'get_results' === $name ? array() : $args[0];
+	}
+};
+$GLOBALS['options'] = array( 'widget_block' => array( 2 => array( 'content' => '[user_registration_form id="1"]' ) ) );
+$used               = Form_Guard_Harness::unused_form( (object) array( 'ID' => 1 ) );
+security_assert( is_wp_error( $used ) && 'ur_abilities_form_in_use' === $used->get_error_code(), 'A form shown in a widget is in use' );
+
+$GLOBALS['options'] = array();
+$GLOBALS['popups']  = array(
+	(object) array(
+		'post_title'   => 'Join popup',
+		'post_content' => '{"popup_type":"registration","popup_status":"1","form":"1"}',
+	),
+);
+$used               = Form_Guard_Harness::unused_form( (object) array( 'ID' => 1 ) );
+security_assert( is_wp_error( $used ) && 'ur_abilities_form_in_use' === $used->get_error_code(), 'A form used by a popup is in use' );
+security_assert( ! is_wp_error( Form_Guard_Harness::unused_form( (object) array( 'ID' => 4 ) ) ), 'A popup for another form does not block' );
+
+$GLOBALS['popups']  = array();
+$GLOBALS['options'] = array( 'user_registration_woocommerce_settings_form' => 1 );
+$used               = Form_Guard_Harness::unused_form( (object) array( 'ID' => 1 ) );
+security_assert( is_wp_error( $used ), 'The WooCommerce checkout form is in use' );
+$GLOBALS['options']      = array();
+$GLOBALS['access_rules'] = array(
+	(object) array(
+		'post_title'   => 'Members only',
+		'post_content' => '{"actions":[{"type":"ur-form","ur_form":"1"}]}',
+	),
+);
+$used                    = Form_Guard_Harness::unused_form( (object) array( 'ID' => 1 ) );
+security_assert( is_wp_error( $used ), 'A form shown by a content rule is in use' );
+
+if ( ! function_exists( 'wp_strip_all_tags' ) ) {
+	function wp_strip_all_tags( $text ) {
+		return strip_tags( $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Test double.
+	}
+}
+eval( 'class Choices_Harness { public static ' . security_function( $forms_file, 'choices' ) . '}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Runs the real method body.
+$options = array(
+	(object) array(
+		'label' => 'Small',
+		'value' => '5',
+	),
+	'Plain',
+);
+$priced  = (object) array( 'general_setting' => (object) array( 'options' => $options ) );
+security_assert( array( '5', 'Plain' ) === Choices_Harness::choices( $priced ), 'Choices are the values the form submits' );
+$image = (object) array(
+	'general_setting' => (object) array(
+		'image_choice'  => '1',
+		'image_options' => array( array( 'label' => 'Cat' ), array( 'label' => 'Dog' ) ),
+	),
+);
+security_assert( array( '0', '1' ) === Choices_Harness::choices( $image ), 'Image choices are listed by option number' );
+security_assert( array( 'checked', 'unchecked' ) === Choices_Harness::choices( (object) array( 'field_key' => 'privacy_policy' ) ), 'A consent box sends checked or unchecked' );
+
+if ( ! function_exists( 'absint' ) ) {
+	function absint( $value ) {
+		return abs( (int) $value );
+	}
+}
+$sale = static function ( $key ) {
+	return (object) array(
+		'field_key'       => $key,
+		'general_setting' => (object) array(
+			'selling_price' => '1',
+			'image_choice'  => 'multiple_choice' === $key ? '1' : '',
+			'options'       => array(
+				(object) array(
+					'label'      => 'Gold',
+					'value'      => '20',
+					'sell_value' => '9.99',
+				),
+			),
+		),
+	);
+};
+security_assert( array( '9.99' ) === Choices_Harness::choices( $sale( 'multiple_choice' ) ), 'Priced choices list the selling price, images or not' );
+security_assert( array( '9' ) === Choices_Harness::choices( $sale( 'subscription_plan' ) ), 'Subscription Plan drops the decimals' );
+
+eval( 'class Block_Harness { public static ' . security_function( $actions_file, 'has_form_block' ) . '}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Runs the real method body.
+$selector = array(
+	array(
+		'blockName'   => 'user-registration/form-selector',
+		'attrs'       => array( 'formId' => '5' ),
+		'innerBlocks' => array(),
+	),
+);
+security_assert( Block_Harness::has_form_block( $selector, 5 ), 'The Form Selector block counts as showing the form' );
+
+// The search itself has to return a Form Selector page, not only recognise one.
+// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test double.
+$GLOBALS['wpdb']         = new class() {
+	public $posts = 'wp_posts';
+	public function esc_like( $text ) {
+		return $text; }
+	public function prepare( $sql, ...$likes ) {
+		return $likes; }
+	public function get_results( $likes ) {
+		$content = '<!-- wp:user-registration/form-selector {"formId":"5"} /-->';
+
+		foreach ( $likes as $like ) {
+			if ( false !== strpos( $content, trim( $like, '%' ) ) ) {
+				return array(
+					(object) array(
+						'post_title'   => 'Old page',
+						'post_content' => $content,
+					),
+				);
+			}
+		}
+
+		return array();
+	}
+};
+$GLOBALS['options']      = array();
+$GLOBALS['popups']       = array();
+$GLOBALS['access_rules'] = array();
+security_assert( is_wp_error( Form_Guard_Harness::unused_form( (object) array( 'ID' => 5 ) ) ), 'A Form Selector page is found' );
+

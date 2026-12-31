@@ -60,9 +60,21 @@ function add_filter( $hook, $callback, $priority = 10 ) {
 	$GLOBALS['filters'][ $hook ][] = $callback; }
 
 $core = 'modules/content-restriction/functions-urcr-core.php';
+// The real message sanitiser; with no HTML-tag shortcodes in these cases the core helper passes text through.
+if ( ! function_exists( 'do_shortcodes_in_html_tags' ) ) {
+	function do_shortcodes_in_html_tags( $content ) {
+		return $content; }
+}
+if ( ! function_exists( 'wp_kses_post' ) ) {
+	eval( 'function wp_kses_post( $value ) { return $value; }' );
+}
+$GLOBALS['shortcode_tags'] = $GLOBALS['shortcode_tags'] ?? array();
+eval( security_function( 'modules/content-restriction/functions-urcr-core.php', 'urcr_sanitize_restriction_message' ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 eval( security_function( $core, 'urcr_is_access_rule_enabled' ) );
 eval( security_function( $core, 'urcr_is_action_specified' ) );
 eval( security_function( $core, 'urcr_is_target_post' ) );
+eval( security_function( $core, 'urcr_uses_legacy_restrict_rules' ) );
+eval( security_function( $core, 'urcr_is_rule_neutral' ) );
 
 $frontend = 'modules/content-restriction/class-urcr-frontend.php';
 eval(

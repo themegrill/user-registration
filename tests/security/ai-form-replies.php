@@ -128,7 +128,7 @@ function is_wp_error( $thing ) {
 function urcr_get_membership_rule_data( $id ) {
 	return $GLOBALS['rules'][ $id ]; }
 function urcr_create_or_update_membership_rule( $id, $data ) {
-	security_assert( ! empty( $data['keep_enabled'] ), 'Putting a rule back does not turn it on' );
+	security_assert( false === $data['access_rule_data']['enabled'], 'Putting a rule back does not turn it on' );
 	$GLOBALS['rules'][ $id ] = $data['access_rule_data'];
 }
 class URCR_Abilities {
