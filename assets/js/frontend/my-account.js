@@ -203,9 +203,9 @@ jQuery(function ($) {
 		 * Displays Logout popup.
 		 */
 		handle_user_logout: function () {
-			$("#user-registration").on(
+			$(document).on(
 				"click",
-				"a.ur-logout, a.urcma-users-logout",
+				".user-registration-MyAccount-navigation a.ur-logout, .user-registration-MyAccount-navigation a.urcma-users-logout, .user-registration-MyAccount-content a.ur-logout, .user-registration-MyAccount-content a.urcma-users-logout",
 				function (e) {
 					e.preventDefault();
 					e.stopPropagation();

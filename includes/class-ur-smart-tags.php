@@ -526,6 +526,7 @@ class UR_Smart_Tags {
 						if ( is_array( $meta ) && ! empty( $meta[1][0] ) ) {
 							$key     = $meta[1][0];
 							$value   = get_post_meta( get_the_ID(), $key, true );
+							$value   = is_scalar( $value ) ? (string) $value : '';
 							$value   = self::strip_value_shortcodes( wp_kses_post( $value ) );
 							$value   = str_replace( array( '{', '}' ), array( '&#123;', '&#125;' ), $value );
 							$content = str_replace( '{{' . $tag . '}}', $value, $content );
@@ -542,7 +543,8 @@ class UR_Smart_Tags {
 					case 'author_name':
 						$author  = get_the_author_meta( 'display_name' );
 						$author  = self::strip_value_shortcodes( $author );
-						$content = str_replace( '{{' . $other_tag . '}}', esc_html( $author ), $content );
+						$author  = str_replace( array( '{', '}' ), array( '&#123;', '&#125;' ), esc_html( $author ) );
+						$content = str_replace( '{{' . $other_tag . '}}', $author, $content );
 						break;
 					case 'unique_id':
 						/**

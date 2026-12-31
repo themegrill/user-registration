@@ -17,7 +17,7 @@ test("Logout labels remain text and unrelated post links are ignored @fresh @sec
 	const errors: string[] = [];
 	page.on("pageerror", (error) => errors.push(error.message));
 	await page.setContent(
-		'<a id="post-link" class="ur-logout" href="#post">Post link</a><div id="user-registration"><a id="logout" class="ur-logout" href="#logged-out">Sign out</a><a id="custom-logout" class="urcma-users-logout" href="#custom-logged-out">Custom logout</a></div>'
+		'<div id="user-registration"><a id="earlier-link" class="ur-logout" href="#earlier">Earlier link</a></div><a id="post-link" class="ur-logout" href="#post">Post link</a><div id="user-registration"><nav class="user-registration-MyAccount-navigation"><a id="custom-logout" class="urcma-users-logout" href="#custom-logged-out">Custom logout</a></nav><div class="user-registration-MyAccount-content"><a id="logout" class="ur-logout" href="#logged-out">Sign out</a></div></div>'
 	);
 	await page.addScriptTag({
 		path: path.join(root, "node_modules/jquery/dist/jquery.js")
@@ -35,6 +35,9 @@ test("Logout labels remain text and unrelated post links are ignored @fresh @sec
 	await page.addScriptTag({
 		path: path.join(root, "assets/js/frontend/my-account.js")
 	});
+
+	await page.locator("#earlier-link").click();
+	await expect(page.locator(".swal2-popup")).toHaveCount(0);
 
 	await page.locator("#post-link").click();
 	await expect(page.locator(".swal2-popup")).toHaveCount(0);

@@ -150,5 +150,14 @@ security_assert( false === strpos( do_shortcode( $meta_html ), 'EXECUTED' ), 'Po
 security_assert( '' === $smart->process( '{{post_meta}}' ), 'A post-meta tag without a key leaves no braces' );
 $GLOBALS['post_values']['vhnote'] = '<strong>Ordinary text</strong>';
 security_assert( '<strong>Ordinary text</strong>' === $smart->process( '{{post_meta key=vhnote}}' ), 'Allowed post-meta formatting remains supported' );
+$GLOBALS['post_values']['vhnote'] = array( 'nested' => 'value' );
+security_assert( '' === $smart->process( '{{post_meta key=vhnote}}' ), 'Non-scalar post-meta resolves to empty string without warnings' );
+$GLOBALS['author_value'] = '{{post_title}}';
+$author_nested           = $smart->process( '<img src="x" alt="{{author_name}}">' );
+security_assert( false === strpos( $author_nested, '{{' ), 'Author names cannot inject another smart tag' );
+security_assert( $author_nested === $smart->process( $author_nested ), 'Nested template processing leaves author_name data unchanged' );
+$GLOBALS['author_value'] = '{{post_meta key=vhnote}}';
+$author_meta_nested      = $smart->process( '{{author_name}}' );
+security_assert( false === strpos( $author_meta_nested, '{{' ) && $author_meta_nested === $smart->process( $author_meta_nested ), 'Author names cannot chain into post_meta on a second pass' );
 
 echo $GLOBALS['checks'] . " assertions passed\n";
