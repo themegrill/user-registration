@@ -2,11 +2,8 @@ name: User Registration QA Automation
 
 on:
   pull_request:
+    # A label approves only the commit it was added on. Re-add it to test a newer one.
     types:
-      - opened
-      - reopened
-      - synchronize
-      - ready_for_review
       - labeled
     branches:
       - develop
@@ -29,13 +26,8 @@ jobs:
     if: >
       github.event.pull_request.draft == false &&
       (
-        github.event.action != 'labeled' ||
         github.event.label.name == 'qa-needed' ||
         github.event.label.name == 'final-qa'
-      ) &&
-      (
-        contains(github.event.pull_request.labels.*.name, 'qa-needed') ||
-        contains(github.event.pull_request.labels.*.name, 'final-qa')
       )
     # Job-level so a skipped run never cancels a QA run that is in progress.
     # One shared QA site: queue runs so one PR never deploys over another PR's test run.
