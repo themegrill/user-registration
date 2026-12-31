@@ -540,7 +540,8 @@ class UR_Smart_Tags {
 					case 'author_name':
 						$author  = get_the_author_meta( 'display_name' );
 						$author  = self::strip_value_shortcodes( $author );
-						$content = str_replace( '{{' . $other_tag . '}}', sanitize_text_field( $author ), $content );
+						$author  = str_replace( array( '{', '}' ), array( '&#123;', '&#125;' ), esc_html( $author ) );
+						$content = str_replace( '{{' . $other_tag . '}}', $author, $content );
 						break;
 					case 'unique_id':
 						/**

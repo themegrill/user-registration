@@ -3,6 +3,7 @@
 Run a case from the plugin root with `php tests/security/<case>.php`.
 The smart-tag case additionally needs an unpacked WordPress core directory:
 `php tests/security/smart-tags.php /path/to/wordpress`.
+So does `php tests/security/smart-tag-text-values.php /path/to/wordpress`.
 No WordPress site or database is booted. Upload tests require SimpleXML and write
 only their own temporary fixture directory. Tests fail on unexpected PHP warnings.
 

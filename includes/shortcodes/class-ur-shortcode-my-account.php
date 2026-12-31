@@ -413,6 +413,8 @@ class UR_Shortcode_My_Account {
 							rawurldecode( wp_unslash( $_GET['message'] ) )
 						)
 					);
+					// Show braces in the message as typed.
+					$error_message = str_replace( array( '{', '}' ), array( '&#123;', '&#125;' ), $error_message );
 				}
 
 				if ( ! empty( $error_message ) ) {

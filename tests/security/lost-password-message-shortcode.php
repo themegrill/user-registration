@@ -54,3 +54,6 @@ foreach ( $inputs as $label => $input ) {
 
 $messages = queued_error_messages( 'Please try again.' );
 security_assert( array( 'Please try again.' ) === $messages, 'A normal error message is queued unchanged' );
+
+$messages = queued_error_messages( 'Choose {one} or {{another}} option.' );
+security_assert( array( 'Choose &#123;one&#125; or &#123;&#123;another&#125;&#125; option.' ) === $messages, 'Braces in a message are shown as typed' );

@@ -210,11 +210,12 @@ jQuery(function ($) {
 					e.preventDefault();
 					e.stopPropagation();
 					var $this = $(this);
+					var label = $this.text();
 
 					swal.fire({
-						title: $this.text().trim() + "?",
+						titleText: label.trim() + "?",
 						html: user_registration_params.logout_popup_text,
-						confirmButtonText: $this.text(),
+						confirmButtonText: $("<div>").text(label).html(),
 						confirmButtonColor: "#F25656",
 						showConfirmButton: true,
 						showCancelButton: true,
