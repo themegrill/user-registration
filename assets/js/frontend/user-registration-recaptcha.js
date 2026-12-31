@@ -437,7 +437,8 @@ var ur_refresh_form_captcha = function ($form) {
  * @param {Object} $form jQuery object for the login form.
  */
 var ur_reset_login_captcha = function ($form) {
-	var $node = $form.find("#node_recaptcha_login");
+	// Not looked up by node id: the Pro login popup renames it.
+	var $node = $form.find("[id='ur-recaptcha-node']").children().first();
 
 	if (!$node.is(".g-recaptcha, .g-recaptcha-hcaptcha")) {
 		ur_refresh_form_captcha($form);
@@ -1272,7 +1273,7 @@ function request_recaptcha_token() {
 	}
 
 	var node_recaptcha_login = jQuery(".ur-frontend-form").find(
-		"form.login #ur-recaptcha-node #node_recaptcha_login.g-recaptcha-v3"
+		"form.login #ur-recaptcha-node .g-recaptcha-v3"
 	).length;
 	if (node_recaptcha_login !== 0) {
 		grecaptcha.ready(function () {

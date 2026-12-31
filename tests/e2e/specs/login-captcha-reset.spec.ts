@@ -58,14 +58,18 @@ const cases = [
 	}
 ];
 
-async function loadLoginForm(page: Page, captcha: (typeof cases)[number]) {
+async function loadLoginForm(
+	page: Page,
+	node: string,
+	captcha: (typeof cases)[number]
+) {
 	// The script's own loaders request the provider SDKs; answer with nothing.
 	await page.route("**/*", (route) =>
 		route.fulfill({ contentType: "text/javascript", body: "" })
 	);
 	await page.setContent(
 		`<div class="ur-frontend-form"><form class="login">
-      <div id="ur-recaptcha-node">${captcha.node}</div>
+      <div id="ur-recaptcha-node">${node}</div>
       <button type="button" class="ur-submit-button">Login<span></span></button>
     </form></div>`
 	);
@@ -78,7 +82,7 @@ async function loadLoginForm(page: Page, captcha: (typeof cases)[number]) {
       var ${captcha.global} = ${JSON.stringify(captcha.code)};
       window.calls = [];
       var provider = {
-        render: function () { return "widget-1"; },
+        render: function () { window.calls.push("render"); return "widget-1"; },
         reset: function (id) { window.calls.push("reset:" + id); },
         execute: function (id) { window.calls.push("execute:" + id); return Promise.resolve("token"); },
         ready: function (callback) { callback(); },
@@ -94,34 +98,57 @@ async function loadLoginForm(page: Page, captcha: (typeof cases)[number]) {
 	});
 }
 
+// The Pro login popup renames the widget node on page load.
+const variants = [
+	{ where: "", id: "node_recaptcha_login" },
+	{ where: " in a popup", id: "node_recaptcha_login_popup_1" }
+];
+
 for (const captcha of cases) {
-	test(`Failed Ajax login resets ${captcha.name} @fresh`, async ({
-		page
-	}) => {
-		await loadLoginForm(page, captcha);
+	for (const { where, id } of variants) {
+		test(`Failed Ajax login resets ${captcha.name}${where} @fresh`, async ({
+			page
+		}) => {
+			const node = captcha.node.replace("node_recaptcha_login", id);
+			await loadLoginForm(page, node, captcha);
 
-		if (captcha.onload) {
-			await page.evaluate(
-				(name) =>
-					(window as unknown as Record<string, () => void>)[name](),
-				captcha.onload
-			);
-			// The dedicated loaders render a few seconds after the page asks them to.
-			await page.waitForTimeout(6_000);
-		}
+			if (captcha.onload) {
+				await page.evaluate(
+					(name) =>
+						(window as unknown as Record<string, () => void>)[
+							name
+						](),
+					captcha.onload
+				);
+				// The dedicated loaders render a few seconds after the page asks them to.
+				await page.waitForFunction(
+					() =>
+						(window as unknown as TestWindow).calls.includes(
+							"render"
+						),
+					null,
+					{ timeout: 20_000 }
+				);
+			}
 
-		await page.evaluate(() => {
-			const w = window as unknown as TestWindow;
-			w.calls = [];
-			w.jQuery(document).trigger("user_registration_after_login_failed", [
-				w.jQuery(".ur-submit-button")
-			]);
+			await page.evaluate(() => {
+				const w = window as unknown as TestWindow;
+				w.calls = [];
+				w.jQuery(document).trigger(
+					"user_registration_after_login_failed",
+					[w.jQuery(".ur-submit-button")]
+				);
+			});
+
+			await expect
+				.poll(async () => {
+					const calls = await page.evaluate(
+						() => (window as unknown as TestWindow).calls
+					);
+					// The loaders can render a second time after the reset.
+					return calls.filter((call) => call !== "render");
+				})
+				.toEqual(captcha.expected);
 		});
-
-		await expect
-			.poll(() =>
-				page.evaluate(() => (window as unknown as TestWindow).calls)
-			)
-			.toEqual(captcha.expected);
-	});
+	}
 }
