@@ -124,6 +124,7 @@ class UR_Form_Validation extends UR_Validation {
 		$this->response_array  = $response_array;
 		$this->form_id         = $form_id;
 
+		$this->reject_list_values( $form_data );
 		$this->match_email( $form_field_data, $form_data );
 
 		// Triger validation method for user fields. Useful for custom fields validation.
@@ -161,6 +162,35 @@ class UR_Form_Validation extends UR_Validation {
 		return $valid_form_data;
 	}
 
+
+	/**
+	 * Refuse a list or object sent for a field that only ever holds text.
+	 *
+	 * Only a crafted request does this, and the email, password and URL checks would stop with a fatal error.
+	 *
+	 * @param array $form_data Submitted field data. Rejected values are emptied.
+	 */
+	private function reject_list_values( $form_data ) {
+		$text_fields = array( 'user_login', 'user_email', 'user_confirm_email', 'user_pass', 'user_confirm_password', 'user_url', 'email' );
+		$rejected    = false;
+
+		foreach ( (array) $form_data as $data ) {
+			if ( ! isset( $data->value ) || is_scalar( $data->value ) ) {
+				continue;
+			}
+
+			$params = isset( $data->extra_params ) ? (array) $data->extra_params : array();
+
+			if ( array_intersect( array( $data->field_name ?? '', $params['field_key'] ?? '' ), $text_fields ) ) {
+				$data->value = '';
+				$rejected    = true;
+			}
+		}
+
+		if ( $rejected ) {
+			$this->response_array[] = __( 'Invalid value submitted.', 'user-registration' );
+		}
+	}
 
 	/**
 	 * Validation from each field's class validation() method.
@@ -294,13 +324,14 @@ class UR_Form_Validation extends UR_Validation {
 			switch ( $field_key ) {
 				case 'user_email':
 				case 'email':
-					$form_data->value = sanitize_email( $form_data->value );
+					// A crafted request can send an array, which these sanitizers cannot take.
+					$form_data->value = is_scalar( $form_data->value ) ? sanitize_email( $form_data->value ) : '';
 					break;
 				case 'user_login':
 					$form_data->value = sanitize_user( $form_data->value );
 					break;
 				case 'user_url':
-					$form_data->value = esc_url_raw( $form_data->value );
+					$form_data->value = is_scalar( $form_data->value ) ? esc_url_raw( $form_data->value ) : '';
 					break;
 				case 'textarea':
 				case 'description':
@@ -327,7 +358,9 @@ class UR_Form_Validation extends UR_Validation {
 					$form_data->value = isset( $form_data->value ) ? $form_data->value : '';
 					break;
 				case 'checkbox':
-					$form_data->value = isset( $form_data->value ) ? wp_kses_post( $form_data->value ) : '';
+					$value = isset( $form_data->value ) ? $form_data->value : '';
+					// The browser sends a JSON string. An array is crafted, so hand the validator a value it rejects.
+					$form_data->value = is_scalar( $value ) ? wp_kses_post( $value ) : '[[]]';
 			}
 		}
 		/**

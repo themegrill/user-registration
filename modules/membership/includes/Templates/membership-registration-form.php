@@ -695,25 +695,3 @@
 	?>
 
 </div>
-
-<script type="text/javascript">
-	(function( $ ) {
-		function urToggleBankDetails() {
-			var selectedMethod = $( 'input[name="urm_payment_method"]:checked' ).val();
-			var $container     = $( '#ur-bank-details-container' );
-
-			if ( ! $container.length ) {
-				return;
-			}
-
-			if ( selectedMethod === 'bank' ) {
-				$container.show();
-			} else {
-				$container.hide();
-			}
-		}
-
-		$( document ).on( 'change', 'input[name="urm_payment_method"]', urToggleBankDetails );
-		$( document ).ready( urToggleBankDetails );
-	})( jQuery );
-</script>

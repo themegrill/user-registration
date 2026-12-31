@@ -536,6 +536,27 @@ if ( ! function_exists( 'check_membership_field_in_form' ) ) {
 	}
 }
 
+if ( ! function_exists( 'urm_has_submitted_plan' ) ) {
+	/**
+	 * Whether the validated signup data names a membership plan.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param array $valid_form_data Validated form data.
+	 *
+	 * @return bool
+	 */
+	function urm_has_submitted_plan( $valid_form_data ) {
+		foreach ( $valid_form_data as $data ) {
+			if ( isset( $data->extra_params['field_key'] ) && 'membership' === $data->extra_params['field_key'] && ! empty( $data->value ) && absint( $data->value ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+}
+
 if ( ! function_exists( 'urm_get_renewal_behaviour' ) ) {
 	/**
 	 * Get the renewal behaviour a subscription was created or last renewed under.
@@ -569,6 +590,26 @@ if ( ! function_exists( 'urm_save_renewal_behaviour' ) ) {
 		}
 
 		update_user_meta( absint( $member_id ), 'urm_renewal_behaviour_' . absint( $subscription_id ), 'manual' === get_option( 'user_registration_renewal_behaviour', 'automatic' ) ? 'manual' : 'automatic' );
+	}
+}
+
+if ( ! function_exists( 'urm_get_order_team_id' ) ) {
+	/**
+	 * Get the team ID stored on an order by the server when the order was created.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array|false $order Member order row.
+	 * @return int Team ID, 0 when the order has none or the Team module is off.
+	 */
+	function urm_get_order_team_id( $order ) {
+		if ( empty( $order['ID'] ) || ! ur_check_module_activation( 'team' ) ) {
+			return 0;
+		}
+
+		$meta = ( new \WPEverest\URMembership\Admin\Repositories\OrdersRepository() )->get_order_meta_by_order_id_and_meta_key( $order['ID'], 'urm_team_id' );
+
+		return absint( $meta['meta_value'] ?? 0 );
 	}
 }
 
@@ -737,7 +778,7 @@ add_filter( 'urcr_restrict_page', 'urwc_handle_shop_restriction', 10, 3 );
 
 if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 	/**
-	 * Handle WooCommerce shop page content restriction.
+	 * Handle WooCommerce shop page and product archive content restriction.
 	 *
 	 * @since x.x.x
 	 *
@@ -748,8 +789,9 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 	 * @return bool
 	 */
 	function urwc_handle_shop_restriction( $handled, $access_rule, $post ) {
+		static $applied = false;
 
-		if ( ! function_exists( 'is_shop' ) || ( ! is_shop() && ! is_post_type_archive( 'product' ) ) ) {
+		if ( ! function_exists( 'is_shop' ) || ( ! is_shop() && ! is_post_type_archive( 'product' ) && ! is_product_taxonomy() ) ) {
 			return $handled;
 		}
 
@@ -790,6 +832,12 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 			}
 		}
 
+		// A redirect exits above, so it still wins; Whole Site and Shop page message rules can both land here, queue it once.
+		if ( $applied ) {
+			return true;
+		}
+		$applied = true;
+
 		global $wp_query;
 		if ( $wp_query instanceof WP_Query ) {
 			$wp_query->posts         = array();
@@ -807,7 +855,8 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 		remove_all_actions( 'woocommerce_after_shop_loop_item' );
 		remove_all_actions( 'woocommerce_after_shop_loop' );
 
-		add_action( 'woocommerce_no_products_found', 'ob_start', 0 );
+		// Seen on Astra: the hook passes an empty string, which ob_start() would take as its output callback.
+		add_action( 'woocommerce_no_products_found', 'ob_start', 0, 0 );
 		add_action( 'woocommerce_no_products_found', 'ob_end_clean', PHP_INT_MAX, 0 );
 
 		add_action(
@@ -822,6 +871,7 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 			: get_option( 'user_registration_content_restriction_message', '' );
 
 		$message = apply_filters( 'user_registration_process_smart_tags', $message );
+		$message = urcr_sanitize_restriction_message( $message ); // Before shortcodes render, their markup is trusted.
 
 		$message = do_shortcode( $message );
 
@@ -841,9 +891,10 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 					urcr_get_template(
 						'base-restriction-template.php',
 						array(
-							'message'    => $message_to_display,
-							'login_url'  => $login_url,
-							'signup_url' => $signup_url,
+							'message'           => $message_to_display,
+							'message_sanitized' => true,
+							'login_url'         => $login_url,
+							'signup_url'        => $signup_url,
 						)
 					);
 				} else {

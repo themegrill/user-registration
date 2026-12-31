@@ -309,7 +309,7 @@ class UR_Plugin_Status {
 						$status['errorMessage']
 					),
 				),
-				400,
+				isset( $status['statusCode'] ) ? $status['statusCode'] : 400
 			);
 		} else {
 			return new \WP_REST_Response(

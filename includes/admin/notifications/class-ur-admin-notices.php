@@ -58,6 +58,7 @@ class UR_Admin_Notices {
 		add_action( 'admin_notices', array( __CLASS__, 'php_deprecation_notice' ) );
 		add_action( 'admin_init', array( __CLASS__, 'same_membership_in_group' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'registration_disabled_notice' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'captcha_not_working_notice' ) );
 
 		/**
 		 * Render Notice with Logo and Buttons.
@@ -72,6 +73,11 @@ class UR_Admin_Notices {
 	 * @since 2.2.3
 	 */
 	public static function user_registration_install_pages_notice() {
+		// admin_init also fires for admin-ajax.php requests from low-privilege users.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
 		if (isset($_POST['user_registration_myaccount_page_id'])) { //phpcs:ignore.
 			$my_account_page = $_POST['user_registration_myaccount_page_id']; //phpcs:ignore.
 		} else {
@@ -715,8 +721,8 @@ class UR_Admin_Notices {
 
 				foreach ( $wp_filter[ $wp_notice ]->callbacks as $priority => $hooks ) {
 					foreach ( $hooks as $name => $arr ) {
-						// Always keep the registration disabled notice, it blocks every registration form.
-						if ( is_string( $name ) && false !== strpos( $name, 'registration_disabled_notice' ) ) {
+						// Always keep the notices that say registration forms are not working as set up.
+						if ( is_string( $name ) && ( false !== strpos( $name, 'registration_disabled_notice' ) || false !== strpos( $name, 'captcha_not_working_notice' ) ) ) {
 							continue;
 						}
 
@@ -844,9 +850,95 @@ class UR_Admin_Notices {
 	}
 
 	/**
+	 * Warn admins when captcha is switched on somewhere but has no keys, so nothing is checked there.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return void
+	 */
+	public static function captcha_not_working_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$places = self::get_places_without_captcha_keys();
+
+		if ( empty( $places ) ) {
+			return;
+		}
+
+		$message  = '<strong>' . esc_html__( 'User Registration & Membership: ', 'user-registration' ) . '</strong>';
+		$message .= sprintf(
+			/* translators: 1: comma separated form names, 2: captcha settings link. */
+			__( 'Captcha is switched on but not working on: %1$s. Submissions there are not checked. <a href="%2$s">Add the captcha keys</a> to fix this.', 'user-registration' ),
+			esc_html( implode( ', ', $places ) ),
+			esc_url( admin_url( 'admin.php?page=user-registration-settings&tab=registration_login&section=captcha' ) )
+		);
+
+		echo '<div class="notice notice-warning ur-captcha-not-working-notice"><p>' . wp_kses_post( $message ) . '</p></div>';
+	}
+
+	/**
+	 * Get the names of the forms that have captcha switched on without usable keys.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string[]
+	 */
+	public static function get_places_without_captcha_keys() {
+		$site_type = get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
+		$places    = array();
+
+		// Lost password reads the site-wide type through its own filter, with no fallback.
+		if (
+			ur_string_to_bool( apply_filters( 'user_registration_lost_password_options_enable_recaptcha', false ) )
+			&& ! ur_captcha_type_has_keys( apply_filters( 'user_registration_lost_password_captcha_type', $site_type ) )
+		) {
+			$places[] = __( 'Lost password form', 'user-registration' );
+		}
+
+		// Registration and login fall back to the site-wide type, so its keys cover all of them.
+		if ( ur_captcha_type_has_keys( $site_type ) ) {
+			return $places;
+		}
+
+		if (
+			ur_option_checked( 'user_registration_login_options_enable_recaptcha', false )
+			&& ! ur_captcha_type_has_keys( get_option( 'user_registration_login_options_configured_captcha_type' ) )
+		) {
+			$places[] = __( 'Login form', 'user-registration' );
+		}
+
+		$forms = get_posts(
+			array(
+				'post_type'   => 'user_registration',
+				'post_status' => 'publish',
+				'numberposts' => -1,
+				'meta_key'    => 'user_registration_form_setting_enable_recaptcha_support', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			)
+		);
+
+		foreach ( $forms as $form ) {
+			if (
+				ur_string_to_bool( ur_get_single_post_meta( $form->ID, 'user_registration_form_setting_enable_recaptcha_support' ) )
+				&& ! ur_captcha_type_has_keys( ur_get_single_post_meta( $form->ID, 'user_registration_form_setting_configured_captcha_type' ) )
+			) {
+				$places[] = $form->post_title;
+			}
+		}
+
+		return $places;
+	}
+
+	/**
 	 * If user have same membership in multiple groupds display the notice.
 	 */
 	public static function same_membership_in_group() {
+		// admin_init also fires for admin-ajax.php requests from low-privilege users.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
 		if ( ! ur_check_module_activation( 'membership' ) ) {
 			return;
 		}

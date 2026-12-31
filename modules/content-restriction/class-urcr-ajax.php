@@ -36,7 +36,7 @@ class URCR_AJAX {
 	 */
 	public static function ajax_create_create_content_rules() {
 
-		if ( current_user_can( 'edit_posts' ) ) {
+		if ( current_user_can( 'manage_options' ) ) {
 			check_ajax_referer( 'urcr_manage_content_access_rule', 'security' );
 			if ( isset( $_POST ) ) {
 				$data = $_POST;
@@ -72,7 +72,7 @@ class URCR_AJAX {
 	 * @since 2.0.0
 	 */
 	public static function ajax_create_content_access_rule_handler() {
-		if ( current_user_can( 'publish_posts' ) ) {
+		if ( current_user_can( 'manage_options' ) ) {
 			$_nonce = isset( $_REQUEST['_wpnonce'] ) ? $_REQUEST['_wpnonce'] : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- This reads the nonce; wp_verify_nonce() checks it below. Input handling is left unchanged in this standards pass.
 
 			if ( ! wp_verify_nonce( $_nonce, 'urcr_manage_content_access_rule' ) ) {
@@ -121,7 +121,7 @@ class URCR_AJAX {
 	 * @since 2.0.0
 	 */
 	public static function ajax_save_access_rule_handler() {
-		if ( current_user_can( 'edit_posts' ) ) {
+		if ( current_user_can( 'manage_options' ) ) {
 			$_nonce = isset( $_REQUEST['_wpnonce'] ) ? $_REQUEST['_wpnonce'] : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- This reads the nonce; wp_verify_nonce() checks it below. Input handling is left unchanged in this standards pass.
 
 			if ( ! wp_verify_nonce( $_nonce, 'urcr_manage_content_access_rule' ) ) {
@@ -178,7 +178,7 @@ class URCR_AJAX {
 	 * @since 2.0.0
 	 */
 	public static function ajax_save_access_rule_as_draft_handler() {
-		if ( current_user_can( 'edit_posts' ) ) {
+		if ( current_user_can( 'manage_options' ) ) {
 			$_nonce = isset( $_REQUEST['_wpnonce'] ) ? $_REQUEST['_wpnonce'] : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- This reads the nonce; wp_verify_nonce() checks it below. Input handling is left unchanged in this standards pass.
 
 			if ( ! wp_verify_nonce( $_nonce, 'urcr_manage_content_access_rule' ) ) {
@@ -242,7 +242,12 @@ class URCR_AJAX {
 		$access_rule_data = wp_json_encode( $access_rule_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 		// Slash the JSON string so wp_insert_post() unslashing doesn't corrupt the JSON.
 		$access_rule_data = wp_slash( $access_rule_data );
-		$rule_id          = ! empty( $_POST['rule_id'] ) ? $_POST['rule_id'] : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Every caller verifies its nonce before this method runs. Unslashing and sanitization are left unchanged.
+		$rule_id          = isset( $_POST['rule_id'] ) ? absint( $_POST['rule_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Every caller verifies its nonce before this method runs.
+
+		// Only an existing access rule may be overwritten by ID.
+		if ( $rule_id && 'urcr_access_rule' !== get_post_type( $rule_id ) ) {
+			$rule_id = 0;
+		}
 
 		return apply_filters(
 			'urcr_prepared_access_rule_as_wp_post',
@@ -264,7 +269,7 @@ class URCR_AJAX {
 	 */
 	public static function ajax_enable_disable_access_rule_handler() {
 
-		if ( current_user_can( 'edit_posts' ) ) {
+		if ( current_user_can( 'manage_options' ) ) {
 
 			if ( ! isset( $_POST['rule_id'] ) || ! isset( $_POST['enabled'] ) ) {
 				wp_send_json_error();
@@ -280,11 +285,19 @@ class URCR_AJAX {
 				return;
 			}
 
-			$rule_id = $_POST['rule_id']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Input handling is left unchanged in this standards pass.
+			$rule_id = absint( $_POST['rule_id'] );
 
 			if ( ! empty( $rule_id ) ) {
 
 				$content_rule = get_post( $rule_id );
+
+				if ( ! $content_rule || 'urcr_access_rule' !== $content_rule->post_type ) {
+					wp_send_json_error(
+						array(
+							'message' => esc_html__( 'Invalid rule ID.', 'user-registration' ),
+						)
+					);
+				}
 
 				$content_rule_content = json_decode( $content_rule->post_content, true );
 
@@ -332,7 +345,7 @@ class URCR_AJAX {
 	 * @since 4.0
 	 */
 	public static function ajax_update_rule_status() {
-		if ( current_user_can( 'edit_posts' ) ) {
+		if ( current_user_can( 'manage_options' ) ) {
 			check_ajax_referer( 'urcr_manage_content_access_rule', 'security' );
 
 			$rule_id = isset( $_POST['rule_id'] ) ? absint( $_POST['rule_id'] ) : 0;
@@ -396,7 +409,7 @@ class URCR_AJAX {
 	 * @since 4.0
 	 */
 	public static function ajax_update_rule_from_viewer() {
-		if ( current_user_can( 'edit_posts' ) ) {
+		if ( current_user_can( 'manage_options' ) ) {
 			check_ajax_referer( 'urcr_manage_content_access_rule', 'security' );
 
 			$rule_id        = isset( $_POST['rule_id'] ) ? absint( $_POST['rule_id'] ) : 0;

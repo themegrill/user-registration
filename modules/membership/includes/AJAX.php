@@ -508,9 +508,33 @@ class AJAX {
 		}
 		ur_membership_verify_nonce( 'ur_membership' );
 
-		$data                   = json_decode( wp_unslash( $_POST['membership_data'] ), true ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validation and sanitization are left unchanged.
-		$post                   = get_post( $data['ID'] );
-		$post_content           = json_decode( wp_unslash( $post->post_content ), true );
+		$data = json_decode( wp_unslash( $_POST['membership_data'] ), true ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validation and sanitization are left unchanged.
+		$post = ! empty( $data['ID'] ) ? get_post( $data['ID'] ) : null;
+
+		if ( ! $post || 'ur_membership' !== $post->post_type ) {
+			wp_send_json_error(
+				array(
+					'message' => esc_html__( 'Sorry, this membership could not be found.', 'user-registration' ),
+				)
+			);
+		}
+
+		$fields       = ur_membership_get_stored_fields( $post );
+		$post_content = $fields['content'];
+
+		// Unreadable or typeless post_content: rebuild it with the type recovered from ur_membership meta.
+		if ( empty( $post_content['type'] ) ) {
+			if ( '' === $fields['type'] ) {
+				wp_send_json_error(
+					array(
+						'message' => esc_html__( 'This membership has invalid data. Please save it from the edit screen first.', 'user-registration' ),
+					)
+				);
+			}
+
+			$post_content['type'] = sanitize_text_field( $fields['type'] );
+		}
+
 		$post_content['status'] = $data['status'];
 		unset( $data['status'] );
 		$data['post_content'] = wp_json_encode( $post_content );
@@ -817,9 +841,10 @@ class AJAX {
 		$member_latest_order    = $orders_repository->get_member_orders( $member_id );
 		$has_pending_order      = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
 		$membership_process     = urm_get_membership_process( $member_id );
+		$team_id                = urm_get_order_team_id( $member_latest_order );
 		$selected_membership_id = isset( $_POST['selected_membership_id'] ) && '' !== $_POST['selected_membership_id'] ? absint( $_POST['selected_membership_id'] ) : 0;
 		$current_membership_id  = isset( $_POST['current_membership_id'] ) && '' !== $_POST['current_membership_id'] ? absint( $_POST['current_membership_id'] ) : 0;
-		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( absint( $_POST['team_id'] ) );
+		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( $team_id );
 		$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $selected_membership_id, $membership_process['multiple'] );
 		$is_renewing            = absint( $member_latest_order['item_id'] ?? 0 ) === $current_membership_id && ! empty( $membership_process['renew'] ) && in_array( $current_membership_id, $membership_process['renew'] );
 
@@ -866,6 +891,7 @@ class AJAX {
 				);
 			}
 		}
+		self::get_verified_team_id( $member_latest_order );
 		$stripe_service = new StripeService();
 
 		$update_stripe_order = $stripe_service->update_order( $_POST );
@@ -920,7 +946,7 @@ class AJAX {
 				$subscription_service           = new SubscriptionService();
 				$members_subscription_repo      = new MembersSubscriptionRepository();
 				$membership_repository          = new MembershipRepository();
-				$member_subscription            = $members_subscription_repo->get_subscription_data_by_member_and_membership_id( $member_id, $current_membership_id );
+				$member_subscription            = $members_subscription_repo->get_subscription_data_by_member_and_membership_id( $member_id, $current_membership_id, $member_latest_order['subscription_id'] ?? 0 );
 				$membership                     = $membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
 				$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
 				$membership_metas['post_title'] = $membership['post_title'];
@@ -1080,6 +1106,62 @@ class AJAX {
 	}
 
 	/**
+	 * Get the team ID that belongs to the order, and reject a request that names a different one.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array|false $order Member order row.
+	 * @return int Team ID stored on the order, 0 when it has none or the Team module is off.
+	 */
+	private static function get_verified_team_id( $order ) {
+		$team_id           = urm_get_order_team_id( $order );
+		$requested_team_id = isset( $_POST['team_id'] ) ? absint( wp_unslash( $_POST['team_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+		if ( $requested_team_id && $requested_team_id !== $team_id ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'Invalid Request.', 'user-registration' ),
+				)
+			);
+		}
+
+		return $team_id;
+	}
+
+	/**
+	 * Get the requested team ID for a renewal, only when the current member leads that team for this membership.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $member_id     Current member ID.
+	 * @param int $membership_id Membership being renewed.
+	 * @return int Team ID, 0 when none was requested.
+	 */
+	private static function get_renewable_team_id( $member_id, $membership_id ) {
+		$requested_team_id = isset( $_POST['team_id'] ) ? absint( wp_unslash( $_POST['team_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+		if ( ! $requested_team_id ) {
+			return 0;
+		}
+
+		$is_own_team = ur_check_module_activation( 'team' )
+			&& 'ur_membership_team' === get_post_type( $requested_team_id )
+			&& 'publish' === get_post_status( $requested_team_id )
+			&& absint( get_post_meta( $requested_team_id, 'urm_team_leader_id', true ) ) === absint( $member_id )
+			&& absint( get_post_meta( $requested_team_id, 'urm_membership_id', true ) ) === absint( $membership_id );
+
+		if ( ! $is_own_team ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'Invalid Request.', 'user-registration' ),
+				)
+			);
+		}
+
+		return $requested_team_id;
+	}
+
+	/**
 	 * Create stripe subscription.
 	 */
 	public static function create_stripe_subscription() {
@@ -1092,12 +1174,12 @@ class AJAX {
 		$has_pending_order   = ! empty( $member_latest_order ) && 'pending' === ( $member_latest_order['status'] ?? '' );
 
 		$membership_process     = urm_get_membership_process( $member_id );
+		$team_id                = urm_get_order_team_id( $member_latest_order );
 		$selected_membership_id = isset( $_POST['selected_membership_id'] ) && '' !== $_POST['selected_membership_id'] ? absint( $_POST['selected_membership_id'] ) : 0;
 		$current_membership_id  = isset( $_POST['current_membership_id'] ) && '' !== $_POST['current_membership_id'] ? absint( $_POST['current_membership_id'] ) : 0;
 		$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $selected_membership_id, $membership_process['multiple'] );
-		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( absint( $_POST['team_id'] ) );
+		$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $current_membership_id ] ) && empty( $team_id );
 		$is_renewing            = $has_pending_order && absint( $member_latest_order['item_id'] ?? 0 ) === $current_membership_id && ! empty( $membership_process['renew'] ) && in_array( $current_membership_id, $membership_process['renew'] );
-		$team_id                = ! empty( $_POST['team_id'] ) ? absint( $_POST['team_id'] ) : 0;
 
 		if ( ! $has_pending_order && ! $is_upgrading && ! $is_renewing && ! $is_purchasing_multiple ) {
 			wp_send_json_error(
@@ -1124,6 +1206,7 @@ class AJAX {
 				);
 			}
 		}
+		self::get_verified_team_id( $member_latest_order );
 		$stripe_service      = new StripeService();
 		$form_response       = isset( $_POST['form_response'] ) ? (array) json_decode( wp_unslash( $_POST['form_response'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 		$stripe_subscription = $stripe_service->create_subscription( $customer_id, $payment_method_id, $member_id, $is_upgrading, $team_id );
@@ -1239,7 +1322,17 @@ class AJAX {
 		$membership_details = $membership_service->get_membership_details( $membership_id );
 
 		$order_repository                      = new OrdersRepository();
-		$order_associated_with_subscription_id = $order_repository->get_order_by_subscription( $subscription_id );
+		$order_associated_with_subscription_id = $order_repository->get_order_for_subscription_membership( $subscription_id, $membership_id );
+
+		// The order must belong to this membership. A completed lower-tier order must not activate
+		// a higher-tier row. Access still requires status completed (or gateway confirmation) below.
+		if ( empty( $order_associated_with_subscription_id['item_id'] ) || absint( $order_associated_with_subscription_id['item_id'] ) !== absint( $membership_id ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'Cannot reactivate this membership. Please contact site administrator.', 'user-registration' ),
+				)
+			);
+		}
 
 		if ( ! empty( $order_associated_with_subscription_id['order_type'] ) && $order_associated_with_subscription_id['order_type'] === $membership_details['type'] ) {
 			if ( isset( $membership_details['type'] ) && 'subscription' !== $membership_details['type'] ) {
@@ -1642,7 +1735,7 @@ class AJAX {
 			$single_field = array();
 			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$user_id      = get_current_user_id();
-			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
+			$form_id      = self::get_checkout_form_id( $user_id, absint( $_POST['selected_membership_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified at the top of this handler.
 			$profile      = user_registration_form_data( $user_id, $form_id );
 
 			foreach ( $form_data as $data ) {
@@ -1878,6 +1971,64 @@ class AJAX {
 	}
 
 	/**
+	 * Resolve the registration form that governs profile fields saved at a membership checkout step.
+	 *
+	 * Follows the checkout page (`UR_Shortcodes::form()`): the account's stored form when it has a membership
+	 * field, otherwise the submitted form. A submitted form that is not a published registration form offering
+	 * the plan is ignored and the stored form is kept.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $user_id       Current member's user ID.
+	 * @param int $membership_id Plan being purchased, upgraded to or renewed.
+	 * @return int Form ID, or 0 when none applies.
+	 */
+	private static function get_checkout_form_id( $user_id, $membership_id ) {
+		$stored_form_id = absint( ur_get_form_id_by_userid( $user_id ) );
+
+		if ( $stored_form_id && check_membership_field_in_form( $stored_form_id ) ) {
+			return $stored_form_id;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by ur_membership_verify_nonce() in every calling handler.
+		$posted_form_id = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0;
+
+		if ( ! $posted_form_id || 'user_registration' !== get_post_type( $posted_form_id ) || 'publish' !== get_post_status( $posted_form_id ) ) {
+			return $stored_form_id;
+		}
+
+		return self::is_membership_offered_by_form( $posted_form_id, $membership_id ) ? $posted_form_id : $stored_form_id;
+	}
+
+	/**
+	 * Whether a form's membership field lists the given plan.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $form_id       Registration form ID.
+	 * @param int $membership_id Membership plan ID.
+	 * @return bool False when the plan is not listed or the form has no membership field.
+	 */
+	private static function is_membership_offered_by_form( $form_id, $membership_id ) {
+		foreach ( ur_get_form_fields( $form_id ) as $field ) {
+			if ( 'membership' !== $field->field_key ) {
+				continue;
+			}
+
+			// The same callback builds the plan list the form displays.
+			$args = \UR_Form_Field_Membership::get_instance()->set_args_for_membership(
+				array( 'field_key' => $field->field_key ) + (array) $field->general_setting,
+				'',
+				''
+			);
+
+			return in_array( $membership_id, array_map( 'absint', wp_list_pluck( $args['options'], 'ID' ) ), true );
+		}
+
+		return false;
+	}
+
+	/**
 	 * Add multiple membership ajax request
 	 *
 	 * @return void
@@ -1908,9 +2059,9 @@ class AJAX {
 			$single_field = array();
 			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$user_id      = get_current_user_id();
-			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
+			$form_id      = self::get_checkout_form_id( $user_id, absint( $_POST['selected_membership_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified at the top of this handler.
 
-			if ( isset( $_POST['type'] ) && 'register' === sanitize_text_field( $_POST['type'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
+			if ( $form_id && isset( $_POST['type'] ) && 'register' === sanitize_text_field( $_POST['type'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Unslashing is left unchanged.
 				update_user_meta( $user_id, 'ur_form_id', $form_id );
 			}
 
@@ -2277,7 +2428,16 @@ class AJAX {
 		$subscription_service = new SubscriptionService();
 		$selected_pg          = sanitize_text_field( $_POST['selected_pg'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Validation and unslashing are left unchanged.
 		$membership_id        = absint( $_POST['membership_id'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Validation is left unchanged.
-		$team_id              = ! empty( $_POST['team_id'] ) ? absint( $_POST['team_id'] ) : 0;
+		$team_id              = self::get_renewable_team_id( $member_id, $membership_id );
+
+		// Refuse before any profile field, order or renewal marker is written.
+		if ( ! $subscription_service->can_member_renew( $member_id, $membership_id, $team_id ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'This membership cannot be renewed right now.', 'user-registration' ),
+				)
+			);
+		}
 
 		// Get membership type for logging.
 		$members_subscription_repo = new MembersSubscriptionRepository();
@@ -2296,7 +2456,7 @@ class AJAX {
 			$single_field = array();
 			$form_data    = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitization is left unchanged.
 			$user_id      = get_current_user_id();
-			$form_id      = isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : ur_get_form_id_by_userid( $user_id );
+			$form_id      = self::get_checkout_form_id( $user_id, $membership_id );
 			$profile      = user_registration_form_data( $user_id, $form_id );
 
 			foreach ( $form_data as $data ) {
@@ -2428,7 +2588,7 @@ class AJAX {
 		}
 		wp_send_json_error(
 			array(
-				'message' => __( 'Something went wrong while cancelling membership.', 'user-registration' ),
+				'message' => $response['message'] ?? __( 'Something went wrong while cancelling membership.', 'user-registration' ),
 			)
 		);
 	}

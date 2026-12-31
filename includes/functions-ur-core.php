@@ -1578,6 +1578,118 @@ function ur_load_form_field_class( $class_key ) {
 }
 
 /**
+ * Append option keys to labels that share the same display text.
+ *
+ * Leaves unique labels unchanged so dropdowns stay uncluttered when there
+ * are no naming collisions. Non-scalar labels from filters are left alone.
+ *
+ * @param array $options Associative array of value => label.
+ * @return array
+ */
+function ur_disambiguate_duplicate_option_labels( $options ) {
+	if ( empty( $options ) || ! is_array( $options ) ) {
+		return $options;
+	}
+
+	$scalar_labels = array();
+
+	foreach ( $options as $key => $label ) {
+		if ( is_scalar( $label ) ) {
+			$scalar_labels[ $key ] = (string) $label;
+		}
+	}
+
+	if ( empty( $scalar_labels ) ) {
+		return $options;
+	}
+
+	$counts = array_count_values( $scalar_labels );
+
+	foreach ( $scalar_labels as $key => $label ) {
+		if ( isset( $counts[ $label ] ) && $counts[ $label ] > 1 ) {
+			/* translators: 1: option label, 2: option key/slug */
+			$options[ $key ] = sprintf( __( '%1$s (%2$s)', 'user-registration' ), $label, $key );
+		}
+	}
+
+	return $options;
+}
+
+/**
+ * Role list for admin select/multiselect UIs, with duplicate names disambiguated.
+ *
+ * Prefer this over ur_get_default_admin_roles() when building option labels.
+ * Auth and key checks should keep using ur_get_default_admin_roles().
+ *
+ * @return array
+ */
+function ur_get_admin_role_options() {
+	$roles = ur_get_default_admin_roles();
+
+	if ( ! is_array( $roles ) ) {
+		return array();
+	}
+
+	return ur_disambiguate_duplicate_option_labels( $roles );
+}
+
+/**
+ * Like wp_dropdown_pages(), but appends page IDs when titles collide.
+ *
+ * Scoped to this call via a temporary list_pages filter so WordPress core
+ * page dropdowns elsewhere are unaffected. Empty titles are already unique
+ * in the walker (#ID (no title)), so only non-empty colliding titles are
+ * marked here.
+ *
+ * @param array|string $args Arguments for wp_dropdown_pages().
+ * @return string HTML select markup.
+ */
+function ur_dropdown_pages( $args ) {
+	$args         = wp_parse_args( $args );
+	$args['echo'] = 0;
+
+	$pages            = get_pages( $args );
+	$duplicate_titles = array();
+
+	if ( ! empty( $pages ) ) {
+		$titles = array();
+
+		foreach ( $pages as $page ) {
+			if ( '' !== $page->post_title ) {
+				$titles[] = $page->post_title;
+			}
+		}
+
+		$counts = array_count_values( $titles );
+
+		foreach ( $counts as $title => $count ) {
+			if ( $count > 1 ) {
+				$duplicate_titles[ (string) $title ] = true;
+			}
+		}
+	}
+
+	$callback = function ( $title, $page ) use ( $duplicate_titles ) {
+		if ( isset( $duplicate_titles[ (string) $page->post_title ] ) ) {
+			/* translators: 1: page title, 2: page ID */
+			$title = sprintf( __( '%1$s (ID: %2$d)', 'user-registration' ), $title, $page->ID );
+		}
+
+		return $title;
+	};
+
+	add_filter( 'list_pages', $callback, 10, 2 );
+
+	try {
+		$output = wp_dropdown_pages( $args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML select markup; echo is forced off above.
+	} finally {
+		remove_filter( 'list_pages', $callback, 10 );
+	}
+
+	return $output;
+}
+
+/**
  * List of all roles
  *
  * @return array $all_roles
@@ -1683,7 +1795,7 @@ function ur_get_random_number() {
  */
 function ur_admin_form_settings_fields( $form_id ) {
 
-	$all_roles = ur_get_default_admin_roles();
+	$all_roles = ur_get_admin_role_options();
 
 	$ur_captchas         = ur_get_captcha_integrations();
 	$ur_enabled_captchas = array(
@@ -4050,6 +4162,240 @@ if ( ! function_exists( 'ur_size_to_limit_length_migration_script' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_is_unattributed_member_upload' ) ) {
+	/**
+	 * Check that an attachment is a member upload whose author does not say which member it belongs to.
+	 *
+	 * Uploads made at registration have no author, and uploads made for a member by a user manager carry
+	 * the manager as author. The latter only count in the plugin's own directory, because a custom one
+	 * may also hold the manager's own media. Both directories are checked, as older uploads stay in the
+	 * plugin's own one after a site switches to a custom one. A custom one that contains the plugin's own
+	 * directory is the site's general uploads folder, so nothing in it is known to be a member's.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $dir           Directory the uploads are stored in.
+	 * @param string $default_dir   Directory they are stored in when no filter changes it.
+	 *
+	 * @return bool
+	 */
+	function ur_is_unattributed_member_upload( $attachment_id, $dir, $default_dir ) {
+		$author = (int) get_post_field( 'post_author', $attachment_id );
+
+		// A file that is already gone has no real path; its stored path is used unless it climbs.
+		$resolve = function ( $path ) {
+			$real_path = realpath( $path );
+
+			if ( false === $real_path ) {
+				$real_path = false === strpos( $path, '..' ) ? $path : '';
+			}
+
+			return untrailingslashit( wp_normalize_path( $real_path ) );
+		};
+
+		$file        = $resolve( (string) get_attached_file( $attachment_id ) );
+		$dir         = $resolve( (string) $dir );
+		$default_dir = $resolve( $default_dir );
+
+		if ( '' === $file || '' === $dir || '' === $default_dir ) {
+			return false;
+		}
+
+		if ( 0 === strpos( $file, $default_dir . '/' ) ) {
+			return 0 === $author || user_can( $author, 'edit_users' );
+		}
+
+		return 0 === $author && 0 === strpos( $file, $dir . '/' ) && 0 !== strpos( $default_dir, $dir . '/' );
+	}
+}
+
+if ( ! function_exists( 'ur_is_upload_used_by_other_user' ) ) {
+	/**
+	 * Check whether another user references an attachment as their profile picture or in a File Upload field.
+	 *
+	 * The same number in a field that every form defines as another type is a coincidence. A field that no
+	 * form defines any more may have held an upload, so it counts, and so does a failed lookup. Read from
+	 * the table because user queries are filtered to hide unapproved members. IDs are matched in a comma
+	 * separated list and in a serialized one.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @param int $user_id       User ID to leave out.
+	 *
+	 * @return bool
+	 */
+	function ur_is_upload_used_by_other_user( $attachment_id, $user_id ) {
+		global $wpdb;
+
+		$prefix    = 'user_registration_';
+		$meta_keys = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"SELECT DISTINCT meta_key FROM {$wpdb->usermeta} WHERE user_id <> %d AND meta_key LIKE %s AND ( CONCAT( ',', REPLACE( meta_value, ' ', '' ), ',' ) LIKE %s OR meta_value LIKE %s OR meta_value LIKE %s )",
+				$user_id,
+				$wpdb->esc_like( $prefix ) . '%',
+				'%,' . absint( $attachment_id ) . ',%',
+				'%"' . absint( $attachment_id ) . '"%',
+				'%i:' . absint( $attachment_id ) . ';%'
+			)
+		);
+
+		if ( '' !== $wpdb->last_error ) {
+			return true;
+		}
+
+		if ( empty( $meta_keys ) ) {
+			return false;
+		}
+
+		$forms       = get_posts(
+			array(
+				'post_type'   => 'user_registration',
+				'post_status' => array_keys( get_post_stati() ),
+				'numberposts' => -1,
+			)
+		);
+		$field_types = array();
+
+		foreach ( $forms as $form ) {
+			$rows = json_decode( $form->post_content );
+
+			foreach ( is_array( $rows ) ? ur_get_form_data_by_key( $rows ) : array() as $field_name => $field ) {
+				$field_types[ $prefix . $field_name ][ $field->field_key ] = true;
+			}
+		}
+
+		foreach ( $meta_keys as $meta_key ) {
+			if ( ! isset( $field_types[ $meta_key ] ) || isset( $field_types[ $meta_key ]['file'] ) || isset( $field_types[ $meta_key ]['profile_picture'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+}
+
+if ( ! function_exists( 'ur_user_owns_uploaded_file' ) ) {
+	/**
+	 * Check that an attachment listed in a user's File Upload field belongs to that user.
+	 *
+	 * The user must be its author, or it must be an unattributed upload that no other user lists.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed $attachment_id Attachment ID from user meta.
+	 * @param int   $user_id       User ID.
+	 *
+	 * @return bool
+	 */
+	function ur_user_owns_uploaded_file( $attachment_id, $user_id ) {
+		$attachment_id = is_numeric( $attachment_id ) ? absint( $attachment_id ) : 0;
+		$user_id       = absint( $user_id );
+
+		if ( ! $attachment_id || ! $user_id || 'attachment' !== get_post_type( $attachment_id ) ) {
+			return false;
+		}
+
+		if ( (int) get_post_field( 'post_author', $attachment_id ) === $user_id ) {
+			return true;
+		}
+
+		$default_dir = UR_UPLOAD_PATH . 'file-uploads';
+
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Existing File Upload add-on filter.
+		if ( ! ur_is_unattributed_member_upload( $attachment_id, apply_filters( 'user_registration_file_upload_url', $default_dir ), $default_dir ) ) {
+			return false;
+		}
+
+		return ! ur_is_upload_used_by_other_user( $attachment_id, $user_id );
+	}
+}
+
+if ( ! function_exists( 'ur_user_owns_profile_picture' ) ) {
+	/**
+	 * Check that an attachment is a profile picture owned by the given user.
+	 *
+	 * Pictures stored before this check existed may not name the member as author, so an unattributed
+	 * upload inside the profile-pictures directory that no other user references also counts, unless
+	 * $strict is set (used where a value is first accepted from a request).
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed $attachment_id Attachment ID from user input or user meta.
+	 * @param int   $user_id       User ID.
+	 * @param bool  $strict        Only accept an attachment authored by the user.
+	 *
+	 * @return bool
+	 */
+	function ur_user_owns_profile_picture( $attachment_id, $user_id, $strict = false ) {
+		$attachment_id = is_numeric( $attachment_id ) ? absint( $attachment_id ) : 0;
+		$user_id       = absint( $user_id );
+
+		if ( ! $attachment_id || ! $user_id || 'attachment' !== get_post_type( $attachment_id ) ) {
+			return false;
+		}
+
+		if ( (int) get_post_field( 'post_author', $attachment_id ) === $user_id ) {
+			return true;
+		}
+
+		$default_dir = UR_UPLOAD_PATH . 'profile-pictures';
+
+		if ( $strict || ! ur_is_unattributed_member_upload( $attachment_id, apply_filters( 'user_registration_profile_pic_upload_url', $default_dir ), $default_dir ) ) {
+			return false;
+		}
+
+		return ! ur_is_upload_used_by_other_user( $attachment_id, $user_id );
+	}
+}
+
+if ( ! function_exists( 'ur_delete_attachment_with_files' ) ) {
+	/**
+	 * Delete an attachment with its file, smaller sizes and original image.
+	 *
+	 * The files are removed here because WordPress keeps a file stored outside the uploads directory,
+	 * and on Windows the smaller sizes too. The media entry stays if a file cannot be removed, so that
+	 * the file can still be found and removed later.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $attachment_id Attachment ID. The caller checks who owns it.
+	 *
+	 * @return bool Whether the attachment and all of its files are gone.
+	 */
+	function ur_delete_attachment_with_files( $attachment_id ) {
+		$main_file = get_attached_file( $attachment_id );
+
+		if ( $main_file ) {
+			$metadata = get_post_meta( $attachment_id, '_wp_attachment_metadata', true );
+			$metadata = is_array( $metadata ) ? $metadata : array();
+			$files    = isset( $metadata['sizes'] ) && is_array( $metadata['sizes'] ) ? array_column( $metadata['sizes'], 'file' ) : array();
+			$files[]  = wp_basename( $main_file );
+
+			if ( ! empty( $metadata['original_image'] ) ) {
+				$files[] = $metadata['original_image'];
+			}
+
+			foreach ( array_unique( $files ) as $file ) {
+				$file_path = trailingslashit( dirname( $main_file ) ) . wp_basename( $file );
+
+				if ( file_exists( $file_path ) ) {
+					wp_delete_file( $file_path );
+					clearstatcache( true, $file_path );
+				}
+
+				if ( file_exists( $file_path ) ) {
+					ur_get_logger()->warning( sprintf( 'Attachment %d was kept: could not remove %s.', $attachment_id, $file_path ), array( 'source' => 'user-registration' ) );
+					return false;
+				}
+			}
+		}
+
+		return (bool) wp_delete_attachment( $attachment_id, true );
+	}
+}
+
 add_action( 'delete_user', 'ur_delete_user_files_on_user_delete', 10, 3 );
 
 if ( ! function_exists( 'ur_delete_user_files_on_user_delete' ) ) {
@@ -4081,29 +4427,45 @@ if ( ! function_exists( 'ur_delete_user_files_on_user_delete' ) ) {
 
 				$meta_key = isset( $field['key'] ) ? $field['key'] : '';
 
-				$attachment_ids = get_user_meta( $user->ID, 'user_registration_' . $meta_key, true );
+				$attachment_ids = get_user_meta( $user_id, 'user_registration_' . $meta_key, true );
 
 				if ( is_string( $attachment_ids ) ) {
 					$attachment_ids = explode( ',', $attachment_ids );
 				}
 
 				foreach ( $attachment_ids as $attachment_id ) {
-					$file_path = get_attached_file( $attachment_id );
-
-					if ( file_exists( $file_path ) ) {
-						unlink( $file_path );
+					if ( ur_user_owns_uploaded_file( $attachment_id, $user_id ) ) {
+						ur_delete_attachment_with_files( $attachment_id );
 					}
 				}
 			}
 		}
 
 		// Delete user uploaded profile image when user is deleted.
-		$profile_pic_attachment_id = get_user_meta( $user_id, 'user_registration_profile_pic_url', true );
+		ur_unlink_user_profile_pictures( $user_id );
+	}
+}
 
-		$pic_path = get_attached_file( $profile_pic_attachment_id );
+// Registered here, not in the module, so it still runs while the Membership module is off.
+add_action( 'deleted_user', 'ur_delete_membership_records_on_user_delete' );
 
-		if ( file_exists( $pic_path ) ) {
-			unlink( $pic_path );
+if ( ! function_exists( 'ur_delete_membership_records_on_user_delete' ) ) {
+
+	/**
+	 * Delete a user's membership rows, which the key-less membership tables no longer cascade.
+	 *
+	 * @param int $user_id User ID.
+	 *
+	 * @return void
+	 */
+	function ur_delete_membership_records_on_user_delete( $user_id ) {
+		// wp_delete_user() fires deleted_user even when the row delete failed (e.g. a RESTRICT key), so keep the rows then.
+		if ( false !== get_userdata( $user_id ) ) {
+			return;
+		}
+
+		if ( ! ( new \WPEverest\URMembership\Admin\Repositories\SubscriptionRepository() )->delete_by_user( $user_id ) ) {
+			ur_get_logger()->error( sprintf( 'Membership rows of deleted user #%d could not be fully removed.', $user_id ), array( 'source' => 'urm-user-delete' ) );
 		}
 	}
 }
@@ -4979,7 +5341,9 @@ if ( ! function_exists( 'ur_upload_profile_pic' ) ) {
 			// (the template pre-populates the hidden field with the stored attachment ID).
 			// Only allow it if the attachment actually belongs to this user; a bare numeric
 			// ID referencing another user's media must be rejected.
-			if ( (int) get_post_field( 'post_author', $upload_file ) !== (int) $user_id ) {
+			$is_stored_picture = (string) get_user_meta( $user_id, 'user_registration_profile_pic_url', true ) === (string) $upload_file;
+
+			if ( ! ur_user_owns_profile_picture( $upload_file, $user_id, ! $is_stored_picture ) ) {
 				return false;
 			}
 			$attachment_id = $upload_file;
@@ -5074,6 +5438,21 @@ if ( ! function_exists( 'ur_captcha_type_has_keys' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_get_effective_captcha_type' ) ) {
+	/**
+	 * Get the captcha type really used: the chosen one when it has keys, else the site-wide one.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param string|null $type Captcha type chosen for a form or for login.
+	 *
+	 * @return string
+	 */
+	function ur_get_effective_captcha_type( $type ) {
+		return ur_captcha_type_has_keys( $type ) ? $type : get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
+	}
+}
+
 if ( ! function_exists( 'ur_check_captch_keys' ) ) {
 	/**
 	 * Check the site key and secret key for the selected captcha type, are valid or not.
@@ -5156,10 +5535,10 @@ if ( ! function_exists( 'ur_premium_settings_tab' ) ) {
 					'plan'   => array( 'personal', 'plus', 'professional', 'themegrill agency' ),
 					'name'   => esc_html__( 'User Registration Email Templates', 'user-registration' ),
 					'upsell' => array(
-						'excerpt'      => 'Create emails branded that look professional and consistent.',
+						'excerpt'      => 'Welcome emails, password resets, payment receipts, renewal reminders — make every email look professional and match your brand.',
 						'description'  => array(
-							'Choose from 6 ready-made email templates',
-							'Customize layout, colors, and content',
+							'Start from one of 6 ready-made designs',
+							'Add your logo, colors, and content — with live preview',
 						),
 						'feature_link' => ur_utm_url(
 							'https://wpuserregistration.com/features/email-templates/',
@@ -6646,6 +7025,14 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 					)
 				);
 			}
+		} elseif ( $recaptcha_enabled ) {
+			$logger->warning(
+				sprintf( '[Form #%d] Captcha is switched on but its keys are missing, so it was not checked.', $form_id ),
+				array(
+					'source'  => 'form-submission',
+					'form_id' => $form_id,
+				)
+			);
 		}
 
 		if ( ! is_user_logged_in() && ! ur_users_can_register() ) {
@@ -7693,52 +8080,8 @@ if ( ! function_exists( 'ur_array_clone' ) ) {
 		 */
 		function ur_unlink_user_profile_pictures( $id ) {
 			$profile_pic_url = get_user_meta( $id, 'user_registration_profile_pic_url', true );
-			if ( ! empty( $profile_pic_url ) ) {
-
-				$profile_id = get_post_meta( $profile_pic_url, '_wp_attachment_metadata' );
-
-				// Unlink profile picture before removing users.
-				if ( is_array( $profile_id ) && ! empty( $profile_id ) ) {
-					foreach ( $profile_id as $profile ) {
-						if ( is_array( $profile ) && isset( $profile['file'] ) ) {
-							$base_dir  = wp_upload_dir()['basedir'];
-							$file      = $profile['file'];
-							$full_path = trailingslashit( $base_dir ) . $file;
-
-							if ( file_exists( $full_path ) ) {
-								unlink( $full_path );
-							}
-
-							// unlink different size thumbnails of profile picture.
-							if ( isset( $profile['sizes'] ) && is_array( $profile['sizes'] ) ) {
-								foreach ( $profile['sizes'] as $size ) {
-									if ( is_array( $size ) && isset( $size['file'] ) ) {
-										$size_file      = $size['file'];
-										$full_size_path = UR_UPLOAD_PATH . 'profile-pictures/' . $size_file;
-
-										if ( file_exists( $full_size_path ) ) {
-											unlink( $full_size_path );
-										}
-									}
-								}
-							}
-
-							// Unlink original uploaded image.
-							if ( isset( $profile['original_image'] ) ) {
-								$original_file = UR_UPLOAD_PATH . 'profile-pictures/' . $profile['original_image'];
-								if ( file_exists( $original_file ) ) {
-									unlink( $original_file );
-								}
-							}
-						}
-					}
-				}
-				// Remove profile pictures related metadata from DB.
-				delete_post_meta( $profile_pic_url, '_wp_attachment_metadata' );
-				delete_post_meta( $profile_pic_url, '_wp_attached_file' );
-
-				// Remove attachments form media library.
-				wp_delete_attachment( $profile_pic_url, true );
+			if ( ! empty( $profile_pic_url ) && ur_user_owns_profile_picture( $profile_pic_url, $id ) ) {
+				ur_delete_attachment_with_files( $profile_pic_url );
 			}
 		}
 	}
@@ -9013,6 +9356,7 @@ if ( ! function_exists( 'ur_check_is_inactive' ) ) {
 	 */
 	function ur_check_is_inactive() {
 		if ( ! ur_check_module_activation( 'membership' ) ||
+			! is_user_logged_in() ||
 			current_user_can( 'manage_options' ) ||
 			// phpcs:ignore
 			( ! empty( $_POST['action'] ) && in_array(
@@ -9021,7 +9365,8 @@ if ( ! function_exists( 'ur_check_is_inactive' ) ) {
 					'user_registration_membership_confirm_payment',
 					'user_registration_membership_create_stripe_subscription',
 				)
-			) )
+			) ) ||
+			! \WPEverest\URMembership\Admin\Database\Database::tables_available( array( 'subscriptions_table' ) )
 		) {
 			return;
 		}
@@ -10186,8 +10531,14 @@ add_action(
 	'user_registration_form_shortcode_scripts',
 	function ( $atts ) {
 
-		$form_id        = isset( $atts['id'] ) ? $atts['id'] : 0;
-		$recaptcha_type = ur_get_single_post_meta( $form_id, 'user_registration_form_setting_configured_captcha_type', 'v2' );
+		$form_id = isset( $atts['id'] ) ? $atts['id'] : 0;
+
+		// The script params are shared by every form on the page, so only a captcha form may set the type.
+		if ( ! ur_string_to_bool( ur_get_single_post_meta( $form_id, 'user_registration_form_setting_enable_recaptcha_support' ) ) ) {
+			return;
+		}
+
+		$recaptcha_type = ur_get_effective_captcha_type( ur_get_single_post_meta( $form_id, 'user_registration_form_setting_configured_captcha_type' ) );
 
 		add_filter(
 			'user_registration_params',
@@ -10211,19 +10562,28 @@ add_action(
 if ( ! function_exists( 'ur_end_setup_wizard' ) ) {
 	/**
 	 * End to setup wizard.
+	 *
+	 * Runs on admin_init, which fires for guests through admin-ajax.php, so it needs a capability and a nonce.
 	 */
 	function ur_end_setup_wizard() {
-		// End setup wizard when skipped to list table.
-		if ( ! empty( $_REQUEST['end-setup-wizard'] ) && sanitize_text_field( wp_unslash( $_REQUEST['end-setup-wizard'] ) ) ) { //phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			update_option( 'user_registration_first_time_activation_flag', false );
-			update_option( 'user_registration_onboarding_skipped', true );
+		if ( empty( $_REQUEST['end-setup-wizard'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
 
-			if ( isset( $_REQUEST['activeStep'] ) ) { // phpcs:ignore
-				update_option( 'user_registration_onboarding_skipped_step', sanitize_text_field( wp_unslash( $_REQUEST['activeStep'] ) ) ); // phpcs:ignore
-			} else {
-				delete_option( 'user_registration_onboarding_skipped_step' );
-				update_option( 'user_registration_onboarding_skipped', false );
-			}
+		$nonce = isset( $_REQUEST['_wpnonce'] ) && is_string( $_REQUEST['_wpnonce'] ) ? sanitize_key( wp_unslash( $_REQUEST['_wpnonce'] ) ) : '';
+
+		if ( ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( $nonce, 'ur_end_setup_wizard' ) ) {
+			return;
+		}
+
+		update_option( 'user_registration_first_time_activation_flag', false );
+		update_option( 'user_registration_onboarding_skipped', true );
+
+		if ( isset( $_REQUEST['activeStep'] ) && is_string( $_REQUEST['activeStep'] ) ) {
+			update_option( 'user_registration_onboarding_skipped_step', sanitize_key( wp_unslash( $_REQUEST['activeStep'] ) ) );
+		} else {
+			delete_option( 'user_registration_onboarding_skipped_step' );
+			update_option( 'user_registration_onboarding_skipped', false );
 		}
 	}
 }
@@ -10334,6 +10694,29 @@ if ( ! function_exists( 'ur_get_user_registered_source' ) ) {
 		}
 
 		return '';
+	}
+}
+
+if ( ! function_exists( 'ur_format_registered_date' ) ) {
+	/**
+	 * Formats a user registration date with the site's date and time formats.
+	 *
+	 * An empty, zero or unparseable date is returned unchanged.
+	 *
+	 * @param string $registered_date Stored registration date.
+	 *
+	 * @return string
+	 * @since x.x.x
+	 */
+	function ur_format_registered_date( $registered_date ) {
+		$timestamp = strtotime( $registered_date );
+
+		// PHP parses the zero date as a negative year, not as false.
+		if ( false === $timestamp || $timestamp <= 0 ) {
+			return $registered_date;
+		}
+
+		return date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp );
 	}
 }
 
@@ -11311,7 +11694,7 @@ if ( ! function_exists( 'render_login_option_settings' ) ) {
 					$settings .= '<div class="user-registration-login-form-global-settings single_select_page form-row" ' . ( ( isset( $value['display'] ) && 'none' === $value['display'] ) ? 'style="display:none"' : '' ) . ' data-field-key="' . esc_attr( $value['field-key'] ) . '">';
 					$settings .= '<label for="' . esc_attr( $value['id'] ) . '">' . esc_html( $value['title'] ) . ' ' . wp_kses_post( $tooltip_html ) . '</label>';
 					$settings .= '<div class="user-registration-login-form-global-settings--field">';
-					$settings .= str_replace( ' id=', " data-placeholder='" . esc_attr__( 'Select a page&hellip;', 'user-registration' ) . "' style='" . esc_attr( $value['css'] ) . "' class='" . esc_attr( $value['class'] ) . "' id=", wp_dropdown_pages( $args ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					$settings .= str_replace( ' id=', " data-placeholder='" . esc_attr__( 'Select a page&hellip;', 'user-registration' ) . "' style='" . esc_attr( $value['css'] ) . "' class='" . esc_attr( $value['class'] ) . "' id=", ur_dropdown_pages( $args ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					$settings .= wp_kses_post( $description );
 					$settings .= '</div>';
 					$settings .= '</div>';

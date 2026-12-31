@@ -97,6 +97,20 @@ class UR_Admin_Export_Users {
 		$to_date       = isset( $_POST['to_date'] ) ? sanitize_text_field( wp_unslash( $_POST['to_date'] ) ) : '';
 		$export_format = isset( $_POST['export_format'] ) ? sanitize_text_field( wp_unslash( $_POST['export_format'] ) ) : 'csv';
 
+		// Stop on an unreadable date: ignoring it would export every member instead of the picked range.
+		foreach ( array( $from_date, $to_date ) as $date ) {
+			if ( '' !== $date && ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+				wp_die(
+					esc_html__( 'The selected date range could not be read, so no members were exported. Please go back and pick the dates again.', 'user-registration' ),
+					'',
+					array(
+						'response'  => 400,
+						'back_link' => true,
+					)
+				);
+			}
+		}
+
 		// Build the meta_query to filter users by form ID properly.
 		$form_meta_query = array(
 			array(
@@ -146,19 +160,35 @@ class UR_Admin_Export_Users {
 		$columns = $this->generate_columns( $form_id, $unchecked_fields, $checked_additional_fields );
 		fputcsv( $handle, array_map( array( $this, 'sanitize_csv_cell' ), array_values( $columns ) ), ',', '"', '\\' );
 
+		// ID breaks ties on identical registration times so offset batches never skip or repeat users.
+		$user_query_args = array(
+			'fields'     => 'ID',
+			'meta_query' => $form_meta_query, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Users are matched by their registration form.
+			'number'     => $batch_size,
+			'orderby'    => array(
+				'registered' => 'ASC',
+				'ID'         => 'ASC',
+			),
+		);
+
+		// Filter by date in the query so users outside the range are never loaded.
+		// Plain dates: with a time, WordPress shifts midnight on days when the site timezone skips it.
+		$date_query = array();
+		if ( '' !== $from_date ) {
+			$date_query['after'] = $from_date;
+		}
+		if ( '' !== $to_date ) {
+			$date_query['before'] = $to_date;
+		}
+		if ( ! empty( $date_query ) ) {
+			$date_query['inclusive']       = true;
+			$user_query_args['date_query'] = array( $date_query );
+		}
+
 		// Loop over users in batches.
 		while ( true ) {
 			// Fetch only user IDs to avoid bulk-loading all usermeta in one query.
-			$user_ids = get_users(
-				array(
-					'fields'     => 'ID',
-					'meta_query' => $form_meta_query, //phpcs:ignore
-					'number'     => $batch_size,
-					'offset'     => $offset,
-					'orderby'    => 'registered',
-					'order'      => 'ASC',
-				)
-			);
+			$user_ids = get_users( array_merge( $user_query_args, array( 'offset' => $offset ) ) );
 
 			// If no users are found, break the loop.
 			if ( empty( $user_ids ) ) {
@@ -177,7 +207,12 @@ class UR_Admin_Export_Users {
 				fputcsv( $handle, array_map( array( $this, 'sanitize_csv_cell' ), $row ), ',', '"', '\\' );
 			}
 
-			wp_cache_flush();
+			// Free memory without wiping a persistent object cache for the whole site.
+			if ( function_exists( 'wp_cache_supports' ) && wp_cache_supports( 'flush_runtime' ) ) {
+				wp_cache_flush_runtime();
+			} else {
+				wp_cache_flush();
+			}
 
 			// Increase the offset for the next batch.
 			$offset += $batch_size;
@@ -227,6 +262,7 @@ class UR_Admin_Export_Users {
 			array(
 				'user_confirm_password',
 				'user_confirm_email',
+				'user_pass',
 			)
 		);
 
@@ -428,7 +464,7 @@ class UR_Admin_Export_Users {
 					$user_additional_checked_row['date_created_gmt'] = get_gmt_from_date( $user->data->user_registered );
 				}
 			}
-			$user_registered_date = get_gmt_from_date( $user->data->user_registered );
+			$user_registered_date = $user->data->user_registered;
 			$from_date            = '' !== $from_date ? $from_date : '';
 			$to_date              = '' !== $to_date ? $to_date : gmdate( 'Y-m-d' );
 			if ( gmdate( 'Y-m-d', strtotime( $user_registered_date ) ) >= gmdate( 'Y-m-d', strtotime( $from_date ) ) && gmdate( 'Y-m-d', strtotime( $user_registered_date ) ) <= gmdate( 'Y-m-d', strtotime( $to_date ) ) ) {

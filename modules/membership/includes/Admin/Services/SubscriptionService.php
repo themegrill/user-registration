@@ -669,6 +669,15 @@ class SubscriptionService {
 			);
 		}
 
+		if ( $this->has_clearing_paypal_payment( $subscription['ID'] ?? 0 ) ) {
+			return array(
+				'response' => array(
+					'status'  => false,
+					'message' => self::clearing_payment_message(),
+				),
+			);
+		}
+
 		$user                                      = get_userdata( $subscription['user_id'] );
 		$payment_method                            = $data['selected_pg'];
 		$membership                                = $this->membership_repository->get_single_membership_by_ID( $subscription['item_id'] );
@@ -734,6 +743,25 @@ class SubscriptionService {
 			return array(
 				'response' => $upgrade_details,
 			);
+		}
+
+		// A paid upgrade is applied only once the old subscription is stopped, so that has to be possible before the member pays.
+		$takes_paypal_payment = 'paypal' === $payment_method
+			&& ! empty( $upgrade_details['chargeable_amount'] )
+			&& empty( $upgrade_details['delayed_until'] )
+			&& 'on' !== ( $upgrade_details['trial_status'] ?? '' );
+		if ( $takes_paypal_payment ) {
+			$paypal_service = new NewPaypalService();
+			if ( $paypal_service->has_rest_credentials() && ! $paypal_service->can_stop_replaced_subscription( $subscription, $this->members_orders_repository->get_member_orders( $user->ID ) ) ) {
+				$this->release_upgrade_guard( $user->ID, $data['current_membership_id'] );
+
+				return array(
+					'response' => array(
+						'status'  => false,
+						'message' => __( 'Your current subscription cannot be canceled automatically right now, so you have not been charged. Please try again later or contact the site administrator.', 'user-registration' ),
+					),
+				);
+			}
 		}
 
 		$members_data = array(
@@ -885,6 +913,7 @@ class SubscriptionService {
 		} else {
 			$this->release_upgrade_guard( $user->ID, $data['current_membership_id'] );
 			$this->orders_repository->delete( $order['ID'] );
+			$this->clear_failed_upgrade_promotion( $user->ID, $subscription['ID'] );
 		}
 
 		return array(
@@ -930,6 +959,32 @@ class SubscriptionService {
 			unset( $membership_process['upgrade'][ $current_membership_id ] );
 			update_user_meta( $member_id, 'urm_membership_process', $membership_process );
 		}
+	}
+
+	/**
+	 * Undo a premature subscription/role promotion after an upgrade payment response fails.
+	 *
+	 * Restores the previous subscription columns when present, and always clears the upgrade
+	 * promotion usermeta bags so a deferred gateway snapshot cannot outlive a deleted order.
+	 *
+	 * @param int $user_id         Member user ID.
+	 * @param int $subscription_id Local subscription row ID.
+	 * @return void
+	 */
+	private function clear_failed_upgrade_promotion( $user_id, $subscription_id ) {
+		$previous = json_decode( (string) get_user_meta( $user_id, 'urm_previous_subscription_data', true ), true );
+		if ( ! empty( $previous ) && is_array( $previous ) ) {
+			$restore_keys = array( 'item_id', 'status', 'billing_amount', 'billing_cycle', 'start_date', 'expiry_date', 'next_billing_date', 'trial_start_date', 'trial_end_date', 'coupon' );
+			$restore      = array_intersect_key( $previous, array_flip( $restore_keys ) );
+			if ( ! empty( $restore ) ) {
+				$this->subscription_repository->update( $subscription_id, $restore );
+			}
+		}
+
+		delete_user_meta( $user_id, 'urm_previous_subscription_data' );
+		delete_user_meta( $user_id, 'urm_pending_role' );
+		delete_user_meta( $user_id, 'urm_next_subscription_data' );
+		delete_user_meta( $user_id, 'urm_previous_order_data' );
 	}
 
 	/**
@@ -1244,6 +1299,12 @@ class SubscriptionService {
 					$decoded_data['subscription_data'] = $previous_subscription;
 					$subscription_data                 = $this->prepare_upgrade_subscription_data( $decoded_data['membership'], $decoded_data['member_id'], $decoded_data );
 					$subscription_data['status']       = 'active';
+					$payment_service                   = new PaymentService( '', $decoded_data['membership'] ?? 0, $user->user_email );
+					$is_paid_to_free                   = ! empty( $decoded_data['current_membership_id'] ) && $payment_service->is_paid_to_free_change( $decoded_data['current_membership_id'], $decoded_data['membership'] ?? 0 );
+					// After a failed cancel the ID stays, as the only link to a subscription that may still bill.
+					if ( $is_paid_to_free && ! empty( $cancel_subscription['status'] ) ) {
+						$subscription_data['subscription_id'] = '';
+					}
 					if ( ! empty( $new_paypal_subscription_id ) ) {
 						$subscription_data['subscription_id'] = $new_paypal_subscription_id;
 						$remote                               = $paypal_service->get_scheduled_subscription_details( $new_paypal_subscription_id );
@@ -1262,6 +1323,13 @@ class SubscriptionService {
 							if ( (int) get_user_meta( $user->ID, $payment_key, true ) !== (int) $data['order_id'] ) {
 								continue;
 							}
+							// The wait for the first payment starts now, not when the change was scheduled.
+							$started_meta = array(
+								'order_id' => (int) $data['order_id'],
+								'meta_key' => NewPaypalService::CHECKOUT_STARTED_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Single order's meta.
+							);
+							$this->orders_repository->delete_order_meta( $started_meta );
+							$this->orders_repository->update_order_meta( $started_meta + array( 'meta_value' => time() ) ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Insert only.
 						}
 						$next_billing                           = strtotime( $remote['billing_info']['next_billing_time'] ?? '' );
 						$subscription_data['expiry_date']       = $paid && $next_billing ? gmdate( 'Y-m-d H:i:s', $next_billing ) : '';
@@ -1289,8 +1357,7 @@ class SubscriptionService {
 
 					$updated_subscription_for_users[] = $user->user_login;
 
-					$payment_service = new PaymentService( '', $decoded_data['membership'] ?? 0, $user->user_email );
-					if ( ! empty( $decoded_data['current_membership_id'] ) && $payment_service->is_paid_to_free_change( $decoded_data['current_membership_id'], $decoded_data['membership'] ?? 0 ) ) {
+					if ( $is_paid_to_free ) {
 						$email_service = new EmailService();
 						$email_service->send_email( $decoded_data, 'membership_downgraded_free_user' );
 						$email_service->send_email( $decoded_data, 'membership_downgraded_free_admin' );
@@ -1396,6 +1463,171 @@ class SubscriptionService {
 	}
 
 	/**
+	 * Whether the member holds a subscription to the plan that can be renewed by hand now.
+	 *
+	 * The My Account Renew button, the renew checkout and the renew request all follow this rule.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $member_id     Member user ID.
+	 * @param int $membership_id Membership plan ID.
+	 * @param int $team_id       Team the renewal names, or 0 for none.
+	 * @return bool
+	 */
+	public function can_member_renew( $member_id, $membership_id, $team_id = 0 ) {
+		$subscription = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership_id );
+
+		if ( empty( $subscription ) || 'canceled' === $subscription['status'] || get_user_meta( $member_id, 'urm_pending_cancel_' . $subscription['ID'], true ) ) {
+			return false;
+		}
+
+		$led_team_id = $this->get_led_team_id( $member_id, $subscription );
+
+		if ( $team_id && (int) $team_id !== $led_team_id ) {
+			return false;
+		}
+
+		if ( 'subscription' !== $this->get_renewal_plan_type( $subscription, $led_team_id ) || $this->get_renewal_opening_date( $subscription ) > gmdate( 'Y-m-d 00:00:00' ) ) {
+			return false;
+		}
+
+		return 'automatic' !== get_option( 'user_registration_renewal_behaviour', 'automatic' ) || $this->has_exhausted_payment_retries( $member_id );
+	}
+
+	/**
+	 * First day on which a subscription can be renewed by hand.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $subscription Subscription row with start_date and expiry_date.
+	 * @return string Date as Y-m-d 00:00:00.
+	 */
+	public function get_renewal_opening_date( $subscription ) {
+		return urm_get_date_at_percent_interval( (string) $subscription['start_date'], (string) $subscription['expiry_date'], apply_filters( 'urm_show_membership_renewal_btn_in_percent', 80 ) );
+	}
+
+	/**
+	 * Whether the payment retry engine has used up its attempts for the member.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $member_id Member user ID.
+	 * @return bool
+	 */
+	public function has_exhausted_payment_retries( $member_id ) {
+		return ur_string_to_bool( get_option( 'user_registration_payment_retry_enabled', false ) )
+			&& (int) get_user_meta( $member_id, 'urm_is_payment_retrying', true ) >= (int) get_option( 'user_registration_payment_retry_count', 999 );
+	}
+
+	/**
+	 * Team the member leads on this subscription and its current plan.
+	 *
+	 * A plan change keeps the subscription row, so a team of the earlier plan no longer counts.
+	 *
+	 * @param int   $member_id    Member user ID.
+	 * @param array $subscription Subscription row with ID and item_id.
+	 * @return int Team ID, or 0 when there is none.
+	 */
+	private function get_led_team_id( $member_id, $subscription ) {
+		foreach ( array_filter( (array) get_user_meta( $member_id, 'urm_team_ids', true ) ) as $team_id ) {
+			if (
+				(int) get_post_meta( $team_id, 'urm_team_leader_id', true ) === (int) $member_id
+				&& (int) get_post_meta( $team_id, 'urm_subscription_id', true ) === (int) $subscription['ID']
+				&& (int) get_post_meta( $team_id, 'urm_membership_id', true ) === (int) $subscription['item_id']
+			) {
+				return (int) $team_id;
+			}
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Plan type that decides renewal: the team's own type when there is a team, otherwise the plan's.
+	 *
+	 * @param array $subscription Subscription row with item_id.
+	 * @param int   $team_id      Team behind the subscription, or 0.
+	 * @return string
+	 */
+	private function get_renewal_plan_type( $subscription, $team_id ) {
+		$team_data = $team_id ? get_post_meta( $team_id, 'urm_team_data', true ) : array();
+
+		if ( ! empty( $team_data['team_plan_type'] ) ) {
+			return $team_data['team_plan_type'];
+		}
+
+		$membership       = $this->membership_repository->get_single_membership_by_ID( $subscription['item_id'] );
+		$membership_metas = json_decode( wp_unslash( $membership['meta_value'] ?? '' ), true );
+
+		return $membership_metas['type'] ?? '';
+	}
+
+	/**
+	 * Whether the member approved a PayPal checkout for this membership whose payment has not arrived yet, so that a second one would bill them twice.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $subscription_id  Local subscription row ID.
+	 * @param string $except_paypal_id PayPal subscription ID whose checkout does not count.
+	 *
+	 * @return bool
+	 */
+	public function has_clearing_paypal_payment( $subscription_id, $except_paypal_id = '' ) {
+		$paypal_service = new NewPaypalService();
+		foreach ( $this->orders_repository->get_pending_paypal_orders_by_subscription( absint( $subscription_id ) ) as $order ) {
+			if ( $paypal_service->is_checkout_approved( $order, $except_paypal_id ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Cancel every PayPal checkout of a membership that is still clearing.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int    $subscription_id  Local subscription row ID.
+	 * @param string $except_paypal_id PayPal subscription ID whose checkout is left alone.
+	 *
+	 * @return bool False when one of them could not be canceled.
+	 */
+	public function cancel_clearing_paypal_checkouts( $subscription_id, $except_paypal_id = '' ) {
+		$paypal_service = new NewPaypalService();
+		$all_canceled   = true;
+		foreach ( $this->orders_repository->get_pending_paypal_orders_by_subscription( absint( $subscription_id ) ) as $order ) {
+			if ( $paypal_service->is_checkout_approved( $order, $except_paypal_id ) && ! $paypal_service->cancel_checkout( $order ) ) {
+				$all_canceled = false;
+			}
+		}
+
+		return $all_canceled;
+	}
+
+	/**
+	 * What an admin is told when a clearing PayPal checkout could not be canceled.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string
+	 */
+	public static function clearing_cancel_failed_message() {
+		return __( 'The PayPal payment that is still being processed for this membership could not be canceled. Please try again.', 'user-registration' );
+	}
+
+	/**
+	 * What a member is told when a change has to wait for their last PayPal payment.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string
+	 */
+	public static function clearing_payment_message() {
+		return __( 'Your last PayPal payment for this membership is still being processed. Please wait until it is confirmed.', 'user-registration' );
+	}
+
+	/**
 	 * Renew membership.
 	 *
 	 * @param mixed $user User.
@@ -1404,9 +1636,18 @@ class SubscriptionService {
 	 * @param mixed $team_id Team id.
 	 */
 	public function renew_membership( $user, $selected_pg, $membership_id, $team_id ) {
-		$member_id                            = $user->ID;
-		$username                             = $user->user_login;
-		$member_subscription                  = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership_id );
+		$member_id           = $user->ID;
+		$username            = $user->user_login;
+		$member_subscription = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership_id );
+		if ( $this->has_clearing_paypal_payment( $member_subscription['ID'] ?? 0 ) ) {
+			return array(
+				'extra'    => array(),
+				'response' => array(
+					'status'  => false,
+					'message' => self::clearing_payment_message(),
+				),
+			);
+		}
 		$membership                           = $this->membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
 		$membership_details                   = wp_unslash( json_decode( $membership['meta_value'], true ) );
 		$membership_details['payment_method'] = $selected_pg;
@@ -1557,7 +1798,7 @@ class SubscriptionService {
 		$membership_process = urm_get_membership_process( $member_subscription['user_id'] );
 
 		if ( ! empty( $membership_process ) && in_array( $member_subscription['item_id'], $membership_process['renew'] ) ) {
-			unset( $membership_process['renew'][ array_search( $member_subscription['item_id'], $membership_process['renew'], true ) ] );
+			unset( $membership_process['renew'][ array_search( absint( $member_subscription['item_id'] ), array_map( 'absint', $membership_process['renew'] ), true ) ] );
 			update_user_meta( $member_subscription['user_id'], 'urm_membership_process', $membership_process );
 
 			do_action( 'user_registration_membership_renewed', $member_subscription['user_id'], $member_subscription['item_id'] );
@@ -2278,6 +2519,11 @@ class SubscriptionService {
 			if ( $new_expiry_normalized !== $old_expiry_normalized ) {
 				$expiry_date_changed = true;
 			}
+		}
+
+		// This screen leaves the gateway alone, but a payment still clearing would turn a canceled membership active again.
+		if ( 'canceled' === ( $update_data['status'] ?? '' ) && 'canceled' !== ( $existing_subscription['status'] ?? '' ) && ! $this->cancel_clearing_paypal_checkouts( $subscription_id, (string) ( $existing_subscription['subscription_id'] ?? '' ) ) ) {
+			return new \WP_Error( 'ur_subscription_update_failed', self::clearing_cancel_failed_message(), array( 'status' => 500 ) );
 		}
 
 		if ( false === $subscription_repository->update( $subscription_id, $update_data ) ) {

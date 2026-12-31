@@ -118,8 +118,9 @@ if ( ! class_exists( 'UR_Settings_License' ) ) {
 							ur_utm_url(
 								'https://wpuserregistration.com/upgrade/',
 								array(
-									'source' => 'ur-license-setting',
-									'medium' => 'upgrade-link',
+									'source'  => 'ur-license-setting',
+									'medium'  => 'upgrade-link',
+									'content' => 'license-upgrade',
 								)
 							)
 						)
