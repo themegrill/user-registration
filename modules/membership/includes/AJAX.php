@@ -467,7 +467,11 @@ class AJAX {
 			);
 		}
 		ur_membership_verify_nonce( 'ur_members' );
-		if ( ! isset( $_POST ) && ! isset( $_POST['members_ids'] ) && ! empty( $_POST['members_ids'] ) ) {
+		$members_ids = isset( $_POST['members_ids'] ) && is_string( $_POST['members_ids'] ) ? json_decode( wp_unslash( $_POST['members_ids'] ), true ) : null;
+		// Numeric values only, because absint() would turn true or a nested array into user ID 1.
+		$members_ids = array_unique( array_filter( array_map( 'absint', array_filter( (array) $members_ids, 'is_numeric' ) ) ) );
+
+		if ( empty( $members_ids ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Field members_ids is required.', 'user-registration' ),
@@ -475,15 +479,55 @@ class AJAX {
 				422
 			);
 		}
-		$members_ids        = wp_unslash( $_POST['members_ids'] );
-		$members_ids        = array_map( 'absint', (array) json_decode( $members_ids, true ) );
-		$members_ids        = implode( ',', $members_ids );
+
+		foreach ( $members_ids as $member_id ) {
+			if ( get_current_user_id() === $member_id || ! current_user_can( 'delete_user', $member_id ) ) {
+				wp_send_json_error(
+					array(
+						'message' => __( 'Permission not allowed.', 'user-registration' ),
+					),
+					403
+				);
+			}
+		}
+
+		if ( \UR_Admin_User_Manager::users_created_orders_for_others( $members_ids ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'One or more selected members created orders for other members, so they cannot be deleted.', 'user-registration' ),
+				),
+				409
+			);
+		}
+
+		// Deleting a user also deletes their posts and links, so leave that choice to the Users screen.
+		if ( \UR_Admin_User_Manager::users_have_content( $members_ids ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'One or more selected members own posts or links. Delete them from the Users screen to choose what happens to that content.', 'user-registration' ),
+				),
+				409
+			);
+		}
+
 		$members_repository = new MembersRepository();
-		$deleted            = $members_repository->delete_multiple( $members_ids );
-		if ( $deleted ) {
+		$deleted            = $members_repository->delete_multiple( implode( ',', $members_ids ) );
+		if ( count( $members_ids ) === $deleted ) {
 			wp_send_json_success(
 				array(
 					'message' => esc_html__( 'Members deleted successfully.', 'user-registration' ),
+				)
+			);
+		}
+		if ( $deleted ) {
+			wp_send_json_error(
+				array(
+					'message' => sprintf(
+						/* translators: 1: number of members deleted, 2: number of members selected */
+						esc_html__( '%1$d of %2$d selected members were deleted. Reload the page to see the current list.', 'user-registration' ),
+						$deleted,
+						count( $members_ids )
+					),
 				)
 			);
 		}
@@ -945,7 +989,7 @@ class AJAX {
 				$subscription_service           = new SubscriptionService();
 				$members_subscription_repo      = new MembersSubscriptionRepository();
 				$membership_repository          = new MembershipRepository();
-				$member_subscription            = $members_subscription_repo->get_subscription_data_by_member_and_membership_id( $member_id, $current_membership_id );
+				$member_subscription            = $members_subscription_repo->get_subscription_data_by_member_and_membership_id( $member_id, $current_membership_id, $member_latest_order['subscription_id'] ?? 0 );
 				$membership                     = $membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
 				$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
 				$membership_metas['post_title'] = $membership['post_title'];
@@ -2421,6 +2465,15 @@ class AJAX {
 		$selected_pg          = sanitize_text_field( $_POST['selected_pg'] );
 		$membership_id        = absint( $_POST['membership_id'] );
 		$team_id              = self::get_renewable_team_id( $member_id, $membership_id );
+
+		// Refuse before any profile field, order or renewal marker is written.
+		if ( ! $subscription_service->can_member_renew( $member_id, $membership_id, $team_id ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'This membership cannot be renewed right now.', 'user-registration' ),
+				)
+			);
+		}
 
 		// Get membership type for logging
 		$members_subscription_repo = new MembersSubscriptionRepository();

@@ -1226,7 +1226,7 @@ class StripeService {
 						&& hash_equals( (string) $settled_order['transaction_id'], (string) $pi_id )
 					) {
 						if ( method_exists( $this->members_subscription_repository, 'get_subscription_data_by_member_and_membership_id' ) ) {
-							$settled_subscription = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $settled_order['item_id'] );
+							$settled_subscription = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $settled_order['item_id'], $settled_order['subscription_id'] ?? 0 );
 						} else {
 							$settled_subscription = array();
 						}
@@ -1307,7 +1307,7 @@ class StripeService {
 				$orders_repo       = ( property_exists( $this, 'orders_repository' ) && is_object( $this->orders_repository ) ) ? $this->orders_repository : null;
 				$can_track_email   = is_object( $orders_repo ) && method_exists( $orders_repo, 'get_stripe_payment_email_due' ) && method_exists( $orders_repo, 'clear_stripe_payment_email_due' );
 				$finish_settlement = function () use ( $orders_repo, $can_track_email, $member_order, $member_id, $is_upgrading, &$response ) {
-					$member_subscription = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $member_order['item_id'] );
+					$member_subscription = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $member_order['item_id'], $member_order['subscription_id'] ?? 0 );
 					// The webhook may have completed the order and then died before activating the subscription.
 					if ( ! empty( $member_subscription['ID'] ) && in_array( $member_order['order_type'] ?? '', array( 'paid', 'subscription' ), true ) && in_array( $member_subscription['status'] ?? '', array( 'pending', 'trial' ), true ) ) {
 						$this->members_subscription_repository->update(
@@ -1328,7 +1328,7 @@ class StripeService {
 					$membership                     = $this->membership_repository->get_single_membership_by_ID( $member_order['item_id'] );
 					$membership_metas               = wp_unslash( json_decode( $membership['meta_value'], true ) );
 					$membership_metas['post_title'] = $membership['post_title'];
-					$member_subscription            = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $member_order['item_id'] );
+					$member_subscription            = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $member_order['item_id'], $member_order['subscription_id'] ?? 0 );
 					$response                       = $this->sendEmail( $member_order['ID'], $member_subscription, is_array( $membership_metas ) ? $membership_metas : array(), $member_id, $response, $is_upgrading || 'upgrade' === $due_kind );
 					$orders_repo->clear_stripe_payment_email_due( $member_order['ID'] );
 				};
@@ -1347,7 +1347,7 @@ class StripeService {
 				// Deferred upgrades leave the subscription row on the old item_id until payment is confirmed, so look up by subscription_id.
 				$member_subscription            = ( $is_upgrading && ! empty( $member_order['subscription_id'] ) )
 					? $this->members_subscription_repository->retrieve( $member_order['subscription_id'] )
-					: $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $member_order['item_id'] );
+					: $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $member_order['item_id'], $member_order['subscription_id'] ?? 0 );
 				$uses_open_claim                = is_object( $orders_repo ) && method_exists( $orders_repo, 'complete_open_order' );
 				if ( $uses_open_claim ) {
 					$is_order_updated = $orders_repo->complete_open_order( $member_order['ID'], $transaction_id );
@@ -1883,7 +1883,7 @@ class StripeService {
 		// Deferred upgrades leave the subscription row on the old item_id until payment is confirmed.
 		$member_subscription = ( $is_upgrading && ! empty( $member_order['subscription_id'] ) )
 			? $this->members_subscription_repository->retrieve( $member_order['subscription_id'] )
-			: $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership['ID'] );
+			: $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership['ID'], $member_order['subscription_id'] ?? 0 );
 		$is_automatic        = 'automatic' === get_option( 'user_registration_renewal_behaviour', 'automatic' );
 
 		$membership_process = urm_get_membership_process( $member_id );

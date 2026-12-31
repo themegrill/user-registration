@@ -223,6 +223,18 @@ class UR_Admin_User_Manager {
 			);
 		}
 
+		if ( self::users_created_orders_for_others( $user_id ) ) {
+			return new WP_Error(
+				'ur_user_created_orders',
+				sprintf(
+					/* translators: %s: Username */
+					esc_html__( 'Sorry, %s created orders for other members, so this account cannot be deleted.', 'user-registration' ),
+					esc_html( $this->user->user_login )
+				),
+				array( 'status' => 409 )
+			);
+		}
+
 		if ( ! function_exists( 'wp_delete_user' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/user.php';
 		}
@@ -260,6 +272,37 @@ class UR_Admin_User_Manager {
 		}
 
 		return $users_have_content;
+	}
+
+	/**
+	 * Whether any of the users created an order for a different member.
+	 *
+	 * The orders table keeps a foreign key on the creator, so WordPress would remove such a user's data and then fail to remove the user row.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int|int[] $user_ids User ID or IDs.
+	 * @return bool
+	 */
+	public static function users_created_orders_for_others( $user_ids ) {
+		global $wpdb;
+
+		$user_ids = array_filter( array_map( 'absint', (array) $user_ids ) );
+
+		// Multisite only removes the user from the site, so the user row stays and the foreign key does not apply.
+		if ( ! $user_ids || is_multisite() ) {
+			return false;
+		}
+
+		$table = \WPEverest\URMembership\TableList::orders_table();
+
+		if ( ! ur_membership_table_exists( $table ) ) {
+			return false;
+		}
+
+		$in = implode( ',', $user_ids );
+
+		return (bool) $wpdb->get_var( "SELECT ID FROM {$table} WHERE created_by IN( {$in} ) AND user_id <> created_by LIMIT 1" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- IDs are cast to integers above.
 	}
 
 	/**

@@ -37,6 +37,10 @@ themegrill/user-registration-pro@develop:
     - tests/security/abilities-settings.php
     - tests/security/abilities-tabs.php
     - tests/security/abilities-write-actions.php
+    - tests/security/paywall-meter.php
+    - tests/security/paywall-preview.php
+    - tests/security/paywall-social-links.php
+    - tests/security/members-bulk-delete.php
     - tests/security/access-rule-capability.php
     - tests/security/paypal-webhook-upgrade.php
     - tests/security/profile-picture-ownership.php
@@ -46,4 +50,5 @@ themegrill/user-registration-pro@develop:
     # The PHP test and shared cases the synced Number field spec reads.
     - tests/security/number-field-step-validation.php
     - tests/security/number-field-step-cases.json
+    - tests/security/captcha-setup.php
     - playwright.config.ts

@@ -412,4 +412,45 @@ test.describe("content restriction access rules @fresh", () => {
       await visit.close();
     });
   });
+
+  /**
+   * @area    content-restriction
+   * @tier    fresh
+   * @guards  1953
+   * @source  verify-fix 2026-12-25
+   * @why     Cleaning the message after shortcodes ran stripped the login
+   *          form's fields, so guests could not log in from a restricted page.
+   *          The typed message must still lose unsafe markup. Does not cover
+   *          the WooCommerce or per-page messages.
+   */
+  test("a login form in a rule's message works and unsafe markup is removed @fresh @content-restriction", async ({
+    page,
+    browser,
+  }) => {
+    await loginAsAdmin(page);
+    await withSeed(page, async (seed) => {
+      const secret = `QA CR login secret ${stamp()}`;
+      const marker = `QA CR login marker ${stamp()}`;
+      const unsafe = `<script id="qa-cr-script"></script><svg id="qa-cr-svg" onload="window.qaCr=1"></svg><form id="qa-cr-form"><input name="qa_cr_extra"></form>`;
+
+      const pageId = await seed.page(`QA CR login page ${stamp()}`, secret);
+      await seed.rule("QA CR login form message", [{ type: "wp_pages", value: [String(pageId)] }], { type: "user_state", value: "logged-in" }, `<p>${marker}</p>${unsafe}[user_registration_login]`);
+      const username = await seed.member();
+
+      const guest = seed.track(await newVisitor(browser));
+      const visit = await guest.newPage();
+      await visit.goto(`/?page_id=${pageId}`, { waitUntil: "domcontentloaded" });
+      const card = visit.locator(".urcr-access-card");
+      await expect(card).toContainText(marker);
+      await expect(card.locator("#qa-cr-script, #qa-cr-svg, #qa-cr-form, [name=qa_cr_extra]")).toHaveCount(0);
+
+      await card.locator('input[name="username"]').fill(username);
+      await card.locator('input[name="password"]').fill(STRONG_PASSWORD);
+      await card.locator('[name="login"]').click();
+      await expect
+        .poll(async () => (await guest.cookies()).some((cookie) => cookie.name.startsWith("wordpress_logged_in_")))
+        .toBe(true);
+      expect(await bodyOf(guest, pageId)).toContain(secret);
+    });
+  });
 });
