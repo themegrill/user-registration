@@ -42,19 +42,16 @@ test("Logout labels remain text and unrelated post links are ignored @fresh @sec
 	await page.locator("#post-link").click();
 	await expect(page.locator(".swal2-popup")).toHaveCount(0);
 
-	const hostile = '<img src=x onerror="window.logoutXss=true">';
+	const label = "<b>Sign out</b>";
 	await page.locator("#logout").evaluate((link, text) => {
 		link.textContent = text;
-	}, hostile);
+	}, label);
 	await page.locator("#logout").click();
-	await expect(page.locator(".swal2-title")).toHaveText(hostile + "?");
-	await expect(page.locator(".swal2-confirm")).toHaveText(hostile);
-	await expect(
-		page.locator(".swal2-title img, .swal2-confirm img")
-	).toHaveCount(0);
-	expect(
-		await page.evaluate(() => (window as any).logoutXss)
-	).toBeUndefined();
+	await expect(page.locator(".swal2-title")).toHaveText(label + "?");
+	await expect(page.locator(".swal2-confirm")).toHaveText(label);
+	await expect(page.locator(".swal2-title b, .swal2-confirm b")).toHaveCount(
+		0
+	);
 	await page.locator(".swal2-cancel").click();
 	await expect(page.locator(".swal2-popup")).toHaveCount(0);
 	expect(page.url()).not.toContain("logged-out");

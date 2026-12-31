@@ -23,15 +23,13 @@ require $wp . 'wp-includes/formatting.php';
 require $wp . 'wp-includes/kses.php';
 require $wp . 'wp-includes/http.php';
 require $wp . 'wp-includes/shortcodes.php';
-// Newer KSES versions use the HTML API to parse attributes.
-if ( is_file( $wp . 'wp-includes/class-wp-token-map.php' ) ) {
-	require_once $wp . 'wp-includes/class-wp-token-map.php';
-}
-foreach ( array( 'html5-named-character-references.php', 'class-wp-html-attribute-token.php', 'class-wp-html-span.php', 'class-wp-html-doctype-info.php', 'class-wp-html-text-replacement.php', 'class-wp-html-decoder.php', 'class-wp-html-tag-processor.php' ) as $html_api_file ) {
-	if ( is_file( $wp . 'wp-includes/html-api/' . $html_api_file ) ) {
-		require_once $wp . 'wp-includes/html-api/' . $html_api_file;
+require $wp . 'wp-includes/meta.php';
+error_reporting( E_ALL ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- CLI regression.
+set_error_handler( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- Warnings fail the regression.
+	function ( $severity, $message, $file, $line ) {
+		throw new ErrorException( $message, 0, $severity, $file, $line ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- CLI failures must show the original warning.
 	}
-}
+);
 function _canonical_charset( $charset ) {
 	return 'UTF-8'; }
 function is_utf8_charset( $s = null ) {
@@ -117,46 +115,93 @@ foreach ( array( array(), array( 'email' => 'test@example.test' ) ) as $context 
 		security_assert( false === strpos( do_shortcode( do_shortcode( $smart->process( $template, $context ) ) ), 'EXECUTED' ), 'Fragments cannot combine across values or template boundaries' );
 	}
 }
-function get_post_meta( $id, $key, $single ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
-	return $GLOBALS['post_values'][ $key ] ?? ''; }
-function get_the_author_meta( $key ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+// CLI-only doubles and disposable fixtures do not use WordPress filesystem APIs.
+// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+function get_post_meta( $id, $key, $single ) {
+	$GLOBALS['meta_reads'][] = $key;
+	return $GLOBALS['post_meta'][ $key ] ?? ''; }
+function get_the_author_meta( $key ) {
 	return $GLOBALS['author_value'] ?? ''; }
+$GLOBALS['post_meta']  = array(
+	'_elementor_data' => 'private builder data',
+	'public_note'     => '" data-note="1" <b>text</b>',
+	'zero'            => 0,
+	'array'           => array( 'private' ),
+	'nested'          => '{{author_name}} [security_probe]',
+);
+$GLOBALS['meta_reads'] = array();
+// Load the actual template renderer without booting the plugin or a database.
+$source = str_replace( "\r\n", "\n", file_get_contents( $repo . '/includes/functions-ur-core.php' ) );
+preg_match( '/^function ur_get_template\(.*?^\}/ms', $source, $renderer );
+eval( $renderer[0] ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Exercise the real renderer in isolation.
+function ur_locate_template( $name, $path, $default_path ) {
+	return $GLOBALS['template_root'] . '/' . $name; }
+function get_stylesheet_directory() {
+	return $GLOBALS['template_root']; }
+function get_template_directory() {
+	return $GLOBALS['template_root']; }
+$fixture = sys_get_temp_dir() . '/ur-smart-tags-' . uniqid();
+mkdir( $fixture . '/templates', 0700, true );
+$GLOBALS['template_root'] = $fixture . '/templates';
+file_put_contents( $GLOBALS['template_root'] . '/input.php', '<?php echo \'<input name="username" value="\' . esc_attr( sanitize_text_field( wp_unslash( $_POST["username"] ) ) ) . \'">\';' );
+file_put_contents( $GLOBALS['template_root'] . '/notice.php', '<?php echo \'<p>\' . esc_html( $message ) . \'</p>\';' );
+file_put_contents( $GLOBALS['template_root'] . '/outer.php', '<?php ur_get_template( "notice.php", array( "message" => $message ) );' );
+try {
+	foreach ( array( '{{post_meta key=_elementor_data}}', '{{post_meta key=public_note}}', 'normal+user@example.test', 'Müller "<&' ) as $username ) {
+		$_POST['username']     = addslashes( $username );
+		$GLOBALS['meta_reads'] = array();
+		ob_start();
+		ur_get_template( 'input.php' );
+		$html = ob_get_clean();
+		security_assert( '<input name="username" value="' . esc_attr( sanitize_text_field( $username ) ) . '">' === $html, 'Reflected username stays escaped literal data' );
+		security_assert( array() === $GLOBALS['meta_reads'], 'A reflected username does not trigger meta reads' );
+	}
+	$message = '{{post_meta key=public_note}} {{author_name}}';
+	ob_start();
+	ur_get_template( 'outer.php', array( 'message' => $message ) );
+	$html = ob_get_clean();
+	security_assert( '<p>' . $message . '</p>' === $html, 'Nested notices never expand request-derived smart tags' );
+} finally {
+	foreach ( array( 'input.php', 'notice.php', 'outer.php' ) as $name ) {
+		unlink( $GLOBALS['template_root'] . '/' . $name );
+	}
+	rmdir( $GLOBALS['template_root'] );
+	rmdir( $fixture );
+}
 
-$GLOBALS['author_value'] = '" onerror="window.smartTagXss=true';
-$author_html             = $smart->process( '<img src="x" alt="{{author_name}}">' );
-security_assert( false === strpos( $author_html, 'alt="" onerror=' ), 'Author names cannot break out of quoted HTML attributes' );
-security_assert( false !== strpos( $author_html, '&quot; onerror=&quot;' ), 'Author name quotes are escaped' );
-$GLOBALS['author_value'] = '<img src=x onerror=window.smartTagXss=true>';
-security_assert( false === strpos( $smart->process( '{{author_name}}' ), '<img' ), 'Author names cannot insert HTML' );
+security_assert( '' === $smart->process( '{{post_meta key=_elementor_data}}' ), 'Protected post meta is not exposed' );
+security_assert( array() === $GLOBALS['meta_reads'], 'Protected post meta is not read' );
+add_filter(
+	'is_protected_meta',
+	function ( $is_protected, $key ) {
+		return 'public_note' === $key || $is_protected;
+	},
+	10,
+	2
+);
+security_assert( '' === $smart->process( '{{post_meta key=public_note}}' ), 'WordPress protection filters are respected' );
+remove_all_filters( 'is_protected_meta' );
+$note = $smart->process( '{{post_meta key=public_note}}' );
+security_assert( esc_html( $GLOBALS['post_meta']['public_note'] ) === $note, 'Public meta is escaped as text' );
+security_assert( false === strpos( $note, '"' ) && false === strpos( $note, '<' ), 'Meta cannot break out of an attribute or create markup' );
+security_assert( '0' === $smart->process( '{{post_meta key=zero}}' ), 'Zero meta values are preserved' );
+security_assert( '' === $smart->process( '{{post_meta key=array}}' ), 'Non-scalar meta is not rendered' );
+security_assert( '' === $smart->process( '{{post_meta}}' ), 'A missing key leaves no braces' );
+security_assert( '' === $smart->process( '{{post_meta key=missing}}' ), 'A missing value leaves no braces' );
+security_assert( '{{author_name}} ' === $smart->process( '{{post_meta key=nested}}' ), 'Inserted meta is not recursively expanded and cannot run shortcodes' );
+
+$GLOBALS['author_value'] = '" data-label="1';
+$author_html             = $smart->process( '<span title="{{author_name}}">' );
+security_assert( false !== strpos( $author_html, '&quot; data-label=&quot;1' ), 'Author name quotes are escaped' );
+$GLOBALS['author_value'] = '<em>Name</em>';
+security_assert( false === strpos( $smart->process( '{{author_name}}' ), '<em>' ), 'Author names cannot insert markup' );
 $GLOBALS['author_value'] = 'Ada & Grace';
 security_assert( 'Ada & Grace' === html_entity_decode( $smart->process( '{{author_name}}' ) ), 'Ordinary author names stay readable' );
-
-// Include the parameterized tag through the same extension point integrations use.
-add_filter(
-	'user_registration_smart_tags',
-	function ( $tags ) {
-		$tags['{{post_meta key=vhnote}}'] = 'Post meta';
-		$tags['{{post_meta}}']            = 'Post meta without key';
-		return $tags;
-	}
-);
-$GLOBALS['post_values']  = array( 'vhnote' => '<img src="x" alt="{{author_name}}">[security_probe]' );
-$GLOBALS['author_value'] = '" onerror="window.smartTagXss=true';
-$meta_html               = $smart->process( '{{post_meta key=vhnote}}' );
-security_assert( 0 === strpos( $meta_html, '<img' ) && '>' === substr( $meta_html, -1 ), 'The full post-meta token is consumed without leftover braces' );
-security_assert( false === strpos( $meta_html, '{{' ), 'Post-meta replacement cannot inject another smart tag' );
-security_assert( $meta_html === $smart->process( $meta_html ), 'Nested template processing leaves post-meta data unchanged' );
-security_assert( false === strpos( do_shortcode( $meta_html ), 'EXECUTED' ), 'Post-meta data cannot execute a shortcode' );
-security_assert( '' === $smart->process( '{{post_meta}}' ), 'A post-meta tag without a key leaves no braces' );
-$GLOBALS['post_values']['vhnote'] = '<strong>Ordinary text</strong>';
-security_assert( '<strong>Ordinary text</strong>' === $smart->process( '{{post_meta key=vhnote}}' ), 'Allowed post-meta formatting remains supported' );
-$GLOBALS['post_values']['vhnote'] = array( 'nested' => 'value' );
-security_assert( '' === $smart->process( '{{post_meta key=vhnote}}' ), 'Non-scalar post-meta resolves to empty string without warnings' );
 $GLOBALS['author_value'] = '{{post_title}}';
-$author_nested           = $smart->process( '<img src="x" alt="{{author_name}}">' );
+$author_nested           = $smart->process( '<span title="{{author_name}}">' );
 security_assert( false === strpos( $author_nested, '{{' ), 'Author names cannot inject another smart tag' );
-security_assert( $author_nested === $smart->process( $author_nested ), 'Nested template processing leaves author_name data unchanged' );
-$GLOBALS['author_value'] = '{{post_meta key=vhnote}}';
+security_assert( $author_nested === $smart->process( $author_nested ), 'Second pass leaves author_name data unchanged' );
+$GLOBALS['author_value'] = '{{post_meta key=public_note}}';
 $author_meta_nested      = $smart->process( '{{author_name}}' );
 security_assert( false === strpos( $author_meta_nested, '{{' ) && $author_meta_nested === $smart->process( $author_meta_nested ), 'Author names cannot chain into post_meta on a second pass' );
 

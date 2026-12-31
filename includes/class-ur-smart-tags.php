@@ -523,16 +523,15 @@ class UR_Smart_Tags {
 
 					case 'post_meta':
 						preg_match_all( '/key\=(.*?)$/', $tag, $meta );
+						$value = '';
 						if ( is_array( $meta ) && ! empty( $meta[1][0] ) ) {
-							$key     = $meta[1][0];
-							$value   = get_post_meta( get_the_ID(), $key, true );
-							$value   = is_scalar( $value ) ? (string) $value : '';
-							$value   = self::strip_value_shortcodes( wp_kses_post( $value ) );
-							$value   = str_replace( array( '{', '}' ), array( '&#123;', '&#125;' ), $value );
-							$content = str_replace( '{{' . $tag . '}}', $value, $content );
-						} else {
-							$content = str_replace( '{{' . $tag . '}}', '', $content );
+							$key = $meta[1][0];
+							if ( ! is_protected_meta( $key, 'post' ) ) {
+								$meta_value = get_post_meta( get_the_ID(), $key, true );
+								$value      = is_scalar( $meta_value ) ? esc_html( self::strip_value_shortcodes( $meta_value ) ) : '';
+							}
 						}
+						$content = str_replace( '{{' . $tag . '}}', $value, $content );
 						break;
 
 					case 'author_email':
