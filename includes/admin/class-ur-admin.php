@@ -245,7 +245,7 @@ class UR_Admin {
 	}
 
 	/**
-	 * Execute migration script if version is not similar.
+	 * Execute migration script if version is not similar, and any one-time cleanup that has not finished yet.
 	 *
 	 * @since 4.2.0.1
 	 */
@@ -257,6 +257,9 @@ class UR_Admin {
 			UR_Install::maybe_run_migrations();
 			update_option( 'user_registration_version', UR_VERSION );
 		}
+
+		// Outside the version check, which an interrupted update has already passed.
+		UR_Install::maybe_clear_stored_registration_secrets();
 	}
 
 	/**

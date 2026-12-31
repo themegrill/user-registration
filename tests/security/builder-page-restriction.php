@@ -59,7 +59,18 @@ function shortcode_unautop( $text ) {
 function wp_is_block_theme() {
 	return $GLOBALS['block_theme']; }
 
-foreach ( array( 'urcr_set_restricted_page', 'urcr_get_restricted_page_content', 'urcr_builder_layout_skips_post_content', 'urcr_has_flex_block', 'urcr_should_replace_page_template', 'urcr_apply_content_restriction' ) as $name ) {
+// The real handler also reads paywall settings and sanitises the message; no paywall is set up here.
+function do_shortcodes_in_html_tags( $content ) {
+	return $content; }
+function wp_kses_post( $value ) {
+	return $value; }
+function urcr_paywall_meter_allows( $paywall, $post_id ) {
+	return false; }
+function urcr_is_whole_site_restricted() {
+	return false; }
+$GLOBALS['shortcode_tags'] = array();
+
+foreach ( array( 'urcr_get_paywall_settings', 'urcr_sanitize_restriction_message', 'urcr_set_restricted_page', 'urcr_get_restricted_page_content', 'urcr_builder_layout_skips_post_content', 'urcr_has_flex_block', 'urcr_should_replace_page_template', 'urcr_apply_content_restriction' ) as $name ) {
 	eval( security_function( 'modules/content-restriction/functions-urcr-core.php', $name ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 }
 foreach ( array( 'replace_restricted_page_template', 'urcr_apply_restriction_template_to_post' ) as $name ) {

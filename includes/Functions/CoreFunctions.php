@@ -72,6 +72,47 @@ if ( ! function_exists( 'ur_membership_remove_unrelated_notices' ) ) {
 	}
 }
 
+if ( ! function_exists( 'ur_membership_get_stored_fields' ) ) {
+	/**
+	 * Read a membership's Status/Type from post_content, with ur_membership meta as the Type fallback.
+	 *
+	 * The post_content column is decoded as stored first, then unslashed, so rows saved either way keep decoding.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param object $membership Membership post object.
+	 *
+	 * @return array{content:array,type:string,status:mixed,content_valid:bool}
+	 */
+	function ur_membership_get_stored_fields( $membership ) {
+		$raw_content = (string) $membership->post_content;
+		$content     = json_decode( $raw_content, true );
+
+		if ( ! is_array( $content ) ) {
+			$content = json_decode( wp_unslash( $raw_content ), true );
+		}
+
+		$content_valid = is_array( $content );
+		$content       = $content_valid ? $content : array();
+		$type          = ! empty( $content['type'] ) ? (string) $content['type'] : '';
+
+		if ( '' === $type ) {
+			$meta = json_decode( wp_unslash( (string) get_post_meta( $membership->ID, 'ur_membership', true ) ), true );
+
+			if ( is_array( $meta ) && ! empty( $meta['type'] ) ) {
+				$type = (string) $meta['type'];
+			}
+		}
+
+		return array(
+			'content'       => $content,
+			'type'          => $type,
+			'status'        => array_key_exists( 'status', $content ) ? $content['status'] : null,
+			'content_valid' => $content_valid,
+		);
+	}
+}
+
 if ( ! function_exists( 'ur_membership_verify_nonce' ) ) {
 	/**
 	 * Verify the nonce for AJAX requests.
@@ -1053,6 +1094,20 @@ if ( ! function_exists( 'urm_is_payment_gateway_configured' ) ) {
 	}
 }
 
+if ( ! function_exists( 'urcr_get_default_restriction_message' ) ) {
+	/**
+	 * Default content restriction message: centered, with the sign up and log in buttons under the heading.
+	 *
+	 * @return string Message HTML with smart tags.
+	 */
+	function urcr_get_default_restriction_message() {
+		return '<h3 style="text-align: center;">' . __( 'Membership Required', 'user-registration' ) . '</h3>
+<p style="text-align: center;">{{sign_up}} {{log_in}}</p>
+<p style="text-align: center;">' . __( 'This content is available to members only.', 'user-registration' ) . '</p>
+<p style="text-align: center;">' . __( 'Sign up to unlock access or log in if you already have an account.', 'user-registration' ) . '</p>';
+	}
+}
+
 if ( ! function_exists( 'urcr_build_migration_actions' ) ) {
 	/**
 	 * Build migration actions array.
@@ -1070,10 +1125,7 @@ if ( ! function_exists( 'urcr_build_migration_actions' ) ) {
 		if ( $migration_source === 'membership' ) {
 			$message = '';
 		} else {
-			$default_message = '<h3>' . __( 'Membership Required', 'user-registration' ) . '</h3>
-<p>' . __( 'This content is available to members only.', 'user-registration' ) . '</p>
-<p>' . __( 'Sign up to unlock access or log in if you already have an account.', 'user-registration' ) . '</p>
-<p>{{sign_up}} {{log_in}}</p>';
+			$default_message = urcr_get_default_restriction_message();
 			$message         = get_option( 'user_registration_content_restriction_message', $default_message );
 
 			if ( ! empty( $message ) ) {
@@ -1269,12 +1321,8 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 				$rule_title = isset( $rule_data['title'] ) && ! empty( $rule_data['title'] ) ? $rule_data['title'] : __( 'Membership Access Rule', 'user-registration' );
 			}
 
-			if ( $membership_post && ! empty( $membership_post->post_content ) ) {
-				$membership_content = json_decode( $membership_post->post_content, true );
-				if ( isset( $membership_content['status'] ) ) {
-					$access_rule_data['enabled'] = ur_string_to_bool( $membership_content['status'] );
-				}
-			}
+			// Never copy the plan's status here: a turned off plan must keep its content rule on.
+			$access_rule_data['enabled'] = isset( $access_rule_data['enabled'] ) ? ur_string_to_bool( $access_rule_data['enabled'] ) : true;
 
 			$access_rule_data = wp_unslash( $access_rule_data );
 			$rule_content     = wp_json_encode( $access_rule_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
@@ -1362,5 +1410,23 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 
 			return false;
 		}
+	}
+}
+
+if ( ! function_exists( 'ur_membership_strip_registration_secrets' ) ) {
+	/**
+	 * Drop the credentials from a membership registration payload or form data before it is stored.
+	 *
+	 * Both are kept in user meta only to replay the registration hooks once a deferred payment completes.
+	 * Listeners of that replay do not get the password fields or what the Authorize.Net field posts.
+	 * The array passed in is left as it is, so the running request can still use it.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $data Registration payload, or form data keyed by field name.
+	 * @return array Copy without the credential keys.
+	 */
+	function ur_membership_strip_registration_secrets( $data ) {
+		return array_diff_key( (array) $data, array_flip( array( 'password', 'ur_authorize_net', 'user_pass', 'user_confirm_password' ) ) );
 	}
 }

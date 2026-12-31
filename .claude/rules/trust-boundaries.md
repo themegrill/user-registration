@@ -30,4 +30,4 @@ paths:
   - "uninstall.php"
 ---
 
-Read `.agents/skills/ur-security/SKILL.md` and its matching file under `.agents/skills/ur-security/references/` before editing these files.
+Read `.agents/skills/urm-security/SKILL.md` and its matching file under `.agents/skills/urm-security/references/` before editing these files.

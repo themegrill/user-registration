@@ -359,21 +359,40 @@ class UR_User_Approval {
 
 				$payment_method = $is_member ? $membership_payment_method : get_user_meta( $user->ID, 'ur_payment_method', true );
 
-				if ( 'paypal_standard' === $payment_method || 'paypal' === $payment_method || 'mollie' === $payment_method ) {
+				$waits_on_paypal = $is_member && 'paypal' === $payment_method && 'pending' === $payment_status;
+				$checkout        = $waits_on_paypal
+					? ( new \WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService() )->resume_checkout( $last_order )
+					: array( 'status' => 'none' );
+
+				// A renewal or upgrade that still waits does not take away what the member has already paid for.
+				if ( 'paid' === $checkout['status'] || ( $waits_on_paypal && $this->has_running_membership( $user->ID ) ) ) {
+					return $user;
+				}
+
+				if ( 'unknown' === $checkout['status'] ) {
+					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your account is still pending payment, and PayPal could not be reached. Please try again in a few minutes.', 'user-registration' );
+				} elseif ( 'review' === $checkout['status'] ) {
+					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'PayPal has your payment, but it could not be matched to your account. Please contact the site administrator before paying again.', 'user-registration' );
+				} elseif ( 'approved' === $checkout['status'] ) {
+					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your payment is still being processed by PayPal. You can log in once it is confirmed.', 'user-registration' );
+				} elseif ( 'paypal_standard' === $payment_method || 'paypal' === $payment_method || 'mollie' === $payment_method ) {
 
 					$user_id      = $user->ID;
 					$redirect_url = paypal_generate_redirect_url( $user_id );
 
-					if ( $is_member && ! empty( $membership_id ) ) {
+					if ( 'open' === $checkout['status'] ) {
+						// A second PayPal subscription would leave a payment made on the page that is already open unmatched.
+						$redirect_url = $checkout['url'];
+					} elseif ( $is_member && ! empty( $membership_id ) ) {
 						$payment_service = new \WPEverest\URMembership\Admin\Services\PaymentService( $payment_method, $membership_id, $user->user_email );
 						$response_data   = array(
 							'membership'      => $membership_id,
-							'subscription_id' => $membership[0]['subscription_id'],
+							'subscription_id' => $last_order['subscription_id'],
 							'member_id'       => $user_id,
+							'order_id'        => $last_order['ID'],
 						);
-						$is_upgrading    = get_user_meta( $user_id, 'urm_is_user_upgraded', true );
-						if ( $is_upgrading ) {
-							$next_sub_data = json_decode( get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );
+						$next_sub_data   = json_decode( (string) get_user_meta( $user_id, 'urm_next_subscription_data', true ), true );
+						if ( absint( $next_sub_data['order_id'] ?? 0 ) === absint( $last_order['ID'] ) ) {
 							$response_data = $next_sub_data;
 						}
 						$response     = $payment_service->build_response( $response_data );
@@ -398,6 +417,28 @@ class UR_User_Approval {
 		}
 
 		return $user;
+	}
+
+	/**
+	 * Whether the member still holds an active or trial membership that has not expired.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param int $user_id User ID.
+	 *
+	 * @return bool
+	 */
+	private function has_running_membership( $user_id ) {
+		$rows    = ( new \WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository() )->get_member_subscriptions( $user_id );
+		$service = new \WPEverest\URMembership\Admin\Services\SubscriptionService();
+
+		foreach ( $rows ? $rows : array() as $row ) {
+			if ( in_array( $row['status'] ?? '', array( 'active', 'trial' ), true ) && ! $service->is_user_membership_expired( $user_id, $row['ID'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	public function check_user_membership( $membership, $user, $last_order, $login_option ) {

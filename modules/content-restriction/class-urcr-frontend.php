@@ -383,7 +383,10 @@ class URCR_Frontend {
 					do_action( 'urcr_pre_content_restriction_applied', $restriction_rule, $post );
 
 					if ( ! is_singular() ) {
-						$this->apply_loop_content_restriction( $restriction_rule );
+						// The WooCommerce shop loop prints products, not the_content, so its handler must run first.
+						if ( ! apply_filters( 'urcr_restrict_page', false, $restriction_rule, $post ) ) {
+							$this->apply_loop_content_restriction( $restriction_rule );
+						}
 						do_action( 'urcr_post_content_restriction_applied', $restriction_rule, $post );
 						return $template;
 					}
@@ -711,6 +714,9 @@ class URCR_Frontend {
 							 * Allows integration plugins to handle restriction for pages that don't use
 							 * $post->post_content (e.g. WooCommerce archives). Return true to skip the
 							 * default urcr_apply_content_restriction() call.
+							 *
+							 * Also applied by restrict_whole_site() on non-singular views (archives, product listings), where
+							 * $post can be the global post or the queried object rather than a WP_Post.
 							 *
 							 * @since x.x.x
 							 * @param bool  $handled     Whether restriction was already handled. Default false.
@@ -1493,16 +1499,17 @@ class URCR_Frontend {
 		$message                 = ! empty( $restricted_message ) && $override_global_message ? wp_kses_post( $restricted_message ) : get_option( 'user_registration_content_restriction_message', '' );
 		$message                 = ( false === $message || empty( $message ) ) ? esc_html__( 'This content is restricted!', 'user-registration' ) : $message;
 		$message                 = apply_filters( 'user_registration_process_smart_tags', $message );
+		$message                 = urcr_sanitize_restriction_message( $message ); // Before shortcodes render, their markup is trusted.
 		if ( function_exists( 'apply_shortcodes' ) ) {
 			$message = apply_shortcodes( $message );
 		} else {
 			$message = do_shortcode( $message );
 		}
 
-		$this->urcr_apply_restriction_template_to_post( $post, $message );
+		$this->urcr_apply_restriction_template_to_post( $post, $message, true );
 	}
 
-	private function urcr_apply_restriction_template_to_post( $post, $message ) {
+	private function urcr_apply_restriction_template_to_post( $post, $message, $message_sanitized = false ) {
 		$login_page_id        = get_option( 'user_registration_login_page_id' );
 		$registration_page_id = get_option( 'user_registration_member_registration_page_id' );
 
@@ -1548,9 +1555,10 @@ class URCR_Frontend {
 		urcr_get_template(
 			'base-restriction-template.php',
 			array(
-				'message'    => $message,
-				'login_url'  => $login_url,
-				'signup_url' => $signup_url,
+				'message'           => $message,
+				'message_sanitized' => $message_sanitized,
+				'login_url'         => $login_url,
+				'signup_url'        => $signup_url,
 			)
 		);
 		$styled_content = ob_get_clean();
@@ -1675,10 +1683,7 @@ class URCR_Frontend {
 			if ( class_exists( 'URCR_Admin_Assets' ) ) {
 				$message = URCR_Admin_Assets::get_default_message();
 			} else {
-				$message = '<h3>' . __( 'Membership Required', 'user-registration' ) . '</h3>
-<p>' . __( 'This content is available to members only.', 'user-registration' ) . '</p>
-<p>' . __( 'Sign up to unlock access or log in if you already have an account.', 'user-registration' ) . '</p>
-<p>{{sign_up}} {{log_in}}</p>';
+				$message = urcr_get_default_restriction_message();
 			}
 		}
 

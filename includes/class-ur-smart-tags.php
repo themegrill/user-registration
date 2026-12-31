@@ -773,6 +773,19 @@ class UR_Smart_Tags {
 						$log_in_button = '<a href="' . esc_url( $login_url ) . '" class="urcr-access-button urcr-access-button-primary">' . $log_in_text . '</a>';
 						$content       = str_replace( '{{' . $tag . '}}', wp_kses_post( $log_in_button ), $content );
 						break;
+					case 'social_login':
+						$providers = array();
+						preg_match_all( '/providers\s*=\s*["\']([^"\']*)["\']/', $tag, $provider_matches );
+						if ( ! empty( $provider_matches[1][0] ) ) {
+							$providers = array_filter( array_map( 'trim', explode( ',', strtolower( $provider_matches[1][0] ) ) ) );
+						}
+
+						// The buttons are block markup, so a paragraph holding only the tag becomes a div with the same attributes, keeping its alignment.
+						$content = preg_replace( '/<p(\s[^>]*)?>\s*' . preg_quote( '{{' . $tag . '}}', '/' ) . '\s*<\/p>/i', '<div$1>{{' . $tag . '}}</div>', $content );
+
+						$social_buttons = function_exists( 'urcr_get_social_login_buttons' ) ? urcr_get_social_login_buttons( $providers ) : '';
+						$content        = str_replace( '{{' . $tag . '}}', wp_kses_post( $social_buttons ), $content );
+						break;
 					case 'membership_plan_name':
 					case 'membership_plan_type':
 					case 'membership_plan_payment_method':
