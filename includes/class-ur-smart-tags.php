@@ -383,14 +383,22 @@ class UR_Smart_Tags {
 						break;
 
 					case 'all_fields':
+						// A field setting can hold this tag too, so building the list must not start a second one.
+						static $is_listing_fields = false;
+						if ( $is_listing_fields ) {
+							$content = str_replace( '{{' . $other_tag . '}}', '', $content );
+							break;
+						}
 						if ( ! empty( $values['user_id'] ) || ! empty( $values['member_id'] ) ) {
 							$user_id = $values['user_id'] ?? $values['member_id'];
 						} else {
 							$user_id = (int) get_current_user_id();
 						}
-						$form_id         = ur_get_form_id_by_userid( $user_id );
-						$form_data       = user_registration_form_data( $user_id, $form_id );
-						$valid_form_data = array();
+						$form_id           = ur_get_form_id_by_userid( $user_id );
+						$is_listing_fields = true;
+						$form_data         = user_registration_form_data( $user_id, $form_id );
+						$is_listing_fields = false;
+						$valid_form_data   = array();
 						foreach ( $form_data as $key => $value ) {
 							$new_key = trim( str_replace( 'user_registration_', '', $key ) );
 

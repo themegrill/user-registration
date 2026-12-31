@@ -1215,6 +1215,9 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 		 */
 		$post_content_array = apply_filters( 'user_registration_profile_account_filter_all_fields', $post_content_array, $form_id, $is_admin );
 
+		// Tags such as the email address resolve for the signed-in user, so defaults are resolved only on their own profile.
+		$is_own_profile = (int) get_current_user_id() === (int) $user_id;
+
 		foreach ( $post_content_array as $post_content_row ) {
 			foreach ( $post_content_row as $post_content_grid ) {
 				foreach ( $post_content_grid as $field ) {
@@ -1224,9 +1227,9 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 						'user_id' => $user_id,
 					);
 					$field_name             = isset( $field->general_setting->field_name ) ? $field->general_setting->field_name : '';
-					$field_label            = isset( $field->general_setting->label ) ? ur_process_template_smart_tags( $field->general_setting->label, $smart_tag_values ) : '';
-					$field_description      = isset( $field->general_setting->description ) ? ur_process_template_smart_tags( $field->general_setting->description, $smart_tag_values ) : '';
-					$placeholder            = isset( $field->general_setting->placeholder ) ? ur_process_template_smart_tags( $field->general_setting->placeholder, $smart_tag_values ) : '';
+					$field_label            = isset( $field->general_setting->label ) ? $field->general_setting->label : '';
+					$field_description      = isset( $field->general_setting->description ) ? $field->general_setting->description : '';
+					$placeholder            = isset( $field->general_setting->placeholder ) ? $field->general_setting->placeholder : '';
 					$options                = isset( $field->general_setting->options ) ? $field->general_setting->options : array();
 					$field_key              = isset( $field->field_key ) ? ( $field->field_key ) : '';
 					$field_type             = isset( $field->field_key ) ? ur_get_field_type( $field_key ) : '';
@@ -1243,9 +1246,12 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 					$default                = '';
 
 					if ( isset( $field->general_setting->default_value ) ) {
-						$default = ur_process_template_smart_tags( $field->general_setting->default_value, $smart_tag_values );
+						$default = $field->general_setting->default_value;
 					} elseif ( isset( $field->advance_setting->default_value ) ) {
-						$default = ur_process_template_smart_tags( $field->advance_setting->default_value, $smart_tag_values );
+						$default = $field->advance_setting->default_value;
+					}
+					if ( $is_own_profile ) {
+						$default = ur_process_profile_default_smart_tags( $default, $field_key, $smart_tag_values );
 					}
 					if ( empty( $field_label ) ) {
 						$field_label_array = explode( '_', $field_name );
@@ -1396,6 +1402,11 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 						if ( isset( $filtered_data_array['fields'] ) ) {
 							$fields = $filtered_data_array['fields'];
 
+						}
+
+						// After the filter, which can put a field's settings back.
+						if ( isset( $fields[ 'user_registration_' . $field_name ] ) ) {
+							$fields[ 'user_registration_' . $field_name ] = ur_process_profile_field_smart_tags( $fields[ 'user_registration_' . $field_name ], $smart_tag_values );
 						}
 					} // End if().
 				} // End foreach().

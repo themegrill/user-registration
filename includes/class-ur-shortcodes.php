@@ -474,20 +474,8 @@ class UR_Shortcodes {
 	 */
 	private static function render_form( $form_id ) {
 		$form_data_array = ( $form_id ) ? UR()->form->get_form( $form_id, array( 'content_only' => true ) ) : array();
-		$form_json_data  = wp_json_encode( $form_data_array );
-
-		$values = array(
-			'form_id' => $form_id,
-		);
-		/**
-		 * Applies a filter to process smart tags in the User Registration content.
-		 *
-		 * @param string $default_content Default content before processing smart tags.
-		 * @param mixed  $form_json_data   Form JSON data.
-		 * @param array  $values           User input values.
-		 */
-		$content         = apply_filters( 'user_registration_process_smart_tags', $form_json_data, $values, array() );
-		$form_data_array = json_decode( $content );
+		// Decoded from a copy so the stored form objects are not changed.
+		$form_data_array = ur_process_form_data_smart_tags( json_decode( wp_json_encode( $form_data_array ) ), array( 'form_id' => $form_id ) );
 		$form_row_ids    = '';
 		$form_row_data   = array();
 

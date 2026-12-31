@@ -11,6 +11,9 @@
 require __DIR__ . '/bootstrap.php';
 
 eval( security_function( 'includes/functions-ur-core.php', 'ur_is_valid_login_error_key' ) );
+foreach ( array( '', '_html', '_text' ) as $suffix ) {
+	eval( security_function( 'includes/functions-ur-core.php', 'ur_process_template_smart_tags' . $suffix ) );
+}
 
 class StopAfterNoticeCheck extends RuntimeException {}
 
