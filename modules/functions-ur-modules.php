@@ -535,6 +535,27 @@ if ( ! function_exists( 'check_membership_field_in_form' ) ) {
 	}
 }
 
+if ( ! function_exists( 'urm_has_submitted_plan' ) ) {
+	/**
+	 * Whether the validated signup data names a membership plan.
+	 *
+	 * @since 5.3.4
+	 *
+	 * @param array $valid_form_data Validated form data.
+	 *
+	 * @return bool
+	 */
+	function urm_has_submitted_plan( $valid_form_data ) {
+		foreach ( $valid_form_data as $data ) {
+			if ( isset( $data->extra_params['field_key'] ) && 'membership' === $data->extra_params['field_key'] && ! empty( $data->value ) && absint( $data->value ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+}
+
 if ( ! function_exists( 'urm_get_renewal_behaviour' ) ) {
 	/**
 	 * Get the renewal behaviour a subscription was created or last renewed under.
@@ -849,6 +870,7 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 			: get_option( 'user_registration_content_restriction_message', '' );
 
 		$message = apply_filters( 'user_registration_process_smart_tags', $message );
+		$message = urcr_sanitize_restriction_message( $message ); // Before shortcodes render, their markup is trusted.
 
 		$message = do_shortcode( $message );
 
@@ -868,9 +890,10 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 					urcr_get_template(
 						'base-restriction-template.php',
 						array(
-							'message'    => $message_to_display,
-							'login_url'  => $login_url,
-							'signup_url' => $signup_url,
+							'message'           => $message_to_display,
+							'message_sanitized' => true,
+							'login_url'         => $login_url,
+							'signup_url'        => $signup_url,
 						)
 					);
 				} else {

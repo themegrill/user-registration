@@ -353,10 +353,12 @@ class UR_Frontend_Form_Handler {
 					if ( 'auto_login' === $login_option ) {
 						$success_params['auto_login'] = false;
 					}
-				} elseif ( isset( $_POST['is_membership_active'] ) ) {
+				} elseif ( ur_check_module_activation( 'membership' ) && urm_has_submitted_plan( self::$valid_form_data ) ) {
+					// A plan was submitted: do not log in before its order exists. The membership flow logs in
+					// free or completed memberships. Read server-side, so dropping client signals changes nothing. UR-4811.
 					if ( 'auto_login' === $login_option ) {
 						$success_params['auto_login']      = true;
-						$success_params['membership_type'] = $_POST['membership_type'];
+						$success_params['membership_type'] = isset( $_POST['membership_type'] ) ? sanitize_text_field( wp_unslash( $_POST['membership_type'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 					}
 				} elseif ( 'auto_login' === $login_option ) {
 					delete_transient( 'urm_pending_login_' . $user_id );
@@ -532,6 +534,10 @@ class UR_Frontend_Form_Handler {
 					}
 				} elseif ( isset( $data->extra_params['field_key'] ) && ( 'wysiwyg' === $data->extra_params['field_key'] ) ) {
 					$data->value = sanitize_text_field( htmlentities( $data->value ) );
+				}
+				// A numeric picture value is an existing attachment ID, which a new user cannot own yet.
+				if ( ( 'profile_picture' === $field_key || 'user_registration_profile_pic_url' === $field_name ) && is_numeric( $data->value ) && ! ur_user_owns_profile_picture( $data->value, $user_id, true ) ) {
+					continue;
 				}
 				update_user_meta( $user_id, $field_name, $data->value );
 			}
