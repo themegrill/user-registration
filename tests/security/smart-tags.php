@@ -335,10 +335,11 @@ $_POST                      = array();
 ob_start();
 require $repo . '/templates/myaccount/form-login.php';
 $login_html = ob_get_clean();
-security_assert( 8 <= substr_count( $login_html, 'New to Test Site? ' . $link . 'Sign Up</a>' ), 'Login texts render link tags as links' );
+security_assert( 5 === substr_count( $login_html, 'New to Test Site? ' . $link . 'Sign Up</a>' ), 'Login texts render link tags as links' );
 security_assert( false === strpos( $login_html, '&lt;a' ) && false === strpos( $login_html, '{{' ), 'Login form shows no markup or tags as text' );
 security_assert( 2 === substr_count( $login_html, 'placeholder="New to Test Site? Sign Up"' ), 'Login placeholders are plain text' );
-security_assert( false !== strpos( $login_html, 'value="New to Test Site? Sign Up"' ), 'Login button value is plain text' );
+security_assert( false !== strpos( $login_html, 'value="New to Test Site? Sign Up">New to Test Site? Sign Up</button>' ), 'Login button value and label are plain text' );
+security_assert( false !== strpos( $login_html, '<a href="https://example.test/lost/">New to Test Site? Sign Up</a>' ), 'Login link labels are plain text' );
 
 function wp_get_current_user() {
 	return (object) array( 'roles' => array() ); }

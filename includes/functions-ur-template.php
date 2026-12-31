@@ -1065,13 +1065,16 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 				break;
 
 			case 'html':
-				$content = isset( $args['html_content'] ) ? ur_process_template_smart_tags( $args['html_content'] ) : '';
+				$smart_tag_values = ! empty( $args['form_id'] ) ? array( 'form_id' => $args['form_id'] ) : array();
+				$content          = isset( $args['html_content'] ) ? ur_process_template_smart_tags( $args['html_content'], $smart_tag_values ) : '';
 
 				$field .= $content;
 				break;
 
 			case 'hidden':
-				$hidden_value = isset( $args['hidden_value'] ) ? ur_process_template_smart_tags( $args['hidden_value'] ) : ( $args['default'] ?? '' );
+				$smart_tag_values = ! empty( $args['form_id'] ) ? array( 'form_id' => $args['form_id'] ) : array();
+
+				$hidden_value = isset( $args['hidden_value'] ) ? ur_process_template_smart_tags_text( $args['hidden_value'], $smart_tag_values ) : ( $args['default'] ?? '' );
 				$custom_class = $args['custom_class'] ?? '';
 				$input_type   = ! $is_edit ? 'type="hidden"' : 'type="text"';
 				if ( $is_edit ) {
