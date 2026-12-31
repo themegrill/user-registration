@@ -422,7 +422,15 @@ if ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
 												}
 
 												echo '<div class="ur-field-item">';
-												echo '<label class="ur-label">' . esc_html( $single_item->general_setting->label ) . '</label>';
+												echo '<label class="ur-label">' . esc_html(
+													ur_process_template_smart_tags(
+														$single_item->general_setting->label,
+														array(
+															'form_id' => $form_id,
+															'user_id' => $user_id,
+														)
+													)
+												) . '</label>';
 
 												$value = '';
 

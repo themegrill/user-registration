@@ -71,15 +71,15 @@ if ( 'bordered' === $form_template ) {
 }
 
 $labels       = array(
-	'username'           => get_option( 'user_registration_label_username_or_email', __( 'Username or Email', 'user-registration' ) ),
-	'password'           => get_option( 'user_registration_label_password', __( 'Password', 'user-registration' ) ),
-	'remember_me'        => get_option( 'user_registration_label_remember_me', __( 'Remember Me', 'user-registration' ) ),
-	'login'              => get_option( 'user_registration_label_login', __( 'Login', 'user-registration' ) ),
-	'lost_your_password' => get_option( 'user_registration_label_lost_your_password', __( 'Lost your password?', 'user-registration' ) ),
+	'username'           => ur_process_template_smart_tags( get_option( 'user_registration_label_username_or_email', __( 'Username or Email', 'user-registration' ) ) ),
+	'password'           => ur_process_template_smart_tags( get_option( 'user_registration_label_password', __( 'Password', 'user-registration' ) ) ),
+	'remember_me'        => ur_process_template_smart_tags( get_option( 'user_registration_label_remember_me', __( 'Remember Me', 'user-registration' ) ) ),
+	'login'              => ur_process_template_smart_tags( get_option( 'user_registration_label_login', __( 'Login', 'user-registration' ) ) ),
+	'lost_your_password' => ur_process_template_smart_tags( get_option( 'user_registration_label_lost_your_password', __( 'Lost your password?', 'user-registration' ) ) ),
 );
 $placeholders = array(
-	'username' => get_option( 'user_registration_placeholder_username_or_email', '' ),
-	'password' => get_option( 'user_registration_placeholder_password', '' ),
+	'username' => ur_process_template_smart_tags( get_option( 'user_registration_placeholder_username_or_email', '' ) ),
+	'password' => ur_process_template_smart_tags( get_option( 'user_registration_placeholder_password', '' ) ),
 );
 $hide_label_username = ur_option_checked( 'user_registration_hide_label_username_or_email', false );
 $hide_label_password = ur_option_checked( 'user_registration_hide_label_password', false );
@@ -149,7 +149,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						 */
 						apply_filters(
 							'ur_login_title',
-							esc_html__( get_option( 'user_registration_general_setting_login_form_title', __( 'Welcome', 'user-registration' ) ), 'user-registration' )
+							esc_html__( ur_process_template_smart_tags( get_option( 'user_registration_general_setting_login_form_title', __( 'Welcome', 'user-registration' ) ) ), 'user-registration' )
 						);
 					$login_title_description =
 						/**
@@ -162,11 +162,13 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						apply_filters(
 							'ur_login_title_description',
 							esc_html__(
-								get_option(
-									'user_registration_general_setting_login_form_desc',
-									__( 'Please enter your details to access your account.', 'user-registration' ),
-									'user-registration'
-								)
+								ur_process_template_smart_tags(
+									get_option(
+										'user_registration_general_setting_login_form_desc',
+										__( 'Please enter your details to access your account.', 'user-registration' )
+									)
+								),
+								'user-registration'
 							)
 						);
 					?>

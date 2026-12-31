@@ -1065,13 +1065,13 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 				break;
 
 			case 'html':
-				$content = isset( $args['html_content'] ) ? $args['html_content'] : '';
+				$content = isset( $args['html_content'] ) ? ur_process_template_smart_tags( $args['html_content'] ) : '';
 
 				$field .= $content;
 				break;
 
 			case 'hidden':
-				$hidden_value = $args['hidden_value'] ?? $args['default'];
+				$hidden_value = isset( $args['hidden_value'] ) ? ur_process_template_smart_tags( $args['hidden_value'] ) : ( $args['default'] ?? '' );
 				$custom_class = $args['custom_class'] ?? '';
 				$input_type   = ! $is_edit ? 'type="hidden"' : 'type="text"';
 				if ( $is_edit ) {
@@ -1219,10 +1219,14 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 			foreach ( $post_content_row as $post_content_grid ) {
 				foreach ( $post_content_grid as $field ) {
 
+					$smart_tag_values       = array(
+						'form_id' => $form_id,
+						'user_id' => $user_id,
+					);
 					$field_name             = isset( $field->general_setting->field_name ) ? $field->general_setting->field_name : '';
-					$field_label            = isset( $field->general_setting->label ) ? $field->general_setting->label : '';
-					$field_description      = isset( $field->general_setting->description ) ? $field->general_setting->description : '';
-					$placeholder            = isset( $field->general_setting->placeholder ) ? $field->general_setting->placeholder : '';
+					$field_label            = isset( $field->general_setting->label ) ? ur_process_template_smart_tags( $field->general_setting->label, $smart_tag_values ) : '';
+					$field_description      = isset( $field->general_setting->description ) ? ur_process_template_smart_tags( $field->general_setting->description, $smart_tag_values ) : '';
+					$placeholder            = isset( $field->general_setting->placeholder ) ? ur_process_template_smart_tags( $field->general_setting->placeholder, $smart_tag_values ) : '';
 					$options                = isset( $field->general_setting->options ) ? $field->general_setting->options : array();
 					$field_key              = isset( $field->field_key ) ? ( $field->field_key ) : '';
 					$field_type             = isset( $field->field_key ) ? ur_get_field_type( $field_key ) : '';
@@ -1239,9 +1243,9 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 					$default                = '';
 
 					if ( isset( $field->general_setting->default_value ) ) {
-						$default = $field->general_setting->default_value;
+						$default = ur_process_template_smart_tags( $field->general_setting->default_value, $smart_tag_values );
 					} elseif ( isset( $field->advance_setting->default_value ) ) {
-						$default = $field->advance_setting->default_value;
+						$default = ur_process_template_smart_tags( $field->advance_setting->default_value, $smart_tag_values );
 					}
 					if ( empty( $field_label ) ) {
 						$field_label_array = explode( '_', $field_name );

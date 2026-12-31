@@ -606,14 +606,50 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 
 	$template_content = ob_get_clean();
 
-	/**
-	 * Filter hook to process the smart tags in the template content.
-	 *
-	 * @param string $template_content The template content.
-	 */
-	$template_content = apply_filters( 'user_registration_process_smart_tags', $template_content, array(), array() );
+	// Keep theme copies of the dashboard template working with their built-in tags.
+	if ( 'myaccount/dashboard.php' === $template_name && false !== strpos( $template_content, '{{' ) ) {
+		$plugin_path = wp_normalize_path( trailingslashit( UR()->plugin_path() ) );
+		if ( 0 !== strpos( wp_normalize_path( $located ), $plugin_path ) ) {
+			$dashboard_tags = array(
+				'{{display_name}}'         => 'esc_html',
+				'{{profile_pic_box}}'      => 'wp_kses_post',
+				'{{full_name}}'            => 'esc_html',
+				'{{profile_details_link}}' => 'wp_kses_post',
+				'{{edit_password_link}}'   => 'wp_kses_post',
+				'{{sign_out_link}}'        => 'wp_kses_post',
+			);
+			$replacements = array();
+			foreach ( $dashboard_tags as $tag => $escape_cb ) {
+				if ( false !== strpos( $template_content, $tag ) ) {
+					$resolved             = ur_process_template_smart_tags( $tag );
+					$replacements[ $tag ] = 'esc_html' === $escape_cb ? esc_html( $resolved ) : wp_kses_post( $resolved );
+				}
+			}
+			if ( ! empty( $replacements ) ) {
+				$template_content = strtr( $template_content, $replacements );
+			}
+		}
+	}
 
 	echo $template_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+}
+
+if ( ! function_exists( 'ur_process_template_smart_tags' ) ) {
+	/**
+	 * Resolves smart tags in a single admin-configured string before output escaping.
+	 *
+	 * @since 5.3.6
+	 *
+	 * @param mixed $text   Input string that may contain smart tags.
+	 * @param array $values Optional context values for smart-tag resolution.
+	 * @return mixed Processed string, or the original value when unchanged.
+	 */
+	function ur_process_template_smart_tags( $text, $values = array() ) {
+		if ( ! is_string( $text ) || false === strpos( $text, '{{' ) ) {
+			return $text;
+		}
+		return apply_filters( 'user_registration_process_smart_tags', $text, $values, array() );
+	}
 }
 
 /**
