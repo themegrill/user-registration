@@ -253,13 +253,14 @@ function groupTests(cases,sectionOf) {
   }
   return groups;
 }
+const FIXED='✅ Fixed';
 /** What earlier rounds reported and where each bug stands now. */
 function sinceLastRound(r,current,result,retired) {
   return unique((r.cases||[]).filter(c=>filled(c.build)&&c.build!==current&&c.result==='FAIL').map(c=>c.finding)).map(key=>{
     const f=r.findings?.find(x=>x.key===key), earlier=r.cases.filter(c=>c.finding===key&&c.build!==current&&c.result==='FAIL');
     const again=result.failures.includes(key)||r.cases.some(c=>c.finding===key&&c.build===current&&c.result==='FAIL'&&result.failures.includes(c.id));
-    const now=again?'❌ Still happens':earlier.every(c=>retired.has(c))?'✅ Fixed':'⚪ Not retested yet';
-    return {name:f?.title||f?.note||earlier[0].test||key,issue:issueRef(f?.issue),now};
+    const now=again?'❌ Still happens':earlier.every(c=>retired.has(c))?FIXED:'⚪ Not retested yet';
+    return {key,name:f?.title||f?.note||earlier[0].test||key,issue:issueRef(f?.issue),now};
   });
 }
 function nextStep(r,result,refs,unfiled) {
@@ -392,6 +393,13 @@ export function actions(r,current,proof=()=>true,result=gate(r,current,proof)) {
     seen.add(f.key);
     if(result.regressions.includes(f.key)||result.newBlockers.includes(f.key)||result.unfixed.includes(f.key)) out.push({action:'child',key:f.key,status:'In progress'});
     if(!result.unfixed.includes(f.key)&&result.separate.includes(f.key)) out.push({action:'independent',key:f.key,status:'Backlog'});
+  }
+  // Close a sub-issue only when QA filed it and everything this build ran for its bug passes.
+  const retired=new Set(); gate(r,current,proof,retired);
+  for(const bug of sinceLastRound(r,current,result,retired)) {
+    const f=(r.findings||[]).find(x=>x.key===bug.key), rows=r.cases.filter(c=>c.finding===bug.key);
+    const filed=!['existing','suggestion'].includes(f?.type)||rows.some(c=>c.reported===true);
+    if(bug.now===FIXED&&bug.issue&&filed&&rows.every(c=>c.build!==current||c.result==='PASS')) out.push({action:'close',key:bug.key,issue:bug.issue});
   }
   out.push({action:'parent-report',verdict:result.verdict});
   out.push({action:'project',status:({FAIL:'In progress',PASS:'QA review',INCOMPLETE:'QA review'})[result.verdict]});

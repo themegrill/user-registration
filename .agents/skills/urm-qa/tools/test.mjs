@@ -853,6 +853,18 @@ test('a reported bug that is still not fixed gets its own sub-issue',()=>{
   assert.deepEqual(children({},{mode:'pre'}),[]);
   assert.deepEqual(children({},{security:true}),[]);
 });
+test('a retest closes the sub-issue of a fixed bug and only that one',()=>{
+  const old=row({id:'old',result:'FAIL',confirmed:true,build:'old',finding:'bug',supersededBy:'A'});
+  const finding={key:'bug',type:'regression',confirmed:true,build:'old',issue:'#12'};
+  const closed=(cases=[],f={})=>{const r=run();r.cases.push(old,...cases);r.findings=[{...finding,...f}];return actions(r,'a').filter(x=>x.action==='close').map(x=>x.issue);};
+  assert.deepEqual(closed(),['#12']);
+  // Not fixed everywhere, never filed, or not a bug QA filed under the parent: stays open.
+  assert.deepEqual(closed([row({id:'B',result:'FAIL',confirmed:true,finding:'bug'})]),[]);
+  assert.deepEqual(closed([row({id:'B',result:'NOT TESTED',finding:'bug'})]),[]);
+  assert.deepEqual(closed([{...old,id:'old-pro',product:'Pro',supersededBy:undefined}]),[]);
+  assert.deepEqual(closed([],{issue:undefined}),[]);
+  assert.deepEqual(closed([],{type:'existing'}),[]);
+});
 test('material risks cannot be waived and suggestions cannot excuse failures',()=>{
   const r=run();
   r.cases.push(row({id:'extra',material:true,required:false,reason:'may double charge',result:'BLOCKED'}));
