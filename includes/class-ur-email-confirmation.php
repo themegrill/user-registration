@@ -317,6 +317,9 @@ class UR_Email_Confirmation {
 		$template_id = ur_get_single_post_meta( $form_id, 'user_registration_select_email_template' );
 
 		UR_Emailer::send_mail_to_user( $user->user_email, $user->user_login, $user->ID, '', $name_value, $attachments, $template_id );
+
+		/** This action is documented in includes/functions-ur-core.php */
+		do_action( 'user_registration_resend_email_confirmation', $user->ID );
 	}
 
 	/**

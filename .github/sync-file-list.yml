@@ -21,6 +21,7 @@ themegrill/user-registration-pro@develop:
     - tests/security/abilities-bootstrap.php
     - tests/security/abilities-connect.php
     - tests/security/access-rule-cpt-capabilities.php
+    - tests/security/email-confirmation-unavailable.php
     - tests/security/abilities-error-status.php
     - tests/security/abilities-existing-site.php
     - tests/security/abilities-form-payments.php

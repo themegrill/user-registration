@@ -395,7 +395,7 @@ if ( ! function_exists( 'ur_can_send_email_confirmation' ) ) {
 		$can_send = ! ur_option_checked( 'user_registration_email_setting_disable_email' ) && ur_option_checked( 'user_registration_enable_email_confirmation', true );
 
 		/**
-		 * Filters whether the email confirmation message can be sent. Return true when the site sends its own.
+		 * Filters whether the email confirmation message can be sent. Return true when the site sends its own, on registration and on user_registration_resend_email_confirmation.
 		 *
 		 * @since x.x.x
 		 *

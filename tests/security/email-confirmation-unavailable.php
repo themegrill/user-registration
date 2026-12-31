@@ -52,7 +52,8 @@ $_SERVER['REQUEST_URI'] = '/login/?x=1';
 
 function apply_filters( $hook, $value ) {
 	return $GLOBALS['filtered'][ $hook ] ?? $value; }
-function do_action() {}
+function do_action( $hook = '' ) {
+	$GLOBALS['actions'][] = $hook; }
 function esc_html__( $s, $d = null ) {
 	return $s; }
 function esc_url( $s ) {
@@ -153,6 +154,9 @@ security_assert( 'Created.' === ur_get_membership_signup_message( 5, 'Created.' 
 $GLOBALS['options']  = $off['all emails off'];
 $GLOBALS['filtered'] = array( 'user_registration_can_send_email_confirmation' => true );
 security_assert( ur_can_send_email_confirmation(), 'The filter can answer yes' );
+$GLOBALS['actions'] = array();
+ur_resend_verification_email( 5 );
+security_assert( in_array( 'user_registration_resend_email_confirmation', $GLOBALS['actions'], true ), 'Resend tells the site to send its own email' );
 
 // Thank You page line: needs the cookie and a logged-out visitor.
 $GLOBALS['filtered'] = array();

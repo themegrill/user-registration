@@ -7951,6 +7951,15 @@ if ( ! function_exists( 'ur_resend_verification_email' ) ) {
 
 		UR_Emailer::send_mail_to_user( $user->user_email, $user->user_login, $user_id, '', $name_value, $attachments, $template_id );
 
+		/**
+		 * Fires when a confirmation email is resent, after the new token is saved. A site that sends its own email sends it here.
+		 *
+		 * @since x.x.x
+		 *
+		 * @param int $user_id User ID.
+		 */
+		do_action( 'user_registration_resend_email_confirmation', $user_id );
+
 		return true;
 	}
 }
