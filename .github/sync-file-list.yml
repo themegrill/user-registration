@@ -51,5 +51,6 @@ themegrill/user-registration-pro@develop:
     # The PHP test and shared cases the synced Number field spec reads.
     - tests/security/number-field-step-validation.php
     - tests/security/number-field-step-cases.json
+    - tests/security/restrict-rule-neutral.php
     - tests/security/captcha-setup.php
     - playwright.config.ts
