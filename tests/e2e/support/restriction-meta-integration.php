@@ -24,6 +24,8 @@ $post_id = wp_insert_post(
 	)
 );
 $users   = array();
+
+$message_option = get_option( 'user_registration_content_restriction_message' );
 try {
 	foreach ( array( 'contributor', 'editor', 'administrator' ) as $role ) {
 		$id      = wp_insert_user(
@@ -111,8 +113,107 @@ try {
 	);
 	$html = ob_get_clean();
 	$check( ! str_contains( $html, '<svg' ) && str_contains( $html, '<strong>Safe</strong>' ), 'Template protects arbitrary message inputs' );
-} finally {
+	// Post lists use the global message: unsafe markup goes, login fields stay.
+	update_option( 'user_registration_content_restriction_message', '<strong>Members</strong><svg onload="alert(1)"></svg><script>alert(1)</script>[user_registration_login]' );
+	update_post_meta( $post_id, 'urcr_allow_to', '0' );
+	wp_update_post(
+		array(
+			'ID'           => $post_id,
+			'post_status'  => 'publish',
+			'post_content' => 'SECRET',
+		)
+	);
 	wp_set_current_user( 0 );
+	$post = get_post( $post_id );
+	$html = apply_filters( 'the_content', $post->post_content );
+	$check( str_contains( $html, '<strong>Members</strong>' ) && ! str_contains( $html, 'SECRET' ), 'Post list shows the restriction message' );
+	$check( ! str_contains( $html, '<svg onload' ) && ! str_contains( $html, '<script>alert(1)' ), 'Post list message strips unsafe markup' );
+	$check( str_contains( $html, 'name="password"' ), 'Post list message keeps login form fields' );
+	// The card goes through do_shortcode() again with the page, so shortcode text in the form stays text.
+	$runs = 0;
+	add_shortcode(
+		'ur_qa_probe',
+		function () use ( &$runs ) {
+			++$runs;
+			return '';
+		}
+	);
+	$_POST['username'] = '[ur_qa_probe]';
+	$rule_post         = get_post( $post_id );
+	urcr_apply_content_restriction(
+		array(
+			array(
+				'type'    => 'message',
+				'message' => '[user_registration_login]',
+			),
+		),
+		$rule_post
+	);
+	update_post_meta( $post_id, 'urcr_meta_content', '[user_registration_login]' );
+	$frontend  = ( new ReflectionClass( 'URCR_Frontend' ) )->newInstanceWithoutConstructor();
+	$page_path = new ReflectionMethod( $frontend, 'urcr_apply_basic_restriction_template' );
+	$page_path->setAccessible( true );
+	$page_path->invoke( $frontend );
+	$messages = array(
+		'Rule'      => $rule_post->post_content,
+		'Per-page'  => $post->post_content,
+		'Post list' => apply_filters( 'the_content', 'SECRET' ),
+	);
+	foreach ( $messages as $path => $html ) {
+		$html = do_shortcode( $html );
+		$check( str_contains( $html, 'name="password"' ) && str_contains( $html, 'ur_qa_probe' ), $path . ' message shows the login form with the typed username' );
+		$check( 0 === $runs, $path . ' message keeps the typed username as text' );
+	}
+	// A shortcode used as a link address must render before kses, which mangles its arguments.
+	add_shortcode(
+		'ur_qa_url',
+		function ( $atts ) {
+			return $atts['to'];
+		}
+	);
+	$rule_post = get_post( $post_id );
+	urcr_apply_content_restriction(
+		array(
+			array(
+				'type'    => 'message',
+				'message' => '<a href="[ur_qa_url to=\'https://example.com/join\']">Join</a><a href="[ur_qa_url to=\'javascript:alert(1)\']">Bad</a>',
+			),
+		),
+		$rule_post
+	);
+	$check( str_contains( $rule_post->post_content, 'href="https://example.com/join"' ), 'Shortcode link address renders' );
+	$check( ! str_contains( $rule_post->post_content, 'javascript:' ), 'Shortcode link address cannot run script' );
+	// Relative and mid-address shortcodes stay as written, and a link shortcode's output is not run as a shortcode.
+	add_shortcode(
+		'ur_qa_ref',
+		function () {
+			return '[ur_qa_probe]';
+		}
+	);
+	$rule_post = get_post( $post_id );
+	urcr_apply_content_restriction(
+		array(
+			array(
+				'type'    => 'message',
+				'message' => '<a href="[ur_qa_url to=\'join-page\']">Join</a><a href="https://example.com/?u=[ur_qa_url to=\'https://example.org\']">Mid</a><a href="[ur_qa_ref]">Ref</a>',
+			),
+		),
+		$rule_post
+	);
+	$html = do_shortcode( $rule_post->post_content );
+	$check( str_contains( $html, 'href="join-page"' ), 'Relative shortcode link address is kept' );
+	$check( str_contains( $html, 'href="https://example.com/?u=https://example.org"' ), 'Shortcode in the middle of a link address renders' );
+	$check( 0 === $runs, 'Link shortcode output is not run as a shortcode' );
+	// Paragraph formatting breaks inline scripts inside the card, so the form template must not print any.
+	$template = file_get_contents( UR_MEMBERSHIP_DIR . 'includes/Templates/membership-registration-form.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	$check( is_string( $template ) && ! str_contains( $template, '<script' ), 'Membership form template has no inline script' );
+} finally {
+	unset( $_POST['username'] );
+	remove_shortcode( 'ur_qa_probe' );
+	remove_shortcode( 'ur_qa_url' );
+	remove_shortcode( 'ur_qa_ref' );
+	wp_set_current_user( 0 );
+	false === $message_option ? delete_option( 'user_registration_content_restriction_message' ) : update_option( 'user_registration_content_restriction_message', $message_option );
 	wp_delete_post( $post_id, true );
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	foreach ( $users as $id ) {

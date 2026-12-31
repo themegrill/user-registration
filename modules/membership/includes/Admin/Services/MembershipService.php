@@ -1602,6 +1602,14 @@ class MembershipService {
 			$memberships   = array( $memberships );
 		} elseif ( isset( $data['action'] ) && 'renew' === $data['action'] ) {
 			$membership_id = isset( $data['current'] ) ? absint( $data['current'] ) : 0;
+
+			if ( ! $subscription_service->can_member_renew( $current_user_id, $membership_id ) ) {
+				return array(
+					'status'  => false,
+					'message' => esc_html__( 'This membership cannot be renewed right now.', 'user-registration' ),
+				);
+			}
+
 			$memberships   = $membership_repository->get_single_membership_by_ID( $membership_id );
 			$memberships   = $this->prepare_single_membership_data( $memberships );
 			$memberships   = apply_filters( 'build_membership_list_frontend', array( (array) $memberships ) )[0];
