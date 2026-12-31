@@ -273,8 +273,11 @@ class NewPaypalService {
 			return $this->revise_paypal_subscription_for_upgrade( $context );
 		}
 
+		// A scheduled downgrade is paid on delayed_until, never today, so it needs a subscription even under Renew Manually.
+		$bills_by_subscription = ! empty( $context['is_automatic'] ) || ! empty( $context['response_data']['delayed_until'] );
+
 		// Upgrade to a subscription plan: prorated first cycle, then full price (scheduled downgrades bill at delayed_until instead).
-		if ( $context['is_upgrading'] && ! empty( $context['response_data']['chargeable_amount'] ) && $context['is_subscription'] ) {
+		if ( $context['is_upgrading'] && ! empty( $context['response_data']['chargeable_amount'] ) && $context['is_subscription'] && $bills_by_subscription ) {
 			return $this->create_paypal_subscription_order( $context );
 		}
 
@@ -283,7 +286,9 @@ class NewPaypalService {
 			return $this->create_paypal_one_time_order( $context );
 		}
 
-		if ( $context['is_subscription'] ) {
+		// Only automatic renewal uses the Billing Subscriptions API. Renew Manually pays with one-time orders, like legacy `_xclick`.
+		// A free first signup has nothing to capture, so it keeps the subscription.
+		if ( $context['is_subscription'] && ( $bills_by_subscription || ( empty( $context['is_renewing'] ) && (float) $context['final_amount'] <= 0 ) ) ) {
 			return $this->create_paypal_subscription_order( $context );
 		}
 
@@ -364,7 +369,7 @@ class NewPaypalService {
 
 		$is_automatic       = 'automatic' === get_option( 'user_registration_renewal_behaviour', 'automatic' );
 		$membership_process = urm_get_membership_process( $member_id );
-		$is_renewing        = ! empty( $membership_process['renew'] ) && in_array( $data['current_membership_id'], $membership_process['renew'], true );
+		$is_renewing        = ! empty( $membership_process['renew'] ) && in_array( absint( $membership ), array_map( 'absint', $membership_process['renew'] ), true );
 
 		$base_membership_amount = $membership_amount;
 
@@ -1090,10 +1095,11 @@ class NewPaypalService {
 					'interval_unit'  => $interval_unit_map[ $duration ],
 					'interval_count' => $value,
 				);
+				$regular_total_cycles = ! empty( $context['is_automatic'] ) ? 0 : 1;
+				$discounted_price     = ! empty( $context['tax_rate'] ) ? $context['pre_tax_amount'] : $context['final_amount'];
 
-				if ( $has_priced_first_cycle ) {
+				if ( $has_priced_first_cycle && ! empty( $context['is_automatic'] ) ) {
 					// Coupon or proration: first cycle at the effective price, all subsequent cycles at regular price.
-					$discounted_price           = ! empty( $context['tax_rate'] ) ? $context['pre_tax_amount'] : $context['final_amount'];
 					$override['billing_cycles'] = array(
 						array(
 							'frequency'      => $frequency_spec,
@@ -1111,7 +1117,7 @@ class NewPaypalService {
 							'frequency'      => $frequency_spec,
 							'tenure_type'    => 'REGULAR',
 							'sequence'       => 2,
-							'total_cycles'   => 0,
+							'total_cycles'   => $regular_total_cycles,
 							'pricing_scheme' => array(
 								'fixed_price' => array(
 									'currency_code' => $context['currency'],
@@ -1121,17 +1127,17 @@ class NewPaypalService {
 						),
 					);
 				} else {
-					// Currency switch only: single REGULAR cycle at converted price.
+					// Currency switch, or Renew Manually: single REGULAR cycle (finite when manual).
 					$override['billing_cycles'] = array(
 						array(
 							'frequency'      => $frequency_spec,
 							'tenure_type'    => 'REGULAR',
 							'sequence'       => 1,
-							'total_cycles'   => 0,
+							'total_cycles'   => $regular_total_cycles,
 							'pricing_scheme' => array(
 								'fixed_price' => array(
 									'currency_code' => $context['currency'],
-									'value'         => ! empty( $context['tax_rate'] ) ? $context['pre_tax_amount'] : $context['final_amount'],
+									'value'         => $has_priced_first_cycle ? $discounted_price : ( ! empty( $context['tax_rate'] ) ? $context['pre_tax_amount'] : $context['final_amount'] ),
 								),
 							),
 						),
@@ -1891,6 +1897,8 @@ class NewPaypalService {
 
 		if ( ! $switched && ! empty( $row ) && $this->is_renewal_order( $order ) ) {
 			( new SubscriptionService() )->update_subscription_data_for_renewal( $row, $metas );
+			// Paid as a one-time order: any automatic PayPal subscription left on this row would bill again.
+			$this->cancel_replaced_subscription( $member_id, $row );
 		}
 
 		$this->send_payment_success_email( $order['ID'], $row, $metas, $member_id, $order['item_id'] );
@@ -2510,7 +2518,7 @@ class NewPaypalService {
 		);
 
 		$member_subscription = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $member_order['subscription_id'] );
-		$is_renewing         = ! empty( $membership_process['renew'] ) && in_array( $member_order['item_id'], $membership_process['renew'], true );
+		$is_renewing            = ! empty( $membership_process['renew'] ) && in_array( absint( $member_order['item_id'] ), array_map( 'absint', $membership_process['renew'] ), true );
 		$is_upgrading        = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $url_params['current_membership_id'] ?? '' ] );
 		// Also treat as one-time if PayPal returned a token with no subscription_id (proration upgrade).
 		$is_rest_one_time_payment = ( 'paid' === $member_order['order_type'] || 'one-time' === $membership_type )
@@ -2708,9 +2716,14 @@ class NewPaypalService {
 		// Reload local subscription after any update.
 		$member_subscription = $this->members_subscription_repository->get_subscription_data_by_subscription_id( $member_order['subscription_id'] );
 
-		if ( $is_renewing && ! $is_settled && ! empty( $member_subscription ) ) {
+		if ( $is_renewing && ! $is_settled && empty( $renewed_by_webhook ) && ! empty( $member_subscription ) ) {
 			$subscription_service = new SubscriptionService();
 			$subscription_service->update_subscription_data_for_renewal( $member_subscription, $membership_metas );
+
+			// Paid as a one-time order: any automatic PayPal subscription left on this row would bill again.
+			if ( ! empty( $order_token ) && empty( $paypal_subscription_id ) ) {
+				$this->cancel_replaced_subscription( $member_id, $member_subscription );
+			}
 		}
 
 		// Deferred downgrades are unbilled until the switch-over date; send receipt only on real payment.
@@ -3305,6 +3318,7 @@ class NewPaypalService {
 							PaymentGatewayLogging::log_error( 'paypal', sprintf( 'PAYMENT.CAPTURE.COMPLETED: failed to activate subscription %d.', $member_subscription['ID'] ), array( 'error_code' => 'SUBSCRIPTION_WRITE_FAILED' ) );
 							return false;
 						}
+						$this->apply_webhook_renewal( $member_subscription );
 					}
 
 					PaymentGatewayLogging::log_transaction_success(
@@ -3463,6 +3477,8 @@ class NewPaypalService {
 			if ( $this->is_pending_upgrade( $member_id, $parsed, $member_subscription ) ) {
 				$this->handle_upgrade_for_paypal( $member_id, $member_subscription['ID'] );
 			}
+
+			$this->apply_webhook_renewal( $member_subscription );
 		}
 
 		PaymentGatewayLogging::log_transaction_success(
@@ -4023,6 +4039,11 @@ class NewPaypalService {
 	 * @return bool
 	 */
 	private function is_current_paypal_subscription( $member_subscription, $member_id, $paypal_subscription_id, $event_type ) {
+		// Cancelled by us after a manual renewal: its events must not cancel the renewed membership.
+		if ( $this->is_replaced_subscription( $member_id, $paypal_subscription_id ) ) {
+			return false;
+		}
+
 		$row_paypal_id   = (string) ( $member_subscription['subscription_id'] ?? '' );
 		$is_new_and_live = 'BILLING.SUBSCRIPTION.ACTIVATED' === $event_type
 			&& $paypal_subscription_id !== $row_paypal_id
@@ -4121,6 +4142,17 @@ class NewPaypalService {
 
 		$new_status     = isset( $status_map[ $event_type ] ) ? $status_map[ $event_type ] : ( isset( $member_subscription['status'] ) ? $member_subscription['status'] : 'pending' );
 		$current_status = isset( $member_subscription['status'] ) ? $member_subscription['status'] : '';
+
+		// A checkout the member has not approved yet must not touch the plan they already have.
+		if ( 'BILLING.SUBSCRIPTION.CREATED' === $event_type && in_array( $current_status, array( 'active', 'trial' ), true ) ) {
+			return true;
+		}
+
+		// A one-cycle subscription expires at PayPal right after its charge. The local expiry date decides when access ends.
+		if ( 'BILLING.SUBSCRIPTION.EXPIRED' === $event_type
+			&& ( 'manual' === get_option( 'user_registration_renewal_behaviour', 'automatic' ) || strtotime( (string) ( $member_subscription['expiry_date'] ?? '' ) ) > time() ) ) {
+			return true;
+		}
 		$checkout_order = array();
 		if ( 'active' === $new_status ) {
 			// A checkout started by an older version may name no order; the row's latest one is then the one to pay.
@@ -4712,9 +4744,8 @@ class NewPaypalService {
 			: (string) ( $membership_subscription['next_billing_date'] ?? '' );
 		$table        = TableList::subscriptions_table();
 
-		// Only flip status to active when PayPal itself reports ACTIVE and the computed expiry is genuinely in the future.
-		$paypal_status     = strtoupper( (string) ( $remote['status'] ?? '' ) );
-		$should_activate   = 'ACTIVE' === $paypal_status && strtotime( $expiry_date ) > time();
+		// Only flip status to active when PayPal reports a paid-up subscription and the computed expiry is genuinely in the future.
+		$should_activate   = $this->is_usable_paypal_subscription( $remote ) && strtotime( $expiry_date ) > time();
 		$status_assign_sql = $should_activate ? "status = 'active', " : '';
 
 		// Conditional on status and subscription_id, since either could have changed while PayPal was being asked.
@@ -4924,12 +4955,13 @@ class NewPaypalService {
 	 * @return array
 	 */
 	public function cancel_subscription( $order, $subscription, $force_cancel = false ) {
+		if ( ! empty( $subscription['user_id'] ) && $this->is_replaced_subscription( $subscription['user_id'], $subscription['subscription_id'] ?? '' ) ) {
+			return array( 'status' => true );
+		}
+
+		// A member who paid one time has no subscription at PayPal, so there is nothing to cancel there.
 		if ( empty( $subscription['subscription_id'] ) ) {
-			$message = esc_html__( 'PayPal subscription ID not present.', 'user-registration' );
-			return array(
-				'status'  => false,
-				'message' => $message,
-			);
+			return array( 'status' => true );
 		}
 
 		$paypal_options = $this->get_paypal_rest_credentials();
@@ -5002,6 +5034,13 @@ class NewPaypalService {
 	 * @return array
 	 */
 	public function reactivate_subscription( $subscription_id ) {
+		if ( 'automatic' !== get_option( 'user_registration_renewal_behaviour', 'automatic' ) ) {
+			return array(
+				'status'  => false,
+				'message' => esc_html__( 'Automatic billing is turned off. Renew the membership from My Account instead.', 'user-registration' ),
+			);
+		}
+
 		$paypal_options = $this->get_paypal_rest_credentials();
 
 		$response = $this->activate_paypal_subscription(
@@ -5439,6 +5478,65 @@ class NewPaypalService {
 		);
 	}
 
+	/**
+	 * Stop the automatic subscription a manual renewal replaced.
+	 *
+	 * @param int   $member_id           Member ID.
+	 * @param array $member_subscription Local subscription row.
+	 */
+	public function cancel_replaced_subscription( $member_id, $member_subscription ) {
+		$paypal_id = (string) ( $member_subscription['subscription_id'] ?? '' );
+		if ( 0 !== strpos( $paypal_id, 'I-' ) || $this->is_replaced_subscription( $member_id, $paypal_id ) ) {
+			return;
+		}
+
+		// Recorded first, because PayPal can send the cancelled event before this request returns.
+		add_user_meta( $member_id, 'urm_paypal_replaced_subscription_id', $paypal_id );
+
+		$response = $this->cancel_paypal_subscription(
+			$paypal_id,
+			array( 'reason' => 'Membership renewed manually' ),
+			$this->get_paypal_rest_credentials()
+		);
+
+		if ( is_wp_error( $response ) ) {
+			delete_user_meta( $member_id, 'urm_paypal_replaced_subscription_id', $paypal_id );
+			PaymentGatewayLogging::log_error(
+				'paypal',
+				sprintf( '[Member ID #%1$s] Could not cancel PayPal subscription %2$s after a manual renewal. Cancel it in PayPal if it is still active. %3$s', $member_id, $paypal_id, $response->get_error_message() )
+			);
+		}
+	}
+
+	/**
+	 * Move the billing dates forward when the webhook, not the buyer's return, completed a renewal.
+	 *
+	 * @param array $member_subscription Subscription row.
+	 * @return void
+	 */
+	private function apply_webhook_renewal( $member_subscription ) {
+		$member_id = absint( $member_subscription['user_id'] ?? 0 );
+		$renewals  = urm_get_membership_process( $member_id )['renew'] ?? array();
+		if ( ! in_array( absint( $member_subscription['item_id'] ?? 0 ), array_map( 'absint', $renewals ), true ) ) {
+			return;
+		}
+
+		$membership = $this->membership_repository->get_single_membership_by_ID( $member_subscription['item_id'] );
+		( new SubscriptionService() )->update_subscription_data_for_renewal( $member_subscription, json_decode( wp_unslash( $membership['meta_value'] ), true ) );
+		$this->cancel_replaced_subscription( $member_id, $member_subscription );
+	}
+
+	/**
+	 * Whether this PayPal subscription was cancelled because the member renewed manually.
+	 *
+	 * @param int    $member_id Member ID.
+	 * @param string $paypal_id PayPal subscription ID.
+	 * @return bool
+	 */
+	private function is_replaced_subscription( $member_id, $paypal_id ) {
+		return in_array( (string) $paypal_id, get_user_meta( $member_id, 'urm_paypal_replaced_subscription_id' ), true );
+	}
+
 	private function cancel_paypal_subscription( $subscription_id, $payload, $paypal_options ) {
 		return $this->paypal_rest_request(
 			'POST',
@@ -5466,7 +5564,21 @@ class NewPaypalService {
 	 */
 	public function is_paypal_subscription_active( $subscription_id ) {
 		$details = $this->get_paypal_subscription( $subscription_id, $this->get_paypal_rest_credentials() );
-		return ! is_wp_error( $details ) && 'ACTIVE' === strtoupper( isset( $details['status'] ) ? $details['status'] : '' );
+		return ! is_wp_error( $details ) && $this->is_usable_paypal_subscription( $details );
+	}
+
+	/**
+	 * Whether PayPal subscription details are good enough to switch a member to it.
+	 *
+	 * A one-cycle subscription reports EXPIRED once its only charge is taken.
+	 *
+	 * @param array $details PayPal subscription details.
+	 * @return bool
+	 */
+	public function is_usable_paypal_subscription( $details ) {
+		$status = strtoupper( $details['status'] ?? '' );
+		return 'ACTIVE' === $status
+			|| ( 'EXPIRED' === $status && (float) ( $details['billing_info']['last_payment']['amount']['value'] ?? 0 ) > 0 );
 	}
 
 	/**
@@ -5826,86 +5938,42 @@ class NewPaypalService {
 
 		$interval_unit = isset( $interval_unit_map[ $duration ] ) ? $interval_unit_map[ $duration ] : 'MONTH';
 
-		$billing_cycles = array(
-			array(
-				'frequency'      => array(
-					'interval_unit'  => $interval_unit,
-					'interval_count' => $value,
-				),
-				'tenure_type'    => 'REGULAR',
-				'sequence'       => 1,
-				'total_cycles'   => 0,
-				'pricing_scheme' => array(
-					'fixed_price' => array(
-						'currency_code' => $context['currency'],
-						'value'         => $context['regular_amount'],
-					),
-				),
-			),
-		);
-		// Coupon/proration upgrade needs a plan TRIAL cycle to override, since PayPal rejects overrides adding cycles the plan lacks.
-		if ( $this->has_priced_first_cycle( $context ) ) {
+		// Renew Manually: one REGULAR cycle then stop. Automatic: 0 = unlimited.
+		$is_automatic          = ! empty( $context['is_automatic'] );
+		$regular_total_cycles  = $is_automatic ? 0 : 1;
+		$effective_first_price = ! empty( $context['tax_rate'] )
+			? ( isset( $context['pre_tax_amount'] ) ? $context['pre_tax_amount'] : $context['regular_amount'] )
+			: ( isset( $context['final_amount'] ) ? $context['final_amount'] : $context['regular_amount'] );
+
+		// Manual + coupon/proration: bill once at the effective first-period price (no follow-on REGULAR).
+		if ( ! $is_automatic && $this->has_priced_first_cycle( $context ) ) {
 			$billing_cycles = array(
 				array(
 					'frequency'      => array(
 						'interval_unit'  => $interval_unit,
 						'interval_count' => $value,
 					),
-					'tenure_type'    => 'TRIAL',
+					'tenure_type'    => 'REGULAR',
 					'sequence'       => 1,
 					'total_cycles'   => 1,
 					'pricing_scheme' => array(
 						'fixed_price' => array(
 							'currency_code' => $context['currency'],
-							'value'         => $context['regular_amount'],
-						),
-					),
-				),
-				array(
-					'frequency'      => array(
-						'interval_unit'  => $interval_unit,
-						'interval_count' => $value,
-					),
-					'tenure_type'    => 'REGULAR',
-					'sequence'       => 2,
-					'total_cycles'   => 0,
-					'pricing_scheme' => array(
-						'fixed_price' => array(
-							'currency_code' => $context['currency'],
-							'value'         => $context['regular_amount'],
+							'value'         => $effective_first_price,
 						),
 					),
 				),
 			);
-		}
-		// Simple trial support.
-		if (
-		! empty( $context['data']['trial_status'] ) &&
-		'on' === $context['data']['trial_status'] &&
-		! empty( $context['data']['trial_data'] )
-		) {
-			$trial_duration = strtoupper( substr( (string) ( isset( $context['data']['trial_data']['duration'] ) ? $context['data']['trial_data']['duration'] : '' ), 0, 1 ) );
-			$trial_value    = max( 1, (int) ( isset( $context['data']['trial_data']['value'] ) ? $context['data']['trial_data']['value'] : 1 ) );
-			$trial_unit     = isset( $interval_unit_map[ $trial_duration ] ) ? $interval_unit_map[ $trial_duration ] : 'MONTH';
-
+		} else {
 			$billing_cycles = array(
 				array(
-					'frequency'    => array(
-						'interval_unit'  => $trial_unit,
-						'interval_count' => $trial_value,
-					),
-					'tenure_type'  => 'TRIAL',
-					'sequence'     => 1,
-					'total_cycles' => 1,
-				),
-				array(
 					'frequency'      => array(
 						'interval_unit'  => $interval_unit,
 						'interval_count' => $value,
 					),
 					'tenure_type'    => 'REGULAR',
-					'sequence'       => 2,
-					'total_cycles'   => 0,
+					'sequence'       => 1,
+					'total_cycles'   => $regular_total_cycles,
 					'pricing_scheme' => array(
 						'fixed_price' => array(
 							'currency_code' => $context['currency'],
@@ -5914,6 +5982,78 @@ class NewPaypalService {
 					),
 				),
 			);
+			// Coupon/proration upgrade needs a plan TRIAL cycle to override, since PayPal rejects overrides adding cycles the plan lacks.
+			if ( $this->has_priced_first_cycle( $context ) ) {
+				$billing_cycles = array(
+					array(
+						'frequency'      => array(
+							'interval_unit'  => $interval_unit,
+							'interval_count' => $value,
+						),
+						'tenure_type'    => 'TRIAL',
+						'sequence'       => 1,
+						'total_cycles'   => 1,
+						'pricing_scheme' => array(
+							'fixed_price' => array(
+								'currency_code' => $context['currency'],
+								'value'         => $context['regular_amount'],
+							),
+						),
+					),
+					array(
+						'frequency'      => array(
+							'interval_unit'  => $interval_unit,
+							'interval_count' => $value,
+						),
+						'tenure_type'    => 'REGULAR',
+						'sequence'       => 2,
+						'total_cycles'   => $regular_total_cycles,
+						'pricing_scheme' => array(
+							'fixed_price' => array(
+								'currency_code' => $context['currency'],
+								'value'         => $context['regular_amount'],
+							),
+						),
+					),
+				);
+			}
+			// Simple trial support.
+			if (
+			! empty( $context['data']['trial_status'] ) &&
+			'on' === $context['data']['trial_status'] &&
+			! empty( $context['data']['trial_data'] )
+			) {
+				$trial_duration = strtoupper( substr( (string) ( isset( $context['data']['trial_data']['duration'] ) ? $context['data']['trial_data']['duration'] : '' ), 0, 1 ) );
+				$trial_value    = max( 1, (int) ( isset( $context['data']['trial_data']['value'] ) ? $context['data']['trial_data']['value'] : 1 ) );
+				$trial_unit     = isset( $interval_unit_map[ $trial_duration ] ) ? $interval_unit_map[ $trial_duration ] : 'MONTH';
+
+				$billing_cycles = array(
+					array(
+						'frequency'    => array(
+							'interval_unit'  => $trial_unit,
+							'interval_count' => $trial_value,
+						),
+						'tenure_type'  => 'TRIAL',
+						'sequence'     => 1,
+						'total_cycles' => 1,
+					),
+					array(
+						'frequency'      => array(
+							'interval_unit'  => $interval_unit,
+							'interval_count' => $value,
+						),
+						'tenure_type'    => 'REGULAR',
+						'sequence'       => 2,
+						'total_cycles'   => $regular_total_cycles,
+						'pricing_scheme' => array(
+							'fixed_price' => array(
+								'currency_code' => $context['currency'],
+								'value'         => $context['regular_amount'],
+							),
+						),
+					),
+				);
+			}
 		}
 
 		$payload = array(
@@ -5968,6 +6108,8 @@ class NewPaypalService {
 				'trial_status'     => isset( $context['data']['trial_status'] ) ? $context['data']['trial_status'] : '',
 				'trial_data'       => isset( $context['data']['trial_data'] ) ? $context['data']['trial_data'] : array(),
 				'tax_rate'         => isset( $context['tax_rate'] ) ? $context['tax_rate'] : 0,
+				// Separate cached plans for Renew Manually (total_cycles=1) vs automatic (unlimited).
+				'is_automatic'     => ! empty( $context['is_automatic'] ),
 				// Key name kept so existing cached plan ids stay valid; proration reuses the same plan shape.
 				'has_coupon_cycle' => $this->has_priced_first_cycle( $context ),
 			)
@@ -6373,6 +6515,10 @@ class NewPaypalService {
 			$unpaid_order = 'active' === $paypal_status ? $this->orders_repository->get_pending_order_for_item( $local_sub_id, $subscription['item_id'] ) : array();
 			$is_unpaid    = ! empty( $unpaid_order ) && $this->is_first_payment_due( $unpaid_order ) && $this->is_order_of_event( $unpaid_order, $subscription, $paypal_subscription_id );
 			if ( $is_unpaid || ( 'active' === $paypal_status && $this->is_awaiting_first_payment( $user_id, $paypal_subscription_id ) ) ) {
+				++$count_skipped;
+				continue;
+			}
+			if ( $this->is_replaced_subscription( $user_id, $paypal_subscription_id ) ) {
 				++$count_skipped;
 				continue;
 			}

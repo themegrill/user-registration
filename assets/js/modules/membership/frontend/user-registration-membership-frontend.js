@@ -1625,10 +1625,29 @@
 			selected_pg,
 			btn,
 			membership_id,
-			team_id
+			team_id,
+			ur_authorize_data
 		) {
+			// Authorize.Net needs a card token first; its add-on fills it through the upgrade event.
+			if ("authorize" === selected_pg && !ur_authorize_data) {
+				$(document).trigger("urm_before_upgrade_membership_submit", {
+					data: { selected_pg: selected_pg },
+					onComplete: function (card) {
+						ur_membership_ajax_utils.renew_membership(
+							data,
+							selected_pg,
+							btn,
+							membership_id,
+							team_id,
+							card.ur_authorize_data
+						);
+					}
+				});
+				return;
+			}
 			this.send_data(
 				{
+					ur_authorize_data: ur_authorize_data,
 					_wpnonce: urmf_data.renew_membership_nonce,
 					action: "user_registration_membership_renew_membership",
 					form_data: data.form_data,
@@ -2174,6 +2193,14 @@
 			}
 		},
 		handle_renewal_response: function (response, prepare_members_data) {
+			// A fully discounted renewal is already complete, with no gateway step left.
+			if (response.data.pg_data && response.data.pg_data.is_completed) {
+				window.setTimeout(function () {
+					window.location.reload();
+				}, 2000);
+				return;
+			}
+
 			switch (prepare_members_data.payment_method) {
 				case "paypal":
 					ur_membership_frontend_utils.show_success_message(
@@ -2200,6 +2227,12 @@
 						prepare_members_data,
 						{ data: {} }
 					);
+					break;
+				case "authorize":
+					ur_membership_frontend_utils.show_success_message(
+						response.data.message
+					);
+					window.location.replace(response.data.redirect);
 					break;
 				default:
 					ur_membership_ajax_utils.show_bank_response(

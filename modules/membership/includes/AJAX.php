@@ -2601,8 +2601,11 @@ class AJAX {
 			);
 		}
 
-		$coupon           = isset( $_POST['coupon'] ) ? sanitize_text_field( wp_unslash( $_POST['coupon'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified at the top of the method.
-		$renew_membership = $subscription_service->renew_membership( $user, $selected_pg, $membership_id, $team_id, $coupon );
+		// Nonce checked at the top of this handler.
+		$coupon            = isset( $_POST['coupon'] ) ? sanitize_text_field( wp_unslash( $_POST['coupon'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$ur_authorize_data = isset( $_POST['ur_authorize_data'] ) ? array_map( 'sanitize_text_field', (array) wp_unslash( $_POST['ur_authorize_data'] ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+		$renew_membership = $subscription_service->renew_membership( $user, $selected_pg, $membership_id, $team_id, $ur_authorize_data, $coupon );
 
 		$response = $renew_membership['response'];
 		if ( $response['status'] ) {

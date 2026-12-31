@@ -143,7 +143,7 @@ class PaypalService {
 		$is_automatic       = 'automatic' === get_option( 'user_registration_renewal_behaviour', 'automatic' );
 		$discount_amount    = 0;
 		$membership_process = urm_get_membership_process( $member_id );
-		$is_renewing        = ! empty( $membership_process['renew'] ) && in_array( $data['current_membership_id'], $membership_process['renew'] );
+		$is_renewing        = ! empty( $membership_process['renew'] ) && in_array( absint( $membership ), array_map( 'absint', $membership_process['renew'] ), true );
 
 		$base_membership_amount = $membership_amount;
 
@@ -205,7 +205,8 @@ class PaypalService {
 			}
 		}
 
-		if ( ( 'subscription' === ( $membership_type ) && ! $is_renewing ) || ( $is_automatic && $is_renewing ) ) {
+		// Renew Manually: one-time `_xclick` on signup and renew. Only automatic gets recurring `_xclick-subscriptions`.
+		if ( 'subscription' === $membership_type && $is_automatic ) {
 			$transaction = '_xclick-subscriptions';
 		} else {
 			$transaction = '_xclick';
@@ -1026,7 +1027,15 @@ class PaypalService {
 				)
 			);
 
-			if ( 'paid' === $membership_metas['type'] ) {
+			$is_renewal_payment = 'web_accept' === $txn_type && ! empty( $membership_process['renew'] ) && in_array( $membership_id, $membership_process['renew'] );
+
+			if ( $is_renewal_payment ) {
+				( new SubscriptionService() )->update_subscription_data_for_renewal( $subscription, $membership_metas );
+			}
+
+			// A renewal is a web_accept too, so it is activated here: the dates alone leave an expired member Expired.
+			if ( 'paid' === $membership_metas['type'] || 'web_accept' === $txn_type ) {
+				// A one-time payment is paid in full and carries no PayPal subscription ID, so it must not overwrite a stored one.
 				$this->members_subscription_repository->update(
 					$subscription_id,
 					array(
@@ -1045,7 +1054,7 @@ class PaypalService {
 						'new_status'      => 'active',
 						'subscription_id' => $subscription_id,
 						'member_id'       => $member_id,
-						'membership_type' => 'paid',
+						'membership_type' => $membership_metas['type'],
 					)
 				);
 			} else {
@@ -1328,6 +1337,7 @@ class PaypalService {
 		if ( $is_renewing && 'completed' === $payment_status ) {
 			$subscription_service = new SubscriptionService();
 			$subscription_service->update_subscription_data_for_renewal( $subscription, $membership_metas );
+			$this->members_subscription_repository->update( $subscription_id, array( 'status' => 'active' ) );
 		}
 
 		// urm_is_payment_retrying is a counter, not a one-shot flag - notify on every failed attempt, never after a completed payment.

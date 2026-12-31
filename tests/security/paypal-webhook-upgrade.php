@@ -64,8 +64,9 @@ namespace {
 
 	function wp_json_encode( $value ) {
 		return json_encode( $value ); }
-	function get_user_meta( $user_id, $key ) {
-		return $GLOBALS['user_meta'][ $key ] ?? ''; }
+	function get_user_meta( $user_id, $key, $single = false ) {
+		$value = $GLOBALS['user_meta'][ $key ] ?? '';
+		return $single ? $value : array_filter( (array) $value ); }
 	function wp_schedule_single_event( $time, $hook, $args = array() ) {
 		$GLOBALS['scheduled'][] = $args ? array( $hook, $args ) : $hook; }
 	function get_userdata( $user_id ) {
@@ -129,6 +130,7 @@ namespace {
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'get_order_checkout_meta' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'get_checkout_age' )
 		. 'public ' . security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'is_checkout_approved' )
+		. 'public ' . security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'is_usable_paypal_subscription' )
 		. 'public function resume_checkout() { return $GLOBALS["resumed"]; } public function has_rest_credentials() { return true; } public function can_stop_replaced_subscription() { return $GLOBALS["can_stop"]; } public function cancel_scheduled_subscription_on_approval() { return true; } public function get_scheduled_subscription_details() { return array( "status" => "ACTIVE" ); } public function complete_switched_order( $id ) { $GLOBALS["switched_orders"][] = (int) $id; } }'
 	);
 
@@ -150,7 +152,10 @@ namespace {
 			return $GLOBALS['cancel_result'] + array( 'message' => '' ); }
 		public function get_subscription_by_subscription_id_meta() {
 			return $GLOBALS['row']; }
-		public function update_if_subscription_id_matches( $id, $data ) {
+		public function update_if_subscription_id_matches( $id, $data, $expected = null ) {
+			// Like SQL, an empty string does not match a NULL column.
+			if ( '' === $expected && null === ( $GLOBALS['row']['subscription_id'] ?? null ) ) {
+				return 0; }
 			return $this->update( $id, $data ); }
 		public function update( $id, $data ) {
 			if ( ! empty( $GLOBALS['row_write_fails'] ) ) {
@@ -238,6 +243,7 @@ namespace {
 		. 'private function get_paypal_rest_credentials() { return array( "email" => $GLOBALS["paypal_email"] ?? "" ); }'
 		. 'private function get_paypal_subscription_transactions( $id = "", $options = array(), $age = 0 ) { $GLOBALS["asked_age"] = $age; return $GLOBALS["transactions"]; } private function cancel_scheduled_subscription_on_approval() { return true; }'
 		. 'private function send_payment_success_email() { $GLOBALS["emails"][] = true; }'
+		. 'private function cancel_replaced_subscription( $member_id, $row ) { $GLOBALS["replaced_cancels"][] = $member_id; }'
 		. 'private function get_paypal_sale_details() { return $GLOBALS["sale"]; }'
 		. 'private function get_paypal_order_details() { return $GLOBALS["paypal_order"]; }'
 		. 'private function capture_paypal_order( $id ) { $GLOBALS["captured"][] = $id; return $GLOBALS["capture_result"]; }'
@@ -289,6 +295,7 @@ namespace {
 		. security_function( $source, 'handle_subscription_webhook_event' )
 		. security_function( $source, 'process_subscription_webhook_event' )
 		. security_function( $source, 'is_current_paypal_subscription' )
+		. security_function( $source, 'is_replaced_subscription' )
 		. security_function( $source, 'is_recurring_row' )
 		. security_function( $source, 'has_pending_paypal_checkout' )
 		. security_function( $source, 'is_pending_upgrade' )
@@ -905,8 +912,9 @@ namespace {
 		7 => 'subscription',
 		8 => 'free',
 	);
-	$move_to_free     = function ( $canceled, $gateway = 'free', $scheduled_id = '' ) {
+	$move_to_free     = function ( $canceled, $gateway = 'free', $scheduled_id = '', $row = array() ) {
 		upgrade_state();
+		$GLOBALS['row'] = array_merge( $GLOBALS['row'], $row );
 		$GLOBALS['user_meta']['urm_scheduled_paypal_subscription_3'] = $scheduled_id;
 		$GLOBALS['cancel_result']                                    = array( 'status' => $canceled );
 		$GLOBALS['user_meta']['urm_next_subscription_data']          = json_encode(
@@ -932,6 +940,8 @@ namespace {
 	security_assert( 8 === $GLOBALS['row']['item_id'] && 'I-OLD' === $GLOBALS['row']['subscription_id'], 'A subscription that could not be stopped stays linked after the move' );
 	$move_to_free( true, 'paypal', 'I-NEW' );
 	security_assert( 'pending' === $GLOBALS['row']['status'] && 60 > time() - (int) ( $GLOBALS['checkout_meta']['urm_paypal_checkout_started_at'] ?? 0 ), 'A scheduled PayPal plan waits for its first payment from the day it starts' );
+	$move_to_free( true, 'paypal', 'I-NEW', array( 'subscription_id' => null ) );
+	security_assert( 8 === $GLOBALS['row']['item_id'], 'A member who paid once, with no stored PayPal ID, still moves on the switch date' );
 	foreach ( array(
 		''      => 'I-OLD',
 		'month' => 'I-OLD',
@@ -1005,7 +1015,7 @@ namespace {
 
 	// The settlement may already have written the dates PayPal reports; the marker is cleared then too.
 	eval(
-		'class SyncProbe { const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; public $members_subscription_repository; private function get_paypal_rest_credentials() { return array(); } private function get_paypal_subscription() { return array( "status" => "ACTIVE", "billing_info" => array( "next_billing_time" => "2099-01-01T10:00:00Z" ) ); } private function later_date( $a, $b ) { return max( $a, $b ); } public '
+		'class SyncProbe { const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; public $members_subscription_repository; private function get_paypal_rest_credentials() { return array(); } private function get_paypal_subscription() { return array( "status" => "ACTIVE", "billing_info" => array( "next_billing_time" => "2099-01-01T10:00:00Z" ) ); } private function later_date( $a, $b ) { return max( $a, $b ); } public ' . security_function( $source, 'is_usable_paypal_subscription' ) . ' public '
 		. str_replace( 'TableList::subscriptions_table()', '"subscriptions"', security_function( $source, 'sync_subscription_from_paypal' ) ) . '}'
 		. 'class SyncRows { public $last_error = ""; public $row = array(); public $changed = 0; public function wpdb() { return $this; } public function prepare( $sql ) { return $sql; } public function query() { return $this->changed; }'
 		. ' public function get_subscription_by_subscription_id_meta() { return array( "status" => "active" ) + $this->row; } public function get_subscription_data_by_subscription_id() { return $this->row; } }'
@@ -1312,7 +1322,9 @@ namespace {
 	foreach ( array( 'active', 'expired' ) as $status ) {
 		$one_time( $approved, $capture_of( 'COMPLETED' ), array( 'status' => $status ) );
 		$GLOBALS['user_meta']['urm_membership_process'] = array( 'renew' => array( '8' ) );
+		$GLOBALS['replaced_cancels'] = array();
 		security_assert( 'paid' === $settle() && ! empty( $GLOBALS['renewed'] ), "A renewal of an {$status} membership is captured and extended" );
+		security_assert( array( 9 ) === $GLOBALS['replaced_cancels'], "A one-time renewal of an {$status} membership stops the automatic subscription it replaces" );
 	}
 
 	// A one-time plan has no billing period, so completing its renewal leaves the billing dates alone.
@@ -1625,6 +1637,7 @@ namespace {
 		. 'private function get_scheduled_subscription_details() { return array( "status" => "APPROVAL_PENDING" ); }'
 		. 'private function cancel_subscription( $order, $subscription ) { $GLOBALS["stopped"][] = $subscription["subscription_id"]; return $GLOBALS["cancel_result"]; }'
 		. 'private function send_payment_success_email() { $GLOBALS["emails"][] = true; }'
+		. 'private function cancel_replaced_subscription( $member_id, $row ) { $GLOBALS["replaced_cancels"][] = $member_id; }'
 		. 'private function set_order_checkout_meta( $order_id, $key, $value ) { $GLOBALS["checkout_meta"][ $key ] = $value; return true; }'
 		. $scheduled_methods . '}'
 	);

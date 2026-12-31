@@ -111,7 +111,11 @@ function urcr_build_paywall_teaser( $post ) {
 	// A block inside the teaser can ask for the same post again.
 	urcr_get_paywall_teaser( $post->ID );
 	return "<p>Teaser {$post->ID}.</p>"; }
-foreach ( array( 'urcr_apply_content_restriction', 'urcr_paywall_teaser_posts', 'urcr_get_paywall_teaser', 'urcr_find_paywall_teaser', 'urcr_get_paywall_settings', 'urcr_is_main_singular', 'urcr_get_paywall_teaser_excerpt' ) as $name ) {
+if ( ! function_exists( 'is_singular' ) ) {
+	function is_singular() {
+		return false; }
+}
+foreach ( array( 'urcr_set_restricted_page', 'urcr_apply_content_restriction', 'urcr_paywall_teaser_posts', 'urcr_get_paywall_teaser', 'urcr_find_paywall_teaser', 'urcr_get_paywall_settings', 'urcr_is_main_singular', 'urcr_get_paywall_teaser_excerpt' ) as $name ) {
 	eval( security_function( 'modules/content-restriction/functions-urcr-core.php', $name ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Loads the exact production function.
 }
 require dirname( __DIR__, 2 ) . '/modules/content-restriction/class-urcr-syndication-restriction.php';

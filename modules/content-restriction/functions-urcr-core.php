@@ -198,6 +198,33 @@ function urcr_get_access_rule_posts() {
 }
 
 /**
+ * See if a rule has no say for the current user: a Restrict rule whose conditions the user does not match.
+ *
+ * Before 5.3.6 such a rule let the user in and cancelled every other rule on the same content. Sites that may rely
+ * on that keep it until an admin switches, see UR_Install::maybe_keep_legacy_restrict_rules().
+ *
+ * @since 5.3.6
+ *
+ * @param bool   $is_matched     Whether the user matches the rule conditions.
+ * @param string $access_control Either 'access' or 'restrict'.
+ * @return bool
+ */
+function urcr_is_rule_neutral( $is_matched, $access_control ) {
+	return 'restrict' === $access_control && ! $is_matched && ! urcr_uses_legacy_restrict_rules();
+}
+
+/**
+ * See if this site still lets a Restrict rule that does not match cancel the other rules.
+ *
+ * @since 5.3.6
+ *
+ * @return bool
+ */
+function urcr_uses_legacy_restrict_rules() {
+	return 'no' !== get_option( 'urcr_legacy_restrict_rules', 'yes' );
+}
+
+/**
  * Work out which content access rule decides whether the current user sees a post.
  *
  * A matching rule that lets the user in always wins. Otherwise the newest matching rule that keeps them out decides
@@ -233,6 +260,10 @@ function urcr_find_deciding_rule( $access_rule_posts, $post ) {
 
 		$should_allow_access = urcr_is_allow_access( $access_rule['logic_map'], $post );
 		$access_control      = ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
+
+		if ( urcr_is_rule_neutral( $should_allow_access, $access_control ) ) {
+			continue;
+		}
 
 		if ( ( true === $should_allow_access && 'access' === $access_control ) || ( false == $should_allow_access && 'restrict' === $access_control ) ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- Same check as before; the logic can return a falsy non-boolean.
 			$result['access_granted'] = true;
@@ -293,6 +324,31 @@ function urcr_is_action_specified( $access_rule = array() ) {
 }
 
 /**
+ * Give a taxonomy target the flat shape the matchers read.
+ *
+ * The membership Access tab has saved it nested, as {type, value: {taxonomy, value}}.
+ *
+ * @param mixed $target One entry of a rule's target_contents.
+ *
+ * @return mixed The target as {type, taxonomy, value}; anything else unchanged.
+ * @since x.x.x
+ */
+function urcr_normalize_taxonomy_target( $target ) {
+	if ( ! is_array( $target ) || 'taxonomy' !== ( $target['type'] ?? '' ) ) {
+		return $target;
+	}
+
+	$nested = (array) ( $target['value'] ?? array() );
+
+	if ( isset( $nested['taxonomy'] ) ) {
+		$target['taxonomy'] = $nested['taxonomy'];
+		$target['value']    = (array) ( $nested['value'] ?? array() );
+	}
+
+	return $target;
+}
+
+/**
  * See if the post is in the provided targets list.
  *
  * @param array       $targets Targets list.
@@ -305,6 +361,8 @@ function urcr_is_target_post( $targets = array(), $target_post = null ) {
 
 	if ( is_array( $targets ) ) {
 		foreach ( $targets as $target ) {
+			$target = urcr_normalize_taxonomy_target( $target );
+
 			if ( isset( $target['type'] ) && ! empty( $target['value'] ) ) {
 
 				$result = apply_filters(
@@ -769,6 +827,129 @@ function urcr_set_elementor_content_restricted() {
 }
 
 /**
+ * Remember what the restricted page should show, so the template can be replaced if it never prints post_content.
+ *
+ * Must run before post_content is overwritten.
+ *
+ * @since 5.3.6
+ *
+ * @param object $target_post Post being restricted.
+ * @param string $content     Restriction output.
+ */
+function urcr_set_restricted_page( $target_post, $content ) {
+	if ( ! is_singular() || get_queried_object_id() !== (int) $target_post->ID ) {
+		return;
+	}
+
+	// Keep the first answer: a second rule would see the already replaced content.
+	$is_empty = $GLOBALS['urcr_restricted_page']['is_empty'] ?? ! strlen( trim( (string) $target_post->post_content ) );
+
+	$GLOBALS['urcr_restricted_page'] = array(
+		'post_id'  => (int) $target_post->ID,
+		'content'  => $content,
+		'is_empty' => $is_empty,
+	);
+}
+
+/**
+ * Restriction output of the current page, formatted the way the_content would.
+ *
+ * @since 5.3.6
+ *
+ * @return string
+ */
+function urcr_get_restricted_page_content() {
+	return do_shortcode( shortcode_unautop( wpautop( $GLOBALS['urcr_restricted_page']['content'] ) ) );
+}
+
+/**
+ * Whether Bricks or the Divi Theme Builder draws the page with a layout that skips the replaced post_content.
+ *
+ * @since 5.3.6
+ *
+ * @param int $post_id Restricted post ID.
+ * @return bool
+ */
+function urcr_builder_layout_skips_post_content( $post_id ) {
+	if ( is_callable( array( 'Bricks\Helpers', 'get_bricks_data' ) ) ) {
+		// Its Post Content element loads the post again, so it never prints the replaced content.
+		return (bool) \Bricks\Helpers::get_bricks_data( $post_id, 'content' );
+	}
+
+	if ( function_exists( 'et_theme_builder_get_template_layouts' ) ) {
+		$layouts = et_theme_builder_get_template_layouts();
+		$body    = $layouts['et_body_layout'] ?? array();
+
+		if ( ! empty( $body['override'] ) && ! empty( $body['id'] ) ) {
+			return ! preg_match( '/et_pb_post_content|divi\/post-content/', (string) get_post_field( 'post_content', $body['id'] ) );
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Whether the page has a Flex Block design, which Flo themes print outside post_content.
+ *
+ * @since 5.3.6
+ *
+ * @param int $post_id Restricted post ID.
+ * @return bool
+ */
+function urcr_has_flex_block( $post_id ) {
+	if ( ! defined( 'Flo_Flex_Builder_Version' ) ) {
+		return false;
+	}
+
+	foreach ( (array) get_post_meta( $post_id ) as $key => $values ) {
+		// ACF names it after its row, like layout_0_flo_flex_builder_obj. A leading underscore is only the field reference.
+		if ( preg_match( '/^[^_].*flo_flex_builder_obj$/', $key ) && ! empty( $values[0] ) ) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Whether the theme or builder will print something other than the replaced post_content.
+ *
+ * @since 5.3.6
+ *
+ * @param array $page Data from urcr_set_restricted_page().
+ * @return bool
+ */
+function urcr_should_replace_page_template( $page ) {
+	$post_id = $page['post_id'];
+
+	// These have their own handling, and people who can edit the page must be able to open its builder.
+	if ( is_singular( 'product' ) || current_user_can( 'edit_post', $post_id ) ) {
+		return false;
+	}
+
+	if ( class_exists( 'Elementor\\Plugin' ) && 'builder' === get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
+		return false;
+	}
+
+	$replace = $page['is_empty']
+		|| ( class_exists( 'FLBuilder' ) && get_post_meta( $post_id, '_fl_builder_enabled', true ) )
+		|| ( defined( 'SITEORIGIN_PANELS_VERSION' ) && get_post_meta( $post_id, 'panels_data', true ) )
+		|| ( defined( 'BREAKDANCE_MODE' ) && get_post_meta( $post_id, '_' . BREAKDANCE_MODE . '_data', true ) )
+		|| urcr_has_flex_block( $post_id )
+		|| urcr_builder_layout_skips_post_content( $post_id );
+
+	/**
+	 * Filters whether a restricted page gets its template replaced. Return true for a builder that ignores post_content.
+	 *
+	 * @since 5.3.6
+	 *
+	 * @param bool $replace Whether to replace the template.
+	 * @param int  $post_id Restricted post ID.
+	 */
+	return (bool) apply_filters( 'urcr_replace_restricted_page_template', $replace, $post_id );
+}
+
+/**
  * Sanitise a restriction message before its shortcodes render.
  *
  * Shortcodes inside HTML tags render first, kses would mangle their arguments. Core encodes any brackets
@@ -875,6 +1056,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 			);
 			$styled_content = ob_get_clean();
 
+			urcr_set_restricted_page( $target_post, $styled_content );
 			$target_post->post_content = $styled_content;
 
 			add_filter( 'comments_open', '__return_false', PHP_INT_MAX );
@@ -931,6 +1113,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 		} elseif ( 'ur-form' === $action['type'] ) {
 			$ur_form_id                = ! empty( $action['ur_form'] ) ? $action['ur_form'] : '';
 			$shortcode                 = sprintf( '[user_registration_form id="%s"]', $ur_form_id );
+			urcr_set_restricted_page( $target_post, $shortcode );
 			$target_post->post_content = $shortcode;
 
 			// Add filter for elementor content.
@@ -964,6 +1147,7 @@ function urcr_apply_content_restriction( $actions, &$target_post = null ) {
 
 			$shortcode = sprintf( '[%s %s]', $shortcode_tag, $shortcode_args );
 
+			urcr_set_restricted_page( $target_post, $shortcode );
 			$target_post->post_content = $shortcode;
 
 			// Add filter for elementor content.
@@ -2004,6 +2188,10 @@ function urcr_resolve_access_rules( $target_post ) {
 
 		$should_allow_access = urcr_is_allow_access( $access_rule['logic_map'], $target_post );
 		$access_control      = ! empty( $access_rule['actions'][0]['access_control'] ) ? $access_rule['actions'][0]['access_control'] : 'access';
+
+		if ( urcr_is_rule_neutral( $should_allow_access, $access_control ) ) {
+			continue;
+		}
 
 		if ( ( $should_allow_access && 'access' === $access_control ) || ( ! $should_allow_access && 'restrict' === $access_control ) ) {
 			$resolved[ $pass ]['granted'] = true;
