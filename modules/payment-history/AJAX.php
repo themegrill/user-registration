@@ -47,7 +47,6 @@ class AJAX {
 			'delete_order'      => false,
 			'edit_order'        => false,
 			'show_order_detail' => false,
-			'approve_payment'   => false,
 			'create_order'      => false,
 		);
 		foreach ( $ajax_events as $ajax_event => $nopriv ) {
