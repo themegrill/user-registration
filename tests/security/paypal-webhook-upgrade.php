@@ -1550,6 +1550,7 @@ namespace {
 		)
 		. security_function( 'includes/class-ur-user-approval.php', 'check_user_membership' )
 		. security_function( 'includes/class-ur-user-approval.php', 'has_running_membership' ) . '}'
+		. security_function( 'includes/functions-ur-core.php', 'ur_process_template_smart_tags' )
 	);
 	$login = function ( $status, $url = '', $row_status = 'pending', $expired = false ) use ( $paid ) {
 		upgrade_state( $paid );

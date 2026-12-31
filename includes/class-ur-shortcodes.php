@@ -474,7 +474,6 @@ class UR_Shortcodes {
 	 */
 	private static function render_form( $form_id ) {
 		$form_data_array = ( $form_id ) ? UR()->form->get_form( $form_id, array( 'content_only' => true ) ) : array();
-
 		// Decoded from a copy so the stored form objects are not changed.
 		$form_data_array = ur_process_form_data_smart_tags( json_decode( wp_json_encode( $form_data_array ) ), array( 'form_id' => $form_id ) );
 		$form_row_ids    = '';

@@ -127,4 +127,31 @@ security_assert( array( array( $admin, 'user_registration_file_1', '11' ) ) === 
 render_row( '11,12', $admin, false, array( 'user_id' => $member ), array( 'edit_user' ) );
 security_assert( array( $admin ) === array_column( $GLOBALS['meta_writes'], 0 ), 'The frontend template only ever writes the current user' );
 
+function ur_process_template_smart_tags_text( $text, $values = array() ) {
+	$GLOBALS['tag_users'][] = $values['user_id'];
+	return $text; }
+function ur_process_template_smart_tags_choices( $choices ) {
+	return $choices; }
+
+// Smart tags on this screen resolve for the requested user only when the viewer can edit that user.
+$select = (object) array(
+	'field_key'       => 'select',
+	'general_setting' => (object) array(
+		'field_name'  => 'pick',
+		'label'       => 'Pick',
+		'placeholder' => 'Choose',
+	),
+	'advance_setting' => (object) array(),
+);
+foreach ( array( array( array( 'edit_user' ), $member ), array( array(), $admin ) ) as list( $caps, $expected ) ) {
+	$GLOBALS['viewer']    = $admin;
+	$GLOBALS['caps']      = $caps;
+	$GLOBALS['tag_users'] = array();
+	$_REQUEST             = array( 'user_id' => $member );
+	ob_start();
+	user_registration_edit_profile_row_template( array( array( $select ) ), array( 'user_registration_pick' => array( 'field_key' => 'select' ) ) );
+	ob_end_clean();
+	security_assert( array( $expected ) === array_values( array_unique( $GLOBALS['tag_users'] ) ), 'Tags resolve for a user the viewer can edit, otherwise for the viewer' );
+}
+
 unlink( $existing_file );

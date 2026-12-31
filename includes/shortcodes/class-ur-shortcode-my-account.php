@@ -502,7 +502,7 @@ class UR_Shortcode_My_Account {
 		/**
 		 * Filter to modify invalid username or email error message.
 		 */
-		$error_message = apply_filters( 'user_registration_invalid_username_or_email_error_message', $invalid_username_or_email_error_message );
+		$error_message = apply_filters( 'user_registration_invalid_username_or_email_error_message', ur_process_template_smart_tags( $invalid_username_or_email_error_message ) );
 
 		if ( ! $user_data || ( is_multisite() && ! is_user_member_of_blog( $user_data->ID, get_current_blog_id() ) ) ) {
 			$result = array(

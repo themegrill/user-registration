@@ -528,7 +528,7 @@ class UR_Form_Validation extends UR_Validation {
 					return;
 				} else {
 					if ( ! ur_is_field_hidden_by_conditional_logic( $form_field_data[ $key ], $this->form_id ) ) {
-						$field_label = $form_field_data[ $key ]->general_setting->label;
+						$field_label = ur_process_template_smart_tags( $form_field_data[ $key ]->general_setting->label, array( 'form_id' => $this->form_id ) );
 						/* translators: %s - Field Label */
 						$response = sprintf( __( '<strong>%s</strong> is a required field.', 'user-registration' ), $field_label );
 						array_push( $this->response_array, $response );
@@ -611,7 +611,8 @@ class UR_Form_Validation extends UR_Validation {
 			'non_numeric_data'  => ur_string_translation( 0, 'user_registration_non_numeric_data_error_message', 'Please enter a numeric value for %s.' ),
 		);
 
-		$error_code = str_replace( 'user_registration_validation_', '', $error_code );
+		$error_code  = str_replace( 'user_registration_validation_', '', $error_code );
+		$field_label = ur_process_template_smart_tags( $field_label );
 
 		if ( in_array( $error_code, array_keys( $errors ), true ) ) {
 			return sprintf(
