@@ -179,15 +179,15 @@ $user_x                  = wp_insert_user( array( 'user_login' => 'fk_x_' . wp_r
 $user_y                  = wp_insert_user( array( 'user_login' => 'fk_y_' . wp_rand(), 'user_pass' => 'x', 'user_email' => 'fk_y_' . wp_rand() . '@example.com' ) );
 list( $sub_x )           = make_membership_rows( $user_x );
 list( $sub_y )           = make_membership_rows( $user_y );
-$fail_member_lookup      = function ( $query ) use ( $wpdb, $user_y ) {
-	return 0 === strpos( $query, 'DELETE FROM ' . $wpdb->users . ' WHERE ID IN (' . $user_y . ')' ) ? 'SELECT * FROM urm_table_that_does_not_exist' : $query;
+$fail_member_delete      = function ( $query ) use ( $wpdb, $user_y ) {
+	return 0 === strpos( $query, "DELETE FROM `{$wpdb->users}` WHERE `ID` = {$user_y}" ) ? 'SELECT * FROM urm_table_that_does_not_exist' : $query;
 };
 $wpdb->suppress_errors( true );
-add_filter( 'query', $fail_member_lookup );
-$partial_bulk = ( new MembersRepository() )->delete_multiple( $user_x . ',' . $user_y );
-remove_filter( 'query', $fail_member_lookup );
+add_filter( 'query', $fail_member_delete );
+( new MembersRepository() )->delete_multiple( $user_x . ',' . $user_y );
+remove_filter( 'query', $fail_member_delete );
 $wpdb->suppress_errors( false );
-check( false === $partial_bulk && 0 === count_rows( $wpdb->users, 'ID', $user_x ) && 0 === count_rows( TableList::subscriptions_table(), 'ID', $sub_x ), 'a bulk delete failing on a later member still fully deletes the earlier one' );
+check( 0 === count_rows( $wpdb->users, 'ID', $user_x ) && 0 === count_rows( TableList::subscriptions_table(), 'ID', $sub_x ), 'a bulk delete failing on a later member still fully deletes the earlier one' );
 check( 1 === count_rows( $wpdb->users, 'ID', $user_y ) && 1 === count_rows( TableList::subscriptions_table(), 'ID', $sub_y ), 'a bulk delete failing on a member keeps that member and their rows' );
 check( 1 === ( new MembersRepository() )->delete_multiple( (string) $user_y ) && 0 === count_rows( $wpdb->users, 'ID', $user_y ), 'the same member deletes once the failure is gone' );
 

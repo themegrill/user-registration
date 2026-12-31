@@ -1,7 +1,7 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName -- Multiple WordPress test doubles share this fixture.
 /**
  * Isolated regression: a PayPal REST upgrade finishes from the subscription webhook when the buyer never returns to the site,
- * and no paid checkout is fulfilled before PayPal reports a matching first payment.
+ * no paid checkout is fulfilled before PayPal reports a matching first payment, and an approved one-time order is captured without the buyer.
  *
  * Runs the real subscription webhook handler; no live site, database or PayPal account is used.
  *
@@ -28,8 +28,10 @@ namespace WPEverest\URMembership\Admin\Services {
 			return $GLOBALS['cancel_result']; }
 		public function prepare_upgrade_subscription_data() {
 			return array( 'item_id' => 8 ); }
-		public function update_subscription_data_for_renewal() {
-			$GLOBALS['renewed'] = true; }
+		public function update_subscription_data_for_renewal( $row = array(), $metas = array() ) {
+			$GLOBALS['renewed'] = true;
+			if ( isset( $GLOBALS['real_renewal'] ) ) {
+				$GLOBALS['real_renewal']->update_subscription_data_for_renewal( $row, $metas ); } }
 		public function has_clearing_paypal_payment( $id = 0, $except = '' ) {
 			$GLOBALS['clearing_except'] = $except;
 			return ! empty( $GLOBALS['clearing'] ); }
@@ -73,6 +75,7 @@ namespace {
 			'user_email' => 'member@example.com',
 		); }
 	function wp_cache_delete() {}
+	function do_action() {}
 	function esc_url_raw( $url ) {
 		return $url; }
 	function current_time() {
@@ -107,7 +110,8 @@ namespace {
 			return $this->data; }
 	}
 	class WP_Http {
-		const NOT_FOUND = 404;
+		const NOT_FOUND            = 404;
+		const UNPROCESSABLE_ENTITY = 422;
 	}
 
 	// The constants come from the real service so these doubles cannot drift.
@@ -116,7 +120,7 @@ namespace {
 	define( 'HOUR_IN_SECONDS', 3600 );
 	define( 'DAY_IN_SECONDS', 86400 );
 	$constants = '';
-	foreach ( array( 'SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT', 'AMOUNT_TOLERANCE', 'WHOLE_UNIT_CURRENCIES', 'TERMINAL_STATUSES', 'SETTLED_SALE_STATES', 'UNSETTLED_SALE_STATES', 'PENDING_CHECKOUT_WINDOW', 'APPROVED_CHECKOUT_WINDOW', 'HELD_CHECKOUT_HOOK', 'HELD_CHECKOUT_BATCH', 'BACKFILL_WINDOW_OVERLAP', 'CHECKOUT_STARTED_META', 'HELD_CHECKOUT_RECHECK_DELAY', 'AWAITING_PAYMENT_META_PREFIX', 'SCHEDULED_SUBSCRIPTION_META_PREFIX', 'EXPECTED_CANCEL_META_PREFIX', 'SUBSCRIPTION_ROW_LOCK_PREFIX' ) as $name ) {
+	foreach ( array( 'SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT', 'AMOUNT_TOLERANCE', 'WHOLE_UNIT_CURRENCIES', 'TERMINAL_STATUSES', 'SETTLED_SALE_STATES', 'UNSETTLED_SALE_STATES', 'PENDING_CHECKOUT_WINDOW', 'APPROVED_CHECKOUT_WINDOW', 'HELD_CHECKOUT_HOOK', 'HELD_CHECKOUT_BATCH', 'BACKFILL_WINDOW_OVERLAP', 'CHECKOUT_STARTED_META', 'HELD_CHECKOUT_RECHECK_DELAY', 'AWAITING_PAYMENT_META_PREFIX', 'SCHEDULED_SUBSCRIPTION_META_PREFIX', 'EXPECTED_CANCEL_META_PREFIX', 'SUBSCRIPTION_ROW_LOCK_PREFIX', 'CAPTURE_REVIEW_META', 'PLAN_SWITCHED_META', 'SCHEDULED_CAPTURE_META', 'ALREADY_CAPTURED_ISSUE' ) as $name ) {
 		preg_match( "/const {$name} = [^;]+;/", $service_source, $constant );
 		$constants .= $constant[0];
 	}
@@ -125,12 +129,12 @@ namespace {
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'get_order_checkout_meta' )
 		. security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'get_checkout_age' )
 		. 'public ' . security_function( 'modules/membership/includes/Admin/Services/Paypal/NewPaypalService.php', 'is_checkout_approved' )
-		. 'public function resume_checkout() { return $GLOBALS["resumed"]; } public function has_rest_credentials() { return true; } public function can_stop_replaced_subscription() { return $GLOBALS["can_stop"]; } public function cancel_scheduled_subscription_on_approval() { return true; } public function get_scheduled_subscription_details() { return array( "status" => "ACTIVE" ); } }'
+		. 'public function resume_checkout() { return $GLOBALS["resumed"]; } public function has_rest_credentials() { return true; } public function can_stop_replaced_subscription() { return $GLOBALS["can_stop"]; } public function cancel_scheduled_subscription_on_approval() { return true; } public function get_scheduled_subscription_details() { return array( "status" => "ACTIVE" ); } public function complete_switched_order( $id ) { $GLOBALS["switched_orders"][] = (int) $id; } }'
 	);
 
 	class SubscriptionRows {
 		public function acquire_lock() {
-			return true; }
+			return empty( $GLOBALS['lock_refused'] ); }
 		public function release_lock() {}
 		public function get_subscription_data_by_subscription_id() {
 			return $GLOBALS['row']; }
@@ -157,7 +161,8 @@ namespace {
 
 	class OrderRows {
 		public function delete( $id ) {
-			$GLOBALS['deleted_order'] = $id;
+			$GLOBALS['deleted_order']    = $id;
+			$GLOBALS['deleted_orders'][] = $id;
 			return 1; }
 		public function retrieve() {
 			return $GLOBALS['named_order'] ?? $GLOBALS['order']; }
@@ -175,7 +180,7 @@ namespace {
 			return array(); }
 		public function get_pending_order_for_item() {
 			return 'pending' === $GLOBALS['order']['status'] ? $GLOBALS['order'] : array(); }
-		public function get_pending_paypal_subscription_orders( $since, $after_id, $limit ) {
+		public function get_pending_paypal_checkout_orders( $since, $after_id, $limit ) {
 			$orders = $GLOBALS['waiting_orders'] ?? array( $GLOBALS['order'] );
 			return array_slice(
 				array_filter(
@@ -194,6 +199,8 @@ namespace {
 				),
 			); }
 		public function delete_order_meta() {}
+		public function get_order_metas() {
+			return array( 'meta_key' => 'delayed_until' ); }
 		public function update_order_meta( $meta ) {
 			$GLOBALS['checkout_meta'][ $meta['meta_key'] ] = $meta['meta_value'];
 			return 1; }
@@ -228,10 +235,19 @@ namespace {
 		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\MembersService; use WPEverest\URMembership\Admin\Services\SubscriptionService; use WP_Error; class WebhookHarness { public $members_subscription_repository, $members_orders_repository, $orders_repository, $membership_repository;'
 		. $constants
 		. 'public function handle_upgrade_for_paypal( $member_id, $row_id ) { if ( ! empty( $GLOBALS["upgrade_fails"] ) ) { return false; } $GLOBALS["upgraded"][] = array( $member_id, $row_id ); $GLOBALS["row"]["item_id"] = 8; $GLOBALS["process"] = array( "upgrade" => array() ); return true; }'
-		. 'private function get_paypal_rest_credentials() { return array(); }'
+		. 'private function get_paypal_rest_credentials() { return array( "email" => $GLOBALS["paypal_email"] ?? "" ); }'
 		. 'private function get_paypal_subscription_transactions( $id = "", $options = array(), $age = 0 ) { $GLOBALS["asked_age"] = $age; return $GLOBALS["transactions"]; } private function cancel_scheduled_subscription_on_approval() { return true; }'
 		. 'private function send_payment_success_email() { $GLOBALS["emails"][] = true; }'
 		. 'private function get_paypal_sale_details() { return $GLOBALS["sale"]; }'
+		. 'private function get_paypal_order_details() { return $GLOBALS["paypal_order"]; }'
+		. 'private function capture_paypal_order( $id ) { $GLOBALS["captured"][] = $id; return $GLOBALS["capture_result"]; }'
+		. 'public ' . security_function( $source, 'settle_one_time_order' )
+		. security_function( $source, 'settle_locked_one_time_order' )
+		. security_function( $source, 'is_one_time_order_awaited' )
+		. security_function( $source, 'complete_one_time_order' )
+		. security_function( $source, 'is_capture_valid_for_order' )
+		. 'public ' . security_function( $source, 'is_returnable_order_status' )
+		. 'public ' . security_function( $source, 'handle_order_webhook_event' )
 		. 'private function set_order_checkout_meta( $order_id, $key, $value ) { if ( ! empty( $GLOBALS["meta_write_fails"] ) ) { return false; } $GLOBALS["checkout_meta"][ $key ] = $value; return true; }'
 		. 'public function has_rest_credentials() { return empty( $GLOBALS["no_credentials"] ); }'
 		. 'private function sync_subscription_from_paypal( $id ) { $GLOBALS["synced"][] = $id; return true; }'
@@ -282,7 +298,7 @@ namespace {
 	);
 
 	eval(
-		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\SubscriptionService; use WPEverest\URMembership\Admin\Services\Stripe\StripeService; use WPEverest\URM\Mollie\Services\PaymentService as MollieService; class UpgradeHarness { public $subscription_repository, $orders_repository; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_";'
+		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\SubscriptionService; use WPEverest\URMembership\Admin\Services\Stripe\StripeService; use WPEverest\URM\Mollie\Services\PaymentService as MollieService; class UpgradeHarness { public $subscription_repository, $orders_repository; const AWAITING_PAYMENT_META_PREFIX = "urm_paypal_awaiting_payment_"; const SUBSCRIPTION_ROW_LOCK_PREFIX = "urm_sub_row_"; const SUBSCRIPTION_WEBHOOK_LOCK_TIMEOUT = 5;'
 		. 'private function get_paypal_rest_credentials() { return array(); }'
 		. 'private function get_paypal_subscription() { return is_object( $GLOBALS["remote_status"] ) ? $GLOBALS["remote_status"] : array( "status" => $GLOBALS["remote_status"] ); }'
 		. security_function( $source, 'is_paypal_subscription_stopped' )
@@ -296,6 +312,8 @@ namespace {
 		. security_function( $source, 'get_order_checkout_meta' )
 		. 'public $members_orders_repository; private function cancel_subscription( $order, $subscription ) { $GLOBALS["paypal_canceled"][] = $subscription["subscription_id"]; return $GLOBALS["cancel_result"]; } public '
 		. security_function( $source, 'cancel_checkout' )
+		. security_function( $source, 'cancel_one_time_checkout' )
+		. security_function( $source, 'remove_canceled_checkout' )
 		. '}'
 	);
 
@@ -1196,10 +1214,332 @@ namespace {
 		security_assert( false === $second->has_clearing_paypal_payment( 3, 'I-NEW' ) && true === $second->has_clearing_paypal_payment( 3, 'I-OLD' ), 'Only a checkout for another PayPal subscription counts against a cancel' );
 	}
 
+	// A one-time order is captured by the server when the buyer approved it and never came back.
+	$capture_of = function ( $status, $total = '20.00', $payee = '' ) {
+		return array(
+			'status'         => 'COMPLETED',
+			'purchase_units' => array(
+				array(
+					'payee'    => array( 'email_address' => $payee ),
+					'payments' => array(
+						'captures' => array(
+							array(
+								'id'     => 'CAP1',
+								'status' => $status,
+								'amount' => array(
+									'value'         => $total,
+									'currency_code' => 'USD',
+								),
+							),
+						),
+					),
+				),
+			),
+		);
+	};
+	$approved   = array( 'status' => 'APPROVED' );
+	/** Member 9 buys plan 8 once through PayPal order PO-1 and never returns. */
+	$one_time = function ( $remote, $captured_as, $row = array(), $order = array() ) {
+		upgrade_state(
+			array(
+				'checkout_id' => '',
+				'amount'      => '20.00',
+				'process'     => array(),
+				'order'       => $order + array(
+					'order_type' => 'paid',
+					'created_at' => gmdate( 'Y-m-d H:i:s' ),
+				),
+			)
+		);
+		$GLOBALS['row']                                  = array_merge(
+			$GLOBALS['row'],
+			$row + array(
+				'item_id'         => 8,
+				'status'          => 'pending',
+				'subscription_id' => '',
+			)
+		);
+		$GLOBALS['checkout_meta']['urm_paypal_order_id'] = 'PO-1';
+		$GLOBALS['user_meta']                            = array();
+		$GLOBALS['plans']                                = array( 8 => 'paid' );
+		$GLOBALS['paypal_order']                         = $remote;
+		$GLOBALS['capture_result']                       = $captured_as;
+		$GLOBALS['captured']                             = array();
+		$GLOBALS['logged']                               = array();
+	};
+	$settle   = function ( $unattended = true ) {
+		return harness()->settle_one_time_order( $GLOBALS['order'], $unattended );
+	};
+
+	$one_time( $approved, $capture_of( 'COMPLETED' ) );
+	harness()->settle_held_checkouts();
+	security_assert( array( 'PO-1' ) === $GLOBALS['captured'] && 'completed' === $GLOBALS['order']['status'] && 'CAP1' === $GLOBALS['order']['transaction_id'], 'The scheduled check captures an approved one-time order' );
+	security_assert( 'active' === $GLOBALS['row']['status'] && array( 9 ) === $GLOBALS['granted'] && 1 === count( $GLOBALS['emails'] ), 'The captured order activates the membership, grants the role and sends the receipt' );
+	security_assert( 'paid' === $settle() && array( 'PO-1' ) === $GLOBALS['captured'] && 1 === count( $GLOBALS['emails'] ), 'An order already completed is not captured or fulfilled again' );
+
+	foreach ( array( 'CREATED', 'PAYER_ACTION_REQUIRED', 'VOIDED' ) as $unapproved ) {
+		$one_time( array( 'status' => $unapproved ), $capture_of( 'COMPLETED' ) );
+		security_assert( 'none' === $settle() && array() === $GLOBALS['captured'] && 'pending' === $GLOBALS['order']['status'], "A {$unapproved} order is not captured" );
+	}
+
+	$one_time( $capture_of( 'COMPLETED' ), array() );
+	security_assert( 'paid' === $settle() && array() === $GLOBALS['captured'] && 'completed' === $GLOBALS['order']['status'], 'An order captured earlier but never recorded is completed without a second capture' );
+
+	$one_time( $capture_of( 'COMPLETED', '20.00', 'account@example.com' ), array() );
+	$GLOBALS['paypal_email'] = 'settings@example.com';
+	security_assert( 'paid' === $settle() && 'completed' === $GLOBALS['order']['status'], 'An earlier capture is not held back because the settings name another address' );
+	unset( $GLOBALS['paypal_email'] );
+
+	foreach ( array(
+		'a newer order exists'           => array( array(), array( 'ID' => 7 ) ),
+		'the membership is canceled'     => array( array( 'status' => 'canceled' ), array() ),
+		'the membership is already paid' => array( array( 'status' => 'active' ), array() ),
+		'another plan took its place'    => array( array( 'item_id' => 7 ), array() ),
+	) as $label => list( $row, $latest ) ) {
+		$one_time( $approved, $capture_of( 'COMPLETED' ), $row );
+		$GLOBALS['latest_order'] = array_merge( $GLOBALS['order'], $latest );
+		security_assert( 'none' === $settle() && array() === $GLOBALS['captured'] && 'pending' === $GLOBALS['order']['status'], "Nobody is charged without the buyer present when {$label}" );
+		security_assert( in_array( 'log_error', $GLOBALS['logged'], true ), "The uncaptured order is logged when {$label}" );
+	}
+	$one_time( $approved, $capture_of( 'COMPLETED' ) );
+	$GLOBALS['plans'] = array();
+	security_assert( 'none' === $settle() && array() === $GLOBALS['captured'], 'Nobody is charged for a plan that no longer exists' );
+
+	$one_time( $approved, $capture_of( 'COMPLETED' ) );
+	$GLOBALS['latest_order'] = array( 'ID' => 7 );
+	security_assert( 'paid' === $settle( false ) && array( 'PO-1' ) === $GLOBALS['captured'], 'The buyer on the return page is captured as before' );
+
+	foreach ( array( 'active', 'expired' ) as $status ) {
+		$one_time( $approved, $capture_of( 'COMPLETED' ), array( 'status' => $status ) );
+		$GLOBALS['user_meta']['urm_membership_process'] = array( 'renew' => array( '8' ) );
+		security_assert( 'paid' === $settle() && ! empty( $GLOBALS['renewed'] ), "A renewal of an {$status} membership is captured and extended" );
+	}
+
+	// A one-time plan has no billing period, so completing its renewal leaves the billing dates alone.
+	eval( 'class RealRenewal { public $members_subscription_repository; public ' . security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'update_subscription_data_for_renewal' ) . '}' );
+	$dates                                    = array(
+		'next_billing_date' => '2030-01-01 00:00:00',
+		'expiry_date'       => '2030-01-01 00:00:00',
+	);
+	$renewal                                  = new RealRenewal();
+	$renewal->members_subscription_repository = new SubscriptionRows();
+	$running_row                              = array( 'status' => 'active' );
+	foreach ( array( 'on return', 'on the scheduled check' ) as $path ) {
+		$one_time( $approved, $capture_of( 'COMPLETED' ), $dates + $running_row );
+		$GLOBALS['user_meta']['urm_membership_process'] = array( 'renew' => array( '8' ) );
+		$GLOBALS['real_renewal']                        = $renewal;
+		if ( 'on return' === $path ) {
+			$settle( false );
+		} else {
+			harness()->settle_held_checkouts();
+		}
+		security_assert( 'completed' === $GLOBALS['order']['status'] && 1 === count( $GLOBALS['emails'] ), "A one-time renewal completes with one receipt {$path}" );
+		security_assert( array_intersect_key( $GLOBALS['row'], $dates ) === $dates && array() === $GLOBALS['user_meta']['urm_membership_process']['renew'], "A one-time renewal keeps its dates and closes the renewal {$path}" );
+	}
+	$empty_period = array(
+		'value'    => '',
+		'duration' => '',
+	);
+	foreach ( array( array(), $empty_period ) as $period ) {
+		upgrade_state( $paid );
+		$GLOBALS['row']                                 = $dates + $GLOBALS['row'];
+		$GLOBALS['user_meta']['urm_membership_process'] = array( 'renew' => array() );
+		$renewal->update_subscription_data_for_renewal( $GLOBALS['row'], array_filter( array( 'subscription' => $period ) ) );
+		security_assert( array_intersect_key( $GLOBALS['row'], $dates ) === $dates, 'An empty billing period changes no dates' );
+	}
+	$renewal->update_subscription_data_for_renewal(
+		$GLOBALS['row'],
+		array(
+			'subscription' => array(
+				'value'    => 1,
+				'duration' => 'month',
+			),
+		)
+	);
+	security_assert( '2030-02-01 00:00:00' === $GLOBALS['row']['next_billing_date'] && '2030-02-01 00:00:00' === $GLOBALS['row']['expiry_date'], 'A plan with a billing period still moves its dates forward' );
+	unset( $GLOBALS['real_renewal'] );
+
+	$one_time( $approved, $capture_of( 'COMPLETED' ), array( 'status' => 'canceled' ) );
+	$GLOBALS['user_meta']['urm_membership_process'] = array( 'renew' => array( '8' ) );
+	security_assert( 'none' === $settle() && array() === $GLOBALS['captured'], 'A canceled membership is not charged for a renewal started earlier' );
+
+	$one_time(
+		$approved,
+		$capture_of( 'COMPLETED' ),
+		array(
+			'item_id' => 7,
+			'status'  => 'active',
+		)
+	);
+	$GLOBALS['user_meta']['urm_next_subscription_data']     = json_encode( array( 'order_id' => 6 ) );
+	$GLOBALS['user_meta']['urm_previous_subscription_data'] = json_encode(
+		array(
+			'ID'              => 3,
+			'item_id'         => 7,
+			'subscription_id' => '',
+		)
+	);
+	security_assert( 'paid' === $settle() && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'An approved one-time upgrade is captured and applied' );
+
+	/** An open one-time upgrade from plan 7 to plan 8. */
+	$one_time_upgrade = function ( $remote, $captured_as, $status = 'active' ) use ( $one_time ) {
+		$one_time(
+			$remote,
+			$captured_as,
+			array(
+				'item_id' => 7,
+				'status'  => $status,
+			)
+		);
+		$GLOBALS['user_meta']['urm_next_subscription_data']     = json_encode( array( 'order_id' => 6 ) );
+		$GLOBALS['user_meta']['urm_previous_subscription_data'] = json_encode(
+			array(
+				'ID'              => 3,
+				'item_id'         => 7,
+				'subscription_id' => '',
+			)
+		);
+	};
+
+	$one_time_upgrade( $approved, $capture_of( 'COMPLETED' ), 'canceled' );
+	security_assert( 'none' === $settle() && array() === $GLOBALS['captured'], 'A membership canceled while its upgrade is open is not charged' );
+
+	$one_time_upgrade( $approved, $capture_of( 'COMPLETED' ) );
+	$GLOBALS['upgrade_fails'] = true;
+	security_assert( 'approved' === $settle() && 'pending' === $GLOBALS['order']['status'] && array() === $GLOBALS['emails'], 'A plan switch that fails leaves the paid order pending' );
+	unset( $GLOBALS['upgrade_fails'] );
+	$GLOBALS['paypal_order'] = $capture_of( 'COMPLETED' );
+	harness()->settle_held_checkouts();
+	security_assert( 'completed' === $GLOBALS['order']['status'] && array( array( 9, 3 ) ) === $GLOBALS['upgraded'] && array( 'PO-1' ) === $GLOBALS['captured'], 'The next scheduled check switches the plan without a second capture' );
+
+	$one_time_upgrade( $approved, $capture_of( 'COMPLETED' ) );
+	$GLOBALS['row']['subscription_id']                      = 'I-OLD';
+	$GLOBALS['user_meta']['urm_previous_subscription_data'] = json_encode(
+		array(
+			'ID'              => 3,
+			'item_id'         => 7,
+			'subscription_id' => 'I-OLD',
+		)
+	);
+	$GLOBALS['order_complete_fails']                        = true;
+	security_assert( 'approved' === $settle() && 'pending' === $GLOBALS['order']['status'], 'A switch from a recurring plan leaves the order pending when it cannot be saved' );
+	// The real switch drops its snapshots once the old subscription is stopped.
+	unset( $GLOBALS['order_complete_fails'], $GLOBALS['user_meta']['urm_next_subscription_data'], $GLOBALS['user_meta']['urm_previous_subscription_data'] );
+	$GLOBALS['paypal_order']                        = $capture_of( 'COMPLETED' );
+	$GLOBALS['user_meta']['urm_membership_process'] = array( 'renew' => array( '8' ) );
+	// The member moved on before the retry.
+	$GLOBALS['row']['item_id'] = 5;
+	$GLOBALS['row']['status']  = 'expired';
+	$moved_on                  = $GLOBALS['row'];
+	security_assert( 'paid' === $settle() && 'completed' === $GLOBALS['order']['status'] && 1 === count( $GLOBALS['emails'] ), 'An applied switch from a recurring plan is recorded on the next run' );
+	security_assert( $moved_on === $GLOBALS['row'] && empty( $GLOBALS['renewed'] ) && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'Recording an applied switch leaves the membership as it is now' );
+
+	$capture_event = array(
+		'id'                 => 'CAP1',
+		'status'             => 'COMPLETED',
+		'amount'             => array(
+			'value'         => '20.00',
+			'currency_code' => 'USD',
+		),
+		'supplementary_data' => array( 'related_ids' => array( 'order_id' => 'PO-1' ) ),
+	);
+	$one_time_upgrade( $capture_of( 'COMPLETED' ), array() );
+	$delivered = harness()->handle_order_webhook_event( 'PAYMENT.CAPTURE.COMPLETED', $capture_event );
+	security_assert( true === $delivered && 'completed' === $GLOBALS['order']['status'] && array( array( 9, 3 ) ) === $GLOBALS['upgraded'], 'The capture webhook applies a one-time upgrade' );
+	$delivered = harness()->handle_order_webhook_event( 'PAYMENT.CAPTURE.COMPLETED', $capture_event );
+	security_assert( true === $delivered && array( array( 9, 3 ) ) === $GLOBALS['upgraded'] && 1 === count( $GLOBALS['emails'] ), 'A repeated capture webhook changes nothing' );
+
+	foreach ( array(
+		'a short amount' => $capture_of( 'COMPLETED', '1.00' ),
+		'another payee'  => $capture_of( 'COMPLETED', '20.00', 'other@example.com' ),
+	) as $label => $captured_as ) {
+		$one_time( $approved, $captured_as );
+		$GLOBALS['paypal_email'] = 'seller@example.com';
+		security_assert( 'review' === $settle() && 'pending' === $GLOBALS['order']['status'] && 'pending' === $GLOBALS['row']['status'] && array() === $GLOBALS['granted'], "A capture with {$label} fulfills nothing" );
+		$GLOBALS['paypal_order'] = $capture_of( 'COMPLETED' );
+		security_assert( 'review' === $settle() && 'pending' === $GLOBALS['order']['status'] && array() === $GLOBALS['granted'], "A capture refused for {$label} stays refused on a later read" );
+		unset( $GLOBALS['paypal_email'] );
+	}
+
+	foreach ( array( 'REFUNDED', 'PARTIALLY_REFUNDED' ) as $refunded ) {
+		$one_time( $capture_of( $refunded ), array() );
+		security_assert( 'review' === $settle() && 'pending' === $GLOBALS['order']['status'] && array() === $GLOBALS['granted'], "A {$refunded} capture is left for review, not paid for again" );
+	}
+
+	$one_time( $capture_of( 'COMPLETED' ), array(), array( 'status' => 'canceled' ) );
+	security_assert( 'review' === $settle() && 'canceled' === $GLOBALS['row']['status'] && 'pending' === $GLOBALS['order']['status'], 'A capture that clears after a cancel does not reactivate the membership' );
+	$one_time_upgrade( $capture_of( 'COMPLETED' ), array(), 'canceled' );
+	$GLOBALS['row']['subscription_id']                      = 'I-OLD';
+	$GLOBALS['user_meta']['urm_previous_subscription_data'] = json_encode(
+		array(
+			'ID'              => 3,
+			'item_id'         => 7,
+			'subscription_id' => 'I-OLD',
+		)
+	);
+	security_assert( 'review' === $settle() && array() === $GLOBALS['upgraded'] && 'canceled' === $GLOBALS['row']['status'], 'A canceled subscription membership is not reactivated by a captured upgrade' );
+	$one_time( $capture_of( 'COMPLETED', '1.00' ), array() );
+	$GLOBALS['meta_write_fails'] = true;
+	security_assert( 'review' === $settle() && in_array( 'log_error', $GLOBALS['logged'], true ) && 'pending' === $GLOBALS['order']['status'], 'A refusal that cannot be saved is logged' );
+	unset( $GLOBALS['meta_write_fails'] );
+	$one_time( $capture_of( 'COMPLETED' ), array(), array( 'item_id' => 7 ) );
+	security_assert( 'review' === $settle() && 'pending' === $GLOBALS['order']['status'] && array() === $GLOBALS['emails'], 'A capture does not act on a membership that moved to another plan' );
+
+	$one_time( $approved, $capture_of( 'PENDING' ) );
+	security_assert( 'approved' === $settle() && 'pending' === $GLOBALS['order']['status'] && 6 === $GLOBALS['user_meta']['urm_paypal_awaiting_payment_PO-1'], 'A capture PayPal is still processing does not activate the membership' );
+	$GLOBALS['order']['created_at'] = gmdate( 'Y-m-d H:i:s', time() - 5 * DAY_IN_SECONDS );
+	$GLOBALS['paypal_order']        = $capture_of( 'COMPLETED' );
+	harness()->settle_held_checkouts();
+	security_assert( 'completed' === $GLOBALS['order']['status'] && ! isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_PO-1'] ), 'A capture that clears days later is fulfilled and no longer waited for' );
+
+	$one_time( $approved, $capture_of( 'DECLINED' ) );
+	security_assert( 'none' === $settle() && 'pending' === $GLOBALS['order']['status'], 'A declined capture leaves the member free to start again' );
+
+	$one_time( $approved, $capture_of( 'COMPLETED' ) );
+	$GLOBALS['order_complete_fails'] = true;
+	security_assert( 'approved' === $settle() && 6 === $GLOBALS['user_meta']['urm_paypal_awaiting_payment_PO-1'] && array() === $GLOBALS['granted'], 'A captured order that could not be saved is waited for, not fulfilled' );
+
+	$paypal_error = function ( $status, $issue = '' ) {
+		return new WP_Error(
+			'paypal_rest_request_failed',
+			'',
+			array(
+				'status' => $status,
+				'body'   => array( 'details' => array( array( 'issue' => $issue ) ) ),
+			)
+		);
+	};
+	foreach ( array(
+		'an expired order'  => array( $paypal_error( 404 ), array(), 'none' ),
+		'a refused capture' => array( $approved, $paypal_error( 422 ), 'none' ),
+		'a repeat capture'  => array( $approved, $paypal_error( 422, 'ORDER_ALREADY_CAPTURED' ), 'unknown' ),
+		'a PayPal outage'   => array( $paypal_error( 500 ), array(), 'unknown' ),
+		'a lost capture'    => array( $approved, $paypal_error( 0 ), 'unknown' ),
+	) as $label => list( $remote, $captured_as, $expected ) ) {
+		$one_time( $remote, $captured_as );
+		security_assert( $settle() === $expected && 'pending' === $GLOBALS['order']['status'], "The answer to {$label} is {$expected}" );
+	}
+
+	$one_time( $approved, $capture_of( 'COMPLETED' ) );
+	$GLOBALS['order']['created_at'] = gmdate( 'Y-m-d H:i:s', time() - 2 * DAY_IN_SECONDS );
+	harness()->settle_held_checkouts();
+	security_assert( array() === $GLOBALS['captured'], 'A one-time checkout older than a day is no longer asked about' );
+
+	$one_time( $approved, $capture_of( 'COMPLETED' ) );
+	security_assert( 'paid' === harness()->resume_checkout( $GLOBALS['order'] )['status'] && 'completed' === $GLOBALS['order']['status'], 'Logging in captures the approved order instead of starting a second one' );
+
+	$one_time( $approved, $capture_of( 'COMPLETED' ) );
+	$returnable = function ( $token ) {
+		return harness()->is_returnable_order_status( array( 'status' => 'completed' ) + $GLOBALS['order'], '', $token );
+	};
+	security_assert( true === $returnable( 'PO-1' ), 'A buyer returning after the server captured is still sent on' );
+	security_assert( false === $returnable( 'PO-OTHER' ) && false === $returnable( '' ), 'A completed order is not reopened by another PayPal order' );
+	unset( $GLOBALS['plans'], $GLOBALS['latest_order'] );
+
 	// The login check itself: only a checkout that is gone gets a new link.
 	eval(
 		'class WP_User { public $ID = 9, $user_email = "member@example.com"; } class UR_Admin_User_Manager { public function get_user_status() { return array( "login_option" => "payment", "user_status" => 1 ); } }'
-		. 'function ur_get_form_id_by_userid() { return 1; } function ur_get_user_login_option() { return "payment"; } function ur_check_module_activation() { return true; } function paypal_generate_redirect_url() { return "legacy"; } function do_action() {} function apply_filters( $hook, $value ) { return $value; } function esc_url( $url ) { return $url; }'
+		. 'function ur_get_form_id_by_userid() { return 1; } function ur_get_user_login_option() { return "payment"; } function ur_check_module_activation() { return true; } function paypal_generate_redirect_url() { return "legacy"; } function apply_filters( $hook, $value ) { return $value; } function esc_url( $url ) { return $url; }'
 		. 'class LoginPayment { public function build_response( $data ) { $GLOBALS["built"][] = $data; return array( "payment_url" => "https://paypal.test/new" ); } }'
 		. 'class LoginMembers { public function get_member_membership_by_id() { return array( array( "subscription_id" => 1, "status" => "active" ), array( "subscription_id" => 3, "status" => "pending" ) ); } }'
 		. 'class LoginProbe { private static ' . preg_replace( '/^.*?function/s', 'function', security_function( 'includes/class-ur-user-approval.php', 'format_pending_payment_message' ) ) . 'public '
@@ -1267,6 +1607,174 @@ namespace {
 		$kept = ! isset( $GLOBALS['user_meta']['urm_membership_process'] );
 		security_assert( $waiting ? $kept : ( ! $kept && ! isset( $GLOBALS['user_meta']['urm_membership_process']['upgrade'][7] ) ), $waiting ? 'An approved upgrade is kept while its payment clears' : 'An upgrade nobody approved no longer blocks the member' );
 	}
+
+	// A scheduled change to a one-time plan is paid at checkout: the old billing stops, the daily job switches on the date.
+	$scheduled_methods = '';
+	foreach ( array( 'settle_one_time_order', 'settle_locked_one_time_order', 'is_one_time_order_awaited', 'complete_one_time_order', 'is_capture_valid_for_order', 'handle_upgrade_for_paypal', 'cancel_scheduled_subscription_on_approval', 'get_scheduled_replacement_id', 'is_expected_scheduled_cancellation', 'get_order_checkout_meta', 'restore_row', 'is_upgrade_order', 'is_renewal_order', 'checkout_owns_row', 'is_local_order_completed', 'complete_switched_order', 'get_replaced_order', 'get_gateway_order' ) as $method ) {
+		$scheduled_methods .= security_function( $source, $method );
+	}
+	eval(
+		'namespace WPEverest\URMembership\Admin\Services\Paypal; use WPEverest\URMembership\Admin\Services\PaymentGatewayLogging; use WPEverest\URMembership\Admin\Services\MembersService; use WPEverest\URMembership\Admin\Services\SubscriptionService; use WP_Error; class ScheduledHarness { public $members_subscription_repository, $members_orders_repository, $orders_repository, $membership_repository, $subscription_repository;'
+		. $constants
+		. 'private function get_paypal_rest_credentials() { return array(); }'
+		. 'public function has_rest_credentials() { return true; }'
+		. 'private function get_paypal_order_details() { return $GLOBALS["paypal_order"]; }'
+		. 'private function capture_paypal_order( $id ) { $GLOBALS["captured"][] = $id; return $GLOBALS["capture_result"]; }'
+		. 'private function get_paypal_subscription() { return $GLOBALS["old_remote"] ?? array( "status" => "ACTIVE" ); }'
+		. 'private function is_paypal_subscription_active() { return false; }'
+		. 'private function get_scheduled_subscription_details() { return array( "status" => "APPROVAL_PENDING" ); }'
+		. 'private function cancel_subscription( $order, $subscription ) { $GLOBALS["stopped"][] = $subscription["subscription_id"]; return $GLOBALS["cancel_result"]; }'
+		. 'private function send_payment_success_email() { $GLOBALS["emails"][] = true; }'
+		. 'private function set_order_checkout_meta( $order_id, $key, $value ) { $GLOBALS["checkout_meta"][ $key ] = $value; return true; }'
+		. $scheduled_methods . '}'
+	);
+	$scheduled_harness = function () {
+		$harness                                  = new WPEverest\URMembership\Admin\Services\Paypal\ScheduledHarness();
+		$harness->members_subscription_repository = new SubscriptionRows();
+		$harness->members_orders_repository       = new OrderRows();
+		$harness->orders_repository               = new OrderRows();
+		$harness->membership_repository           = new OrderRows();
+		$harness->subscription_repository         = new SubscriptionRows();
+
+		return $harness;
+	};
+	/** Member 9 pays for one-time plan 8, due when the paid period of subscription I-OLD ends. */
+	$scheduled_one_time = function () use ( $one_time, $approved, $capture_of ) {
+		$one_time(
+			$approved,
+			$capture_of( 'COMPLETED' ),
+			array(
+				'item_id'         => 7,
+				'status'          => 'active',
+				'subscription_id' => 'I-OLD',
+				'start_date'      => '2026-01-01 00:00:00',
+			)
+		);
+		$GLOBALS['checkout_meta']['delayed_until'] = '2027-01-01 00:00:00';
+		$GLOBALS['user_meta']                      = array(
+			'urm_next_subscription_data'     => json_encode(
+				array(
+					'order_id'        => 6,
+					'subscription_id' => 3,
+					'membership'      => 8,
+					'member_id'       => 9,
+					'payment_method'  => 'paypal',
+					'delayed_until'   => '2027-01-01 00:00:00',
+				)
+			),
+			'urm_previous_subscription_data' => json_encode(
+				array(
+					'ID'              => 3,
+					'item_id'         => 7,
+					'subscription_id' => 'I-OLD',
+				)
+			),
+			'urm_previous_order_data'        => json_encode( array( 'payment_method' => 'paypal' ) ),
+			'urm_membership_process'         => array( 'upgrade' => array( 7 => array( 'to' => 8 ) ) ),
+		);
+		$GLOBALS['cancel_result']                  = array( 'status' => true );
+		$GLOBALS['stopped']                        = array();
+	};
+	$kept_plan          = function () {
+		return 7 === $GLOBALS['row']['item_id'] && 'active' === $GLOBALS['row']['status'] && '2026-01-01 00:00:00' === $GLOBALS['row']['start_date'] && 'I-OLD' === $GLOBALS['row']['subscription_id'];
+	};
+	foreach ( array(
+		'on return'         => false,
+		'without the buyer' => true,
+	) as $label => $unattended ) {
+		$scheduled_one_time();
+		security_assert( 'paid' === $scheduled_harness()->settle_one_time_order( $GLOBALS['order'], $unattended ) && 'completed' === $GLOBALS['order']['status'] && 'CAP1' === $GLOBALS['order']['transaction_id'], "A paid scheduled one-time change completes its order {$label}" );
+		security_assert( $kept_plan(), "The member keeps the current plan until the date, settled {$label}" );
+		security_assert( array( 'I-OLD' ) === $GLOBALS['stopped'], "The replaced subscription is stopped from billing again, settled {$label}" );
+	}
+	security_assert( true === $scheduled_harness()->is_expected_scheduled_cancellation( 9, 3, 'I-OLD' ), 'The cancel of the replaced subscription is not taken for the member canceling' );
+
+	$scheduled_one_time();
+	$GLOBALS['cancel_result'] = array( 'status' => false );
+	security_assert( 'approved' === $scheduled_harness()->settle_one_time_order( $GLOBALS['order'], true ) && 'pending' === $GLOBALS['order']['status'] && $kept_plan(), 'A paid change whose old subscription could not be stopped waits and keeps the plan' );
+	security_assert( false === $scheduled_harness()->is_expected_scheduled_cancellation( 9, 3, 'I-OLD' ), 'A failed stop expects no cancel' );
+	$GLOBALS['cancel_result'] = array( 'status' => true );
+	$GLOBALS['paypal_order']  = $capture_of( 'COMPLETED' );
+	security_assert( 'paid' === $scheduled_harness()->settle_one_time_order( $GLOBALS['order'], true ) && 'completed' === $GLOBALS['order']['status'], 'It is completed once the old subscription is stopped' );
+
+	$scheduled_one_time();
+	$GLOBALS['user_meta']['urm_scheduled_paypal_subscription_3'] = 'I-ABANDONED';
+	security_assert( false === $scheduled_harness()->cancel_scheduled_subscription_on_approval( 9, 3 ) && array() === $GLOBALS['stopped'], 'An unpaid one-time change stops no billing' );
+	$GLOBALS['order']['status'] = 'completed';
+	security_assert( true === $scheduled_harness()->cancel_scheduled_subscription_on_approval( 9, 3 ) && array( 'I-OLD' ) === $GLOBALS['stopped'], 'An order completed by an earlier version still stops the old billing on its date' );
+
+	// The daily job switches a one-time change without looking for a PayPal subscription to replace the old one.
+	foreach ( array( 'completed', 'pending' ) as $order_status ) {
+		$scheduled_one_time();
+		$GLOBALS['order']['status']                                  = $order_status;
+		$GLOBALS['user_meta']['urm_scheduled_paypal_subscription_3'] = 'I-ABANDONED';
+		$GLOBALS['checkout_meta']['urm_paypal_scheduled_capture_id'] = 'CAP1';
+		$job                                  = new WPEverest\URMembership\Admin\Services\DailyJob();
+		$job->orders_repository               = new OrderRows();
+		$job->members_orders_repository       = new OrderRows();
+		$job->subscription_repository         = new SubscriptionRows();
+		$job->members_subscription_repository = new SubscriptionRows();
+		$GLOBALS['switched_orders']           = array();
+		$job->run_daily_delayed_membership_subscriptions();
+		security_assert( array( 6 ) === $GLOBALS['switched_orders'], "The daily job asks for the switched order to be recorded, order {$order_status}" );
+		security_assert( 8 === $GLOBALS['row']['item_id'] && 'active' === $GLOBALS['row']['status'] && 'I-OLD' === $GLOBALS['row']['subscription_id'], "The daily job switches a paid one-time change, order {$order_status}" );
+	}
+
+	// The job can switch the plan while the paid order is still waiting, so the payment is recorded then.
+	$switched_by_job = function ( $capture_id ) use ( $scheduled_one_time, $scheduled_harness ) {
+		$scheduled_one_time();
+		$GLOBALS['row']['item_id']                                   = 8;
+		$GLOBALS['checkout_meta']['urm_paypal_scheduled_capture_id'] = $capture_id;
+		$scheduled_harness()->complete_switched_order( 6 );
+		return $GLOBALS['order'];
+	};
+	$recorded        = $switched_by_job( 'CAP1' );
+	security_assert( 'completed' === $recorded['status'] && 'CAP1' === $recorded['transaction_id'] && 8 === $GLOBALS['row']['item_id'], 'A paid change the job switched is recorded with its capture' );
+	security_assert( 'pending' === $switched_by_job( '' )['status'], 'An order with no captured payment is not recorded as paid' );
+
+	// The newest order need not be the one that bills the replaced subscription.
+	$scheduled_one_time();
+	$GLOBALS['order']['status']                      = 'completed';
+	$GLOBALS['user_meta']['urm_previous_order_data'] = json_encode( array( 'payment_method' => 'bank' ) );
+	security_assert( true === $scheduled_harness()->cancel_scheduled_subscription_on_approval( 9, 3 ) && array( 'I-OLD' ) === $GLOBALS['stopped'], 'A newer order on another gateway does not leave the PayPal subscription billing' );
+
+	// An old subscription PayPal no longer has bills nothing, as the check before payment assumed.
+	foreach ( array( 404 => true, 500 => false ) as $code => $goes_on ) {
+		$scheduled_one_time();
+		$GLOBALS['order']['status'] = 'completed';
+		$GLOBALS['old_remote']      = new WP_Error( 'x', '', array( 'status' => $code ) );
+		security_assert( $goes_on === $scheduled_harness()->cancel_scheduled_subscription_on_approval( 9, 3 ) && array() === $GLOBALS['stopped'], "PayPal answering {$code} for the old subscription" );
+		unset( $GLOBALS['old_remote'] );
+	}
+
+	// A payment refunded or held for review after its capture no longer pays for the change.
+	$scheduled_one_time();
+	$GLOBALS['checkout_meta']['urm_paypal_scheduled_capture_id'] = 'CAP1';
+	$GLOBALS['order']['status']                                  = 'refunded';
+	security_assert( false === $scheduled_harness()->cancel_scheduled_subscription_on_approval( 9, 3 ) && array() === $GLOBALS['stopped'], 'A refunded one-time change is not applied' );
+	$GLOBALS['order']['status']                            = 'pending';
+	$GLOBALS['checkout_meta']['urm_paypal_capture_review'] = 1;
+	security_assert( false === $scheduled_harness()->cancel_scheduled_subscription_on_approval( 9, 3 ) && array() === $GLOBALS['stopped'], 'A one-time change held for review is not applied' );
+
+	// A member cannot delete a scheduled change they have already paid for.
+	/** Test double: the nonce check is not what these cases cover. */
+	function ur_membership_verify_nonce() {}
+	class_alias( 'OrderRows', 'WPEverest\URMembership\Admin\Repositories\OrdersRepository' );
+	eval( 'namespace WPEverest\URMembership; use WPEverest\URMembership\Admin\Repositories\MembersOrderRepository; use WPEverest\URMembership\Admin\Repositories\OrdersRepository; use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService; use WPEverest\URMembership\Admin\Services\SubscriptionService; class CancelScheduledProbe {' . security_function( 'modules/membership/includes/AJAX.php', 'cancel_upcoming_subscription' ) . '}' );
+	$cancel_scheduled = function () {
+		return security_response( array( new WPEverest\URMembership\CancelScheduledProbe(), 'cancel_upcoming_subscription' ) );
+	};
+	$scheduled_one_time();
+	$GLOBALS['deleted_orders']                                   = array();
+	$GLOBALS['checkout_meta']['urm_paypal_scheduled_capture_id'] = 'CAP1';
+	security_assert( false === $cancel_scheduled()->success && array() === $GLOBALS['deleted_orders'] && isset( $GLOBALS['user_meta']['urm_next_subscription_data'] ), 'A paid scheduled change is not deleted by the member' );
+	unset( $GLOBALS['checkout_meta']['urm_paypal_scheduled_capture_id'] );
+	security_assert( true === $cancel_scheduled()->success && array( 6 ) === $GLOBALS['deleted_orders'] && ! isset( $GLOBALS['user_meta']['urm_next_subscription_data'] ), 'An unpaid scheduled change can still be canceled' );
+	$scheduled_one_time();
+	$GLOBALS['deleted_orders']                                   = array();
+	$GLOBALS['user_meta']['urm_paypal_awaiting_payment_PO-1']    = 6;
+	$answer                                                      = $cancel_scheduled();
+	security_assert( false === $answer->success && array() === $GLOBALS['deleted_orders'] && isset( $GLOBALS['user_meta']['urm_next_subscription_data'] ), 'A scheduled change whose payment is clearing is not deleted by the member' );
 
 	// PayPal retries a declined first payment, so that checkout must still be there when it goes through.
 	$check( 3600, false, $txn( 'DECLINED', '20.00' ) );
@@ -1392,11 +1900,31 @@ namespace {
 	security_assert( false === $close( false, 'ACTIVE' ) && 0 === $GLOBALS['deleted_order'] && isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_I-NEW'] ), 'A checkout PayPal did not cancel stays open' );
 	security_assert( false === $close( true, 'ACTIVE', 'completed' ) && 0 === $GLOBALS['deleted_order'], 'An order paid in the meantime is not removed' );
 
+	// A one-time checkout has no PayPal subscription to cancel; its order is removed under the row lock.
+	$close_one_time = function ( $status = 'pending' ) {
+		upgrade_state();
+		$GLOBALS['paypal_canceled']                                    = array();
+		$GLOBALS['deleted_order']                                      = 0;
+		$GLOBALS['order']['status']                                    = $status;
+		$GLOBALS['checkout_meta']['urm_paypal_subscription_paypal_id'] = '';
+		$GLOBALS['checkout_meta']['urm_paypal_order_id']               = 'PPORDER1';
+		$GLOBALS['user_meta']['urm_paypal_awaiting_payment_PPORDER1']  = 6;
+		$upgrade                          = new WPEverest\URMembership\Admin\Services\Paypal\UpgradeHarness();
+		$upgrade->orders_repository       = new OrderRows();
+		$upgrade->subscription_repository = new SubscriptionRows();
+		return $upgrade->cancel_checkout( $GLOBALS['order'] );
+	};
+	security_assert( $close_one_time() && array() === $GLOBALS['paypal_canceled'] && 6 === $GLOBALS['deleted_order'] && ! isset( $GLOBALS['user_meta']['urm_paypal_awaiting_payment_PPORDER1'] ), 'A canceled one-time checkout loses its unpaid order without asking PayPal to cancel a subscription' );
+	security_assert( false === $close_one_time( 'completed' ) && 0 === $GLOBALS['deleted_order'], 'A one-time order paid in the meantime is not removed' );
+	$GLOBALS['lock_refused'] = true;
+	security_assert( false === $close_one_time() && 0 === $GLOBALS['deleted_order'], 'A one-time order is not removed while another run holds the membership' );
+	unset( $GLOBALS['lock_refused'] );
+
 	// The upgrade is refused before the member is sent to PayPal.
 	eval( 'function get_post_meta() { throw new \RuntimeException( "went on" ); }' );
 	eval(
 		'namespace WPEverest\URMembership\Admin\Services; use WPEverest\URMembership\Admin\Services\Paypal\NewPaypalService; class MembershipService { public function is_valid_payment_method_for_membership() { return true; } }'
-		. 'class PlanRows { public function get_single_membership_by_ID() { return array( "meta_value" => "{\"type\":\"subscription\",\"trial_status\":\"off\"}", "post_title" => "Plan" ); } }'
+		. 'class PlanRows { public function get_single_membership_by_ID() { return array( "meta_value" => json_encode( array( "type" => $GLOBALS["plan_type"] ?? "subscription", "trial_status" => "off" ) ), "post_title" => "Plan" ); } }'
 		. 'class UpfrontCheck { public $orders_repository, $subscription_repository, $membership_repository, $members_orders_repository; private function can_upgrade() { return array( "status" => true ); } private function calculate_membership_upgrade_cost() { return $GLOBALS["cost"]; } public '
 		. security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'upgrade_membership_under_lock' )
 		. security_function( 'modules/membership/includes/Admin/Services/SubscriptionService.php', 'has_clearing_paypal_payment' )
@@ -1435,7 +1963,10 @@ namespace {
 	security_assert( false !== strpos( $upfront( 'paypal', array(), false ), 'cannot be canceled' ) && empty( $GLOBALS['user_meta']['urm_membership_process']['upgrade'] ), 'A paid upgrade is refused before payment and leaves no upgrade in progress' );
 	security_assert( 'went on' === $upfront( 'paypal', array(), true ), 'A paid upgrade goes on when the old subscription can be stopped' );
 	security_assert( 'went on' === $upfront( 'paypal', array( 'trial_status' => 'on' ), false ), 'A trial upgrade charges nothing and is not held up' );
-	security_assert( 'went on' === $upfront( 'paypal', array( 'delayed_until' => '2099-01-01' ), false ), 'A scheduled change is not held up' );
+	security_assert( 'went on' === $upfront( 'paypal', array( 'delayed_until' => '2099-01-01' ), false ), 'A scheduled change to a subscription is not held up' );
+	$GLOBALS['plan_type'] = 'paid';
+	security_assert( false !== strpos( $upfront( 'paypal', array( 'delayed_until' => '2099-01-01' ), false ), 'cannot be canceled' ), 'A scheduled change to a one-time plan is paid today, so it is refused before payment' );
+	unset( $GLOBALS['plan_type'] );
 	security_assert( 'went on' === $upfront( 'paypal', array( 'chargeable_amount' => 0 ), false ), 'A free change is not held up' );
 	security_assert( 'went on' === $upfront( 'bank', array(), false ), 'Other gateways keep their own checks' );
 

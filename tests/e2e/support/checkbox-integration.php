@@ -103,6 +103,51 @@ try {
 	UR_Form_Field_Checkbox::get_instance()->validation( $field, (object) array( 'value' => wp_json_encode( array( '<strong>Choice</strong>' ) ) ), 'checkbox_test_message', 0 );
 	$check( '' === apply_filters( 'checkbox_test_message', '' ), 'Permitted option markup uses renderer normalization' );
 	remove_all_filters( 'checkbox_test_message' );
+	// A crafted array value must end in a validation error, not a fatal (themegrill/user-registration-pro#2005).
+	$crafted = (object) array(
+		'value'        => array( '<strong>Choice</strong>' ),
+		'extra_params' => array( 'field_key' => 'checkbox' ),
+	);
+	UR_Form_Validation::get_sanitize_value( $crafted );
+	UR_Form_Field_Checkbox::get_instance()->validation( $field, $crafted, 'checkbox_test_message', 0 );
+	$check( '' !== apply_filters( 'checkbox_test_message', '' ), 'Array value is rejected' );
+	remove_all_filters( 'checkbox_test_message' );
+	$check( '[[]]' === $crafted->value, 'Array value is not cast to a string' );
+	$crafted = (object) array(
+		'value'        => array( 'a@example.com' ),
+		'extra_params' => array( 'field_key' => 'user_email' ),
+	);
+	UR_Form_Validation::get_sanitize_value( $crafted );
+	$check( '' === $crafted->value, 'Array email is emptied without a fatal' );
+	$check( is_wp_error( UR_Validation::is_email( array( 'a@example.com' ) ) ), 'Array email is invalid' );
+
+	// The whole registration validator, as the form handler runs it.
+	$fields = array();
+	$sent   = array();
+	foreach ( array( 'user_email', 'user_confirm_email', 'user_pass', 'user_confirm_password' ) as $key ) {
+		$fields[] = (object) array(
+			'field_key'       => $key,
+			'general_setting' => (object) array(
+				'field_name' => $key,
+				'label'      => $key,
+				'required'   => '1',
+			),
+			'advance_setting' => (object) array(),
+		);
+		$sent[]   = (object) array(
+			'field_name'   => $key,
+			'value'        => array( 'a@example.com' ),
+			'extra_params' => array(
+				'field_key' => $key,
+				'label'     => $key,
+			),
+		);
+	}
+	$valid    = array();
+	$response = array();
+	$password = '';
+	apply_filters_ref_array( 'user_registration_validate_form_data', array( &$valid, $fields, $sent, 0, &$response, &$password ) );
+	$check( in_array( 'Invalid value submitted.', $response, true ), 'List values end in a validation error' );
 } finally {
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	wp_delete_user( $user_id ); }
