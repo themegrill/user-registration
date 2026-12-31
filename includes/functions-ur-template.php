@@ -1420,7 +1420,7 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 
 						// After the filter, which can put a field's settings back.
 						if ( isset( $fields[ 'user_registration_' . $field_name ] ) ) {
-							$fields[ 'user_registration_' . $field_name ] = ur_process_profile_field_smart_tags( $fields[ 'user_registration_' . $field_name ], $smart_tag_values );
+							$fields[ 'user_registration_' . $field_name ] = ur_process_profile_field_smart_tags( $fields[ 'user_registration_' . $field_name ], $smart_tag_values, $is_own_profile );
 						}
 					} // End if().
 				} // End foreach().

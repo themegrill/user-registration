@@ -107,7 +107,7 @@ require $repo . '/includes/class-ur-smart-tags.php';
 $smart = new UR_Smart_Tags();
 
 $source = str_replace( "\r\n", "\n", file_get_contents( $repo . '/includes/functions-ur-core.php' ) );
-foreach ( array( 'ur_process_template_smart_tags', 'ur_process_template_smart_tags_text', 'ur_process_form_data_smart_tags', 'ur_process_profile_default_smart_tags' ) as $name ) {
+foreach ( array( 'ur_process_template_smart_tags', 'ur_process_template_smart_tags_text', 'ur_process_template_smart_tags_choices', 'ur_process_form_data_smart_tags', 'ur_process_profile_default_smart_tags', 'ur_process_profile_field_smart_tags' ) as $name ) {
 	preg_match( '/^if \( ! function_exists\( \'' . $name . '\' \) \).*?^\}/ms', $source, $helper );
 	if ( ! empty( $helper ) ) {
 		eval( $helper[0] );
@@ -249,5 +249,21 @@ $default = $GLOBALS['template_args']['form_data_array'][0][0][0]->advance_settin
 security_assert( 'id-1 id-1' === $default && 1 === $GLOBALS['unique_calls'], 'Repeated unique tags resolve together once' );
 security_assert( array( array( '{{unique_id}}', array( 'form_id' => 1 ), array() ) ) === $GLOBALS['filter_calls'], 'Public filter receives each distinct tag and existing context once' );
 unset( $GLOBALS['test_form_object'] );
+
+$GLOBALS['test_author'] = "Sam {{Lee}} O'Brien";
+$choice_key             = 'Typed &amp; {{author_name}}';
+$resolved_choices       = ur_process_template_smart_tags_choices( array( $choice_key => $choice_key ), array( 'form_id' => 1 ) );
+$resolved_default       = ur_process_profile_default_smart_tags( $choice_key, 'select', array( 'form_id' => 1 ) );
+security_assert( array_key_exists( $resolved_default, $resolved_choices ), 'Choice keys match decoded profile defaults for braces and literal entities' );
+
+$other_profile_field = ur_process_profile_field_smart_tags(
+	array(
+		'field_key'     => 'textarea',
+		'default_value' => '{{author_name}}',
+	),
+	array( 'form_id' => 1 ),
+	false
+);
+security_assert( '{{author_name}}' === $other_profile_field['default_value'], 'Profile field helper respects resolve_default=false for another user profile' );
 
 echo $GLOBALS['checks'] . " assertions passed\n";

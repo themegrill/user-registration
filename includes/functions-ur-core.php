@@ -618,7 +618,7 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 				'{{edit_password_link}}'   => 'wp_kses_post',
 				'{{sign_out_link}}'        => 'wp_kses_post',
 			);
-			$replacements = array();
+			$replacements   = array();
 			foreach ( $dashboard_tags as $tag => $escape_cb ) {
 				if ( false !== strpos( $template_content, $tag ) ) {
 					$resolved             = ur_process_template_smart_tags( $tag );
@@ -727,7 +727,7 @@ if ( ! function_exists( 'ur_process_template_smart_tags_choices' ) ) {
 
 		foreach ( $choices as $key => $choice ) {
 			if ( is_string( $key ) && false !== strpos( $key, '{{' ) ) {
-				$key = wp_specialchars_decode( ur_process_template_smart_tags_text( $key, $values ), ENT_QUOTES );
+				$key = ur_process_profile_default_smart_tags( $key, 'select', $values );
 			}
 
 			if ( is_array( $choice ) && isset( $choice['label'] ) ) {
@@ -825,11 +825,12 @@ if ( ! function_exists( 'ur_process_profile_field_smart_tags' ) ) {
 	 *
 	 * @since x.x.x
 	 *
-	 * @param array $field  Profile field arguments.
-	 * @param array $values Context values for smart-tag resolution.
+	 * @param array $field           Profile field arguments.
+	 * @param array $values          Context values for smart-tag resolution.
+	 * @param bool  $resolve_default Whether to resolve smart tags in default_value.
 	 * @return array Field arguments.
 	 */
-	function ur_process_profile_field_smart_tags( $field, $values ) {
+	function ur_process_profile_field_smart_tags( $field, $values, $resolve_default = true ) {
 		// These field types print their label as plain text.
 		$plain_label = isset( $field['field_key'] ) && in_array( $field['field_key'], array( 'section_title', 'hidden' ), true );
 
@@ -843,10 +844,13 @@ if ( ! function_exists( 'ur_process_profile_field_smart_tags' ) ) {
 			}
 		}
 
-		foreach ( array( 'placeholder', 'default_value' ) as $key ) {
-			if ( isset( $field[ $key ] ) ) {
-				$field[ $key ] = ur_process_template_smart_tags_text( $field[ $key ], $values );
-			}
+		if ( isset( $field['placeholder'] ) ) {
+			$field['placeholder'] = ur_process_template_smart_tags_text( $field['placeholder'], $values );
+		}
+
+		if ( $resolve_default && isset( $field['default_value'] ) ) {
+			$field_key              = isset( $field['field_key'] ) ? $field['field_key'] : '';
+			$field['default_value'] = ur_process_profile_default_smart_tags( $field['default_value'], $field_key, $values );
 		}
 
 		if ( isset( $field['options'] ) ) {
