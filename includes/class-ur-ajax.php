@@ -2567,8 +2567,16 @@ class UR_AJAX {
 				break;
 			}
 		}
+		$site_type = get_option( 'user_registration_captcha_setting_recaptcha_version', 'v2' );
+
 		if ( ! $has_active_captcha ) {
 			delete_option( 'user_registration_captcha_setting_recaptcha_version' );
+		}
+
+		// Keep forms protected when the site-wide provider is the one just cleared.
+		$types_with_keys = array_filter( $all_captcha_types, 'ur_captcha_type_has_keys' );
+		if ( $setting_id === $site_type && $types_with_keys ) {
+			update_option( 'user_registration_captcha_setting_recaptcha_version', reset( $types_with_keys ) );
 		}
 
 		wp_send_json_success(

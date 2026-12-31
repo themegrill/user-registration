@@ -56,7 +56,7 @@ require_once dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-error.php';
 require_once dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-guard.php';
 
 // The ability callbacks live in one class per area. The facade UR_Abilities_Data hands each call to its area.
-foreach ( array( 'common', 'forms', 'members', 'plans', 'subscriptions', 'modules', 'site-settings' ) as $abilities_area ) {
+foreach ( array( 'common', 'forms', 'form-actions', 'members', 'plans', 'subscriptions', 'modules', 'site-settings' ) as $abilities_area ) {
 	require_once dirname( __DIR__, 2 ) . '/includes/class-ur-abilities-' . $abilities_area . '.php';
 }
 
@@ -74,3 +74,27 @@ function abilities_data_source() {
 
 	return $source;
 }
+
+function wp_cache_delete() {}
+
+/** The database lock that guards the AI usage counts. */
+class Abilities_Test_Db {
+	/** @var string */
+	public $dbname = 'test';
+	/** @var string */
+	public $prefix = 'wp_';
+	/** @var string What GET_LOCK answers. */
+	public $lock = '1';
+
+	public function prepare( $query ) {
+		return $query;
+	}
+
+	public function get_var() {
+		return $this->lock;
+	}
+
+	public function query() {}
+}
+
+$GLOBALS['wpdb'] = new Abilities_Test_Db(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited

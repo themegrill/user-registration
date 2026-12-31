@@ -1094,6 +1094,20 @@ if ( ! function_exists( 'urm_is_payment_gateway_configured' ) ) {
 	}
 }
 
+if ( ! function_exists( 'urcr_get_default_restriction_message' ) ) {
+	/**
+	 * Default content restriction message: centered, with the sign up and log in buttons under the heading.
+	 *
+	 * @return string Message HTML with smart tags.
+	 */
+	function urcr_get_default_restriction_message() {
+		return '<h3 style="text-align: center;">' . __( 'Membership Required', 'user-registration' ) . '</h3>
+<p style="text-align: center;">{{sign_up}} {{log_in}}</p>
+<p style="text-align: center;">' . __( 'This content is available to members only.', 'user-registration' ) . '</p>
+<p style="text-align: center;">' . __( 'Sign up to unlock access or log in if you already have an account.', 'user-registration' ) . '</p>';
+	}
+}
+
 if ( ! function_exists( 'urcr_build_migration_actions' ) ) {
 	/**
 	 * Build migration actions array.
@@ -1111,10 +1125,7 @@ if ( ! function_exists( 'urcr_build_migration_actions' ) ) {
 		if ( $migration_source === 'membership' ) {
 			$message = '';
 		} else {
-			$default_message = '<h3>' . __( 'Membership Required', 'user-registration' ) . '</h3>
-<p>' . __( 'This content is available to members only.', 'user-registration' ) . '</p>
-<p>' . __( 'Sign up to unlock access or log in if you already have an account.', 'user-registration' ) . '</p>
-<p>{{sign_up}} {{log_in}}</p>';
+			$default_message = urcr_get_default_restriction_message();
 			$message         = get_option( 'user_registration_content_restriction_message', $default_message );
 
 			if ( ! empty( $message ) ) {
@@ -1310,12 +1321,8 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 				$rule_title = isset( $rule_data['title'] ) && ! empty( $rule_data['title'] ) ? $rule_data['title'] : __( 'Membership Access Rule', 'user-registration' );
 			}
 
-			if ( $membership_post && ! empty( $membership_post->post_content ) ) {
-				$membership_content = json_decode( $membership_post->post_content, true );
-				if ( isset( $membership_content['status'] ) ) {
-					$access_rule_data['enabled'] = ur_string_to_bool( $membership_content['status'] );
-				}
-			}
+			// Never copy the plan's status here: a turned off plan must keep its content rule on.
+			$access_rule_data['enabled'] = isset( $access_rule_data['enabled'] ) ? ur_string_to_bool( $access_rule_data['enabled'] ) : true;
 
 			if ( isset( $access_rule_data['target_contents'] ) && is_array( $access_rule_data['target_contents'] ) ) {
 				$access_rule_data['target_contents'] = array_map( 'urcr_normalize_taxonomy_target', $access_rule_data['target_contents'] );

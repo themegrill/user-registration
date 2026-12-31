@@ -486,6 +486,11 @@ class UR_Abilities_Members {
 			return $allowed;
 		}
 
+		// Refused here as well, so the preview never promises a delete that would be refused.
+		if ( UR_Admin_User_Manager::users_created_orders_for_others( $users[0]->ID ) ) {
+			return UR_Abilities_Error::conflict( 'ur_abilities_user_created_orders', __( 'This member created orders for other members, so they cannot be deleted.', 'user-registration' ) );
+		}
+
 		$has_content = UR_Admin_User_Manager::users_have_content( array( $users[0]->ID ) );
 		$reassign    = $has_content && ! empty( $input['content_to'] ) ? (int) $input['content_to'] : null;
 
