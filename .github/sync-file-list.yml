@@ -48,6 +48,7 @@ themegrill/user-registration-pro@develop:
     - tests/security/rest-module-deactivation.php
     - tests/security/registration-data-secrets.php
     - tests/security/admin-ajax-authorization-escaping.php
+    - tests/security/unpublished-plan-restriction.php
     - tests/security/lost-password-message-shortcode.php
     # The PHP test and shared cases the synced Number field spec reads.
     - tests/security/number-field-step-validation.php
