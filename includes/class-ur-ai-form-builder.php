@@ -1140,8 +1140,8 @@ class UR_AI_Form_Builder {
 				continue;
 			}
 
-			// Without a licence the AI is not offered the phone field, so it asks for a text field with that name.
-			$stand_in = 'text' === $type && ! empty( $item['label'] ) && is_string( $item['label'] ) && preg_match( '/\b(phone|telephone|whats ?app|contact (number|no)\b|mobile( (number|no)\b)?$)/i', trim( $item['label'] ) ) && self::needs_license( 'phone' );
+			// Without a licence the AI is not offered the phone field, so it asks for a text or number field with that name.
+			$stand_in = in_array( $type, array( 'text', 'number' ), true ) && ! empty( $item['label'] ) && is_string( $item['label'] ) && preg_match( '/\b(phone|telephone|whats ?app|contact (number|no)\b|mobile( (number|no)\b)?$)/i', trim( $item['label'] ) ) && self::needs_license( 'phone' );
 
 			$known = ( ! $stand_in && in_array( $type, ur_get_registered_form_fields(), true ) && ! self::needs_license( $type ) ) || ( 'membership' === $type && function_exists( 'ur_check_module_activation' ) && ur_check_module_activation( 'membership' ) );
 			$field = $known ? UR_Abilities_Forms::new_field( $type, $taken ) : null;
