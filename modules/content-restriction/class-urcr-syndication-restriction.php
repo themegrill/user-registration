@@ -209,6 +209,12 @@ class URCR_Syndication_Restriction {
 			return $excerpt;
 		}
 
+		$teaser = urcr_get_paywall_teaser( $post->ID );
+
+		if ( null !== $teaser ) {
+			return urcr_get_paywall_teaser_excerpt( $teaser );
+		}
+
 		return self::is_access_granted( $post ) ? $excerpt : '';
 	}
 
@@ -241,6 +247,12 @@ class URCR_Syndication_Restriction {
 		// The single main post is already handled by URCR_Frontend and urcr_apply_content_restriction().
 		if ( is_singular() && is_main_query() && (int) get_queried_object_id() === (int) $post->ID ) {
 			return $content;
+		}
+
+		$teaser = urcr_get_paywall_teaser( $post->ID );
+
+		if ( null !== $teaser ) {
+			return $teaser;
 		}
 
 		if ( self::is_access_granted( $post ) ) {
@@ -320,6 +332,7 @@ class URCR_Syndication_Restriction {
 		}
 
 		$message = apply_filters( 'user_registration_process_smart_tags', $message );
+		$message = urcr_sanitize_restriction_message( $message ); // Before shortcodes render, their markup is trusted.
 
 		if ( function_exists( 'apply_shortcodes' ) ) {
 			$message = apply_shortcodes( $message );
@@ -332,7 +345,8 @@ class URCR_Syndication_Restriction {
 			urcr_get_template(
 				'base-restriction-template.php',
 				array(
-					'message' => $message,
+					'message'           => $message,
+					'message_sanitized' => true,
 				)
 			);
 			return ob_get_clean();
