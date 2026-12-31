@@ -74,8 +74,8 @@ $labels       = array(
 	'username'           => ur_process_template_smart_tags_html( get_option( 'user_registration_label_username_or_email', __( 'Username or Email', 'user-registration' ) ) ),
 	'password'           => ur_process_template_smart_tags_html( get_option( 'user_registration_label_password', __( 'Password', 'user-registration' ) ) ),
 	'remember_me'        => ur_process_template_smart_tags_html( get_option( 'user_registration_label_remember_me', __( 'Remember Me', 'user-registration' ) ) ),
-	'login'              => ur_process_template_smart_tags_html( get_option( 'user_registration_label_login', __( 'Login', 'user-registration' ) ) ),
-	'lost_your_password' => ur_process_template_smart_tags_html( get_option( 'user_registration_label_lost_your_password', __( 'Lost your password?', 'user-registration' ) ) ),
+	'login'              => ur_process_template_smart_tags_text( get_option( 'user_registration_label_login', __( 'Login', 'user-registration' ) ) ),
+	'lost_your_password' => ur_process_template_smart_tags_text( get_option( 'user_registration_label_lost_your_password', __( 'Lost your password?', 'user-registration' ) ) ),
 );
 $placeholders = array(
 	'username' => ur_process_template_smart_tags_text( get_option( 'user_registration_placeholder_username_or_email', '' ) ),
@@ -296,7 +296,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 									class="user-registration-LostPassword lost_password <?php echo esc_attr( $admin_class ); ?>">
 									<label
 										class="user-registration-form__label user-registration-form__label-for-checkbox inline">
-										<a href="<?php echo esc_url( wp_lostpassword_url() ); ?>"><?php echo wp_kses_post( $labels['lost_your_password'] ); ?></a>
+										<a href="<?php echo esc_url( wp_lostpassword_url() ); ?>"><?php echo esc_html( $labels['lost_your_password'] ); ?></a>
 									</label>
 								</div>
 								<?php
@@ -319,13 +319,13 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						<button type="submit"
 								class="user-registration-Button button ur-submit-button <?php echo ( $is_login_settings || $is_login_preview ) ? 'ur-disabled-btn' : ''; ?>"
 								id="user_registration_ajax_login_submit" name="login"
-								value="<?php echo esc_attr( wp_strip_all_tags( $labels['login'] ) ); ?>"><?php echo wp_kses_post( $labels['login'] ); ?>
+								value="<?php echo esc_attr( $labels['login'] ); ?>"><?php echo esc_html( $labels['login'] ); ?>
 							<span></span></button>
 					<?php } else { ?>
 						<button type="submit"
 								class="user-registration-Button button ur-submit-button <?php echo ( $is_login_settings || $is_login_preview ) ? 'ur-disabled-btn' : ''; ?> "
 								name="login"
-								value="<?php echo esc_attr( wp_strip_all_tags( $labels['login'] ) ); ?>"><?php echo wp_kses_post( $labels['login'] ); ?></button>
+								value="<?php echo esc_attr( $labels['login'] ); ?>"><?php echo esc_html( $labels['login'] ); ?></button>
 					<?php } ?>
 				</div>
 				<input type="hidden" name="redirect"
@@ -345,13 +345,13 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 
 					if ( ! empty( $label ) ) {
 						?>
-							<a href="<?php echo esc_url( $url_options ); ?>"> <?php echo wp_kses_post( stripslashes( ur_process_template_smart_tags_html( $label ) ) ); ?>
+							<a href="<?php echo esc_url( $url_options ); ?>"> <?php echo esc_html( ur_process_template_smart_tags_text( stripslashes( $label ) ) ); ?>
 						</a>
 						<?php
 					} else {
 						update_option( 'user_registration_general_setting_registration_label', __( 'Not a member yet? Register now.', 'user-registration' ) );
 						?>
-						<a href="<?php echo esc_url( $url_options ); ?>"> <?php echo wp_kses_post( ur_process_template_smart_tags_html( get_option( 'user_registration_general_setting_registration_label' ) ) ); ?>
+						<a href="<?php echo esc_url( $url_options ); ?>"> <?php echo esc_html( ur_process_template_smart_tags_text( get_option( 'user_registration_general_setting_registration_label' ) ) ); ?>
 						</a>
 						<?php
 					}

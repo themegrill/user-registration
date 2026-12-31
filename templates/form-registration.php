@@ -337,7 +337,7 @@ wp_enqueue_style( 'ur-frontend-small-screen' );
 								<span></span>
 								<?php
 								$submit = ur_get_form_setting_by_key( $form_id, 'user_registration_form_setting_form_submit_label' );
-									echo wp_kses_post( ur_process_template_smart_tags_html( ur_string_translation( $form_id, 'user_registration_form_setting_form_submit_label', $submit ), array( 'form_id' => $form_id ) ) );
+									echo esc_html( ur_process_template_smart_tags_text( ur_string_translation( $form_id, 'user_registration_form_setting_form_submit_label', $submit ), array( 'form_id' => $form_id ) ) );
 								?>
 							</button>
 							<?php

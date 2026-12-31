@@ -396,9 +396,12 @@ class UR_Smart_Tags {
 						}
 						$form_id           = ur_get_form_id_by_userid( $user_id );
 						$is_listing_fields = true;
-						$form_data         = user_registration_form_data( $user_id, $form_id );
-						$is_listing_fields = false;
-						$valid_form_data   = array();
+						try {
+							$form_data = user_registration_form_data( $user_id, $form_id );
+						} finally {
+							$is_listing_fields = false;
+						}
+						$valid_form_data = array();
 						foreach ( $form_data as $key => $value ) {
 							$new_key = trim( str_replace( 'user_registration_', '', $key ) );
 
