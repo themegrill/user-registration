@@ -230,6 +230,7 @@ elseif ( 'list' === $type ) :
 						$time = esc_html__( 'lifetime', 'user-registration' );
 					}
 
+					$membership = urm_apply_renewal_trial_rule( $membership );
 					if ( ! empty( $membership['trial_status'] ) && 'on' === $membership['trial_status'] && ! empty( $membership['trial_data'] ) ) {
 						$trial_value    = intval( $membership['trial_data']['value'] ?? 0 );
 						$trial_duration = sanitize_text_field( $membership['trial_data']['duration'] ?? 'day' );

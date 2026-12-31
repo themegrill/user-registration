@@ -41,6 +41,7 @@ function urcr_is_allow_access( $logic_map, $target_post ) {
 $core = 'modules/content-restriction/functions-urcr-core.php';
 eval( security_function( $core, 'urcr_is_access_rule_enabled' ) );
 eval( security_function( $core, 'urcr_is_action_specified' ) );
+eval( security_function( $core, 'urcr_normalize_taxonomy_target' ) );
 eval( security_function( $core, 'urcr_is_target_post' ) );
 
 function wp_json_encode( $value ) {

@@ -204,6 +204,14 @@ namespace {
 	deliver_ipn( $web_accept, array( 'type' => 'paid' ) );
 	security_assert( array( array( '9', '3' ) ) === $GLOBALS['upgraded'], 'A one-time upgrade paid in full moves the member to the new plan' );
 
+	// Renew Manually pays a subscription plan with one `_xclick`: it activates the row and keeps the stored PayPal ID.
+	$writes = deliver_ipn( $web_accept );
+	$active = array(
+		'status'     => 'active',
+		'start_date' => date( 'Y-m-d 00:00:00' ),
+	);
+	security_assert( in_array( array( '3', $active ), $writes, true ), 'A one-time payment activates a subscription plan without touching its PayPal ID' );
+
 	// Anything the site did not start as this upgrade stays rejected.
 	$rejected = array(
 		'no upgrade started'         => array( 'process' => array( 'upgrade' => array() ) ),
@@ -350,6 +358,10 @@ namespace {
 		'subscription_id' => 'I-NEW',
 	);
 	security_assert( in_array( array( '3', $renewed ), $writes, true ), 'A renewal payment that arrives before the signup IPN activates the membership with the new PayPal subscription ID' );
+
+	$GLOBALS['renewed'] = array();
+	$writes                  = deliver_ipn( $web_accept, $renewal );
+	security_assert( array( 3 ) === $GLOBALS['renewed'] && in_array( array( '3', $active ), $writes, true ), 'A one-time renewal moves the dates and reactivates an expired membership' );
 
 	// Only the payment for the pending checkout it names may bring a new id.
 	$pending_renewal = array(

@@ -108,6 +108,7 @@ function ur_check_module_activation( $module ) {
 	return false;
 }
 
+eval( security_function( 'modules/functions-ur-modules.php', 'urm_apply_renewal_trial_rule' ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
 eval( // phpcs:ignore Squiz.PHP.Eval.Discouraged
 	'class OrderServiceHarness {
 		' . security_function( 'modules/membership/includes/Admin/Services/OrderService.php', 'prepare_orders_data' ) . '

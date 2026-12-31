@@ -2242,6 +2242,7 @@ class StripeService {
 
 			$subscription_details['expand'] = array( 'latest_invoice.payments' );
 
+			$membership_metas = urm_apply_renewal_trial_rule( $membership_metas );
 			// Handle trial period.
 			if ( isset( $membership_metas['trial_status'] ) && 'on' === $membership_metas['trial_status'] && ! $team_id ) {
 				$trail_period                      = strtotime( date( 'Y-m-d H:i:s', strtotime( '+' . $membership_metas['trial_data']['value'] . ' ' . $membership_metas['trial_data']['duration'] ) ) );

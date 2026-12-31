@@ -946,6 +946,8 @@ class URCR_Abilities {
 			'conditions'      => $conditions,
 			'targets'         => array_map(
 				function ( $target ) {
+					$target = urcr_normalize_taxonomy_target( $target );
+
 					return array_filter(
 						array(
 							'type'     => (string) ( $target['type'] ?? '' ),
