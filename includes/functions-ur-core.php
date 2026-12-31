@@ -616,6 +616,131 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 	echo $template_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 }
 
+if ( ! function_exists( 'ur_process_template_smart_tags' ) ) {
+	/**
+	 * Resolves smart tags in a single admin-configured string before output escaping.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed $text   Input string that may contain smart tags.
+	 * @param array $values Optional context values for smart-tag resolution.
+	 * @return mixed Processed string, or the original value when unchanged.
+	 */
+	function ur_process_template_smart_tags( $text, $values = array() ) {
+		if ( ! is_string( $text ) || false === strpos( $text, '{{' ) ) {
+			return $text;
+		}
+		return apply_filters( 'user_registration_process_smart_tags', $text, $values, array() );
+	}
+}
+
+if ( ! function_exists( 'ur_process_template_smart_tags_text' ) ) {
+	/**
+	 * Resolves smart tags in an admin-written string that is printed where markup cannot be used.
+	 *
+	 * The written text is left as it is for the caller to escape. A tag resolves to escaped text without markup.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed $text   Admin-written text.
+	 * @param array $values Optional context values for smart-tag resolution.
+	 * @return mixed Processed string, or the original value when it has no tags.
+	 */
+	function ur_process_template_smart_tags_text( $text, $values = array() ) {
+		if ( ! is_string( $text ) || false === strpos( $text, '{{' ) ) {
+			return $text;
+		}
+
+		$replacements = array();
+		return preg_replace_callback(
+			'/\{\{.+?\}\}/',
+			function ( $matches ) use ( $values, &$replacements ) {
+				if ( ! isset( $replacements[ $matches[0] ] ) ) {
+					$replacements[ $matches[0] ] = esc_html( wp_strip_all_tags( ur_process_template_smart_tags( $matches[0], $values ) ) );
+				}
+				return $replacements[ $matches[0] ];
+			},
+			$text
+		);
+	}
+}
+
+if ( ! function_exists( 'ur_process_form_data_smart_tags' ) ) {
+	/**
+	 * Resolves smart tags in each setting of a form, so markup from one tag cannot break the rest of the form data.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed      $data      Decoded form data, or a part of it.
+	 * @param array      $values    Context values for smart-tag resolution.
+	 * @param int|string $name      Name of the setting that $data belongs to.
+	 * @param string     $field_key Field type for context-specific defaults.
+	 * @return mixed Processed data.
+	 */
+	function ur_process_form_data_smart_tags( $data, $values, $name = '', $field_key = '' ) {
+		if ( is_object( $data ) ) {
+			$field_key = isset( $data->field_key ) ? $data->field_key : $field_key;
+			foreach ( get_object_vars( $data ) as $key => $item ) {
+				$data->$key = ur_process_form_data_smart_tags( $item, $values, $key, $field_key );
+			}
+			return $data;
+		}
+		if ( is_array( $data ) ) {
+			foreach ( $data as $key => $item ) {
+				$data[ $key ] = ur_process_form_data_smart_tags( $item, $values, is_int( $key ) ? $name : $key, $field_key );
+			}
+			return $data;
+		}
+		if ( 'default_value' === $name && in_array( $field_key, array( 'textarea', 'description' ), true ) ) {
+			return ur_process_profile_default_smart_tags( $data, $field_key, $values );
+		}
+
+		// These settings are printed where markup cannot be used.
+		$plain_settings = array( 'placeholder', 'options', 'default_value', 'hidden_value' );
+
+		return in_array( $name, $plain_settings, true ) ? ur_process_template_smart_tags_text( $data, $values ) : ur_process_template_smart_tags( $data, $values );
+	}
+}
+
+if ( ! function_exists( 'ur_process_profile_default_smart_tags' ) ) {
+	/**
+	 * Resolves smart tags in a profile field's admin-written default value.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed  $value     Default value, or a list of default values.
+	 * @param string $field_key Field type.
+	 * @param array  $values    Context values for smart-tag resolution.
+	 * @return mixed Processed default.
+	 */
+	function ur_process_profile_default_smart_tags( $value, $field_key, $values ) {
+		if ( is_array( $value ) ) {
+			foreach ( $value as $index => $item ) {
+				$value[ $index ] = ur_process_profile_default_smart_tags( $item, $field_key, $values );
+			}
+			return $value;
+		}
+		if ( ! is_string( $value ) || false === strpos( $value, '{{' ) ) {
+			return $value;
+		}
+
+		// Decode only inserted text. Literal entities written around a tag stay as typed.
+		$compared_types = array( 'textarea', 'description', 'radio', 'select', 'checkbox', 'select2', 'multi_select2' );
+		$replacements   = array();
+		return preg_replace_callback(
+			'/\{\{.+?\}\}/',
+			function ( $matches ) use ( $values, $field_key, $compared_types, &$replacements ) {
+				if ( ! isset( $replacements[ $matches[0] ] ) ) {
+					$text = ur_process_template_smart_tags_text( $matches[0], $values );
+					$replacements[ $matches[0] ] = in_array( $field_key, $compared_types, true ) ? html_entity_decode( $text, ENT_QUOTES, 'UTF-8' ) : $text;
+				}
+				return $replacements[ $matches[0] ];
+			},
+			$value
+		);
+	}
+}
+
 /**
  * Checks whether a query key refers to a plugin-owned login error transient.
  *

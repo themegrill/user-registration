@@ -475,29 +475,8 @@ class UR_Shortcodes {
 	private static function render_form( $form_id ) {
 		$form_data_array = ( $form_id ) ? UR()->form->get_form( $form_id, array( 'content_only' => true ) ) : array();
 
-		$values = array(
-			'form_id' => $form_id,
-		);
-		// Replace smart tags one value at a time, so inserted text is shown as typed.
-		$form_data_array = map_deep(
-			$form_data_array,
-			static function ( $value ) use ( $values ) {
-				if ( ! is_string( $value ) || false === strpos( $value, '{{' ) ) {
-					return $value;
-				}
-
-				/**
-				 * Applies a filter to process smart tags in one form setting value.
-				 *
-				 * @since x.x.x Runs for each setting value instead of once for the whole form.
-				 *
-				 * @param string $value      Form setting value that holds a smart tag.
-				 * @param array  $values     Values used to resolve the tags.
-				 * @param array  $name_value Field name and value pairs.
-				 */
-				return apply_filters( 'user_registration_process_smart_tags', $value, $values, array() );
-			}
-		);
+		// Decoded from a copy so the stored form objects are not changed.
+		$form_data_array = ur_process_form_data_smart_tags( json_decode( wp_json_encode( $form_data_array ) ), array( 'form_id' => $form_id ) );
 		$form_row_ids    = '';
 		$form_row_data   = array();
 

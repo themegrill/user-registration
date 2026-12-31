@@ -81,7 +81,7 @@ function UR() {
 }
 class TestForm {
 	public function get_form() {
-		return json_decode( $GLOBALS['test_form'] );
+		return $GLOBALS['test_form_object'] ?? json_decode( $GLOBALS['test_form'] );
 	}
 }
 
@@ -105,6 +105,15 @@ function method_source( $file, $name ) {
 $GLOBALS['checks'] = 0;
 require $repo . '/includes/class-ur-smart-tags.php';
 $smart = new UR_Smart_Tags();
+
+$source = str_replace( "\r\n", "\n", file_get_contents( $repo . '/includes/functions-ur-core.php' ) );
+foreach ( array( 'ur_process_template_smart_tags', 'ur_process_template_smart_tags_text', 'ur_process_form_data_smart_tags', 'ur_process_profile_default_smart_tags' ) as $name ) {
+	preg_match( '/^if \( ! function_exists\( \'' . $name . '\' \) \).*?^\}/ms', $source, $helper );
+	if ( ! empty( $helper ) ) {
+		eval( $helper[0] );
+	}
+}
+
 eval( 'class RenderFormUnderTest { public static $parts = false; ' . method_source( $repo . '/includes/class-ur-shortcodes.php', 'render_form' ) . ' }' );
 
 /**
@@ -134,7 +143,7 @@ foreach ( array( 'Spring list', 'The "Spring" list', 'Files\\new list', 'Lists/2
 		)
 	);
 	security_assert( "Join $title today" === $field->description, 'Text is inserted as typed: ' . $title );
-	security_assert( array( $title, 'Other' ) === $field->options, 'Text is inserted into lists as typed: ' . $title );
+	security_assert( array( $title, 'Other' ) === array_map( 'html_entity_decode', $field->options ), 'Text is inserted into lists as typed: ' . $title );
 	security_assert( true === $field->required && 3 === $field->max_files && null === $field->tooltip, 'Other value types are unchanged' );
 	security_assert( 'Name "as shown"' === $field->label, 'Text without smart tags is unchanged' );
 }
@@ -176,10 +185,50 @@ function rendered_textarea( $default_value, $value = null ) {
 }
 
 $GLOBALS['test_author'] = "Sam {{Lee}} O'Brien";
-list( $html, $shown )   = rendered_textarea( $smart->process( '{{author_name}}' ) );
+$GLOBALS['test_form'] = json_encode( array( array( array( (object) array(
+	'field_key' => 'textarea',
+	'general_setting' => (object) array( 'field_name' => 'bio' ),
+	'advance_setting' => (object) array( 'default_value' => '{{author_name}}' ),
+) ) ) ) );
+RenderFormUnderTest::render_form( 1 );
+$default = $GLOBALS['template_args']['form_data_array'][0][0][0]->advance_setting->default_value;
+list( $html, $shown ) = rendered_textarea( $default );
 security_assert( "Sam {{Lee}} O'Brien" === $shown, 'A textarea default shows the author name as stored' );
 security_assert( $smart->process( $html ) === $html, 'The rendered name is left alone by a second smart tag pass' );
 list( , $shown ) = rendered_textarea( 'Typed &amp; saved', 'Typed &amp; saved' );
 security_assert( 'Typed &amp; saved' === $shown, 'A saved textarea value is shown as typed' );
+
+foreach ( array( 'Typed &amp; saved', 'Typed &#039; saved', 'Typed &lt;/textarea&gt; saved', 'Typed []{} saved', '{{author_name}} {{blog_info}} [security_probe]', '</textarea><script>alert(1)</script>' ) as $literal ) {
+	list( , $shown ) = rendered_textarea( $literal );
+	security_assert( $literal === $shown, 'A literal default entity is shown as typed' );
+	list( $html, $shown ) = rendered_textarea( '', $literal );
+	security_assert( $literal === $shown, 'Saved textarea text is shown as typed' );
+	security_assert( $smart->process( $html ) === $html && do_shortcode( $html ) === $html, 'Saved text remains inert through later processing' );
+	security_assert( false === strpos( $html, '<script>' ), 'Textarea output cannot inject markup' );
+}
+
+$GLOBALS['test_author'] = "Sam O'Brien";
+$GLOBALS['test_form_object'] = json_decode( $GLOBALS['test_form'] );
+$GLOBALS['test_form_object'][0][0][0]->advance_setting->default_value = 'Typed &amp; {{author_name}}';
+$stored = wp_json_encode( $GLOBALS['test_form_object'] );
+RenderFormUnderTest::render_form( 1 );
+$default = $GLOBALS['template_args']['form_data_array'][0][0][0]->advance_setting->default_value;
+list( , $shown ) = rendered_textarea( $default );
+security_assert( "Typed &amp; Sam O'Brien" === $shown, 'Literal entities around tags remain literal' );
+security_assert( $stored === wp_json_encode( $GLOBALS['test_form_object'] ), 'Rendering does not mutate cached form objects' );
+
+$GLOBALS['filter_calls'] = array();
+add_filter( 'user_registration_process_smart_tags', function ( $text, $values, $name_values ) {
+	$GLOBALS['filter_calls'][] = array( $text, $values, $name_values );
+	return $text;
+}, 1, 3 );
+$GLOBALS['unique_calls'] = 0;
+add_filter( 'ur_modify_unique_id_smart_tag', function () { return 'id-' . ++$GLOBALS['unique_calls']; } );
+$GLOBALS['test_form_object'][0][0][0]->advance_setting->default_value = '{{unique_id}} {{unique_id}}';
+RenderFormUnderTest::render_form( 1 );
+$default = $GLOBALS['template_args']['form_data_array'][0][0][0]->advance_setting->default_value;
+security_assert( 'id-1 id-1' === $default && 1 === $GLOBALS['unique_calls'], 'Repeated unique tags resolve together once' );
+security_assert( array( array( '{{unique_id}}', array( 'form_id' => 1 ), array() ) ) === $GLOBALS['filter_calls'], 'Public filter receives each distinct tag and existing context once' );
+unset( $GLOBALS['test_form_object'] );
 
 echo $GLOBALS['checks'] . " assertions passed\n";

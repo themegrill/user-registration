@@ -308,9 +308,6 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 		 */
 		$args = apply_filters( 'user_registration_form_field_args', $args, $key, $value );
 
-		// Profile edit always passes a value, so only a new form passes none.
-		$is_new_form = null === $value;
-
 		if ( true === ur_string_to_bool( $args['required'] ) ) {
 			$args['class'][]                       = 'validate-required';
 			$args['custom_attributes']['required'] = 'required';
@@ -453,8 +450,8 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 					$args['input_class'][] = 'without_icon';
 				}
 
-				// A new form default may hold encoded smart tag text, so it must not be encoded twice.
-				$textarea_text = $is_new_form ? esc_html( $value ) : esc_textarea( $value );
+				// Keep textarea text inert if the rendered form passes through tags or shortcodes again.
+				$textarea_text = strtr( esc_textarea( $value ), array( '[' => '&#91;', ']' => '&#93;', '{' => '&#123;', '}' => '&#125;' ) );
 
 				$field .= '<textarea style="margin-bottom:0px;" data-rules="' . esc_attr( $rules ) . '" data-id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" class="input-text ' . esc_attr( implode( ' ', $args['input_class'] ) ) . '" id="' . esc_attr( $args['id'] ) . '" placeholder="' . esc_attr( $args['placeholder'] ) . '" ' . ( empty( $args['custom_attributes']['rows'] ) ? ' rows="2"' : '' ) . ( empty( $args['custom_attributes']['cols'] ) ? ' cols="5"' : '' ) . implode( ' ', $custom_attributes ) . '>' . $textarea_text . '</textarea>';
 				$field .= '<div style="text-align: right; font-size:14px; color:#737373; margin-top:0px;"> <div class="ur-input-count" data-count-type="' . ( isset( $args['max-words'] ) ? 'words' : 'characters' ) . '" style="display: inline-block; margin-right: 1px;">0</div>&nbsp;';
