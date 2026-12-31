@@ -35,7 +35,7 @@ if ( 'vertical' === $layout ) {
 	<h2>
 		<?php
 		/* translators: %s - Users display name. */
-		esc_html_e( 'Welcome, {{display_name}}', 'user-registration' );
+		echo esc_html( apply_filters( 'user_registration_process_smart_tags', __( 'Welcome, {{display_name}}', 'user-registration' ), array(), array() ) );
 		?>
 	</h2>
 
@@ -45,13 +45,13 @@ if ( 'vertical' === $layout ) {
 			if ( ! ur_option_checked( 'user_registration_disable_profile_picture', false ) ) {
 
 				?>
-						{{profile_pic_box}}
+						<?php echo wp_kses_post( apply_filters( 'user_registration_process_smart_tags', '{{profile_pic_box}}', array(), array() ) ); ?>
 					<?php } ?>
 
 		</div>
 		<header>
 			<h3>
-			{{full_name}}
+			<?php echo esc_html( apply_filters( 'user_registration_process_smart_tags', '{{full_name}}', array(), array() ) ); ?>
 				</h3>
 		</header>
 	</div>
@@ -59,14 +59,14 @@ if ( 'vertical' === $layout ) {
 	<p>
 	<?php
 		/* translators: 1 profile details url, 2: change password url */
-		echo wp_kses_post( __( 'From your account dashboard you can edit your {{profile_details_link}} and {{edit_password_link}}.', 'user-registration' ) );
+		echo wp_kses_post( apply_filters( 'user_registration_process_smart_tags', __( 'From your account dashboard you can edit your {{profile_details_link}} and {{edit_password_link}}.', 'user-registration' ), array(), array() ) );
 	?>
 	</p>
 
 	<p>
 		<?php
 			/* translators: 1: user display name 2: logout url */
-			echo wp_kses_post( __( 'Not {{display_name}}? <strong>{{sign_out_link}}</strong>', 'user-registration' ) );
+			echo wp_kses_post( apply_filters( 'user_registration_process_smart_tags', __( 'Not {{display_name}}? <strong>{{sign_out_link}}</strong>', 'user-registration' ), array(), array() ) );
 		?>
 	</p>
 

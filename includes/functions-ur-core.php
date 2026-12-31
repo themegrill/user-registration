@@ -606,12 +606,8 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 
 	$template_content = ob_get_clean();
 
-	/**
-	 * Filter hook to process the smart tags in the template content.
-	 *
-	 * @param string $template_content The template content.
-	 */
-	$template_content = apply_filters( 'user_registration_process_smart_tags', $template_content, array(), array() );
+	// Templates contain escaped request and user data. Process smart tags only in
+	// trusted strings before rendering, never in the finished HTML.
 
 	echo $template_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 }

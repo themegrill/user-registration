@@ -23,6 +23,13 @@ require $wp . 'wp-includes/formatting.php';
 require $wp . 'wp-includes/kses.php';
 require $wp . 'wp-includes/http.php';
 require $wp . 'wp-includes/shortcodes.php';
+require $wp . 'wp-includes/meta.php';
+error_reporting( E_ALL ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- CLI regression.
+set_error_handler( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- Warnings fail the regression.
+	function ( $severity, $message, $file, $line ) {
+		throw new ErrorException( $message, 0, $severity, $file, $line ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- CLI failures must show the original warning.
+	}
+);
 function _canonical_charset( $charset ) {
 	return 'UTF-8'; }
 function is_utf8_charset( $s = null ) {
@@ -108,4 +115,77 @@ foreach ( array( array(), array( 'email' => 'test@example.test' ) ) as $context 
 		security_assert( false === strpos( do_shortcode( do_shortcode( $smart->process( $template, $context ) ) ), 'EXECUTED' ), 'Fragments cannot combine across values or template boundaries' );
 	}
 }
+// CLI-only doubles and disposable fixtures do not use WordPress filesystem APIs.
+// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.WP.AlternativeFunctions.file_system_operations_mkdir, WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+function get_post_meta( $id, $key, $single ) {
+	$GLOBALS['meta_reads'][] = $key;
+	return $GLOBALS['post_meta'][ $key ] ?? ''; }
+$GLOBALS['post_meta']  = array(
+	'_elementor_data' => 'private builder data',
+	'public_note'     => '" onmouseover="window.securityProbe=1" <img src=x onerror=window.securityProbe=1>',
+	'zero'            => 0,
+	'array'           => array( 'private' ),
+	'nested'          => '{{author_name}} [security_probe]',
+);
+$GLOBALS['meta_reads'] = array();
+// Load the actual template renderer without booting the plugin or a database.
+$source = str_replace( "\r\n", "\n", file_get_contents( $repo . '/includes/functions-ur-core.php' ) );
+preg_match( '/^function ur_get_template\(.*?^\}/ms', $source, $renderer );
+eval( $renderer[0] ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Exercise the real renderer in isolation.
+function ur_locate_template( $name, $path, $default_path ) {
+	return $GLOBALS['template_root'] . '/' . $name; }
+function get_stylesheet_directory() {
+	return $GLOBALS['template_root']; }
+function get_template_directory() {
+	return $GLOBALS['template_root']; }
+$fixture = sys_get_temp_dir() . '/ur-smart-tags-' . uniqid();
+mkdir( $fixture . '/templates', 0700, true );
+$GLOBALS['template_root'] = $fixture . '/templates';
+file_put_contents( $GLOBALS['template_root'] . '/input.php', '<?php echo \'<input name="username" value="\' . esc_attr( sanitize_text_field( wp_unslash( $_POST["username"] ) ) ) . \'">\';' );
+file_put_contents( $GLOBALS['template_root'] . '/notice.php', '<?php echo \'<p>\' . esc_html( $message ) . \'</p>\';' );
+file_put_contents( $GLOBALS['template_root'] . '/outer.php', '<?php ur_get_template( "notice.php", array( "message" => $message ) );' );
+try {
+	foreach ( array( '{{post_meta key=_elementor_data}}', '{{post_meta key=public_note}}', 'normal+user@example.test', 'Müller "<&' ) as $username ) {
+		$_POST['username']     = addslashes( $username );
+		$GLOBALS['meta_reads'] = array();
+		ob_start();
+		ur_get_template( 'input.php' );
+		$html = ob_get_clean();
+		security_assert( '<input name="username" value="' . esc_attr( sanitize_text_field( $username ) ) . '">' === $html, 'Reflected username stays escaped literal data' );
+		security_assert( array() === $GLOBALS['meta_reads'], 'A reflected username does not trigger meta reads' );
+	}
+	$message = '{{post_meta key=public_note}} {{author_name}}';
+	ob_start();
+	ur_get_template( 'outer.php', array( 'message' => $message ) );
+	$html = ob_get_clean();
+	security_assert( '<p>' . $message . '</p>' === $html, 'Nested notices never expand request-derived smart tags' );
+} finally {
+	foreach ( array( 'input.php', 'notice.php', 'outer.php' ) as $name ) {
+		unlink( $GLOBALS['template_root'] . '/' . $name );
+	}
+	rmdir( $GLOBALS['template_root'] );
+	rmdir( $fixture );
+}
+
+security_assert( '' === $smart->process( '{{post_meta key=_elementor_data}}' ), 'Protected post meta is not exposed' );
+security_assert( array() === $GLOBALS['meta_reads'], 'Protected post meta is not read' );
+add_filter(
+	'is_protected_meta',
+	function ( $is_protected, $key ) {
+		return 'public_note' === $key || $is_protected;
+	},
+	10,
+	2
+);
+security_assert( '' === $smart->process( '{{post_meta key=public_note}}' ), 'WordPress protection filters are respected' );
+remove_all_filters( 'is_protected_meta' );
+$note = $smart->process( '{{post_meta key=public_note}}' );
+security_assert( esc_html( $GLOBALS['post_meta']['public_note'] ) === $note, 'Public meta is escaped as text' );
+security_assert( false === strpos( $note, '"' ) && false === strpos( $note, '<' ), 'Meta cannot break out of an attribute or create markup' );
+security_assert( '0' === $smart->process( '{{post_meta key=zero}}' ), 'Zero meta values are preserved' );
+security_assert( '' === $smart->process( '{{post_meta key=array}}' ), 'Non-scalar meta is not rendered' );
+security_assert( '' === $smart->process( '{{post_meta}}' ), 'A missing key leaves no braces' );
+security_assert( '' === $smart->process( '{{post_meta key=missing}}' ), 'A missing value leaves no braces' );
+security_assert( '{{author_name}} ' === $smart->process( '{{post_meta key=nested}}' ), 'Inserted meta is not recursively expanded and cannot run shortcodes' );
+
 echo $GLOBALS['checks'] . " assertions passed\n";
