@@ -276,6 +276,7 @@ class Frontend {
 		);
 		$styled_content = ob_get_clean();
 
+		urcr_set_restricted_page( $target_post, $styled_content );
 		$target_post->post_content = $styled_content;
 
 		add_filter(
