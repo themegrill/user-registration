@@ -46,7 +46,9 @@ test("Logout labels remain text and unrelated post links are ignored @fresh @sec
 	await page.locator("#logout").click();
 	await expect(page.locator(".swal2-title")).toHaveText(hostile + "?");
 	await expect(page.locator(".swal2-confirm")).toHaveText(hostile);
-	await expect(page.locator(".swal2-title img, .swal2-confirm img")).toHaveCount(0);
+	await expect(
+		page.locator(".swal2-title img, .swal2-confirm img")
+	).toHaveCount(0);
 	expect(
 		await page.evaluate(() => (window as any).logoutXss)
 	).toBeUndefined();
