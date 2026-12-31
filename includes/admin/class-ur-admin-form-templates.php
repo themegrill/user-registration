@@ -100,7 +100,10 @@ class UR_Admin_Form_Templates {
 		echo '<hr class="wp-header-end">';
 		echo user_registration_plugin_main_header();
 		echo "<div id='user-registration-form-templates'></div>";
-		wp_register_script( 'ur-templates', UR()->plugin_url() . '/chunks/form_templates.js', array( 'wp-element', 'react', 'react-dom', 'wp-api-fetch', 'wp-i18n', 'wp-blocks' ), UR()->version, true );
+		// The build hash changes with every build, so a browser never keeps an old script under the same plugin version.
+		$asset_path = UR()->plugin_path() . '/chunks/form_templates.asset.php';
+		$asset      = file_exists( $asset_path ) ? require $asset_path : array( 'version' => UR()->version );
+		wp_register_script( 'ur-templates', UR()->plugin_url() . '/chunks/form_templates.js', array( 'wp-element', 'react', 'react-dom', 'wp-api-fetch', 'wp-i18n', 'wp-blocks' ), $asset['version'], true );
 		wp_localize_script(
 			'ur-templates',
 			'ur_templates_script',

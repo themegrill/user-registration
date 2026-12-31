@@ -163,6 +163,7 @@ $applied          = Access_Harness::apply(
 security_assert( is_wp_error( $applied ) && $old_rule === $GLOBALS['rules'][1], 'A failed apply leaves no access behind' );
 
 security_assert( false !== strpos( file_get_contents( dirname( __DIR__, 2 ) . '/src/form-templates/components/AiGenerate.js' ), '"white !important"' ), 'The field names in the chat bubble stay white' );
+security_assert( false !== strpos( file_get_contents( dirname( __DIR__, 2 ) . '/includes/admin/class-ur-admin-form-templates.php' ), 'form_templates.asset.php' ), 'A new build is never hidden by a cached script' );
 
 /** A license key saved from Pro does not unlock Pro fields once Pro is off. */
 function ur_get_license_plan() {
