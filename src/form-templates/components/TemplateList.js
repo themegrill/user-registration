@@ -26,6 +26,7 @@ import {
 } from "@chakra-ui/react";
 import apiFetch from "@wordpress/api-fetch";
 import PluginStatus from "./PluginStatus";
+import AiGenerate from "./AiGenerate";
 import { FaHeart } from "react-icons/fa";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { __, sprintf } from "@wordpress/i18n";
@@ -350,218 +351,229 @@ const TemplateList = ({ selectedCategory, templates }) => {
 					spacing={6}
 				>
 					{templates.map((template) => (
-						<Box
-							key={template.slug}
-							borderWidth="2px"
-							borderRadius="8px"
-							borderColor="#F6F4FA"
-							overflow="hidden"
-							position="relative"
-							onMouseOver={() => setHoverCardId(template.id)}
-							onMouseLeave={() => setHoverCardId(null)}
-							textAlign="center"
-							bg="white"
-							p={0}
-							transition="all .3s"
-							_hover={{
-								boxShadow:
-									"0px 5px 24px rgba(58, 34, 93, 0.12)",
-								"::before": {
-									content: '""',
-									position: "absolute",
-									top: 0,
-									left: 0,
-									width: "100%",
-									height: "207px",
-									bg: "rgba(0, 0, 0, 0.4)",
-									zIndex: 1
-								},
-								"& > div > .template-title": {
-									color: "#475bb2"
-								}
-							}}
-						>
-							<Center mb={0} height="207px">
-								<Box
-									position="relative"
-									width="100%"
-									height="100%"
-									display="flex"
-									justifyContent="center"
-									alignItems="center"
-									bg="#ECECF6"
-									borderRadius="4px 4px 0px 0px"
-									overflow="hidden"
-									transition="all .3s"
-								>
-									<Image
-										boxShadow={
-											template.slug == "blank"
-												? "none"
-												: "0px 3px 12px rgba(58, 34, 93, 0.12)"
-										}
-										src={modifyImageUrl(template.imageUrl)}
-										alt={template.title}
-										objectFit="contain"
+						<React.Fragment key={template.slug}>
+							{"blank" === template.slug && <AiGenerate />}
+							<Box
+								borderWidth="2px"
+								borderRadius="8px"
+								borderColor="#F6F4FA"
+								overflow="hidden"
+								position="relative"
+								onMouseOver={() => setHoverCardId(template.id)}
+								onMouseLeave={() => setHoverCardId(null)}
+								textAlign="center"
+								bg="white"
+								p={0}
+								transition="all .3s"
+								_hover={{
+									boxShadow:
+										"0px 5px 24px rgba(58, 34, 93, 0.12)",
+									"::before": {
+										content: '""',
+										position: "absolute",
+										top: 0,
+										left: 0,
+										width: "100%",
+										height: "207px",
+										bg: "rgba(0, 0, 0, 0.4)",
+										zIndex: 1
+									},
+									"& > div > .template-title": {
+										color: "#475bb2"
+									}
+								}}
+							>
+								<Center mb={0} height="207px">
+									<Box
+										position="relative"
+										width="100%"
 										height="100%"
-									/>
-									{template.isPro ? (
-										!licenseDetail ? (
-											<Badge
-												bg="#4BCE61"
-												color="white"
-												position="absolute"
-												bottom="12px"
-												right="12px"
-												borderRadius="4px"
-												fontSize="12px"
-												p="2px 6px"
-												textTransform="capitalize"
-												zIndex="2"
-												fontWeight="500"
-											>
-												{__("Pro", "user-registration")}
-											</Badge>
-										) : (
-											<Badge
-												bg="#4BCE61"
-												color="white"
-												position="absolute"
-												bottom="12px"
-												right="12px"
-												borderRadius="4px"
-												fontSize="12px"
-												p="2px 6px"
-												textTransform="capitalize"
-												zIndex="2"
-												fontWeight="500"
-											>
-												{template.plan?.[0] ||
-													__(
+										display="flex"
+										justifyContent="center"
+										alignItems="center"
+										bg="#ECECF6"
+										borderRadius="4px 4px 0px 0px"
+										overflow="hidden"
+										transition="all .3s"
+									>
+										<Image
+											boxShadow={
+												template.slug == "blank"
+													? "none"
+													: "0px 3px 12px rgba(58, 34, 93, 0.12)"
+											}
+											src={modifyImageUrl(
+												template.imageUrl
+											)}
+											alt={template.title}
+											objectFit="contain"
+											height="100%"
+										/>
+										{template.isPro ? (
+											!licenseDetail ? (
+												<Badge
+													bg="#4BCE61"
+													color="white"
+													position="absolute"
+													bottom="12px"
+													right="12px"
+													borderRadius="4px"
+													fontSize="12px"
+													p="2px 6px"
+													textTransform="capitalize"
+													zIndex="2"
+													fontWeight="500"
+												>
+													{__(
 														"Pro",
 														"user-registration"
 													)}
-											</Badge>
-										)
-									) : null}
-									{/* Hover Buttons */}
-									{hoverCardId === template.id && (
-										<VStack
-											spacing={4}
-											position="absolute"
-											top="50%"
-											left="50%"
-											transform="translate(-50%, -50%)"
-											zIndex={2}
-										>
-											<Button
-												borderRadius="50px"
-												leftIcon={<IoPlayOutline />}
-												style={{
-													borderColor: "#475bb2",
-													color: "white"
-												}}
-												onClick={() =>
-													handleTemplateClick(
-														template
-													)
-												}
-												bg="#475bb2"
-												_hover={{ bg: "#4153A2" }}
-												width="100%"
+												</Badge>
+											) : (
+												<Badge
+													bg="#4BCE61"
+													color="white"
+													position="absolute"
+													bottom="12px"
+													right="12px"
+													borderRadius="4px"
+													fontSize="12px"
+													p="2px 6px"
+													textTransform="capitalize"
+													zIndex="2"
+													fontWeight="500"
+												>
+													{template.plan?.[0] ||
+														__(
+															"Pro",
+															"user-registration"
+														)}
+												</Badge>
+											)
+										) : null}
+										{/* Hover Buttons */}
+										{hoverCardId === template.id && (
+											<VStack
+												spacing={4}
+												position="absolute"
+												top="50%"
+												left="50%"
+												transform="translate(-50%, -50%)"
+												zIndex={2}
 											>
-												{__(
-													"Get Started",
-													"user-registration"
-												)}
-											</Button>
-											{template.preview_link && (
 												<Button
 													borderRadius="50px"
-													leftIcon={
-														<MdOutlineRemoveRedEye />
-													}
-													color="#4D4D4D"
-													variant="outline"
+													leftIcon={<IoPlayOutline />}
+													style={{
+														borderColor: "#475bb2",
+														color: "white"
+													}}
 													onClick={() =>
-														window.open(
-															template.preview_link,
-															"_blank"
+														handleTemplateClick(
+															template
 														)
 													}
-													_hover={{
-														color: "#4D4D4D",
-														bg: "#EFEFEF"
-													}}
-													bg="#FFFFFF"
+													bg="#475bb2"
+													_hover={{ bg: "#4153A2" }}
 													width="100%"
 												>
 													{__(
-														"Preview",
+														"Get Started",
 														"user-registration"
 													)}
 												</Button>
-											)}
-										</VStack>
-									)}
-								</Box>
-							</Center>
+												{template.preview_link && (
+													<Button
+														borderRadius="50px"
+														leftIcon={
+															<MdOutlineRemoveRedEye />
+														}
+														color="#4D4D4D"
+														variant="outline"
+														onClick={() =>
+															window.open(
+																template.preview_link,
+																"_blank"
+															)
+														}
+														_hover={{
+															color: "#4D4D4D",
+															bg: "#EFEFEF"
+														}}
+														bg="#FFFFFF"
+														width="100%"
+													>
+														{__(
+															"Preview",
+															"user-registration"
+														)}
+													</Button>
+												)}
+											</VStack>
+										)}
+									</Box>
+								</Center>
 
-							{hoverCardId === template.id && (
-								<Box
-									as="button"
-									onClick={() =>
-										handleFavoriteToggle(template.slug)
-									}
-									aria-label={`Toggle favorite for ${template.title}`}
-									position="absolute"
-									top={2}
-									right={2}
-									zIndex={3}
-									bg="transparent"
-									border="none"
-									_hover={{ color: "red.600" }}
-								>
-									<Icon
-										as={
-											favorites.includes(template.slug)
-												? FaHeart
-												: FaRegHeart
+								{hoverCardId === template.id && (
+									<Box
+										as="button"
+										onClick={() =>
+											handleFavoriteToggle(template.slug)
 										}
-										boxSize={6}
-										color={
-											favorites.includes(template.slug)
-												? "red"
-												: "white"
-										}
-									/>
-								</Box>
-							)}
+										aria-label={`Toggle favorite for ${template.title}`}
+										position="absolute"
+										top={2}
+										right={2}
+										zIndex={3}
+										bg="transparent"
+										border="none"
+										_hover={{ color: "red.600" }}
+									>
+										<Icon
+											as={
+												favorites.includes(
+													template.slug
+												)
+													? FaHeart
+													: FaRegHeart
+											}
+											boxSize={6}
+											color={
+												favorites.includes(
+													template.slug
+												)
+													? "red"
+													: "white"
+											}
+										/>
+									</Box>
+								)}
 
-							<VStack padding="8px 16px 16px 16px" gap="10px">
-								<Heading
-									className="template-title"
-									width="100%"
-									textAlign="left"
-									fontWeight="500"
-									fontSize="16px"
-									margin="0px"
-									lineHeight="22px"
-								>
-									{template.title}
-								</Heading>
-								<Text
-									textAlign="left"
-									margin="0px"
-									fontSize="14px"
-									fontWeight="400"
-									color="gray.600"
-									lineHeight="25px"
-								>
-									{template.description}
-								</Text>
-							</VStack>
-						</Box>
+								<VStack padding="8px 16px 16px 16px" gap="10px">
+									<Heading
+										className="template-title"
+										width="100%"
+										textAlign="left"
+										fontWeight="500"
+										fontSize="16px"
+										margin="0px"
+										lineHeight="22px"
+									>
+										{template.title}
+									</Heading>
+									<Text
+										textAlign="left"
+										margin="0px"
+										fontSize="14px"
+										fontWeight="400"
+										color="gray.600"
+										lineHeight="25px"
+									>
+										{template.description}
+									</Text>
+								</VStack>
+							</Box>
+						</React.Fragment>
 					))}
 				</SimpleGrid>
 			) : (
