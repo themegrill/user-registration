@@ -5484,7 +5484,7 @@ class NewPaypalService {
 	 * @param int   $member_id           Member ID.
 	 * @param array $member_subscription Local subscription row.
 	 */
-	private function cancel_replaced_subscription( $member_id, $member_subscription ) {
+	public function cancel_replaced_subscription( $member_id, $member_subscription ) {
 		$paypal_id = (string) ( $member_subscription['subscription_id'] ?? '' );
 		if ( 0 !== strpos( $paypal_id, 'I-' ) || $this->is_replaced_subscription( $member_id, $paypal_id ) ) {
 			return;

@@ -1591,9 +1591,10 @@ class SubscriptionService {
 	 * @param int      $membership_id     Membership plan ID.
 	 * @param int      $team_id           Team ID, 0 when not a team.
 	 * @param array    $ur_authorize_data Authorize.Net card token.
+	 * @param string   $coupon            Coupon code entered on the renewal form.
 	 * @return array
 	 */
-	public function renew_membership( $user, $selected_pg, $membership_id, $team_id, $ur_authorize_data = array() ) {
+	public function renew_membership( $user, $selected_pg, $membership_id, $team_id, $ur_authorize_data = array(), $coupon = '' ) {
 		$member_id                            = $user->ID;
 		$username                             = $user->user_login;
 		$member_subscription                  = $this->members_subscription_repository->get_subscription_data_by_member_and_membership_id( $member_id, $membership_id );
@@ -1648,11 +1649,41 @@ class SubscriptionService {
 			update_user_meta( $member_id, 'urm_membership_process', $membership_process );
 		}
 
+		// Claim the coupon use before the order exists, so concurrent renewals cannot pass its cap.
+		$claimed_coupon = ( new CouponService() )->claim_for_checkout(
+			array(
+				'coupon'        => $coupon,
+				'membership_id' => $membership_id,
+			)
+		);
+
+		if ( false === $claimed_coupon ) {
+			return array(
+				'extra'    => array(),
+				'response' => array(
+					'status'  => false,
+					'message' => __( 'This coupon has reached its usage limit.', 'user-registration' ),
+				),
+			);
+		}
+
+		if ( '' !== $claimed_coupon ) {
+			$members_data['coupon_data']                = ur_get_coupon_details( $claimed_coupon );
+			$members_data['coupon_data']['coupon_code'] = $claimed_coupon;
+		}
+
 		// The gateway renewal below follows the current setting, so reminders for this subscription do too from now on.
 		urm_save_renewal_behaviour( $member_id, $member_subscription['ID'] );
 
+		// Stripe reads the discount from the subscription row, so it must hold this renewal's coupon and not an older one.
+		$this->members_subscription_repository->update( $member_subscription['ID'], array( 'coupon' => $claimed_coupon ) );
+
 		$orders_data     = $order_service->prepare_orders_data( $members_data, $member_id, $member_subscription, array(), true ); // prepare data for orders table.
 		$order           = $this->orders_repository->create( $orders_data );
+
+		if ( '' !== $claimed_coupon ) {
+			$this->orders_repository->keep_coupon_claim( $claimed_coupon, $order );
+		}
 		$payment_service = new PaymentService( $selected_pg, $membership['ID'], $user->data->user_email );
 		$data            = array(
 			'membership'        => $membership_id,
@@ -1663,6 +1694,7 @@ class SubscriptionService {
 			'upgrade'           => false,
 			'subscription_data' => $member_subscription,
 			'order_id'          => $order['ID'],
+			'coupon'            => $claimed_coupon,
 			'ur_authorize_net'  => $ur_authorize_data,
 		);
 
@@ -1679,6 +1711,31 @@ class SubscriptionService {
 					'meta_key'   => 'urm_team_id',
 					'meta_value' => $team_id,
 				)
+			);
+		}
+
+		// Nothing to charge now and no automatic billing to follow, so the renewal is finished without a gateway. Bank transfers still wait for approval.
+		$is_billed_later = 'subscription' === ( $membership_details['type'] ?? '' ) && 'manual' !== get_option( 'user_registration_renewal_behaviour', 'automatic' );
+
+		if ( '' !== $claimed_coupon && 'bank' !== $selected_pg && ! $is_billed_later && (float) $orders_data['orders_data']['total_amount'] <= 0 ) {
+			( new MembersOrderRepository() )->complete_pending_order( $order['ID'], $orders_data['orders_data']['transaction_id'] );
+			$this->members_subscription_repository->update( $member_subscription['ID'], array( 'status' => 'active' ) );
+			$this->update_subscription_data_for_renewal( $member_subscription, $membership_details );
+			( new NewPaypalService() )->cancel_replaced_subscription( $member_id, $member_subscription );
+			( new MembersService() )->maybe_grant_pending_role( $member_id );
+
+			return array(
+				'extra'    => array(
+					'member_id'                => $member_id,
+					'username'                 => $username,
+					'transaction_id'           => $orders_data['orders_data']['transaction_id'],
+					'updated_membership_title' => $membership['post_title'],
+					'order_id'                 => $order['ID'],
+				),
+				'response' => array(
+					'status'       => true,
+					'is_completed' => true,
+				),
 			);
 		}
 

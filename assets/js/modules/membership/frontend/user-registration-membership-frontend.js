@@ -2193,6 +2193,14 @@
 			}
 		},
 		handle_renewal_response: function (response, prepare_members_data) {
+			// A fully discounted renewal is already complete, with no gateway step left.
+			if (response.data.pg_data && response.data.pg_data.is_completed) {
+				window.setTimeout(function () {
+					window.location.reload();
+				}, 2000);
+				return;
+			}
+
 			switch (prepare_members_data.payment_method) {
 				case "paypal":
 					ur_membership_frontend_utils.show_success_message(
@@ -3345,6 +3353,7 @@
 						);
 					} else if (action === "renew") {
 						var team_id = btn.data("team-id");
+						data.coupon = ($("#ur-membership-coupon").val() || "").trim();
 
 						ur_membership_ajax_utils.renew_membership(
 							data,
