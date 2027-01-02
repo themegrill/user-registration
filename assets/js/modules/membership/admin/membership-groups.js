@@ -417,8 +417,10 @@
 				}).observe(this, { childList: true, subtree: true });
 			});
 			$(document).on("ur_new_field_created", function () {
-				var paypal_settings = $("#paypal-standard-settings"),
-					stripe_settings = $("#stripe-settings"),
+				var paypal_settings = $(
+						"#ur-settings-nav-paypal-standard-settings"
+					),
+					stripe_settings = $("#ur-settings-nav-stripe-settings"),
 					group_select_field = $(
 						"#ur-setting-form .ur-general-setting-membership_group"
 					);

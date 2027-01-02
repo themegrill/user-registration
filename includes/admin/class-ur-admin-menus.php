@@ -426,6 +426,8 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 
 			$form_id = isset( $_GET['edit-registration'] ) ? absint( wp_unslash( $_GET['edit-registration'] ) ) : 0; //phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
+			$is_first_upgradable_list = true;
+
 			foreach ( $field_sections as $section ) {
 				$class_to_check = $section['fields_parent_class'];
 
@@ -449,7 +451,9 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					}
 
 					echo '<h2 class="ur-toggle-heading closed">' . esc_html( $section['section_title'] ) . '</h2><hr/>';
-					echo '<ul id = "ur-upgradables" class="ur-registered-list" > ';
+					// Only the first list keeps the ur-upgradables id; ids must be unique.
+					echo $is_first_upgradable_list ? '<ul id = "ur-upgradables" class="ur-registered-list" > ' : '<ul class="ur-registered-list" > ';
+					$is_first_upgradable_list = false;
 					$this->render_upgradable_fields( $fields );
 					echo '</ul >';
 				}
@@ -1658,7 +1662,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 
 			$registered_form_fields = ur_get_other_form_fields();
 
-			echo ' <ul id = "ur-draggabled" class="ur-registered-list" > ';
+			echo ' <ul class="ur-registered-list" > '; // The default fields list already owns the ur-draggabled id.
 
 			foreach ( $registered_form_fields as $field ) {
 
