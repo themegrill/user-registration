@@ -52,6 +52,7 @@ var createDedicatedHcaptchaLoader = function() {
 					if (window.hcaptcha && window.hcaptcha.render) {
 						element.innerHTML = '';
 						var widgetId = window.hcaptcha.render(element, options);
+						element.urWidgetId = widgetId;
 						delete window[callbackName];
 						return widgetId;
 					}
@@ -63,7 +64,7 @@ var createDedicatedHcaptchaLoader = function() {
 					setTimeout(function() {
 						if (window.hcaptcha && window.hcaptcha.render && element) {
 							element.innerHTML = '';
-							window.hcaptcha.render(element, options);
+							element.urWidgetId = window.hcaptcha.render(element, options);
 						}
 					}, 2000);
 				};
@@ -127,6 +128,7 @@ var createDedicatedRecaptchaLoader = function() {
 				if (window.grecaptcha && window.grecaptcha.render) {
 					element.innerHTML = '';
 					var widgetId = window.grecaptcha.render(element, options);
+					element.urWidgetId = widgetId;
 					delete window[callbackName];
 					return widgetId;
 				}
@@ -138,7 +140,7 @@ var createDedicatedRecaptchaLoader = function() {
 				setTimeout(function() {
 					if (window.grecaptcha && window.grecaptcha.render && element) {
 						element.innerHTML = '';
-						window.grecaptcha.render(element, options);
+						element.urWidgetId = window.grecaptcha.render(element, options);
 					}
 				}, 2000);
 			};
@@ -242,9 +244,16 @@ var ur_release_form_for_captcha = function ($form) {
 
 	window.clearTimeout($form.data("ur-captcha-timer"));
 	$form.removeData("ur-captcha-pending").removeData("ur-captcha-timer");
+
+	// The Two Factor add-on disables the button while this lockout message shows.
+	var is_locked_out =
+		$form
+			.closest(".ur-frontend-form")
+			.find("#user_registration_tfa_remaining_time").length > 0;
+
 	$form
 		.find(".ur-submit-button")
-		.prop("disabled", false)
+		.prop("disabled", is_locked_out)
 		.find("span")
 		.removeClass("ur-front-spinner");
 };
@@ -420,6 +429,53 @@ var ur_refresh_form_captcha = function ($form) {
 		$form.find('[name="' + response_name + '"]').val("");
 	} else {
 		ur_release_form_for_captcha($form);
+	}
+};
+
+/**
+ * Replace the token a failed Ajax login already spent.
+ *
+ * hCaptcha and reCAPTCHA v2 are reset with the real widget id the dedicated
+ * loaders keep on the node, because their render() returns a placeholder.
+ * Turnstile and v3 go through the same refresh as registration.
+ *
+ * @since x.x.x
+ *
+ * @param {Object} $form jQuery object for the login form.
+ */
+var ur_reset_login_captcha = function ($form) {
+	// Not looked up by node id: the Pro login popup renames it.
+	var $node = $form.find("[id='ur-recaptcha-node']").children().first();
+
+	// A blocked v3 script would throw here and stop the login error from showing.
+	if (
+		$node.hasClass("g-recaptcha-v3") &&
+		!(window.grecaptcha && window.grecaptcha.ready)
+	) {
+		return;
+	}
+
+	if (!$node.is(".g-recaptcha, .g-recaptcha-hcaptcha")) {
+		ur_refresh_form_captcha($form);
+		return;
+	}
+
+	var captcha = $node.hasClass("g-recaptcha") ? window.grecaptcha : window.hcaptcha,
+		widget_id = $node.prop("urWidgetId");
+
+	// No id means the widget never rendered, so there is no spent token.
+	if (!captcha || "undefined" === typeof widget_id) {
+		return;
+	}
+
+	try {
+		captcha.reset(widget_id);
+
+		if ("invisible" === $node.attr("data-size")) {
+			captcha.execute(widget_id);
+		}
+	} catch (e) {
+		console.warn("Login captcha reset failed", e);
 	}
 };
 
@@ -751,62 +807,8 @@ setTimeout(protectGrecaptcha, 2000);
 
 		$(document).on(
 			"user_registration_after_login_failed",
-			function (event, $login_form) {
-				if (
-					"undefined" !== typeof ur_recaptcha_code &&
-					ur_recaptcha_code.site_key.length
-				) {
-					var ur_recaptcha_node = $login_form
-						.closest("form")
-						.find(
-							"#ur-recaptcha-node #node_recaptcha_login.g-recaptcha"
-						).length;
-					var ur_recaptcha_node_hcaptcha = $login_form
-						.closest("form")
-						.find(
-							"#ur-recaptcha-node #node_recaptcha_login.g-recaptcha-hcaptcha"
-						).length;
-					var ur_recaptcha_node_cloudflare = $login_form
-						.closest("form")
-						.find(
-							"#ur-recaptcha-node #node_recaptcha_login.cf-turnstile"
-						).length;
-					var ur_recaptcha_node_v3 = $login_form
-						.closest("form")
-						.find(
-							"#ur-recaptcha-node #node_recaptcha_login.g-recaptcha-v3"
-						).length;
-					if (
-						ur_recaptcha_node !== 0 ||
-						ur_recaptcha_node_hcaptcha !== 0 ||
-						ur_recaptcha_node_cloudflare !== 0 ||
-						ur_recaptcha_node_v3 !== 0
-					) {
-						if (ur_recaptcha_code.version == "v3") {
-							request_recaptcha_token();
-						} else if (ur_recaptcha_code.version == "hCaptcha") {
-							var hcaptchaObj = getSafeCaptchaObject('hcaptcha');
-							if (hcaptchaObj && hcaptchaObj.reset) {
-								hcaptchaObj.reset(hcaptcha_login);
-							}
-						} else if (ur_recaptcha_code.version == "cloudflare") {
-							var turnstileObj = getSafeCaptchaObject('turnstile');
-							if (turnstileObj && turnstileObj.reset) {
-								turnstileObj.reset(turnstile_login);
-							}
-						} else {
-							var grecaptchaObj = getSafeCaptchaObject('grecaptcha');
-							if (grecaptchaObj && grecaptchaObj.reset) {
-							for (var i = 0; i <= google_recaptcha_login; i++) {
-									grecaptchaObj.reset(i);
-								}
-								if (ur_recaptcha_code.is_invisible && grecaptchaObj.execute) {
-									grecaptchaObj.execute();
-							}
-							}
-						}
-					}
-				}
+			function (event, $login_button) {
+				ur_reset_login_captcha($login_button.closest("form"));
 			}
 		);
 
@@ -1286,7 +1288,7 @@ function request_recaptcha_token() {
 	}
 
 	var node_recaptcha_login = jQuery(".ur-frontend-form").find(
-		"form.login #ur-recaptcha-node #node_recaptcha_login.g-recaptcha-v3"
+		"form.login #ur-recaptcha-node .g-recaptcha-v3"
 	).length;
 	if (node_recaptcha_login !== 0) {
 		grecaptcha.ready(function () {
