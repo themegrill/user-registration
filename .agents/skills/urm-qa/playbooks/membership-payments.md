@@ -48,6 +48,8 @@ For PayPal, use the ready scripts in [payment tests on the QA site](../reference
 - Two plans giving the same role: cancel one and check the role stays.
 - Zero-decimal currency (JPY), comma decimals, tax included and excluded, a price edited after someone subscribed.
 - Admin creates, edits and deletes a member or a subscription. Check the gateway too.
+- Leftovers. Start a renewal or an upgrade and abandon it, then delete the subscription, or let it expire, and buy the same plan again. Approve the new order: one payment gives one period.
+- Members saved by the released version. Create the half-finished renewal, upgrade or payment there, update to this build, then finish it.
 - Each affected gateway separately, including bank transfer approval and legacy PayPal sites.
 - Membership module off, and an old form that still has legacy payment fields.
 

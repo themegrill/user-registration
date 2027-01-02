@@ -43,6 +43,8 @@ export function transition(input) {
   }
   if (input.event.startsWith('qa:') && input.doNotPublish!==false) return null;
   if (input.event !== 'developer:verified' && input.published !== true) return null;
+  // A passed card waits in QA review until the user says yes in chat, after seeing the result.
+  if (input.event === 'qa:PASS' && input.approvedInChat !== true) return null;
   return route[1];
 }
 

@@ -2,11 +2,17 @@
   "mode": "pre",
   "assignmentId": "",
   "roundId": "",
+  "round": 1,
+  "previousReport": "",
+  "summary": "",
+  "tested": "",
   "codeReview": false,
   "security": false,
   "target": "Issue, PRs, base and head commits, companion revisions",
   "base": "",
   "environment": "",
+  "impact": "",
+  "challenge": "challenge.md",
   "review": "review.md",
   "plugins": {
     "Free": {"file": "", "code": ""},
@@ -15,6 +21,9 @@
   "requirements": "Where the expected results come from",
   "scope": ["registration-confirmation"],
   "excluded": "What was left out, and the evidence for that",
+  "risks": [
+    {"risk": "What could go wrong for a customer", "source": "code review", "cases": ["REG-1"]}
+  ],
   "products": ["Free", "Pro"],
   "sync": "unknown",
   "syncEvidence": "",
@@ -34,6 +43,7 @@
       "purpose": "",
       "evidenceCaption": "",
       "evidenceUrl": "",
+      "beforeUrl": "",
       "scope": ["registration-confirmation"],
       "product": "Free",
       "required": true,
@@ -45,6 +55,8 @@
       "before": "free-before.json",
       "after": "free-after.json",
       "result": "NOT TESTED",
+      "ask": "",
+      "tried": "",
       "actual": "",
       "evidence": ""
     }

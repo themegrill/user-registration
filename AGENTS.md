@@ -50,7 +50,7 @@ Use the canonical skills under `.agents/skills/urm-*/`. Older slash commands are
 - Before concurrent edits, builds or site use follow [.agents/skills/urm-workspace-isolation/SKILL.md](.agents/skills/urm-workspace-isolation/SKILL.md). Pass the absolute Free tools path to workers in other checkouts. Do not assume Pro has the same skills.
 - Issue implementation: follow [.agents/skills/urm-development/SKILL.md](.agents/skills/urm-development/SKILL.md). Load coding standards, regression and UI/UX guidance according to impact.
 - Before GitHub writes apply [.agents/skills/urm-github-workflow/SKILL.md](.agents/skills/urm-github-workflow/SKILL.md). Assign one writer. Never broaden the user's requested actions.
-- When a worker cannot launch another agent, the coordinator runs required fresh checks separately. Workers report evidence and outstanding gates. The coordinator verifies the final revision and handles any authorized handoff.
+- When a worker cannot launch another agent, the coordinator runs required fresh checks separately. For QA of a high or critical impact change or a release, run the challenger first and give its answer to the QA worker. When the worker returns `askUser`, ask the user in chat and resume the same worker with the answer. Workers report evidence and outstanding gates. The coordinator verifies the final revision and handles any authorized handoff.
 
 For local-only work and read-only questions skip project lookups. Load the GitHub workflow for assignments involving publication or board actions. For a focused fix use the short path above, retaining all applicable gates. For tooling exercise valid and invalid CLI inputs and exit codes.
 

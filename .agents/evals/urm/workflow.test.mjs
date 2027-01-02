@@ -53,7 +53,14 @@ test('skill links and repository pointers resolve', () => {
 const revision = {url:'https://github.com/themegrill/user-registration/pull/1739',base:'a'.repeat(40), head:'b'.repeat(40)};
 const delivery = {authorized:true, hold:false, targetVerified:true, currentRevision:true,
   evidenceComplete:true, checked:revision, live:{url:revision.url,baseRefOid:revision.base,headRefOid:revision.head,title:'Fix',labels:[],isDraft:false}, companions:[], ci:'passed'};
-const verified = {...delivery, published:true, doNotPublish:false};
+const verified = {...delivery, published:true, doNotPublish:false, approvedInChat:true};
+test('a passed card moves only after a yes in chat', () => {
+  const pass = {...verified, status:'QA review', event:'qa:PASS'};
+  assert.equal(transition(pass),'Ready To Merge');
+  for (const approvedInChat of [undefined,false,'yes',1]) assert.equal(transition({...pass,approvedInChat}),null);
+  // Sending a failed card back needs no extra question.
+  assert.equal(transition({...pass,event:'qa:FAIL',approvedInChat:undefined}),'In progress');
+});
 test('issue through release readiness, review rejection and QA return', () => {
   const run = (status, event) => transition({...verified, status, event});
   const dev = run('intake', 'developer:start');

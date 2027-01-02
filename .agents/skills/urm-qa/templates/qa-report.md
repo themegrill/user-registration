@@ -1,29 +1,57 @@
 # QA report for the issue owner
 
-Write clear English a site owner can understand. Start with what the user can or cannot do. Use short, concrete sentences. Explain product impact before implementation details. Keep internal IDs, local paths, credentials, customer data and raw logs out of GitHub.
+`qa.mjs report` writes the whole comment. Post it as printed. Do not rewrite, shorten, reorder or add sections by hand: that is how reports end up different every time. If it reads badly, fix the words in the ledger and print it again.
 
-## Before generating
+The reader is a developer or product owner who did not see the test. In ten seconds they must know: did it pass, what is broken, who fixes it.
 
-- Give every case a short action in `test` and a user consequence in `purpose`. Example: “Retry checkout” and “A second click must not charge the member twice.”
-- Write public-safe `steps`, `expected` and `actual`. Include the actor, starting state and decisive observation. Use counts when available. The `note` is the one-line table summary. Avoid “works fine”. Use `reason` for a blocker, omitted case or mismatch. Never guess a root cause.
-- Keep `evidence` as local files for the gate. Describe what the artifact proves in `evidenceCaption`. For every visible failure capture a screenshot showing the result. For a regression compare the same action on base and candidate. On a clean run capture the main successful journey. For invisible effects use a short, redacted record comparison, email, log excerpt or sandbox receipt.
-- Inspect and redact each artifact before authorized sharing. Use `evidenceUrl` only for an approved GitHub user-attachment link that the target audience can access. Check the rendered link after publication. If a link is unavailable, say what was checked and that the proof is local. Never attach private evidence to a public issue. A link cannot replace local proof. Do not publish anything marked doNotPublish.
+## What the reader gets
 
-## Assemble the comment
+1. **Heading** with the round and the result: `## QA round 2: ❌ FAIL`.
+2. **Summary**, one or two sentences on what a member or site owner can or cannot do.
+3. **Answers:** reported bug fixed, new regression, ready to merge, number of tests.
+4. **Bugs to fix**, one entry per bug with its sub-issue, expected, actual and one picture.
+5. **Since the last round** on a retest: each earlier bug as fixed or still happening.
+6. **One table** of tests, with Free and Pro side by side, then what does not apply and why. Use the same `test`, `steps` and `expected` in both editions so they share a row.
+7. **Folded:** other screenshots, then steps and proof for every test.
+8. **Tested on** and **Next**.
 
-The first two lines of a public formal report look like this. Use the generated values, never the placeholders.
+## Words to put in the ledger
+
+Use plain English and short sentences. Say what the person sees, not how the code works. Keep internal IDs, local paths, keys, customer data and raw logs out.
+
+| Field | Good | Bad |
+| --- | --- | --- |
+| `summary` | A renewal now extends the membership, but buying the same plan again gives two months for one payment. | Tested approve_payment_status, 1 regression found. |
+| `test` | Renew an expired member | C3 renewal check |
+| `steps` | One action per sentence, starting with who does it. | Did the renewal flow. |
+| `expected`, `actual` | End date moves to January 8, 2027 | end=2027-01-08; status=active |
+| `note` | The new order gave two months instead of one. | Works fine. |
+| Finding `title` | One payment gives two billing periods | Renewal marker bug |
+| Finding `note` | A member who buys the same plan again gets a free month. | `$is_renewing` is true. |
+
+`tested` lists PR links with short commits, editions, WordPress, PHP and gateway mode. `purpose` says why the test matters. Never guess a root cause.
+
+## Pictures
+
+A picture must prove something words cannot. More pictures make a report harder to read.
+
+- **Every visible bug needs one.** Crop to the part that matters, draw a box around the problem, and keep the text readable. Set `evidenceUrl`. If the change broke it, add the same screen without the change as `beforeUrl`, and they are shown side by side.
+- **A pass needs one:** the reported bug, before and after. The report shows it under the table.
+- **Take the others only when the screen itself was tested,** such as layout or a message. They go in the folded part, one per test.
+- **Do not take one** for dates in the database, emails sent or a clean log. Write the values in `expected` and `actual`.
+- Use a GIF only when the bug is in the movement, such as a flicker or a double click.
+- `evidenceCaption` says what to look at: "The date stayed January 1". Not "Screenshot of My Account".
+- Open every picture yourself before sharing. Check for keys, real people and private addresses. Only GitHub user-attachment links the reader can open are shown. Never put private evidence on a public issue. A link never replaces the local proof the gate checks.
+
+## Before posting a formal report
+
+The first two lines are the markers the tool prints:
 
 ```markdown
 <!-- ur-qa-report: assignment identifier -->
 <!-- urm-qa-round: unique round identifier -->
 ```
 
-Missing or invalid formal public identifiers cause report generation to exit 2 with no report. Correct the ledger before retrying. Run `qa.mjs gate` then `qa.mjs report LEDGER.json CURRENT_BUILD_ID`. Use both generated markers first on formal reports. Keep the generated result, answers, counts and all outcome groups. Add one sentence on the biggest user impact before the tables. Keep failed and incomplete cases visible. Passing details expand on demand. For long runs group by edition or journey and keep all cases accessible. Never turn an unverified result into a pass.
+The tool prints nothing and says what is missing until `round`, `summary` and `tested` are set, `previousReport` links the last round on a retest, and every bug from this change has a title, a note and its sub-issue number. Follow [the order of writes](../references/modes-and-github.md#write-in-this-order). After posting, open the comment and check that it reads well and every picture loads.
 
-Finish with these short sections:
-
-- **Tested on** — PR link, exact commit, editions, WordPress, PHP and relevant browser or gateway mode. Include base reproduction separately.
-- **Not covered** — what remains uncertain and why. If all planned cases ran, state that without claiming every configuration was tested.
-- **Next** — who acts next and what needs to change or be retested. Link confirmed defects. Distinguish proposed status from a verified board update.
-
-For retests link the previous round, name the earlier failure and say what changed. Keep old reports intact. Follow [publication rules](../references/modes-and-github.md). For releases use GO, NO-GO or HOLD. Never infer coverage percentages.
+To say something was not covered, first add it to `risks` with a test and run the gate again. Never turn an unverified result into a pass. Do not publish anything marked doNotPublish. For releases use GO, NO-GO or HOLD. Never infer coverage percentages.
