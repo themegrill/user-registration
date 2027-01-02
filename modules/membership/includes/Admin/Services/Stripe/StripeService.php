@@ -1254,7 +1254,7 @@ class StripeService {
 							'notice'
 						);
 
-						$response['message'] = $is_upgrading ? __( 'Membership upgraded successfully.', 'user-registration' ) : get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) );
+						$response['message'] = $is_upgrading ? __( 'Membership upgraded successfully.', 'user-registration' ) : ur_get_membership_signup_message( $member_id, get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) ) );
 						$response['status']  = true;
 
 						return $response;
@@ -1335,7 +1335,7 @@ class StripeService {
 
 				if ( 'completed' === $member_order['status'] ) {
 					$finish_settlement();
-					$response['message'] = $is_upgrading ? __( 'Membership upgraded successfully.', 'user-registration' ) : get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) );
+					$response['message'] = $is_upgrading ? __( 'Membership upgraded successfully.', 'user-registration' ) : ur_get_membership_signup_message( $member_id, get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) ) );
 					$response['status']  = true;
 
 					return $response;
@@ -1377,7 +1377,7 @@ class StripeService {
 				// 0 rows means another delivery already claimed this order; finish any leftover activation or email.
 				if ( $uses_open_claim && empty( $is_order_updated ) ) {
 					$finish_settlement();
-					$response['message'] = $is_upgrading ? __( 'Membership upgraded successfully.', 'user-registration' ) : get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) );
+					$response['message'] = $is_upgrading ? __( 'Membership upgraded successfully.', 'user-registration' ) : ur_get_membership_signup_message( $member_id, get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) ) );
 					$response['status']  = true;
 
 					return $response;
@@ -1526,7 +1526,7 @@ class StripeService {
 		}
 
 		return array(
-			'message' => $is_upgrading ? __( 'Membership upgraded successfully.', 'user-registration' ) : get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) ),
+			'message' => $is_upgrading ? __( 'Membership upgraded successfully.', 'user-registration' ) : ur_get_membership_signup_message( $member_id, get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) ) ),
 			'status'  => true,
 		);
 	}
@@ -2221,7 +2221,7 @@ class StripeService {
 						'schedule'       => $schedule->id,
 						'latest_invoice' => array( 'payment_intent' => null ),
 					);
-					$response['message'] = __( 'New member has been successfully created. The subscription is scheduled to start after the free coupon period.', 'user-registration' );
+					$response['message'] = ur_get_membership_signup_message( $member_id, __( 'New member has been successfully created. The subscription is scheduled to start after the free coupon period.', 'user-registration' ) );
 					$response['status']  = true;
 
 					return $response;
@@ -2588,7 +2588,7 @@ class StripeService {
 
 					$this->sendEmail( $member_order['ID'], $member_subscription, $membership_metas, $member_id, $response );
 
-					$response['message'] = get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) );
+					$response['message'] = ur_get_membership_signup_message( $member_id, get_option( 'user_registration_successful_membership_creation_message', esc_html__( 'New member has been successfully created.', 'user-registration' ) ) );
 				} else {
 					PaymentGatewayLogging::log_general(
 						'stripe',

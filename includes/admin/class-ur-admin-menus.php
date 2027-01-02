@@ -1114,7 +1114,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					'user_registration_lost_password_selection_validator_nonce' => wp_create_nonce( 'user_registration_lost_password_selection_validator' ),
 					'user_registration_my_account_selection_validator_nonce' => wp_create_nonce( 'user_registration_my_account_selection_validator' ),
 					'user_registration_membership_redirect_default_page_message' => esc_html__( 'Please select a page for redirection', 'user-registration' ),
-					'email_confirmation_disabled' => ur_string_to_bool( get_option( 'user_registration_enable_email_confirmation', true ) ) ? 'no' : 'yes',
+					'email_confirmation_disabled' => ur_can_send_email_confirmation() ? 'no' : 'yes',
 					'ur_embed_page_list'          => wp_create_nonce( 'ur_embed_page_list_nonce' ),
 					'ur_embed_action'             => wp_create_nonce( 'ur_embed_action_nonce' ),
 

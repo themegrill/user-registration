@@ -283,7 +283,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 					'ursL10n'                              => array(
 						'user_successfully_saved'     => get_option( 'user_registration_successful_form_submission_message_manual_registation', esc_html__( 'User successfully registered.', 'user-registration' ) ),
 						'user_under_approval'         => get_option( 'user_registration_successful_form_submission_message_admin_approval', esc_html__( 'User registered. Wait until admin approves your registration.', 'user-registration' ) ),
-						'user_email_pending'          => get_option( 'user_registration_successful_form_submission_message_email_confirmation', esc_html__( 'User registered. Verify your email by clicking on the link sent to your email.', 'user-registration' ) ),
+						'user_email_pending'          => ur_get_email_confirmation_pending_message(),
 						'captcha_error'               => get_option( 'user_registration_form_submission_error_message_recaptcha', esc_html__( 'Captcha code error, please try again.', 'user-registration' ) ),
 						'hide_password_title'         => esc_html__( 'Hide Password', 'user-registration' ),
 						'show_password_title'         => esc_html__( 'Show Password', 'user-registration' ),
@@ -682,6 +682,11 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 						case 'resend_email':
 							if ( ! current_user_can( 'promote_users' ) ) {
 								$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, you are not allowed to edit the users.', 'user-registration' ) );
+								break;
+							}
+
+							if ( ! ur_can_send_email_confirmation() ) {
+								$this->errors[] = new WP_Error( 'edit_users', ur_get_email_confirmation_unavailable_admin_message() );
 								break;
 							}
 

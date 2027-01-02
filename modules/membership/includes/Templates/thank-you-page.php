@@ -70,6 +70,11 @@ $redirect_btn_url  = ! empty( $attributes['redirect_page_id'] )
 			?>
 			</p>
 
+			<?php $email_pending_message = UR_Email_Confirmation::get_thank_you_pending_message(); ?>
+			<?php if ( '' !== $email_pending_message ) : ?>
+				<p class="ur-email-pending-message"><?php echo wp_kses_post( $email_pending_message ); ?></p>
+			<?php endif; ?>
+
 			<?php if ( $show_bank_data && $show_bank_details ) : ?>
 				<div class="ur-bank-details">
 					<p class="ur-bank-details-title" ><?php echo __( 'Bank Details :', 'user-registration' ); ?></p>

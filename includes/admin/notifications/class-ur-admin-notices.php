@@ -61,6 +61,7 @@ class UR_Admin_Notices
 		add_action('admin_init', array(__CLASS__, 'same_membership_in_group'));
 		add_action('admin_notices', array(__CLASS__, 'registration_disabled_notice'));
 		add_action( 'admin_notices', array( __CLASS__, 'captcha_not_working_notice' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'email_confirmation_conflict_notice' ) );
 
 		/**
 		 * Render Notice with Logo and Buttons.
@@ -779,7 +780,7 @@ class UR_Admin_Notices
 				foreach ($wp_filter[$wp_notice]->callbacks as $priority => $hooks) {
 					foreach ($hooks as $name => $arr) {
 						// Always keep the notices that say registration forms are not working as set up.
-						if ( is_string( $name ) && ( false !== strpos( $name, 'registration_disabled_notice' ) || false !== strpos( $name, 'captcha_not_working_notice' ) ) ) {
+						if ( is_string( $name ) && ( false !== strpos( $name, 'registration_disabled_notice' ) || false !== strpos( $name, 'captcha_not_working_notice' ) || false !== strpos( $name, 'email_confirmation_conflict_notice' ) ) ) {
 							continue;
 						}
 
@@ -909,6 +910,51 @@ class UR_Admin_Notices
 		);
 
 		echo '<div class="notice notice-warning is-dismissible ur-registration-disabled-notice"><p>' . wp_kses_post($message) . '</p></div>';
+	}
+
+	/**
+	 * Warn admins while forms need email confirmation but the email cannot be sent.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return void
+	 */
+	public static function email_confirmation_conflict_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		echo self::get_email_confirmation_conflict_notice(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped where it is built.
+	}
+
+	/**
+	 * Build the email confirmation warning.
+	 *
+	 * @since x.x.x
+	 *
+	 * @return string Escaped notice markup, or an empty string when there is no conflict.
+	 */
+	public static function get_email_confirmation_conflict_notice() {
+		if ( ur_can_send_email_confirmation() ) {
+			return '';
+		}
+
+		$forms = UR_Email_Health::get_confirmation_form_titles();
+
+		if ( empty( $forms ) ) {
+			return '';
+		}
+
+		$message  = '<strong>' . esc_html__( 'User Registration & Membership: ', 'user-registration' ) . '</strong>';
+		$message .= sprintf(
+			/* translators: 1: comma separated form names, 2: email settings link. */
+			__( 'New users of these forms cannot get a verification email, because email confirmation or all emails are turned off: %1$s. They cannot log in until you use Approve on the Users screen. <a href="%2$s">Check the email settings</a>.', 'user-registration' ),
+			esc_html( implode( ', ', $forms ) ),
+			esc_url( admin_url( 'admin.php?page=user-registration-settings&tab=email' ) )
+		);
+
+		// Inline styles because the settings screens hide `.notice` and paint it as a success message.
+		return '<div class="notice notice-warning ur-email-confirmation-conflict-notice" style="display:block;border-left-color:#dba617;background:#fcf9e8;"><p>' . wp_kses_post( $message ) . '</p></div>';
 	}
 
 	/**

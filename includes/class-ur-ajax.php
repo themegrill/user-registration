@@ -2110,6 +2110,18 @@ class UR_AJAX {
 
 			$status = update_option( $key, $value );
 		}
+
+		if ( 'email_confirmation' === $id && class_exists( 'UR_Admin_Notices' ) ) {
+			// Same success and data keys as below, plus the warning to show without a reload.
+			wp_send_json(
+				array(
+					'success' => (bool) $status,
+					'data'    => $status ? 'Successfully Updated' : 'Update failed !',
+					'notice'  => UR_Admin_Notices::get_email_confirmation_conflict_notice(),
+				)
+			);
+		}
+
 		if ( $status ) {
 			wp_send_json_success( 'Successfully Updated' );
 		} else {

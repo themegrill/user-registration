@@ -49,6 +49,8 @@ function set_transient( $key, $value, $ttl ) {
 	$GLOBALS['transients'][ $key ] = $value;
 	$GLOBALS['ttl'][ $key ]        = $ttl;
 	return true; }
+function ur_can_send_email_confirmation() {
+	return $GLOBALS['can_send'] ?? true; }
 function ur_resend_verification_email( $id ) {
 	throw new RuntimeException( 'The handler must not build a second UR_Email_Confirmation instance' ); }
 function ur_get_form_id_by_userid( $id ) {
@@ -130,6 +132,12 @@ security_assert( MINUTE_IN_SECONDS === $GLOBALS['ttl']['ur_resend_verification_5
 
 // Replaying it straight away is throttled and sends nothing.
 security_assert( array( 'custom_resend_email_token_throttled_message', 0 ) === open_resend_link( 5, 20 ), 'Replay inside the cooldown is throttled' );
+
+// While the email cannot be sent, a fresh link sends nothing and does not claim it did.
+$pending( 15 );
+$GLOBALS['can_send'] = false;
+security_assert( array( 'custom_resend_email_unavailable_message', 0 ) === open_resend_link( 15, 10 ), 'No email and no success notice while it cannot be sent' );
+$GLOBALS['can_send'] = true;
 
 // A link older than the lifetime does nothing, even for a pending user.
 $pending( 6 );
