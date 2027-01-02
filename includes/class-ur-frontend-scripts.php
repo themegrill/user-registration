@@ -609,6 +609,7 @@ class UR_Frontend_Scripts {
 					'regions_list'                         => $regions,
 					'currency_symbol'                      => $symbol,
 					'currency_pos'                         => isset( $currencies[ $currency ]['symbol_pos'] ) ? $currencies[ $currency ]['symbol_pos'] : 'left',
+					'currency_format'                      => ur_get_currency_format( $currency, true ),
 					'is_tax_calculation_activated'		   => ur_string_to_bool( $is_tax_calculation_enabled ),
 				);
 				break;
