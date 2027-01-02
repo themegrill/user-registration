@@ -209,7 +209,7 @@ class PaymentService {
 	public function build_direct_bank_response( $payment_data, $response_data ) {
 		$bank_data = get_option( 'user_registration_global_bank_details', isset( $payment_data['payment_gateways']['bank']['content'] ) ? $payment_data['payment_gateways']['bank']['content'] : '' );
 
-		return array( 'data' => $bank_data );
+		return array( 'data' => ur_process_template_smart_tags( $bank_data ) );
 	}
 
 	public function build_stripe_response( $payment_data, $response_data ) {

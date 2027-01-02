@@ -383,13 +383,24 @@ class UR_Smart_Tags {
 						break;
 
 					case 'all_fields':
+						// A field setting can hold this tag too, so building the list must not start a second one.
+						static $is_listing_fields = false;
+						if ( $is_listing_fields ) {
+							$content = str_replace( '{{' . $other_tag . '}}', '', $content );
+							break;
+						}
 						if ( ! empty( $values['user_id'] ) || ! empty( $values['member_id'] ) ) {
 							$user_id = $values['user_id'] ?? $values['member_id'];
 						} else {
 							$user_id = (int) get_current_user_id();
 						}
-						$form_id         = ur_get_form_id_by_userid( $user_id );
-						$form_data       = user_registration_form_data( $user_id, $form_id );
+						$form_id           = ur_get_form_id_by_userid( $user_id );
+						$is_listing_fields = true;
+						try {
+							$form_data = user_registration_form_data( $user_id, $form_id );
+						} finally {
+							$is_listing_fields = false;
+						}
 						$valid_form_data = array();
 						foreach ( $form_data as $key => $value ) {
 							$new_key = trim( str_replace( 'user_registration_', '', $key ) );
@@ -523,13 +534,15 @@ class UR_Smart_Tags {
 
 					case 'post_meta':
 						preg_match_all( '/key\=(.*?)$/', $tag, $meta );
+						$value = '';
 						if ( is_array( $meta ) && ! empty( $meta[1][0] ) ) {
-							$key     = $meta[1][0];
-							$value   = get_post_meta( get_the_ID(), $key, true );
-							$content = str_replace( '{' . $tag . '}', wp_kses_post( $value ), $content );
-						} else {
-							$content = str_replace( '{' . $tag . '}', '', $content );
+							$key = trim( $meta[1][0] );
+							if ( '' !== $key && ! is_protected_meta( $key, 'post' ) ) {
+								$meta_value = get_post_meta( get_the_ID(), $key, true );
+								$value      = is_scalar( $meta_value ) ? esc_html( self::strip_value_shortcodes( $meta_value ) ) : '';
+							}
 						}
+						$content = str_replace( '{{' . $tag . '}}', $value, $content );
 						break;
 
 					case 'author_email':
@@ -540,7 +553,8 @@ class UR_Smart_Tags {
 					case 'author_name':
 						$author  = get_the_author_meta( 'display_name' );
 						$author  = self::strip_value_shortcodes( $author );
-						$content = str_replace( '{{' . $other_tag . '}}', sanitize_text_field( $author ), $content );
+						$author  = str_replace( array( '{', '}' ), array( '&#123;', '&#125;' ), esc_html( $author ) );
+						$content = str_replace( '{{' . $other_tag . '}}', $author, $content );
 						break;
 					case 'unique_id':
 						/**

@@ -12,7 +12,7 @@
  *
  * @see     https://docs.wpuserregistration.com/docs/how-to-edit-user-registration-template-files-such-as-login-form/
  * @package UserRegistration/Templates
- * @version 1.0.0
+ * @version 1.0.1
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -422,7 +422,15 @@ if ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
 												}
 
 												echo '<div class="ur-field-item">';
-												echo '<label class="ur-label">' . esc_html( $single_item->general_setting->label ) . '</label>';
+												echo '<label class="ur-label">' . wp_kses_post(
+													ur_process_template_smart_tags_html(
+														$single_item->general_setting->label,
+														array(
+															'form_id' => $form_id,
+															'user_id' => $user_id,
+														)
+													)
+												) . '</label>';
 
 												$value = '';
 

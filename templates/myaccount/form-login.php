@@ -12,7 +12,7 @@
  *
  * @see     https://docs.wpuserregistration.com/docs/how-to-edit-user-registration-template-files-such-as-login-form/
  * @package UserRegistration/Templates
- * @version 1.4.7
+ * @version 1.4.8
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -71,15 +71,15 @@ if ( 'bordered' === $form_template ) {
 }
 
 $labels       = array(
-	'username'           => get_option( 'user_registration_label_username_or_email', __( 'Username or Email', 'user-registration' ) ),
-	'password'           => get_option( 'user_registration_label_password', __( 'Password', 'user-registration' ) ),
-	'remember_me'        => get_option( 'user_registration_label_remember_me', __( 'Remember Me', 'user-registration' ) ),
-	'login'              => get_option( 'user_registration_label_login', __( 'Login', 'user-registration' ) ),
-	'lost_your_password' => get_option( 'user_registration_label_lost_your_password', __( 'Lost your password?', 'user-registration' ) ),
+	'username'           => ur_process_template_smart_tags_html( get_option( 'user_registration_label_username_or_email', __( 'Username or Email', 'user-registration' ) ) ),
+	'password'           => ur_process_template_smart_tags_html( get_option( 'user_registration_label_password', __( 'Password', 'user-registration' ) ) ),
+	'remember_me'        => ur_process_template_smart_tags_html( get_option( 'user_registration_label_remember_me', __( 'Remember Me', 'user-registration' ) ) ),
+	'login'              => ur_process_template_smart_tags_text( get_option( 'user_registration_label_login', __( 'Login', 'user-registration' ) ) ),
+	'lost_your_password' => ur_process_template_smart_tags_text( get_option( 'user_registration_label_lost_your_password', __( 'Lost your password?', 'user-registration' ) ) ),
 );
 $placeholders = array(
-	'username' => get_option( 'user_registration_placeholder_username_or_email', '' ),
-	'password' => get_option( 'user_registration_placeholder_password', '' ),
+	'username' => ur_process_template_smart_tags_text( get_option( 'user_registration_placeholder_username_or_email', '' ) ),
+	'password' => ur_process_template_smart_tags_text( get_option( 'user_registration_placeholder_password', '' ) ),
 );
 $hide_label_username = ur_option_checked( 'user_registration_hide_label_username_or_email', false );
 $hide_label_password = ur_option_checked( 'user_registration_hide_label_password', false );
@@ -149,7 +149,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						 */
 						apply_filters(
 							'ur_login_title',
-							esc_html__( get_option( 'user_registration_general_setting_login_form_title', __( 'Welcome', 'user-registration' ) ), 'user-registration' )
+							ur_process_template_smart_tags_html( __( get_option( 'user_registration_general_setting_login_form_title', __( 'Welcome', 'user-registration' ) ), 'user-registration' ) )
 						);
 					$login_title_description =
 						/**
@@ -161,10 +161,12 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						 */
 						apply_filters(
 							'ur_login_title_description',
-							esc_html__(
-								get_option(
-									'user_registration_general_setting_login_form_desc',
-									__( 'Please enter your details to access your account.', 'user-registration' ),
+							ur_process_template_smart_tags_html(
+								__(
+									get_option(
+										'user_registration_general_setting_login_form_desc',
+										__( 'Please enter your details to access your account.', 'user-registration' )
+									),
 									'user-registration'
 								)
 							)
@@ -190,7 +192,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 					data-field="username">
 					<?php
 					if ( ! $hide_label_username || $is_login_settings ) {
-						printf( '<label for="username">%s <span class="required">*</span></label>', esc_html( $labels['username'] ) );
+						printf( '<label for="username">%s <span class="required">*</span></label>', wp_kses_post( $labels['username'] ) );
 					}
 					?>
 					<span class="input-wrapper">
@@ -215,7 +217,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						data-field="password">
 						<?php
 						if ( ! $hide_label_password || $is_login_settings ) {
-							printf( '<label for="password">%s <span class="required">*</span></label>', esc_html( $labels['password'] ) );
+							printf( '<label for="password">%s <span class="required">*</span></label>', wp_kses_post( $labels['password'] ) );
 						}
 						?>
 						<span class="input-wrapper">
@@ -279,7 +281,7 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 												checked( apply_filters( 'user_registration_membership_login_form_remember_me_checked', false ), true );
 											?>
 										/>
-										<span><?php echo esc_html( $labels['remember_me'] ); ?></span>
+										<span><?php echo wp_kses_post( $labels['remember_me'] ); ?></span>
 									</label>
 								</div>
 								<?php
@@ -317,13 +319,13 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 						<button type="submit"
 								class="user-registration-Button button ur-submit-button <?php echo ( $is_login_settings || $is_login_preview ) ? 'ur-disabled-btn' : ''; ?>"
 								id="user_registration_ajax_login_submit" name="login"
-								value="<?php echo esc_html( $labels['login'] ); ?>"><?php echo esc_html( $labels['login'] ); ?>
+								value="<?php echo esc_attr( $labels['login'] ); ?>"><?php echo esc_html( $labels['login'] ); ?>
 							<span></span></button>
 					<?php } else { ?>
 						<button type="submit"
 								class="user-registration-Button button ur-submit-button <?php echo ( $is_login_settings || $is_login_preview ) ? 'ur-disabled-btn' : ''; ?> "
 								name="login"
-								value="<?php echo esc_html( $labels['login'] ); ?>"><?php echo esc_html( $labels['login'] ); ?></button>
+								value="<?php echo esc_attr( $labels['login'] ); ?>"><?php echo esc_html( $labels['login'] ); ?></button>
 					<?php } ?>
 				</div>
 				<input type="hidden" name="redirect"
@@ -343,13 +345,13 @@ if ( isset( $_GET['page'] ) && 'user-registration-login-forms' === $_GET['page']
 
 					if ( ! empty( $label ) ) {
 						?>
-							<a href="<?php echo esc_url( $url_options ); ?>"> <?php echo stripslashes( esc_html( $label ) ); ?>
+							<a href="<?php echo esc_url( $url_options ); ?>"> <?php echo esc_html( ur_process_template_smart_tags_text( stripslashes( $label ) ) ); ?>
 						</a>
 						<?php
 					} else {
 						update_option( 'user_registration_general_setting_registration_label', __( 'Not a member yet? Register now.', 'user-registration' ) );
 						?>
-						<a href="<?php echo esc_url( $url_options ); ?>"> <?php echo esc_html( get_option( 'user_registration_general_setting_registration_label' ) ); ?>
+						<a href="<?php echo esc_url( $url_options ); ?>"> <?php echo esc_html( ur_process_template_smart_tags_text( get_option( 'user_registration_general_setting_registration_label' ) ) ); ?>
 						</a>
 						<?php
 					}

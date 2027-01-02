@@ -450,7 +450,18 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 					$args['input_class'][] = 'without_icon';
 				}
 
-				$field .= '<textarea style="margin-bottom:0px;" data-rules="' . esc_attr( $rules ) . '" data-id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" class="input-text ' . esc_attr( implode( ' ', $args['input_class'] ) ) . '" id="' . esc_attr( $args['id'] ) . '" placeholder="' . esc_attr( $args['placeholder'] ) . '" ' . ( empty( $args['custom_attributes']['rows'] ) ? ' rows="2"' : '' ) . ( empty( $args['custom_attributes']['cols'] ) ? ' cols="5"' : '' ) . implode( ' ', $custom_attributes ) . '>' . esc_textarea( $value ) . '</textarea>';
+				// Keep textarea text inert if the rendered form passes through tags or shortcodes again.
+				$textarea_text = strtr(
+					esc_textarea( $value ),
+					array(
+						'[' => '&#91;',
+						']' => '&#93;',
+						'{' => '&#123;',
+						'}' => '&#125;',
+					)
+				);
+
+				$field .= '<textarea style="margin-bottom:0px;" data-rules="' . esc_attr( $rules ) . '" data-id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" class="input-text ' . esc_attr( implode( ' ', $args['input_class'] ) ) . '" id="' . esc_attr( $args['id'] ) . '" placeholder="' . esc_attr( $args['placeholder'] ) . '" ' . ( empty( $args['custom_attributes']['rows'] ) ? ' rows="2"' : '' ) . ( empty( $args['custom_attributes']['cols'] ) ? ' cols="5"' : '' ) . implode( ' ', $custom_attributes ) . '>' . $textarea_text . '</textarea>';
 				$field .= '<div style="text-align: right; font-size:14px; color:#737373; margin-top:0px;"> <div class="ur-input-count" data-count-type="' . ( isset( $args['max-words'] ) ? 'words' : 'characters' ) . '" style="display: inline-block; margin-right: 1px;">0</div>&nbsp;';
 				$field .= '<div style="display: inline-block;">' . ( isset( $args['max-words'] ) ? '/' . $args['max-words'] . ' ' . __( 'words', 'user-registration' ) : ( isset( $args['max-characters'] ) ? '/' . $args['max-characters'] . ' ' . __( 'characters', 'user-registration' ) : ' ' . __( 'characters', 'user-registration' ) ) );
 				$field .= '</div></div>';
@@ -1065,13 +1076,16 @@ if ( ! function_exists( 'user_registration_form_field' ) ) {
 				break;
 
 			case 'html':
-				$content = isset( $args['html_content'] ) ? $args['html_content'] : '';
+				$smart_tag_values = ! empty( $args['form_id'] ) ? array( 'form_id' => $args['form_id'] ) : array();
+				$content          = isset( $args['html_content'] ) ? ur_process_template_smart_tags( $args['html_content'], $smart_tag_values ) : '';
 
 				$field .= $content;
 				break;
 
 			case 'hidden':
-				$hidden_value = $args['hidden_value'] ?? $args['default'];
+				$smart_tag_values = ! empty( $args['form_id'] ) ? array( 'form_id' => $args['form_id'] ) : array();
+
+				$hidden_value = isset( $args['hidden_value'] ) ? ur_process_template_smart_tags_text( $args['hidden_value'], $smart_tag_values ) : ( $args['default'] ?? '' );
 				$custom_class = $args['custom_class'] ?? '';
 				$input_type   = ! $is_edit ? 'type="hidden"' : 'type="text"';
 				if ( $is_edit ) {
@@ -1215,10 +1229,17 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 		 */
 		$post_content_array = apply_filters( 'user_registration_profile_account_filter_all_fields', $post_content_array, $form_id, $is_admin );
 
+		// Tags such as the email address resolve for the signed-in user, so defaults are resolved only on their own profile.
+		$is_own_profile = (int) get_current_user_id() === (int) $user_id;
+
 		foreach ( $post_content_array as $post_content_row ) {
 			foreach ( $post_content_row as $post_content_grid ) {
 				foreach ( $post_content_grid as $field ) {
 
+					$smart_tag_values       = array(
+						'form_id' => $form_id,
+						'user_id' => $user_id,
+					);
 					$field_name             = isset( $field->general_setting->field_name ) ? $field->general_setting->field_name : '';
 					$field_label            = isset( $field->general_setting->label ) ? $field->general_setting->label : '';
 					$field_description      = isset( $field->general_setting->description ) ? $field->general_setting->description : '';
@@ -1242,6 +1263,9 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 						$default = $field->general_setting->default_value;
 					} elseif ( isset( $field->advance_setting->default_value ) ) {
 						$default = $field->advance_setting->default_value;
+					}
+					if ( $is_own_profile ) {
+						$default = ur_process_profile_default_smart_tags( $default, $field_key, $smart_tag_values );
 					}
 					if ( empty( $field_label ) ) {
 						$field_label_array = explode( '_', $field_name );
@@ -1392,6 +1416,11 @@ if ( ! function_exists( 'user_registration_form_data' ) ) {
 						if ( isset( $filtered_data_array['fields'] ) ) {
 							$fields = $filtered_data_array['fields'];
 
+						}
+
+						// After the filter, which can put a field's settings back.
+						if ( isset( $fields[ 'user_registration_' . $field_name ] ) ) {
+							$fields[ 'user_registration_' . $field_name ] = ur_process_profile_field_smart_tags( $fields[ 'user_registration_' . $field_name ], $smart_tag_values, $is_own_profile );
 						}
 					} // End if().
 				} // End foreach().
