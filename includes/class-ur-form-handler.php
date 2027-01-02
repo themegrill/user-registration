@@ -763,7 +763,7 @@ class UR_Form_Handler {
 						}
 					}
 				} else {
-					ur_add_notice( get_option( 'user_registration_form_submission_error_message_recaptcha', __( 'Captcha code error, please try again.', 'user-registration' ) ), 'error' );
+					ur_add_notice( ur_process_template_smart_tags( get_option( 'user_registration_form_submission_error_message_recaptcha', __( 'Captcha code error, please try again.', 'user-registration' ) ) ), 'error' );
 					return false;
 				}
 			}

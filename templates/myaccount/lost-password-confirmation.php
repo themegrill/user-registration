@@ -12,7 +12,7 @@
  *
  * @see     https://docs.wpuserregistration.com/docs/how-to-edit-user-registration-template-files-such-as-login-form/
  * @package UserRegistration/Templates
- * @version 1.0.1
+ * @version 1.0.2
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -36,13 +36,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 			$custom_message  = '' !== $custom_message ? ur_string_translation( 0, 'user_registration_lost_password_confirmation_message', $custom_message ) : '';
 			$default_message = __( 'A password reset email has been sent to the email address on file for your account, but may take several minutes to show up in your inbox. Please wait at least 10 minutes before attempting another reset.', 'user-registration' );
 
+			$base_message = ur_process_template_smart_tags( '' !== $custom_message ? $custom_message : $default_message );
+
 			/**
 			 * Filter to modify the user registration lost password message.
 			 *
 			 * @param string message content for user registration lost password.
 			 * @return string message content of user registration lost password.
 			 */
-			$message = (string) apply_filters( 'user_registration_lost_password_message', '' !== $custom_message ? $custom_message : $default_message );
+			$message = (string) apply_filters( 'user_registration_lost_password_message', $base_message );
 
 			// wpautop only for multi-line text, so a one-line message keeps its plain markup.
 			echo wp_kses_post( false === strpos( $message, "\n" ) ? $message : wpautop( $message ) );

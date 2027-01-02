@@ -372,6 +372,7 @@ function wp_signon( $credentials, $secure_cookie = '' ) {
 	return $GLOBALS['mock_signon_result'];
 }
 
+eval( security_function( 'includes/functions-ur-core.php', 'ur_process_template_smart_tags' ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
 eval( security_function( 'includes/functions-ur-core.php', 'ur_process_login' ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged
 
 $alice             = new WP_User();

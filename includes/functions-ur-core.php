@@ -606,14 +606,246 @@ function ur_get_template( $template_name, $args = array(), $template_path = '', 
 
 	$template_content = ob_get_clean();
 
-	/**
-	 * Filter hook to process the smart tags in the template content.
-	 *
-	 * @param string $template_content The template content.
-	 */
-	$template_content = apply_filters( 'user_registration_process_smart_tags', $template_content, array(), array() );
+	// Keep theme copies of the dashboard template working with their built-in tags.
+	if ( 'myaccount/dashboard.php' === $template_name && false !== strpos( $template_content, '{{' ) ) {
+		$plugin_path = wp_normalize_path( trailingslashit( UR()->plugin_path() ) );
+		if ( 0 !== strpos( wp_normalize_path( $located ), $plugin_path ) ) {
+			$dashboard_tags = array(
+				'{{display_name}}'         => 'esc_html',
+				'{{profile_pic_box}}'      => 'wp_kses_post',
+				'{{full_name}}'            => 'esc_html',
+				'{{profile_details_link}}' => 'wp_kses_post',
+				'{{edit_password_link}}'   => 'wp_kses_post',
+				'{{sign_out_link}}'        => 'wp_kses_post',
+			);
+			$replacements = array();
+			foreach ( $dashboard_tags as $tag => $escape_cb ) {
+				if ( false !== strpos( $template_content, $tag ) ) {
+					$resolved             = ur_process_template_smart_tags( $tag );
+					$replacements[ $tag ] = 'esc_html' === $escape_cb ? esc_html( $resolved ) : wp_kses_post( $resolved );
+				}
+			}
+			if ( ! empty( $replacements ) ) {
+				$template_content = strtr( $template_content, $replacements );
+			}
+		}
+	}
 
 	echo $template_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+}
+
+if ( ! function_exists( 'ur_process_template_smart_tags' ) ) {
+	/**
+	 * Resolves smart tags in a single admin-configured string before output escaping.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed $text   Input string that may contain smart tags.
+	 * @param array $values Optional context values for smart-tag resolution.
+	 * @return mixed Processed string, or the original value when unchanged.
+	 */
+	function ur_process_template_smart_tags( $text, $values = array() ) {
+		if ( ! is_string( $text ) || false === strpos( $text, '{{' ) ) {
+			return $text;
+		}
+		return apply_filters( 'user_registration_process_smart_tags', $text, $values, array() );
+	}
+}
+
+if ( ! function_exists( 'ur_process_template_smart_tags_html' ) ) {
+	/**
+	 * Resolves smart tags in admin-written plain text that is shown as HTML.
+	 *
+	 * The written text is escaped and the markup produced by a tag, such as a link, is kept.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed $text   Admin-written text.
+	 * @param array $values Optional context values for smart-tag resolution.
+	 * @return string Safe HTML.
+	 */
+	function ur_process_template_smart_tags_html( $text, $values = array() ) {
+		$parts = preg_split( '/(\{\{.+?\}\})/', (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE );
+
+		foreach ( $parts as $index => $part ) {
+			$parts[ $index ] = $index % 2 ? wp_kses_post( ur_process_template_smart_tags( $part, $values ) ) : esc_html( $part );
+		}
+
+		return implode( '', $parts );
+	}
+}
+
+if ( ! function_exists( 'ur_process_template_smart_tags_text' ) ) {
+	/**
+	 * Resolves smart tags in an admin-written string that is printed where markup cannot be used.
+	 *
+	 * The written text is left as it is for the caller to escape. A tag resolves to escaped text without markup.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed $text   Admin-written text.
+	 * @param array $values Optional context values for smart-tag resolution.
+	 * @return mixed Processed string, or the original value when it has no tags.
+	 */
+	function ur_process_template_smart_tags_text( $text, $values = array() ) {
+		if ( ! is_string( $text ) || false === strpos( $text, '{{' ) ) {
+			return $text;
+		}
+
+		return preg_replace_callback(
+			'/\{\{.+?\}\}/',
+			function ( $matches ) use ( $values ) {
+				return esc_html( wp_strip_all_tags( ur_process_template_smart_tags( $matches[0], $values ) ) );
+			},
+			$text
+		);
+	}
+}
+
+if ( ! function_exists( 'ur_process_template_smart_tags_choices' ) ) {
+	/**
+	 * Resolves smart tags in a field's admin-written choices.
+	 *
+	 * Keys are matched against the saved value, so they resolve to unescaped text. Labels resolve to escaped text.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed $choices Choices as value => label, or value => array with a label.
+	 * @param array $values  Optional context values for smart-tag resolution.
+	 * @return mixed Processed choices, or the original value when it is not an array.
+	 */
+	function ur_process_template_smart_tags_choices( $choices, $values = array() ) {
+		if ( ! is_array( $choices ) ) {
+			return $choices;
+		}
+
+		$processed = array();
+
+		foreach ( $choices as $key => $choice ) {
+			if ( is_string( $key ) && false !== strpos( $key, '{{' ) ) {
+				$key = wp_specialchars_decode( ur_process_template_smart_tags_text( $key, $values ), ENT_QUOTES );
+			}
+
+			if ( is_array( $choice ) && isset( $choice['label'] ) ) {
+				$choice['label'] = ur_process_template_smart_tags_text( $choice['label'], $values );
+			} else {
+				$choice = ur_process_template_smart_tags_text( $choice, $values );
+			}
+
+			$processed[ $key ] = $choice;
+		}
+
+		return $processed;
+	}
+}
+
+if ( ! function_exists( 'ur_process_form_data_smart_tags' ) ) {
+	/**
+	 * Resolves smart tags in each setting of a form, so markup from one tag cannot break the rest of the form data.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed      $data   Decoded form data, or a part of it.
+	 * @param array      $values Context values for smart-tag resolution.
+	 * @param int|string $name   Name of the setting that $data belongs to.
+	 * @return mixed Processed data.
+	 */
+	function ur_process_form_data_smart_tags( $data, $values, $name = '' ) {
+		if ( is_object( $data ) ) {
+			$is_textarea      = isset( $data->field_key, $data->advance_setting->default_value ) && in_array( $data->field_key, array( 'textarea', 'description' ), true );
+			$textarea_default = $is_textarea ? $data->advance_setting->default_value : null;
+
+			foreach ( get_object_vars( $data ) as $key => $item ) {
+				$data->$key = ur_process_form_data_smart_tags( $item, $values, $key );
+			}
+
+			// A textarea escapes its whole value when printed, so its default must not arrive escaped.
+			if ( $is_textarea ) {
+				$data->advance_setting->default_value = ur_process_profile_default_smart_tags( $textarea_default, $data->field_key, $values );
+			}
+			return $data;
+		}
+		if ( is_array( $data ) ) {
+			foreach ( $data as $key => $item ) {
+				$data[ $key ] = ur_process_form_data_smart_tags( $item, $values, is_int( $key ) ? $name : $key );
+			}
+			return $data;
+		}
+
+		// These settings are printed where markup cannot be used.
+		$plain_settings = array( 'placeholder', 'options', 'default_value', 'hidden_value' );
+
+		return in_array( $name, $plain_settings, true ) ? ur_process_template_smart_tags_text( $data, $values ) : ur_process_template_smart_tags( $data, $values );
+	}
+}
+
+if ( ! function_exists( 'ur_process_profile_default_smart_tags' ) ) {
+	/**
+	 * Resolves smart tags in a profile field's admin-written default value.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param mixed  $value     Default value, or a list of default values.
+	 * @param string $field_key Field type.
+	 * @param array  $values    Context values for smart-tag resolution.
+	 * @return mixed Processed default.
+	 */
+	function ur_process_profile_default_smart_tags( $value, $field_key, $values ) {
+		if ( is_array( $value ) ) {
+			foreach ( $value as $index => $item ) {
+				$value[ $index ] = ur_process_profile_default_smart_tags( $item, $field_key, $values );
+			}
+			return $value;
+		}
+		if ( ! is_string( $value ) || false === strpos( $value, '{{' ) ) {
+			return $value;
+		}
+
+		$value = ur_process_template_smart_tags_text( $value, $values );
+
+		// These types escape the whole value themselves or compare it with a choice.
+		$compared_types = array( 'textarea', 'description', 'radio', 'select', 'checkbox', 'select2', 'multi_select2' );
+
+		return in_array( $field_key, $compared_types, true ) ? wp_specialchars_decode( $value, ENT_QUOTES ) : $value;
+	}
+}
+
+if ( ! function_exists( 'ur_process_profile_field_smart_tags' ) ) {
+	/**
+	 * Resolves smart tags in the admin-written parts of a profile field. The field's saved value is not touched.
+	 *
+	 * @since x.x.x
+	 *
+	 * @param array $field  Profile field arguments.
+	 * @param array $values Context values for smart-tag resolution.
+	 * @return array Field arguments.
+	 */
+	function ur_process_profile_field_smart_tags( $field, $values ) {
+		// These field types print their label as plain text.
+		$plain_label = isset( $field['field_key'] ) && in_array( $field['field_key'], array( 'section_title', 'hidden' ), true );
+
+		if ( isset( $field['label'] ) ) {
+			$field['label'] = $plain_label ? ur_process_template_smart_tags_text( $field['label'], $values ) : ur_process_template_smart_tags( $field['label'], $values );
+		}
+
+		foreach ( array( 'description', 'html' ) as $key ) {
+			if ( isset( $field[ $key ] ) ) {
+				$field[ $key ] = ur_process_template_smart_tags( $field[ $key ], $values );
+			}
+		}
+
+		foreach ( array( 'placeholder', 'default_value' ) as $key ) {
+			if ( isset( $field[ $key ] ) ) {
+				$field[ $key ] = ur_process_template_smart_tags_text( $field[ $key ], $values );
+			}
+		}
+
+		if ( isset( $field['options'] ) ) {
+			$field['options'] = ur_process_template_smart_tags_choices( $field['options'], $values );
+		}
+
+		return $field;
+	}
 }
 
 /**
@@ -6171,6 +6403,7 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 				'user_disabled'      => esc_html__( 'Sorry! You are disabled.Please Contact Your Administrator.', 'user-registration' ),
 				'incorrect_password' => get_option( 'user_registration_message_incorrect_password', esc_html__( 'The password you entered for the %label% %email% is incorrect.', 'user-registration' ) ),
 			);
+			$messages = array_map( 'ur_process_template_smart_tags', $messages );
 
 			$post = $_POST; // phpcs:ignore.
 
@@ -6263,7 +6496,7 @@ if ( ! function_exists( 'ur_process_login' ) ) {
 						}
 					}
 				} else {
-					throw new Exception( '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong>' . get_option( 'user_registration_form_submission_error_message_recaptcha', esc_html__( 'Captcha code error, please try again.', 'user-registration' ) ) );
+					throw new Exception( '<strong>' . esc_html__( 'ERROR:', 'user-registration' ) . '</strong>' . ur_process_template_smart_tags( get_option( 'user_registration_form_submission_error_message_recaptcha', esc_html__( 'Captcha code error, please try again.', 'user-registration' ) ) ) );
 				}
 			}
 
@@ -6817,7 +7050,7 @@ if ( ! function_exists( 'ur_process_registration' ) ) {
 
 				wp_send_json_error(
 					array(
-						'message' => get_option( 'user_registration_form_submission_error_message_recaptcha', __( 'Captcha code error, please try again.', 'user-registration' ) ),
+						'message' => ur_process_template_smart_tags( get_option( 'user_registration_form_submission_error_message_recaptcha', __( 'Captcha code error, please try again.', 'user-registration' ) ) ),
 					)
 				);
 			}
@@ -8300,6 +8533,9 @@ if ( ! function_exists( 'user_registration_edit_profile_row_template' ) ) {
 		$width   = floor( 100 / count( $data ) ) - count( $data );
 		$is_edit = isset( $_REQUEST['action'] ) && ( $_REQUEST['action'] === 'edit' || $_REQUEST['action'] === 'view' ) && $user_id !== get_current_user_id(); // phpcs:ignore
 
+		// Tags resolve for the shown user only when the viewer can edit that user.
+		$tag_user_id = current_user_can( 'edit_user', $user_id ) ? $user_id : get_current_user_id();
+
 		foreach ( $data as $grid_key => $grid_data ) {
 			$found_field = false;
 
@@ -8489,7 +8725,13 @@ if ( ! function_exists( 'user_registration_edit_profile_row_template' ) ) {
 								$field['options'] = $options;
 							}
 
-							$field['placeholder'] = $single_item->general_setting->placeholder;
+							$field['placeholder'] = ur_process_template_smart_tags_text(
+								$single_item->general_setting->placeholder,
+								array(
+									'form_id' => $form_id,
+									'user_id' => $tag_user_id,
+								)
+							);
 
 						}
 
@@ -8635,6 +8877,16 @@ if ( ! function_exists( 'user_registration_edit_profile_row_template' ) ) {
 						if ( 'date' === $single_item->field_key ) {
 							// For slot booking.
 							$field['enable_date_slot_booking'] = isset( $advance_data['advance_setting']->enable_date_slot_booking ) ? $advance_data['advance_setting']->enable_date_slot_booking : false;
+						}
+						$smart_tag_values = array(
+							'form_id' => $form_id,
+							'user_id' => $tag_user_id,
+						);
+						// Only the choices replaced above are still unresolved.
+						foreach ( array( 'options', 'image_options' ) as $choice_key ) {
+							if ( isset( $field[ $choice_key ] ) && ( ! isset( $profile[ $key ][ $choice_key ] ) || $field[ $choice_key ] !== $profile[ $key ][ $choice_key ] ) ) {
+								$field[ $choice_key ] = ur_process_template_smart_tags_choices( $field[ $choice_key ], $smart_tag_values );
+							}
 						}
 						$field['form_id'] = $form_id;
 						$filter_data      = array(

@@ -155,6 +155,11 @@ function UR() {
 	);
 }
 
+foreach ( array( '', '_text', '_choices' ) as $suffix ) {
+	eval( security_function( 'includes/functions-ur-core.php', 'ur_process_template_smart_tags' . $suffix ) );
+}
+eval( security_function( 'includes/functions-ur-core.php', 'ur_process_profile_default_smart_tags' ) );
+eval( security_function( 'includes/functions-ur-core.php', 'ur_process_profile_field_smart_tags' ) );
 eval( security_function( 'includes/functions-ur-template.php', 'user_registration_form_data' ) );
 eval( security_function( 'includes/functions-ur-core.php', 'urm_update_user_profile_data' ) );
 eval( 'class SecurityFormHandler { public static ' . security_function( 'includes/class-ur-form-handler.php', 'save_profile_details' ) . ' }' );
