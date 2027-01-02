@@ -756,7 +756,7 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 		}
 
 		public function settings_menu() {
-			add_submenu_page(
+			$settings_page = add_submenu_page(
 				'user-registration',
 				__( 'User Registration settings', 'user-registration' ),
 				__( 'Settings', 'user-registration' ),
@@ -767,6 +767,64 @@ if ( ! class_exists( 'UR_Admin_Menus', false ) ) :
 					'settings_page',
 				)
 			);
+
+			if ( $settings_page ) {
+				add_action( 'load-' . $settings_page, array( $this, 'redirect_retired_settings_tab' ) );
+			}
+		}
+
+		/**
+		 * Send a settings URL that uses a retired tab name to the screen that replaced it.
+		 *
+		 * Old bookmarks and released add-ons still link to these names.
+		 *
+		 * @since x.x.x
+		 *
+		 * @return void
+		 */
+		public function redirect_retired_settings_tab() {
+			// A submitted form is left alone, so no posted values are lost.
+			if ( empty( $_GET['tab'] ) || ! empty( $_POST ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				return;
+			}
+
+			$tab   = sanitize_title( wp_unslash( $_GET['tab'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+			$moved = array(
+				'captcha'                                => array( 'registration_login', 'captcha' ),
+				'social_connect'                         => array( 'registration_login', 'social-connect' ),
+				'file_upload'                            => array( 'registration_login', 'file-upload' ),
+				'user-registration-invite-codes'         => array( 'registration_login', 'invite-code' ),
+				'content_restriction'                    => array( 'membership', 'content-rules' ),
+				'ur_membership'                          => array( 'payment', 'payment-method' ),
+				'woocommerce'                            => array( 'integration', 'woocommerce' ),
+				'user-registration-brevo'                => array( 'integration', 'email-marketing' ),
+				'user-registration-mailchimp'            => array( 'integration', 'email-marketing' ),
+				'user-registration-mailerlite'           => array( 'integration', 'email-marketing' ),
+				'user-registration-zapier'               => array( 'integration', 'email-marketing' ),
+				'user-registration-customize-my-account' => array( 'my_account', 'customize-my-account' ),
+				'user-registration-two-factor-authentication' => array( 'security', '2fa' ),
+			);
+
+			if ( ! isset( $moved[ $tab ] ) ) {
+				return;
+			}
+
+			UR_Admin_Settings::get_settings_pages();
+
+			// An older add-on may still register its own tab under the old name.
+			if ( array_key_exists( $tab, apply_filters( 'user_registration_settings_tabs_array', array() ) ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+				return;
+			}
+
+			$url = admin_url( 'admin.php?page=user-registration-settings&tab=' . $moved[ $tab ][0] . '&section=' . $moved[ $tab ][1] );
+
+			// The Customize My Account add-on returns from the customizer to its Advanced Settings part.
+			if ( 'user-registration-customize-my-account' === $tab && isset( $_GET['section'] ) && 'advance-settings' === sanitize_key( wp_unslash( $_GET['section'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				$url .= '&part=advance-settings';
+			}
+
+			wp_safe_redirect( $url );
+			exit;
 		}
 
 		/**

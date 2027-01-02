@@ -1514,7 +1514,7 @@ class UR_Admin_Settings {
 									break;
 
 								case 'tax_table':
-									$settings .= '<div class="user-registration-list-table-container user-registration-list-tax-region-table-container">';
+									$settings .= '<div class="user-registration-list-table-container user-registration-list-tax-region-table-container"' . $display_condition_attrs . $display_condition_style . '>';
 									$settings .= ur_render_tax_table();
 									$settings .= '</div>';
 									break;
@@ -1793,6 +1793,13 @@ class UR_Admin_Settings {
 		// Get current field value.
 		$field_value = self::get_option( $field_id, '' );
 
+		// These two look at the saved value itself, so an empty field is not read as "no".
+		if ( 'empty' === $operator || 'not_empty' === $operator ) {
+			$is_empty = '' === $field_value || null === $field_value || false === $field_value || array() === $field_value;
+
+			return 'empty' === $operator ? $is_empty : ! $is_empty;
+		}
+
 		// Handle checkbox fields.
 		if ( 'yes' === $field_value || '1' === $field_value || true === $field_value ) {
 			$field_value = 'yes';
@@ -1822,10 +1829,6 @@ class UR_Admin_Settings {
 				return false !== strpos( $field_value_str, $condition_value_str );
 			case 'not_contains':
 				return false === strpos( $field_value_str, $condition_value_str );
-			case 'empty':
-				return empty( $field_value ) || '' === $field_value_str || ( is_array( $field_value ) && empty( $field_value ) );
-			case 'not_empty':
-				return ! empty( $field_value ) && '' !== $field_value_str && ! ( is_array( $field_value ) && empty( $field_value ) );
 			case 'greater_than':
 			case '>':
 				return is_numeric( $field_value ) && is_numeric( $condition_value ) && floatval( $field_value ) > floatval( $condition_value );

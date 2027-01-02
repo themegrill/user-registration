@@ -65,6 +65,10 @@ if ( ! class_exists( 'UR_Settings_Registration_Login' ) ) {
 				add_filter( 'user_registration_settings_hide_save_button', '__return_true' );
 				return $this->get_captcha_settings();
 			}
+			// Pro still has this screen and fills it in itself.
+			if ( 'role-based-redirection' === $current_section && UR_PRO_ACTIVE ) {
+				return $settings;
+			}
 			if ( in_array( $current_section, [ 'social-connect', 'profile-connect', 'popup', 'invite-code', 'file-upload', 'role-based-redirection' ] ) ) {
 				return $this->upgrade_to_pro_setting();
 			}

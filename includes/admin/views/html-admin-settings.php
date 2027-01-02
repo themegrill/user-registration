@@ -93,12 +93,9 @@ $user_registration_settings_form_method_tab = apply_filters( 'user_registration_
 									<h3><?php echo esc_html( apply_filters( 'user_registration_settings_header_title_' . $current_tab, $tabs[ $current_tab ] ) ); ?></h3>
 									<?php
 								} else {
-									$redirect_url = home_url( '/wp-admin/admin.php?page=user-registration-settings&tab=general' );
+									$GLOBALS['hide_save_button'] = true;
 									?>
-									<script>
-									var redirect = '<?php echo esc_url_raw( $redirect_url ); ?>';
-									window.location.href = redirect;
-									</script>
+									<h3><?php esc_html_e( 'Settings page not found', 'user-registration' ); ?></h3>
 									<?php
 								}
 								?>
@@ -116,6 +113,10 @@ $user_registration_settings_form_method_tab = apply_filters( 'user_registration_
 						<?php
 							do_action( 'user_registration_section_parts_' . $current_tab );
 							self::show_messages();
+
+						if ( ! isset( $tabs[ $current_tab ] ) ) {
+							echo '<p>' . esc_html__( 'This settings page does not exist. It may have moved. Choose a page from the menu.', 'user-registration' ) . '</p>';
+						}
 
 							/**
 							 * Action to show current tab.
