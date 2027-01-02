@@ -128,6 +128,19 @@
 		},
 
 		show_failure_message: function (message) {
+			var $form = $(".ur-frontend-form").first().find("form.register");
+
+			if ($form.length) {
+				// The notice container stays hidden on pages with a UR form, so the error goes where the success message does.
+				$form.find("#ur-submit-message-node").remove();
+				var $error = $(
+					'<div class="ur-message user-registration-error" id="ur-submit-message-node" role="alert"/>'
+				).append($('<ul class=""/>').append($("<li/>").text(message)));
+				$form.append($error);
+				$error[0].scrollIntoView({ block: "center" });
+				return;
+			}
+
 			$(".notice-container .notice_blue")
 				.removeClass("notice_blue")
 				.addClass("notice_red");
@@ -1185,9 +1198,12 @@
 					{
 						success: function (response) {
 							if (response.success) {
-								ur_membership_frontend_utils.show_success_message(
-									response.data.message
-								);
+								// Stripe confirms the card after this request and shows its own success message.
+								if ("stripe" !== selected_pg) {
+									ur_membership_frontend_utils.show_success_message(
+										response.data.message
+									);
+								}
 								var prepare_members_data = {
 									payment_method: selected_pg,
 									username: response.data.username
